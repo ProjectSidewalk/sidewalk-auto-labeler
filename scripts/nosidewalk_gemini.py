@@ -697,6 +697,9 @@ def load_answers(model_key, prompt_id, split, data_dir=None):
 
 # --- face scores ------------------------------------------------------------------------------
 
+SCORE_DECIMALS = 6   # a Gemini face score is compared with tau at this precision
+
+
 def face_scores(answer_rows):
     """{face_uid: {score, n_views, n_observed}} pooled exactly as #201 (q75, >= 2 observed)."""
     per = defaultdict(list)
@@ -704,6 +707,37 @@ def face_scores(answer_rows):
         per[r['face_uid']].append(r['p_present'])
     return {fu: {'score': nsz.pool(vals), 'n_views': len(vals),
                  'n_observed': sum(v is not None for v in vals)} for fu, vals in per.items()}
+
+
+def absent(score, tau):
+    """`absent` at tau for a Gemini face score; ties count as absent, as pre-registered.
+
+    Both sides are rounded to SCORE_DECIMALS (the precision tau and the answers CSV are stored
+    at), so the side of tau a tied face falls on does not depend on the float path: a face whose
+    views say `no` at 98 pools to 0.020000000000000018 straight from the model, 0.02 from the CSV.
+
+        >>> absent(1 - 98 / 100, 0.02), absent(0.0200011, 0.02)
+        (True, False)
+    """
+    return round(score, SCORE_DECIMALS) <= round(tau, SCORE_DECIMALS)
+
+
+def check_complete(answer_rows, split, label, zs_dir=ZS_DIR):
+    """Refuse to score a partial leg: the answers must cover the split's view list exactly."""
+    want = {v['view_id'] for v in view_list(split, zs_dir)}
+    have = {r['view_id'] for r in answer_rows}
+    if have != want:
+        raise SystemExit(f'{label}: answers cover {len(have & want)} of {len(want)} {split} '
+                         f'views ({len(have - want)} unexpected); finish or export the leg first')
+
+
+def comparison_label(verdict, exploratory):
+    """The reported comparison: a BETTER from a P2 dev win is labelled exploratory.
+
+        >>> comparison_label('BETTER', True)
+        'BETTER (exploratory: P2 won dev)'
+    """
+    return 'BETTER (exploratory: P2 won dev)' if verdict == 'BETTER' and exploratory else verdict
 
 
 def _auc_block(rows, key):
@@ -824,6 +858,7 @@ def cmd_choose(args):
         a = load_answers(mk, pid, 'dev')
         if a is None:
             sys.exit(f'missing {answers_path(mk, pid, "dev")}')
+        check_complete(a, 'dev', f'{mk}/{pid}')
         configs[f'{mk}/{pid}'] = {fu: f['score'] for fu, f in face_scores(a).items()}
     best, table, n_common = choose_config(dev, configs)
     taus = {}
@@ -849,6 +884,19 @@ def cmd_choose(args):
     print(json.dumps(_round(out), indent=1, sort_keys=True))
 
 
+def gem_block(rows, key, tau):
+    """nsz._metric_block for a Gemini score: AUCs on the scores as pooled, precision and
+    recall with `absent` decided by absent() (rounded at tau)."""
+    m = nsz._metric_block(rows, key, None)
+    rr = [r for r in rows if r.get(key) is not None]
+    if rr and tau is not None:
+        prec, rec = nsz.precision_recall([absent(r[key], tau) for r in rr],
+                                         [r['truth2'] == 'none' for r in rr],
+                                         [r['weight'] for r in rr])
+        m.update(precision=prec, recall=rec)
+    return m
+
+
 def cmd_score(args):  # noqa: C901 (one linear report)
     choice = json.loads((DATA_DIR / 'dev_choice.json').read_text(encoding='utf-8'))
     zs_metrics = json.loads((ZS_DIR / 'metrics.json').read_text(encoding='utf-8'))
@@ -859,7 +907,10 @@ def cmd_score(args):  # noqa: C901 (one linear report)
     def gem_scores(cfg, split):
         mk, pid = cfg.split('/')
         a = load_answers(mk, pid, split)
-        return None if a is None else face_scores(a)
+        if a is None:
+            return None
+        check_complete(a, split, cfg)
+        return face_scores(a)
 
     prim_cfg, sec_cfg = choice['primary'], choice['second']
     gem = gem_scores(prim_cfg, 'test') or {}
@@ -879,9 +930,9 @@ def cmd_score(args):  # noqa: C901 (one linear report)
     test = [r for r in rows if r['split'] == 'test']
     tau, tau2 = choice['tau'], choice['tau_second']
 
-    def arm(rr, key, t, swap_key=None, prior=True):
+    def arm(rr, key, t, swap_key=None, prior=True, gemini=True):
         obs = [r for r in rr if r[key] is not None]
-        m = nsz._metric_block(obs, key, t)
+        m = gem_block(obs, key, t) if gemini else nsz._metric_block(obs, key, t)
         out = {'auc_w': m.get('auc'), 'disc_auc': m.get('disc_auc'),
                'precision_w': m.get('precision'), 'recall_w': m.get('recall'),
                'coverage': len(obs) / len(rr) if rr else None}
@@ -901,7 +952,7 @@ def cmd_score(args):  # noqa: C901 (one linear report)
         out = {}
         for k, v in arm(rr, 'gem', tau, 'gem_swap').items():
             out['gem_' + k] = v
-        for k, v in arm(rr, 'seg', seg_tau, None, prior=False).items():
+        for k, v in arm(rr, 'seg', seg_tau, None, prior=False, gemini=False).items():
             out['seg_' + k] = v
         both = [r for r in rr if r['gem'] is not None and r['seg'] is not None]
         g = _auc_block(both, 'gem')
@@ -932,7 +983,7 @@ def cmd_score(args):  # noqa: C901 (one linear report)
     def pr(pred):
         p, rc = nsz.precision_recall(pred, y, w)
         return {'precision_w': p, 'recall_w': rc, 'n': len(both)}
-    gem_abs = [r['gem'] <= tau for r in both]
+    gem_abs = [absent(r['gem'], tau) for r in both]
     seg_abs = [r['seg'] <= seg_tau for r in both]
     reported = {
         'on_paired_faces': {
@@ -941,24 +992,25 @@ def cmd_score(args):  # noqa: C901 (one linear report)
         'gemini_ties': {
             'distinct_face_scores': len({r['gem'] for r in test if r['gem'] is not None}),
             'faces_at_tau': sum(1 for r in test if r['gem'] is not None
-                                and abs(r['gem'] - tau) < 1e-12),
+                                and round(r['gem'], SCORE_DECIMALS) == round(tau, SCORE_DECIMALS)),
             'faces_observed': sum(r['gem'] is not None for r in test)},
         'cross_errors': {},
     }
     seg_err = [r for r in both if (r['seg'] <= seg_tau) != (r['truth2'] == 'none')]
-    gem_err = [r for r in both if (r['gem'] <= tau) != (r['truth2'] == 'none')]
+    gem_err = [r for r in both if absent(r['gem'], tau) != (r['truth2'] == 'none')]
     reported['cross_errors'] = {
         'segmentation_errors': len(seg_err),
-        'gemini_right_on_them': sum((r['gem'] <= tau) == (r['truth2'] == 'none')
+        'gemini_right_on_them': sum(absent(r['gem'], tau) == (r['truth2'] == 'none')
                                     for r in seg_err),
         'gemini_errors': len(gem_err),
         'segmentation_right_on_them': sum((r['seg'] <= seg_tau) == (r['truth2'] == 'none')
                                           for r in gem_err),
         'seg_false_present': sum(r['truth2'] == 'none' for r in seg_err),
-        'seg_false_present_gemini_absent': sum(r['truth2'] == 'none' and r['gem'] <= tau
+        'seg_false_present_gemini_absent': sum(r['truth2'] == 'none' and absent(r['gem'], tau)
                                                for r in seg_err),
         'seg_false_absent': sum(r['truth2'] == 'present' for r in seg_err),
-        'seg_false_absent_gemini_present': sum(r['truth2'] == 'present' and r['gem'] > tau
+        'seg_false_absent_gemini_present': sum(r['truth2'] == 'present'
+                                               and not absent(r['gem'], tau)
                                                for r in seg_err)}
     second = None
     if gem2:
@@ -978,7 +1030,7 @@ def cmd_score(args):  # noqa: C901 (one linear report)
         out = {}
         for k, rr in sorted(g.items()):
             obs = [r for r in rr if r['gem'] is not None]
-            m = nsz._metric_block(obs, 'gem', tau) if obs else {}
+            m = gem_block(obs, 'gem', tau) if obs else {}
             m['n_faces'] = len(rr)
             m['coverage'] = len(obs) / len(rr)
             out[k] = m
@@ -991,9 +1043,7 @@ def cmd_score(args):  # noqa: C901 (one linear report)
                            'exploratory_if_better': choice['exploratory_if_better']},
         'n_test': len(test), 'point': point, 'ci95': cis,
         'gemini_verdict': verdict, 'gemini_clauses': clauses, 'gemini_beats_prior': beats_prior,
-        'comparison': comparison if not (comparison == 'BETTER'
-                                         and choice['exploratory_if_better'])
-        else 'BETTER (exploratory: P2 won dev)',
+        'comparison': comparison_label(comparison, choice['exploratory_if_better']),
         'reported': reported, 'second_model': second,
         'slices': {'way_type': slice_by(lambda r: r['way_type']),
                    'stratum': slice_by(lambda r: r['stratum'])},

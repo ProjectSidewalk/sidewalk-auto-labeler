@@ -1,8 +1,11 @@
 # NoSidewalk per block face: a Gemini arm beside the segmentation arm (Seattle vs SDOT)
 
 Study slug `nosidewalk_gemini`, stacked on the zero-shot segmentation study
-(`docs/overnight/nosidewalk_zeroshot.md`, PR 201). Plan reviewed and approved by Jon Froehlich
-2026-12-06 (PR 201 comment 7460595217). Code: `scripts/nosidewalk_gemini.py`; small data:
+(`docs/overnight/nosidewalk_zeroshot.md`, PR 201). Plan: drafted by Claude Fable 5.2 and
+reviewed by Claude Opus 5.5 (PR 201 comment 7460595217). Jon Froehlich did not read or review
+the plan text. On 2026-12-06 he asked for the pipeline to run and decided four points in chat:
+pull the exact views the segmentation arm read; launch without reviewing the prompt texts; use
+`gemini-4-neon` instead of Argon; open a stacked PR. Code: `scripts/nosidewalk_gemini.py`; small data:
 `docs/overnight/data/nosidewalk_gemini/`. Written by Claude Opus 5.5 (`claude-opus-5-5`).
 
 ## 1. Pre-registration (written 2026-12-06 after the dev legs and before any test-split call)
@@ -81,7 +84,7 @@ minutes without a completed call. Request timeout 10 minutes.
 
 ### Dev result and the frozen choice
 
-Dev: 91 faces, 426 views per configuration, run 2026-12-06 08:35-09:10 PST. Every configuration
+Dev: 91 faces, 426 views per configuration, run 2026-12-06 08:35-09:09 PST. Every configuration
 observed 90 of 91 dev faces; all four observe the same 90, so "common" and "own" agree here.
 `dev_choice.json` holds the table.
 
@@ -106,7 +109,7 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
 - Six of Neon's 426 dev views (all right-side views) ended MAX_TOKENS: 16,384 thinking tokens and
   no answer. They count as unobserved, as pre-registered; the cap is not raised (it would change
   the frozen configuration), and each such call costs about $0.25.
-- Neon's dev face scores take only 22 distinct values on 89 faces (coarse confidences), which is
+- Neon's dev face scores take only 22 distinct values on 90 faces (coarse confidences), which is
   why the plan reports a tie count and precision/recall at each arm's own tau.
 - Other-side test views (1,635, the all-faces swap null and street-mean score) are **not run**:
   they were not part of the approved pull, so those two controls stay segmentation-only.
@@ -123,7 +126,11 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
   (two threads appending to one file on Windows can overwrite a line; found by the ledger test
   before any call). The Neon test leg was split into two shards (`--shard 0/2`, `1/2`) after
   the first minutes of the dev legs showed about 5 Neon calls per minute per process (the
-  full dev legs averaged 12-16). Neither changes any answer.
+  full dev legs averaged 12-16). Neither changes any answer. Two small code commits (28f91e0,
+  37ebac7: the answers directory resolved at call time, and `--shard`) landed about a minute
+  after the dev legs started, so the dev legs ran from a tree one step behind the branch; the
+  config sha256 in every dev cache file matches `dev_choice.json`, so no answer is affected
+  (noted 2026-12-06 after review 1).
 - **D3, 2026-12-06, pricing.** Neon's price ($3.00 / $15.00 per M tokens, thinking billed as
   output) was read on Google's AI Studio pricing page on 2026-12-06; the Vertex AI pricing page
   did not render its table that day. Flash uses RampNet's `pricing.py` ($0.75 / $3.75, read
@@ -135,6 +142,15 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
 - **D5, 2026-12-06, scope (written after scoring).** The 1,635 other-side test views were not run (see the frozen choice
   above); the optional leg needed a second pull that was not part of the approved one.
 
+- **D6, 2026-12-06, after review 1 (no number changes).** (a) Whether a Gemini face exactly at
+  tau counts as `absent` no longer depends on the float path: `score` now compares the face
+  score and tau both rounded to 6 decimals (`absent()`), where before it relied on `p_present`
+  having been written to the answers CSV at 6 decimals. Ties still count as `absent`, as
+  pre-registered. Every committed file regenerates byte for byte after the change, and a test
+  now checks that. (b) `choose` and `score` refuse an answers file that does not cover its
+  split's views. (c) The pre-registration's "22 distinct values on 89 faces" was a typo for
+  90 faces.
+
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
 ## 2. What ran
@@ -142,11 +158,11 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
 | step | when (PST, 2026-12-06) | result |
 |---|---|---|
 | pull the 2,793 sampled-face views from klone | 08:19-08:22 | 1.23 GB, one `tar` stream; 2,793 of 2,793 sha256 match `input_manifest.json.gz` |
-| code + tests, prompts frozen | commit 59d0f43 | `tests/test_nosidewalk_gemini.py`, no network, no google-genai |
-| smoke, 4 dev views x 2 prompts x 2 models | 08:25 | 16 calls, all STOP, valid JSON; sets `max_output_tokens` (D1) |
-| dev legs, 4 x 426 views | 08:35-09:10 | 0 failures, 0 rate limits; `dev_choice.json` |
+| code + tests, prompts frozen | commit 59d0f43, 08:31:24 | `tests/test_nosidewalk_gemini.py`, no network, no google-genai |
+| smoke, 4 dev views x 2 prompts x 2 models | 08:31-08:34 (after the freeze at 08:31:24) | 16 calls, all STOP, valid JSON; sets `max_output_tokens` (D1) |
+| dev legs, 4 x 426 views | 08:35-09:09 | 0 failures, 0 rate limits; `dev_choice.json` |
 | **pre-registration pushed** | **commit 55f92ca, 09:10** | before any test-split call |
-| test legs: neon / P1 (2 shards), flash / P1 | 09:11-10:22 | 2,367 + 2,367 views, 0 failures, 0 rate limits |
+| test legs: neon / P1 (2 shards), flash / P1 | 09:10-10:22 (first call 09:10:26) | 2,367 + 2,367 views, 0 failures, 0 rate limits |
 | `score`, `figures` | 10:25 | `metrics.json`, `face_scores.csv`, `figures/`; a re-run reproduces each byte for byte |
 
 **Cost and time** (from `usage_ledger.jsonl`; dollars are estimates from the per-token prices in
@@ -239,6 +255,10 @@ CIs), which checks that the two arms were resampled the same way.
 - **The two arms sit at nearly the same recall** (0.74 vs 0.72), so the precision gap is a
   like-for-like comparison here, not an artefact of different operating points.
 - **Ties.** Gemini's 501 face scores take 53 distinct values; 3 faces sit exactly at tau.
+  Flash's coarser scores put **92 of its 502 observed faces exactly at its tau (0.02)**, i.e.
+  every view says `no` at 98. Its precision / recall row counts those ties as `absent`, as
+  pre-registered; counted as present, its recall would fall to about 0.38. Flash's row rests
+  on that tie rule.
 - **Flash is close to Neon**: AUC 0.986, discordant AUC 0.905 (497 faces both arms observe:
   segmentation 0.947 / 0.844), at about one-sixth of the cost per view. No interval was computed
   for it (reported leg).
@@ -248,26 +268,42 @@ CIs), which checks that the two arms were resampled the same way.
   the 11 false `absent`s. Gemini makes 71 errors on the same faces (66 missed, 5 false
   `absent`; 69 and 5 over all its observed faces), and segmentation gets 40 of those right.
   The arms miss different faces; Gemini's gain is mostly fewer false `absent`s (11 -> 5) at
-  the same recall.
+  the same recall. The splits are not stored in `metrics.json` (only the totals in
+  `reported.cross_errors` are); they follow from `face_scores.csv`: a test face is a Gemini
+  error when (`gem` <= 0.0575) differs from (`truth2` == `none`), a segmentation error when
+  (`seg` <= 0.030465) does.
+- **The side-swap null is not independent evidence here.** Gemini's swap discordant AUC
+  (0.088) is exactly 1 minus its discordant AUC (0.912): all 146 observed discordant faces come
+  in complete street pairs, so scoring each face with its partner's score gives the complement
+  by construction (and "discordant AUC minus swap null" is 2 x AUC - 1). The clause is kept as
+  PR 201 defined it; it adds nothing beyond the discordant AUC for this arm.
 - **Slices** (test, observed, Gemini): residential (412 faces) AUC 0.994, discordant 0.920, P
   0.98 / R 0.75; secondary (42) P 1.00 / R 0.43; tertiary (41) P 0.88 / R 0.77; primary (6) too
   small. By stratum: discordant faces P 0.90 / R 0.60 (side resolution is the hard part),
   absent-street faces R 0.77, no false `absent` on present-street faces.
 
-### What the errors look like (two seeded examples per kind, inspected by eye; images not committed)
+### What the errors look like (images not committed)
 
-- **Missed absent faces (69):** SDOT unimproved, Gemini face score just above tau. In the two
-  inspected faces most views say `no` at 92-98, and one view says `yes` at 75-85 (for example a
-  gravel parking shoulder with no walkway). The q75 pooling lets one `yes` view out of five lift
+Rule: from each error list (test faces, sorted by `face_uid`), `random.Random(20261127).sample`
+of 2 faces; the per-view answers of all 4 faces were read from `answers_neon_p1_test.csv`, and
+Claude (the implementing agent, not a human rater) looked at one view of one face per kind,
+named below.
+
+- **Missed absent faces (69):** SDOT unimproved, Gemini face score just above tau. The two drawn
+  faces are `seattle:10830:left` (score 0.15) and `seattle:2197:right` (0.08): most views say
+  `no` at 92-98, and one view says `yes` at 75-85. The view looked at
+  (`gsv_q08f7VdCspzcZxHMdZU5jA_10830_left`) shows a gravel parking shoulder with no walkway. The q75 pooling lets one `yes` view out of five lift
   the face above tau, the same mechanism that PR 201 found for driveways.
-- **False `absent` (5, all on discordant streets):** every view says `no` at 95-98. One inspected
-  face shows a curb edge with dense vegetation right behind it and no visible walkway; SDOT
-  counts the face as built, so this may be an overgrown or very narrow sidewalk, or a join error.
+- **False `absent` (5, all on discordant streets):** every view says `no` at 95-98. The two drawn
+  faces are `seattle:2190:left` and `seattle:22290:left`. The view looked at
+  (`gsv_C7KPiDrj1a9nR6ql1Bbrtg_2190_left`) shows a curb edge with dense vegetation right behind
+  it and no visible walkway; SDOT counts the face as built, so this may be an overgrown or very
+  narrow sidewalk, or a join error.
 
 ## 4. Caveats
 
 - **SDOT is silver ground truth** (see PR 201), and no human rater has looked at Gemini's
-  errors beyond the four views above.
+  errors; the two views above were looked at by Claude, not by a person.
 - **The prompts were not reviewed by Jon before the run**; P2's extra rules did not help on dev
   for either model.
 - **Gemini's scores are coarse** (confidences cluster at 85-100), so tau sits on a small set of
