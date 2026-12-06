@@ -7,3 +7,7 @@ docs/figures/seam-band-130/data/** text eol=lf
 tests/fixtures/multitype_submit/** text eol=lf
 # AI-validator inputs/outputs: their sha256s are recorded in the provenance JSONs, so store the bytes as is.
 runs/*/validation/validator_r3_* -text
+# NoSidewalk Gemini results: tests compare regenerated files to these byte for byte, so a CRLF
+# checkout must not rewrite them. The figure PNG is binary.
+docs/overnight/data/nosidewalk_gemini/** text eol=lf
+docs/overnight/data/nosidewalk_gemini/**/*.png binary

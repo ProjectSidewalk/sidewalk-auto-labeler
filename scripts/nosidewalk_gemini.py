@@ -328,10 +328,11 @@ class Guard:
     worst case would exceed the budget. Thread-safe.
 
         >>> g = Guard(budget=1.0, deadline=datetime(2100, 1, 1, tzinfo=timezone.utc))
-        >>> g.reserve(0.6); g.reserve(0.6)
+        >>> _ = g.reserve(0.6)
+        >>> g.reserve(0.6)  # doctest: +IGNORE_EXCEPTION_DETAIL
         Traceback (most recent call last):
         ...
-        nosidewalk_gemini.BudgetRefused: ...
+        BudgetRefused: spent 0.0000 + in flight 0.6000 + worst case 0.6000 would exceed ...
     """
 
     def __init__(self, budget, deadline, now=None):
@@ -723,12 +724,15 @@ def absent(score, tau):
 
 
 def check_complete(answer_rows, split, label, zs_dir=ZS_DIR):
-    """Refuse to score a partial leg: the answers must cover the split's view list exactly."""
+    """Refuse to score a partial leg: the answers must cover the split's view list exactly,
+    one row per view."""
     want = {v['view_id'] for v in view_list(split, zs_dir)}
-    have = {r['view_id'] for r in answer_rows}
-    if have != want:
+    ids = [r['view_id'] for r in answer_rows]
+    have = set(ids)
+    if have != want or len(ids) != len(have):
         raise SystemExit(f'{label}: answers cover {len(have & want)} of {len(want)} {split} '
-                         f'views ({len(have - want)} unexpected); finish or export the leg first')
+                         f'views ({len(have - want)} unexpected, {len(ids) - len(have)} '
+                         f'duplicated); finish or export the leg first')
 
 
 def comparison_label(verdict, exploratory):
@@ -913,7 +917,9 @@ def cmd_score(args):  # noqa: C901 (one linear report)
         return face_scores(a)
 
     prim_cfg, sec_cfg = choice['primary'], choice['second']
-    gem = gem_scores(prim_cfg, 'test') or {}
+    gem = gem_scores(prim_cfg, 'test')
+    if gem is None:     # the primary leg is decisive; only the second leg may be missing
+        sys.exit(f'missing {answers_path(*prim_cfg.split("/"), "test")}')
     gem2 = gem_scores(sec_cfg, 'test') or {}
     flt = lambda x: float(x) if x not in ('', None) else None  # noqa: E731
     for r in rows:

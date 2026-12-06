@@ -254,11 +254,13 @@ CIs), which checks that the two arms were resampled the same way.
 
 - **The two arms sit at nearly the same recall** (0.74 vs 0.72), so the precision gap is a
   like-for-like comparison here, not an artefact of different operating points.
-- **Ties.** Gemini's 501 face scores take 53 distinct values; 3 faces sit exactly at tau.
-  Flash's coarser scores put **92 of its 502 observed faces exactly at its tau (0.02)**, i.e.
-  every view says `no` at 98. Its precision / recall row counts those ties as `absent`, as
-  pre-registered; counted as present, its recall would fall to about 0.38. Flash's row rests
-  on that tie rule.
+- **Ties.** Gemini's 501 face scores take 52 distinct values in `face_scores.csv`
+  (`metrics.json` says 53, because it counts the unrounded scores, and two of them differ only
+  by float noise); 3 faces sit exactly at tau. Flash's coarser scores put **92 of its 502
+  observed faces exactly at its tau (0.02)**: on each of them the 75th-percentile view says
+  `no` at 98 (only 2 of the 92 have every view at `no` 98). Its precision / recall row counts
+  those ties as `absent`, as pre-registered; counted as present, its recall would fall to about
+  0.37. Flash's row rests on that tie rule.
 - **Flash is close to Neon**: AUC 0.986, discordant AUC 0.905 (497 faces both arms observe:
   segmentation 0.947 / 0.844), at about one-sixth of the cost per view. No interval was computed
   for it (reported leg).
@@ -268,10 +270,12 @@ CIs), which checks that the two arms were resampled the same way.
   the 11 false `absent`s. Gemini makes 71 errors on the same faces (66 missed, 5 false
   `absent`; 69 and 5 over all its observed faces), and segmentation gets 40 of those right.
   The arms miss different faces; Gemini's gain is mostly fewer false `absent`s (11 -> 5) at
-  the same recall. The splits are not stored in `metrics.json` (only the totals in
-  `reported.cross_errors` are); they follow from `face_scores.csv`: a test face is a Gemini
-  error when (`gem` <= 0.0575) differs from (`truth2` == `none`), a segmentation error when
-  (`seg` <= 0.030465) does.
+  the same recall. `reported.cross_errors` in `metrics.json` stores the error totals and
+  segmentation's split, but not Gemini's own split (66 / 5, and 69 / 5). All of them follow
+  from `face_scores.csv`: a test face is a Gemini error when (`gem` <= 0.0575) differs from
+  (`truth2` == `none`), a segmentation error when (`seg` <= 0.030465) does. The 80, the 71 and
+  the 66 / 5 count paired faces only (`gem` and `seg` both present); the 69 / 5 count every
+  face with a `gem` score (74 errors).
 - **The side-swap null is not independent evidence here.** Gemini's swap discordant AUC
   (0.088) is exactly 1 minus its discordant AUC (0.912): all 146 observed discordant faces come
   in complete street pairs, so scoring each face with its partner's score gives the complement
@@ -284,16 +288,21 @@ CIs), which checks that the two arms were resampled the same way.
 
 ### What the errors look like (images not committed)
 
-Rule: from each error list (test faces, sorted by `face_uid`), `random.Random(20261127).sample`
-of 2 faces; the per-view answers of all 4 faces were read from `answers_neon_p1_test.csv`, and
-Claude (the implementing agent, not a human rater) looked at one view of one face per kind,
-named below.
+Rule: the two error lists are Gemini's over all its observed test faces (69 missed, 5 false
+`absent`), each sorted by `face_uid`. One `random.Random(20261127)` instance draws
+`.sample(missed, 2)` first and then `.sample(false_absent, 2)` (a fresh instance for the second
+list draws a different pair). The per-view answers of all 4 faces were read from
+`answers_neon_p1_test.csv`, and Claude (the implementing agent, not a human rater) looked at
+the views named below.
 
 - **Missed absent faces (69):** SDOT unimproved, Gemini face score just above tau. The two drawn
-  faces are `seattle:10830:left` (score 0.15) and `seattle:2197:right` (0.08): most views say
-  `no` at 92-98, and one view says `yes` at 75-85. The view looked at
-  (`gsv_q08f7VdCspzcZxHMdZU5jA_10830_left`) shows a gravel parking shoulder with no walkway. The q75 pooling lets one `yes` view out of five lift
-  the face above tau, the same mechanism that PR 201 found for driveways.
+  faces are `seattle:10830:left` (score 0.15) and `seattle:2197:right` (0.08): four of each
+  face's five views say `no` at 85-98, and one says `yes` (75 and 85). The q75 pooling lets that
+  one `yes` view lift the face above tau, the same mechanism that PR 201 found for driveways.
+  Two views of `10830:left` were looked at. A `no` view (`gsv_q08f7VdCspzcZxHMdZU5jA_10830_left`,
+  `no` at 98) shows a gravel parking shoulder with no walkway. The `yes` view that lifted the
+  score (`gsv_uFRiWgRIFgURA6d5JMxelA_10830_left`, `yes` at 75) shows a strip of pavers between
+  the road and a wooden fence, which reads as a walkway.
 - **False `absent` (5, all on discordant streets):** every view says `no` at 95-98. The two drawn
   faces are `seattle:2190:left` and `seattle:22290:left`. The view looked at
   (`gsv_C7KPiDrj1a9nR6ql1Bbrtg_2190_left`) shows a curb edge with dense vegetation right behind

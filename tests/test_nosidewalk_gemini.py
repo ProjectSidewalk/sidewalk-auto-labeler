@@ -3,8 +3,10 @@
 No network and no google-genai import: the client is a fake with the same `.generate`.
 Each test names the bug it exists to catch.
 """
+import csv
 import gzip
 import json
+import shutil
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -340,23 +342,32 @@ def _dirs(tmp_path):
 
 # --- the committed results regenerate byte for byte (choose + score, real data) ---------------
 
-def test_choose_and_score_regenerate_the_committed_files(tmp_path, monkeypatch, capsys):
-    """Kills any change to the code that produces both verdicts: the dev choice, tau, the
-    paired set, the swap null, the discordant AUC, the difference signs, the `<=` at tau.
-    Runs the full 2,000-rep bootstrap on the committed answers (about 15 s)."""
-    import shutil
+class _Boot:
+    n_boot = 2000
+
+
+def _committed(tmp_path, monkeypatch, dev_choice=False):
+    """Copy the committed answers (and dev_choice.json) to tmp_path and point DATA_DIR there."""
     src = ng.DATA_DIR
-    if not (src / 'metrics.json').exists():
-        pytest.skip('results not committed yet')
+    assert (src / 'metrics.json').exists(), 'committed results missing'
     for p in src.glob('answers_*.csv'):
         shutil.copy(p, tmp_path / p.name)
+    if dev_choice:
+        shutil.copy(src / 'dev_choice.json', tmp_path / 'dev_choice.json')
     monkeypatch.setattr(ng, 'DATA_DIR', tmp_path)
+    return src
+
+
+def test_choose_and_score_regenerate_the_committed_files(tmp_path, monkeypatch, capsys):
+    """Kills changes that move a committed number: the dev choice, tau, the paired set, the
+    swap null, the discordant AUC, the difference signs, the `<=` at tau. It cannot see code
+    paths the committed run never takes (a P2 primary, a tie that only a float path creates);
+    the tests below cover those. Runs the full 2,000-rep bootstrap (about 15 s)."""
+    src = _committed(tmp_path, monkeypatch)
     ng.cmd_choose(None)
     assert (tmp_path / 'dev_choice.json').read_bytes() == (src / 'dev_choice.json').read_bytes()
 
-    class Args:
-        n_boot = 2000
-    ng.cmd_score(Args)
+    ng.cmd_score(_Boot)
     for name in ('metrics.json', 'face_scores.csv'):
         assert (tmp_path / name).read_bytes() == (src / name).read_bytes(), name
 
@@ -372,19 +383,61 @@ def test_views_split_dev_and_test_and_smoke_stays_on_dev():
     assert len(smoke) == 4 and smoke <= dev
 
 
-def test_dev_tie_break_is_discordant_auc():
-    """Kills: dropping the tie-break (the choice would then fall to the name). Both configs
-    have weighted AUC 1.0 on the pooled faces; only `b_better_disc` also separates the two
-    stratum-D faces, so it must win even though the other name sorts later."""
-    dev = [{'face_uid': 'a0', 'truth2': 'none', 'weight': 1.0, 'stratum': 'A'},
-           {'face_uid': 'p0', 'truth2': 'present', 'weight': 1.0, 'stratum': 'P'},
-           {'face_uid': 'd0', 'truth2': 'none', 'weight': 0.0, 'stratum': 'D'},
-           {'face_uid': 'd1', 'truth2': 'present', 'weight': 0.0, 'stratum': 'D'}]
-    b = {'a0': 0.1, 'p0': 0.9, 'd0': 0.2, 'd1': 0.8}
-    z = {'a0': 0.1, 'p0': 0.9, 'd0': 0.8, 'd1': 0.2}
-    best, table, _ = ng.choose_config(dev, {'b_better_disc': b, 'z_worse_disc': z})
-    assert table['b_better_disc']['common_auc_w'] == table['z_worse_disc']['common_auc_w']
-    assert best == 'b_better_disc'
+def _f(uid, truth2, stratum, weight):
+    return {'face_uid': uid, 'truth2': truth2, 'weight': weight, 'stratum': stratum}
+
+
+@pytest.mark.parametrize('better, worse, better_first', [
+    ('b_better_disc', 'z_worse_disc', True),
+    ('b_better_disc', 'z_worse_disc', False),   # kills: first listed wins
+    ('z_better_disc', 'b_worse_disc', True)])   # kills: smaller name wins
+def test_dev_tie_break_is_discordant_auc(better, worse, better_first):
+    """Kills: dropping the tie-break, so that the choice falls to the name or to the order.
+    Both configs have weighted AUC 1.0 on the pooled faces; only `better` also separates the
+    two stratum-D faces, so it must win whatever its name and position."""
+    dev = [_f('a0', 'none', 'A', 1.0), _f('p0', 'present', 'P', 1.0),
+           _f('d0', 'none', 'D', 0.0), _f('d1', 'present', 'D', 0.0)]
+    good = {'a0': 0.1, 'p0': 0.9, 'd0': 0.2, 'd1': 0.8}
+    bad = {'a0': 0.1, 'p0': 0.9, 'd0': 0.8, 'd1': 0.2}
+    configs = {better: good, worse: bad} if better_first else {worse: bad, better: good}
+    best, table, _ = ng.choose_config(dev, configs)
+    assert table[better]['common_auc_w'] == table[worse]['common_auc_w']
+    assert best == better
+
+
+@pytest.mark.parametrize('names', [('b_auc', 'z_disc'), ('z_auc', 'b_disc')])
+def test_dev_choice_ranks_weighted_auc_before_discordant_auc(names):
+    """Kills: ranking on discordant AUC first. `auc` has the higher weighted AUC and the lower
+    discordant AUC, so the pre-registered order picks it."""
+    auc, disc = names
+    dev = [_f('a0', 'none', 'A', 1.0), _f('a1', 'none', 'A', 1.0),
+           _f('p0', 'present', 'P', 1.0), _f('p1', 'present', 'P', 1.0),
+           _f('d0', 'none', 'D', 0.0), _f('d1', 'present', 'D', 0.0)]
+    configs = {auc: {'a0': .1, 'a1': .2, 'p0': .8, 'p1': .9, 'd0': .9, 'd1': .1},
+               disc: {'a0': .1, 'a1': .85, 'p0': .8, 'p1': .9, 'd0': .1, 'd1': .9}}
+    best, t, _ = ng.choose_config(dev, configs)
+    assert t[auc]['common_auc_w'] > t[disc]['common_auc_w']
+    assert t[auc]['common_disc_auc'] < t[disc]['common_disc_auc']
+    assert best == auc
+
+
+def test_dev_tie_break_uses_common_faces_not_own_faces():
+    """Kills: breaking the weighted-AUC tie on each config's own-face discordant AUC.
+    `z_common` separates the common discordant faces better (0.75 vs 0.5); `b_own` also observes
+    four more discordant faces that it ranks perfectly, which lifts its own-face AUC above."""
+    dev = [_f('a0', 'none', 'A', 1.0), _f('p0', 'present', 'P', 1.0),
+           _f('n0', 'none', 'D', 0.0), _f('n1', 'none', 'D', 0.0),
+           _f('q0', 'present', 'D', 0.0), _f('q1', 'present', 'D', 0.0),
+           _f('n2', 'none', 'D', 0.0), _f('n3', 'none', 'D', 0.0),
+           _f('q2', 'present', 'D', 0.0), _f('q3', 'present', 'D', 0.0)]
+    common = {'z_common': {'a0': .1, 'p0': .9, 'n0': .1, 'n1': .3, 'q0': .2, 'q1': .9},
+              'b_own': {'a0': .1, 'p0': .9, 'n0': .6, 'n1': .7, 'q0': .5, 'q1': .9,
+                        'n2': .01, 'n3': .02, 'q2': .99, 'q3': .98}}
+    best, t, _ = ng.choose_config(dev, common)
+    assert t['z_common']['common_auc_w'] == t['b_own']['common_auc_w']
+    assert t['z_common']['common_disc_auc'] > t['b_own']['common_disc_auc']
+    assert t['z_common']['own_disc_auc'] < t['b_own']['own_disc_auc']
+    assert best == 'z_common'
 
 
 def test_exploratory_label_only_for_a_p2_better():
@@ -411,3 +464,90 @@ def test_partial_leg_is_refused():
     with pytest.raises(SystemExit):
         ng.check_complete(rows, 'dev', 'x')
     ng.check_complete(rows + [{'view_id': ng.view_list('dev')[-1]['view_id']}], 'dev', 'x')
+
+
+def test_gem_block_counts_a_tie_at_tau_as_absent():
+    """Kills: gem_block deciding `absent` with a raw `<=` (a view `no` at 98 pools to
+    0.020000000000000018, above tau 0.02 by float noise only)."""
+    rows = [{'s': 1 - 98 / 100, 'truth2': 'none', 'weight': 1.0, 'stratum': 'A'},
+            {'s': 0.9, 'truth2': 'present', 'weight': 1.0, 'stratum': 'P'}]
+    m = ng.gem_block(rows, 's', 0.02)
+    assert (m['precision'], m['recall']) == (1.0, 1.0)
+
+
+def test_score_decides_every_gemini_tie_through_absent(tmp_path, monkeypatch):
+    """Kills: any Gemini path in cmd_score deciding `absent` with a raw `<=` (gem_block, the
+    paired rows, the cross errors, the second-model arm, the slices). Every pooled score is
+    raised by 4e-7, under the 6-decimal rounding: absent() still counts the 3 Neon and 92 Flash
+    ties as absent, and a raw `<=` would not. Ranks do not change, so every committed number
+    must come back. Runs the full 2,000-rep bootstrap (about 15 s)."""
+    src = _committed(tmp_path, monkeypatch, dev_choice=True)
+    pool = ng.face_scores
+    monkeypatch.setattr(ng, 'face_scores', lambda rows: {
+        fu: dict(f, score=None if f['score'] is None else f['score'] + 4e-7)
+        for fu, f in pool(rows).items()})
+    ng.cmd_score(_Boot)
+    assert (tmp_path / 'face_scores.csv').read_bytes() == (src / 'face_scores.csv').read_bytes()
+    got, want = (json.loads((d / 'metrics.json').read_text(encoding='utf-8'))
+                 for d in (tmp_path, src))
+    for m in (got, want):   # counts raw floats, which the nudge can merge (see the doc's Ties)
+        m['reported']['gemini_ties'].pop('distinct_face_scores')
+    assert got == want
+
+
+def test_a_p2_dev_win_labels_the_comparison_exploratory(tmp_path, monkeypatch):
+    """Kills: cmd_choose never setting `exploratory_if_better`, or cmd_score not passing it
+    to comparison_label. The committed run has P1 primary, so a P2 win is forced here."""
+    src = _committed(tmp_path, monkeypatch)
+    choose = ng.choose_config
+    monkeypatch.setattr(ng, 'choose_config',
+                        lambda dev, configs: ('neon/p2',) + choose(dev, configs)[1:])
+    ng.cmd_choose(None)
+    choice = json.loads((tmp_path / 'dev_choice.json').read_text(encoding='utf-8'))
+    assert (choice['primary'], choice['exploratory_if_better']) == ('neon/p2', True)
+    shutil.copy(src / 'answers_neon_p1_test.csv', tmp_path / 'answers_neon_p2_test.csv')
+    monkeypatch.setattr(ng, 'comparison_verdict', lambda disc, auc: 'BETTER')
+
+    class FewReps:
+        n_boot = 20
+    ng.cmd_score(FewReps)
+    metrics = json.loads((tmp_path / 'metrics.json').read_text(encoding='utf-8'))
+    assert metrics['comparison'] == 'BETTER (exploratory: P2 won dev)'
+
+
+def _damage(path, how):
+    with open(path, newline='', encoding='utf-8') as f:
+        reader = csv.DictReader(f)
+        fields, rows = reader.fieldnames, list(reader)
+    if how == 'drop':
+        rows = rows[:-1]
+    elif how == 'extra':
+        rows.append(dict(rows[-1], view_id=rows[-1]['view_id'] + '_extra'))
+    else:
+        rows.append(dict(rows[-1]))
+    with open(path, 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+@pytest.mark.parametrize('how', ['drop', 'extra', 'duplicate'])
+def test_choose_and_score_refuse_an_incomplete_leg(tmp_path, monkeypatch, how):
+    """Kills: dropping the check_complete call from cmd_choose or from cmd_score, or a check
+    that accepts unexpected or duplicated views (a duplicate gives its face an extra view)."""
+    src = _committed(tmp_path, monkeypatch, dev_choice=True)
+    _damage(tmp_path / 'answers_flash_p2_dev.csv', how)
+    with pytest.raises(SystemExit, match='flash/p2'):
+        ng.cmd_choose(None)
+    shutil.copy(src / 'answers_flash_p2_dev.csv', tmp_path / 'answers_flash_p2_dev.csv')
+    _damage(tmp_path / 'answers_neon_p1_test.csv', how)
+    with pytest.raises(SystemExit, match='neon/p1'):
+        ng.cmd_score(_Boot)
+
+
+def test_score_refuses_a_missing_primary_leg(tmp_path, monkeypatch):
+    """Kills: scoring with no primary test answers, which reported STOP / NOT SHOWN."""
+    _committed(tmp_path, monkeypatch, dev_choice=True)
+    (tmp_path / 'answers_neon_p1_test.csv').unlink()
+    with pytest.raises(SystemExit, match='answers_neon_p1_test.csv'):
+        ng.cmd_score(_Boot)
