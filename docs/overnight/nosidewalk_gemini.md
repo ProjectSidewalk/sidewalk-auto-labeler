@@ -180,7 +180,8 @@ reconciled against the billing console.
    rule: discordant AUC +0.069 [+0.013, +0.127], weighted AUC +0.043 [+0.024, +0.066] (figure;
    `figures/auc_comparison.csv`).
 3. At nearly the same recall, the gain is fewer false `absent` calls (5 vs 11 on the paired
-   faces), which is what would make AI NoSidewalk labels safe to send (`reported.cross_errors`).
+   faces), the error that costs most if AI NoSidewalk labels are ever sent; sending them would
+   still need the server change PR 201 describes (`reported.cross_errors`).
 4. Gemini 3.8 Flash is close behind (AUC 0.986, discordant 0.905) at about one-sixth of Neon's
    cost per view (`second_model`, `usage_ledger.jsonl`).
 5. The extra rules in P2 (driveways, cross streets, asphalt) did not help either model on dev
