@@ -216,6 +216,20 @@ def test_artifacts_are_byte_stable(tmp_path):
     assert gzip.decompress(b1) == b'hello\n'
 
 
+def test_committed_artifacts_are_lf_and_rounded():
+    """Kills: a hand-edited or older-writer artifact (CRLF, or more digits than the writer
+    rounds to), which would break the byte-for-byte re-score claim in the doc."""
+    import re
+    d = ng.DATA_DIR
+    for name in ('metrics.json', 'dev_choice.json', 'face_scores.csv'):
+        p = d / name
+        if not p.exists():
+            pytest.skip('results not committed yet')
+        raw = p.read_bytes()
+        assert b'\r' not in raw, name
+        assert not re.search(rb'\d\.\d{7,}', raw), name
+
+
 def test_answers_csv_round_trips(tmp_path):
     views, client = _setup(tmp_path, n=2)
     ng.run_leg(views, 'flash', 'p1', client, leg='t', budget=10.0, **_dirs(tmp_path))

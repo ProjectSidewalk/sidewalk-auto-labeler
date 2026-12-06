@@ -1,0 +1,7 @@
+panel,metric,arm,point,ci_lo,ci_hi,n_faces
+arms,weighted AUC,segmentation,0.946857,0.922635,0.966707,496
+arms,weighted AUC,gemini,0.9901,0.984325,0.994664,496
+difference,weighted AUC,gemini minus segmentation,0.043243,0.023831,0.06639,496
+arms,discordant AUC,segmentation,0.843607,0.783414,0.899802,496
+arms,discordant AUC,gemini,0.912196,0.86924,0.950012,496
+difference,discordant AUC,gemini minus segmentation,0.068588,0.013234,0.127134,496

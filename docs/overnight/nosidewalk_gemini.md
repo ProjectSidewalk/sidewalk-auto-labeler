@@ -122,10 +122,206 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
   concurrency 4, the four dev legs at the same time. Each leg writes its own ledger file
   (two threads appending to one file on Windows can overwrite a line; found by the ledger test
   before any call). The Neon test leg was split into two shards (`--shard 0/2`, `1/2`) after
-  the dev legs showed about 5 Neon calls per minute per process. Neither changes any answer.
+  the first minutes of the dev legs showed about 5 Neon calls per minute per process (the
+  full dev legs averaged 12-16). Neither changes any answer.
 - **D3, 2026-12-06, pricing.** Neon's price ($3.00 / $15.00 per M tokens, thinking billed as
   output) was read on Google's AI Studio pricing page on 2026-12-06; the Vertex AI pricing page
   did not render its table that day. Flash uses RampNet's `pricing.py` ($0.75 / $3.75, read
   2026-11-08, re-read 2026-12-06). Token counts are the durable record; dollars are estimates.
 
+- **D4, 2026-12-06, bookkeeping (written after scoring).** The pre-registration commit (55f92ca) says the usage ledger
+  is committed, but `*.jsonl` is git-ignored in this repo, so the file was not in it. It is added
+  (forced) with the results; its rows are timestamped and match the per-leg files outside the repo.
+- **D5, 2026-12-06, scope (written after scoring).** The 1,635 other-side test views were not run (see the frozen choice
+  above); the optional leg needed a second pull that was not part of the approved one.
+
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
+
+## 2. What ran
+
+| step | when (PST, 2026-12-06) | result |
+|---|---|---|
+| pull the 2,793 sampled-face views from klone | 08:19-08:22 | 1.23 GB, one `tar` stream; 2,793 of 2,793 sha256 match `input_manifest.json.gz` |
+| code + tests, prompts frozen | commit 59d0f43 | `tests/test_nosidewalk_gemini.py`, no network, no google-genai |
+| smoke, 4 dev views x 2 prompts x 2 models | 08:25 | 16 calls, all STOP, valid JSON; sets `max_output_tokens` (D1) |
+| dev legs, 4 x 426 views | 08:35-09:10 | 0 failures, 0 rate limits; `dev_choice.json` |
+| **pre-registration pushed** | **commit 55f92ca, 09:10** | before any test-split call |
+| test legs: neon / P1 (2 shards), flash / P1 | 09:11-10:22 | 2,367 + 2,367 views, 0 failures, 0 rate limits |
+| `score`, `figures` | 10:25 | `metrics.json`, `face_scores.csv`, `figures/`; a re-run reproduces each byte for byte |
+
+**Cost and time** (from `usage_ledger.jsonl`; dollars are estimates from the per-token prices in
+D3, thinking tokens billed as output; Vertex calls carried the labels
+`experiment=nosidewalk-gemini`, `leg=<leg>` for attribution in billing):
+
+| leg | model | calls | input tokens | output tokens (of which thinking) | est. USD | wall min |
+|---|---|---|---|---|---|---|
+| smoke (4 legs) | both | 16 | 21,620 | 16,535 (16,191) | 0.19 | 2.1 |
+| dev-neon-p1 | gemini-4-neon | 426 | 598,104 | 367,676 (356,298) | 7.31 | 34.2 |
+| dev-neon-p2 | gemini-4-neon | 426 | 613,014 | 350,475 (339,036) | 7.10 | 27.3 |
+| dev-flash-p1 | gemini-3.8-flash | 426 | 538,038 | 147,856 (141,366) | 0.96 | 9.4 |
+| dev-flash-p2 | gemini-3.8-flash | 426 | 553,374 | 156,067 (149,680) | 1.00 | 9.5 |
+| test-neon-p1 (2 shards) | gemini-4-neon | 2,367 | 3,323,268 | 1,529,486 (1,465,796) | 32.91 | 71.7 (shards in parallel) |
+| test-flash-p1 | gemini-3.8-flash | 2,367 | 2,989,521 | 769,355 (733,913) | 5.13 | 48.9 |
+| **total** | | **6,454** | | | **54.60** | |
+
+Per view, Neon costs about $0.014 and Flash about $0.002. Neon's input is about 1,400 tokens per
+1024 px view, and its output is almost all thinking (a few hundred tokens for most views, but 21 of the 2,793
+neon / P1 calls, and 5 of the 426 neon / P2 dev calls, ran to the 16,384-token cap and
+returned nothing). The estimates have not been
+reconciled against the billing console.
+
+## 3. Results (test set; configuration and tau fixed on dev first)
+
+**Key takeaways**
+
+1. Gemini 4 Neon with the generic prompt meets every CONTINUE clause of PR 201's rule on its own:
+   precision 0.978 at recall 0.733, discordant AUC 0.912 (`metrics.json` `point.gem_*`).
+2. Against the segmentation arm on the same 496 faces it is **BETTER** under the pre-registered
+   rule: discordant AUC +0.069 [+0.013, +0.127], weighted AUC +0.043 [+0.024, +0.066] (figure;
+   `figures/auc_comparison.csv`).
+3. At nearly the same recall, the gain is fewer false `absent` calls (5 vs 11 on the paired
+   faces), which is what would make AI NoSidewalk labels safe to send (`reported.cross_errors`).
+4. Gemini 3.8 Flash is close behind (AUC 0.986, discordant 0.905) at about one-sixth of Neon's
+   cost per view (`second_model`, `usage_ledger.jsonl`).
+5. The extra rules in P2 (driveways, cross streets, asphalt) did not help either model on dev
+   (`dev_choice.json`).
+
+Primary: `gemini-4-neon`, P1, tau 0.0575. 501 of 509 test faces observed (coverage 0.984);
+15 of 2,367 test views ended MAX_TOKENS and 3 answered `cannot_tell`, all unobserved.
+
+![Both arms' AUCs on the same 496 test faces, and the paired difference](data/nosidewalk_gemini/figures/auc_comparison.png)
+
+*Figure: on the 496 test faces both arms observe, Gemini's weighted and discordant AUCs sit
+above the segmentation arm's, and both paired-difference intervals exclude 0. Data:
+`figures/auc_comparison.csv`. Alt text: two dot-and-interval panels; left, weighted AUC
+Gemini 0.990 vs segmentation 0.947 and discordant AUC 0.912 vs 0.844; right, differences +0.043
+[+0.024, +0.066] and +0.069 [+0.013, +0.127], both right of 0.*
+
+### Gemini's own verdict (PR 201's rule, unchanged): **CONTINUE**
+
+| metric | Gemini (neon / P1) | 95% CI | segmentation (PR 201) | bar |
+|---|---|---|---|---|
+| AUC, absent vs present (pop.-weighted) | **0.990** | 0.985-0.995 | 0.947 | |
+| precision of `absent` at tau (pop.-weighted) | **0.978** | 0.959-0.995 | 0.924 | CONTINUE >= 0.80 |
+| recall of `absent` at tau | 0.733 | 0.676-0.788 | 0.721 | target 0.67 |
+| discordant-street AUC | **0.912** (146 faces) | 0.869-0.950 | 0.844 (145) | CONTINUE >= 0.80 |
+| side-swap null, discordant AUC | **0.088** | 0.050-0.131 | 0.158 | collapses if <= 0.55 |
+| discordant AUC minus swap null | 0.825 | 0.738-0.900 | 0.685 | STOP if <= 0.05 |
+| AUC minus way-type prior | **0.402** | 0.366-0.438 | 0.356 | beats if CI > 0 |
+| coverage | **0.984** | 0.969-0.996 | 0.976 | STOP < 0.50 |
+
+Every CONTINUE clause holds and no STOP clause does. Unlike the segmentation arm, the
+discordant AUC's CI lower bound (0.869) also clears 0.80.
+
+### The comparison: **BETTER**
+
+On the 496 test faces both arms observe (one paired bootstrap, 2,000 reps, seed 20261127):
+
+| | Gemini | segmentation | difference (Gemini - seg.) | 95% CI | rule |
+|---|---|---|---|---|---|
+| weighted AUC | 0.990 | 0.947 | **+0.043** | +0.024 to +0.066 | lower bound > -0.02: yes |
+| discordant AUC | 0.912 | 0.844 | **+0.069** | +0.013 to +0.127 | CI above 0: yes |
+
+P1 (the generic prompt) won dev, so BETTER is not labelled exploratory. The segmentation
+arm's numbers inside this bootstrap reproduce PR 201's `metrics.json` exactly (points and
+CIs), which checks that the two arms were resampled the same way.
+
+### Reported, not decisive
+
+| row (496 paired test faces, pop.-weighted) | precision of `absent` | recall |
+|---|---|---|
+| Gemini at its dev tau (0.0575) | 0.978 | 0.739 |
+| segmentation at its dev tau (0.0305) | 0.923 | 0.720 |
+| ensemble: `absent` only when both say absent | 0.983 | 0.570 |
+| second model, `gemini-3.8-flash` / P1 at its dev tau 0.020 (all its 502 observed test faces) | 0.978 | 0.734 |
+
+- **The two arms sit at nearly the same recall** (0.74 vs 0.72), so the precision gap is a
+  like-for-like comparison here, not an artefact of different operating points.
+- **Ties.** Gemini's 501 face scores take 53 distinct values; 3 faces sit exactly at tau.
+- **Flash is close to Neon**: AUC 0.986, discordant AUC 0.905 (497 faces both arms observe:
+  segmentation 0.947 / 0.844), at about one-sixth of the cost per view. No interval was computed
+  for it (reported leg).
+- **The ensemble** buys almost no precision (0.978 -> 0.983) for a large recall loss.
+- **Errors at each arm's own tau, paired faces.** Segmentation makes 80 errors (69 missed
+  absent faces, 11 false `absent`); Gemini gets 49 of them right, 41 of the 69 misses and 8 of
+  the 11 false `absent`s. Gemini makes 71 errors on the same faces (66 missed, 5 false
+  `absent`; 69 and 5 over all its observed faces), and segmentation gets 40 of those right.
+  The arms miss different faces; Gemini's gain is mostly fewer false `absent`s (11 -> 5) at
+  the same recall.
+- **Slices** (test, observed, Gemini): residential (412 faces) AUC 0.994, discordant 0.920, P
+  0.98 / R 0.75; secondary (42) P 1.00 / R 0.43; tertiary (41) P 0.88 / R 0.77; primary (6) too
+  small. By stratum: discordant faces P 0.90 / R 0.60 (side resolution is the hard part),
+  absent-street faces R 0.77, no false `absent` on present-street faces.
+
+### What the errors look like (two seeded examples per kind, inspected by eye; images not committed)
+
+- **Missed absent faces (69):** SDOT unimproved, Gemini face score just above tau. In the two
+  inspected faces most views say `no` at 92-98, and one view says `yes` at 75-85 (for example a
+  gravel parking shoulder with no walkway). The q75 pooling lets one `yes` view out of five lift
+  the face above tau, the same mechanism that PR 201 found for driveways.
+- **False `absent` (5, all on discordant streets):** every view says `no` at 95-98. One inspected
+  face shows a curb edge with dense vegetation right behind it and no visible walkway; SDOT
+  counts the face as built, so this may be an overgrown or very narrow sidewalk, or a join error.
+
+## 4. Caveats
+
+- **SDOT is silver ground truth** (see PR 201), and no human rater has looked at Gemini's
+  errors beyond the four views above.
+- **The prompts were not reviewed by Jon before the run**; P2's extra rules did not help on dev
+  for either model.
+- **Gemini's scores are coarse** (confidences cluster at 85-100), so tau sits on a small set of
+  face-score values; a different dev sample could move it a step.
+- **Seattle only, recent Google car imagery, one view geometry.** The same views were used for
+  both arms, so the comparison is fair, but neither arm has been tried on Mapillary or Panoramax
+  imagery here.
+- The all-faces side-swap null and the street-mean score need the other-side views, which were
+  not run, so they stay segmentation-only.
+- A model or prompt update on the provider side can change answers; `model_version` is stored with
+  every cached response, and the answers CSVs keep each response text and its token counts.
+
+## 5. Replication
+
+```bash
+# 1. The exact views the segmentation arm rendered (PR 201's klone work dir), checked against
+#    docs/overnight/data/nosidewalk_zeroshot/input_manifest.json.gz; any copy whose sha256 matches works.
+#    Default location: D:/data/nosidewalk_zeroshot/views/gsv (set NOSIDEWALK_WORK to change it).
+# 2. Calls (google-genai; ADC for a Vertex project; any venv with google-genai >= 2.14 and numpy):
+python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --smoke 4 --leg smoke-neon-p1 --budget 2
+python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --split dev --leg dev-neon-p1 --budget 25
+python scripts/nosidewalk_gemini.py run --model neon  --prompt p2 --split dev --leg dev-neon-p2 --budget 25
+python scripts/nosidewalk_gemini.py run --model flash --prompt p1 --split dev --leg dev-flash-p1 --budget 8
+python scripts/nosidewalk_gemini.py run --model flash --prompt p2 --split dev --leg dev-flash-p2 --budget 8
+python scripts/nosidewalk_gemini.py choose                       # -> dev_choice.json
+python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --split test --shard 0/2 --leg test-neon-p1-s0 --budget 40
+python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --split test --shard 1/2 --leg test-neon-p1-s1 --budget 40
+python scripts/nosidewalk_gemini.py export --model neon --prompt p1 --split test
+python scripts/nosidewalk_gemini.py run --model flash --prompt p1 --split test --leg test-flash-p1 --budget 12
+python scripts/nosidewalk_gemini.py ledger                       # copies the per-leg ledgers in
+# 3. Scoring and the figure, from the committed files alone (no network):
+python scripts/nosidewalk_gemini.py score                        # reproduces metrics.json, face_scores.csv
+python scripts/nosidewalk_gemini.py figures                      # reproduces figures/ byte for byte
+```
+
+Run on Windows 11 with google-genai 2.14.0 (calls) and Python 3.12 / numpy / matplotlib 3.11.2
+(scoring). Raw responses are cached one file per (model, config sha, view) under
+`gemini_cache/`, outside the repo, so a re-run of a leg makes no calls; the committed answers
+CSVs carry every response's text, finish reason and token counts. Re-running the calls
+themselves need not reproduce the answers exactly (provider-side model updates), which is why
+the answers are committed.
+
+### Where each number lives
+
+| number | file | key / column |
+|---|---|---|
+| dev table, primary, tau, second model | `data/nosidewalk_gemini/dev_choice.json` | `table`, `primary`, `tau`, `second`, `tau_second` |
+| Gemini verdict and clauses | `data/nosidewalk_gemini/metrics.json` | `gemini_verdict`, `gemini_clauses` |
+| Gemini test metrics + CIs | same | `point.gem_*`, `ci95.gem_*` |
+| paired comparison + CIs, verdict | same | `point.paired_*`, `point.diff_*`, `ci95.diff_*`, `comparison` |
+| segmentation inside the same bootstrap | same | `point.seg_*`, `ci95.seg_*` |
+| precision / recall at own tau, ensemble, ties, cross errors | same | `reported` |
+| second model | same | `second_model` |
+| slices | same | `slices` |
+| per-face scores, both arms | `data/nosidewalk_gemini/face_scores.csv` | `seg`, `gem`, `gem_swap`, `gem2` |
+| per-view answers | `data/nosidewalk_gemini/answers_<model>_<prompt>_<split>.csv` | `answer`, `confidence`, `p_present`, `finish_reason` |
+| tokens, cost, wall time per leg | `data/nosidewalk_gemini/usage_ledger.jsonl` | `kind: leg_summary` rows (sum `kind: chunk` rows for spend) |
+| the figure and its data | `data/nosidewalk_gemini/figures/` | `auc_comparison.{png,svg,csv}` |

@@ -1071,8 +1071,8 @@ def cmd_figures(args):
                     ha='center', color='#333333', fontsize=9)
     a2.axvline(0, color='#9c9c9c', lw=1)
     a2.axvline(BETTER_AUC_MARGIN, color='#9c9c9c', lw=1, ls=':')
-    a2.annotate('-0.02 margin\n(weighted AUC)', (BETTER_AUC_MARGIN, -0.45), xytext=(-4, 0),
-                textcoords='offset points', fontsize=8, color='#666666', ha='right')
+    a2.annotate('-0.02 margin (weighted AUC)', (BETTER_AUC_MARGIN, 1.45), xytext=(4, 0),
+                textcoords='offset points', fontsize=8, color='#666666', ha='left')
     a2.set_yticks(range(len(metrics_order)), metrics_order)
     a2.set_ylim(-0.6, 1.6)
     a2.invert_yaxis()
