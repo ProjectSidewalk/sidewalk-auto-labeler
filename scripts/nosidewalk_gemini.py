@@ -668,11 +668,11 @@ def answers_rows(views, model_key, prompt_id, cache_dir=CACHE_DIR):
     return rows
 
 
-def answers_path(model_key, prompt_id, split, data_dir=DATA_DIR):
-    return Path(data_dir) / f'answers_{model_key}_{prompt_id}_{split}.csv'
+def answers_path(model_key, prompt_id, split, data_dir=None):
+    return Path(data_dir or DATA_DIR) / f'answers_{model_key}_{prompt_id}_{split}.csv'
 
 
-def load_answers(model_key, prompt_id, split, data_dir=DATA_DIR):
+def load_answers(model_key, prompt_id, split, data_dir=None):
     p = answers_path(model_key, prompt_id, split, data_dir)
     if not p.exists():
         return None
