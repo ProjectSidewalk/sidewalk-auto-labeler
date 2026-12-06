@@ -22,6 +22,8 @@ Subcommands:
     python scripts/nosidewalk_gemini.py choose
     # test: Gemini's own verdict, the paired comparison with the segmentation arm, reported rows
     python scripts/nosidewalk_gemini.py score
+    # the comparison figure, from the committed metrics.json (matplotlib; no network)
+    python scripts/nosidewalk_gemini.py figures
 
 `run` needs google-genai (not in requirements.txt; RampNet's venv has it) and Application
 Default Credentials for the Vertex project. `choose` and `score` need only numpy and the
@@ -1004,6 +1006,89 @@ def cmd_score(args):  # noqa: C901 (one linear report)
                              'point': point, 'ci95': cis}), indent=1, sort_keys=True))
 
 
+FIG_COLORS = {'segmentation': '#257de0', 'gemini': '#f47230'}   # validated categorical slots 1-2
+
+
+def figure_rows(metrics):
+    """The numbers the comparison figure draws, one row per (panel, metric, arm)."""
+    p, c = metrics['point'], metrics['ci95']
+    rows = []
+    for metric, label in (('auc_w', 'weighted AUC'), ('disc_auc', 'discordant AUC')):
+        for arm, key in (('segmentation', f'paired_seg_{metric}'),
+                         ('gemini', f'paired_gem_{metric}')):
+            lo, hi = c.get(key) or (None, None)
+            rows.append({'panel': 'arms', 'metric': label, 'arm': arm, 'point': p.get(key),
+                         'ci_lo': lo, 'ci_hi': hi, 'n_faces': p['paired_n']})
+        key = f'diff_{metric}'
+        lo, hi = c.get(key) or (None, None)
+        rows.append({'panel': 'difference', 'metric': label, 'arm': 'gemini minus segmentation',
+                     'point': p.get(key), 'ci_lo': lo, 'ci_hi': hi, 'n_faces': p['paired_n']})
+    return rows
+
+
+def cmd_figures(args):
+    """Regenerate the comparison figure from the committed metrics.json (no network)."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    metrics = json.loads((DATA_DIR / 'metrics.json').read_text(encoding='utf-8'))
+    rows = figure_rows(metrics)
+    fig_dir = DATA_DIR / 'figures'
+    write_csv(fig_dir / 'auc_comparison.csv', rows,
+              ['panel', 'metric', 'arm', 'point', 'ci_lo', 'ci_hi', 'n_faces'])
+    plt.rcParams.update({'font.size': 10, 'svg.hashsalt': 'nosidewalk-gemini',
+                         'axes.spines.top': False, 'axes.spines.right': False})
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.6), gridspec_kw={'width_ratios': [3, 2]})
+    metrics_order = ['weighted AUC', 'discordant AUC']
+    for i, m in enumerate(metrics_order):
+        for j, arm in enumerate(('segmentation', 'gemini')):
+            r = next(x for x in rows if x['panel'] == 'arms' and x['metric'] == m
+                     and x['arm'] == arm)
+            y = i + (0.18 if j == 0 else -0.18)
+            a1.plot([r['ci_lo'], r['ci_hi']], [y, y], color=FIG_COLORS[arm], lw=2,
+                    solid_capstyle='round')
+            a1.plot([r['point']], [y], 'o', color=FIG_COLORS[arm], ms=8,
+                    markeredgecolor='white', markeredgewidth=2)
+            a1.annotate(f"{'segmentation' if arm == 'segmentation' else 'Gemini'} "
+                        f"{r['point']:.3f}", (r['ci_hi'], y), xytext=(6, 0),
+                        textcoords='offset points', va='center', color='#333333')
+    a1.axvline(0.80, color='#9c9c9c', lw=1, ls='--')
+    a1.annotate('0.80: PR 201 CONTINUE bar (discordant AUC)', (0.80, 1.5), xytext=(4, 0),
+                textcoords='offset points', fontsize=8, color='#666666', va='center')
+    a1.set_yticks(range(len(metrics_order)), metrics_order)
+    a1.set_ylim(-0.6, 1.7)
+    a1.invert_yaxis()
+    a1.set_xlabel('AUC, SDOT-absent vs present (95% CI, cluster bootstrap)')
+    a1.set_title(f"Both arms on the same {rows[0]['n_faces']} test faces", loc='left')
+    for i, m in enumerate(metrics_order):
+        r = next(x for x in rows if x['panel'] == 'difference' and x['metric'] == m)
+        a2.plot([r['ci_lo'], r['ci_hi']], [i, i], color='#333333', lw=2,
+                solid_capstyle='round')
+        a2.plot([r['point']], [i], 'o', color='#333333', ms=8, markeredgecolor='white',
+                markeredgewidth=2)
+        a2.annotate(f"{r['point']:+.3f} [{r['ci_lo']:+.3f}, {r['ci_hi']:+.3f}]",
+                    (r['point'], i), xytext=(0, 10), textcoords='offset points',
+                    ha='center', color='#333333', fontsize=9)
+    a2.axvline(0, color='#9c9c9c', lw=1)
+    a2.axvline(BETTER_AUC_MARGIN, color='#9c9c9c', lw=1, ls=':')
+    a2.annotate('-0.02 margin\n(weighted AUC)', (BETTER_AUC_MARGIN, -0.45), xytext=(-4, 0),
+                textcoords='offset points', fontsize=8, color='#666666', ha='right')
+    a2.set_yticks(range(len(metrics_order)), metrics_order)
+    a2.set_ylim(-0.6, 1.6)
+    a2.invert_yaxis()
+    a2.set_xlabel('Gemini minus segmentation')
+    a2.set_title(f"Paired difference: {metrics['comparison']}", loc='left')
+    fig.tight_layout()
+    fig_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(fig_dir / 'auc_comparison.png', dpi=200, metadata={'Software': None})
+    buf = io.StringIO()
+    fig.savefig(buf, format='svg', metadata={'Date': None, 'Creator': None})
+    with open(fig_dir / 'auc_comparison.svg', 'w', newline='', encoding='utf-8') as f:
+        f.write(buf.getvalue())
+    plt.close(fig)
+    print(f'figures -> {fig_dir}')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -1025,9 +1110,10 @@ def main(argv=None):
     sub.add_parser('choose')
     s = sub.add_parser('score')
     s.add_argument('--n-boot', type=int, default=nsz.N_BOOT)
+    sub.add_parser('figures')
     args = ap.parse_args(argv)
     {'run': cmd_run, 'export': cmd_export, 'ledger': cmd_ledger, 'choose': cmd_choose,
-     'score': cmd_score}[args.cmd](args)
+     'score': cmd_score, 'figures': cmd_figures}[args.cmd](args)
 
 
 if __name__ == '__main__':
