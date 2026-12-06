@@ -267,6 +267,17 @@ def view_list(split, zs_dir=ZS_DIR):
     return sorted(out, key=lambda v: v['view_id'])
 
 
+def shard(views, k, n):
+    """Views k, k+n, k+2n, ... of the sorted list; the n shards partition it.
+
+        >>> [v['view_id'] for v in shard([{'view_id': c} for c in 'abcde'], 1, 2)]
+        ['b', 'd']
+    """
+    if not (0 <= k < n):
+        raise ValueError(f'shard {k}/{n}')
+    return sorted(views, key=lambda v: v['view_id'])[k::n]
+
+
 def view_list_sha(view_ids):
     return sha256_text('\n'.join(sorted(view_ids)) + '\n')
 
@@ -756,6 +767,9 @@ def cmd_run(args):
         views = view_list(args.split)
     if args.limit:
         views = views[:args.limit]
+    if args.shard:
+        k, n = (int(x) for x in args.shard.split('/'))
+        views = shard(views, k, n)
     missing = [v['view_id'] for v in views if not (VIEWS_DIR / f'{v["view_id"]}.jpg').exists()]
     if missing:
         sys.exit(f'{len(missing)} views missing under {VIEWS_DIR}, e.g. {missing[:3]}')
@@ -763,7 +777,7 @@ def cmd_run(args):
     s = run_leg(views, args.model, args.prompt, client, leg=args.leg, budget=args.budget,
                 concurrency=args.concurrency)
     print(json.dumps(_round(s), indent=1, sort_keys=True))
-    if not args.smoke:
+    if not args.smoke and not args.shard:     # shards: `export` once every shard is done
         rows = answers_rows(views, args.model, args.prompt)
         write_csv(answers_path(args.model, args.prompt, args.split), rows, ANSWER_FIELDS)
     if s['status'] != 'ok':
@@ -1002,6 +1016,7 @@ def main(argv=None):
     s.add_argument('--leg', required=True)
     s.add_argument('--budget', type=float, required=True, help='USD cap for this leg')
     s.add_argument('--concurrency', type=int, default=CONCURRENCY)
+    s.add_argument('--shard', default='', help='k/n: run views k, k+n, ... of the sorted list')
     s = sub.add_parser('export')
     s.add_argument('--model', choices=sorted(MODELS), required=True)
     s.add_argument('--prompt', choices=sorted(PROMPTS), required=True)

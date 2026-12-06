@@ -226,6 +226,14 @@ def test_answers_csv_round_trips(tmp_path):
     assert [r['p_present'] for r in rows] == [pytest.approx(0.25)] * 2
 
 
+def test_shards_partition_the_view_list():
+    """Kills: overlapping or missing shards (a view billed twice, or never run)."""
+    views = [{'view_id': f'v{i:02d}'} for i in range(11)]
+    parts = [ng.shard(views, k, 3) for k in range(3)]
+    ids = [v['view_id'] for p in parts for v in p]
+    assert sorted(ids) == [v['view_id'] for v in views]
+
+
 def test_prompts_frozen():
     """Kills: a silent prompt edit after the pre-registration (the shas are in the doc)."""
     assert ng.prompt_sha('p1') == PROMPT_SHA['p1']
