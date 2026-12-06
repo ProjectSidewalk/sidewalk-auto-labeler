@@ -103,7 +103,7 @@ RESPONSE_SCHEMA = {
     'property_ordering': ['sidewalk', 'confidence'],
 }
 TEMPERATURE = 0.0
-MAX_OUTPUT_TOKENS = 8192          # bounds a call's worst-case cost (thinking counts)
+MAX_OUTPUT_TOKENS = 16384         # bounds worst-case cost; set after the smoke (max thinking 5,462)
 REQUEST_TIMEOUT_MS = 600_000      # a dropped connection must not stall a leg (RampNet 11-12)
 
 # --- run guards -------------------------------------------------------------------------------
