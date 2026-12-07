@@ -187,6 +187,17 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
     `answers_neon_p1_test-other.csv`, `metrics_otherside.json`, `face_scores_otherside.csv` and
     `usage_ledger_otherside.jsonl` only.
   - *Not run:* Flash or P2 on these views, the 288 dev other-side views, Mapillary, a figure.
+- **D7 note, 2026-12-06, after scoring (D7 itself is unedited).** (a) D7's "12 A test faces have
+  no other-side GSV view" is wrong; see D8 at the end of the other-side results subsection.
+  (b) Provenance: the other-side plan was drafted by Claude Sonnet 5.5 (standing in for Fable
+  5.2) and reviewed and amended by Claude Opus 5.5, which also implemented and ran it (plan
+  comment on PR 203). (c) Three plan defaults are **provisional until Jon confirms them**: no
+  Flash run on these views, D5 and the section 4 caveat reworded, no figure. (d) Timing: the
+  D7 commit (ada7560) was on the remote by 05:21:22 UTC, when PR 205's CI run 47755667277
+  started on it; the first other-side call began about 05:21:32 UTC (21:21:32 PST). (e) D7's
+  "the swap AUC of an arm rises with its overall AUC" cited no data. The only evidence here
+  is two arms (own AUC 0.990 and 0.947, swap AUC 0.874 and 0.860), consistent with it but not
+  a test of it.
 
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
@@ -367,10 +378,12 @@ The street-mean discordant AUC is 0.500 [0.500, 0.500] in both arms (146 and 144
 as it must be by construction (D5). The discordant swap null is unchanged at 0.088 (Gemini) and
 0.158 (segmentation).
 
-What this says: the other side of the street predicts this side's SDOT label about as well for
-Gemini as for segmentation (difference +0.014, interval spans 0), and in both arms it predicts
-far less well than the face's own views (0.874 vs 0.990; 0.860 vs 0.947). As D7 pre-registered,
-no conclusion is drawn from the gap between the arms' swap AUCs.
+What this says: on the 495 common faces, the difference (Gemini minus segmentation) in swap
+AUC is +0.014 [-0.013, +0.043]. The interval includes 0 and runs from about 1 point in the
+segmentation arm's favour to about 4 points in Gemini's, so it shows neither a difference nor
+equivalence. In both arms the swap AUC is below the arm's own AUC on the same faces (0.874 vs
+0.990; 0.860 vs 0.947). As D7 pre-registered, no conclusion is drawn from the gap between the
+arms' swap AUCs.
 
 D8, after scoring (a description error in D7, no number affected): D7 said 12 A test faces have
 no other-side GSV view. They do: they are the 12 faces of 6 A streets on which both faces were
@@ -415,7 +428,7 @@ python scripts/nosidewalk_gemini.py ledger                       # copies the pe
 # 3. Scoring and the figure, from the committed files alone (no network):
 python scripts/nosidewalk_gemini.py score                        # reproduces metrics.json, face_scores.csv
 python scripts/nosidewalk_gemini.py figures                      # reproduces figures/ byte for byte
-# 4. The other-side leg (D7): the 1,635 views, the calls, the scoring (the last two need no network)
+# 4. The other-side leg (D7). verify-views, export, ledger and score need no network; the run calls do.
 python scripts/nosidewalk_gemini_otherside.py verify-views       # 1,635 of 1,635 vs input_manifest.json.gz
 python scripts/nosidewalk_gemini_otherside.py run --leg test-other-neon-p1-canary --limit 8 --budget 2 --stop-after 2026-12-07T05:00:00-08:00
 python scripts/nosidewalk_gemini_otherside.py run --leg test-other-neon-p1-s0 --shard 0/2 --budget 18 --stop-after 2026-12-07T05:00:00-08:00
