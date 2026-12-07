@@ -172,6 +172,11 @@ def run_bootstrap(rows, n_boot):
     return point, cis
 
 
+def load_zs_metrics():
+    """PR 201's committed metrics.json (the gate's reference)."""
+    return json.loads((ng.ZS_DIR / 'metrics.json').read_text(encoding='utf-8'))
+
+
 def reproduces_201(point, cis, zs_metrics):
     """Mismatches (to 6 decimals) between the segmentation arm here and #201's metrics.json;
     [] means this bootstrap is #201's for the swap and street-mean rows."""
@@ -235,8 +240,7 @@ def cmd_score(args):
     ng.check_complete(other_ans, SPLIT, f'{MODEL}/{PROMPT}')
     rows = face_rows(combined_face_scores(test_ans, other_ans))
     point, cis = run_bootstrap(rows, args.n_boot)
-    zs = json.loads((ng.ZS_DIR / 'metrics.json').read_text(encoding='utf-8'))
-    bad = reproduces_201(point, cis, zs)
+    bad = reproduces_201(point, cis, load_zs_metrics())
     if bad:      # pre-registered gate: no Gemini number without #201's bootstrap
         sys.exit('segmentation arm does not reproduce PR 201; nothing written:\n  '
                  + '\n  '.join(bad))

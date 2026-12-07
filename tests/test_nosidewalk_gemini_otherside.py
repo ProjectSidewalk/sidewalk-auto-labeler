@@ -152,17 +152,20 @@ def test_swap_auc_weighted_and_common_set_needs_all_four_scores():
     rows = [dict(_row('c:1:left', 'A', 'none', 3.0), gem=0.1, gem_swap=0.2, seg=0.1, seg_swap=0.3),
             dict(_row('c:2:left', 'P', 'present', 1.0), gem=0.9, gem_swap=0.6, seg=0.8, seg_swap=0.1),
             dict(_row('c:3:left', 'P', 'present', 2.0), gem=0.8, gem_swap=0.1, seg=0.7,
-                 seg_swap=None)]
+                 seg_swap=None),
+            # Gemini has no swap here: out of Gemini's swap set and out of the common set
+            dict(_row('c:4:left', 'A', 'none', 1.0), gem=0.2, gem_swap=None, seg=0.2,
+                 seg_swap=0.9)]
     for r in rows:
         r['gem_street_mean'] = r['seg_street_mean'] = None
     m = ngo.metrics(rows)
     # Gemini own set: absent swap 0.2 vs present 0.6 (w 3*1, correct) and 0.1 (w 3*2, wrong)
     assert m['gem_swap_auc_w'] == pytest.approx(3 / 9)
     assert m['gem_swap_n'] == 3
-    # segmentation own set: c:3 has no swap; absent 0.3 vs present 0.1 -> wrong
+    # segmentation own set: c:3 has no swap; absents 0.3 and 0.9 vs present 0.1 -> wrong
     assert m['seg_swap_auc_w'] == pytest.approx(0.0)
-    assert m['seg_swap_n'] == 2
-    # common set: c:1 and c:2 only
+    assert m['seg_swap_n'] == 3
+    # common set: c:1 and c:2 only (c:3 lacks seg_swap, c:4 lacks gem_swap)
     assert m['common_n'] == 2
     assert m['common_gem_swap_auc_w'] == pytest.approx(1.0)
     assert m['common_seg_swap_auc_w'] == pytest.approx(0.0)
@@ -254,7 +257,218 @@ def test_d_face_swaps_match_pr_203(tmp_path, monkeypatch):
 
 def test_pr_203_artifacts_are_unchanged():
     """Pin: the other-side leg writes new files only; every #203 artifact keeps its bytes
-    (sha256 recorded from e22e6c2)."""
+    (sha256 recorded from e22e6c2).
+
+    Kept on purpose while this PR is stacked on #203: it is the only check in CI that the
+    leg changed no #203 file. If #203 legitimately changes one of these files, this PR's
+    results depend on it too (they read #203's answers and dev choice), so the fix is to
+    re-run `score`, confirm the gate, and update PR203_SHA256 in the same commit; once #203
+    merges, the pin can go."""
     for name, sha in ngo.PR203_SHA256.items():
         assert hashlib.sha256((ng.DATA_DIR / name).read_bytes()).hexdigest() == sha, name
     assert set(ngo.PR203_SHA256) == COMMITTED_203
+
+
+# --- review 1: the gate, the score guards, the run wiring, verify-views, ledger -------------------
+
+def _zs_reference():
+    """PR 201's metrics.json and the (point, cis) that reproduce it exactly."""
+    zs = ngo.load_zs_metrics()
+    point = {'seg_swap_auc_w': zs['primary']['swap_auc_w'],
+             'seg_swap_disc_auc': zs['primary']['swap_disc_auc'],
+             'seg_street_mean_disc_auc': zs['primary']['street_mean_disc_auc']}
+    cis = {'seg_swap_auc_w': list(zs['ci95']['swap_auc_w']),
+           'seg_swap_disc_auc': list(zs['ci95']['swap_disc_auc']),
+           'seg_street_mean_disc_auc': list(zs['ci95']['street_mean_disc_auc'])}
+    return zs, point, cis
+
+
+def test_gate_accepts_the_exact_reference():
+    zs, point, cis = _zs_reference()
+    assert ngo.reproduces_201(point, cis, zs) == []
+
+
+@pytest.mark.parametrize('key', ['seg_swap_auc_w', 'seg_swap_disc_auc',
+                                 'seg_street_mean_disc_auc'])
+@pytest.mark.parametrize('where', ['point', 'ci_lo', 'ci_hi', 'missing_point', 'missing_ci'])
+def test_gate_flags_each_row_point_and_ci(key, where):
+    """Kills: a gate that always passes, one that skips the CI or the point, one rounded too
+    coarsely (2e-6 must be caught at 6 decimals), and one that drops a row."""
+    zs, point, cis = _zs_reference()
+    if where == 'point':
+        point[key] += 2e-6
+    elif where == 'ci_lo':
+        cis[key][0] += 2e-6
+    elif where == 'ci_hi':
+        cis[key][1] -= 2e-6
+    elif where == 'missing_point':
+        del point[key]
+    else:
+        del cis[key]
+    bad = ngo.reproduces_201(point, cis, zs)
+    assert len(bad) == 1 and bad[0].startswith(key), bad
+
+
+def test_score_exits_and_writes_nothing_when_the_gate_fails(tmp_path, monkeypatch):
+    """Kills: `score` writing results although the segmentation arm does not reproduce #201."""
+    _copy_answers(tmp_path, monkeypatch)
+    zs, point, cis = _zs_reference()
+    bad_zs = json.loads(json.dumps(zs))
+    bad_zs['primary']['swap_auc_w'] += 1e-3
+    monkeypatch.setattr(ngo, 'load_zs_metrics', lambda: bad_zs)
+    monkeypatch.setattr(ngo, 'run_bootstrap', lambda rows, n: (dict(point), dict(cis)))
+    with pytest.raises(SystemExit) as e:
+        ngo.main(['score'])
+    assert 'does not reproduce' in str(e.value.code)
+    assert not (tmp_path / 'metrics_otherside.json').exists()
+    assert not (tmp_path / 'face_scores_otherside.csv').exists()
+
+
+def _drop_first_row(path):
+    lines = path.read_bytes().split(b'\n')
+    path.write_bytes(b'\n'.join(lines[:1] + lines[2:]))
+
+
+@pytest.mark.parametrize('damage', ['other_partial', 'test_partial', 'other_missing',
+                                    'test_missing', 'wrong_primary'])
+def test_score_guards_refuse_and_write_nothing(tmp_path, monkeypatch, damage):
+    """Kills: D7's "a partial leg is not scored" (and the test-split twin) not enforced, a
+    missing answers file read as empty, and a different dev-chosen primary scored as neon/P1."""
+    _copy_answers(tmp_path, monkeypatch)
+    monkeypatch.setattr(ngo, 'run_bootstrap', lambda rows, n: pytest.fail('guard did not stop'))
+    other = tmp_path / 'answers_neon_p1_test-other.csv'
+    test = tmp_path / 'answers_neon_p1_test.csv'
+    if damage == 'other_partial':
+        _drop_first_row(other)
+    elif damage == 'test_partial':
+        _drop_first_row(test)
+    elif damage == 'other_missing':
+        other.unlink()
+    elif damage == 'test_missing':
+        test.unlink()
+    else:
+        dc = tmp_path / 'dev_choice.json'
+        d = json.loads(dc.read_text(encoding='utf-8'))
+        d['primary'] = 'flash/p1'
+        dc.write_text(json.dumps(d), encoding='utf-8')
+    with pytest.raises(SystemExit):
+        ngo.main(['score'])
+    assert not (tmp_path / 'metrics_otherside.json').exists()
+    assert not (tmp_path / 'face_scores_otherside.csv').exists()
+
+
+def _fake_run(tmp_path, monkeypatch, status='ok', make_files=True):
+    """Point `run` at fake views and a fake run_leg; returns the list of captured calls."""
+    calls = []
+    vd = tmp_path / 'views'
+    vd.mkdir(exist_ok=True)
+    if make_files:
+        for v in ng.view_list('test-other'):
+            (vd / f"{v['view_id']}.jpg").write_bytes(b'x')
+    monkeypatch.setattr(ng, 'VIEWS_DIR', vd)
+    monkeypatch.setattr(ng, 'VertexClient', lambda: object())
+
+    def fake_run_leg(vv, mk, pid, client, **kw):
+        calls.append([v['view_id'] for v in vv])
+        return {'status': status}
+    monkeypatch.setattr(ng, 'run_leg', fake_run_leg)
+    return calls
+
+
+def test_run_shards_partition_the_list(tmp_path, monkeypatch):
+    """Kills: --shard ignored (each shard would bill all 1,635 views) or shards overlapping."""
+    calls = _fake_run(tmp_path, monkeypatch)
+    for k in (0, 1):
+        ngo.main(['run', '--leg', f's{k}', '--budget', '1', '--shard', f'{k}/2',
+                  '--stop-after', '2026-12-07T05:00:00-08:00'])
+    a, b = (set(c) for c in calls)
+    assert len(calls[0]) == 818 and len(calls[1]) == 817
+    assert not a & b
+    assert a | b == {v['view_id'] for v in ng.view_list('test-other')}
+
+
+@pytest.mark.parametrize('status,code', [('failures', 2), ('stalled', 3), ('budget', 5),
+                                         ('deadline', 6)])
+def test_run_exit_code_per_status(tmp_path, monkeypatch, status, code):
+    """Kills: a failed, stalled, over-budget or past-deadline leg exiting 0 (it would look
+    successful to a `&&` chain)."""
+    _fake_run(tmp_path, monkeypatch, status=status)
+    with pytest.raises(SystemExit) as e:
+        ngo.main(['run', '--leg', 'x', '--budget', '1', '--limit', '2',
+                  '--stop-after', '2026-12-07T05:00:00-08:00'])
+    assert e.value.code == code
+
+
+def test_run_refuses_missing_views_before_any_call(tmp_path, monkeypatch):
+    """Kills: a leg started with views absent from disk."""
+    calls = _fake_run(tmp_path, monkeypatch, make_files=False)
+    with pytest.raises(SystemExit) as e:
+        ngo.main(['run', '--leg', 'x', '--budget', '1', '--limit', '2',
+                  '--stop-after', '2026-12-07T05:00:00-08:00'])
+    assert 'missing' in str(e.value.code) and calls == []
+
+
+def _fake_verify_store(tmp_path, monkeypatch):
+    """Every test-other view written as small bytes, with a manifest that matches them."""
+    vd = tmp_path / 'views'
+    vd.mkdir()
+    files = {}
+    for v in ng.view_list('test-other'):
+        b = v['view_id'].encode()
+        (vd / f"{v['view_id']}.jpg").write_bytes(b)
+        files[ngo.MANIFEST_PREFIX + f"{v['view_id']}.jpg"] = {
+            'bytes': len(b), 'sha256': hashlib.sha256(b).hexdigest()}
+    monkeypatch.setattr(ngo, 'load_manifest', lambda: files)
+    return vd
+
+
+def test_verify_views_cli_exits_nonzero_on_a_mismatch(tmp_path, monkeypatch, capsys):
+    """Kills: a mismatch that exits 0 (D7's "all match before any call" rests on the exit)."""
+    vd = _fake_verify_store(tmp_path, monkeypatch)
+    ngo.main(['verify-views', '--views-dir', str(vd)])          # all match: no exit
+    assert '1635 of 1635' in capsys.readouterr().out
+    p = sorted(vd.iterdir())[0]
+    p.write_bytes(p.read_bytes() + b'!')
+    with pytest.raises(SystemExit) as e:
+        ngo.main(['verify-views', '--views-dir', str(vd)])
+    assert e.value.code == 1
+    assert '1634 of 1635' in capsys.readouterr().out
+
+
+def test_verify_views_cli_refuses_a_different_view_list(tmp_path, monkeypatch):
+    """Kills: verifying a list that is not the pre-registered one (and reporting success)."""
+    vd = _fake_verify_store(tmp_path, monkeypatch)
+    monkeypatch.setattr(ngo, 'VIEW_LIST_SHA256', '0' * 64)
+    with pytest.raises(SystemExit) as e:
+        ngo.main(['verify-views', '--views-dir', str(vd)])
+    assert 'pre-registered' in str(e.value.code)
+
+
+def test_ledger_copies_only_this_legs_rows_lf_and_sorted(tmp_path, monkeypatch):
+    """Kills: the glob widened to PR 203's legs or narrowed to one shard, CRLF output, and
+    unsorted keys (each breaks the byte-for-byte copy of usage_ledger_otherside.jsonl)."""
+    ld = tmp_path / 'ledger'
+    ld.mkdir()
+    (ld / 'test-neon-p1-s0.jsonl').write_text('{"kind": "chunk", "est_cost_usd": 9.0}\n',
+                                              encoding='utf-8', newline='')
+    (ld / 'test-other-neon-p1-s0.jsonl').write_text(
+        '{"z": 1, "kind": "chunk", "est_cost_usd": 1.0}\n', encoding='utf-8', newline='')
+    (ld / 'test-other-neon-p1-s1.jsonl').write_text(
+        '{"kind": "chunk", "est_cost_usd": 2.0}\n', encoding='utf-8', newline='')
+    monkeypatch.setattr(ng, 'LEDGER_DIR', ld)
+    monkeypatch.setattr(ngo, 'out_dir', lambda: tmp_path)
+    ngo.main(['ledger'])
+    assert (tmp_path / 'usage_ledger_otherside.jsonl').read_bytes() == (
+        b'{"est_cost_usd": 1.0, "kind": "chunk", "z": 1}\n'
+        b'{"est_cost_usd": 2.0, "kind": "chunk"}\n')
+
+
+def test_committed_ledger_regenerates_from_the_leg_files(tmp_path, monkeypatch):
+    """The committed usage_ledger_otherside.jsonl is exactly `ledger` over the per-leg files
+    (skipped where those files are absent, e.g. CI)."""
+    if not list(ng.LEDGER_DIR.glob(ngo.LEDGER_GLOB)):
+        pytest.skip('per-leg ledger files not on this machine')
+    monkeypatch.setattr(ngo, 'out_dir', lambda: tmp_path)
+    ngo.main(['ledger'])
+    assert (tmp_path / 'usage_ledger_otherside.jsonl').read_bytes() == (
+        ng.DATA_DIR / 'usage_ledger_otherside.jsonl').read_bytes()
