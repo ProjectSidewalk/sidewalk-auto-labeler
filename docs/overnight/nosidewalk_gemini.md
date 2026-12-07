@@ -139,8 +139,16 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
 - **D4, 2026-12-06, bookkeeping (written after scoring).** The pre-registration commit (55f92ca) says the usage ledger
   is committed, but `*.jsonl` is git-ignored in this repo, so the file was not in it. It is added
   (forced) with the results; its rows are timestamped and match the per-leg files outside the repo.
-- **D5, 2026-12-06, scope (written after scoring).** The 1,635 other-side test views were not run (see the frozen choice
-  above); the optional leg needed a second pull that was not part of the approved one.
+- **D5, 2026-12-06, scope (written after scoring; reworded the same evening, see D7).** As first
+  written: "The 1,635 other-side test views were not run (see the frozen choice above); the
+  optional leg needed a second pull that was not part of the approved one." Jon then chose to run
+  them (D7). One correction to the frozen-choice bullet above, which says these views were needed
+  for "the all-faces swap null and street-mean score": the per-face street-mean *scores* of the
+  345 A/P faces with an other-side view do need them, but the street-mean **discordant AUC**, the
+  only street-mean number PR 201 reports, never did. Every test D street is one `none` face and
+  one `present` face, both sampled; the street mean is the same number on both, so the absent and
+  present scores are the same multiset in every resample and the AUC is exactly 0.5 (PR 201:
+  0.5 [0.5, 0.5]). The all-faces side-swap AUC is the one new number. No number moves.
 
 - **D6, 2026-12-06, after review 1 (no number changes).** (a) Whether a Gemini face exactly at
   tau counts as `absent` no longer depends on the float path: `score` now compares the face
@@ -150,6 +158,35 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
   now checks that. (b) `choose` and `score` refuse an answers file that does not cover its
   split's views. (c) The pre-registration's "22 distinct values on 89 faces" was a typo for
   90 faces.
+
+- **D7, 2026-12-06 evening, the other-side leg (pre-registered before any of its calls).** Jon
+  chose (16:20 PST) to run the 1,635 GSV views of the unsampled faces on test streets
+  (`view_list('test-other')`, sorted-list sha256 `6e5637f7b9a6c30f…`; 345 faces on 345 streets,
+  partners of 178 P and 167 A test faces; 12 A test faces have no other-side GSV view, and
+  `seattle:5908:right` has one view and cannot pool). The views are pulled from PR 201's klone
+  work dir in one `tar` stream and must all match `input_manifest.json.gz` before any call.
+  - *Configuration:* the frozen primary, `gemini-4-neon` / P1, config sha256 unchanged; two
+    shards at concurrency 4, $18 each. **No call starts after 2026-12-07 05:00 PST**
+    (`--stop-after`; the pre-registered limit stays 06:00 and this only brings it forward).
+    A partial leg is not scored and is reported as partial.
+  - *Computed* (`scripts/nosidewalk_gemini_otherside.py score`; one paired cluster bootstrap,
+    seed 20261127, 2,000 reps, the 509 test faces, PR 203's row order): the all-faces
+    side-swap AUC (population-weighted) of each arm on the faces it observes, and of both arms
+    on the faces where both arms observe the face and its partner, with their difference on that
+    common set only; the street-mean discordant AUC of each arm (0.5 by construction, a pin).
+  - *Gate:* the segmentation arm in this bootstrap must reproduce PR 201's `swap_auc_w`,
+    `swap_disc_auc` and `street_mean_disc_auc`, point and CI, to 6 decimals; otherwise no Gemini
+    number is reported. (Checked before this addendum from the committed CSV: `swap_auc_w`
+    0.860321 [0.831885, 0.888107] reproduces.)
+  - *No verdict:* no threshold, no BETTER/WORSE label, no clause of PR 201's rule. The swap AUC of
+    an arm rises with its overall AUC (0.990 vs 0.947 here), so no conclusion is drawn from a gap
+    between the arms' swap AUCs.
+  - *Unchanged:* CONTINUE, BETTER and every CI above; the discordant swap null 0.088; precision,
+    recall, coverage, ties, the second model, slices; dev choice and tau 0.0575. Every PR 203
+    file except this doc keeps its bytes (a test pins their sha256); the leg writes
+    `answers_neon_p1_test-other.csv`, `metrics_otherside.json`, `face_scores_otherside.csv` and
+    `usage_ledger_otherside.jsonl` only.
+  - *Not run:* Flash or P2 on these views, the 288 dev other-side views, Mapillary, a figure.
 
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
