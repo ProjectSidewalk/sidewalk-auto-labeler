@@ -439,12 +439,7 @@ python scripts/nosidewalk_gemini_otherside.py ledger             # -> usage_ledg
 python scripts/nosidewalk_gemini_otherside.py score              # reproduces metrics_otherside.json, face_scores_otherside.csv
 ```
 
-**Order matters for PR 203's `ledger` (step 2).** It reads every `*.jsonl` in the ledger
-directory, so run it before the other-side legs' per-leg files (`test-other-*.jsonl`) exist, or
-move those files aside by hand first. Run afterwards, it writes 185 rows instead of 147 into PR
-203's `usage_ledger.jsonl` (the other-side leg's 38 rows added), and
-`tests/test_nosidewalk_gemini_otherside.py::test_pr_203_artifacts_are_unchanged` then fails.
-The committed file is PR 203's; the other-side rows live in `usage_ledger_otherside.jsonl`.
+PR 203's `ledger` (step 2) skips the other-side legs' `test-other-*.jsonl` files (since 000d8c3), so it can run in any order; their rows live in `usage_ledger_otherside.jsonl`.
 
 Run on Windows 11 with google-genai 2.14.0 (calls) and Python 3.12 / numpy / matplotlib 3.11.2
 (scoring). Raw responses are cached one file per (model, config sha, view) under
