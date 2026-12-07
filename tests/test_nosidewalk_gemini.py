@@ -551,3 +551,39 @@ def test_score_refuses_a_missing_primary_leg(tmp_path, monkeypatch):
     (tmp_path / 'answers_neon_p1_test.csv').unlink()
     with pytest.raises(SystemExit, match='answers_neon_p1_test.csv'):
         ng.cmd_score(_Boot)
+
+
+# --- `ledger` copies this PR's legs only (PR 205 review 2, N2) ---------------------------------
+
+def _ledger_dir(tmp_path):
+    ld = tmp_path / 'ledger'
+    ld.mkdir()
+    (ld / 'dev-neon-p1.jsonl').write_text('{"kind": "chunk", "est_cost_usd": 1.0}\n',
+                                          encoding='utf-8', newline='')
+    (ld / 'test-neon-p1-s0.jsonl').write_text('{"kind": "chunk", "est_cost_usd": 2.0}\n',
+                                              encoding='utf-8', newline='')
+    return ld
+
+
+def test_ledger_ignores_the_other_side_legs(tmp_path, monkeypatch):
+    """Kills: `ledger` sweeping a later study's per-leg files (the other-side legs of PR 205,
+    `test-other-*.jsonl`) into this PR's committed usage_ledger.jsonl."""
+    ld = _ledger_dir(tmp_path)
+    out = tmp_path / 'out'
+    monkeypatch.setattr(ng, 'LEDGER_DIR', ld)
+    monkeypatch.setattr(ng, 'DATA_DIR', out)
+    ng.cmd_ledger(None)
+    before = (out / 'usage_ledger.jsonl').read_bytes()
+    assert before.count(b'\n') == 2
+    (ld / 'test-other-x.jsonl').write_text('{"kind": "chunk", "est_cost_usd": 9.0}\n',
+                                           encoding='utf-8', newline='')
+    ng.cmd_ledger(None)
+    assert (out / 'usage_ledger.jsonl').read_bytes() == before
+
+
+def test_global_cap_still_counts_the_other_side_legs(tmp_path):
+    """Kills: the exclusion leaking into the spend cap, which must count every leg on disk."""
+    ld = _ledger_dir(tmp_path)
+    (ld / 'test-other-x.jsonl').write_text('{"kind": "chunk", "est_cost_usd": 9.0}\n',
+                                           encoding='utf-8', newline='')
+    assert ng.ledger_spent(ng.read_ledger_dir(ld)) == pytest.approx(12.0)
