@@ -162,7 +162,8 @@ def write_csv(path, rows, fields=None):
 def write_json(path, obj):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, indent=1, sort_keys=True) + '\n', encoding='utf-8')
+    with open(path, 'w', encoding='utf-8', newline='\n') as f:     # LF on every platform
+        f.write(json.dumps(obj, indent=1, sort_keys=True) + '\n')
 
 
 def face_uid(edge_id, side):
@@ -208,7 +209,8 @@ class EdgeGeom:
         a = self.point_at(s - half)
         b = self.point_at(s + half)
         if np.allclose(a, b):
-            i = min(max(int(np.searchsorted(self.cum, s) - 1), 0), len(self.seg_len) - 1)
+            i = min(max(int(np.searchsorted(self.cum, s, side='right') - 1), 0),
+                    len(self.seg_len) - 1)
             a, b = self.xy[i], self.xy[i + 1]
         return bearing_deg(b[0] - a[0], b[1] - a[1])
 
