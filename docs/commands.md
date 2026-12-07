@@ -38,6 +38,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Depth at the detection study](#depth-at-the-detection-study)
 - [Aerial sidewalks (Tile2Net) study](#aerial-sidewalks-tile2net-study)
 - [Footway: segmenter vs depth study](#footway-segmenter-vs-depth-study)
+- [NoSidewalk zero-shot study (Seattle vs SDOT)](#nosidewalk-zero-shot-study-seattle-vs-sdot)
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
@@ -1132,6 +1133,26 @@ python scripts/footway_segmentation.py examples --run-root <runs> --benchmark-ro
 python scripts/footway_segmentation.py check-numbers   # every quoted number vs its committed file; exit 1 on drift
 python scripts/footway_segmentation.py figures   # COMMITTED files only: byte-reproducible figures + data/numbers.csv
 #   (every quoted number re-read from its committed file and checked) -- no GPU, network or work/ needed
+```
+
+## NoSidewalk zero-shot study (Seattle vs SDOT)
+
+```bash
+# NOSIDEWALK ZERO-SHOT -- a pre-registered STUDY, not production; docs/overnight/nosidewalk_zeroshot.md.
+# Per block face (seattle:<edge>:<side>): two lateral views per mid-block GSV pano, Mask2Former-Vistas (the
+# footway_segmentation.py `segment` recipe, unchanged), walkway share of a 3-15 m ground band, q75 over
+# pano-sides, one threshold fitted on dev. Ground truth = SDOT via the #5222 face table (Planning
+# reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz). Verdict CONTINUE (2026-11-27). Small
+# outputs are committed in docs/overnight/data/nosidewalk_zeroshot/; views and label maps are not (their
+# sha256 are in input_manifest.json.gz). gsv-views and segment ran on klone (nosidewalk_zeroshot_klone.sh).
+python scripts/nosidewalk_zeroshot.py sample --sp-face sp_face.csv.gz --streets streets.geojson
+python scripts/nosidewalk_zeroshot.py gsv-views --work $WORK          # klone CPU job; streetlevel
+python scripts/nosidewalk_zeroshot.py mly-views --work $WORK          # needs MAPILLARY_ACCESS_TOKEN
+python scripts/footway_segmentation.py segment --in $WORK/views --out $WORK/labels --fp16 --batch-size 4   # GPU
+python scripts/nosidewalk_zeroshot.py bands --work $WORK
+python scripts/nosidewalk_zeroshot.py osm-tags                         # optional; Overpass drifts
+python scripts/nosidewalk_zeroshot.py score --sp-face sp_face.csv.gz  # COMMITTED files only; byte-reproducible
+python scripts/nosidewalk_zeroshot.py figures   # COMMITTED files only: docs/figures/nosidewalk-zeroshot/
 ```
 
 ## Position check and reposition
