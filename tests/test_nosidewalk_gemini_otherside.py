@@ -242,8 +242,13 @@ def test_d_face_swaps_match_pr_203(tmp_path, monkeypatch):
     new = ng.nsz.read_csv(src / 'face_scores_otherside.csv')
     d = [r for r in new if r['stratum'] == 'D']
     assert len(d) == 152
-    for r in d:
+    # every face whose partner is sampled (the 152 D faces and 12 A faces on 6 streets with
+    # both faces sampled) keeps PR 203's swap; every face keeps PR 203's own score
+    sampled_partner = [r for r in new if r['partner_uid'] in old]
+    assert len(sampled_partner) == 164
+    for r in sampled_partner:
         assert r['gem_swap'] == old[r['face_uid']]['gem_swap'], r['face_uid']
+    for r in new:
         assert r['gem'] == old[r['face_uid']]['gem'], r['face_uid']
 
 
