@@ -669,7 +669,7 @@ def cmd_gsv_views(args):
             if END_BUFFER_M < s < g.length - END_BUFFER_M and abs(cross) <= MAX_CROSS_TRACK_M:
                 cands[e].append({'pano_id': pid, 'lat': lat, 'lng': lng, 's_m': s,
                                  'cross_m': cross})
-    # 3. metadata for candidates (cached): date, heading, source, depth camera height
+    # 3. metadata for candidates (cached): date, heading, pitch, roll, source
     mcache = work / 'gsv_meta.json'
     meta = json.loads(mcache.read_text()) if mcache.exists() else {}
     need_ids = sorted({c['pano_id'] for v in cands.values() for c in v} - set(meta))
@@ -677,14 +677,13 @@ def cmd_gsv_views(args):
           f'{len(need_ids)} metadata to fetch', flush=True)
 
     def md(pid):
-        m, depth_fields = gsv.fetch_metadata_with_retry(pid)
+        m, _ = gsv.fetch_metadata_with_retry(pid)
         if m is None:
             return pid, None
         problem = gsv._metadata_problem(m)
         return pid, {'date': f'{m.date.year}-{m.date.month:02d}' if m.date else None,
                      'heading_deg': math.degrees(m.heading), 'pitch_deg': math.degrees(m.pitch),
-                     'roll_deg': math.degrees(m.roll), 'source': m.source, 'problem': problem,
-                     'camera_height_m': (depth_fields or {}).get('camera_height_m')}
+                     'roll_deg': math.degrees(m.roll), 'source': m.source, 'problem': problem}
     with ThreadPoolExecutor(args.workers) as ex:
         for i, (pid, m) in enumerate(ex.map(md, need_ids)):
             if m is not None:
@@ -704,7 +703,6 @@ def cmd_gsv_views(args):
                              'lat': c['lat'], 'lng': c['lng'], 'date': m['date'],
                              'heading_deg': m['heading_deg'], 'pitch_deg': m['pitch_deg'],
                              'roll_deg': m['roll_deg'], 'gsv_source': m['source'],
-                             'camera_height_m': m['camera_height_m'],
                              'n_candidates': len(usable)})
     # 5. download and render (resumable: a pano whose two views exist is skipped)
     vdir = work / 'views' / 'gsv'
