@@ -45,7 +45,10 @@ def test_stop_after_refuses_a_naive_time():
 
 
 def test_run_passes_the_clamped_deadline_to_the_leg(tmp_path, monkeypatch):
-    """Kills: --stop-after parsed but never handed to run_leg (the leg would run to 06:00)."""
+    """Kills: --stop-after parsed but never handed to run_leg (the leg would run to 06:00), and
+    the spend-bearing passthrough lost: --budget (the per-process cap), --leg (it names the
+    ledger file that `ledger` globs) and --concurrency (a non-default value, so the default
+    cannot stand in for it)."""
     seen = {}
     views = ngo.ng.view_list('test-other')[:3]
     vd = tmp_path / 'views'
@@ -59,10 +62,13 @@ def test_run_passes_the_clamped_deadline_to_the_leg(tmp_path, monkeypatch):
         seen.update(kw, n=len(vv), model=mk, prompt=pid)
         return {'status': 'ok'}
     monkeypatch.setattr(ng, 'run_leg', fake_run_leg)
-    ngo.main(['run', '--leg', 'x', '--budget', '1', '--limit', '3',
-              '--stop-after', '2026-12-07T05:00:00-08:00'])
+    ngo.main(['run', '--leg', 'test-other-x', '--budget', '1.5', '--limit', '3',
+              '--concurrency', '3', '--stop-after', '2026-12-07T05:00:00-08:00'])
     assert seen['deadline'] == datetime(2026, 12, 7, 13, 0, tzinfo=timezone.utc)
     assert (seen['model'], seen['prompt'], seen['n']) == ('neon', 'p1', 3)
+    assert seen['budget'] == 1.5
+    assert seen['leg'] == 'test-other-x'
+    assert seen['concurrency'] == 3 != ng.CONCURRENCY
 
 
 # --- verify-views -------------------------------------------------------------------------------
@@ -155,15 +161,17 @@ def test_swap_auc_weighted_and_common_set_needs_all_four_scores():
                  seg_swap=None),
             # Gemini has no swap here: out of Gemini's swap set and out of the common set
             dict(_row('c:4:left', 'A', 'none', 1.0), gem=0.2, gem_swap=None, seg=0.2,
-                 seg_swap=0.9)]
+                 seg_swap=0.05)]
     for r in rows:
         r['gem_street_mean'] = r['seg_street_mean'] = None
     m = ngo.metrics(rows)
     # Gemini own set: absent swap 0.2 vs present 0.6 (w 3*1, correct) and 0.1 (w 3*2, wrong)
     assert m['gem_swap_auc_w'] == pytest.approx(3 / 9)
     assert m['gem_swap_n'] == 3
-    # segmentation own set: c:3 has no swap; absents 0.3 and 0.9 vs present 0.1 -> wrong
-    assert m['seg_swap_auc_w'] == pytest.approx(0.0)
+    # segmentation own set: c:3 has no swap; absent 0.3 (w 3) vs present 0.1 is wrong, absent
+    # 0.05 (w 1) vs present 0.1 is right -> 1/4. The common set below (c:4 excluded) gives 0.0,
+    # so a common-set AUC taken on the segmentation's own set would show as 0.25.
+    assert m['seg_swap_auc_w'] == pytest.approx(0.25)
     assert m['seg_swap_n'] == 3
     # common set: c:1 and c:2 only (c:3 lacks seg_swap, c:4 lacks gem_swap)
     assert m['common_n'] == 2
@@ -329,8 +337,12 @@ def _drop_first_row(path):
     path.write_bytes(b'\n'.join(lines[:1] + lines[2:]))
 
 
-@pytest.mark.parametrize('damage', ['other_partial', 'test_partial', 'other_missing',
-                                    'test_missing', 'wrong_primary'])
+GUARD_MESSAGES = {'other_partial': 'answers cover', 'test_partial': 'answers cover',
+                  'other_missing': 'missing answers', 'test_missing': 'missing answers',
+                  'wrong_primary': 'dev_choice primary'}
+
+
+@pytest.mark.parametrize('damage', sorted(GUARD_MESSAGES))
 def test_score_guards_refuse_and_write_nothing(tmp_path, monkeypatch, damage):
     """Kills: D7's "a partial leg is not scored" (and the test-split twin) not enforced, a
     missing answers file read as empty, and a different dev-chosen primary scored as neon/P1."""
@@ -351,19 +363,22 @@ def test_score_guards_refuse_and_write_nothing(tmp_path, monkeypatch, damage):
         d = json.loads(dc.read_text(encoding='utf-8'))
         d['primary'] = 'flash/p1'
         dc.write_text(json.dumps(d), encoding='utf-8')
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as e:
         ngo.main(['score'])
+    # a refusal, not a silent success: exit(0) or a bare exit() would pass a `&&` chain
+    assert e.value.code not in (0, None)
+    assert GUARD_MESSAGES[damage] in str(e.value.code), e.value.code
     assert not (tmp_path / 'metrics_otherside.json').exists()
     assert not (tmp_path / 'face_scores_otherside.csv').exists()
 
 
-def _fake_run(tmp_path, monkeypatch, status='ok', make_files=True):
+def _fake_run(tmp_path, monkeypatch, status='ok', make_files=True, n_files=None):
     """Point `run` at fake views and a fake run_leg; returns the list of captured calls."""
     calls = []
     vd = tmp_path / 'views'
     vd.mkdir(exist_ok=True)
     if make_files:
-        for v in ng.view_list('test-other'):
+        for v in ng.view_list('test-other')[:n_files]:
             (vd / f"{v['view_id']}.jpg").write_bytes(b'x')
     monkeypatch.setattr(ng, 'VIEWS_DIR', vd)
     monkeypatch.setattr(ng, 'VertexClient', lambda: object())
@@ -392,7 +407,7 @@ def test_run_shards_partition_the_list(tmp_path, monkeypatch):
 def test_run_exit_code_per_status(tmp_path, monkeypatch, status, code):
     """Kills: a failed, stalled, over-budget or past-deadline leg exiting 0 (it would look
     successful to a `&&` chain)."""
-    _fake_run(tmp_path, monkeypatch, status=status)
+    _fake_run(tmp_path, monkeypatch, status=status, n_files=2)   # the run uses --limit 2
     with pytest.raises(SystemExit) as e:
         ngo.main(['run', '--leg', 'x', '--budget', '1', '--limit', '2',
                   '--stop-after', '2026-12-07T05:00:00-08:00'])
