@@ -425,7 +425,7 @@ python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --split test -
 python scripts/nosidewalk_gemini.py run --model neon  --prompt p1 --split test --shard 1/2 --leg test-neon-p1-s1 --budget 40
 python scripts/nosidewalk_gemini.py export --model neon --prompt p1 --split test
 python scripts/nosidewalk_gemini.py run --model flash --prompt p1 --split test --leg test-flash-p1 --budget 12
-python scripts/nosidewalk_gemini.py ledger                       # copies the per-leg ledgers in
+python scripts/nosidewalk_gemini.py ledger                       # copies the per-leg ledgers in (not PR 205's test-other-* legs)
 # 3. Scoring and the figure, from the committed files alone (no network):
 python scripts/nosidewalk_gemini.py score                        # reproduces metrics.json, face_scores.csv
 python scripts/nosidewalk_gemini.py figures                      # reproduces figures/ byte for byte

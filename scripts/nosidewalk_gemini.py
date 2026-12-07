@@ -422,10 +422,21 @@ def read_ledger(path):
     return [json.loads(x) for x in path.read_text(encoding='utf-8').splitlines() if x.strip()]
 
 
-def read_ledger_dir(ledger_dir):
-    """Every leg's rows, files in name order."""
+# Per-leg files that belong to a later study sharing this ledger directory (PR 205's other-side
+# legs). The spend cap still counts them; only `ledger`'s copy into this PR leaves them out.
+OTHER_STUDY_LEGS = ('test-other-*.jsonl',)
+
+
+def read_ledger_dir(ledger_dir, exclude=()):
+    """Every leg's rows, files in name order, skipping files whose name matches `exclude`.
+
+        >>> read_ledger_dir('no-such-dir')
+        []
+    """
     rows = []
     for p in sorted(Path(ledger_dir).glob('*.jsonl')):
+        if any(p.match(pat) for pat in exclude):
+            continue
         rows += read_ledger(p)
     return rows
 
@@ -833,7 +844,7 @@ def cmd_export(args):
 
 def cmd_ledger(args):
     """Copy the outside-repo ledger into the branch (LF, as is)."""
-    rows = read_ledger_dir(LEDGER_DIR)
+    rows = read_ledger_dir(LEDGER_DIR, exclude=OTHER_STUDY_LEGS)
     text = ''.join(json.dumps(_round(r), sort_keys=True) + '\n' for r in rows)
     out = DATA_DIR / 'usage_ledger.jsonl'
     out.parent.mkdir(parents=True, exist_ok=True)
