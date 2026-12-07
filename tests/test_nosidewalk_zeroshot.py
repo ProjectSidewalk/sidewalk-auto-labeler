@@ -1,6 +1,7 @@
 """Pure logic of scripts/nosidewalk_zeroshot.py: view geometry and side assignment, pano
 selection, band geometry, per-view scoring, pooling, metrics and the decision rule."""
 import math
+from collections import Counter
 
 import numpy as np
 import pytest
@@ -215,3 +216,212 @@ def test_bootstrap_resamples_within_strata():
     reps = nz.bootstrap(rows, lambda rr: {'n': len(rr),
                                           'strata': sorted({r['stratum'] for r in rr})}, n_boot=20)
     assert all(r['n'] == 3 and r['strata'] == ['A', 'D'] for r in reps)
+
+
+# --- review 1 of #201: tests that pin what the names above did not --------------------------
+
+def test_view_heading_direction():
+    # face due east, pano facing north: the view is 90 deg clockwise of the centre column
+    assert nz.view_heading(90.0, 0.0) == pytest.approx(90.0)
+    assert nz.view_heading(0.0, 90.0) == pytest.approx(270.0)
+
+
+def test_preregistered_constants():
+    """Section 1 of docs/overnight/nosidewalk_zeroshot.md fixed these before any score; a change
+    here is a change to the pre-registration, not a tweak."""
+    assert (nz.MAX_CROSS_TRACK_M, nz.END_BUFFER_M, nz.MIN_PANO_SPACING_M,
+            nz.TANGENT_HALF_CHORD_M, nz.MAX_PANOS_PER_STREET) == (10.0, 12.0, 8.0, 10.0, 5)
+    assert (nz.VIEW_SIZE, nz.VIEW_FOV_DEG, nz.VIEW_PITCH_DEG, nz.CAMERA_HEIGHT_M) == \
+        (1024, 90.0, -30.0, 2.5)
+    assert (nz.BAND_LATERAL_M, nz.BAND_ALONG_M, nz.BAND_STEP_M, nz.BAND_NEAR_FAR_SPLIT_M) == \
+        ((3.0, 15.0), 15.0, 0.25, 8.0)
+    assert (nz.OBSERVED_MIN_FRAC, nz.MIN_OBSERVED_PANOS, nz.POOL_PRIMARY, nz.TARGET_RECALL) == \
+        (0.5, 2, 'q75', 0.67)
+    assert nz.WALKWAY_CLASSES == ('Sidewalk', 'Pedestrian Area', 'Curb Cut')
+    assert set(nz.OCCLUDER_CLASSES) == {
+        'Car', 'Truck', 'Bus', 'Other Vehicle', 'Trailer', 'Caravan', 'Motorcycle', 'Bicycle',
+        'On Rails', 'Wheeled Slow', 'Boat', 'Person', 'Bicyclist', 'Motorcyclist',
+        'Other Rider', 'Car Mount', 'Ego Vehicle', 'Bird', 'Ground Animal'}
+
+
+def test_project_clamps_to_the_edge_ends():
+    g = nz.EdgeGeom(NORTH)
+    s, cross, _ = g.project(47.6012, -122.30)          # ~22 m past the north end, on the line
+    assert s == pytest.approx(g.length)
+    assert abs(cross) > 20                             # distance to the end point, not to the line
+
+
+def test_select_panos_boundaries():
+    c = [dict(pano_id='upper', s_m=92, cross_m=0, date='2026-01'),   # inside the upper end buffer
+         dict(pano_id='west', s_m=50, cross_m=-11, date='2026-01'),  # |cross| > 10 on the right
+         dict(pano_id='a', s_m=40, cross_m=0, date='2025-01'),
+         dict(pano_id='b', s_m=48, cross_m=0, date='2024-01'),       # exactly 8 m from a: kept
+         dict(pano_id='c', s_m=55.9, cross_m=0, date='2023-01')]     # 7.9 m from b: dropped
+    assert [x['pano_id'] for x in nz.select_panos(c, 100)] == ['a', 'b']
+
+
+def test_view_score_boundaries_and_every_occluder():
+    s = nz.view_score(hist(Sidewalk=50, Car=50), ID2LABEL)
+    assert s['observed']                               # exactly 50% unoccluded counts
+    s = nz.view_score(hist(Road=40, Sidewalk=10, Curb=10), ID2LABEL)
+    assert s['walkcurb_share'] == pytest.approx(20 / 60)
+    for name in nz.OCCLUDER_CLASSES:                   # every listed occluder is unobserved
+        s = nz.view_score(hist(**{name.replace(' ', '_'): 60, 'Sidewalk': 40}), ID2LABEL)
+        assert not s['observed'], name
+
+
+def test_pool_mean():
+    assert nz.pool([0.1, 0.2, 0.6], 'mean') == pytest.approx(0.3)
+
+
+def test_weighted_auc_weights_the_present_side():
+    # one absent face at 0.5; a heavy present face below it, a light one above
+    assert nz.weighted_auc([0.5, 0.1, 0.9], [1, 0, 0], [1, 9, 1]) == pytest.approx(0.1)
+
+
+def test_threshold_for_recall_uses_weights():
+    s = [0.1, 0.2, 0.3, 0.4]
+    y = [1, 1, 1, 1]
+    assert nz.threshold_for_recall(s, y, [10, 1, 1, 1]) == 0.1      # 10/13 >= 0.67
+    assert nz.threshold_for_recall(s, y) == 0.3                      # 3/4 unweighted
+
+
+def test_decide_boundaries():
+    assert nz.decide(0.80, 0.85, 0.20, True, 0.9)[0] == 'CONTINUE'      # >= 0.80 passes
+    assert nz.decide(0.79, 0.85, 0.20, True, 0.9)[0] == 'INCONCLUSIVE'  # precision bar
+    assert nz.decide(0.85, 0.79, 0.20, True, 0.9)[0] == 'INCONCLUSIVE'  # discordant AUC bar
+    assert nz.decide(0.85, 0.70, 0.20, True, 0.9)[0] == 'INCONCLUSIVE'  # 0.70 is not < 0.70
+    assert nz.decide(0.70, 0.85, 0.20, True, 0.9)[0] == 'INCONCLUSIVE'
+    assert nz.decide(0.85, 0.85, 0.20, True, 0.50)[0] == 'CONTINUE'     # 50% is not < 50%
+    # swap null ABOVE the discordant AUC by more than 0.05: not the margin clause
+    v, c = nz.decide(0.85, 0.75, 0.85, True, 0.9)
+    assert v == 'INCONCLUSIVE' and not c['stop:disc_auc_within_0.05_of_swap_null']
+
+
+def test_eligibility_needs_a_binary_verdict():
+    streets = {1: {'status': 'open'}}
+    rows = [_face(1, 'left', 'none'), dict(_face(1, 'right', 'none'), truth2='ambiguous')]
+    assert [r['ps_side'] for r in nz.eligible_faces(rows, streets)] == ['left']
+
+
+def test_draw_sample_dev_fraction():
+    faces = [f for e in range(1, 41) for f in (_face(e, 'left', 'none'),
+                                               _face(e, 'right', 'present'))]
+    faces += [_face(e, 'left', 'none') for e in range(100, 140)]
+    faces += [_face(e, 'left', 'present') for e in range(200, 240)]
+    for frac, want in ((0.0, 0), (0.5, 10 + 10 + 10)):
+        smp = nz.draw_sample(faces, seed=3, n_d=20, n_a=20, n_p=20, dev_fraction=frac)[0]
+        assert len({r['street_edge_id'] for r in smp if r['split'] == 'dev'}) == want
+
+
+def test_osm_face_rows_follow_same_direction():
+    edges = {7: {'properties': {'osm_way_id': 70, 'osm_ways': [
+        {'osm_way_id': 70, 'same_direction': False}]}},
+             8: {'properties': {'osm_way_id': 80, 'osm_ways': []}}}
+    tags = {70: {'sidewalk': 'right'}, 80: {'sidewalk': 'right'}}
+    got = {r['face_uid']: r['osm_sidewalk'] for r in nz.osm_face_rows(edges, tags)}
+    # edge 7 runs against its OSM way: PS left is the way's right
+    assert got == {'seattle:7:left': 'present', 'seattle:7:right': 'absent',
+                   'seattle:8:left': 'absent', 'seattle:8:right': 'present'}
+
+
+def test_bootstrap_resamples_whole_streets_per_stratum():
+    rows = [{'stratum': 'D', 'street_edge_id': e, 'side': s} for e in (1, 2, 3)
+            for s in ('left', 'right')]
+    rows += [{'stratum': 'A', 'street_edge_id': e, 'side': 'left'} for e in (10, 11, 12, 13)]
+    reps = nz.bootstrap(rows, lambda rr: rr, n_boot=50)
+    repeated = False
+    for rr in reps:
+        d = [r for r in rr if r['stratum'] == 'D']
+        a = [r for r in rr if r['stratum'] == 'A']
+        assert len(d) == 6 and len(a) == 4              # as many streets drawn as there are
+        streets = Counter(r['street_edge_id'] for r in d)
+        assert all(n % 2 == 0 for n in streets.values())   # both faces of a drawn street
+        for e, n in streets.items():                       # ...each side as often as the other
+            assert sum(r['side'] == 'left' for r in d if r['street_edge_id'] == e) == n // 2
+        repeated |= len(streets) < 3
+    assert repeated                                     # with replacement
+
+
+def test_ci_is_the_central_95_percent():
+    reps = [{'x': float(i)} for i in range(101)]
+    assert nz.ci(reps, 'x') == [2.5, 97.5]
+    assert nz.ci(reps[:9], 'x') is None
+    assert nz.ci_above_zero([0.01, 0.4]) and not nz.ci_above_zero([-0.01, 0.4])
+    assert not nz.ci_above_zero(None)
+
+
+# A hand-computed scoring fixture: four faces on two discordant streets (D, weight 1), one
+# absent face (A, weight 2), one present face (P, weight 4), and one unobserved face.
+#   face   stratum truth   score
+#   1:L    D       none    0.1
+#   1:R    D       present 0.3
+#   2:L    D       none    0.4
+#   2:R    D       present 0.2
+#   3:L    A       none    0.0
+#   4:L    P       present 0.9
+#   5:L    P       present None
+SCORED = [('1', 'left', 'D', 'none', 0.1), ('1', 'right', 'D', 'present', 0.3),
+          ('2', 'left', 'D', 'none', 0.4), ('2', 'right', 'D', 'present', 0.2),
+          ('3', 'left', 'A', 'none', 0.0), ('4', 'left', 'P', 'present', 0.9),
+          ('5', 'left', 'P', 'present', None)]
+WEIGHT = {'D': 1.0, 'A': 2.0, 'P': 4.0}
+
+
+def _scored_rows():
+    return [{'face_uid': nz.face_uid(e, side), 'street_edge_id': int(e), 'stratum': h,
+             'weight': WEIGHT[h], 'truth2': t, 'score': s} for e, side, h, t, s in SCORED]
+
+
+def test_metric_block_hand_computed():
+    m = nz._metric_block(_scored_rows(), 'score', tau=0.25)
+    assert m['n'] == 6 and m['n_disc'] == 4
+    # weighted AUC: absent weights 1,1,2 vs present 1,1,4 -> 22 of 24 pair-weight
+    assert m['auc'] == pytest.approx(22 / 24)
+    # discordant AUC, D only, unweighted: 0.1 < 0.3, 0.1 < 0.2; 0.4 above both -> 2 of 4
+    assert m['disc_auc'] == pytest.approx(0.5)
+    # absent at score <= 0.25: 1:L (w1), 2:R (w1, present), 3:L (w2) -> P 3/4, R 3/4
+    assert (m['precision'], m['recall']) == (pytest.approx(0.75), pytest.approx(0.75))
+    u = nz._metric_block(_scored_rows(), 'score', tau=0.25, weighted=False)
+    assert u['auc'] == pytest.approx(7 / 9)
+    assert (u['precision'], u['recall']) == (pytest.approx(2 / 3), pytest.approx(2 / 3))
+
+
+def test_face_scores_from_views_pools_only_observed_views():
+    views = [{'view_id': 'v1', 'face_uid': 'seattle:1:left', 'date': '2025-01'},
+             {'view_id': 'v2', 'face_uid': 'seattle:1:left', 'date': '2024-01'},
+             {'view_id': 'v3', 'face_uid': 'seattle:1:left', 'date': '2026-01'},  # 60% Car
+             {'view_id': 'v4', 'face_uid': 'seattle:1:right', 'date': '2025-01'}]
+    bands = {'v1': {'all': hist(Road=10)}, 'v2': {'all': hist(Road=8, Sidewalk=2)},
+             'v3': {'all': hist(Sidewalk=4, Car=6)}, 'v4': {'all': hist(Sidewalk=10)}}
+    out = nz.face_scores_from_views(views, bands, ID2LABEL)
+    f = out['seattle:1:left']
+    assert (f['n_views'], f['n_observed']) == (3, 2)
+    assert f['score'] == pytest.approx(0.15)             # q75 of [0.0, 0.2]; v3's 1.0 left out
+    assert f['newest_observed_date'] == '2025-01'        # v3 is newer but unobserved
+    assert out['seattle:1:right']['score'] is None       # one observed view: unobserved face
+    with pytest.raises(ValueError):                      # a view with no band record refuses
+        nz.face_scores_from_views(views, {k: v for k, v in bands.items() if k != 'v2'},
+                                  ID2LABEL)
+
+
+def test_face_rows_controls_and_dev_threshold():
+    sample = [{'face_uid': nz.face_uid(e, side), 'street_edge_id': int(e), 'stratum': h,
+               'weight': WEIGHT[h], 'truth2': t, 'way_type': 'residential',
+               'split': 'dev' if e in ('1', '3') else 'test'} for e, side, h, t, _ in SCORED]
+    prim = {nz.face_uid(e, side): {'score': s, 'n_views': 2, 'n_observed': 2}
+            for e, side, _, _, s in SCORED}
+    sp = {r['face_uid']: {'m1': 'none', 'm2_k2': 'present', 'ns': '1', 'audits': '1',
+                          'arterial_label': 'x', 'mid_lat': '', 'mid_lng': ''} for r in sample}
+    rows = nz.face_rows(sample, prim, sp, {}, {'residential': 0.2})
+    by = {r['face_uid']: r for r in rows}
+    left, right = by['seattle:1:left'], by['seattle:1:right']
+    assert (left['swap_score'], right['swap_score']) == (0.3, 0.1)   # the OTHER face's score
+    assert left['street_mean_score'] == pytest.approx(0.2)
+    assert left['prior_score'] == -0.2                   # lower = absent, like the method
+    assert by['seattle:4:left']['swap_score'] is None    # no other face sampled
+    # tau is fitted on dev rows only: dev absent scores are 0.1 (w1) and 0.0 (w2)
+    assert nz.dev_threshold(rows, 'score') == 0.1        # recall 3/3 at 0.1; 2/3 < 0.67 at 0.0
+    for r in rows:
+        r['split'] = 'test' if r['split'] == 'dev' else 'dev'
+    assert nz.dev_threshold(rows, 'score') == 0.4        # the other split gives another tau

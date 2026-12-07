@@ -923,6 +923,25 @@ def osm_side_value(tags, osm_side):
     return None
 
 
+def osm_face_rows(edges, tags):
+    """One row per PS face: the OSM way's sidewalk tag for that side. `edges` is
+    {street_edge_id: GeoJSON feature}, `tags` {osm_way_id: tag dict}. A PS edge digitized
+    against its OSM way (`same_direction` false) has its left face on the way's right."""
+    rows = []
+    for e, ft in sorted(edges.items()):
+        wid = ft['properties'].get('osm_way_id')
+        same = next((w.get('same_direction', True) for w in ft['properties'].get('osm_ways', [])
+                     if w.get('osm_way_id') == wid), True)
+        t = tags.get(int(wid), {}) if wid else {}
+        for side in SIDES:
+            osm_side = side if same else ('right' if side == 'left' else 'left')
+            rows.append({'face_uid': face_uid(e, side), 'osm_way_id': wid,
+                         'same_direction': same, 'osm_sidewalk': osm_side_value(t, osm_side),
+                         'raw': json.dumps({k: v for k, v in t.items()
+                                            if k.startswith('sidewalk')}, sort_keys=True)})
+    return rows
+
+
 def cmd_osm_tags(args):
     import requests
     edges = load_edges_geojson(args.edges)
@@ -945,18 +964,7 @@ def cmd_osm_tags(args):
     missing = [w for w in ways if w not in tags]
     if missing:   # a partial answer is refused, never silently read as "untagged"
         raise SystemExit(f'osm-tags: {len(missing)} ways missing from the Overpass answer')
-    rows = []
-    for e, ft in sorted(edges.items()):
-        wid = ft['properties'].get('osm_way_id')
-        same = next((w.get('same_direction', True) for w in ft['properties'].get('osm_ways', [])
-                     if w.get('osm_way_id') == wid), True)
-        t = tags.get(int(wid), {}) if wid else {}
-        for side in SIDES:
-            osm_side = side if same else ('right' if side == 'left' else 'left')
-            rows.append({'face_uid': face_uid(e, side), 'osm_way_id': wid,
-                         'same_direction': same, 'osm_sidewalk': osm_side_value(t, osm_side),
-                         'raw': json.dumps({k: v for k, v in t.items()
-                                            if k.startswith('sidewalk')}, sort_keys=True)})
+    rows = osm_face_rows(edges, tags)
     write_csv(Path(args.out) / 'osm_sidewalk_tags.csv', rows)
     print(f'osm-tags: {len(ways)} ways, {sum(1 for r in rows if r["osm_sidewalk"])} '
           f'of {len(rows)} faces tagged')
@@ -966,13 +974,14 @@ def cmd_osm_tags(args):
 
 def face_scores_from_views(views, bands, id2label, pool_how=POOL_PRIMARY, band='all',
                            share='walk_share', occluders=OCCLUDER_CLASSES):
-    """{face_uid: dict(score, n_views, n_observed, occluded_mean, ...)} for one source."""
+    """{face_uid: dict(score, n_views, n_observed, occluded_mean, ...)} for one source.
+    Every view must have a band record: a missing one refuses rather than shrinking a face."""
+    missing = [v['view_id'] for v in views if v['view_id'] not in bands]
+    if missing:
+        raise ValueError(f'{len(missing)} views have no band record, e.g. {missing[0]}')
     per_face = defaultdict(list)
     for v in views:
-        b = bands.get(v['view_id'])
-        if b is None:
-            continue
-        per_face[v['face_uid']].append((v, view_score(b[band], id2label,
+        per_face[v['face_uid']].append((v, view_score(bands[v['view_id']][band], id2label,
                                                       occluders=occluders)))
     out = {}
     for fu, items in per_face.items():
@@ -1028,10 +1037,51 @@ def bootstrap(rows, fn, n_boot=N_BOOT, seed=SEED):
 
 
 def ci(reps, key):
+    """Central 95% percentile interval of `key` over bootstrap reps (None if < 10 values)."""
     v = [r[key] for r in reps if r.get(key) is not None]
     if len(v) < 10:
         return None
     return [float(np.percentile(v, 2.5)), float(np.percentile(v, 97.5))]
+
+
+def ci_above_zero(interval):
+    """True when a CI excludes 0 from below (its lower bound > 0): 'beats the prior'."""
+    return interval is not None and interval[0] > 0
+
+
+def dev_threshold(rows, key):
+    """tau for score column `key`, fitted on the dev split's rows with a score, weighted."""
+    obs = [r for r in rows if r['split'] == 'dev' and r[key] is not None]
+    if not obs:
+        return None
+    return threshold_for_recall([r[key] for r in obs], [r['truth2'] == 'none' for r in obs],
+                                [r['weight'] for r in obs])
+
+
+def face_rows(sample, prim, sp, osm, prior):
+    """Sample rows with the primary score and the controls attached: `swap_score` is the
+    OTHER face's pooled evidence (side-swap null), `street_mean_score` the side-blind mean of
+    both faces, `prior_score` minus P(absent | way type) (lower = absent, like the method)."""
+    rows = []
+    for r in sample:
+        uid = r['face_uid']
+        f = prim.get(uid, {})
+        o = prim.get(other_face(uid), {})
+        spr = sp[uid]
+        row = dict(r)
+        row.update(score=f.get('score'), n_views=f.get('n_views', 0),
+                   n_observed=f.get('n_observed', 0), occluded_mean=f.get('occluded_mean'),
+                   newest_observed_date=f.get('newest_observed_date'),
+                   swap_score=o.get('score'),
+                   street_mean_score=(None if f.get('score') is None or o.get('score') is None
+                                      else (f['score'] + o['score']) / 2),
+                   prior_score=-prior[r['way_type']],     # lower = absent, like the method
+                   ps_m1=spr['m1'], ps_m2_k2=spr['m2_k2'], ps_ns=int(spr['ns']),
+                   ps_audits=int(spr['audits']), arterial=spr['arterial_label'],
+                   osm_sidewalk=(osm.get(uid) or {}).get('osm_sidewalk') or None,
+                   sdot_mid_lat=spr['mid_lat'], sdot_mid_lng=spr['mid_lng'])
+        rows.append(row)
+    return rows
 
 
 def cmd_score(args):  # noqa: C901  (one linear report)
@@ -1077,36 +1127,17 @@ def cmd_score(args):  # noqa: C901  (one linear report)
     prim = variants[('gsv', POOL_PRIMARY, 'all', 'walk_share')]
 
     # attach scores to faces; side-swap and street-mean nulls use the other face's views
-    rows = []
-    for r in sample:
-        uid = r['face_uid']
-        f = prim.get(uid, {})
-        o = prim.get(other_face(uid), {})
-        spr = sp[uid]
-        row = dict(r)
-        row.update(score=f.get('score'), n_views=f.get('n_views', 0),
-                   n_observed=f.get('n_observed', 0), occluded_mean=f.get('occluded_mean'),
-                   newest_observed_date=f.get('newest_observed_date'),
-                   swap_score=o.get('score'),
-                   street_mean_score=(None if f.get('score') is None or o.get('score') is None
-                                      else (f['score'] + o['score']) / 2),
-                   prior_score=-prior[r['way_type']],     # lower = absent, like the method
-                   ps_m1=spr['m1'], ps_m2_k2=spr['m2_k2'], ps_ns=int(spr['ns']),
-                   ps_audits=int(spr['audits']), arterial=spr['arterial_label'],
-                   osm_sidewalk=(osm.get(uid) or {}).get('osm_sidewalk') or None,
-                   sdot_mid_lat=spr['mid_lat'], sdot_mid_lng=spr['mid_lng'])
+    rows = face_rows(sample, prim, sp, osm, prior)
+    for row in rows:
         for key, var in variants.items():
             name = '_'.join(key)
-            row[f'v_{name}'] = (var.get(uid) or {}).get('score')
-        rows.append(row)
+            row[f'v_{name}'] = (var.get(row['face_uid']) or {}).get('score')
     dev = [r for r in rows if r['split'] == 'dev']
     test = [r for r in rows if r['split'] == 'test']
 
     # threshold on dev (weighted), primary score
     dev_obs = [r for r in dev if r['score'] is not None]
-    tau = threshold_for_recall([r['score'] for r in dev_obs],
-                               [r['truth2'] == 'none' for r in dev_obs],
-                               [r['weight'] for r in dev_obs])
+    tau = dev_threshold(rows, 'score')
     test_obs = [r for r in test if r['score'] is not None]
     coverage = len(test_obs) / len(test)
     coverage_w = sum(r['weight'] for r in test_obs) / sum(r['weight'] for r in test)
@@ -1133,7 +1164,7 @@ def cmd_score(args):  # noqa: C901  (one linear report)
     point = primary(test)
     reps = bootstrap(test, primary, args.n_boot)
     cis = {k: ci(reps, k) for k in point}
-    beats_prior = cis.get('auc_minus_prior') is not None and cis['auc_minus_prior'][0] > 0
+    beats_prior = ci_above_zero(cis.get('auc_minus_prior'))
     verdict, clauses = decide(point['precision_w'], point['disc_auc'], point['swap_disc_auc'],
                               beats_prior, coverage)
 
@@ -1147,10 +1178,7 @@ def cmd_score(args):  # noqa: C901  (one linear report)
     var_metrics = {}
     for key in variants:
         name = 'v_' + '_'.join(key)
-        obs_dev = [r for r in dev if r[name] is not None]
-        t = threshold_for_recall([r[name] for r in obs_dev],
-                                 [r['truth2'] == 'none' for r in obs_dev],
-                                 [r['weight'] for r in obs_dev]) if obs_dev else None
+        t = dev_threshold(rows, name)
         m = _metric_block([r for r in test if r[name] is not None], name, t)
         m['coverage'] = sum(r[name] is not None for r in test) / len(test)
         m['tau_dev'] = t
