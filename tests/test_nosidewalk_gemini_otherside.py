@@ -203,7 +203,7 @@ def test_view_list_pins():
 def test_segmentation_arm_reproduces_pr_201_in_this_bootstrap():
     """Kills: a bootstrap that is not #201's (row order, seed, strata, face set) or a swap read
     from the wrong column. The gate in `score`: without it no Gemini number is reported."""
-    rows = ngo.test_rows(gem_all={})
+    rows = ngo.face_rows(gem_all={})
     point, cis = ngo.run_bootstrap(rows, 2000)
     zs = json.loads((ng.ZS_DIR / 'metrics.json').read_text(encoding='utf-8'))
     assert ngo.reproduces_201(point, cis, zs) == []
