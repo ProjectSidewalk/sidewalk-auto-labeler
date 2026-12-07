@@ -40,6 +40,8 @@ Subcommands, in order (where each runs is noted; GSV and segmentation run on klo
     python scripts/nosidewalk_zeroshot.py osm-tags
     # Mac: pooling, metrics, controls, decision rule, slices, gallery
     python scripts/nosidewalk_zeroshot.py score --sp-face <sp_face.csv.gz>
+    # anywhere: the takeaway figure, from the committed face_scores.csv + metrics.json
+    python scripts/nosidewalk_zeroshot.py figures
 
 Small outputs go to docs/overnight/data/nosidewalk_zeroshot/ (DATA_DIR). Everything is
 seeded (SEED) and deterministic given the inputs; GSV/Mapillary coverage drifts, so the
@@ -1318,6 +1320,56 @@ def _fmt(v):
     return round(v, 5) if isinstance(v, float) else v
 
 
+# --- figures (anywhere; committed files only) -----------------------------------------------
+
+FIG_DIR = REPO_ROOT / 'docs' / 'figures' / 'nosidewalk-zeroshot'
+FIG_ABSENT = '#f47230'     # a validated categorical pair (orange / blue), labelled in the legend
+FIG_PRESENT = '#257de0'
+FIG_INK, FIG_INK2 = '#191919', '#666666'
+
+
+def cmd_figures(args):
+    """score_by_verdict.png: pooled walkway share of observed test faces, by SDOT verdict, with
+    the dev threshold. Reads face_scores.csv and metrics.json only; the PNG carries no
+    timestamp, so the same matplotlib reproduces its bytes."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    dd = Path(args.data)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    tau = json.loads((dd / 'metrics.json').read_text(encoding='utf-8'))['tau_dev']
+    rows = [r for r in read_csv(dd / 'face_scores.csv')
+            if r['split'] == 'test' and r['score'] not in ('', None)]
+    absent = [float(r['score']) for r in rows if r['truth2'] == 'none']
+    present = [float(r['score']) for r in rows if r['truth2'] == 'present']
+    plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 10,
+                         'axes.spines.top': False, 'axes.spines.right': False,
+                         'axes.edgecolor': FIG_INK2, 'xtick.color': FIG_INK2,
+                         'ytick.color': FIG_INK2, 'text.color': FIG_INK,
+                         'axes.labelcolor': FIG_INK})
+    fig, ax = plt.subplots(figsize=(8, 4.2))
+    bins = np.linspace(0.0, 1.0, 51)
+    for vals, color, label in ((absent, FIG_ABSENT, f'SDOT absent (n={len(absent)})'),
+                               (present, FIG_PRESENT, f'SDOT present (n={len(present)})')):
+        ax.hist(vals, bins=bins, histtype='step', linewidth=2, color=color, label=label)
+    ax.axvline(tau, color=FIG_INK, linewidth=1, linestyle='--')
+    ax.annotate(f'tau = {tau:.4f} (dev): absent at or below', xy=(tau, 1),
+                xycoords=('data', 'axes fraction'), xytext=(6, -4), textcoords='offset points', va='top', fontsize=9, color=FIG_INK)
+    ax.set_xlim(0, 1)
+    ax.set_xlabel('face score: 75th percentile of observed pano-sides\' walkway share')
+    ax.set_ylabel('test faces (unweighted)')
+    ax.set_title('Observed test faces by SDOT verdict', loc='left', fontsize=11)
+    ax.grid(axis='y', color='#e6e6e6', linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc='upper right')
+    fig.tight_layout()
+    path = out / 'score_by_verdict.png'
+    fig.savefig(path, dpi=150, metadata={'Software': None})
+    plt.close(fig)
+    print(f'figures: {len(absent)} absent + {len(present)} present test faces -> {path}')
+
+
 # --- manifest ---------------------------------------------------------------------------------------
 
 def cmd_manifest(args):
@@ -1356,13 +1408,16 @@ def main(argv=None):
     s.add_argument('--data', default=str(DATA_DIR))
     s.add_argument('--sp-face', required=True)
     s.add_argument('--n-boot', type=int, default=N_BOOT)
+    s = sub.add_parser('figures')
+    s.add_argument('--data', default=str(DATA_DIR))
+    s.add_argument('--out', default=str(FIG_DIR))
     s = sub.add_parser('manifest')
     s.add_argument('--out', required=True)
     s.add_argument('files', nargs='+')
     args = ap.parse_args(argv)
     {'sample': cmd_sample, 'gsv-views': cmd_gsv_views, 'mly-views': cmd_mly_views,
      'bands': cmd_bands, 'osm-tags': cmd_osm_tags, 'score': cmd_score,
-     'manifest': cmd_manifest}[args.cmd](args)
+     'figures': cmd_figures, 'manifest': cmd_manifest}[args.cmd](args)
 
 
 if __name__ == '__main__':
