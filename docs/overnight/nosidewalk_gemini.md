@@ -193,8 +193,9 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
   5.2) and reviewed and amended by Claude Opus 5.5, which also implemented and ran it (plan
   comment on PR 203). (c) Three plan defaults are **provisional until Jon confirms them**: no
   Flash run on these views, D5 and the section 4 caveat reworded, no figure. (d) Timing: the
-  D7 commit (ada7560) was on the remote by 05:21:22 UTC, when PR 205's CI run 47755667277
-  started on it; the first other-side call began about 05:21:32 UTC (21:21:32 PST). (e) D7's
+  D7 commit (ada7560) was on the remote by 2026-12-07 05:21:22 UTC, when PR 205's CI run
+  47755667277 started on it; the first other-side call began about 2026-12-07 05:21:32 UTC
+  (2026-12-06 21:21:32 PST). (e) D7's
   "the swap AUC of an arm rises with its overall AUC" cited no data. The only evidence here
   is two arms (own AUC 0.990 and 0.947, swap AUC 0.874 and 0.860), consistent with it but not
   a test of it.
@@ -438,9 +439,12 @@ python scripts/nosidewalk_gemini_otherside.py ledger             # -> usage_ledg
 python scripts/nosidewalk_gemini_otherside.py score              # reproduces metrics_otherside.json, face_scores_otherside.csv
 ```
 
-`ledger` of the PR 203 script reads every per-leg file, so re-running it after the other-side leg
-would add that leg's rows to `usage_ledger.jsonl`; the committed file is PR 203's, and the
-other-side rows live in `usage_ledger_otherside.jsonl`.
+**Order matters for PR 203's `ledger` (step 2).** It reads every `*.jsonl` in the ledger
+directory, so run it before the other-side legs' per-leg files (`test-other-*.jsonl`) exist, or
+move those files aside by hand first. Run afterwards, it writes 185 rows instead of 147 into PR
+203's `usage_ledger.jsonl` (the other-side leg's 38 rows added), and
+`tests/test_nosidewalk_gemini_otherside.py::test_pr_203_artifacts_are_unchanged` then fails.
+The committed file is PR 203's; the other-side rows live in `usage_ledger_otherside.jsonl`.
 
 Run on Windows 11 with google-genai 2.14.0 (calls) and Python 3.12 / numpy / matplotlib 3.11.2
 (scoring). Raw responses are cached one file per (model, config sha, view) under
