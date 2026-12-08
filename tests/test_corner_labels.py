@@ -436,6 +436,14 @@ def test_sample_records_the_reserve_and_the_look_design(tmp_path):
     assert any('looks' in p for p in cl.check_design(seq, tmp_path / 'b' / 'sample.csv'))
     with pytest.raises(SystemExit, match='exists'):               # a sample is drawn once
         sample('b', '--looks', '40,60,80,100', '--reserve', '15')
+    (tmp_path / 'b' / 'sample.csv').unlink()                       # either file alone refuses
+    with pytest.raises(SystemExit, match='sample.json exists'):
+        sample('b', '--looks', '40,60,80,100', '--reserve', '15')
+    (tmp_path / 'a' / 'sample.json').unlink()
+    with pytest.raises(SystemExit, match='sample.csv exists'):
+        sample('a')
+    with pytest.raises(SystemExit, match='only 300 proposals; cannot draw 315'):
+        sample('c', '--looks', '100,200,300', '--reserve', '15')
     with pytest.raises(SystemExit, match='final look'):           # no design lowers n below 100
         sample('c', '--looks', '40,60,80', '--reserve', '15')
     with pytest.raises(SystemExit, match='final look'):
@@ -527,7 +535,7 @@ def test_cant_tell_is_absorbed_by_the_reserve():
     assert (seq['decision'], seq['absent'], seq['last_sample_position']) == ('PASS', 92, 101)
     assert seq['cant_tell_in_window'] == 1 and seq['rated_beyond_stop'] == 2
     assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (101, False)
-    reads[60] = reads[70] = 'cant_tell'             # four can't-tells: the reserve runs out
+    reads[70] = reads[102] = 'cant_tell'            # four can't-tells, the last one at the end
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     # ...but 99 absent of 99 decided passes whatever the 100th would have been (review 1)
     assert (seq['decision'], seq['stop'], seq['n'], seq['look_n']) == (
