@@ -155,8 +155,9 @@ note that would say the same thing; the note stays.
 
 - A tag key acts on the corner just rated with `p`/`a`/`t`, also after `b`/`n`, else on the
   active corner. A corner pick, a click, a unit change, completion, or keyboard focus entering
-  a corner resets that. While one of a corner's tag checkboxes has focus, a tag key acts on
-  that corner.
+  a corner resets that (and also what `b`/`n` act on). After such a reset, a tag key acts on
+  the corner whose tag checkbox has focus, else on the active corner. A verdict key pressed
+  later takes over again, so a box left focused by an earlier click does not redirect it.
 - **Tag before `c`.** Tags are frozen into `blind` with the verdicts at the first completion.
   They can still be changed on a complete unit without reopening it, as reasons can, and a
   change after the reveal sets `tags_after_inventory`.
@@ -312,10 +313,21 @@ both have blind verdicts. The unit outcome is:
   page sets that flag on a reasons-only change after the reveal);
 - a flag (`complete`, `inventory_seen`, `edited_after_inventory`, `kinds_after_inventory`,
   `tags_after_inventory`, `used_live_imagery`) that is not a boolean;
-- for tags (#184): a tag outside the bundle's own set (any tag, for a bundle without one); a
-  `tags` value that is not a sorted list of unique strings; on a bundle with a tag set, a
-  `tag_set_version` or `tag_set` other than the bundle's (required, as for the rubric); tags
-  that differ from the blind ones while `tags_after_inventory` is false.
+- for tags (#184):
+  - a tag outside the bundle's own set (any tag, for a bundle without one);
+  - a `tags` value that is not a non-empty, sorted list of unique strings (the page omits an
+    empty list);
+  - on a bundle with a tag set, a `tag_set_version` or `tag_set` other than the bundle's
+    (required, as for the rubric; the version must be an integer, so `true` or `1.0` is not 1);
+  - on a bundle without one, a `tag_set_version`, a `tag_set`, or a true
+    `tags_after_inventory`;
+  - tags that differ from the blind ones while `tags_after_inventory` is false, and
+    `tags_after_inventory` without `inventory_seen`.
+
+  Both scorers take the bundle's set from the registry (`corner_gallery.TAG_SETS`, through
+  `tag_set_for`), never from `snapshot.json` alone, so a hand-edited set in the snapshot stops
+  the run (`corner_gallery_score.py`) or is listed as a problem (`corner_labels.py score
+  --bundle`).
 
 A `live_imagery__<rater>.json` sidecar is refused when its schema, rater or `items_sha256` is
 wrong, when it names a unit the verdicts file has not rated, or when an entry's `note_quote`

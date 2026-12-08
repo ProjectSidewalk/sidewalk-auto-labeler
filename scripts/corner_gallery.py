@@ -440,6 +440,8 @@ def tag_set_for(snapshot):
     TAG_SETS[version]: an edited tag set needs a new version."""
     v = snapshot.get('tag_set_version')
     if v is None:
+        if 'tag_set' in snapshot:
+            raise SystemExit('snapshot.json has a tag_set but no tag_set_version')
         return None, None
     # an int that names a known set (True is an int in Python, and [1] is unhashable)
     if isinstance(v, bool) or not isinstance(v, int) or v not in TAG_SETS:

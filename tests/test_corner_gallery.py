@@ -535,9 +535,11 @@ def test_tag_set_v1_and_snapshot_lookup():
     with pytest.raises(SystemExit, match='edited tag set'):
         cg.tag_set_for({'tag_set_version': 1, 'tag_set': edited})
     # fix round 1, nit 7: an unknown version, True and an unhashable value all stop
-    for odd in (2, True, [1], '1'):
+    for odd in (2, True, [1], '1', 1.0):
         with pytest.raises(SystemExit, match='not a known tag set version'):
             cg.tag_set_for({'tag_set_version': odd})
+    with pytest.raises(SystemExit, match='tag_set but no tag_set_version'):    # review 2, nit 9
+        cg.tag_set_for({'tag_set': v1})
 
 
 def test_validate_tags():
@@ -590,6 +592,11 @@ def test_validate_tags():
     # nit 6: True is not version 1; a tag-less bundle refuses a stray tag_set, an empty tags
     # list (refused everywhere: the page omits the key) and a true tags_after_inventory
     assert 'tag_set_version True, expected 1' in probs(dict(tagged, tag_set_version=True))
+    assert 'tag_set_version 1.0, expected 1' in probs(dict(tagged, tag_set_version=1.0))  # review 2
+    # review 2, nit 5: a malformed bundle set (check_bundle passes it after recording the
+    # registry's refusal) yields problems, not a TypeError / KeyError
+    for bad_set in (['x', 'y'], [{'label': 'no id'}], 7):
+        assert 'tag set differs' in probs(tagged, tag_set=bad_set)
     none = dict(tag_set=None, tag_set_version=None)
     assert 'carries a tag_set, but the bundle has no tag set' in probs(dict(plain, tag_set=v1), **none)
     w = json.loads(json.dumps(plain))
@@ -891,6 +898,7 @@ console.log(JSON.stringify({{
   r: r, unknown: unknownTags(r.state, {json.dumps(units)}, ['unsafe_crossing', 'nothing_to_cross_to']),
   m1: [active, last, ratedCi, tagTarget(active, ratedCi)], noRated: tagTarget(1, null),
   focused: [tagTarget(active, ratedCi, 1), tagTarget(active, ratedCi, 0), tagTarget(active, ratedCi, null)],
+  noRatedFocused: [tagTarget(2, null, 0), tagTarget(2, null, null), tagTarget(2, 1, 0)],
   toggles: [toggledTags(['x'], 'a'), toggledTags(['a', 'x'], 'x'), toggledTags(undefined, 'a')]}}));
 """
     p = tmp_path / 't.js'
@@ -908,7 +916,12 @@ console.log(JSON.stringify({{
                               'u5 corner 0 (blind read): made_up']
     assert st['u4']['tags_after_inventory'] is False                    # nit 9: normalised on load
     assert out['m1'] == [1, None, 0, 0] and out['noRated'] == 1          # M1: corner 0, not 1
-    assert out['focused'] == [1, 0, 0]          # S1 (fix round 1): a focused tag box's corner wins
+    # rule (fix round 2): ratedCi, else the focused tag box's corner, else active. After `a b`
+    # ratedCi is 0, so a focused box does not redirect it (review 2, R2-1: a box clicked
+    # earlier, then `a a u`, tags the corner just rated); with ratedCi cleared (focus moved,
+    # S1) the focused box's corner wins
+    assert out['focused'] == [0, 0, 0]
+    assert out['noRatedFocused'] == [0, 2, 1]
     assert out['toggles'] == [['a', 'x'], ['a'], ['a']]
     it = cg.build_item(full_record(), 'na_noramp', {}, {})
     for ts in (None, {'version': 1, 'tags': cg.TAG_SET_V1}):

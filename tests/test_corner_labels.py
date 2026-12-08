@@ -657,9 +657,10 @@ def test_tag_counts_by_stratum_are_descriptive():
     # a non-list stops. Nit 11: a stratum named 'all' would double-count, so it stops.
     v['units']['u0']['blind']['0']['tags'] = ['unsafe_crossing', 'unsafe_crossing']
     assert cl.tag_counts(props, v)['blind']['all']['unsafe_crossing'] == 2       # u0 once, u1 once
-    v['units']['u0']['blind']['0']['tags'] = True
-    with pytest.raises(SystemExit, match='not a list of strings'):
-        cl.tag_counts(props, v)
+    for bad in (True, False, '', 0, {}, None):          # review 2, nit 4: falsy ones too
+        v['units']['u0']['blind']['0']['tags'] = bad
+        with pytest.raises(SystemExit, match='not a list of strings'):
+            cl.tag_counts(props, v)
     v['units']['u0']['blind']['0']['tags'] = ['unsafe_crossing']
     with pytest.raises(SystemExit, match="stratum named 'all'"):
         cl.tag_counts([dict(props[0], stratum='all')], v)

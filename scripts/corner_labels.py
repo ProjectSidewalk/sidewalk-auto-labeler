@@ -974,7 +974,7 @@ def tag_counts(proposals, verdicts, sample_keys=None):
         corners['all'] += 1
         corners[st] = corners.get(st, 0) + 1
         for which, entry in (('blind', e), ('final', (u.get('corners') or {}).get(str(p['corner'])))):
-            tl = (entry or {}).get('tags') or []
+            tl = (entry or {}).get('tags', [])    # a falsy non-list (False, '', {}) stops too
             if not isinstance(tl, list) or not all(isinstance(x, str) for x in tl):
                 raise SystemExit(f"{p['key']}: {which} tags {tl!r} is not a list of strings")
             for t in sorted(set(tl)):              # a duplicate counts once, as the page writes
@@ -1020,6 +1020,9 @@ def check_bundle(bundle, verdicts, sample_path, proposals_path):
         tv, tags = cg.tag_set_for(snap)
     except SystemExit as e:
         problems.append(str(e))
+        # still check the file against what that version should be, never the edited set
+        if isinstance(tv, int) and not isinstance(tv, bool) and tv in cg.TAG_SETS:
+            tags = cg.TAG_SETS[tv]
     problems += cgs.validate(verdicts, items, items_sha, snap.get('rubric'),
                              snap.get('rubric_version', 1), tags, tv)
     have = {corner_key(i['unit'], c['corner']) for i in items for c in i['corners']}

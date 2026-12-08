@@ -156,9 +156,10 @@ function unknownTags(state, UNITS, ids) {
 # `a b u` on a two-corner unit `last` is null although the rater still means the corner just
 # rated absent (review M1). A verdict key sets `ratedCi`; b / n and tag keys leave it; whatever
 # else clears `last` (a corner pick, j / k, a click, a unit change, completion) clears it too,
-# and so does focus entering any corner's fieldset (fix round 1, S1). A tag key pressed while
-# one of corner N's tag checkboxes holds keyboard focus acts on corner N (`focusCi`), whatever
-# `ratedCi` says: the focused control is the one the rater sees and hears.
+# and focus entering any corner's fieldset clears both (fix rounds 1 and 2). Order: `ratedCi`
+# when set, else the corner whose tag checkbox holds keyboard focus (`focusCi`), else the active
+# corner. So focus moved onto a tag box after a verdict key wins (S1), but a box left focused
+# by an earlier click does not outrank a verdict key pressed since (review 2, R2-1).
 KEYS_JS = r"""
 function nextUnratedIdx(verdicts, from) {
   for (let d = 1; d <= verdicts.length; d++) {
@@ -188,8 +189,8 @@ function planKey(verdicts, active, last, key) {
 }
 function ratedAfter(ratedCi, plan) { return plan.op === 'verdict' ? plan.ci : ratedCi; }
 function tagTarget(active, ratedCi, focusCi) {
-  if (focusCi !== null && focusCi !== undefined) return focusCi;
-  return ratedCi === null || ratedCi === undefined ? active : ratedCi;
+  if (ratedCi !== null && ratedCi !== undefined) return ratedCi;
+  return focusCi === null || focusCi === undefined ? active : focusCi;
 }
 // The tag list after toggling id: unique, sorted.
 function toggledTags(tags, id) {
@@ -425,7 +426,8 @@ document.getElementById('attrib').textContent = ATTRIBUTION;
 if (TAGS.length) {
   document.getElementById('taghelp').innerHTML = '<b>Tags</b> (optional, any number per corner; a tag replaces a note that ' +
     'would say the same thing). A tag key acts on the corner just rated with p / a / t, also after b / n, else on the ' +
-    'active corner; with a corner&#39;s tag checkbox focused, it acts on that corner. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
+    'active corner. Moving focus into a corner (Tab, a click) resets that: a tag key then acts on the corner whose tag ' +
+    'checkbox has focus, else the active one. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
     'after the reveal is recorded (tags_after_inventory). Tags are descriptive and never scored.<ul>' +
     TAGS.map(t => '<li><kbd>' + esc(t.key) + '</kbd> <b>' + esc(t.label) + '</b>: ' + esc(t.help) + '</li>').join('') + '</ul>';
   document.getElementById('tagdescs').innerHTML = TAGS.map(t => '<span id="taghelp-' + esc(t.id) + '">' + esc(t.help) + '</span>').join('');
@@ -508,7 +510,7 @@ function toggleTag(ci, id, viaKey) {
   if (!TAG_BY_ID[id] && !had) {    // a removed unknown tag cannot come back: re-sync the box
     refresh();
     const m = 'Corner ' + c.corner + ': "' + id + '" is not in the tag set of this bundle and cannot be added';
-    say(m); if (viaKey) flashNotice(m);
+    say(m); flashNotice(m);       // shown too: a checkbox change is the only way here (nit 6)
     return;
   }
   touched('tags');
@@ -657,8 +659,10 @@ function renderUnit() {
   right.querySelectorAll('input[name^="ak-"]').forEach(el => el.addEventListener('change', () => setKind(+el.name.slice(3), el.value)));
   right.querySelectorAll('input[name^="tg-"]').forEach(el => el.addEventListener('change', () => toggleTag(+el.name.slice(3), el.value, false)));
   right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('focusin', () => {
-    ratedCi = null;   // fix round 1, S1: focus moved into a corner, so a tag key no longer means the corner rated before
-    if (active !== +el.dataset.ci) { active = +el.dataset.ci; last = null; refresh(); }
+    // focus moved into a corner: tag keys (S1) and b / n (review 2, nit 7) no longer mean the
+    // corner rated before
+    ratedCi = null; last = null;
+    if (active !== +el.dataset.ci) { active = +el.dataset.ci; refresh(); }
   }));
   right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('mousedown', () => { active = +el.dataset.ci; last = null; ratedCi = null; refresh(); }));
   right.querySelectorAll('.view').forEach(el => el.addEventListener('click', () => openLightbox(+el.dataset.ci, +el.dataset.vi)));

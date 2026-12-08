@@ -401,6 +401,16 @@ def test_tag_set_kept_per_bundle_and_counted_by_stratum(setup):
     vpath.write_text(json.dumps(doc), encoding='utf-8')
     with pytest.raises(SystemExit, match='cannot be scored'):
         score(setup, vpath, '--bundle', str(setup.bundle))
+    # review 2, nit 1: both scorers take the set from the registry, so a hand-edited snapshot
+    # set with a file that matches it is refused, not validated against itself
+    edited = [dict(cg.TAG_SET_V1[0], label='Unsafe')] + cg.TAG_SET_V1[1:]
+    snap_path.write_text(json.dumps(dict(snap, tag_set=edited)), encoding='utf-8')
+    _p, fresh = export(setup.bundle, {'vancouver:res:n1': {0: ('absent', None)}})
+    assert fresh['tag_set'] == edited
+    probs = cl.check_bundle(setup.bundle, fresh, setup.sample, setup.d / 'proposals.jsonl')
+    assert any('edited tag set' in p for p in probs) and any('tag set differs' in p for p in probs)
+    with pytest.raises(SystemExit, match='edited tag set'), redirect_stdout(io.StringIO()):
+        cgs.main([str(setup.bundle), '--out', str(setup.tmp / 'cgs_out')])
     # M2: a bundle built before tags stays tag-less on a rebuild
     snap_path.write_text(json.dumps({k: v for k, v in snap.items()
                                      if k not in ('tag_set_version', 'tag_set')}), encoding='utf-8')

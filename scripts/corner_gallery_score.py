@@ -283,12 +283,16 @@ def validate(verdicts, items, items_sha, rubric=None, rubric_version=None, tag_s
             problems.append('the file carries a tag_set, but the bundle has no tag set')
         allowed = frozenset()
     else:
-        if got_t != tag_set_version or isinstance(got_t, bool):     # True == 1 in Python
+        # True == 1 and 1.0 == 1 in Python: the version must be an int, as tag_set_for requires
+        if got_t != tag_set_version or isinstance(got_t, bool) or not isinstance(got_t, int):
             problems.append(f"tag_set_version {got_t!r}, expected {tag_set_version} (the bundle's)")
         elif verdicts.get('tag_set') != tag_set:
             problems.append("the tag set differs from the bundle's (snapshot.json): the page was "
                             'rendered with another tag set')
-        allowed = frozenset(t['id'] for t in (tag_set or ()))
+        # a malformed snapshot set (check_bundle passes it after recording tag_set_for's
+        # refusal) must not crash here: entries that are not {'id': ...} allow nothing
+        allowed = frozenset(t['id'] for t in (tag_set if isinstance(tag_set, list) else ())
+                            if isinstance(t, dict) and isinstance(t.get('id'), str))
     pre = verdicts.get('prefilled_from_sha256')
     if pre is not None and not (isinstance(pre, str) and re.fullmatch(r'[0-9a-f]{64}', pre)):
         problems.append(f'prefilled_from_sha256 {pre!r} is not a sha256')
