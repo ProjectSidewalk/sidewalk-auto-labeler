@@ -624,7 +624,8 @@ no verdict for, and the send loop stops the run there (nothing of that line sent
 The campaign entry records `crosswalk_gate` (rule identity, gate sha256, and `verdicts_sha256`
 over the lines the record covers; or `{overridden, reason}` under `--no-crosswalk-gate`);
 `check_send_gate_on_resume` refuses a rule change mid-campaign, and a rebuilt gate whose
-verdicts on the recorded lines differ. A record without the key reads as ungated. Rule and evidence:
+verdicts differ anywhere in the lines the file had at the last record write, sent or not
+(provisional; decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
 
 ## Output format notes

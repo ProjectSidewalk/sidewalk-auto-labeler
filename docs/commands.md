@@ -1374,8 +1374,9 @@ Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
 # needs MAPILLARY_ACCESS_TOKEN). A retryable fetch failure is retried (--fetch-retries 3, backoff
 # --fetch-backoff 15 60 240 s); a pano still without pixels is listed in the gate's no_pixels and
 # its labels dropped, and the run ends with "NOT GATED: N pano(s) ... M sendable label(s)".
-# Resumable through <gate>.cache.jsonl (not tracked); a re-run retries the retryable panos. The
-# gate file itself is tracked in git. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
+# Resumable through <gate>.cache.jsonl (not tracked); a pano without pixels is never reused from
+# it, so a re-run tries every one again. Retry BEFORE the first send: a started campaign resumes
+# under a rebuilt gate only if every verdict in the file is unchanged. The gate file is tracked. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
 # ...offline HF cache without refs/main: --checkpoint <cache>/snapshots/4772b6bf...
@@ -1383,9 +1384,10 @@ python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --n
 # SEND: a Crosswalk send refuses a missing / stale / malformed / other-rule gate, drops what it
 # drops, prints "Held back by the send gate", and records crosswalk_gate {rule, segmenter
 # revision, gate sha256, verdicts_sha256} in the campaign entry. A campaign cannot switch rules
-# (gated <-> ungated) on resume, nor resume under a rebuilt gate whose verdicts on the recorded
-# lines differ. A gate listing panos without pixels refuses; --drop-ungated drops their labels
-# and records the flag, the count and the pano ids.
+# (gated <-> ungated) on resume, nor resume under a rebuilt gate whose verdicts differ anywhere in
+# the lines the file had at the last record write, sent or not (crosswalk-send-gate.md, "After a
+# partial send"). A gate listing panos without pixels refuses; --drop-ungated drops their labels
+# and records the flag, the sent lines' dropped-label count and the pano ids.
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop-ungated
 # Finish a campaign sent before the gate existed (Juneau -test), or send ungated (recorded):

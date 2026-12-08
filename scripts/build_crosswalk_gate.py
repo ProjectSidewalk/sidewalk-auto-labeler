@@ -16,14 +16,17 @@ an exception) is retried --fetch-retries times with backoff; a deterministic ski
 a 360 pano) is not. A pano still without pixels is listed in the gate file's `no_pixels` with
 the reason, its detections are dropped, and send_to_ps.py refuses the gate unless
 --drop-ungated is given. The run ends by saying how many panos and sendable labels it could
-not gate; a re-run retries the retryable ones. Pixels are not kept.
+not gate. A pano without pixels is never reused from the cache, so a re-run (with fetching
+allowed, or a completed --store) tries every one again. Pixels are not kept.
 
 The gate file records the software and device the distances came from (`environments`), and
 is tracked in git beside the run's submission records.
 
 Resumable: each pano's measurement is appended to `<gate file>.cache.jsonl` as it finishes;
-a re-run reuses every cached pano whose candidate points and rule identity match, so a pure
-append to the results file (a gap fill) only measures the new panos.
+a re-run reuses every cached pano that was measured and whose candidate points and rule
+identity match, so a pure append to the results file (a gap fill) only measures the new panos,
+and the panos already judged keep their verdicts (which is what lets a started campaign resume
+under the rebuilt gate; see send_to_ps.check_send_gate_on_resume).
 
 Usage (GPU; klone `sal` env, or any CUDA box):
 
@@ -267,7 +270,9 @@ def main(argv=None):
 
     def reusable(pid):
         e = cached.get(pid)
-        return (e is not None and e['points'] == points[pid] and not e.get('retryable')
+        # A pano without pixels is never reused: whether pixels can be had depends on the
+        # store, --no-fetch and the source's mood, not on the pano, so every run tries again.
+        return (e is not None and e['points'] == points[pid] and not e.get('no_pixels')
                 and e.get('identity') == identity)
     todo = [rec for rec in todo if not reusable(rec['pano']['panorama_id'])]
     log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
@@ -323,11 +328,14 @@ def main(argv=None):
     cg.write_gate(gate_path, doc)
     log(f'wrote {gate_path}: {json.dumps(doc["counts"])}')
     if doc['no_pixels']:
-        retry = sum(1 for pid in doc['no_pixels'] if cached[pid].get('retryable'))
-        log(f'NOT GATED: {len(doc["no_pixels"])} pano(s) without pixels ({retry} retryable), '
-            f'carrying {doc["counts"].get("sendable_no_pixels", 0)} sendable Crosswalk '
-            f'label(s); their labels are dropped, and send_to_ps.py refuses this gate unless '
-            f'--drop-ungated is given. Re-run to retry: {", ".join(list(doc["no_pixels"])[:5])}'
+        transient = sum(1 for pid in doc['no_pixels'] if cached[pid].get('retryable'))
+        log(f'NOT GATED: {len(doc["no_pixels"])} pano(s) without pixels ({transient} after '
+            f'transient fetch failures, {len(doc["no_pixels"]) - transient} skipped by the source '
+            f'or missing from --store), carrying {doc["counts"].get("sendable_no_pixels", 0)} '
+            f'sendable Crosswalk label(s) at or above {floor}; their labels are dropped, and '
+            f'send_to_ps.py refuses this gate unless --drop-ungated is given. A re-run tries '
+            f'every one of them again (they are never reused from the cache), so retry before '
+            f'the first send: {", ".join(list(doc["no_pixels"])[:5])}'
             f'{", ..." if len(doc["no_pixels"]) > 5 else ""}')
     return doc
 

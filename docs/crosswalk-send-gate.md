@@ -42,7 +42,9 @@ chose to drop labels without pixels rather than fall back to it.
   distances came from (`environments`: torch, transformers, CUDA, GPU, dtype), and `no_pixels`:
   every pano it could not judge, with the reason. A retryable fetch failure is retried
   (`--fetch-retries`, default 3, with backoff) before a pano is listed there; the run ends by
-  saying how many panos and sendable labels it could not gate, and a re-run retries them.
+  saying how many panos and sendable labels it could not gate. A pano without pixels is never
+  reused from the build cache, so every re-run tries it again (fetching, or a completed
+  `--store`). Retry before the first send: see "one set of verdicts" below.
 - The gate file is **tracked in git** (whitelisted in `.gitignore`, like `position_check.json`):
   it is the record of which detections a gated campaign sent. Its build cache
   (`*.crosswalk_gate.json.cache.jsonl`) is not.
@@ -54,7 +56,9 @@ chose to drop labels without pixels rather than fall back to it.
   an error; nothing of that line is sent or marked.
 - **Panos without pixels.** A gate that lists any is refused unless `--drop-ungated` is given.
   With it, their labels are dropped, and the record's `crosswalk_gate.ungated_dropped` keeps
-  the flag, the number of sendable labels dropped, and the pano ids. PS is insert-only, so a
+  the flag, the number of labels the sent lines lost (at the campaign's own floor, rig mask and
+  range gate, recounted like `labels_submitted`), and those panos' ids. It is carried over when
+  a later gate judges those panos after all. PS is insert-only, so a
   label dropped from a sent line is not sent later; rebuilding the gate first is the default.
 - The submission record's campaign entry (the endpoint entry of a Crosswalk-only file,
   `types.Crosswalk` of a multi-type one) gains `crosswalk_gate`: the rule, radius, segmenter
@@ -62,11 +66,22 @@ chose to drop labels without pixels rather than fall back to it.
   of the keep/drop verdicts on the lines the record covers (`verdicts_sha256`,
   `verdicts_lines`), and the gate's counts. Labels are recounted through the same gate.
 - **One campaign, one rule, one set of verdicts.** Resuming a campaign under another rule is
-  refused, like a changed `--min-confidence`. A gate file other than the recorded one (rebuilt
+  refused, like a changed `--min-confidence`. A campaign is also bound to its gate's verdicts on
+  **every line the results file had when the record was last written, sent or not**
+  (`verdicts_sha256` over `verdicts_lines`). A gate file other than the recorded one (rebuilt
   after a gap-fill append, a retried fetch, or on another machine) resumes the campaign only if
-  it judges every line the record covers exactly as the recorded gate did; otherwise the record
-  could no longer count what is live, and the resume is refused. A record without
-  `crosswalk_gate` (sent before the gate existed) reads as ungated.
+  it judges all of those lines exactly as the recorded gate did; lines appended since the last
+  write are free. A record without a digest, or without `crosswalk_gate` at all (sent before
+  the gate existed, which reads as ungated), refuses a rebuilt gate. This whole-file binding is
+  provisional (decision 10).
+- **After a partial send** (a `--limit` canary, an interrupt) a rebuild must reproduce every
+  verdict in the file, including on lines not yet sent. So retry fetches before the first send.
+  When a resume is refused: if the results file is unchanged, restore the gate file the
+  campaign was sent under (it is tracked in git) and resume with it, with `--drop-ungated` if
+  it lists panos without pixels. After a gap-fill append, rebuild on the machine whose
+  `crosswalk_gate.json.cache.jsonl` holds the earlier distances, so only the new panos are
+  measured. A pano that has gained pixels since changes its verdict either way. Otherwise start a
+  new campaign under a new name, or hand-check and use `--ignore-submission-guard`.
 - `--no-crosswalk-gate` sends Crosswalk ungated and records `{overridden, reason}`. That is how
   a campaign sent before the gate (Juneau's -test campaign) is finished.
 - A dry run applies a gate that loads (dropping its no-pixel labels) and otherwise previews
@@ -163,7 +178,7 @@ file records the stack each distance came from, so a later rebuild elsewhere can
 
 ## Decisions
 
-Jon's, 2026-12-08:
+Numbered as in the PR description. Decided by Jon, 2026-12-08:
 
 1. **No pixels: drop, on every source**, Mapillary included; no static-rule fallback. The build
    step retries failed fetches and reports how many labels it could not gate; the send refuses
@@ -176,11 +191,19 @@ Jon's, 2026-12-08:
 4. **The gate is required for Crosswalk on every source.** The segmenter step is
    source-agnostic, but all the evidence is Mapillary.
 
-Still open:
+Still provisional:
 
 5. **Adopt the gate** on the strength of the two prospective pages above.
-6. **The breaker** (a sequence-level quarantine flag from the overnight E2) is not built: as
+6. **Radius 0.02**, as frozen on Juneau and applied unchanged to the prospective pages.
+7. **The breaker** (a sequence-level quarantine flag from the overnight E2) is not built: as
    frozen on Juneau it trips 12–35% of sequences elsewhere.
+8. **Where the build step runs:** klone GPU. Fetched pixels are not kept.
+9. Every send remains per-operation and Jon's.
+10. **A campaign is bound to the verdicts of the whole file** as of its last record write, not
+    only of the lines it sent. It fails closed and is simple to state; the cost is that a
+    rebuild after a partial send must reproduce every verdict (see "After a partial send"). The
+    alternative, not built: bind only the sent lines (the sidecar's line set, which is what the
+    recount reads), so a canary followed by a rebuild that changes unsent lines resumes.
 
 ## Not done
 

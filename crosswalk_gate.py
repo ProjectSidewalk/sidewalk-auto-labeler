@@ -27,8 +27,9 @@ the Rio Linda and Richmond rating pages, docs/crosswalk-send-gate.md):
 
 The gate file is bound to the results file it was built from (sha256 and byte length), so a
 gate cannot vouch for a file edited after it ran. A campaign is bound to the rule
-(``rule_identity``) and to the verdicts it was sent under (``SendGate.verdict_digest``): a
-rebuilt gate resumes a campaign only if it judges every line the campaign recorded the same way.
+(``rule_identity``) and to the verdicts of its gate (``SendGate.verdict_digest``) over every
+line the results file had when the record was last written, sent or not: a rebuilt gate resumes
+the campaign only if it judges all of those lines the same way.
 
 Stdlib only: send_to_ps.py and the tests import it without torch or numpy.
 
@@ -254,8 +255,8 @@ class SendGate:
 
     def verdict_digest(self, input_file, n_lines):
         """sha256 of the keep/drop verdicts on the first n_lines non-blank lines of the
-        results file (pano id, index, point, keep). Two gates with equal digests over the
-        lines a campaign recorded put the same labels on the server from those lines."""
+        results file (pano id, index, point, keep), sent or not. Two gates with equal digests
+        over those lines put the same labels on the server from any of them."""
         out = []
         with open(input_file, encoding='utf-8') as f:
             seen = 0

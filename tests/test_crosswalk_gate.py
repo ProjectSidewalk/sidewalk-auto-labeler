@@ -80,6 +80,7 @@ def _build(path, distances, no_pixels=()):
                              'seg_dist': {i: distances.get((pid, i))
                                           for i, _ in cg.candidates(rec, 0.23)}}
     doc = cg.build_gate(path, records, measured, 0.23, cg.SEGMENTER_REVISION)
+    doc['built_utc'] = '2026-12-08T00:00:00Z'    # equal verdicts -> equal bytes, at any clock
     cg.write_gate(cg.gate_path_for(path), doc)
     return doc
 
@@ -321,17 +322,79 @@ def test_mask_distance_wraps_x_at_the_seam():
 
 # --- the build step ----------------------------------------------------------------------
 
+def test_ungated_dropped_counts_sent_lines_at_the_sends_floor_and_survives_a_rebuild(
+        monkeypatch, tmp_path):
+    """`ungated_dropped.labels` counts the labels the SENT lines lost, at the send's own
+    floor; after an equal-verdict rebuild in which the pano was judged a drop after all, the
+    record still names it."""
+    path = _write(tmp_path / 'u' / 'results.jsonl',
+                  [_line(monkeypatch, k, XW) for k in ('G1', 'G2', 'G3')])
+    _build(path, {('G1', 0): 0.004, ('G3', 0): 0.004}, no_pixels={'G2'})
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.6, limit=1,
+                                  drop_ungated=True)
+    dropped = _record(path)['endpoints'][PROD]['crosswalk_gate']['ungated_dropped']
+    assert dropped == {'flag': '--drop-ungated', 'labels': 0, 'panos': []}
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.6, drop_ungated=True)
+    dropped = _record(path)['endpoints'][PROD]['crosswalk_gate']['ungated_dropped']
+    assert dropped == {'flag': '--drop-ungated', 'labels': 1, 'panos': ['G2']}
+    with open(path, 'a', encoding='utf-8', newline='\n') as f:      # a gap-fill append
+        f.write(json.dumps(_line(monkeypatch, 'G4', XW)) + '\n')
+    _build(path, {('G1', 0): 0.004, ('G3', 0): 0.004, ('G4', 0): 0.004})   # G2: no paint
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.6)
+    gate = _record(path)['endpoints'][PROD]['crosswalk_gate']
+    assert gate['ungated_dropped'] == dropped and gate['verdicts_lines'] == 4
+
+
+def test_the_campaign_is_bound_to_the_verdicts_of_every_line_it_recorded(monkeypatch, tmp_path):
+    """The verdict digest covers every line the file had at the last record write: a changed
+    verdict on a later sent line refuses, and so does one on a line not yet sent (the
+    provisional whole-file binding, decision 10). A record without a digest refuses a rebuilt
+    gate too."""
+    import crosswalk_gate as cg
+    lines = [_line(monkeypatch, k, XW) for k in ('G1', 'G2', 'G3')]
+    base = {('G1', 0): 0.004, ('G2', 0): 0.004, ('G3', 0): 0.004}
+    for flip, limit in ((('G2', 1), 2), (('G3', 1), 2), (('G3', 1), 1)):
+        path = _write(tmp_path / f'{flip[0]}-{limit}' / 'results.jsonl', lines)
+        _build(path, base)
+        _capture(monkeypatch)
+        send_to_ps.process_jsonl_file(str(path), PROD, limit=limit)
+        _build(path, {**base, flip: 0.01})
+        with pytest.raises(ValueError, match='sent or not'):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+    path = _write(tmp_path / 'nodigest' / 'results.jsonl', lines)
+    _build(path, base)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    rec_path = Path(f'{path}.submission.json')
+    rec = json.loads(rec_path.read_text(encoding='utf-8'))
+    del rec['endpoints'][PROD]['crosswalk_gate']['verdicts_sha256']
+    rec_path.write_text(json.dumps(rec), encoding='utf-8')
+    _build(path, {**base, ("G1", 0): 0.005})       # same verdicts, another file
+    with pytest.raises(ValueError, match='different keep/drop verdicts'):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    records = [json.loads(x) for x in path.read_text(encoding='utf-8').splitlines()]
+    with pytest.raises(ValueError, match='not the rule'):
+        cg.build_gate(path, records, {}, 0.23, 'deadbeef')
+    with pytest.raises(ValueError, match='no segmenter result'):
+        cg.build_gate(path, records, {}, 0.23, cg.SEGMENTER_REVISION)
+    spec = reg.spec_for('Crosswalk')
+    assert cg.sendable({'y_normalized': 0.6})
+    assert not cg.sendable({'y_normalized': 0.99})                      # on the rig
+    assert not cg.sendable({'y_normalized': 0.5 + spec.min_depression_deg / 360})  # range gate
+
+
 def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_path):
-    """build_crosswalk_gate.main() with a fake segmenter and source: a transient failure is
-    retried and, still failing, listed as no_pixels (retryable) and retried by the next run; a
-    deterministic skip is not retried; a measured pano is reused from the cache; --store
-    --no-fetch reads pixels from the store only."""
+    """build_crosswalk_gate.main() with a fake segmenter and source: a transient failure (a
+    failure status, or an exception) is retried, then listed; a deterministic skip is not
+    retried; every pano without pixels is tried again on the next run; a measured pano is
+    reused from the cache only under the same rule identity and candidate points; --store
+    --no-fetch reads pixels from the store and never fetches."""
     import build_crosswalk_gate as b
     import crosswalk_gate as cg
     import sources
     path = _write(tmp_path / 'run' / 'results.jsonl',
-                  [_line(monkeypatch, f'G{k}', XW) for k in (1, 2, 3)])
-    calls = {'fetch': [], 'mask': 0}
+                  [_line(monkeypatch, f'G{k}', XW) for k in (1, 2, 3, 4)])
+    calls = {'fetch': [], 'mask': []}
 
     class FakeSegmenter:
         revision = cg.SEGMENTER_REVISION
@@ -341,7 +404,7 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
             pass
 
         def crosswalk_mask(self, image, maps):
-            calls['mask'] += 1
+            calls['mask'].append(image.size)
             m = np.zeros((1024, 2048), bool)
             m[int(0.60 * 1024), int(0.50 * 2048)] = True      # paint under detection 0 only
             return m
@@ -356,6 +419,8 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
                 return {'status': 'failure', 'reason': 'timeout'}
             if pid == 'G3':
                 return {'status': 'skipped', 'reason': 'Image no longer exists'}
+            if pid == 'G4':
+                raise ConnectionError('reset by peer')
             return {'status': 'success', 'image': Image.new('RGB', (8, 4))}
 
     monkeypatch.setattr(b, 'Segmenter', FakeSegmenter)
@@ -363,22 +428,37 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
     monkeypatch.setattr(b.time, 'sleep', lambda s: None)
     monkeypatch.setattr(sources, 'get_source', lambda name: FakeSource())
     doc = b.main([str(path.parent), '--fetch-retries', '2', '--fetch-backoff', '0'])
-    assert calls['fetch'] == ['G1', 'G2', 'G2', 'G2', 'G3'] and calls['mask'] == 1
-    assert sorted(doc['no_pixels']) == ['G2', 'G3'] and '(after 3 tries)' in doc['no_pixels']['G2']
+    assert calls['fetch'] == ['G1', 'G2', 'G2', 'G2', 'G3', 'G4', 'G4', 'G4']
+    assert len(calls['mask']) == 1
+    assert sorted(doc['no_pixels']) == ['G2', 'G3', 'G4']
+    assert '(after 3 tries)' in doc['no_pixels']['G2'] and 'ConnectionError' in doc['no_pixels']['G4']
     assert [r[4] for r in doc['panos']['G1']['dets']] == [True, False, False]
     assert doc['environments'] == [{'torch': 'fake', 'transformers': 'fake', 'device': 'none',
-                                    'panos': 3}]
+                                    'panos': 4}]
     sha, size = cg.file_digest(path)
-    assert cg.load_for_send(path, sha, size, 0.23).no_pixels.keys() == {'G2', 'G3'}
+    assert cg.load_for_send(path, sha, size, 0.23).no_pixels.keys() == {'G2', 'G3', 'G4'}
 
-    calls['fetch'].clear()
+    calls['fetch'].clear()                       # every pano without pixels is tried again
     b.main([str(path.parent), '--fetch-retries', '0'])
-    assert calls['fetch'] == ['G2'] and calls['mask'] == 1          # only the retryable one
+    assert calls['fetch'] == ['G2', 'G3', 'G4'] and len(calls['mask']) == 1
+
+    cache = b.cg.gate_path_for(path).with_name('crosswalk_gate.json.cache.jsonl')
+    last = {e['pano_id']: e for e in map(json.loads, cache.read_text(encoding='utf-8').splitlines())}
+    assert [last[k]['retryable'] for k in ('G1', 'G2', 'G3', 'G4')] == [False, True, False, True]
+    g1 = [json.loads(x) for x in cache.read_text(encoding='utf-8').splitlines()
+          if json.loads(x)['pano_id'] == 'G1'][-1]
+    for stale in (dict(g1, identity='another rule'), dict(g1, points=g1['points'][:1])):
+        with open(cache, 'a', encoding='utf-8') as f:
+            f.write(json.dumps(stale) + '\n')
+        calls['fetch'].clear()
+        b.main([str(path.parent), '--fetch-retries', '0'])
+        assert calls['fetch'][0] == 'G1'         # not reused: measured again
 
     store = tmp_path / 'store' / 'G2'
     store.mkdir(parents=True)
-    Image.new('RGB', (8, 4)).save(store / 'G2.jpg')
+    Image.new('RGB', (6, 3)).save(store / 'G2.jpg')
     calls['fetch'].clear()
     doc = b.main([str(path), '--store', str(tmp_path / 'store'), '--no-fetch'])
-    assert calls['fetch'] == [] and calls['mask'] == 2
-    assert list(doc['no_pixels']) == ['G3']
+    assert calls['fetch'] == [] and calls['mask'][-1] == (6, 3)
+    assert doc['no_pixels'] == {'G3': 'not in --store (--no-fetch)',
+                                'G4': 'not in --store (--no-fetch)'}

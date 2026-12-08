@@ -1757,13 +1757,44 @@ def _recorded_range_gate(entry: Dict[str, Any], label_type: str, first: bool,
     return gate, (spec_gate is not None or 'range_gate_deg' in entry or gate is not None)
 
 
-def _gate_entry(previous: Dict[str, Any], value: Dict[str, Any]) -> Dict[str, Any]:
+def _ungated_on_sent(input_file: Path, lines: Set[int], pano_ids: Set[str],
+                     min_confidence: float, mask_rig: bool, label_type: Optional[str],
+                     range_gate: RangeGate) -> tuple:
+    """(labels, panos): the labels the sent `lines` would have carried, at this campaign's own
+    floor, rig mask and range gate, on the panos in `pano_ids` (the gate's no-pixel panos,
+    whose labels the gate dropped), and which of those panos the sent lines hold."""
+    labels, panos = 0, set()
+    if not pano_ids or not lines:
+        return 0, []
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line_number, line in enumerate(f, 1):
+            if line_number in lines and line.strip():
+                rec = json.loads(line)
+                pid = (rec.get('pano') or {}).get('panorama_id')
+                if pid in pano_ids:
+                    panos.add(pid)
+                    labels += len(transform_record(rec, min_confidence, None, mask_rig,
+                                                   label_type, range_gate)['labels'])
+    return labels, sorted(panos)
+
+
+def _gate_entry(previous: Dict[str, Any], value: Dict[str, Any],
+                recount: Optional[Any] = None) -> Dict[str, Any]:
     """The `crosswalk_gate` entry to write over a campaign entry's previous one. A gate rebuilt
     under the same rule (after a pure append, say) has a new sha256; the ones it replaced are
     kept in `superseded_gate_sha256`, so the record still names every gate file that judged a
-    sent line."""
+    sent line.
+
+    `ungated_dropped` is recounted over the sent lines (`recount(pano_ids)` ->
+    (labels, panos), at the campaign's own floor) and carried over from the previous entry, so
+    it survives a rebuild in which those panos were fetched and judged a drop after all."""
     value = dict(value)
     old = previous.get('crosswalk_gate') or {}
+    old_u, new_u = old.get('ungated_dropped') or {}, value.get('ungated_dropped') or {}
+    if (old_u or new_u) and recount is not None and not value.get('overridden'):
+        labels, panos = recount(set(old_u.get('panos') or []) | set(new_u.get('panos') or []))
+        value['ungated_dropped'] = {'flag': new_u.get('flag') or old_u.get('flag'),
+                                    'labels': labels, 'panos': panos}
     superseded = list(old.get('superseded_gate_sha256') or [])
     if old.get('gate_sha256') and old['gate_sha256'] != value.get('gate_sha256'):
         superseded.append(old['gate_sha256'])
@@ -1796,10 +1827,13 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
       recorded entry without `crosswalk_gate` was sent before the gate existed, which reads as
       ungated, the same as --no-crosswalk-gate: Juneau resumes only under that flag;
     - the same VERDICTS. A gate file other than the recorded one (rebuilt after a gap-fill
-      append, or after a retried fetch, or on another machine) resumes only if it judges every
-      line the record covers exactly as the recorded gate did (`verdicts_sha256` over the
-      record's `total_lines`, crosswalk_gate.SendGate.verdict_digest). Otherwise labels the
-      server holds, or lacks, would no longer match what the record recounts.
+      append, a retried fetch, or on another machine) resumes only if it judges every line the
+      results file had at the last record write (`verdicts_sha256` over `verdicts_lines`,
+      crosswalk_gate.SendGate.verdict_digest) exactly as the recorded gate did: the sent lines
+      AND the not-yet-sent ones. Binding the whole file fails closed and keeps the rule simple
+      (provisional, docs/crosswalk-send-gate.md decision 10); the cost is that after a partial
+      send (a --limit canary, an interrupt) a rebuild must reproduce every verdict, so retry
+      fetches before the first send. Lines appended after the last write are free.
 
     Returns a note when a rebuilt gate was accepted on equal verdicts, else None.
     """
@@ -1832,11 +1866,16 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
                 f"{record_path.name} says the {label_type} campaign to {endpoint} was sent under "
                 f"gate file sha256 {str(recorded.get('gate_sha256'))[:12]}..., and "
                 f"{gate.path.name} is now {gate.sha256[:12]}... with different keep/drop verdicts "
-                f"on the {lines} line(s) that record covers. Resuming would send or withhold "
-                f"labels on lines already sent under the old verdicts, and the record could no "
-                f"longer count what is live. Restore the gate file the campaign was sent under "
-                f"(it is tracked in git), or start a new campaign under a new name. "
-                f"--ignore-submission-guard overrides.")
+                f"somewhere in the {lines} line(s) the file had when the record was last written. "
+                f"A campaign is bound to its gate's verdicts on all of those lines, sent or not "
+                f"(a sent line's labels could otherwise differ from the recount, and an unsent "
+                f"line's from what the campaign started under). To resume: restore the gate "
+                f"file the campaign was sent under (tracked in git) if {input_file.name} is "
+                f"unchanged; after a gap-fill append, rebuild on the machine whose "
+                f"{gate.path.name}.cache.jsonl holds the earlier distances, so only new panos are "
+                f"measured; a pano that has since gained pixels changes its verdict either way. "
+                f"Otherwise start a new campaign under a new name, or hand-check and use "
+                f"--ignore-submission-guard.")
         notes.append(f"{label_type}: {gate.path.name} was rebuilt "
                      f"({str(recorded.get('gate_sha256'))[:12]}... -> {gate.sha256[:12]}...) and "
                      f"judges all {lines} recorded line(s) exactly as before, so the campaign "
@@ -1976,7 +2015,10 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
             if write_gate:
                 entry["range_gate_deg"] = gate
             if label_type in gate_values:
-                entry["crosswalk_gate"] = _gate_entry(type_state, gate_values[label_type])
+                entry["crosswalk_gate"] = _gate_entry(
+                    type_state, gate_values[label_type],
+                    lambda ids, lines=lines, c=confidence, m=masked, t=label_type, g=gate:
+                        _ungated_on_sent(input_file, lines, ids, c, m, t, g))
             type_state.update(entry)
             type_state.update({
                 "first_submission_utc": type_state.get('first_submission_utc', now),
@@ -2008,7 +2050,10 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         if write_gate:
             state["range_gate_deg"] = gate
         if single_type in gate_values:
-            state["crosswalk_gate"] = _gate_entry(state, gate_values[single_type])
+            state["crosswalk_gate"] = _gate_entry(
+                state, gate_values[single_type],
+                lambda ids: _ungated_on_sent(input_file, submitted_lines, ids, min_confidence,
+                                             base_masked, None, gate))
         state.update({
             "submitted_lines": len(submitted_lines),
             "labels_submitted": count_labels(input_file, submitted_lines, min_confidence,
@@ -2365,7 +2410,8 @@ def process_jsonl_file(
             ids = sorted(loaded.no_pixels)
             what = (f"{loaded.path.name} could not judge {len(ids)} pano(s) (no pixels after "
                     f"retries: {', '.join(ids[:5])}{', ...' if len(ids) > 5 else ''}), which "
-                    f"carry {counts.get('sendable_no_pixels', '?')} sendable {t} label(s).")
+                    f"carry {counts.get('sendable_no_pixels', '?')} sendable {t} label(s) at or "
+                    f"above the gate's floor {loaded.min_confidence}, across the whole file.")
             if drop_ungated:
                 print(f"WARNING (--drop-ungated): {what} They are dropped, and the record lists "
                       f"the panos.")
@@ -2378,7 +2424,9 @@ def process_jsonl_file(
                     f"scripts/build_crosswalk_gate.py {input_file.as_posix()}), or pass "
                     f"--drop-ungated to send without those labels; PS is insert-only, so a "
                     f"label dropped from a sent line is not sent later. The flag and the panos "
-                    f"are recorded.")
+                    f"are recorded. Once a campaign has started, a rebuilt gate resumes it only "
+                    f"if every verdict in the file is unchanged, so a pano that gains pixels then "
+                    f"refuses the resume: retry before the first send.")
         send_gates[t] = loaded
         gate_values[t] = loaded.record_value(input_file, total_lines, drop_ungated)
     if gate_values and (gate_record if dry_run else previous_record):
