@@ -627,3 +627,34 @@ only. It is refused when missing or stale, in the `position_check.json` pattern,
 submission record. The draft lists the files and tests (lean, no torch), and the open decisions: adopt or wait
 for the prospective score; the radius; what to do with no pixels; the breaker as report-only; live cities;
 other sources; and where it runs.
+
+### Task 3, follow-up: CurbRamp on the vault cities (counts only)
+
+Per the coordinator, job 43933933's limit was lowered to 2 h with `scontrol`, and it started at once on g3134
+(ckpt-g2, L40S).
+- It finished **Honolulu** (11,497 panos, 0 failed) and **Delavan** (4,437 panos, 0 failed). It then timed out
+  at 16:37Z after about 13 minutes of **Petersburg** (1,908 of 12,077 panos done).
+- A resubmit loop on klone-login01 (`day2/ramp_resubmit_driver.sh`, log `day2/ramp_driver.log`) resubmitted it
+  as **43945989** (`--time=02:00:00`; `main.py` resumes from `already_processed.txt`). The maintenance
+  reservation now holds it ("ReqNodeNotAvail, Reserved for maintenance"); the L40S nodes are draining.
+- I lowered its limit to 1 h 30 and moved it to ckpt-all with any GPU (`scontrol`). It was still held at 16:55Z.
+- It will start when the reservation ends (2026-12-09 09:00Z) or is released. The loop keeps resubmitting (at
+  most 8 times) until the log says DONE, unless the login node is rebooted during maintenance. Petersburg is
+  the non-vault city, so the two vault cities are complete.
+
+CurbRamp labels as sent (≥ 0.30, outside the 49° rig mask), from `e5_aggregate.py --ramp`:
+
+| City · rig | Panos | CurbRamp labels (/100 panos) | Rig-masked (not sent) | Crosswalk as sent (/100), for reference |
+|---|---|---|---|---|
+| Honolulu · "none" · hmhtb | 11,333 | 8,073 (71.2) | 420 | 18,284 (161.3) |
+| Honolulu · Ricoh Theta S · pinpiointmapping (2017) | 164 | 24 (14.6) | 2 | 196 (119.5) |
+| **Honolulu, all** | 11,497 | **8,097 (70.4)** | 422 | 18,480 (160.7) |
+| **Delavan** · Ladybug · GIS_ISG | 4,437 | **3,812 (85.9)** | 0 | 1,303 (29.4) |
+| Petersburg (non-vault) | 12,077 | pending (1,908 panos done) | | 5,149 (42.6) |
+
+The hmhtb rig has 420 CurbRamp detections inside the rig mask, so part of the vehicle is visible below 49° of
+dip; Delavan's Ladybug has none. On hmhtb, Crosswalk outnumbers CurbRamp two to one, and on Delavan it is the
+other way round, which fits the Crosswalk static signal seen on hmhtb (E5). Counts only; no crops were looked at.
+
+Files: `xwalk_overnight/out/e5/e5_{honolulu,delavan}_with_ramp.json`, committed under
+`docs/overnight_crosswalk_20261208/`; run dirs on klone are `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core/`.
