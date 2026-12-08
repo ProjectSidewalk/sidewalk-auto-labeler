@@ -534,6 +534,10 @@ def test_tag_set_v1_and_snapshot_lookup():
     edited = [dict(v1[0], label='Unsafe')] + v1[1:]
     with pytest.raises(SystemExit, match='edited tag set'):
         cg.tag_set_for({'tag_set_version': 1, 'tag_set': edited})
+    # fix round 1, nit 7: an unknown version, True and an unhashable value all stop
+    for odd in (2, True, [1], '1'):
+        with pytest.raises(SystemExit, match='not a known tag set version'):
+            cg.tag_set_for({'tag_set_version': odd})
 
 
 def test_validate_tags():
@@ -578,6 +582,25 @@ def test_validate_tags():
     assert 'is not a boolean' in probs(w)
     w['units']['u1'].update(tags_after_inventory=True, inventory_seen=False, complete=False)
     assert 'tags_after_inventory without inventory_seen' in probs(w)
+    # fix round 1, nit 4: the blind map is checked against the set on its own
+    w = json.loads(json.dumps(tagged))
+    w['units']['u1']['blind']['2']['tags'] = ['made_up']
+    w['units']['u1']['tags_after_inventory'] = True
+    assert "blind corner 2 tag 'made_up' is not in" in probs(w)
+    # nit 6: True is not version 1; a tag-less bundle refuses a stray tag_set, an empty tags
+    # list (refused everywhere: the page omits the key) and a true tags_after_inventory
+    assert 'tag_set_version True, expected 1' in probs(dict(tagged, tag_set_version=True))
+    none = dict(tag_set=None, tag_set_version=None)
+    assert 'carries a tag_set, but the bundle has no tag set' in probs(dict(plain, tag_set=v1), **none)
+    w = json.loads(json.dumps(plain))
+    w['units']['u1']['corners']['0']['tags'] = w['units']['u1']['blind']['0']['tags'] = []
+    assert 'tags is an empty list' in probs(w, **none) and 'tags is an empty list' in probs(
+        dict(w, tag_set_version=1, tag_set=v1))
+    w = json.loads(json.dumps(plain))
+    w['units']['u1']['tags_after_inventory'] = True
+    assert 'tags_after_inventory is true, but the bundle has no tag set' in probs(w, **none)
+    w['units']['u1']['tags_after_inventory'] = False
+    assert probs(w, **none) == ''
 
 
 # --------------------------------------------------------------------------------- page
@@ -840,11 +863,18 @@ def test_tags_under_node(tmp_path):
                'complete': True, 'inventory_seen': True},
         'u2': {'corners': v0, 'blind': v0, 'complete': True, 'inventory_seen': True},
         'u3': {'corners': {'0': {'verdict': 'absent', 'tags': ['made_up']}}, 'blind': v0,
-               'complete': True, 'inventory_seen': True, 'tags_after_inventory': True}}}
+               'complete': True, 'inventory_seen': True, 'tags_after_inventory': True},
+        # fix round 1: nit 9, a flag left by a change that was undone; nit 4, an unknown tag in
+        # the blind read only
+        'u4': {'corners': v0, 'blind': v0, 'complete': True, 'inventory_seen': True,
+               'tags_after_inventory': True},
+        'u5': {'corners': {'0': {'verdict': 'absent', 'tags': ['made_up']}},
+               'blind': {'0': {'verdict': 'absent', 'tags': ['made_up']}},
+               'complete': True, 'inventory_seen': True}}}
     t2 = {'0': {'verdict': 'absent', 'absent_kind': None, 'tags': ['nothing_to_cross_to']}}
     local = {'u2': {'corners': t2, 'blind': t2, 'complete': True, 'seen': True,
                     'inventory_seen': True}}
-    units = [{'id': u, 'corners': [{'k': '0'}]} for u in ('u1', 'u2', 'u3')]
+    units = [{'id': u, 'corners': [{'k': '0'}]} for u in ('u1', 'u2', 'u3', 'u4', 'u5')]
     js = cgp.STATE_BOOTSTRAP_JS + cgp.KEYS_JS + f"""
 const r = bootstrapState({json.dumps(initial)}, {json.dumps(local)}, {json.dumps(units)}, 'S');
 let v = [null, null], active = 0, last = null, ratedCi = null;
@@ -860,6 +890,7 @@ console.log(JSON.stringify({{
   messy: copyCorners({{'0': {{verdict: 'absent', tags: ['x', 'a', 'x']}}}}),
   r: r, unknown: unknownTags(r.state, {json.dumps(units)}, ['unsafe_crossing', 'nothing_to_cross_to']),
   m1: [active, last, ratedCi, tagTarget(active, ratedCi)], noRated: tagTarget(1, null),
+  focused: [tagTarget(active, ratedCi, 1), tagTarget(active, ratedCi, 0), tagTarget(active, ratedCi, null)],
   toggles: [toggledTags(['x'], 'a'), toggledTags(['a', 'x'], 'x'), toggledTags(undefined, 'a')]}}));
 """
     p = tmp_path / 't.js'
@@ -873,8 +904,11 @@ console.log(JSON.stringify({{
     assert st['u2']['blind'] == v0 and st['u2']['corners'] == t2           # file's blind read kept
     assert st['u2']['tags_after_inventory'] is True and st['u2']['edited_after_inventory'] is False
     assert out['r']['conflicts'] == ['u2'] and out['r']['blindFromFile'] == ['u2']
-    assert out['unknown'] == ['u3 corner 0: made_up']
+    assert out['unknown'] == ['u3 corner 0: made_up', 'u5 corner 0: made_up',
+                              'u5 corner 0 (blind read): made_up']
+    assert st['u4']['tags_after_inventory'] is False                    # nit 9: normalised on load
     assert out['m1'] == [1, None, 0, 0] and out['noRated'] == 1          # M1: corner 0, not 1
+    assert out['focused'] == [1, 0, 0]          # S1 (fix round 1): a focused tag box's corner wins
     assert out['toggles'] == [['a', 'x'], ['a'], ['a']]
     it = cg.build_item(full_record(), 'na_noramp', {}, {})
     for ts in (None, {'version': 1, 'tags': cg.TAG_SET_V1}):

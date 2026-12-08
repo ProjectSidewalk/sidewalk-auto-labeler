@@ -358,6 +358,12 @@ def test_tag_set_kept_per_bundle_and_counted_by_stratum(setup):
     snap = json.loads(snap_path.read_text(encoding='utf-8'))
     assert (snap['tag_set_version'], snap['tag_set']) == (1, cg.TAG_SET_V1)
     assert '- Tags: set v1 (unsafe_crossing, ' in (setup.bundle / 'report.md').read_text(encoding='utf-8')
+    # fix round 1, S2: `render` hands the bundle's tag set to the page (crops are missing here,
+    # hence --allow-image-drift)
+    page = setup.bundle / 'gallery' / 'tagcheck' / 'index.html'
+    build(['render', '--bundle', str(setup.bundle), '--rater', 'tagcheck', '--allow-image-drift'])
+    assert 'const TAG_SET = ' + json.dumps({'version': 1, 'tags': cg.TAG_SET_V1}) + ';' in \
+        page.read_text(encoding='utf-8')
     vpath, doc = export(setup.bundle, {'vancouver:res:n1': {0: ('absent', None)},
                                        'vancouver:res:n2': {0: ('present', None),
                                                             1: ('absent', None)}})
@@ -379,6 +385,13 @@ def test_tag_set_kept_per_bundle_and_counted_by_stratum(setup):
     def precision_only(r):
         return {k: v for k, v in r.items() if k not in ('tags', 'verdicts')}
     assert precision_only(res) == precision_only(plain)
+    # fix round 1, nit 5: score passes the sample to the tally; n3 is a proposal outside it
+    # (no --bundle here, since the validator would refuse a unit the bundle does not hold)
+    n3 = json.loads(json.dumps(u))
+    n3['blind']['0']['tags'] = n3['corners']['0']['tags'] = ['unsafe_crossing']
+    vpath.write_text(json.dumps(dict(doc, units=dict(doc['units'], **{'vancouver:res:n3': n3}))),
+                     encoding='utf-8')
+    assert score(setup, vpath)['tags'] == res['tags']
     # M3: an export from a page rendered without the tag set is refused, not read as no tags
     vpath.write_text(json.dumps({k: v for k, v in doc.items()
                                  if k not in ('tag_set_version', 'tag_set')}), encoding='utf-8')
@@ -393,6 +406,8 @@ def test_tag_set_kept_per_bundle_and_counted_by_stratum(setup):
                                      if k not in ('tag_set_version', 'tag_set')}), encoding='utf-8')
     build(setup.argv)
     assert 'tag_set_version' not in json.loads(snap_path.read_text(encoding='utf-8'))
+    build(['render', '--bundle', str(setup.bundle), '--rater', 'tagcheck', '--allow-image-drift'])
+    assert 'const TAG_SET = null;' in page.read_text(encoding='utf-8')          # S2, tag-less
     snap_path.unlink()
     with pytest.raises(SystemExit, match='no snapshot.json'):
         build(setup.argv)

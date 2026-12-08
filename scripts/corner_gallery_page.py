@@ -72,6 +72,8 @@ function normaliseEditFlags(s) {
     s.kinds_after_inventory = kindsOnly(s.blind) !== kindsOnly(s.corners);
   }
   if (s && s.kinds_after_inventory === undefined) s.kinds_after_inventory = false;
+  // a tag change after the reveal that was undone is no change (review nit 9 of #184)
+  if (s && s.tags_after_inventory && s.blind && tagsOnly(s.blind) === tagsOnly(s.corners)) s.tags_after_inventory = false;
 }
 function blindKey(b) { return b ? JSON.stringify(copyCorners(b)) : null; }
 function sameUnit(s, f) {
@@ -153,7 +155,10 @@ function unknownTags(state, UNITS, ids) {
 # corner. `ratedCi` is NOT `last`: b / n clear `last` once the next corner is active, so after
 # `a b u` on a two-corner unit `last` is null although the rater still means the corner just
 # rated absent (review M1). A verdict key sets `ratedCi`; b / n and tag keys leave it; whatever
-# else clears `last` (a corner pick, j / k, a click, a unit change, completion) clears it too.
+# else clears `last` (a corner pick, j / k, a click, a unit change, completion) clears it too,
+# and so does focus entering any corner's fieldset (fix round 1, S1). A tag key pressed while
+# one of corner N's tag checkboxes holds keyboard focus acts on corner N (`focusCi`), whatever
+# `ratedCi` says: the focused control is the one the rater sees and hears.
 KEYS_JS = r"""
 function nextUnratedIdx(verdicts, from) {
   for (let d = 1; d <= verdicts.length; d++) {
@@ -182,7 +187,10 @@ function planKey(verdicts, active, last, key) {
   return {op: 'none', active: active, last: last};
 }
 function ratedAfter(ratedCi, plan) { return plan.op === 'verdict' ? plan.ci : ratedCi; }
-function tagTarget(active, ratedCi) { return ratedCi === null || ratedCi === undefined ? active : ratedCi; }
+function tagTarget(active, ratedCi, focusCi) {
+  if (focusCi !== null && focusCi !== undefined) return focusCi;
+  return ratedCi === null || ratedCi === undefined ? active : ratedCi;
+}
 // The tag list after toggling id: unique, sorted.
 function toggledTags(tags, id) {
   const t = new Set(tags || []);
@@ -410,14 +418,14 @@ function save() { try { localStorage.setItem(STORE, JSON.stringify(state)); } ca
   if (boot.conflicts.length) bits.push('<b>' + boot.conflicts.length + ' unit(s) kept this browser&#39;s work over a different entry in the verdicts file</b>: ' + boot.conflicts.join(', ') + '. Clear this page&#39;s site data to take the file instead.');
   if (boot.reopened) bits.push('<b>' + boot.reopened + ' complete unit(s) reopened</b>: their corners changed since they were rated.');
   const unk = unknownTags(state, UNITS, TAGS.map(t => t.id));
-  if (unk.length) bits.push('<b>' + unk.length + ' tag(s) are not in this bundle&#39;s tag set</b>, and the scorer refuses an export that carries them (untick them on the unit): ' + esc(unk.join('; ')) + '.');
+  if (unk.length) bits.push('<b>' + unk.length + ' tag(s) are not in this bundle&#39;s tag set</b>, and the scorer refuses an export that carries them. Untick them on the unit; one in a blind read cannot be changed on this page, so that file needs fixing by hand: ' + esc(unk.join('; ')) + '.');
   if (bits.length) { const n = document.getElementById('notice'); n.style.display = ''; n.innerHTML = bits.join('<br>'); }
 })();
 document.getElementById('attrib').textContent = ATTRIBUTION;
 if (TAGS.length) {
   document.getElementById('taghelp').innerHTML = '<b>Tags</b> (optional, any number per corner; a tag replaces a note that ' +
     'would say the same thing). A tag key acts on the corner just rated with p / a / t, also after b / n, else on the ' +
-    'active corner. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
+    'active corner; with a corner&#39;s tag checkbox focused, it acts on that corner. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
     'after the reveal is recorded (tags_after_inventory). Tags are descriptive and never scored.<ul>' +
     TAGS.map(t => '<li><kbd>' + esc(t.key) + '</kbd> <b>' + esc(t.label) + '</b>: ' + esc(t.help) + '</li>').join('') + '</ul>';
   document.getElementById('tagdescs').innerHTML = TAGS.map(t => '<span id="taghelp-' + esc(t.id) + '">' + esc(t.help) + '</span>').join('');
@@ -497,10 +505,17 @@ function toggleTag(ci, id, viaKey) {
   const u = cur(), s = S(), c = u.corners[ci];
   if (!c) return;
   const e = s.corners[c.k], had = copyTags(e.tags).includes(id);
-  if (!TAG_BY_ID[id] && !had) return;
+  if (!TAG_BY_ID[id] && !had) {    // a removed unknown tag cannot come back: re-sync the box
+    refresh();
+    const m = 'Corner ' + c.corner + ': "' + id + '" is not in the tag set of this bundle and cannot be added';
+    say(m); if (viaKey) flashNotice(m);
+    return;
+  }
   touched('tags');
   const t = toggledTags(copyTags(e.tags), id);
   if (t.length) e.tags = t; else delete e.tags;
+  // review nit 9: the flag records a net change after the reveal, so undoing one clears it
+  if (s.inventory_seen && s.blind) s.tags_after_inventory = tagsOnly(s.blind) !== tagsOnly(s.corners);
   save(); refresh();
   const msg = 'Corner ' + c.corner + ': tag "' + (TAG_BY_ID[id] ? TAG_BY_ID[id].label : id) + '" ' + (had ? 'removed' : 'added');
   say(msg);
@@ -641,7 +656,10 @@ function renderUnit() {
   }));
   right.querySelectorAll('input[name^="ak-"]').forEach(el => el.addEventListener('change', () => setKind(+el.name.slice(3), el.value)));
   right.querySelectorAll('input[name^="tg-"]').forEach(el => el.addEventListener('change', () => toggleTag(+el.name.slice(3), el.value, false)));
-  right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('focusin', () => { if (active !== +el.dataset.ci) { active = +el.dataset.ci; last = null; ratedCi = null; refresh(); } }));
+  right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('focusin', () => {
+    ratedCi = null;   // fix round 1, S1: focus moved into a corner, so a tag key no longer means the corner rated before
+    if (active !== +el.dataset.ci) { active = +el.dataset.ci; last = null; refresh(); }
+  }));
   right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('mousedown', () => { active = +el.dataset.ci; last = null; ratedCi = null; refresh(); }));
   right.querySelectorAll('.view').forEach(el => el.addEventListener('click', () => openLightbox(+el.dataset.ci, +el.dataset.vi)));
   refresh();
@@ -841,10 +859,13 @@ document.addEventListener('keydown', ev => {
   else if (k >= '1' && k <= '9') { if (+k - 1 < u.corners.length) pick(+k - 1); }
   else if (k === 'j') pick((active + 1) % u.corners.length);
   else if (k === 'k') pick((active - 1 + u.corners.length) % u.corners.length);
-  else if (TAG_BY_KEY[k]) toggleTag(tagTarget(active, ratedCi), TAG_BY_KEY[k].id, true);
+  else if (TAG_BY_KEY[k]) {
+    const fe = document.activeElement, fn = (fe && fe.name) || '';
+    toggleTag(tagTarget(active, ratedCi, fn.startsWith('tg-') ? +fn.slice(3) : null), TAG_BY_KEY[k].id, true);
+  }
   else if ('patbn'.includes(k)) {
     const s = S();
-    if (s.complete && !'bn'.includes(k)) { say('Reopen the unit (c) before changing a verdict.'); alert('This unit is complete. Reopen it first (c or the Reopen button). Reasons (b / n) can be changed without reopening.'); }
+    if (s.complete && !'bn'.includes(k)) { say('Reopen the unit (c) before changing a verdict.'); alert('This unit is complete. Reopen it first (c or the Reopen button). Reasons (b / n)' + (TAGS.length ? ' and tags' : '') + ' can be changed without reopening.'); }
     else {
       const plan = planKey(u.corners.map(c => s.corners[c.k].verdict), active, last, k);
       if (plan.op === 'refuse') { say(plan.msg); flashNotice(plan.msg); }

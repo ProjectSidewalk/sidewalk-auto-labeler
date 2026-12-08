@@ -441,6 +441,10 @@ def tag_set_for(snapshot):
     v = snapshot.get('tag_set_version')
     if v is None:
         return None, None
+    # an int that names a known set (True is an int in Python, and [1] is unhashable)
+    if isinstance(v, bool) or not isinstance(v, int) or v not in TAG_SETS:
+        raise SystemExit(f'snapshot.json tag_set_version {v!r} is not a known tag set version '
+                         f'({sorted(TAG_SETS)})')
     tags = snapshot.get('tag_set')
     if TAG_SETS.get(v) != tags:
         raise SystemExit(f'snapshot.json tag set v{v} is not TAG_SETS[{v}]: an edited tag set '

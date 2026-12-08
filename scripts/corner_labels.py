@@ -948,10 +948,16 @@ def tag_counts(proposals, verdicts, sample_keys=None):
         >>> tag_counts([{'key': 'u#0', 'unit': 'u', 'corner': 0, 'stratum': 'arterial'}], v)['blind']
         {'all': {'unsafe_crossing': 1}, 'arterial': {'unsafe_crossing': 1}}
     """
+    units = verdicts.get('units') or {}
     if verdicts.get('tag_set_version') is None:
+        # without --bundle no validator runs first: tags with no set would go uncounted silently
+        if any('tags' in (e if isinstance(e, dict) else {})
+               for u in units.values() if isinstance(u, dict)
+               for m in (u.get('corners'), u.get('blind')) if isinstance(m, dict)
+               for e in m.values()):
+            raise SystemExit('the verdicts file carries corner tags but no tag_set_version')
         return None
     ids = [t['id'] for t in verdicts.get('tag_set') or []]
-    units = verdicts.get('units') or {}
     keys = None if sample_keys is None else set(sample_keys)
     corners = {'all': 0}
     counts = {'blind': {'all': dict.fromkeys(ids, 0)}, 'final': {'all': dict.fromkeys(ids, 0)}}
@@ -963,10 +969,15 @@ def tag_counts(proposals, verdicts, sample_keys=None):
         if e.get('verdict') not in ('present', 'absent', 'cant_tell'):
             continue
         st = p['stratum']
+        if st == 'all':
+            raise SystemExit(f"{p['key']}: a stratum named 'all' collides with the total")
         corners['all'] += 1
         corners[st] = corners.get(st, 0) + 1
         for which, entry in (('blind', e), ('final', (u.get('corners') or {}).get(str(p['corner'])))):
-            for t in (entry or {}).get('tags') or []:
+            tl = (entry or {}).get('tags') or []
+            if not isinstance(tl, list) or not all(isinstance(x, str) for x in tl):
+                raise SystemExit(f"{p['key']}: {which} tags {tl!r} is not a list of strings")
+            for t in sorted(set(tl)):              # a duplicate counts once, as the page writes
                 if t not in ids:
                     raise SystemExit(f"{p['key']}: tag {t!r} is not in the file's tag set "
                                      f"v{verdicts['tag_set_version']}")
@@ -1004,9 +1015,13 @@ def check_bundle(bundle, verdicts, sample_path, proposals_path):
     if items_sha != snap.get('items_sha256'):
         problems.append('items.jsonl is not the one snapshot.json recorded')
     items = ci.read_jsonl(bundle / 'items.jsonl')
+    tv, tags = snap.get('tag_set_version'), snap.get('tag_set')
+    try:                                 # the registry's set, never a hand-edited snapshot's
+        tv, tags = cg.tag_set_for(snap)
+    except SystemExit as e:
+        problems.append(str(e))
     problems += cgs.validate(verdicts, items, items_sha, snap.get('rubric'),
-                             snap.get('rubric_version', 1), snap.get('tag_set'),
-                             snap.get('tag_set_version'))
+                             snap.get('rubric_version', 1), tags, tv)
     have = {corner_key(i['unit'], c['corner']) for i in items for c in i['corners']}
     lost = [k for k in read_sample(sample_path) if k not in have]
     if lost:

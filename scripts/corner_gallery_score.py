@@ -179,8 +179,9 @@ def live_units(verdicts, side=None):
 
 def _check_corner_map(cid, what, m, keys, problems, need_all, allowed=frozenset()):
     """allowed: the bundle's tag ids (#184); empty for a bundle without tags, so any tag is
-    refused there. `tags` is optional per corner; when present it is a sorted list of unique
-    strings (the page writes nothing else, and blind_regressions compares raw dicts)."""
+    refused there. `tags` is optional per corner; when present it is a non-empty sorted list
+    of unique strings (the page omits an empty list and writes nothing else, and
+    blind_regressions compares raw dicts)."""
     if not isinstance(m, dict):
         problems.append(f'{cid}: {what} is not an object')
         return
@@ -206,6 +207,9 @@ def _check_corner_map(cid, what, m, keys, problems, need_all, allowed=frozenset(
             if not isinstance(t, list) or not all(isinstance(x, str) for x in t):
                 problems.append(f'{cid}: {what} corner {k} tags {t!r} is not a list of strings')
                 continue
+            if not t:
+                problems.append(f'{cid}: {what} corner {k} tags is an empty list (the page omits '
+                                f'the key)')
             if t != sorted(set(t)):
                 problems.append(f'{cid}: {what} corner {k} tags {t!r} are not sorted and unique')
             for x in sorted(set(t) - allowed):
@@ -275,9 +279,11 @@ def validate(verdicts, items, items_sha, rubric=None, rubric_version=None, tag_s
     if tag_set_version is None:
         if got_t is not None:
             problems.append(f'tag_set_version {got_t!r}, but the bundle has no tag set')
+        elif 'tag_set' in verdicts:
+            problems.append('the file carries a tag_set, but the bundle has no tag set')
         allowed = frozenset()
     else:
-        if got_t != tag_set_version:
+        if got_t != tag_set_version or isinstance(got_t, bool):     # True == 1 in Python
             problems.append(f"tag_set_version {got_t!r}, expected {tag_set_version} (the bundle's)")
         elif verdicts.get('tag_set') != tag_set:
             problems.append("the tag set differs from the bundle's (snapshot.json): the page was "
@@ -309,6 +315,8 @@ def validate(verdicts, items, items_sha, rubric=None, rubric_version=None, tag_s
             problems.append(f'{cid}: edited_after_inventory without inventory_seen')
         if u.get('tags_after_inventory') and not u.get('inventory_seen'):
             problems.append(f'{cid}: tags_after_inventory without inventory_seen')
+        if u.get('tags_after_inventory') and tag_set_version is None:
+            problems.append(f'{cid}: tags_after_inventory is true, but the bundle has no tag set')
         # the page freezes blind at the first completion and flags any later edit, so final
         # verdicts that differ from blind without the flag mean the file was altered. A
         # reasons-only change (absent_kind) carries its own flag, kinds_after_inventory.
@@ -758,11 +766,12 @@ def main(argv=None):
             print(('  ' if lost else 'note: ') + n, file=sys.stderr)
     if refused:
         return 2
+    import corner_gallery as cg          # the tag-set registry; stops on an edited snapshot set
+    tv, tags = cg.tag_set_for(snapshot)
     problems, results = {}, {}
     for rater, v in files.items():
         problems[rater] = validate(v, items, items_sha, snapshot.get('rubric'),
-                                   snapshot.get('rubric_version', 1), snapshot.get('tag_set'),
-                                   snapshot.get('tag_set_version'))
+                                   snapshot.get('rubric_version', 1), tags, tv)
         if v.get('rater') != rater:
             problems[rater].append(f"file name says rater {rater!r}, the file {v.get('rater')!r}")
         side = load_live_sidecar(args.bundle, rater)
