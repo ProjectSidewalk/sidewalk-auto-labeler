@@ -24,7 +24,8 @@ Usage (from the repo root; the data dirs are read-only):
 (sequence, capture time, position, heading) to get each sequence's camera-to-travel offset.
 
 Outputs (small CSV/JSON): offsets.csv, tuning_grid.csv, arms.csv, survivorship.csv,
-remaining_fp.csv, rig_cells.csv, summary.json.
+remaining_fp.csv, rig_cells.csv, amendment1_within_sequence.csv, design_leak_sensitivity.csv,
+summary.json.
 
 Example (the beside-the-vehicle band on toy values):
     >>> in_band(dip=32.0, rel_az=-95.0, d_lo=25, d_hi=40, h=45)
@@ -63,6 +64,12 @@ GRID_A = [(c, s) for c in (8, 16) for s in (3, 4, 5, 6, 8, 10)]
 GRID_B = [20.0, 22.5, 25.0, 27.5, 30.0, 32.5, 35.0, 37.5, 40.0, 45.0]
 GRID_C = [(lo, hi, h) for lo in (20.0, 25.0, 27.5, 30.0) for hi in (35.0, 40.0, 45.0, 49.0)
           for h in (30.0, 45.0, 60.0, 90.0)]
+# The 32 brick/paver-sidewalk label ids in the gallery link of RampNet#298, the issue whose
+# description ("29-38 degrees below the horizon, beside the vehicle") the pre-registration
+# had read. Used only by the design-leak sensitivity (fix round 1 of PR 200).
+RAMPNET_298_BRICK_IDS = (5382, 5446, 5447, 5451, 5452, 5904, 5905, 6399, 6400, 6512, 6527,
+                         6528, 6584, 6970, 7353, 7354, 7474, 7679, 7681, 7682, 7788, 7800,
+                         7828, 7829, 7830, 8172, 8173, 8174, 8184, 8185, 8186, 8436)
 SCORED_CSV = 'validator_r3_all_labels_scored.csv'
 SAMPLE_JSON = 'random_sample_2026-11-17.json'
 
@@ -117,6 +124,16 @@ def dip_deg(row):
 def image_azimuth(col):
     """Degrees from the image centre column, [-180, 180)."""
     return wrap180((col / HM_W - 0.5) * 360.0)
+
+
+def rel_azimuth(col, offset):
+    """Vehicle-relative azimuth of a heatmap column, 0 = direction of travel: the image
+    azimuth plus the sequence's camera-heading-minus-travel offset.
+
+        >>> rel_azimuth(512, 180.0), rel_azimuth(0, 180.0), rel_azimuth(768, 0.0)
+        (-180.0, 0.0, 90.0)
+    """
+    return wrap180(image_azimuth(col) + offset)
 
 
 def in_band(dip, rel_az, d_lo, d_hi, h):
@@ -251,10 +268,24 @@ def random_control(n_pop, n_remove, sample_idx, units, pop, draws=CONTROL_DRAWS,
 
 # --- loading ----------------------------------------------------------------------------
 
+def step_offset(lat1, lng1, heading1, lat2, lng2):
+    """camera_heading - bearing(frame -> next frame), in [-180, 180); None when the frames
+    are under MIN_STEP_M apart (no usable travel bearing).
+
+        >>> round(step_offset(58.0, -134.0, 90.0, 58.001, -134.0), 6)   # heading east, driving north
+        90.0
+        >>> step_offset(58.0, -134.0, 90.0, 58.0, -134.0) is None
+        True
+    """
+    if geo.haversine_m(lat1, lng1, lat2, lng2) < MIN_STEP_M:
+        return None
+    return wrap180(heading1 - initial_bearing_deg(lat1, lng1, lat2, lng2))
+
+
 def sequence_offsets(results_path):
     """Camera-heading-minus-travel offset per sequence and per camera model (degrees)."""
     seqs = defaultdict(list)
-    with open(results_path) as fh:
+    with open(results_path, encoding='utf-8') as fh:
         for line in fh:
             p = json.loads(line)['pano']
             seqs[p['sequence_id']].append((p['source_metadata']['captured_at'], p['panorama_id'],
@@ -265,9 +296,9 @@ def sequence_offsets(results_path):
         ps.sort()
         diffs = []
         for a, b in zip(ps, ps[1:]):
-            if geo.haversine_m(a[2], a[3], b[2], b[3]) < MIN_STEP_M:
-                continue
-            diffs.append(wrap180(a[4] - initial_bearing_deg(a[2], a[3], b[2], b[3])))
+            d = step_offset(a[2], a[3], a[4], b[2], b[3])
+            if d is not None:
+                diffs.append(d)
         per_rig[ps[0][5]].extend(diffs)
         within30 = sum(1 for d in diffs if abs(wrap180(d - circular_mean_deg(diffs))) <= 30) if diffs else 0
         rows.append(dict(sequence_id=s, camera_model=ps[0][5], n_panos=len(ps), n_pairs=len(diffs),
@@ -280,8 +311,10 @@ def sequence_offsets(results_path):
 
 
 def load_labels(validation_dir, per_seq, rig_off):
-    rows = list(csv.DictReader(open(Path(validation_dir) / SCORED_CSV)))
-    sample = json.load(open(Path(validation_dir) / SAMPLE_JSON))
+    with open(Path(validation_dir) / SCORED_CSV, encoding='utf-8', newline='') as fh:
+        rows = list(csv.DictReader(fh))
+    with open(Path(validation_dir) / SAMPLE_JSON, encoding='utf-8') as fh:
+        sample = json.load(fh)
     stratum = {f'juneau-ak:{i}': 'kept' for i in sample['sample_kept']}
     stratum.update({f'juneau-ak:{i}': 'dropped' for i in sample['sample_dropped']})
     pop = {'kept': sample['kept_pop'], 'dropped': sample['dropped_pop']}
@@ -298,7 +331,7 @@ def load_labels(validation_dir, per_seq, rig_off):
         labels.append(dict(
             label_uid=r['label_uid'], pano_id=r['pano_id'], sequence_id=seq, run=r['run'],
             camera_model=r['camera_model'], col=col, row=row, dip=dip_deg(row),
-            az_img=image_azimuth(col), rel_az=wrap180(image_azimuth(col) + off), offset_src=off_src,
+            az_img=image_azimuth(col), rel_az=rel_azimuth(col, off), offset_src=off_src,
             confidence=float(r['confidence']), vote=vote, fp_class=r['fp_class'],
             first_batch=r['first_batch'], stratum=stratum.get(r['label_uid']),
             in_sample=r['label_uid'] in stratum))
@@ -330,6 +363,55 @@ def arm_removed(labels, arm, params):
     raise ValueError(arm)
 
 
+def tune_eligible(agree_removed, agree_total):
+    """Tuning rule: a cell is eligible iff it removes <= 5% of the tuning set's Agrees.
+
+        >>> tune_eligible(7, 159), tune_eligible(8, 159)   # 5% of 159 is 7.95
+        (True, False)
+    """
+    return agree_removed <= TUNE_MAX_AGREE_LOSS * agree_total
+
+
+def tuning_indices(labels):
+    """Indices of the tuning set: every Agree/Disagree-voted label NOT in the random sample."""
+    return [i for i, lab in enumerate(labels)
+            if not lab['in_sample'] and y_of(lab['vote']) is not None]
+
+
+def pick_x_arm(key_b, key_c):
+    """D's second arm: B or C, whichever has the higher (tuning precision, -labels removed);
+    a full tie goes to B.
+
+        >>> pick_x_arm((0.647, -347), (0.654, -366)), pick_x_arm((0.65, -300), (0.65, -366))
+        ('C', 'B')
+    """
+    return 'B' if key_b >= key_c else 'C'
+
+
+def control_p(control_deltas, delta):
+    """Share of random-removal draws whose gain is at least the arm's (criterion ii's p).
+
+        >>> control_p([0.0, 0.01, 0.02, 0.03], 0.02)
+        0.5
+    """
+    return sum(1 for d in control_deltas if d >= delta - 1e-12) / len(control_deltas)
+
+
+def arm_verdict(arm, delta_lo, ctrl_p, lost_share):
+    """The pre-registered decision rule for one arm: ((i), (ii), (iii)), recommended.
+    (i) the paired gain's 95% CI lower bound is > 0; (ii) control p < 0.05; (iii) the
+    estimated share of true crosswalks lost is <= 5%. RECOMMENDED iff all three; the
+    unfiltered `none` row is never recommended.
+
+        >>> arm_verdict('C', 0.0039, 0.0244, 0.0215)
+        ((True, True, True), True)
+        >>> arm_verdict('B', 0.0, 0.16, 0.043)
+        ((False, False, True), False)
+    """
+    crit = (bool(delta_lo > 0), bool(ctrl_p < 0.05), bool(lost_share <= 0.05))
+    return crit, (arm != 'none' and all(crit))
+
+
 def tune(labels, tune_idx, arm, grid, tuning_rows):
     units = [dict(y=y_of(labels[i]['vote'])) for i in tune_idx]
     best = None
@@ -337,7 +419,7 @@ def tune(labels, tune_idx, arm, grid, tuning_rows):
         rem = arm_removed(labels, arm, params)
         p, ar, at, dr, dt = unweighted_stats(units, [rem[i] for i in tune_idx])
         n_rem = sum(rem)
-        eligible = ar <= TUNE_MAX_AGREE_LOSS * at
+        eligible = tune_eligible(ar, at)
         tuning_rows.append(dict(arm=arm, params=json.dumps(params), removed_all=n_rem,
                                 tune_precision=round(p, 4), tune_agree_removed=ar,
                                 tune_agree_total=at, tune_disagree_removed=dr,
@@ -348,13 +430,43 @@ def tune(labels, tune_idx, arm, grid, tuning_rows):
     return best[1], best[2], best[0][0]
 
 
+def design_leak_sensitivity(labels, pop, removed, reps=BOOT_REPS):
+    """Exploratory (fix round 1 of PR 200): arm C's paired gain on the random sample, in full
+    and without the sample labels that could have informed C's design: those voted in the
+    first batch, and those on RampNet#298's brick list. Dropping them is itself biased (all
+    are dropped-stratum Disagrees), so this is a sensitivity, not a replacement verdict."""
+    sample_idx = [i for i, lab in enumerate(labels) if lab['in_sample']]
+    brick = {f'juneau-ak:{i}' for i in RAMPNET_298_BRICK_IDS}
+    rows = []
+    for name, drop in (
+            ('full_sample', lambda lab: False),
+            ('minus_first_batch_sample_labels',
+             lambda lab: str(lab['first_batch']).lower() in ('1', 'true', 'yes')),
+            ('minus_rampnet298_brick_list', lambda lab: lab['label_uid'] in brick)):
+        idx = [i for i in sample_idx if not drop(labels[i])]
+        units = [dict(stratum=labels[i]['stratum'], y=y_of(labels[i]['vote']),
+                      sequence_id=labels[i]['sequence_id']) for i in idx]
+        rem = [removed[i] for i in idx]
+        p0 = weighted_stats(units, [False] * len(units), pop)[0]
+        p = weighted_stats(units, rem, pop)[0]
+        boot = cluster_bootstrap(units, {'C': rem}, pop, reps=reps)['C']['delta']
+        dropped = sorted(labels[i]['label_uid'] for i in sample_idx if drop(labels[i]))
+        rows.append(dict(sample=name, n_labels=len(idx), dropped=' '.join(dropped),
+                         precision_none=round(p0, 4), precision_c=round(p, 4),
+                         delta=round(p - p0, 4), delta_lo=round(pct(boot, 2.5), 4),
+                         delta_hi=round(pct(boot, 97.5), 4),
+                         removed_agree=sum(1 for u, r in zip(units, rem) if r and u['y'] == 1),
+                         removed_disagree=sum(1 for u, r in zip(units, rem) if r and u['y'] == 0)))
+    return rows
+
+
 # --- main -------------------------------------------------------------------------------
 
 def write_csv(path, rows):
     if not rows:
         return
-    with open(path, 'w', newline='') as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0]))
+    with open(path, 'w', newline='', encoding='utf-8') as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator='\n')
         w.writeheader()
         w.writerows(rows)
 
@@ -375,7 +487,7 @@ def main(argv=None):
     labels, pop = load_labels(a.validation_dir, per_seq, rig_off)
     n = len(labels)
 
-    tune_idx = [i for i, lab in enumerate(labels) if not lab['in_sample'] and y_of(lab['vote']) is not None]
+    tune_idx = tuning_indices(labels)
     sample_idx = [i for i, lab in enumerate(labels) if lab['in_sample']]
 
     tuning_rows = []
@@ -390,7 +502,7 @@ def main(argv=None):
         return unweighted_stats(units, [rem[i] for i in tune_idx])[0]
     xb, xc = chosen['B'], chosen['C']
     kb, kc = (tune_p(xb['removed']), -sum(xb['removed'])), (tune_p(xc['removed']), -sum(xc['removed']))
-    x_arm = 'B' if kb >= kc else 'C'
+    x_arm = pick_x_arm(kb, kc)
     chosen['D'] = dict(params={'A': chosen['A']['params'], x_arm: chosen[x_arm]['params']},
                        removed=[p or q for p, q in zip(chosen['A']['removed'], chosen[x_arm]['removed'])],
                        tuning_eligible=None)
@@ -460,9 +572,9 @@ def main(argv=None):
                 ctrl_p = float('nan')
             else:
                 ctrl = random_control(n, n_rem, sample_idx, units, pop, draws=a.control_draws)
-                ctrl_p = (sum(1 for d in ctrl if d >= delta - 1e-12) / len(ctrl))
+                ctrl_p = control_p(ctrl, delta)
             lost_share = lost / tot if tot else float('nan')
-            crit = (d_lo > 0, ctrl_p < 0.05, lost_share <= 0.05)
+            crit, recommended = arm_verdict(k, d_lo, ctrl_p, lost_share)
             tp, tar, tat, tdr, tdt = unweighted_stats(tune_units, [rem_all[i] for i in tune_idx])
             s_rem = [u for u, r in zip(units, removed_by_arm[k]) if r]
             arm_rows.append(dict(
@@ -477,7 +589,7 @@ def main(argv=None):
                 sample_removed=len(s_rem), sample_removed_agree=sum(1 for u in s_rem if u['y'] == 1),
                 sample_removed_disagree=sum(1 for u in s_rem if u['y'] == 0),
                 crit_ci=crit[0], crit_control=crit[1], crit_loss=crit[2],
-                recommended=(k != 'none' and all(crit)),
+                recommended=recommended,
                 tune_precision=round(tp, 4), tune_agree_removed=f'{tar}/{tat}',
                 tune_disagree_removed=f'{tdr}/{tdt}'))
 
@@ -533,10 +645,14 @@ def main(argv=None):
                                        if r and lab['camera_model'] == 'GoPro Max')
             ws_rows.append(row)
     write_csv(out / 'amendment1_within_sequence.csv', ws_rows)
+    # exploratory: is C's pass independent of the labels that informed its design?
+    write_csv(out / 'design_leak_sensitivity.csv',
+              design_leak_sensitivity(labels, pop, chosen['C']['removed'], reps=a.boot_reps))
     write_csv(out / 'arms.csv', arm_rows)
     write_csv(out / 'survivorship.csv', surv_rows)
     write_csv(out / 'remaining_fp.csv', fp_rows)
-    json.dump(summary, open(out / 'summary.json', 'w'), indent=1, sort_keys=True, default=str)
+    with open(out / 'summary.json', 'w', encoding='utf-8', newline='\n') as fh:
+        json.dump(summary, fh, indent=1, sort_keys=True, default=str)
     for r in arm_rows:
         print({k: r[k] for k in ('mode', 'arm', 'params', 'removed', 'precision', 'delta', 'delta_lo',
                                  'delta_hi', 'tp_lost_share', 'control_p', 'recommended',

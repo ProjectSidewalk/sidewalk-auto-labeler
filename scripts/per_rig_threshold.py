@@ -154,6 +154,25 @@ def in_border(x, y):
             or row < BORDER_PX or row > HEAT_H - 1 - BORDER_PX)
 
 
+def peak_drop_reason(x, y, c):
+    """Why production would never ship this peak, or None if it would be kept:
+    'below_floor' (under the 0.10 storage floor), 'border' (exclude_border) or 'rig_mask'
+    (the 49-degree nadir mask), checked in that order.
+
+        >>> peak_drop_reason(0.5, 0.6, 0.05), peak_drop_reason(0.5, 0.6, 0.4)
+        ('below_floor', None)
+        >>> peak_drop_reason(0.002, 0.6, 0.4), peak_drop_reason(0.5, 0.9, 0.4)
+        ('border', 'rig_mask')
+    """
+    if c < DETECTION_STORAGE_FLOOR:
+        return 'below_floor'
+    if in_border(x, y):
+        return 'border'
+    if on_camera_rig(y):
+        return 'rig_mask'
+    return None
+
+
 def best_threshold_index(tp, fp, lam):
     """argmax of tp - lam * fp; ties -> lowest threshold (the first index)."""
     u = np.asarray(tp, dtype=float) - lam * np.asarray(fp, dtype=float)
@@ -249,16 +268,18 @@ def load_city(rampnet_root, split):
         verdicts = json.load(f)['panos']
     cache_gt = {}
     if split == 'lyon':
-        rp = json.load(open(rampnet_root / 'analysis_out' / 'lyon_review_159' / 'run_peaks.json',
-                            encoding='utf-8'))
+        with open(rampnet_root / 'analysis_out' / 'lyon_review_159' / 'run_peaks.json',
+                  encoding='utf-8') as f:
+            rp = json.load(f)
         if rp['results_jsonl_sha256'] != LYON_RESULTS_SHA256:
             raise SystemExit('lyon run_peaks.json is pinned to another results.jsonl')
         preds_raw = {pid: [(d['x_normalized'], d['y_normalized'], d['confidence']) for d in v]
                      for pid, v in rp['panos'].items()}
         source = 'run_peaks'
     else:
-        cache = json.load(open(rampnet_root / 'analysis_out' / 'op_cache' / f'{split}.json',
-                               encoding='utf-8'))
+        with open(rampnet_root / 'analysis_out' / 'op_cache' / f'{split}.json',
+                  encoding='utf-8') as f:
+            cache = json.load(f)
         if cache['meta'].get('tta') or abs(cache['meta']['radius_normalized'] - RADIUS_NORMALIZED) > 1e-12:
             raise SystemExit(f'{split}: unexpected op_cache meta {cache["meta"]}')
         preds_raw = {p['pano']: [tuple(t) for t in p['preds']] for p in cache['panos']}
@@ -294,14 +315,9 @@ def load_city(rampnet_root, split):
         preds = []
         for x, y, c in preds_raw[pid]:
             surv['peaks_cache'] += 1
-            if c < DETECTION_STORAGE_FLOOR:
-                surv['peaks_below_floor'] += 1
-                continue
-            if in_border(x, y):
-                surv['peaks_border'] += 1
-                continue
-            if on_camera_rig(y):
-                surv['peaks_rig_mask'] += 1
+            why = peak_drop_reason(x, y, c)
+            if why is not None:
+                surv[f'peaks_{why}'] += 1
                 continue
             preds.append((float(x), float(y), float(c)))
         surv['peaks_kept'] += len(preds)
@@ -415,14 +431,41 @@ def prec(t, f):
     return t / (t + f) if t + f else float('nan')
 
 
+def guard_ok(p1, p2):
+    """Pre-registered precision guard for one held-out city (criterion 3): if A1's precision
+    p1 is >= 0.85, A2's p2 must be >= 0.85; otherwise p2 may be at most 0.03 below p1.
+
+        >>> guard_ok(0.90, 0.85), guard_ok(0.90, 0.849), guard_ok(0.80, 0.771), guard_ok(0.80, 0.769)
+        (True, False, True, False)
+    """
+    if p1 >= PRECISION_FLOOR:
+        return bool(p2 >= PRECISION_FLOOR)
+    return bool(p2 >= p1 - GUARD_SLACK)
+
+
 def guard(res):
     """Pre-registered precision guard: list of (city, P_A1, P_A2, ok)."""
     out = []
     for c, arms in res.items():
         p1, p2 = prec(*arms['A1'][:2]), prec(*arms['A2'][:2])
-        ok = (p2 >= PRECISION_FLOOR) if p1 >= PRECISION_FLOOR else (p2 >= p1 - GUARD_SLACK)
-        out.append((c, p1, p2, bool(ok)))
+        out.append((c, p1, p2, guard_ok(p1, p2)))
     return out
+
+
+def verdict(summ):
+    """The pre-registered rule (doc section 0) from the primary analysis' summary: per-rig
+    PASSES iff (1) the 95% CI of dU(A2 - A1) lies above 0, (2) fewer than 10 shuffled draws
+    reach the real dU, and (3) the precision guard holds in every held-out city.
+
+        >>> v = verdict({'d_A2-A1_lo': 0.1, 'shuffle_reaching': 9, 'guard_ok': True})
+        >>> v['passes'], verdict({'d_A2-A1_lo': 0.1, 'shuffle_reaching': 10, 'guard_ok': True})['passes']
+        (True, False)
+    """
+    ci_pass = bool(summ['d_A2-A1_lo'] > 0)
+    sh_pass = bool(summ['shuffle_reaching'] < SHUFFLE_FAIL_DRAWS)
+    guard_pass = bool(summ['guard_ok'])
+    return dict(ci_excludes_0_and_positive=ci_pass, beats_shuffle=sh_pass,
+                precision_guard=guard_pass, passes=ci_pass and sh_pass and guard_pass)
 
 
 def bootstrap(data, lam, n_boot, seed, elig_kw=None, equal_weight=False):
@@ -580,11 +623,7 @@ def main():
                                         shuffles=args.shuffles)
     record('primary', res, detail, summ, g, LAMBDA)
     primary_detail = detail
-    sh_pass = summ['shuffle_reaching'] < SHUFFLE_FAIL_DRAWS
-    ci_pass = summ['d_A2-A1_lo'] > 0
-    verdict = dict(ci_excludes_0_and_positive=ci_pass, beats_shuffle=sh_pass,
-                   precision_guard=summ['guard_ok'],
-                   passes=bool(ci_pass and sh_pass and summ['guard_ok']))
+    rule = verdict(summ)
 
     # Sensitivities (non-gating)
     for lam in (0.5, 2.0):
@@ -610,8 +649,8 @@ def main():
     write_csv(args.out / 'per_city.csv', all_city_rows)
     write_csv(args.out / 'thresholds.csv', thresholds)
     write_csv(args.out / 'guard.csv', guards)
-    with open(args.out / 'summary.json', 'w', encoding='utf-8') as f:
-        json.dump(dict(verdict=verdict, primary=summaries[0], primary_detail=primary_detail,
+    with open(args.out / 'summary.json', 'w', encoding='utf-8', newline='\n') as f:
+        json.dump(dict(verdict=rule, primary=summaries[0], primary_detail=primary_detail,
                        config=dict(grid=[float(GRID[0]), float(GRID[-1]), 0.01], lam=LAMBDA,
                                    precision_floor=PRECISION_FLOOR, guard_slack=GUARD_SLACK,
                                    min_rig_gt=MIN_RIG_GT, min_cities=MIN_CITIES,
@@ -620,7 +659,7 @@ def main():
                                    lyon_results_sha256=LYON_RESULTS_SHA256)),
                   f, indent=1, sort_keys=True)
         f.write('\n')
-    print('VERDICT', verdict)
+    print('VERDICT', rule)
 
 
 if __name__ == '__main__':

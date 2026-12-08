@@ -3,6 +3,11 @@
 Run 2026-11-27, CPU only, no network, on judged RampNet bundles. Script:
 `scripts/per_rig_threshold.py`. Data: `docs/overnight/data/per_rig_threshold/`.
 
+**Pre-registration timing.** The pre-registration below was first committed together with the
+results, in `455a21f` (2026-11-27). Git therefore cannot show that it was written before any
+threshold was scored on real data. That order is the author's statement, not something the
+history proves.
+
 ## 0. Pre-registration (written before any threshold was scored on real data)
 
 What I had seen before writing this: the published RampNet sweep (`../RampNet/docs/operating_point.md`,
@@ -133,6 +138,8 @@ The per-rig arm is slightly worse than the global one, and no better than an arb
 of the panos inside each training city. Rig labels carry no threshold information that survives
 leave-one-city-out.
 
+![dU per analysis with 95% CI, and the U-optimal threshold of one rig across cities](../figures/overnight/per_rig_threshold.png)
+
 Production's 0.30 holds up as well: the procedure-chosen global threshold (0.32 in 7 folds, 0.42
 with Laurens held out) scores dU(A1 − A0) = **−0.31 (−2.01, +0.78)** per 100 GT against 0.30.
 
@@ -173,9 +180,9 @@ that is Laurens, where 0.13 instead of 0.30 gains +7.2 per 100 GT (recall 0.526 
 | lyon | 967 | 0.745 / 0.409 / 26.9 | 0.765 / 0.396 / 27.4 | 0.749 / 0.411 / 27.3 | 0.42: 29.2 |
 | **pooled** | 2,880 | U 50.10 | U 49.79 | U 49.13 | U 52.33 |
 
-Per-rig wins in one city (clovis +1.5) and loses in five (morgantown −4.1, richmond −1.6, laurens
-−0.8, juneau −0.7, annapolis −0.3). It ties bayonne, where the only eligible rig's threshold equals
-the global one, and loses 0.1 in lyon.
+Per-rig wins in one city (clovis +1.5) and loses in six (morgantown −4.1, richmond −1.6, laurens
+−0.8, juneau −0.7, annapolis −0.3, lyon −0.1). It ties bayonne, where the only eligible rig's
+threshold equals the global one.
 
 ### Thresholds each fold chose (`thresholds.csv`, primary)
 
@@ -201,7 +208,7 @@ fold, so in practice the primary arm is "GoPro Max vs everything else".
 |---|---|---|---|---|
 | **primary** (lambda 1) | −0.66 (−2.21, +1.48) | −0.31 (−2.01, +0.78) | 94 / 200 | holds |
 | lambda 0.5 | −1.34 (−2.12, +0.36) | **+1.98 (+0.07, +2.92)** | 48 / 50 | holds |
-| lambda 2 | −0.10 (−2.80, +1.12) | **+5.63 (+2.84, +7.92)** | 14 / 50 | holds |
+| lambda 2 | −0.10 (−2.80, +1.12) | **+5.625 (+2.84, +7.92)** | 14 / 50 | holds |
 | rigs from one city allowed | −0.80 (−1.91, +1.02) | −0.31 (−1.97, +0.74) | 21 / 50 | holds |
 | rig x source (Mapillary / Panoramax) | −0.49 (−3.23, +1.18) | −0.31 (−1.97, +0.74) | 7 / 50 | **fails** (morgantown 0.911 → 0.810) |
 | equal weight per city | −0.76 (−2.92, +1.85) | −0.67 (−2.71, +0.51) | — | holds |
@@ -230,9 +237,14 @@ fold, so in practice the primary arm is "GoPro Max vs everything else".
 - **Parity.** The kept peaks at >= 0.55 reproduce 100% of every bundle's record detections within
   0.5 match radius (1,676 of 1,676 outside the rig mask). My rebuilt GT equals the GT embedded in every op_cache, on
   every pano.
-- **Sanity check against RampNet's sweep.** At 0.55 these give clovis P 0.915 / R 0.713,
-  annapolis 0.973 / 0.738 and laurens_mapillary 0.898 / 0.390, against RampNet's 0.914 / 0.713,
-  0.973 / 0.738 and 0.898 / 0.390. Bayonne and morgantown differ slightly, only because of the
+- **GT in the zones production drops.** 26 of the 2,880 GT ramps sit where production drops every
+  peak: 15 under the 49-degree rig mask (14 in Lyon, 1 in Bayonne) and 11 in the 10-px border band
+  (Lyon 8, Bayonne 2, Richmond 1). Only a peak just outside those zones, within the match radius,
+  can claim them, so they are mostly misses, and equally so for every arm. They lower recall
+  everywhere and do not move a difference between arms.
+- **Sanity check against RampNet's sweep.** At 0.55 these give clovis P 0.9145 (139 / 152) / R 0.713,
+  annapolis 0.973 / 0.738 and laurens_mapillary 0.898 / 0.390, against RampNet's 0.914 / 0.713
+  (the same 139 / 152), 0.973 / 0.738 and 0.898 / 0.390. Bayonne and morgantown differ slightly, only because of the
   border rule and the rig mask.
 
 ## 3. Caveats
@@ -255,6 +267,30 @@ fold, so in practice the primary arm is "GoPro Max vs everything else".
   too thin here.
 - **Out of scope:** thresholds below the 0.10 storage floor, GSV, and budapest_district5.
 
+## Where each number lives
+
+All paths are under `docs/overnight/data/per_rig_threshold/`. Rows of `summary.csv`,
+`per_city.csv`, `thresholds.csv` and `guard.csv` are keyed by `analysis` (`primary`, `lambda_0.5`,
+`lambda_2`, `one_city_rigs`, `rig_x_source`, `equal_city_weight`, `exclude_top`).
+
+| number | file | column(s) |
+|---|---|---|
+| verdict and its three criteria (section 1) | `summary.json` | `verdict`, `primary` |
+| dU(A2 − A1), dU(A1 − A0) and their CIs, shuffle median / p95 / draws reaching | `summary.csv` | `d_A2-A1*`, `d_A1-A0*`, `shuffle_*` |
+| pooled U per arm and the oracle | `summary.csv` | `u_A0`, `u_A1`, `u_A2`, `u_oracle` |
+| per held-out city P / R / U per arm | `per_city.csv` | `precision`, `recall`, `u_per_100gt` |
+| thresholds each fold chose, the held-out oracle threshold | `thresholds.csv` | `key`, `threshold` |
+| precision guard per held-out city | `guard.csv` | `precision_A1`, `precision_A2`, `ok` |
+| U-optimal threshold per rig and city, P / R at fixed thresholds | `rig_curves.csv` | `kind` = `best_lam1` or `t0.30` etc. |
+| panos and GT per rig and city | `rig_sizes.csv` | all |
+| panos, GT and peaks dropped (floor, border, rig mask) | `survivorship.csv` | all |
+| parity with the bundles and the GT cross-check | `parity.csv` | all |
+| lambda derivation (0.445 / 0.51) and the clovis 0.851 floor | `../RampNet/docs/operating_point.md` | rows 0.25 / 0.30 / 0.35 |
+| the 26 unreachable GT ramps | not in a committed file; `build_ground_truth` + `on_camera_rig` / `in_border` over the bundles | |
+
+The figure is `docs/figures/overnight/per_rig_threshold.png`, drawn by
+`python scripts/overnight_figures.py` from `summary.csv` and `rig_curves.csv`.
+
 ## 4. Replication
 
 ```bash
@@ -275,4 +311,6 @@ Outputs:
 - `per_city.csv`, `thresholds.csv`, `guard.csv`, `rig_curves.csv`, `rig_sizes.csv`,
   `survivorship.csv` and `parity.csv` hold the rest.
 
-The run is seeded (`--seed 20261127`) and deterministic.
+The run is seeded (`--seed 20261127`) and deterministic. A re-run on 2026-12-07 (fix round 1 of
+PR #200, after the verdict and guard moved into the pure functions `verdict` and `guard_ok`)
+reproduced all nine output files.

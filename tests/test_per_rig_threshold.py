@@ -1,10 +1,7 @@
 """Pure-logic checks for scripts/per_rig_threshold.py (no data, no network)."""
-import sys
 from collections import Counter
-from pathlib import Path
 
 import numpy as np
-
 
 import per_rig_threshold as prt  # noqa: E402
 
@@ -104,3 +101,71 @@ def test_score_per_pano_thresholds():
     tp = np.array([[3, 2], [4, 1]], dtype=float)
     fp = np.array([[2, 0], [3, 1]], dtype=float)
     assert prt.score(tp, fp, np.array([1, 0]), np.array([1.0, 2.0])) == (10.0, 6.0)
+
+
+def test_shuffle_within_actually_permutes():
+    labels = np.arange(8)
+    out = prt.shuffle_within(labels, np.array(['a'] * 8), np.random.default_rng(0))
+    assert sorted(out) == list(labels) and not np.array_equal(out, labels)
+
+
+def test_peak_drop_reason_applies_floor_border_and_rig_mask():
+    assert prt.peak_drop_reason(0.5, 0.6, 0.099) == 'below_floor'
+    assert prt.peak_drop_reason(0.5, 0.6, 0.10) is None
+    assert prt.peak_drop_reason(5 / 1024, 0.6, 0.9) == 'border'
+    assert prt.peak_drop_reason(0.5, 0.80, 0.9) == 'rig_mask'      # 54 deg below the horizon
+
+
+def test_utility_pools_tp_minus_lambda_fp_per_100_gt():
+    res = {'x': {'A1': (8.0, 2.0, 10.0), 'A2': (9.0, 6.0, 10.0)},
+           'y': {'A1': (5.0, 0.0, 30.0), 'A2': (5.0, 0.0, 30.0)}}
+    assert prt.utility(res, 'A1', 1.0) == 100 * (6 + 5) / 40
+    assert prt.utility(res, 'A2', 0.5) == 100 * (6 + 5) / 40
+    assert prt.d_util(res, 'A2', 'A1', 1.0) == 100 * (3 - 6) / 40   # A2 minus A1, not A1 - A2
+    assert prt.utility(res, 'A1', 1.0, equal_weight=True) == 100 * (0.6 + 5 / 30) / 2
+
+
+def test_loco_trains_on_the_other_cities_only():
+    n = len(prt.GRID)
+    # richmond: no false positives anywhere (best = lowest threshold); clovis: 10 FPs below
+    # grid index 50 (best = index 50). Each held-out city must get the OTHER city's threshold.
+    rows = [dict(city='richmond', rig='gopro_max', n_gt=5, tp=np.full(n, 5), fp=np.zeros(n)),
+            dict(city='clovis', rig='gopro_max', n_gt=5, tp=np.full(n, 5),
+                 fp=np.where(np.arange(n) < 50, 10, 0))]
+    _res, detail = prt.loco(prt.Data(rows), np.ones(2), 1.0, want_detail=True)
+    assert detail['richmond']['global_t'] == prt.GRID[50]
+    assert detail['clovis']['global_t'] == prt.GRID[0]
+
+
+def test_loco_held_out_panos_take_their_rigs_threshold():
+    n = len(prt.GRID)
+    low = np.arange(n) < 50
+    # gopro_max in two training cities (60 GT each, eligible) wants index 50; one istar_pulsar
+    # pano (10 GT, pooled into `other`, too small for its own threshold) pulls the global
+    # threshold down to index 0. Held-out Richmond's gopro_max pano has one FP below index 50.
+    rows = [dict(city=c, rig='gopro_max', n_gt=60, tp=np.full(n, 5), fp=np.where(low, 10, 0))
+            for c in ('clovis', 'morgantown')]
+    rows.append(dict(city='clovis', rig='istar_pulsar', n_gt=10,
+                     tp=np.where(np.arange(n) < 20, 50, 0), fp=np.zeros(n)))
+    rows.append(dict(city='richmond', rig='gopro_max', n_gt=5, tp=np.full(n, 5),
+                     fp=np.where(low, 1, 0)))
+    res, detail = prt.loco(prt.Data(rows), np.ones(4), 1.0, want_detail=True)
+    assert detail['richmond']['rig_t'] == {'gopro_max': prt.GRID[50]}
+    assert detail['richmond']['global_t'] == prt.GRID[0]
+    assert res['richmond']['A2'][:2] == (5.0, 0.0) and res['richmond']['A1'][:2] == (5.0, 1.0)
+
+
+def test_verdict_needs_all_three_criteria_and_the_guard_boundaries():
+    ok = {'d_A2-A1_lo': 0.01, 'shuffle_reaching': 9, 'guard_ok': True}
+    assert prt.verdict(ok)['passes']
+    for k, bad in (('d_A2-A1_lo', 0.0), ('shuffle_reaching', 10), ('guard_ok', False)):
+        v = prt.verdict(dict(ok, **{k: bad}))
+        assert not v['passes'], k
+    v = prt.verdict({'d_A2-A1_lo': -0.1, 'shuffle_reaching': 94, 'guard_ok': True})
+    assert v == dict(ci_excludes_0_and_positive=False, beats_shuffle=False,
+                     precision_guard=True, passes=False)
+    # criterion 3: the 0.85 floor when A1 is above it, 0.03 slack below it
+    assert prt.guard_ok(0.90, 0.85) and not prt.guard_ok(0.90, 0.8499)
+    assert prt.guard_ok(0.80, 0.775) and not prt.guard_ok(0.80, 0.765)
+    res = {'c': {'A1': (9.0, 1.0, 10.0), 'A2': (8.0, 2.0, 10.0)}}       # 0.90 -> 0.80
+    assert prt.guard(res) == [('c', 0.9, 0.8, False)]
