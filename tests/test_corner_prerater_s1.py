@@ -148,6 +148,31 @@ def test_kind_crosstab_keeps_the_rater_null_kind_apart():
         'no_sidewalk|no_sidewalk': 1, 'null|no_sidewalk': 1}
     assert s1.kind_agreement(reqs, resp, 'flash_multi') == {
         'both': 1, 'model_only': 2, 'rater_only': 1}
+    # left out: the model did not answer absent; the rater's blind read was not absent
+    # (even though the final read is); kept: blind absent, final revised
+    extra = [req('g243:vancouver:res:k8#0', 'absent'),
+             req('g243:vancouver:res:k9#0', 'cant_tell', final='absent'),
+             req('g243:vancouver:res:k7#0', 'absent', final='cant_tell')]
+    resp2 = resp + [{'call_id': extra[0]['key'], 'verdict': 'present', 'absent_kind': None},
+                    {'call_id': extra[1]['key'], 'verdict': 'absent', 'absent_kind': 'no_sidewalk'},
+                    {'call_id': extra[2]['key'], 'verdict': 'absent', 'absent_kind': 'curb_no_ramp'}]
+    assert s1.kind_crosstab(reqs + extra, resp2, 'flash_multi') == {
+        'curb_no_ramp|no_sidewalk': 1, 'no_sidewalk|curb_no_ramp': 1,
+        'no_sidewalk|no_sidewalk': 1, 'null|curb_no_ramp': 1, 'null|no_sidewalk': 1}
+
+
+def test_no_live_sets_drop_the_live_imagery_corner():
+    live = s1.LIVE_IMAGERY_KEY
+    reqs = [req(live, 'present'), req(live.replace('#2', '#0'), 'present'),
+            req('g243:vancouver:art:n9#0', 'present')]
+    sets = s1.present_sets(reqs)
+    unit = 'g243:' + live.split(':', 1)[1].split('#')[0]
+    for name in ('blind', 'final'):
+        assert live in sets[name][unit]
+        assert live not in sets[f'{name}_no_live'][unit]
+        assert len(sets[f'{name}_no_live']) == 2
+    only_live = s1.present_sets([req(live, 'present')])
+    assert only_live['blind_no_live'] == {} and only_live['final_no_live'] == {}
 
 
 def scores_for(units_caught, flag):
@@ -169,6 +194,11 @@ def test_kill_rule():
     no_absent = dict(all_fail, argon_single=scores_for(6, None))    # no flag rate to judge
     v, per = s1.kill_verdict(no_absent)
     assert v.startswith('NOT DECIDED') and per['argon_single'] == 'incomplete'
+    # a subset with too few present units cannot fail every arm into a KILL
+    few = {a: dict(scores_for(2, 0.0), present_blind={'units_caught': 2, 'units': 2})
+           for a in s1.KILL_ARMS}
+    v, per = s1.kill_verdict(few)
+    assert v.startswith('NOT DECIDED') and set(per.values()) == {'incomplete'}
 
 
 def test_arm_answers_reads_the_nearest_crop_for_single_view():

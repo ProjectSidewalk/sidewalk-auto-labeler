@@ -55,7 +55,8 @@ KILL_ARMS = ('argon_multi_r1', 'flash_multi', 'argon_single', 'flash_single')
 KILL_MAX_UNITS = 2          # catches <= 2 of 6 units fails the arm
 KILL_MAX_FLAG = 0.10        # flag rate above 10% fails the arm
 SMOKE_N, SMOKE_SEED = 20, 185
-#: the one corner Jon judged from live imagery the model cannot see (plan Stage 1). The source
+#: the one blind-present corner Jon judged from live imagery the model cannot see (plan Stage
+#: 1). The sidecar lists three such units; the other two hold only absent corners. The source
 #: is gallery 243's hand-recorded sidecar live_imagery__jonf.json (unit note: "I went into PS
 #: and explored area"), not the verdict file: that unit was rated before the page had its
 #: used_live_imagery flag, so the flag reads false there and requests.jsonl's
@@ -475,12 +476,18 @@ def kind_crosstab(reqs, responses, arm):
 
 
 def kill_verdict(arm_scores):
-    """The pre-registered kill rule over the four kill arms. Returns (verdict, per-arm)."""
+    """The pre-registered kill rule over the four kill arms. Returns (verdict, per-arm).
+
+    Meant for the pooled scores only (all 381 corners, 6 present units), which is the one
+    call cmd_score makes. On a subset with KILL_MAX_UNITS or fewer present units no arm could
+    pass, so such an arm reads 'incomplete' and the verdict is NOT DECIDED, never KILL."""
     per = {}
     for arm in KILL_ARMS:
         s = arm_scores.get(arm)
-        if s is None or s['called'] < s['corners'] or s['flag_rate'] is None:
-            per[arm] = 'incomplete'     # no flag rate = no blind-absent corner answered
+        if (s is None or s['called'] < s['corners'] or s['flag_rate'] is None
+                or s['present_blind']['units'] <= KILL_MAX_UNITS):
+            # not called in full, no blind-absent corner answered, or too few present units
+            per[arm] = 'incomplete'
             continue
         p = s['present_blind']
         fails = []

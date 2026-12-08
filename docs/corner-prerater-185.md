@@ -196,10 +196,12 @@ A flag means the model answered present or can't tell. All 4,092 calls ended
 | argon_noaerial | measure | 353 / 13 / 15 | 3 | 3 | 0.060 (22) | 0.19 | — |
 
 **Verdict: KILL (every kill arm fails).** Every arm but no-aerial catches the same unit,
-`g243:vancouver:res:n47231852`, and only that unit. Most of each arm's flags on absent corners
-are can't-tell answers rather than false presents: 29 of 38 for Argon multi-view, and all 27
-for Flash multi-view. So the models mostly agree that the corners are absent, and they miss
-most of the corners Jon rated present. Agreement with the blind verdicts beyond chance is close
+`g243:vancouver:res:n47231852`, and only that unit. For five of the six arms most flags on
+absent corners are can't-tell answers rather than false presents: 29 of 38 for Argon
+multi-view r1 (28 of 38 for r2), all 27 for Flash multi-view, 30 of 32 for Flash single view
+and 12 of 22 for no-aerial. The exception is Argon single view, whose 36 flags are 19 false
+presents and 17 can't tell (`flag_present`, `flag_cant_tell`). So the models mostly agree that
+the corners are absent, and they miss most of the corners Jon rated present. Agreement with the blind verdicts beyond chance is close
 to zero (kappa 0.05–0.10).
 
 **Three of the six present units are contestable; without them every kill arm still catches 1
@@ -287,10 +289,11 @@ versions as a headline. The kill pools them (declared amendment 4 below), so her
 | argon_noaerial | g243 | 263 / 10 / 8 | 2 of 5 | 2 of 8 | 15 of 269 (0.056) | 0.17 |
 | argon_noaerial | g169 | 90 / 3 / 7 | 1 of 1 | 1 of 1 | 7 of 96 (0.073) | 0.26 |
 
-Gallery 169 holds one present unit, so its catches say little. The Argon arms flag 8–15 of its
-96 absent corners against 21–30 of gallery 243's 269, and the flags differ in kind: in gallery
-169 the Argon arms' flags are about half or more false presents (argon_single 12 of 15), while
-in gallery 243 every arm's flags are mostly can't tell (`flag_present`, `flag_cant_tell`).
+Gallery 169 holds one present unit, so its catches say little. The Argon arms with an aerial or
+a single view (r1, r2, single) flag 8–15 of its 96 absent corners against 21–30 of gallery 243's
+269; no-aerial flags 7 and 15. The flags also differ in kind: in gallery 169 every Argon arm's
+flags are about half or more false presents (argon_single 12 of 15), while in gallery 243 every
+arm's flags are mostly can't tell (`flag_present`, `flag_cant_tell`).
 
 By stratum (the unit type in the key: `art`erial, `res`idential, `sig`nal), flags on
 blind-absent corners, with the rate (`score.json` `per_stratum`):
@@ -434,7 +437,7 @@ reported per gallery.
 | logged tokens and $, full legs and smoke | `stage1/usage_log.jsonl` |
 | per-arm catches, flag rates, kappa, kill verdict | `stage1/score.json` `scores`, `per_arm`, `kill_verdict` |
 | final-verdict and no-live reads (1 of 4, 1 of 3, 1 of 5) | `stage1/score.json` `scores.<arm>.present_final`, `present_final_no_live`, `present_blind_no_live` |
-| live-imagery corner | gallery 243's `live_imagery__jonf.json` (read-only, sibling worktree); `LIVE_IMAGERY_KEY` in `scripts/corner_prerater_s1.py` |
+| live-imagery corner | gallery 243's `live_imagery__jonf.json` (read-only, sibling worktree, sha256 `af850906c2e702ee9f9543a5157a88be79d237c106cd75dc37a6d3330da41284`); `LIVE_IMAGERY_KEY` in `scripts/corner_prerater_s1.py` |
 | per-gallery table | `stage1/score.json` `per_gallery` |
 | per-stratum table | `stage1/score.json` `per_stratum` (keys `<gallery>:<art\|res\|sig>`) |
 | absent-kind agreement, cross-tab, 72 rater-null corners | `stage1/score.json` `absent_kind_agreement`, `absent_kind_crosstab`; the 72 from `requests.jsonl` `truth.blind_kind` |
