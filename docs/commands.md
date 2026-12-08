@@ -703,8 +703,9 @@ Rules of use:
   and fixes integer stop boundaries in `sample.json` (schema `/2`; the last look is n, >= 100).
   Commit `sample.csv`, `sample.json` and the bundle before rating. The gallery serves it in
   sample order. Rate from unit 1 without skipping, export and commit at each look, and run
-  `score --bundle`, which prints PASS/FAIL at the first look that settles or how many more
-  decided corners the next look needs. A rating past an unrated unit is refused. `sample` never
+  `score --bundle`, which prints PASS at the first look that passes, FAIL as soon as no look can
+  pass (between looks too), or how many more decided corners the next look needs. A rating past
+  an unrated unit is refused. `sample` never
   overwrites a sample. Design, tables and limits: `docs/corner-labels-169.md`, "Reserve and
   sequential stop rule".
 - **Nothing is submitted under #169.** `send_to_ps.py` dry runs only. A real send of a Vancouver

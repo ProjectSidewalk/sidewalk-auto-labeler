@@ -1132,8 +1132,9 @@ def write_sample_report(bundle, snapshot, items, missing):
                   '- Start at unit 1 and move with Next or "Next to do". Never skip ahead, and '
                   "do not press Prev on unit 1: it wraps to the last unit, the reserve's tail.",
                   '- At each look, export, commit the verdicts file and run the score command '
-                  'above. It prints PASS or FAIL at the first look that settles, or how many '
-                  'more decided corners the next look needs. Stop at PASS or FAIL.']
+                  'above. It prints PASS at the first look that passes, FAIL as soon as no '
+                  'look can pass (between looks too), or how many more decided corners the '
+                  'next look needs. Stop at PASS or FAIL.']
     write_text_lf(Path(bundle) / 'report.md', '\n'.join(lines) + '\n')
 
 

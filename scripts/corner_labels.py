@@ -1069,7 +1069,10 @@ def cmd_sample(args):
 # A sequential sample (sample.json schema /2) is rated in looks: at look k the first n_k
 # *decided* (absent or present) blind ratings in sample order are counted, cant_tell is skipped
 # and a reserve corner takes its place, and the first look whose count crosses a boundary
-# settles PASS or FAIL. The boundaries are integers fixed at `sample` time and recorded in
+# settles PASS or FAIL. FAIL also settles between looks, at the first decided corner after which
+# no look can pass; and when the reserve runs out, PASS settles if the next look passes with
+# every missing corner counted present. Neither moves P(PASS): each is an outcome every
+# continuation would reach. The boundaries are integers fixed at `sample` time and recorded in
 # sample.json; they are the rule. z only derives them: one z for every look, the smallest on a
 # 0.001 grid from 1.96 whose boundaries keep P(PASS | precision = 0.85) <= 0.025, found by exact
 # binomial enumeration (design_oc). A one-look design keeps the #169 rule's z = 1.96.
@@ -1122,7 +1125,9 @@ def design_oc(looks, p):
     """(P(PASS), expected decided n) of a boundary list when each decided corner is absent
     with probability p independently: a forward pass one decided corner at a time, carrying
     the distribution of the absent count of the paths still running. (One corner per step
-    needs no binomial coefficient, so no float overflow at large n.)"""
+    needs no binomial coefficient, so no float overflow at large n.) It stops as
+    sequential_read does: PASS at a look, FAIL at the first decided corner after which no look
+    can pass. Stopping FAIL between looks changes no outcome, only how many corners it takes."""
     run, p_pass, e_n, k = {0: 1.0}, 0.0, 0.0, 0
     for d in range(1, looks[-1]['n'] + 1):
         while looks[k]['n'] < d:
@@ -1132,15 +1137,12 @@ def design_oc(looks, p):
         for x, m in run.items():
             nxt[x + 1] = nxt.get(x + 1, 0.0) + m * p
             nxt[x] = nxt.get(x, 0.0) + m * (1 - p)
-        if d < b['n']:
-            run = nxt
-            continue
         run = {}
         for x, m in nxt.items():
-            if b['pass_min_absent'] is not None and x >= b['pass_min_absent']:
+            if d == b['n'] and b['pass_min_absent'] is not None and x >= b['pass_min_absent']:
                 p_pass += m
                 e_n += m * d
-            elif x <= b['fail_max_absent']:
+            elif x + b['n'] - d <= b['fail_max_absent']:
                 e_n += m * d
             else:
                 run[x] = m
@@ -1193,8 +1195,10 @@ def make_design(looks):
         'binding': 'the integer boundaries in looks; z only derives them',
         'counting': 'n = decided (absent + present) blind ratings in sample order, before the '
                     'first unrated corner; cant_tell is skipped and the reserve replaces it',
-        'stop': 'the first look with absent >= pass_min_absent (PASS) or absent <= '
-                'fail_max_absent (FAIL: no later look can pass) settles the verdict',
+        'stop': 'PASS at the first look with absent >= pass_min_absent; FAIL at the first '
+                'decided corner d after which absent + (n_k - d) <= fail_max_absent of the next '
+                'look k (no look can pass), so at a look when d = n_k; with the reserve '
+                'exhausted, PASS if absent >= pass_min_absent of the next look',
         'operating_characteristics': [
             {'p': p, 'p_pass': round(pp, 4), 'expected_n': round(en, 1)}
             for p in OC_P for pp, en in [design_oc(bounds, p)]]}
@@ -1210,7 +1214,9 @@ def design_text(design):
     oc = ', '.join(f"{o['p']:.2f}: {o['p_pass']:.4f} / {o['expected_n']:.1f}"
                    for o in design['operating_characteristics'])
     return '\n'.join([f"z = {design['z']}; correction: {design['correction']}"] + rows +
-                     [f'P(PASS) / expected decided n at true precision {oc}'])
+                     ['FAIL also settles between looks, as soon as absent + the decided '
+                      "corners left to the next look <= that look's FAIL boundary",
+                      f'P(PASS) / expected decided n at true precision {oc}'])
 
 
 def check_design(sj, sample_csv):
@@ -1270,6 +1276,11 @@ def sequential_read(sample_keys, verdicts, design):
     first sampled corner, so a rated corner whose unit comes after an unrated one is a skip
     ahead and is refused; the rater clears it by rating the units in between. Only the corners
     before the first unrated one feed the looks, so a look's data never changes once reached.
+
+    `stop` says how the verdict settled: 'look' (at a look's n), 'curtailed' (FAIL between
+    looks: no look can pass any more) or 'reserve exhausted' (PASS: the next look passes even
+    with every missing decided corner counted present). The last two settle no differently
+    from rating on, only sooner; P(PASS) is unchanged.
     """
     units = verdicts.get('units') or {}
     unit_of = [k.rsplit('#', 1)[0] for k in sample_keys]
@@ -1301,39 +1312,71 @@ def sequential_read(sample_keys, verdicts, design):
     z, looks = design['z'], design['looks']
     seq = {'of': len(looks), 'z': z, 'decided_in_prefix': len(decided),
            'rated': len(rated), 'blank': len(blank)}
-    for b in looks:
-        n = b['n']
-        if len(decided) < n:
+    # Walk the decided corners. PASS only at a look; FAIL as soon as no look can pass even if
+    # every later decided corner is absent (absent + corners left to look k <= its FAIL
+    # boundary, which already covers the later looks). Both are fixed once reached, whatever
+    # is rated after them.
+    stop, x, k = None, 0, 0
+    for d, i in enumerate(decided, 1):
+        x += reads[i] == 'absent'
+        while k < len(looks) and looks[k]['n'] < d:
+            k += 1
+        if k == len(looks):
             break
-        last = decided[n - 1]
-        x = sum(reads[i] == 'absent' for i in decided[:n])
+        b = looks[k]
+        if d == b['n'] and b['pass_min_absent'] is not None and x >= b['pass_min_absent']:
+            stop = ('PASS', b, d, x, 'look')
+        elif x + b['n'] - d <= b['fail_max_absent']:
+            stop = ('FAIL', b, d, x, 'look' if d == b['n'] else 'curtailed')
+        if stop:
+            break
+    if not stop and not blank:
+        # reserve exhausted: PASS still settles if look k passes even with every missing
+        # decided corner present (FAIL with every one absent was caught in the walk)
+        b = next(b for b in looks if len(decided) < b['n'])
         if b['pass_min_absent'] is not None and x >= b['pass_min_absent']:
-            decision = 'PASS'
-        elif x <= b['fail_max_absent']:
-            decision = 'FAIL'
-        else:
-            continue
+            stop = ('PASS', b, len(decided), x, 'reserve exhausted')
+    if stop:
+        decision, b, n, x, how = stop
+        last = len(reads) - 1 if how == 'reserve exhausted' else decided[n - 1]
+        n_read = b['n'] if how == 'reserve exhausted' else n   # missing counted present
         ct = [sample_keys[i] for i in range(last + 1) if reads[i] == 'cant_tell']
-        lo = ci.wilson(x, n, z)[0]
-        wc_lo = ci.wilson(x, n + len(ct), z)[0]
+        lo = ci.wilson(x, n_read, z)[0]
+        wc_lo = ci.wilson(x, n_read + len(ct), z)[0]
         seq.update({
-            'decision': decision, 'look': b['look'], 'n': n, 'absent': x, 'present': n - x,
-            'precision': round(x / n, 4), 'wilson_lower_at_z': round(lo, 4),
+            'decision': decision, 'look': b['look'], 'stop': how, 'n': n, 'look_n': b['n'],
+            'absent': x, 'present': n - x,
+            'read': {'look': f"the first {n} decided corners",
+                     'curtailed': f"the first {n} decided corners; FAIL before look "
+                                  f"{b['look']} because no look can pass",
+                     'reserve exhausted': f"{n} decided and {b['n'] - n} missing, counted "
+                                          f"present"}[how],
+            'precision': round(x / n_read, 4), 'wilson_lower_at_z': round(lo, 4),
             'pass_min_absent': b['pass_min_absent'], 'fail_max_absent': b['fail_max_absent'],
             'last_sample_position': last + 1,
             'cant_tell_in_window': len(ct), 'cant_tell_keys': ct,
             'worst_case': {'binding': False, 'read': "every can't-tell in the window counted "
-                           'as present', 'n': n + len(ct), 'absent': x,
-                           'precision': round(x / (n + len(ct)), 4),
+                           'as present', 'n': n_read + len(ct), 'absent': x,
+                           'precision': round(x / (n_read + len(ct)), 4),
                            'wilson_lower_at_z': round(wc_lo, 4),
-                           'rule_holds': rule_passes(x, n + len(ct), z)},
+                           'rule_holds': rule_passes(x, n_read + len(ct), z)},
             'rated_beyond_stop': sum(1 for i in rated if i > last)})
+        bounds = f"PASS >= {b['pass_min_absent']}, FAIL <= {b['fail_max_absent']}"
+        head = {'look': f"{decision} at look {b['look']} of {len(looks)}: {x} of the first {n} "
+                        f"decided absent ({bounds})",
+                'curtailed': f"FAIL before look {b['look']} of {len(looks)}: {n - x} present "
+                             f"in the first {n} decided, so no look can pass even if every "
+                             f"later decided corner is absent (look {b['look']} of {b['n']}: "
+                             f"{bounds})",
+                'reserve exhausted': f"PASS at look {b['look']} of {len(looks)} with the "
+                                     f"reserve exhausted: {x} absent among {n} decided, so "
+                                     f"{x}/{b['n']} even with the {b['n'] - n} missing "
+                                     f"counted present ({bounds})"}[how]
         seq['verdict'] = (
-            f"{decision} at look {b['look']} of {len(looks)}: {x} of the first {n} decided "
-            f"absent (PASS >= {b['pass_min_absent']}, FAIL <= {b['fail_max_absent']}); "
-            f"precision {x / n:.3f} (rule >= {RULE_PRECISION}), Wilson lower {lo:.3f} at "
-            f"z = {z:g} (rule >= {RULE_WILSON_LO}); {len(ct)} can't tell in the window, "
-            f"worst case (counted present) {x}/{n + len(ct)}, Wilson lower {wc_lo:.3f}")
+            f"{head}; precision {x / n_read:.3f} (rule >= {RULE_PRECISION}), Wilson lower "
+            f"{lo:.3f} at z = {z:g} (rule >= {RULE_WILSON_LO}); {len(ct)} can't tell in the "
+            f"window, worst case (counted present) {x}/{n_read + len(ct)}, Wilson lower "
+            f"{wc_lo:.3f}")
         return seq
     b = next(b for b in looks if len(decided) < b['n'])
     ct = [sample_keys[i] for i in range(end) if reads[i] == 'cant_tell']

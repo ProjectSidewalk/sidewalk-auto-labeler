@@ -426,7 +426,7 @@ def test_sample_records_the_reserve_and_the_look_design(tmp_path):
     assert [(b['n'], b['pass_min_absent'], b['fail_max_absent']) for b in d['looks']] == [
         (40, 39, 32), (60, 58, 52), (80, 76, 72), (100, 93, 92)]
     assert d['z'] == 2.192
-    assert d['operating_characteristics'][0] == {'p': 0.85, 'p_pass': 0.0234, 'expected_n': 61.9}
+    assert d['operating_characteristics'][0] == {'p': 0.85, 'p_pass': 0.0234, 'expected_n': 52.6}
     # the issue's 0.912 / 0.871 are z = 1.96; at the calibrated z 39 of 40 still passes
     assert ci.wilson(40, 40)[0] == pytest.approx(0.9124, abs=1e-4)
     assert ci.wilson(39, 40)[0] == pytest.approx(0.8712, abs=1e-4)
@@ -529,6 +529,13 @@ def test_cant_tell_is_absorbed_by_the_reserve():
     assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (101, False)
     reads[60] = reads[70] = 'cant_tell'             # four can't-tells: the reserve runs out
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    # ...but 99 absent of 99 decided passes whatever the 100th would have been (review 1)
+    assert (seq['decision'], seq['stop'], seq['n'], seq['look_n']) == (
+        'PASS', 'reserve exhausted', 99, 100)
+    assert seq['precision'] == 0.99 and seq['last_sample_position'] == 103
+    assert seq['cant_tell_in_window'] == 4 and seq['worst_case']['n'] == 104
+    reads[:8] = ['present'] * 8                     # 91 of 99: the 100th decides, so no verdict
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert seq['decision'] is None
     assert seq['verdict'].startswith('NOT SCORED (reserve exhausted: 99 decided')
 
@@ -574,7 +581,19 @@ def test_stop_at_an_early_look():
     reads[:60] = ['absent'] * 36 + ['present'] * 4 + ['absent'] * 4 + ['present'] * 4 + \
         ['absent'] * 12
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    # ...at the 8th present (sample position 48), not at 60: no look can pass from there
     assert (seq['decision'], seq['look'], seq['present']) == ('FAIL', 2, 8)
+    assert (seq['stop'], seq['n'], seq['last_sample_position']) == ('curtailed', 48, 48)
+    assert seq['verdict'].startswith('FAIL before look 2 of 4: 8 present in the first 48')
+    # curtailed inside look 1 too, and the stop does not move when rating goes on
+    reads[:60] = ['present'] * 8 + ['absent'] * 52
+    for cut in (8, 60):
+        seq = cl.sequential_read(keys, _rate(keys, reads[:cut]), design)
+        assert (seq['decision'], seq['look'], seq['n'], seq['stop']) == ('FAIL', 1, 8, 'curtailed')
+    assert seq['rated_beyond_stop'] == 52
+    # one present short of curtailment: no verdict until the look
+    reads[:60] = ['present'] * 7 + ['absent'] * 25 + [None] * 28
+    assert cl.sequential_read(keys, _rate(keys, reads), design)['decision'] is None
     reads[:60] = ['absent'] * 60
     reads[:40] = ['absent'] * 36 + ['present'] * 4      # neither boundary at look 1
     reads[40:] = [None] * 75
