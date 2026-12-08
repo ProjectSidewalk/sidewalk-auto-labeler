@@ -1,0 +1,162 @@
+{
+ "rio_linda": {
+  "static": {
+   "pool": 8853,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 1,
+   "share": 0.01,
+   "wilson95": [
+    0.002,
+    0.054
+   ],
+   "by_rig": {
+    "Pilot One | marker_geo1": [
+     1,
+     100
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 3742,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 16,
+   "share": 0.16,
+   "wilson95": [
+    0.101,
+    0.244
+   ],
+   "by_rig": {
+    "Pilot One | marker_geo1": [
+     16,
+     100
+    ]
+   }
+  }
+ },
+ "richmond": {
+  "static": {
+   "pool": 2003,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 28,
+   "share": 0.28,
+   "wilson95": [
+    0.201,
+    0.375
+   ],
+   "by_rig": {
+    "none | TimmonsPavement": [
+     3,
+     17
+    ],
+    "iSTAR Pulsar | HKocen": [
+     8,
+     37
+    ],
+    "none | vukmercd23": [
+     7,
+     14
+    ],
+    "iSTAR Pulsar | echostorm": [
+     3,
+     10
+    ],
+    "iSTAR Pulsar | RichmondVA": [
+     5,
+     16
+    ],
+    "GoPro Max | yo_scottie_oh": [
+     1,
+     4
+    ],
+    "GoPro Max | jacobwhall": [
+     1,
+     2
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 32944,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 38,
+   "share": 0.38,
+   "wilson95": [
+    0.291,
+    0.478
+   ],
+   "by_rig": {
+    "iSTAR Pulsar | HKocen": [
+     14,
+     48
+    ],
+    "GoPro Max | jacobwhall": [
+     8,
+     17
+    ],
+    "GoPro Max | yo_scottie_oh": [
+     3,
+     5
+    ],
+    "iSTAR Pulsar | RichmondVA": [
+     8,
+     17
+    ],
+    "iSTAR Pulsar | echostorm": [
+     3,
+     9
+    ],
+    "none | TimmonsPavement": [
+     1,
+     2
+    ],
+    "none | vukmercd23": [
+     1,
+     2
+    ]
+   }
+  }
+ },
+ "evansdale": {
+  "static": {
+   "pool": 193,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 0,
+   "share": 0.0,
+   "wilson95": [
+    0.0,
+    0.037
+   ],
+   "by_rig": {
+    "GoPro Max | Hopen111": [
+     0,
+     100
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 1041,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 49,
+   "share": 0.49,
+   "wilson95": [
+    0.394,
+    0.587
+   ],
+   "by_rig": {
+    "MAX2 | FeetAndInches": [
+     49,
+     81
+    ],
+    "GoPro Max | Hopen111": [
+     0,
+     19
+    ]
+   }
+  }
+ }
+}
