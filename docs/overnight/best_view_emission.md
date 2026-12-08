@@ -12,6 +12,11 @@ label per fused site, at the stored pixel of the member that sees the ramp steep
 labels closer to the city inventories at server placement, without losing coverage? It
 needs no server change.
 
+**Pre-registration timing.** The pre-registration below was first committed together with
+the results and amendments, in `ea238bf` (2026-11-27). Git therefore cannot show that it was
+written before any score on real data. That order is the author's statement, not something
+the history proves.
+
 ## 1. Pre-registration (written 2026-11-26, before any score on real data)
 
 Nothing below was changed after scores existed. Deviations are listed as dated amendments in
@@ -90,7 +95,34 @@ positives to score), what happens to human validation workload beyond the label 
 regional clustering (Gainesville's server clusters per region; the secondary clustering here
 is citywide).
 
-## 2. Verdict: FAIL, on fresh inventory pulls that Jon ruled may stand in (the script still prints UNDETERMINED)
+## 2. Verdict: FAIL, on the verified frozen snapshots
+
+**Added 2026-12-07 (Amendment 4, fix round 1 of PR #197).** The frozen 2026-09-26
+`inventory_oracle` snapshots were found on another machine, and both match the sha256 that
+`inventory.json` records (Bend `30acadb2…`, Gainesville `5ddc4e17…`). Both cities are now
+scored as the pre-registration requires, and the script itself prints `verified` for both
+and **FAIL**. The distance clause passes in both cities, and the coverage clause fails in
+both. The question Amendment 3 settled (may a fresh pull stand in?) is moot for the verdict.
+
+| city (tier 0.30, `auto`, verified snapshot) | p90 random - best (need >= +0.50 m) | covered at 5 m, best vs all (need >= -1.0 pt) | labels sent, all -> best | lost ramps whose site's label went to another ramp |
+|---|---|---|---|---|
+| Bend | 3.60 - 1.89 = **+1.71 m** [+1.60, +1.80] | 0.895 vs 0.915 = **-2.0 pts** | 51,529 -> 14,058 (-73%) | 234 of 243 |
+| Gainesville | 4.30 - 3.37 = **+0.93 m** [+0.75, +1.08] | 0.853 vs 0.890 = **-3.7 pts** | 21,874 -> 6,857 (-69%) | 85 of 111 |
+
+- Inputs: Bend `results.jsonl` sha256 `1307faa8…` (78,560 panos). Gainesville: the first
+  35,204 lines of `results.jsonl`, sha256 `bb8a7872…`, the same file the earlier runs read
+  (the file has since grown to 37,435 lines).
+- Kept ramps: 12,504 (Bend) and 3,208 (Gainesville), equal to the records. Visible pools:
+  12,065 and 3,037.
+- The approximate server clustering reads as before. Bend covered at 5 m: `all` 0.897,
+  `best` 0.756. Loose merge: `all` 0.078, `best` 0.799.
+- The CSVs in `data/best_view_emission/` are this run. The 2026-11-27 fresh-pull CSVs moved
+  to `data/best_view_emission/substitute_2026-11-27/`. They differ from the verified run by
+  at most 0.02 m in p90 and 0.5 points in coverage. The verdict is the same.
+
+The text below is kept as written on 2026-11-27.
+
+### FAIL, on fresh inventory pulls that Jon ruled may stand in (the script still prints UNDETERMINED)
 
 **Update, 2026-11-27 (Amendment 3).** Both inventories were re-pulled from the cities' ArcGIS
 layers (`inventory_oracle.py fetch bend gainesville --out <scratch>`; nothing tracked was
@@ -111,7 +143,8 @@ The 0.55 tier and the 2.6 m frame read the same way (`data/best_view_emission/*_
 mechanism is the one Bend showed overnight. Fusion merges the two ramps of a dual corner
 into one site, so a single label can cover only one of them. Next step: split dual corners
 before emitting one label per site. The CSVs under `data/best_view_emission/` now hold the
-2026-11-27 run. The section 3 tables below are from the overnight run on RampNet's July Bend
+2026-11-27 run [2026-12-07: they moved to `substitute_2026-11-27/`, and the top-level CSVs
+now hold the verified run]. The section 3 tables below are from the overnight run on RampNet's July Bend
 substitute, which differs from the new run by about 0.02 m and 1 point of coverage.
 
 ### Overnight reading (2026-11-26, before the fetch)
@@ -143,6 +176,11 @@ to read "does NOT meet" on the frozen snapshot too, which would make the verdict
 whatever Gainesville shows. This is an expectation, not a measurement.
 
 ## 3. Results (Bend, substitute inventory)
+
+These tables are from the overnight run on the July substitute, kept as written. Every cell
+of the verified run is in `data/best_view_emission/*.csv` (see "Where each number lives").
+Against the verified run they differ by at most 0.01 m in M1 and 0.5 points in coverage,
+and the counts (pool, labels with no ramp, lost ramps) by under 2%.
 
 Tier 0.30. Bend's run predates the storage floor, so every stored detection is >= 0.55 and
 the 0.55 tier is identical. Visible pool: 11,982 of 12,420 ramps. M1 pairs: 10,899 sites
@@ -242,11 +280,11 @@ server, so per-region clustering is moot there; it is not moot for Gainesville.
 
 ## 5. Caveats
 
-- Both cities are scored on fresh 2026-11-27 pulls (section 2), which differ from the frozen
-  2026-09-26 snapshots (Bend +87 kept ramps, Gainesville +17). The script calls them
-  SUBSTITUTE; Jon ruled they may stand in (Amendment 3). The section 3 tables are from the
-  overnight run on Bend's July substitute (-0.7% ramps, 8 weeks older). Gainesville is the
-  city that is not a RampNet training city.
+- The verdict is scored on the verified 2026-09-26 snapshots (Amendment 4). The 2026-11-27
+  fresh pulls (Bend +87 kept ramps, Gainesville +17), which Jon ruled could stand in
+  (Amendment 3), give the same verdict. The section 3 tables are from the overnight run on
+  Bend's July substitute (-0.7% ramps, 8 weeks older). Gainesville is the city that is not a
+  RampNet training city.
 - The inventory has no false positives, so emitting fewer labels can only lose on coverage
   and never gain on precision. The 73% workload cut is unpriced.
 - M1's pairs are anchored on fusion's positions, so ramps fusion does not resolve are not in
@@ -255,32 +293,67 @@ server, so per-region clustering is moot there; it is not moot for Gainesville.
 - The server-clustering rows are an approximation: citywide, ENU distances, no regions.
   They match the tracked Bend report to 5 clusters.
 
+## Where each number lives
+
+All paths are under `docs/overnight/data/best_view_emission/`. Rows are keyed by `tier`,
+`frame` and `arm`. The verdict reads tier 0.30, frame `auto`.
+
+| number | file | column(s) |
+|---|---|---|
+| verdict and its clauses (section 2) | output of `best_view_emission.py verdict` | reads `<city>_arms.csv` + `<city>_inventory.json` |
+| p90 random - best, and its CI | `<city>_bootstrap.csv` | `diff_p90`, `diff_p90_lo`, `diff_p90_hi` (also `best_p90`, `random_p90`) |
+| covered at 3 / 5 / 8 m per arm | `<city>_arms.csv` | `covered_r3`, `covered_r5`, `covered_r8` |
+| labels sent per arm | `<city>_arms.csv` | `n_labels` |
+| M1 p50 / p90, label-weighted p90 | `<city>_arms.csv` | `m1_one_p50`, `m1_one_p90`, `m1_labelw_p90` |
+| M2 coverage and p90 | `<city>_arms.csv` | `m2_coverage`, `m2_p90` |
+| labels per covered ramp, labels with no ramp within 5 m | `<city>_arms.csv` | `labels_per_covered_r5`, `unassigned_r5` |
+| approximate server clustering | `<city>_arms.csv` | `ps_clusters`, `ps_covered_r5`, `ps_split_r5`, `ps_merge_r5`, `ps_merge_loose_*` |
+| lost ramps and why (Amendment 1), chance coverage | `<city>_diagnostics.csv` | `lost_*`, `chance_covered_r5_*` |
+| survivorship: unplaced labels, sites, single-member sites, tail labels | `<city>_survivorship.csv` | all |
+| control over seeds 0-19 | `<city>_seeds.csv` | `m1_one_p90`, `covered_r5` |
+| inventory provenance (verified or SUBSTITUTE, kept ramps, results sha256) | `<city>_inventory.json` | all |
+| the 2026-11-27 fresh-pull run (Amendment 3) | `substitute_2026-11-27/` | same files |
+| section 3 (Bend, July substitute) | not committed; regenerate with the last command below | |
+
 ## Replication
+
+The verified run needs the frozen snapshot `runs/<city>/inventory_oracle/inventory.geojson`
+(untracked; its sha256 is in the tracked `inventory.json` beside it) and, for Gainesville,
+the first 35,204 lines of `results.jsonl`. Stage them in a scratch runs root so the live run
+directory is not touched:
 
 ```bash
 PY=python
-RUNS=runs
-INV=<scratch>/inv   # the 2026-11-27 pulls; their sha256s are in data/best_view_emission/<city>_inventory.json
+R=<scratch>/runs
+for c in bend gainesville; do
+  mkdir -p $R/$c/depth $R/$c/inventory_oracle
+  cp runs/$c/area.geojson $R/$c/
+  cp runs/$c/depth/index.csv $R/$c/depth/
+  cp runs/$c/inventory_oracle/inventory.json runs/$c/inventory_oracle/inventory.geojson \
+     $R/$c/inventory_oracle/
+done
+cp runs/bend/results.jsonl $R/bend/                                  # sha256 1307faa8...
+head -n 35204 runs/gainesville/results.jsonl > $R/gainesville/results.jsonl   # sha256 bb8a7872...
 $PY -m pytest -q tests/test_best_view_emission.py
-# The committed CSVs (the 2026-11-27 run, sections 2 and 5; a few minutes, no network):
-$PY scripts/best_view_emission.py score bend gainesville --runs-root $RUNS \
-    --inventory bend=$INV/bend/inventory.geojson \
-    --inventory gainesville=$INV/gainesville/inventory.geojson
-$PY scripts/best_view_emission.py verdict   # prints UNDETERMINED (both SUBSTITUTE); section 2 reads FAIL
-# The pulls themselves NEED NETWORK and Jon's approval. Write them to a scratch dir, never over
-# the tracked inventory.json. A new pull reproduces the CSVs only if its sha256 matches.
-$PY scripts/inventory_oracle.py fetch bend gainesville --out $INV
-# The section 3 overnight tables (Bend on RampNet's July substitute). Write them elsewhere,
-# so they do not overwrite the committed bend_*.csv:
-$PY scripts/best_view_emission.py score bend --runs-root $RUNS --out <scratch>/bve_july \
+# The committed CSVs (section 2; a few minutes, no network):
+$PY scripts/best_view_emission.py score bend gainesville --runs-root $R
+$PY scripts/best_view_emission.py verdict   # prints FAIL, both cities verified
+# The 2026-11-27 fresh-pull CSVs (Amendment 3). The pulls NEED NETWORK and Jon's approval;
+# a new pull reproduces them only if its sha256 matches substitute_2026-11-27/<city>_inventory.json:
+$PY scripts/inventory_oracle.py fetch bend gainesville --out <scratch>/inv
+$PY scripts/best_view_emission.py score bend gainesville --runs-root $R \
+    --out docs/overnight/data/best_view_emission/substitute_2026-11-27 \
+    --inventory bend=<scratch>/inv/bend/inventory.geojson \
+    --inventory gainesville=<scratch>/inv/gainesville/inventory.geojson
+# The section 3 overnight tables (Bend on RampNet's July substitute), to a scratch dir:
+$PY scripts/best_view_emission.py score bend --runs-root $R --out <scratch>/bve_july \
     --inventory bend=../RampNet/data/inventories/bend-or-2026-07-31.jsonl.gz
 ```
 
-A pull is `verified` only if its sha256 equals the one the committed `inventory.json`
-records; otherwise the script labels it a SUBSTITUTE and `verdict` prints UNDETERMINED. Both
-2026-11-27 pulls differ, and Jon ruled that they may stand in (Amendment 3), so this report
-reads FAIL. pandas and haversine are NOT needed: the script imports inventory_clustering's
-metric functions without eval_ps_clustering.
+A snapshot is `verified` only if its sha256 equals the one the committed `inventory.json`
+records; otherwise the script labels it a SUBSTITUTE and `verdict` prints UNDETERMINED.
+pandas and haversine are NOT needed: the script imports inventory_clustering's metric
+functions without eval_ps_clustering.
 
 ## 6. Amendments (dated; the rule in section 1 is unchanged)
 
@@ -310,3 +383,14 @@ inventories were re-pulled (network, approved). Jon ruled that a fresh snapshot 
 for the frozen one even though its sha256 differs. The rule in section 1 is unchanged, and
 the script's `verified` check is unchanged too, so it still prints UNDETERMINED. This
 document reads the verdict under the ruling: FAIL (section 2).
+
+**Amendment 4, 2026-12-07. Added in fix round 1 of PR #197, after review 1.** The reviewer
+found the frozen 2026-09-26 snapshots on the Windows desktop, with sha256s matching the
+records, and a 35,204-line prefix of Gainesville's grown `results.jsonl` that hashes to the
+`bb8a7872…` these runs read. Rescored on them, both cities read `verified` and the rule
+reads **FAIL**, with no ruling needed (section 2). Amendment 3 and the text written under it
+are kept as they were. Its question, whether a fresh pull may stand in, no longer bears on
+this verdict. The fresh-pull CSVs moved to `data/best_view_emission/substitute_2026-11-27/`,
+and the top-level CSVs are the verified run. Code change: `<city>_inventory.json` now names
+the default snapshot as `<runs-root>/<city>/inventory_oracle/inventory.geojson` rather than a
+machine path. The rule and the `verified` check are unchanged.
