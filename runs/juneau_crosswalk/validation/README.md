@@ -43,6 +43,39 @@ city-wide precision. The comments name the false-positive classes: own capture-c
 brick/paver sidewalk, fence/tree shadows, stairs, turn-lane markings, sidewalks across
 driveways, and parking-lot stripes.
 
+## Retired from juneau-test, 2026-12-08
+
+Jon decided to remove these 3,579 labels from juneau-test. They were sent before the Crosswalk
+send-path gate existed (PR #206), and his review found too many false positives for prod. They were
+**soft-deleted** on 2026-12-08 at about 21:56Z by `retire_test_ai_crosswalk_2026-12-08.sql`. It
+filtered on the SidewalkAI user, `label_type = 'Crosswalk'` and model `rampnet-crosswalk@ebad379b5f7c`,
+and ran as one transaction guarded to exactly 3,579 rows.
+
+- Rows stay in the database with `deleted = TRUE`, `deleted_by` = Jon's test-DB user id and
+  `deleted_source = 'SidewalkAI'`. The table's `label_deleted_provenance_check` constraint requires
+  a source, and no UI source fits a pipeline retirement.
+- Votes and comments are untouched.
+- Undo: set `deleted = FALSE` and the three `deleted_*` columns to NULL, with the same filter.
+- **Verified afterwards:** 0 Crosswalk and 4,932 CurbRamp labels, in both the database and
+  `/v3/api/rawLabels`. Prod never had AI Crosswalk labels.
+
+The snapshot below was taken read-only, just before the write. It is the complete server-side
+record of what was live, so later detector versions can be scored against the same labels and
+Jon's votes on them. Label ids are per city: key them as `juneau-ak:<label_id>` (the `city` column).
+
+| File | What |
+|---|---|
+| `juneau_test_ai_crosswalk_labels_2026-12-08.csv` | All 3,579 labels. Every `label` and `label_point` column (pano, `pano_x`/`pano_y`, lat/lng, street edge, agree/disagree counts), plus `label_ai_info`'s confidence, model id and training date. |
+| `juneau_test_ai_crosswalk_validations_2026-12-08.csv` | All 351 `label_validation` rows on them: 211 Agree, 136 Disagree, 4 Unsure. This includes the one vote missing from the 2026-11-17 CSV. |
+| `juneau_test_ai_crosswalk_comments_2026-12-08.csv` | All 139 `validation_task_comment` rows on them. |
+| `retire_test_ai_crosswalk_2026-12-08.sql` | The write itself. |
+
+The detector outputs behind them are `runs/juneau_crosswalk/results.jsonl` (sha256 `9a0d7421…`)
+and `runs/juneau_expansion_crosswalk/results.jsonl` (`fdeb7a50…`). They are git-ignored; copies are
+in the klone checkout `repo-xwalk` and the local `storexwalk` worktree. The submission records
+beside them stay as they are, as the history of what was sent. A later test send of the same file
+must first move the test endpoint's sidecar aside, as for test → prod.
+
 ## AI validator scores (`validator_r3_*`)
 
 The production Crosswalk validator (sidewalk-validator-ai round 3, hub
