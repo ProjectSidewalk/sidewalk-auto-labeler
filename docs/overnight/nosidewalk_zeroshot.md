@@ -235,8 +235,8 @@ were looked at, so the causes below are what those four showed, not a count of c
 - **False `present` (SDOT absent, share > tau), 69 test faces.** In the views inspected: driveways and paved aprons,
   which Vistas labels Sidewalk; and the band's far ends: it reaches +-15 m along the street while panos need only be
   12 m from an end, so a cross street's sidewalk or a corner plaza can enter the band near an intersection. Both are
-  fixable without training (a narrower along-street window or a larger end buffer; a minimum along-street extent of walkway pixels to tell a
-  sidewalk from a driveway crossing).
+  fixable without training (a narrower along-street window or a larger end buffer; a minimum along-street extent of
+  walkway pixels to tell a sidewalk from a driveway crossing).
 - Vegetation is 32% of all band samples (A1). Treating it as occluded loses 21% coverage and does not help.
 
 ## 4. Caveats
@@ -279,6 +279,10 @@ python scripts/nosidewalk_zeroshot.py score --sp-face sp_face.csv.gz
 # the figure above, from face_scores.csv + metrics.json alone (needs matplotlib; no sp_face)
 python scripts/nosidewalk_zeroshot.py figures
 ```
+
+Any change to `scripts/nosidewalk_zeroshot.py` must re-run `score` on a copy of this data dir and diff `metrics.json`,
+`face_scores.csv` and `gallery.csv` against the committed files. `cmd_score`'s wiring has no unit test, and CI cannot
+run `score` (it needs `sp_face.csv.gz` from the Planning repo).
 
 ### Where each number lives
 

@@ -1145,6 +1145,10 @@ python scripts/footway_segmentation.py figures   # COMMITTED files only: byte-re
 # reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz). Verdict CONTINUE (2026-11-27). Small
 # outputs are committed in docs/overnight/data/nosidewalk_zeroshot/; views and label maps are not (their
 # sha256 are in input_manifest.json.gz). gsv-views and segment ran on klone (nosidewalk_zeroshot_klone.sh).
+# ANY change to nosidewalk_zeroshot.py must re-run `score` on a copy of the committed data dir and diff
+# metrics.json, face_scores.csv and gallery.csv against the committed ones: cmd_score's wiring (which key
+# tau is fitted on, which CI decides "beats the prior") has no unit test, and CI cannot run `score` (it
+# needs sp_face.csv.gz from the Planning repo). Byte-identical outputs, or the change is a result change.
 python scripts/nosidewalk_zeroshot.py sample --sp-face sp_face.csv.gz --streets streets.geojson
 python scripts/nosidewalk_zeroshot.py gsv-views --work $WORK          # klone CPU job; streetlevel
 python scripts/nosidewalk_zeroshot.py mly-views --work $WORK          # needs MAPILLARY_ACCESS_TOKEN

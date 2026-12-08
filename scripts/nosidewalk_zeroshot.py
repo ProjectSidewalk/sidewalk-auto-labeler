@@ -1355,7 +1355,8 @@ def cmd_figures(args):
         ax.hist(vals, bins=bins, histtype='step', linewidth=2, color=color, label=label)
     ax.axvline(tau, color=FIG_INK, linewidth=1, linestyle='--')
     ax.annotate(f'tau = {tau:.4f} (dev): absent at or below', xy=(tau, 1),
-                xycoords=('data', 'axes fraction'), xytext=(6, -4), textcoords='offset points', va='top', fontsize=9, color=FIG_INK)
+                xycoords=('data', 'axes fraction'), xytext=(6, -4), textcoords='offset points',
+                va='top', fontsize=9, color=FIG_INK)
     ax.set_xlim(0, 1)
     ax.set_xlabel('face score: 75th percentile of observed pano-sides\' walkway share')
     ax.set_ylabel('test faces (unweighted)')
