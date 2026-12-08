@@ -647,7 +647,7 @@ def cmd_tune(args):
     sel = select(prim)
     print('SELECTED (tier 0.30, auto):', json.dumps(sel, default=str), file=sys.stderr)
     (out / 'bend_tuning_inventory.json').write_text(json.dumps(prov, indent=1) + '\n',
-                                                    encoding='utf-8')
+                                                    encoding='utf-8', newline='\n')
 
 
 def cmd_score(args):
@@ -680,7 +680,7 @@ def cmd_score(args):
         bve.write_csv(out / f'{city}_oversplit.csv', overs)
         bve.write_csv(out / f'{city}_survivorship.csv', survs)
         (out / f'{city}_inventory.json').write_text(json.dumps(prov, indent=1) + '\n',
-                                                    encoding='utf-8')
+                                                    encoding='utf-8', newline='\n')
     print(f'wrote {out}', file=sys.stderr)
 
 
