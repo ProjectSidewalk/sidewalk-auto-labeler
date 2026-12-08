@@ -211,7 +211,11 @@ The convention check passed on every source:
 - GT points above the horizon fall when the pose is applied and rise when its sign is flipped.
   Lyon reads 75 → 1 (flipped 141), bayonne 8 → 0 (14), budapest 12 → 0 (35) and richmond
   3 → 0 (14).
-- Lyon reproduces `lyon_review_159.md`'s 87 → 2 once its unsure marks are dropped.
+- Lyon reproduces `lyon_review_159.md`'s 87 → 2 (flipped 161) when its unsure missed marks are
+  **included**, as that review counted them: 1,079 GT points in the unbiased pool (the all-panos
+  pool also gives 87 → 2). The 75 → 1 above drops them, which is this study's GT definition.
+  This reproduction is hand-checked, not written by the script: rerun `load_split` with the
+  `unsure` filter removed, then `add_covariates` and `horizon_check` on the Lyon units.
 - Juneau goes 0 → 3 (flipped 16), which is SfM noise on a level vehicle rig.
 - Juneau's stored `camera_pitch` / `camera_roll` equal `geo.mapillary_pitch_roll` to 7e-15°.
 - The vectorized rotation equals `geo._world_ray` exactly.
@@ -287,6 +291,7 @@ Paths are under `docs/overnight/data/recall_by_tilt/`. The verdict functions are
 | recall by dip and rig, dip-standardized recall | `dip_by_rig.csv`, `rig_dip_standardized.csv` | |
 | pose coverage, posed vs unposed recall | `coverage.csv` | |
 | convention check | `horizon_check.csv`; `summary.json` `geo_check_max_abs_deg` | |
+| Lyon 87 → 2 reproduction of `lyon_review_159.md` (unsure marks included) | none: hand-checked, see section 2 | not regenerable from the script |
 | covariate medians and p90 per split | `covariate_distribution.csv` | |
 | one row per GT ramp, every covariate | `units_unbiased.csv` | |
 
