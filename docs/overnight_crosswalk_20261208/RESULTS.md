@@ -483,7 +483,7 @@ run dirs on klone `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core_crossw
 `xwalk_overnight_20261208/pull/`. Script `e5_aggregate.py`.
 
 **CurbRamp (the "if time" part): not done at hand-off.** Job 43933933 (`sal_curbramp_vault_e5_ckpt.sbatch`,
-ckpt-g2, one L40S, requeue) was still PENDING at 09:00Z waiting for an L40S; it starts on its own and runs
+ckpt-g2, one L40S, requeue) was still PENDING at 09:00Z and again at 11:18Z, waiting for an L40S; it starts on its own and runs
 Honolulu, Delavan, Petersburg (about 3.5 h of GPU time, judging by the Crosswalk run). Run dirs will be
 `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core/`, log `xwalk_overnight_20261208/ramp_vault_43933933.log`.
 To aggregate once it finishes (counts only): `python scripts/overnight_20261208/e5_aggregate.py --xwalk
