@@ -482,4 +482,11 @@ lists for the sample, `e5_corroboration_<city>.json`; the Graph API cache `e5_ml
 run dirs on klone `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core_crosswalk/`, gz copies in
 `xwalk_overnight_20261208/pull/`. Script `e5_aggregate.py`.
 
+**CurbRamp (the "if time" part): not done at hand-off.** Job 43933933 (`sal_curbramp_vault_e5_ckpt.sbatch`,
+ckpt-g2, one L40S, requeue) was still PENDING at 09:00Z waiting for an L40S; it starts on its own and runs
+Honolulu, Delavan, Petersburg (about 3.5 h of GPU time, judging by the Crosswalk run). Run dirs will be
+`repo-rio-linda/runs/{honolulu,delavan,petersburg}_core/`, log `xwalk_overnight_20261208/ramp_vault_43933933.log`.
+To aggregate once it finishes (counts only): `python scripts/overnight_20261208/e5_aggregate.py --xwalk
+<city>_core_crosswalk.results.jsonl.gz --ramp <city>_core/results.jsonl --out e5_<city>.json`.
+
 Next step: Jon's call whether either city becomes a rated test (vault means rate blind, prospective).
