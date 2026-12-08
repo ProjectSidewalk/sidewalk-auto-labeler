@@ -419,7 +419,9 @@ def test_sample_records_the_reserve_and_the_look_design(tmp_path):
         'schema', 'drawn_at', 'seed', 'n', 'population', 'proposals', 'rule', 'sample'}
     seq = sample('b', '--looks', '40,60,80,100', '--reserve', '15')
     assert seq['schema'].endswith('/2') and (seq['n'], seq['reserve'], seq['drawn']) == (100, 15, 115)
-    assert len(cl.read_sample(tmp_path / 'b' / 'sample.csv')) == 115
+    drawn = cl.read_sample(tmp_path / 'b' / 'sample.csv')
+    # 115 distinct corners, and the first 100 are the reserve-free draw at the same seed
+    assert len(set(drawn)) == 115 and drawn[:100] == cl.read_sample(tmp_path / 'a' / 'sample.csv')
     d = seq['design']
     assert [(b['n'], b['pass_min_absent'], b['fail_max_absent']) for b in d['looks']] == [
         (40, 39, 32), (60, 58, 52), (80, 76, 72), (100, 93, 92)]
@@ -438,6 +440,73 @@ def test_sample_records_the_reserve_and_the_look_design(tmp_path):
         sample('c', '--looks', '40,60,80', '--reserve', '15')
     with pytest.raises(SystemExit, match='final look'):
         sample('c', '--n', '40', '--reserve', '3')
+    for flags, match in [(('--looks', '40,100', '--n', '100'), 'do not pass --n'),
+                         (('--reserve', '-1'), 'reserve must be >= 0'),
+                         (('--looks', '40,40,100'), 'strictly increasing'),
+                         (('--n', '0', '--reserve', '15'), 'n must be >= 1'),
+                         (('--n', '0'), 'n must be >= 1')]:
+        with pytest.raises(SystemExit, match=match):
+            sample('c', *flags)
+    assert not (tmp_path / 'c').exists()
+
+
+def test_a_sequential_sample_json_is_checked_before_scoring(tmp_path):
+    """score's sample_design -> check_design on a real 40/60/80/100 draw: every field a hand
+    edit could change is caught, as a refusal and not a traceback."""
+    (tmp_path / 'p.jsonl').write_text(''.join(json.dumps({'key': f'u{i:03d}#0'}) + '\n'
+                                              for i in range(300)), encoding='utf-8')
+    csv_path, sj_path = tmp_path / 'sample.csv', tmp_path / 'sample.json'
+    with redirect_stdout(io.StringIO()):
+        cl.main(['sample', '--proposals', str(tmp_path / 'p.jsonl'), '--out', str(csv_path),
+                 '--looks', '40,60,80,100', '--reserve', '15'])
+    good, good_csv = sj_path.read_bytes(), csv_path.read_bytes()
+
+    def design(edit=None, bundle='b'):
+        sj = json.loads(good)
+        if edit:
+            edit(sj)
+        sj_path.write_text(json.dumps(sj), encoding='utf-8')
+        return cl.sample_design(SimpleNamespace(sample=str(csv_path), bundle=bundle))
+
+    assert design()['json_sha256'] == ci.sha256_file(sj_path)
+    assert design(lambda sj: sj['design'].update(correction='reworded'))   # prose, not the rule
+    assert design(lambda sj: sj.update(design=None)) is None                 # read as legacy
+    for edit, match in [
+            (lambda sj: sj['design'].update(z=2.191), 'design z'),
+            (lambda sj: sj['design']['rule'].update(precision_min=0.8), 'design rule'),
+            (lambda sj: sj['design']['looks'][1].update(fail_max_absent=51), 'design looks'),
+            (lambda sj: sj.update(drawn=114), '115 sample rows'),
+            (lambda sj: sj.update(n=80, drawn=95), 'final look'),
+            (lambda sj: sj.update(reserve=-50, n=165), 'reserve must be'),
+            (lambda sj: sj.pop('reserve'), 'reserve must be'),
+            (lambda sj: sj.update(reserve=None), 'reserve must be')]:
+        with pytest.raises(SystemExit, match=match):
+            design(edit)
+    with pytest.raises(SystemExit, match='only with --bundle'):
+        design(bundle=None)
+    rows = good_csv.split(b'\n')
+    csv_path.write_bytes(b'\n'.join(rows[:1] + rows[2:3] + rows[1:2] + rows[3:]))  # 2 rows swapped
+    with pytest.raises(SystemExit, match='not the sample its sample.json recorded'):
+        design()
+    csv_path.write_bytes(good_csv)
+    sj_path.unlink()
+    with pytest.raises(SystemExit, match='does not exist'):
+        cl.sample_design(SimpleNamespace(sample=str(csv_path), bundle='b'))
+
+
+def test_a_bundle_must_serve_a_sequential_sample_in_sample_order(tmp_path):
+    csv_path = tmp_path / 'sample.csv'
+    csv_path.write_text('unit,corner\nu2,0\nu1,0\nu2,1\n', encoding='utf-8')
+    sj_path = csv_path.with_suffix('.json')
+    sj_path.write_text(json.dumps({'design': {'z': 1.96}}), encoding='utf-8')
+    snap = {'sample': {'json_sha256': ci.sha256_file(sj_path)}}
+    in_order = [{'unit': 'u2'}, {'unit': 'u1'}]
+    assert cl.design_bundle_problems(snap, in_order, csv_path) == []
+    assert any('sample order' in p for p in
+               cl.design_bundle_problems(snap, in_order[::-1], csv_path))
+    for bad in ({}, {'sample': None}):                  # a problem, not a KeyError
+        assert any('not the one the bundle was built from' in p
+                   for p in cl.design_bundle_problems(bad, in_order, csv_path))
 
 
 def test_cant_tell_is_absorbed_by_the_reserve():
@@ -449,6 +518,15 @@ def test_cant_tell_is_absorbed_by_the_reserve():
     assert (seq['decision'], seq['n'], seq['absent']) == ('PASS', 100, 100)
     assert seq['last_sample_position'] == 102 and seq['cant_tell_keys'] == [keys[10], keys[50]]
     assert seq['worst_case']['n'] == 102 and seq['worst_case']['binding'] is False
+    assert seq['worst_case']['absent'] == 100 and seq['worst_case']['rule_holds'] is True
+    assert seq['worst_case']['precision'] == round(100 / 102, 4)
+    # 92 of 100 passes at z = 1.96 by a hair; its two can't-tells counted present do not, and a
+    # can't-tell after the stop is outside the window
+    edge = ['absent'] * 50 + ['cant_tell'] + ['present'] * 8 + ['absent'] * 42 + ['cant_tell'] * 2
+    seq = cl.sequential_read(keys, _rate(keys, edge), design)
+    assert (seq['decision'], seq['absent'], seq['last_sample_position']) == ('PASS', 92, 101)
+    assert seq['cant_tell_in_window'] == 1 and seq['rated_beyond_stop'] == 2
+    assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (101, False)
     reads[60] = reads[70] = 'cant_tell'             # four can't-tells: the reserve runs out
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert seq['decision'] is None
@@ -468,6 +546,15 @@ def test_a_skipped_ahead_rating_is_refused():
     reads = ['absent'] + [None] * 4 + ['absent'] + [None] * 109
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert seq['decided_in_prefix'] == 1 and seq['verdict'].startswith('CONTINUE: look 1 of 4')
+    # u0 half rated: CONTINUE names u0 (the next unit to rate), not u1
+    keys = ['u0#0', 'u1#0', 'u0#1'] + [f'v{i}#0' for i in range(112)]
+    seq = cl.sequential_read(keys, _rate(keys, ['absent']), design)
+    assert seq['verdict'].endswith('from unit u0')
+    # draft verdicts (the unit's `corners` map, before the blind pass is saved) never count
+    draft = {'units': {'u0': {'corners': {'0': {'verdict': 'absent'}, '1': {'verdict': 'absent'}}},
+                       'u1': {'corners': {'0': {'verdict': 'absent'}}}}}
+    seq = cl.sequential_read(keys, draft, design)
+    assert (seq['rated'], seq['decided_in_prefix']) == (0, 0)
 
 
 def test_stop_at_an_early_look():
@@ -477,11 +564,33 @@ def test_stop_at_an_early_look():
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert (seq['decision'], seq['look'], seq['n'], seq['rated_beyond_stop']) == ('PASS', 1, 40, 20)
     reads[:40] = ['absent'] * 32 + ['present'] * 8      # 32 of 40: no later look can pass
-    assert cl.sequential_read(keys, _rate(keys, reads), design)['decision'] == 'FAIL'
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['n']) == ('FAIL', 1, 40)
+    # neither boundary at look 1 (38 of 40), then 58 of 60: PASS at look 2
+    reads[:60] = ['absent'] * 38 + ['present'] * 2 + ['absent'] * 20
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['n'], seq['absent']) == ('PASS', 2, 60, 58)
+    # 36 of 40 continues; four more presents by sample position 48 settle FAIL at look 2
+    reads[:60] = ['absent'] * 36 + ['present'] * 4 + ['absent'] * 4 + ['present'] * 4 + \
+        ['absent'] * 12
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['present']) == ('FAIL', 2, 8)
+    reads[:60] = ['absent'] * 60
     reads[:40] = ['absent'] * 36 + ['present'] * 4      # neither boundary at look 1
     reads[40:] = [None] * 75
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert seq['decision'] is None and 'look 2 of 4 needs 60' in seq['verdict']
+
+
+def test_a_look_no_count_can_settle_is_printed_as_such():
+    text = cl.design_text(cl.make_design([10, 20, 100]))
+    assert 'look 1: n = 10, no count passes, FAIL at <= 2' in text and 'None' not in text
+    assert 'look 1: n = 40, no count passes, no count fails yet' in cl.design_text(
+        {'z': 2.0, 'correction': '-', 'operating_characteristics': [],
+         'looks': [{'look': 1, 'n': 40, 'pass_min_absent': None, 'fail_max_absent': -1}]})
+    # a large look step does not overflow (no binomial coefficient in design_oc)
+    p_pass, e_n = cl.design_oc(cl.look_boundaries([1050], cl.Z_FIXED), 0.85)
+    assert p_pass < 1e-5 and e_n > 0
 
 
 def test_legacy_169_score_is_unchanged():

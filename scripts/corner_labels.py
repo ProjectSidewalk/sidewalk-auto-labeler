@@ -1038,8 +1038,11 @@ def cmd_sample(args):
         raise SystemExit('--looks sets n (its last look); do not pass --n as well')
     if (args.reserve or 0) < 0:
         raise SystemExit('--reserve must be >= 0')
-    design = make_design(args.looks or [args.n or SAMPLE_N]) if sequential else None
-    n = design['looks'][-1]['n'] if design else (args.n or SAMPLE_N)
+    n_arg = SAMPLE_N if args.n is None else args.n
+    if n_arg < 1:
+        raise SystemExit(f'--n must be >= 1: {n_arg}')
+    design = make_design(args.looks or [n_arg]) if sequential else None
+    n = design['looks'][-1]['n'] if design else n_arg
     proposals = ci.read_jsonl(args.proposals)
     keys = draw_sample(proposals, n, args.seed, args.reserve or 0)
     rows = [{'unit': k.rsplit('#', 1)[0], 'corner': k.rsplit('#', 1)[1]} for k in keys]
@@ -1117,26 +1120,31 @@ def look_boundaries(looks, z):
 
 def design_oc(looks, p):
     """(P(PASS), expected decided n) of a boundary list when each decided corner is absent
-    with probability p independently: a forward pass over the looks, carrying the
-    distribution of the absent count of the paths still running."""
-    run, prev, p_pass, e_n = {0: 1.0}, 0, 0.0, 0.0
-    for b in looks:
-        step = b['n'] - prev
+    with probability p independently: a forward pass one decided corner at a time, carrying
+    the distribution of the absent count of the paths still running. (One corner per step
+    needs no binomial coefficient, so no float overflow at large n.)"""
+    run, p_pass, e_n, k = {0: 1.0}, 0.0, 0.0, 0
+    for d in range(1, looks[-1]['n'] + 1):
+        while looks[k]['n'] < d:
+            k += 1
+        b = looks[k]
         nxt = {}
-        for x0, m in run.items():
-            for d in range(step + 1):
-                nxt[x0 + d] = nxt.get(x0 + d, 0.0) + m * math.comb(step, d) * p ** d * (1 - p) ** (step - d)
+        for x, m in run.items():
+            nxt[x + 1] = nxt.get(x + 1, 0.0) + m * p
+            nxt[x] = nxt.get(x, 0.0) + m * (1 - p)
+        if d < b['n']:
+            run = nxt
+            continue
         run = {}
         for x, m in nxt.items():
             if b['pass_min_absent'] is not None and x >= b['pass_min_absent']:
                 p_pass += m
-                e_n += m * b['n']
+                e_n += m * d
             elif x <= b['fail_max_absent']:
-                e_n += m * b['n']
+                e_n += m * d
             else:
                 run[x] = m
-        prev = b['n']
-    return p_pass, e_n + sum(run.values()) * prev
+    return p_pass, e_n + sum(run.values()) * looks[-1]['n']
 
 
 def calibrate_z(looks):
@@ -1194,8 +1202,11 @@ def make_design(looks):
 
 def design_text(design):
     """The look table a pre-registration quotes."""
-    rows = [f"look {b['look']}: n = {b['n']}, PASS at >= {b['pass_min_absent']} absent, FAIL at "
-            f"<= {b['fail_max_absent']}" for b in design['looks']]
+    rows = [f"look {b['look']}: n = {b['n']}, "
+            + ('no count passes' if b['pass_min_absent'] is None else
+               f"PASS at >= {b['pass_min_absent']} absent")
+            + (', no count fails yet' if b['fail_max_absent'] < 0 else
+               f", FAIL at <= {b['fail_max_absent']}") for b in design['looks']]
     oc = ', '.join(f"{o['p']:.2f}: {o['p_pass']:.4f} / {o['expected_n']:.1f}"
                    for o in design['operating_characteristics'])
     return '\n'.join([f"z = {design['z']}; correction: {design['correction']}"] + rows +
@@ -1209,13 +1220,18 @@ def check_design(sj, sample_csv):
     problems = []
     if sj['sample']['sha256'] != ci.sha256_file(sample_csv):
         problems.append(f'{Path(sample_csv).name} is not the sample its sample.json recorded')
+    reserve = sj.get('reserve')
+    if type(reserve) is not int or reserve < 0:
+        problems.append(f'sample.json reserve must be an integer >= 0: {reserve!r}')
+        reserve = None
     drawn = len(read_sample(sample_csv))
-    if not drawn == sj.get('drawn') == sj['n'] + sj.get('reserve', 0):
+    if reserve is not None and not drawn == sj.get('drawn') == sj['n'] + reserve:
         problems.append(f'{drawn} sample rows; sample.json records n {sj["n"]}, reserve '
-                        f'{sj.get("reserve")}, drawn {sj.get("drawn")}')
+                        f'{reserve}, drawn {sj.get("drawn")}')
     d = sj['design']
     want = make_design([b['n'] for b in d['looks']])
-    for k in ('rule', 'correction', 'z', 'looks'):
+    # the integers and what derives them; `correction` is prose and not compared
+    for k in ('rule', 'z', 'looks'):
         if d.get(k) != want[k]:
             problems.append(f'sample.json design {k} is not what make_design gives: '
                             f'{d.get(k)} vs {want[k]}')
@@ -1234,7 +1250,7 @@ def sample_design(args):
         raise SystemExit(f'{sj_path} does not exist: a sample is scored only beside the '
                          f'sample.json that records how it was drawn')
     sj = json.loads(sj_path.read_text(encoding='utf-8'))
-    if 'design' not in sj:
+    if not sj.get('design'):            # as corner_gallery and design_bundle_problems read it
         return None
     problems = check_design(sj, args.sample)
     if not getattr(args, 'bundle', None):
@@ -1267,6 +1283,7 @@ def sequential_read(sample_keys, verdicts, design):
         reads.append(v if v in ('absent', 'present', 'cant_tell') else None)
     blank = [i for i, v in enumerate(reads) if v is None]
     rated = [i for i, v in enumerate(reads) if v is not None]
+    edge = None                         # sample position of the first unit with an unrated corner
     if blank:
         edge = min(first[unit_of[i]] for i in blank)
         ahead = [i for i in rated if first[unit_of[i]] > edge]
@@ -1329,7 +1346,7 @@ def sequential_read(sample_keys, verdicts, design):
     else:
         seq['verdict'] = (f"CONTINUE: look {b['look']} of {len(looks)} needs {b['n']} decided "
                           f"corners in sample order; {len(decided)} so far, rate at least "
-                          f"{b['n'] - len(decided)} more, from unit {unit_of[blank[0]]}")
+                          f"{b['n'] - len(decided)} more, from unit {unit_of[edge]}")
     return seq
 
 
@@ -1356,7 +1373,8 @@ def design_bundle_problems(snap, items, sample_path):
     if not ((snap.get('sample') or {}).get('design') or sj.get('design')):
         return []
     problems = []
-    if not sj_path.exists() or ci.sha256_file(sj_path) != snap['sample'].get('json_sha256'):
+    if (not sj_path.exists() or
+            ci.sha256_file(sj_path) != (snap.get('sample') or {}).get('json_sha256')):
         problems.append(f'{sj_path.name} is missing or is not the one the bundle was built from '
                         f'(a look schedule is fixed before rating)')
     order = list(dict.fromkeys(k.rsplit('#', 1)[0] for k in read_sample(sample_path)))

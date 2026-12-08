@@ -252,6 +252,8 @@ def test_sequential_sample_is_served_and_scored_in_sample_order(setup, monkeypat
     assert [i['unit'] for i in items] == ['vancouver:res:n2', 'vancouver:res:n1']  # not sha1
     snap = json.loads((setup.bundle / 'snapshot.json').read_text(encoding='utf-8'))
     assert (snap['sample']['n'], snap['sample']['drawn']) == (2, 3)
+    report = (setup.bundle / 'report.md').read_text(encoding='utf-8')
+    assert '3 corners drawn' in report and '## Rating in looks (#183)' in report
     # n2 is served first, with both its corners; n1 (sample position 2) is still unrated
     vpath, _ = export(setup.bundle, {'vancouver:res:n2': {0: ('absent', None), 1: ('absent', None)}})
     res = score(setup, vpath, '--bundle', str(setup.bundle))
