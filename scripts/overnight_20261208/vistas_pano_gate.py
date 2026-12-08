@@ -20,6 +20,12 @@ pano_id,point_id,x,y (normalized). Images: <store>/<pano_id[:2]>/<pano_id>.jpg.
 
 Usage (labeler `sal` env on klone, GPU node):
   python vistas_pano_gate.py --points points.csv --store <dir> --out <dir> --masks <dir>
+
+Mapillary panos not yet in the store can be fetched on the way (day 2, 2026-12-08): `--fetch-mapillary <repo>`
+imports the labeler's own `sources.mapillary` from <repo> (Graph metadata, then the signed original, resized to
+the detector's 4096x2048 exactly as main.py does) and saves it to the store as JPEG q95, downloading
+ahead of the GPU (`--fetch-threads`, default 1, each at most one Graph call per second). The token is read from `--env` (MAPILLARY_ACCESS_TOKEN=...) into this process only and is
+never printed. The segmentation and the per-point measurements are unchanged.
 """
 import argparse
 import csv
@@ -163,6 +169,41 @@ def point_dist(mask, x, y):
     return round(d, 5) if d <= MAX_D else None
 
 
+def mapillary_fetcher(repo, env_path, store):
+    """Returns fetch(pid) -> status string; saves <store>/<pid[:2]>/<pid>.jpg (4096x2048, JPEG q95)."""
+    import re
+    import sys
+    sys.path.insert(0, os.path.abspath(repo))
+    for line in open(env_path, encoding="utf-8"):
+        m = re.match(r"\s*MAPILLARY_ACCESS_TOKEN\s*=\s*(.+)", line)
+        if m:
+            os.environ["MAPILLARY_ACCESS_TOKEN"] = m.group(1).strip().strip("\"'")
+    if not os.environ.get("MAPILLARY_ACCESS_TOKEN"):
+        raise SystemExit("no MAPILLARY_ACCESS_TOKEN in --env")
+    from sources import mapillary as M
+
+    def fetch(pid):
+        path = os.path.join(store, pid[:2], pid + ".jpg")
+        if os.path.exists(path):
+            return "cached"
+        t0 = time.time()
+        meta, gone = M.fetch_image_metadata(pid)
+        if gone:
+            return "gone"
+        if not meta or not meta.get("thumb_original_url"):
+            return "no_metadata"
+        image, _, detail = M._download_image(meta["thumb_original_url"])
+        if image is None:
+            return "download_failed"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        image.save(tmp, "JPEG", quality=95)
+        os.replace(tmp, path)
+        time.sleep(max(0.0, 1.0 - (time.time() - t0)))   # politeness: <= 1 Graph call/s per fetch thread
+        return "fetched"
+    return fetch
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--points", required=True)
@@ -172,18 +213,37 @@ def main():
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--checkpoint", default=CHECKPOINT,
                     help="HF id or a local snapshot dir (an offline cache without refs/main needs the dir)")
+    ap.add_argument("--fetch-mapillary", metavar="REPO", help="fetch missing panos with <repo>/sources/mapillary.py")
+    ap.add_argument("--env", help="file holding MAPILLARY_ACCESS_TOKEN= (with --fetch-mapillary)")
+    ap.add_argument("--shard", default="0/1", help="i/n: run only panos whose sorted index %% n == i")
+    ap.add_argument("--fetch-only", action="store_true", help="fetch into the store, no GPU (light I/O)")
+    ap.add_argument("--fetch-threads", type=int, default=1, help="concurrent fetches (each <= 1 Graph call/s)")
     a = ap.parse_args()
     pts = defaultdict(list)
     for r in csv.DictReader(open(a.points, encoding="utf-8")):
         pts[r["pano_id"]].append((r["point_id"], float(r["x"]), float(r["y"])))
     os.makedirs(os.path.join(a.out, "panos"), exist_ok=True)
     os.makedirs(a.masks, exist_ok=True)
-    todo = [p for p in sorted(pts) if not os.path.exists(os.path.join(a.out, "panos", p + ".json"))]
+    si, sn = (int(v) for v in a.shard.split("/"))
+    todo = [p for k, p in enumerate(sorted(pts)) if k % sn == si
+            and not os.path.exists(os.path.join(a.out, "panos", p + ".json"))]
     if a.limit:
         todo = todo[:a.limit]
-    log(f"{len(pts)} panos with points, {len(todo)} to run")
+    log(f"{len(pts)} panos with points, shard {si}/{sn}: {len(todo)} to run")
     if not todo:
         return
+    futures, fetch_status = {}, defaultdict(int)
+    if a.fetch_mapillary:
+        from concurrent.futures import ThreadPoolExecutor
+        fetch = mapillary_fetcher(a.fetch_mapillary, a.env, a.store)
+        pool = ThreadPoolExecutor(a.fetch_threads)
+        futures = {pid: pool.submit(fetch, pid) for pid in todo}
+        if a.fetch_only:
+            for i, pid in enumerate(todo, 1):
+                fetch_status[futures[pid].result()] += 1
+                if i % 25 == 0 or i == len(todo):
+                    log(f"fetched [{i}/{len(todo)}] {dict(fetch_status)}")
+            return
     seg = Segmenter(a.checkpoint)
     json.dump({"checkpoint": CHECKPOINT, "revision": seg.revision, "views": {"yaws": YAWS, "pitch": PITCH,
                "fov": FOV, "size": VIEW}, "source_w": SOURCE_W, "grid": [GW, GH], "xw_ids": XW_IDS,
@@ -191,9 +251,14 @@ def main():
               open(os.path.join(a.out, "meta.json"), "w"), indent=1)
     maps = {yaw: view_maps(yaw) for yaw in YAWS}
     for i, pid in enumerate(todo, 1):
+        if pid in futures:
+            st = futures[pid].result()
+            fetch_status[st] += 1
         t0 = time.time()
         path = os.path.join(a.store, pid[:2], pid + ".jpg")
         rec = {"pano_id": pid}
+        if pid in futures:
+            rec["fetch"] = st
         if not os.path.exists(path):
             rec["missing"] = True
         else:
@@ -224,7 +289,8 @@ def main():
         json.dump(rec, open(tmp, "w"))
         os.replace(tmp, os.path.join(a.out, "panos", pid + ".json"))
         if i % 25 == 0 or i == len(todo):
-            log(f"[{i}/{len(todo)}] {pid} {rec.get('seconds')} s, {len(rec.get('components', []))} components")
+            log(f"[{i}/{len(todo)}] {pid} {rec.get('seconds')} s, {len(rec.get('components', []))} components"
+                + (f", fetch {dict(fetch_status)}" if futures else ""))
 
 
 if __name__ == "__main__":

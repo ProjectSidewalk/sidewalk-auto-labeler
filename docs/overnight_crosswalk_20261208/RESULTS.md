@@ -490,3 +490,38 @@ To aggregate once it finishes (counts only): `python scripts/overnight_20261208/
 <city>_core_crosswalk.results.jsonl.gz --ramp <city>_core/results.jsonl --out e5_<city>.json`.
 
 Next step: Jon's call whether either city becomes a rated test (vault means rate blind, prospective).
+
+## Day 2 (2026-12-08)
+
+Brief from the coordinator, the same day. The overnight hard limits still hold: no sends, no PRs or comments, no
+makelab or recycle, nothing deleted, no tokens printed, and Jon's ratings and rating pages untouched. The E1 gate
+is now a candidate for the Crosswalk send path.
+
+### Task 1. Prospective freeze of E1 on the two pending rating pages
+
+The E1 rule ran on every card of `xwalk_rate/rio_linda_strat/sample.json` (100 cards) and
+`xwalk_rate/richmond/sample.json` (90 cards), unchanged from the overnight Juneau freeze: Vistas classes 8 + 23,
+six views pitched −30°, keep iff a crosswalk pixel lies within 0.02 with x wrapped, and segmenter snapshot
+4772b6bf. **Nothing was scored**: no ratings exist, and none were read. Only each page's `sample.json` (card ids
+and coordinates) was read; no crop was opened, and the pages, `probe.json` (still sha da69dd10…) and the samples
+are unchanged.
+
+- Pixels: the labeler's own Mapillary fetch (`sources.mapillary`: Graph metadata, the signed original, resized
+  to 4096×2048 as `main.py` does), saved as JPEG q95 in `/gscratch/scrubbed/jfroehli/xwalk_day2/store_mly/`.
+  The 185 panos were fetched on the klone login node first (`--fetch-only`, 2 threads, at most one Graph call
+  per second per thread; 185 of 185 fetched). The segmenter then ran as job **43943774** (ckpt-all, COMPLETED
+  in 6.5 min, 185 panos, 0 missing).
+- Script: `vistas_pano_gate.py` with a new `--fetch-mapillary` option. The segmentation code is unchanged; as
+  run, its sha256 is 0394f94c… (LF).
+- **Frozen file:** `xwalk_plan/mly_probe/e1_freeze_2026-12-08.json`, committed as
+  `docs/overnight_crosswalk_20261208/e1_freeze_rating_pages_2026-12-08.json`,
+  **sha256 0cd9d7f98657ee54b58d9b6b128279b084970b0bfd29b459f81590cc7a78922d**. It holds each card's E1 distance
+  and keep flag, plus each page's `sample.json` sha256 (Rio Linda strat d95cad20…, Richmond 6b4c15bc…).
+
+| Page | Cards | E1 keep | E1 drop | No pixels |
+|---|---|---|---|---|
+| Rio Linda strat | 100 | 32 | 68 | 0 |
+| Richmond | 90 | 47 | 43 | 0 |
+
+To score it after Jon rates: join on `card_id`, compute precision and the share of real crosswalks kept per page
+(the strat page needs its stratum weights), and do not change the file.
