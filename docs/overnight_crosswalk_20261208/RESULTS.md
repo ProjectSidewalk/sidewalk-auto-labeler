@@ -1,12 +1,36 @@
 # Overnight crosswalk results, 2026-12-07 → 12-08
 
 Implementer: Claude Opus 5.5 (`claude-opus-5-5`). Brief: `OVERNIGHT_2026-12-08.md` beside this file. Nothing was
-sent to any PS server; no PR, issue comment or review was made. Work in progress: sections are filled as
-experiments finish.
+sent to any PS server; no PR, issue comment or review was made. All five experiments ran; CurbRamp on the vault
+cities (job 43933933) was still queued or running at hand-off (see E5).
 
 ## For Jon in the morning
 
-(summary filled at the end)
+All numbers are Juneau unless named; "weighted precision" is your 79-label random sample weighted to the 3,579
+labels as sent (0.722 as sent).
+
+- **E1, our own segmenter as a gate, works on Juneau.** Mask2Former Vistas, keep a label iff a crosswalk pixel
+  is within 0.02: precision **0.958** [0.893, 1.0] keeping **0.967** of real crosswalks (2,411 of 3,579 labels),
+  against the Mapillary gate's 0.987 / 0.870. It drops all 52 voted roofs, 40 brick, 11 shadows, 6 stairs and 5
+  stripes; the gates agree at kappa 0.78. One city, and the 0.02 radius came from Juneau.
+- **E2, static suppression, catches vehicles, and on Juneau nothing else.** Frozen on Juneau (r 0.010, S 0.10, Q 0.30): 34
+  of 53 voted roofs, 0 marks lost, 0 Agree lost when segmenter-corroborated labels are spared. Unchanged on Rio
+  Linda it removes the Labpano roof (70% of labels static; 1.9 labels per 100 panos survive the breaker). It
+  half-catches Evansdale's hood glare (193 of 364) and the breaker does not trip there; it trips many Richmond
+  iSTAR sequences where only 5–7% of labels are static. No single Q meets both plan targets. On Petersburg's
+  TimmonsPavement rig 13 of 100 static labels are polygon-corroborated, so the spare-corroborated variant matters.
+- **E3, recall.** s4 as sent finds 63 of 110 marks (the planner's 66 halved y). All proposal sources together
+  reach 91 (0.83) at four times the empty-pano false alarms; the round-3 validator keeps 78 (0.71), about what s4
+  at 0.10 alone gives (77). The validator judges s4's weak peaks well and segmenter points poorly.
+- **E4, cached Gemini legs.** Neon N1 covers 103 of 110 marks, but box containment is lenient (placebo 31–36% vs
+  s4's 15%); net of placebo its gain is still real. A recall teacher for near crosswalks, not production.
+- **E5, vault (counts only, no crops).** Honolulu's hmhtb rig: 161 s4 labels per 100 panos (Juneau Trimble 68),
+  15% static at one low frame spot (2 of 100 polygon-corroborated), 42% of the rest corroborated. Delavan's
+  Ladybug: 29 per 100, 4% static, 56% of the rest corroborated. Petersburg (non-vault, TimmonsPavement): 43 per
+  100 against 198 on the same rig in Richmond. The frozen breaker trips 12–35% of sequences in every new city
+  (3 of 33 on Juneau): as frozen it is a flag, not a send rule.
+- **Nothing was sent; no PR, comment or review.** Branch `crosswalk-overnight-2026-12-08` (pushed);
+  `docs/overnight_crosswalk_20261208/RESULTS.md` is a copy of this file.
 
 ### Judgment calls I made (each recorded in its section)
 
@@ -19,21 +43,30 @@ experiments finish.
   snapshot directory (revision 4772b6bf) because the offline HF cache had no `refs/main`.
 - E4: added a placebo (marks rotated in yaw) after seeing Gemini's raw recall, because box containment is a
   looser match than s4's point radius. Reported as a control, not as a replacement score.
+- E3: my first E1 points file left out the 20 confirmed-empty recall panos; I ran them as a top-up job
+  (43934880, same code and checkpoint) before computing any E3 number with E1. Validator crops used the 11-17
+  run's `stage/` store link so the crop path is identical.
+- E5: the Mapillary-gate share is a seeded sample (100 static + 100 non-static per city) through the Graph API,
+  with its own cache; reported as corroboration shares, not precision.
 
 ### Decisions that stay yours
 
 1. **Static suppression in the send path** (E2 rule, r 0.010, S 0.10, 20 m thinning), and whether it applies
    only to uncorroborated labels (recommended: the variant lost 0 Agree labels on Juneau).
 2. **The breaker's Q.** Frozen on Juneau it is 0.30, which does not trip Evansdale's hood rig (0.23) and trips
-   many Richmond iSTAR sequences. Any adopted Q is your call; a Juneau-only freeze cannot satisfy both plan targets.
+   many Richmond iSTAR sequences, and 12–35% of sequences in Honolulu, Delavan and Petersburg. Any adopted Q is
+   your call; a Juneau-only freeze cannot satisfy both plan targets.
 3. **Excluding whole rigs** (Rio Linda's Labpano truck: after suppression 1.9 labels per 100 panos remain;
    Evansdale Hopen111) versus suppress-and-send.
 4. **Our Vistas gate (E1) in the send path** (CC BY-NC-SA Vistas training data: the open licence question).
 5. **Mapillary detections** as a gate or training signal (provider terms): unchanged from the plan.
-6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I did not; they stay in the
-   scratchpad and on klone.
+6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I committed only aggregate JSONs
+   (rates and shares, no per-label lists, no polygons, no Graph API caches); the rest stays in the scratchpad and
+   on klone.
 7. **Neon as a recall teacher** for near crosswalks (E4): plan step 6 input; any new paid call is yours.
-8. Every send stays per-operation and yours. Nothing was sent.
+8. **Rating anything new**: E3's 79 validator-verified additions (or a seeded sample of the 186 proposals),
+   and whether Honolulu or Delavan becomes a blind prospective test. Your time, your call.
+9. Every send stays per-operation and yours. Nothing was sent.
 
 ## E1. Our own Vistas-segmenter gate on Juneau
 
@@ -391,4 +424,62 @@ pair (43933705/06, two cities) was cancelled while still pending. Started 2026-1
 
 ### Result
 
-(pending)
+Vault rules kept: no crops looked at, nothing tuned. The E2 rule ran with its Juneau-frozen parameters; the
+Mapillary-gate share is a seeded sample of 100 static and 100 non-static labels (all static when fewer), read
+from the Graph API at about 3 requests/s, token never printed.
+
+| City · rig (model · uploader) | Panos (years) | Labels as sent (/100 panos) | Panos with ≥ 1 label | Conf quartiles | Static (share) | Sequences tripped / eligible | Remaining after static + breaker (/100) |
+|---|---|---|---|---|---|---|---|
+| Honolulu · "none" · hmhtb | 11,333 (2025) | 18,284 (161.3) | 0.58 | 0.31 / 0.42 / 0.58 | 2,773 (0.15) | 16 / 46 | 12,610 (111.3) |
+| Honolulu · Ricoh Theta S · pinpiointmapping | 164 (2017) | 196 (119.5) | 0.37 | 0.31 / 0.45 / 0.63 | 0 | 0 / 3 | 196 (119.5) |
+| Delavan WI · Ladybug · GIS_ISG | 4,437 (2025) | 1,303 (29.4) | 0.12 | 0.32 / 0.43 / 0.54 | 47 (0.04) | 4 / 33 | 977 (22.0) |
+| Petersburg VA (non-vault) · "none" · TimmonsPavement | 12,035 (2025) | 5,147 (42.8) | 0.15 | 0.35 / 0.49 / 0.64 | 502 (0.10) | 45 / 177 | 2,174 (18.1) |
+| Petersburg VA (non-vault) · "none" · vukmercd23 | 42 (2025) | 2 (4.8) | 0.02 | | 0 | 0 / 1 | 2 (4.8) |
+| *Reference, from E2: Juneau · Trimble MX7* | *4,845* | *3,287 (67.8)* | | | *62 (0.02)* | *0 / 26* | *(66.6)* |
+| *Reference, from E2: Richmond · "none" · TimmonsPavement* | *872* | *1,730 (198)* | | | *251 (0.15)* | *2 / 3* | *(0.1)* |
+
+Mapillary crosswalk polygon within 0.02 (Wilson 95%):
+
+| City | Static labels corroborated | Non-static labels corroborated |
+|---|---|---|
+| Honolulu | 2 / 100 [0.01, 0.07] | 42 / 100 [0.33, 0.52] |
+| Delavan | 0 / 47 [0.00, 0.08] | 56 / 100 [0.46, 0.65] |
+| Petersburg (non-vault) | 13 / 100 [0.08, 0.21] | 63 / 100 [0.53, 0.72] |
+| *Rio Linda (E2, Labpano)* | *1 / 100* | *16 / 100* |
+
+Where the static labels sit (aggregate positions only): Honolulu's at y 0.727–0.756 (quartiles), clustered at x
+0.1–0.2, just above the 49° rig mask (y 0.772), median confidence 0.33 against 0.45 for the rest; Delavan's all at
+y 0.756, median confidence 0.27. That is the E2 vehicle signature (a fixed spot in the frame, low confidence,
+uncorroborated, as in Rio Linda: 1 of 100).
+
+Reading, for these two unseen rigs:
+- **Honolulu's hmhtb rig is the new hard case.** 161 labels per 100 panos is more than twice Juneau's Trimble
+  rate (68) and 58% of panos carry one. Only 15% of labels are static, and the polygon check says the other 85%
+  are a mix: 42% corroborated, against about 64% of Juneau's labels as sent (derived from E1's table: 0.870 ×
+  0.722 / 0.987, weighted). Honolulu has dense marked crossings, so a high rate is not by itself wrong; the static
+  part is a vehicle artefact the frozen rule catches. The breaker trips 16 of 46 sequences, holding 4,318
+  labels: the same over-trip seen on Richmond's iSTAR, so Q 0.30 is too low for dense-crosswalk cities.
+- **Delavan's Ladybug rig looks clean**: 29 labels per 100 panos, 4% static (all at one frame spot, none
+  corroborated), 56% of the rest corroborated. The breaker trips 4 of 33 sequences (322 labels held).
+- **Petersburg (TimmonsPavement, seen in Richmond, so not vault)**: 43 labels per 100 panos against 198 on the
+  same rig's 872 Richmond panos, so the rig alone does not set the rate. 10% static, at y 0.62–0.63 (not the
+  steep band the other rigs show), and 13 of 100 static labels are polygon-corroborated: on this rig the rule
+  catches some real crosswalks along with the vehicle, and the corroboration variant matters. 63% of non-static
+  labels corroborated, the highest of the three. The breaker trips 45 of 177 sequences (2,870 labels held).
+- **Across the three, Q 0.30 trips 12 to 35% of eligible sequences** (Delavan 4/33, Petersburg 45/177,
+  Honolulu 16/46), against 3 of 33 on Juneau, and the tripped sequences hold most of their labels as non-static.
+  Whether those holds are right needs ratings; the breaker as frozen is a heavy-handed flag outside Juneau,
+  as on Richmond. The static rule itself transfers (low confidence, a fixed frame spot, rarely corroborated),
+  except on Evansdale's moving glare and partly on TimmonsPavement.
+- Measured: counts, rates, static/breaker counts, polygon shares. Not measured: precision (no ratings, by
+  design). The polygon share is roughly a lower bound on real crosswalks, not a precision (on Juneau the
+  gate keeps 0.87 of the real ones and wrongly keeps about 1 in 80 of what it keeps).
+- Position check: Honolulu's did not run (Overpass returned non-JSON on every endpoint); detection is
+  unaffected, and nothing here is sendable without it.
+
+Where the numbers live: `xwalk_overnight/out/e5/` (`e5_<city>.json` per-rig aggregates, `e2_<city>.json` label
+lists for the sample, `e5_corroboration_<city>.json`; the Graph API cache `e5_mly_cache.json` stays local);
+run dirs on klone `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core_crosswalk/`, gz copies in
+`xwalk_overnight_20261208/pull/`. Script `e5_aggregate.py`.
+
+Next step: Jon's call whether either city becomes a rated test (vault means rate blind, prospective).
