@@ -109,8 +109,8 @@ as-sent interval is wide because the static stratum, 84% of the labels, is 0/10.
 **The gate's precision here is measured on the non-static stratum only.** The gate kept none of
 the 10 static cards, so the static stratum adds nothing to the estimate. The city-wide count of
 labels the gate keeps, computed from every label rather than estimated from the page, is 1,018
-(6.2 per 100 panos): about 270 of the kept labels presumably fall in the static stratum, and
-their precision is unmeasured. The page's strata come from the sampling script's static rule
+(6.2 per 100 panos) against the page's ~747, so some kept labels do fall in the static
+stratum, and their precision is unmeasured. The page's strata come from the sampling script's static rule
 (tolerance 0.015, at least 3 frames, 15 m apart, in `sample_rio_linda_strat.json`), not from any
 rule the send path applies. The 7 kept non-crosswalks are real road paint that looks like a crosswalk: two
 striped speed bumps, a stop line, a stop line with STOP text, a green bike-lane crossing, YIELD
