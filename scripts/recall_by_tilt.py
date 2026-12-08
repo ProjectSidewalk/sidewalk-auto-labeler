@@ -525,9 +525,9 @@ def covariate_checks(gap, gap_ci_lo, coef_ci_hi, shuffle_reach):
         >>> covariate_checks(0.12, 0.02, -0.05, 3)['passes']
         True
     """
-    c1 = gap >= GAP_BAR and gap_ci_lo > 0
-    c2 = coef_ci_hi < 0
-    c3 = shuffle_reach < SHUFFLE_FAIL_DRAWS
+    c1 = bool(gap >= GAP_BAR and gap_ci_lo > 0)
+    c2 = bool(coef_ci_hi < 0)
+    c3 = bool(shuffle_reach < SHUFFLE_FAIL_DRAWS)
     return dict(c1_bucket_gap=c1, c2_logistic=c2, c3_shuffle_clean=c3,
                 passes=bool(c1 and c2 and c3))
 
@@ -764,7 +764,7 @@ def main():
         qrows.append(dict(population='unbiased', pool='open', covariate='T1_first_order', **row))
     write_csv(args.out / 'quartiles.csv', qrows)
 
-    with open(args.out / 'summary.json', 'w', encoding='utf-8') as f:
+    with open(args.out / 'summary.json', 'w', encoding='utf-8', newline='\n') as f:
         json.dump(summary, f, indent=1, sort_keys=True, default=float)
 
     # Console

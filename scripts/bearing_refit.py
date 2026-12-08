@@ -567,12 +567,12 @@ def overall_verdicts(head_rows, stress_rows):
     """The pre-registered overall verdicts from per-city rule-1 rows and per-cell rule-2 rows
     (only the open-imagery cities vote): rule 1 PASS iff >= 2 of the 3 open cities pass;
     rule 2 PASS iff all 6 open (city, height) cells pass."""
-    votes = sum(1 for r in head_rows if r['city'] in OPEN_CITIES and r['rule1_pass'])
+    votes = sum(1 for r in head_rows if r['city'] in OPEN_CITIES and truthy(r['rule1_pass']))
     open_stress = [r for r in stress_rows if r['city'] in OPEN_CITIES]
-    robust = bool(open_stress) and all(r['rule2_pass'] for r in open_stress) \
+    robust = bool(open_stress) and all(truthy(r['rule2_pass']) for r in open_stress) \
         and len(open_stress) == 2 * len(OPEN_CITIES)
     return {'votes': votes, 'rule1': 'PASS' if votes >= 2 else 'FAIL',
-            'robust_cells': sum(1 for r in open_stress if r['rule2_pass']),
+            'robust_cells': sum(1 for r in open_stress if truthy(r['rule2_pass'])),
             'open_cells': len(open_stress), 'rule2': 'PASS' if robust else 'FAIL'}
 
 

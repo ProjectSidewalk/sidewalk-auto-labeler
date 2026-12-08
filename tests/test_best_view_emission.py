@@ -124,6 +124,24 @@ def test_verdict_pass_fail_undetermined():
     assert bve.verdict(only_g, {'gainesville': 'verified'})[0] == bve.UNDETERMINED
 
 
+def test_load_points_verified_only_on_a_hash_match(tmp_path):
+    import json
+    run = tmp_path / 'bend'
+    (run / 'inventory_oracle').mkdir(parents=True)
+    (run / 'area.geojson').write_text(json.dumps(
+        {'type': 'Polygon', 'coordinates': [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]}))
+    inv = run / 'inventory_oracle' / 'inventory.geojson'
+    inv.write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'properties': {'LifeCycleStatus': 'I'},
+         'geometry': {'type': 'Point', 'coordinates': [0.5, 0.5]}}]}))
+    rec = run / 'inventory_oracle' / 'inventory.json'
+    rec.write_text(json.dumps({'sha256': bve.sha256_file(inv)}))
+    pts, prov = bve.load_points('bend', tmp_path)
+    assert prov['status'] == 'verified' and pts == [(0.5, 0.5)]
+    rec.write_text(json.dumps({'sha256': '0' * 64}))
+    assert bve.load_points('bend', tmp_path)[1]['status'] == 'SUBSTITUTE'
+
+
 def test_synthesize_matches_the_documented_example(tmp_path):
     import json
     rec = {'pano': {'panorama_id': 'p', 'lat': 47.0, 'lng': -122.0, 'camera_heading': 0.0,

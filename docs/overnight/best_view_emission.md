@@ -344,10 +344,11 @@ $PY -m pytest -q tests/test_best_view_emission.py
 $PY scripts/best_view_emission.py score bend gainesville --runs-root $R
 $PY scripts/best_view_emission.py verdict   # prints FAIL, both cities verified
 # The 2026-11-27 fresh-pull CSVs (Amendment 3). The pulls NEED NETWORK and Jon's approval;
-# a new pull reproduces them only if its sha256 matches substitute_2026-11-27/<city>_inventory.json:
+# a new pull reproduces them only if its sha256 matches substitute_2026-11-27/<city>_inventory.json.
+# Write to a scratch dir, not over the tracked copy, then diff against substitute_2026-11-27/:
 $PY scripts/inventory_oracle.py fetch bend gainesville --out <scratch>/inv
 $PY scripts/best_view_emission.py score bend gainesville --runs-root $R \
-    --out docs/overnight/data/best_view_emission/substitute_2026-11-27 \
+    --out <scratch>/bve_fresh \
     --inventory bend=<scratch>/inv/bend/inventory.geojson \
     --inventory gainesville=<scratch>/inv/gainesville/inventory.geojson
 # The section 3 overnight tables (Bend on RampNet's July substitute), to a scratch dir:

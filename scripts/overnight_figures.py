@@ -23,6 +23,7 @@ from pathlib import Path
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA = REPO_ROOT / 'docs' / 'overnight' / 'data'
@@ -57,7 +58,8 @@ def save(fig, name):
 def rig_persistence():
     rows = []
     for label, sub in (('pre-registered', ''), ('Amendment A\n(local window)', 'amendment_a')):
-        s = json.loads((DATA / 'rig_persistence' / sub / 'summary.json').read_text())['checks']
+        s = json.loads((DATA / 'rig_persistence' / sub / 'summary.json').read_text(
+            encoding='utf-8'))['checks']
         rows.append((label, s['a']['recall'], s['a']['ci95'], s['b']['rate'], s['b']['ci95']))
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.5, 3.4))
     x = range(len(rows))
@@ -107,24 +109,32 @@ def bearing_refit():
     ax.legend(frameon=False, fontsize=8, loc='lower left')
     style(ax)
     ax.grid(axis='x', color=GRID, linewidth=0.6)
-    ax.set_title('Bearing refit: B helps where positions agree, hurts on Panoramax (Bayonne)',
+    ax.set_title('Bearing refit: D per city with 95% CI (rule 1 passes in 1 of 3 open cities)',
                  color=INK, fontsize=11)
     save(fig, 'bearing_refit')
 
 
 def recall_by_tilt():
-    pooled = [r for r in read_csv(DATA / 'recall_by_tilt' / 'quartiles.csv')
-              if r['population'] == 'unbiased' and r['pool'] == 'open' and r['covariate'] == 'T']
-    by_split = read_csv(DATA / 'recall_by_tilt' / 'absT_by_split.csv')
     qs = ['Q1', 'Q2', 'Q3', 'Q4']
+    pq = {r['quartile']: r for r in read_csv(DATA / 'recall_by_tilt' / 'quartiles.csv')
+          if r['population'] == 'unbiased' and r['pool'] == 'open' and r['covariate'] == 'T'}
+    pooled = [pq[q] for q in qs]
+    by_split = read_csv(DATA / 'recall_by_tilt' / 'absT_by_split.csv')
     fig, ax = plt.subplots(figsize=(7.5, 3.8))
+    ends = []
     for s in sorted({r['split'] for r in by_split}):
         rr = {r['absT_q']: r for r in by_split if r['split'] == s}
         pts = [(i, float(rr[q]['recall'])) for i, q in enumerate(qs)
                if q in rr and int(rr[q]['n_gt']) >= 20]
         if len(pts) >= 2:
             ax.plot(*zip(*pts), color=GRID, linewidth=2, marker='o', markersize=4)
-            ax.text(pts[-1][0] + 0.06, pts[-1][1], s, color=INK2, fontsize=7, va='center')
+            ends.append([pts[-1][1], pts[-1][0], s])
+    # end labels, nudged apart vertically so neighbours do not overlap
+    ends.sort()
+    for k in range(1, len(ends)):
+        ends[k][0] = max(ends[k][0], ends[k - 1][0] + 0.035)
+    for y, x, s in ends:
+        ax.text(x + 0.06, y, s, color=INK2, fontsize=7, va='center')
     ax.plot(range(4), [float(r['recall']) for r in pooled], color=BLUE, linewidth=2,
             marker='o', markersize=8, label='pooled open pool (the rule)')
     ax.plot([], [], color=GRID, linewidth=2, label='one split (cells with >= 20 GT ramps)')
