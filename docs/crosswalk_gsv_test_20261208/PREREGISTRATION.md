@@ -82,4 +82,17 @@ a human match, and share of in-area human labels with an s4 match, each before a
 
 ## Amendments
 
-(none yet)
+### Amendment 1, 2026-12-08: St. Louis area drawn from a citywide cell grid
+
+- **Reason.** The rule of section 1 put the whole St. Louis sample inside Ward 9, one part of the city. Amended at
+  Jon's request, before any imagery was looked at and before any detection or sample existed for either city.
+- **New St. Louis rule.** A 500 m x 500 m grid over all of St. Louis's PS regions (local equirectangular metres,
+  origin at the south-west corner of the bbox of the union of the 14 region polygons), cells clipped to that union.
+  The cells that intersect the union, sorted by (row, col), are ordered by `random.Random(20261208).sample(...)`.
+  Walk that order: scan each clipped cell alone with `main.py --scan-only`; a cell with no pano is skipped (so the
+  order is a seeded order of populated cells); add each populated cell's count and stop as soon as the cumulative
+  count is >= 2,000. Cap 4,000 as before: a cell that would take the cumulative count above 4,000 is skipped. Area
+  = FeatureCollection of the chosen clipped cells (properties: cell, the region ids it touches); a final
+  `--scan-only` on the union is the recorded pano count. Script: `draw_areas.py --citywide-cells`.
+- **Teaneck unchanged.** The first St. Louis draw stays in the record as `areas_st-louis.original.json` and
+  `example_geojson/st-louis_gsv_xwalk_2026-12.original.geojson`; the amended draw takes the canonical names.
