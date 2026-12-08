@@ -109,6 +109,8 @@ both. The question Amendment 3 settled (may a fresh pull stand in?) is moot for 
 | Bend | 3.60 - 1.89 = **+1.71 m** [+1.60, +1.80] | 0.895 vs 0.915 = **-2.0 pts** | 51,529 -> 14,058 (-73%) | 234 of 243 |
 | Gainesville | 4.30 - 3.37 = **+0.93 m** [+0.75, +1.08] | 0.853 vs 0.890 = **-3.7 pts** | 21,874 -> 6,857 (-69%) | 85 of 111 |
 
+![The two clauses of the rule per city, verified snapshots](../figures/overnight/best_view_emission.png)
+
 - Inputs: Bend `results.jsonl` sha256 `1307faa8…` (78,560 panos). Gainesville: the first
   35,204 lines of `results.jsonl`, sha256 `bb8a7872…`, the same file the earlier runs read
   (the file has since grown to 37,435 lines).
@@ -314,6 +316,9 @@ All paths are under `docs/overnight/data/best_view_emission/`. Rows are keyed by
 | inventory provenance (verified or SUBSTITUTE, kept ramps, results sha256) | `<city>_inventory.json` | all |
 | the 2026-11-27 fresh-pull run (Amendment 3) | `substitute_2026-11-27/` | same files |
 | section 3 (Bend, July substitute) | not committed; regenerate with the last command below | |
+
+The figure is `docs/figures/overnight/best_view_emission.png`, drawn by
+`python scripts/overnight_figures.py` from the two `<city>_arms.csv` files.
 
 ## Replication
 

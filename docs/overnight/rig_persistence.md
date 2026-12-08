@@ -4,6 +4,13 @@ Status: PRE-REGISTRATION written 2026-11-26 before any flag was computed on real
 are appended below it; the pre-registration is not edited after that (deviations go in dated
 amendments).
 
+**Pre-registration timing.** The pre-registration was first committed together with the
+results and Amendment A, in `ea238bf` (2026-11-27). Git therefore cannot show that it was
+written before any flag was computed. That order is the author's statement, not something the
+history proves.
+
+![Checks (a) and (b) for both rules against their bars](../figures/overnight/rig_persistence.png)
+
 ## Pre-registration
 
 **Question.** Can a rule that needs no hand-set angle, "the same image position fires frame after
@@ -111,7 +118,7 @@ have a `verdicts.json` (Lyon's was added after the pre-registration was drafted,
 
 ### Pre-registered rule: VERDICT (a) PASS, (b) FAIL, (c) FAIL in all 8 cities
 
-Tuning picked T = 4 px, K = 3, F = 0 (`tuning_grid.csv`; 6 of 72 cells were eligible). Laurens's
+Tuning picked T = 4 px, K = 3, F = 0 (`tuning_grid.csv`; 7 of 72 cells were eligible). Laurens's
 rig peaks sit at x 548 / 555-556 (adjacent coarse cells, 7 px apart) and y 403-428, so T = 4 links
 only same-cell repeats; the selection rule still preferred it because it flags fewest members above
 49 deg (149 vs 324 for T = 8, K = 5).
@@ -122,7 +129,10 @@ only same-cell repeats; the selection rule still preferred it because it flags f
 | (b) verdict-true flagged, 0.55, pooled 8 splits | 146 / 1,482 = 9.85% [8.44, 11.47] | <= 0.2% | **FAIL** |
 | (c) null mean / real | 0.22 (Bayonne) to 0.72 (Juneau) | <= 0.10 | **FAIL** in all 8 |
 
-What it flags: 4-17% of every city's members, nearly all in the 0-18 deg dip band (`band_summary.csv`).
+What it flags: 2.6% (Bayonne) to 21.3% (Juneau) of each city's members >= 0.30
+(`city_summary.csv`). In six cities 89-99% of the flags sit in the 0-18 deg dip band; Laurens
+has 50% there (46% below the mask, the rig) and Lyon 67% (23% at 18-49 deg, 10% above the
+horizon) (`band_summary.csv`).
 Flagged clusters span a median 260 m (Bayonne) to 1.8 km (Lyon) of drive (`cluster_spans.csv`): the
 rule counts coincidences at popular image positions over a whole sequence, not a fixture riding
 along. E1 (support from >= 0.10) raises Laurens below-49 recall to 157/158 but also raises
@@ -159,9 +169,11 @@ Verdict-labelled detections at 0.55 the rule flags (`gt_check.csv`, `gt_flagged.
 | Amendment A | 32 | 1 | 3 |
 
 On judged panos the flagged detections are 32 true to 4 false under Amendment A (146 to 9 under the
-frozen rule): removing them would cost about eight real ramps per false positive caught. The
-flagged true ramps sit at y 0.50-0.59 (1-16 deg dip), mostly at x ~0.5 (dead ahead) or x ~0 / 1
-(dead behind, across the seam): the straight-drive pitfall. A ramp on the travel axis far away
+frozen rule): removing them would cost about eight real ramps per false positive caught. Under
+Amendment A, 31 of the 32 flagged true ramps sit at y 0.51-0.59 (1-16 deg dip) and one at 0.664
+(30 deg); 28 of the 32 are within 0.1 of x 0.5 (dead ahead) or of the seam (dead behind). Under
+the frozen rule the 146 span y 0.48-0.68, 12 of them above 0.59, and 99 are in those two x zones
+(`gt_flagged.csv`, `amendment_a/gt_flagged.csv`). That is the straight-drive pitfall. A ramp on the travel axis far away
 moves less than one coarse cell between 5-10 m frames, so persistence alone cannot tell it from a
 fixture. Excluding that zone would mean putting back a hand-set angle, which is what the question
 ruled out.
@@ -241,8 +253,10 @@ reach. Those want a human look at the band_examples panos, and if confirmed, a p
 
 ### Caveats
 
-- Thinning (5 m Mapillary, 10 m Bayonne/Lyon, newest per cell across sequences) fragments
-  sequences, so frame indices are not uniform in distance; W = 10 frames is 50-100+ m.
+- Thinning (5 m in every run here, Bayonne and Lyon included: their 50,409 and 174,405 panos
+  are the 5 m runs, as `bearing_refit.md` Amendment A1 found for Bayonne; newest per cell
+  across sequences) fragments sequences, so frame indices are not uniform in distance;
+  W = 10 frames is 50-100+ m.
 - In the four pre-floor runs, support comes from >= 0.55 only, which weakens any rig signal there.
 - Cluster spans under Amendment A count flagged members only; their supporters (>= 0.10) are not
   in the span, so spans read short (median 1-3 frames).
@@ -261,5 +275,45 @@ python scripts/rig_persistence.py run \
     --out docs/overnight/data/rig_persistence          # both rules, ~3 min, deterministic
 python -m pytest -q tests/test_rig_persistence.py
 ```
-Two runs produced byte-identical output directories. The pre-registered rule's outputs are in
-`docs/overnight/data/rig_persistence/`, Amendment A's in its `amendment_a/` subdirectory.
+Two runs produced identical outputs (the JSON files are written with LF on every OS since fix
+round 1). The pre-registered rule's outputs are in `docs/overnight/data/rig_persistence/`,
+Amendment A's in its `amendment_a/` subdirectory.
+
+**Reproduced in fix round 1 (2026-12-07)** on the six cities whose `results.jsonl` is on the
+Windows desktop (Laurens, Richmond, Clovis, Morgantown, Annapolis, Bayonne): every row for those
+cities, in every CSV of both rules, and both `frozen.json` files, match the committed outputs.
+The Juneau and Lyon rows, and the pooled (b) numbers that include them, were not re-derived
+there, because those two runs are not on that machine.
+
+**Not reproducible from the repo: the eyeball check.** The contact sheets, `picks.csv`,
+`control_picks.csv`, and the counts quoted with them (206 of the 219 detections in the 38 deg
+cell are Ladybug, 194 of 199 in the 27 deg cell, and the 51,979 Ladybug panos the control was
+drawn from) came from a scratch script and a scratch breakdown that were not committed and are
+not on the review machine. The same holds for the producer split of the Lyon above-horizon band
+(63% Ladybug, 34% GoPro Max) in the candidate table. The picks are committed, so the sheets'
+content can be checked pano by pano, but the draws and counts cannot be regenerated.
+
+### Where each number lives
+
+Paths are under `docs/overnight/data/rig_persistence/` (pre-registered rule) and its
+`amendment_a/` subdirectory (Amendment A). The verdict functions are
+`rig_persistence.check_verdicts` and `select_cell`.
+
+| number | file | field |
+|---|---|---|
+| frozen parameters, Laurens recall and above-49 flags at the pick | `frozen.json` | `params`, `laurens_below_recall`, `laurens_above_flagged` |
+| tuning grid, eligible cells | `tuning_grid.csv` | `eligible`, `below_recall`, `above_flagged` |
+| checks (a), (b), (c) with Wilson CIs | `summary.json` | `checks` |
+| inputs per city (panos, sequences, frames, min stored confidence) | `city_summary.csv` | first five columns |
+| members and flags per city, tier and zone | `city_summary.csv` | `t030_*`, `t055_*` |
+| null mean, min, max and check (c) per city | `null.csv` | all |
+| verdict-labelled detections flagged, per split | `gt_check.csv` | `true_*`, `false_*` |
+| each flagged judged detection (x, y, verdict) | `gt_flagged.csv` | all |
+| flags by dip band and the top cell per band | `band_summary.csv` | all |
+| y histogram of flags | `y_hist.csv` | all |
+| cluster spans (frames, metres) | `cluster_spans.csv`; quantiles in `summary.json` `cities.<city>.cluster_*_q` | |
+| examples for eyeballing | `examples.csv`, `band_examples.csv` | |
+| eyeball picks, human verdicts, sheets | `eyeball/` | not regenerable (above) |
+
+The figure is `docs/figures/overnight/rig_persistence.png`, drawn by
+`python scripts/overnight_figures.py` from the two `summary.json` files.

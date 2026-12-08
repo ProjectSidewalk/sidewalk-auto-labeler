@@ -1412,6 +1412,10 @@ python scripts/recall_by_tilt.py --benchmark-root ../RampNet/benchmark \
 # root). Needs numpy, scipy, shapely; no network. Doc: docs/overnight/best_view_emission.md.
 python scripts/best_view_emission.py score bend gainesville --runs-root <scratch>/runs
 python scripts/best_view_emission.py verdict
+
+# One takeaway figure per overnight study, from the committed CSVs only (no run files, no
+# network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
+python scripts/overnight_figures.py
 ```
 
 ## Tests

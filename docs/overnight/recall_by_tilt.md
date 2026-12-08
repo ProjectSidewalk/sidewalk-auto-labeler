@@ -3,6 +3,13 @@
 Run 2026-11-26, CPU only, no network, on judged RampNet bundles. Script:
 `scripts/recall_by_tilt.py`. Data: `docs/overnight/data/recall_by_tilt/`.
 
+**Pre-registration timing.** Section 0 was first committed together with the results and the
+amendment, in `ea238bf` (2026-11-27). Git therefore cannot show that it was written before any
+recall-by-covariate number was computed. That order is the author's statement, not something
+the history proves.
+
+![Recall by |T| quartile, pooled vs per split](../figures/overnight/recall_by_tilt.png)
+
 ## 0. Pre-registration (written before any recall-by-covariate number was computed)
 
 What I had seen before writing this: the per-split recall at 0.55 (to check that my unit
@@ -101,7 +108,12 @@ its tilt:
   pooled gap as often as not (|tilt|: median shuffled gap +0.103, against +0.101 observed).
   A pano's own tilt adds nothing beyond its rig × city stratum.
 - **City fixed effects** (pre-registered sensitivity): the |T| coefficient goes from −0.186 to
-  **+0.034 (−0.145, +0.215)**. Image dip in place of gravity dip: +0.001 (−0.152, +0.173).
+  **+0.034 (−0.145, +0.215)**. In that model the rig and city dummies are collinear: the
+  design has rank 18 of 19 columns, because GoPro Fusion appears only in Clovis, so
+  `rig=gopro_fusion` and `city=clovis` are the same column. The ridge splits the effect
+  between them (both −2.7245 in `logistic.csv`), so those two rows and the intercept (6.48)
+  are not identified and should not be read. The |T| coefficient is identified, and review 1
+  reproduced it with its own fit (+0.034 [−0.166, +0.229]). Image dip in place of gravity dip: +0.001 (−0.152, +0.173).
 - **Within split** (post hoc, see section 5): the Mantel-Haenszel-weighted Q1 − Q4 gap is
   **−0.005 (−0.060, +0.051)** for |T| and −0.028 (−0.083, +0.028) for |tilt|.
 - **Within pano** (pre-registered, non-gating): ramps at bearings where the same pano is more
@@ -256,7 +268,32 @@ I added two checks after seeing the results. Neither changes the verdict.
 
 The rig × split quartile tables (`posthoc_*_by_rig_split.csv`) are also post hoc.
 
-## 6. Replication
+## 6. Where each number lives
+
+Paths are under `docs/overnight/data/recall_by_tilt/`. The verdict functions are
+`recall_by_tilt.covariate_checks` and `overall_verdict`.
+
+| number | file | field |
+|---|---|---|
+| verdict, the three checks per covariate | `summary.json` | `verdict`, `verdict_T`, `verdict_tilt` |
+| Q1 - Q4 gap and its CI, quartile edges | `summary.json` | `results.unbiased.<T or tilt>.bucket` (`all_panos` for the sensitivity) |
+| logistic coefficients and CIs, every model | `logistic.csv` | `population`, `model`, `term` |
+| shuffle draws, reach count, permutation p | `shuffle_T.csv`, `shuffle_tilt.csv`; `summary.json` `results.unbiased.<key>.shuffle` | |
+| within-split (Mantel-Haenszel) gaps, post hoc | `summary.json` | `results.unbiased.T_sens.posthoc_stratified_gap_*` |
+| recall per quartile (open, GSV, Budapest, first-order T) | `quartiles.csv` | |
+| per-split and per-rig quartile tables | `absT_by_split.csv`, `absT_by_rig.csv`, `tilt_by_rig.csv`, `posthoc_*_by_rig_split.csv` | |
+| signed T and in-plane rotation bins | `signedT_pooled.csv`, `signedT_by_rig.csv`, `inplane_pooled.csv` | |
+| rig x city recall | `rig_city.csv` | |
+| recall by dip and rig, dip-standardized recall | `dip_by_rig.csv`, `rig_dip_standardized.csv` | |
+| pose coverage, posed vs unposed recall | `coverage.csv` | |
+| convention check | `horizon_check.csv`; `summary.json` `geo_check_max_abs_deg` | |
+| covariate medians and p90 per split | `covariate_distribution.csv` | |
+| one row per GT ramp, every covariate | `units_unbiased.csv` | |
+
+The figure is `docs/figures/overnight/recall_by_tilt.png`, drawn by
+`python scripts/overnight_figures.py` from `quartiles.csv` and `absT_by_split.csv`.
+
+## 7. Replication
 
 ```bash
 # from the repo root; needs the RampNet checkout beside this repo (benchmark/ and
