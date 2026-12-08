@@ -1230,9 +1230,13 @@ def check_design(sj, sample_csv):
     if type(reserve) is not int or reserve < 0:
         problems.append(f'sample.json reserve must be an integer >= 0: {reserve!r}')
         reserve = None
+    n = sj.get('n')
+    if type(n) is not int or n < 1:
+        problems.append(f'sample.json n must be an integer >= 1: {n!r}')
+        n = None
     drawn = len(read_sample(sample_csv))
-    if reserve is not None and not drawn == sj.get('drawn') == sj['n'] + reserve:
-        problems.append(f'{drawn} sample rows; sample.json records n {sj["n"]}, reserve '
+    if None not in (n, reserve) and not drawn == sj.get('drawn') == n + reserve:
+        problems.append(f'{drawn} sample rows; sample.json records n {n}, reserve '
                         f'{reserve}, drawn {sj.get("drawn")}')
     d = sj['design']
     want = make_design([b['n'] for b in d['looks']])
@@ -1241,8 +1245,8 @@ def check_design(sj, sample_csv):
         if d.get(k) != want[k]:
             problems.append(f'sample.json design {k} is not what make_design gives: '
                             f'{d.get(k)} vs {want[k]}')
-    if d['looks'][-1]['n'] != sj['n']:
-        problems.append(f'the final look ({d["looks"][-1]["n"]}) is not the sample n ({sj["n"]})')
+    if n is not None and d['looks'][-1]['n'] != n:
+        problems.append(f'the final look ({d["looks"][-1]["n"]}) is not the sample n ({n})')
     return problems
 
 
@@ -1340,9 +1344,13 @@ def sequential_read(sample_keys, verdicts, design):
         decision, b, n, x, how = stop
         last = len(reads) - 1 if how == 'reserve exhausted' else decided[n - 1]
         n_read = b['n'] if how == 'reserve exhausted' else n   # missing counted present
+        # worst case: every can't-tell in the window counted present. At exhaustion the missing
+        # corners exist only because can't-tells used up the reserve, so they are not counted
+        # again on top: n is the larger of the look's n and decided + can't-tell.
         ct = [sample_keys[i] for i in range(last + 1) if reads[i] == 'cant_tell']
         lo = ci.wilson(x, n_read, z)[0]
-        wc_lo = ci.wilson(x, n_read + len(ct), z)[0]
+        n_wc = max(b['n'], n + len(ct)) if how == 'reserve exhausted' else n + len(ct)
+        wc_lo = ci.wilson(x, n_wc, z)[0]
         seq.update({
             'decision': decision, 'look': b['look'], 'stop': how, 'n': n, 'look_n': b['n'],
             'absent': x, 'present': n - x,
@@ -1356,12 +1364,14 @@ def sequential_read(sample_keys, verdicts, design):
             'last_sample_position': last + 1,
             'cant_tell_in_window': len(ct), 'cant_tell_keys': ct,
             'worst_case': {'binding': False, 'read': "every can't-tell in the window counted "
-                           'as present', 'n': n_read + len(ct), 'absent': x,
-                           'precision': round(x / (n_read + len(ct)), 4),
+                           'as present', 'n': n_wc, 'absent': x,
+                           'precision': round(x / n_wc, 4),
                            'wilson_lower_at_z': round(wc_lo, 4),
-                           'rule_holds': rule_passes(x, n_read + len(ct), z)},
+                           'rule_holds': rule_passes(x, n_wc, z)},
             'rated_beyond_stop': sum(1 for i in rated if i > last)})
-        bounds = f"PASS >= {b['pass_min_absent']}, FAIL <= {b['fail_max_absent']}"
+        bounds = ', '.join([
+            'no count passes' if b['pass_min_absent'] is None else f"PASS >= {b['pass_min_absent']}",
+            'no count fails yet' if b['fail_max_absent'] < 0 else f"FAIL <= {b['fail_max_absent']}"])
         head = {'look': f"{decision} at look {b['look']} of {len(looks)}: {x} of the first {n} "
                         f"decided absent ({bounds})",
                 'curtailed': f"FAIL before look {b['look']} of {len(looks)}: {n - x} present "
@@ -1375,7 +1385,7 @@ def sequential_read(sample_keys, verdicts, design):
         seq['verdict'] = (
             f"{head}; precision {x / n_read:.3f} (rule >= {RULE_PRECISION}), Wilson lower "
             f"{lo:.3f} at z = {z:g} (rule >= {RULE_WILSON_LO}); {len(ct)} can't tell in the "
-            f"window, worst case (counted present) {x}/{n_read + len(ct)}, Wilson lower "
+            f"window, worst case (counted present) {x}/{n_wc}, Wilson lower "
             f"{wc_lo:.3f}")
         return seq
     b = next(b for b in looks if len(decided) < b['n'])

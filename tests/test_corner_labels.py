@@ -484,6 +484,10 @@ def test_a_sequential_sample_json_is_checked_before_scoring(tmp_path):
             (lambda sj: sj['design']['rule'].update(precision_min=0.8), 'design rule'),
             (lambda sj: sj['design']['looks'][1].update(fail_max_absent=51), 'design looks'),
             (lambda sj: sj.update(drawn=114), '115 sample rows'),
+            (lambda sj: sj.update(reserve=14), '115 sample rows'),        # n + reserve alone
+            (lambda sj: sj.pop('n'), 'n must be'),
+            (lambda sj: sj.update(n=None), 'n must be'),
+            (lambda sj: sj.update(n='100'), 'n must be'),
             (lambda sj: sj.update(n=80, drawn=95), 'final look'),
             (lambda sj: sj.update(reserve=-50, n=165), 'reserve must be'),
             (lambda sj: sj.pop('reserve'), 'reserve must be'),
@@ -541,7 +545,13 @@ def test_cant_tell_is_absorbed_by_the_reserve():
     assert (seq['decision'], seq['stop'], seq['n'], seq['look_n']) == (
         'PASS', 'reserve exhausted', 99, 100)
     assert seq['precision'] == 0.99 and seq['last_sample_position'] == 103
-    assert seq['cant_tell_in_window'] == 4 and seq['worst_case']['n'] == 104
+    # worst case: the 4 can't-tells counted present make 103 decided, and the 1 missing corner
+    # is not counted again on top (review 2, H1)
+    assert seq['cant_tell_in_window'] == 4 and seq['worst_case']['n'] == 103
+    k100 = keys[:100]                               # no reserve: 95 absent, 5 can't-tell
+    seq = cl.sequential_read(k100, _rate(k100, ['absent'] * 95 + ['cant_tell'] * 5), design)
+    assert (seq['decision'], seq['stop'], seq['precision']) == ('PASS', 'reserve exhausted', 0.95)
+    assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (100, True)
     reads[:8] = ['present'] * 8                     # 91 of 99: the 100th decides, so no verdict
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
     assert seq['decision'] is None
@@ -580,7 +590,7 @@ def test_stop_at_an_early_look():
     assert (seq['decision'], seq['look'], seq['n'], seq['rated_beyond_stop']) == ('PASS', 1, 40, 20)
     reads[:40] = ['absent'] * 32 + ['present'] * 8      # 32 of 40: no later look can pass
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
-    assert (seq['decision'], seq['look'], seq['n']) == ('FAIL', 1, 40)
+    assert (seq['decision'], seq['look'], seq['n'], seq['stop']) == ('FAIL', 1, 40, 'look')
     # neither boundary at look 1 (38 of 40), then 58 of 60: PASS at look 2
     reads[:60] = ['absent'] * 38 + ['present'] * 2 + ['absent'] * 20
     seq = cl.sequential_read(keys, _rate(keys, reads), design)
@@ -602,6 +612,10 @@ def test_stop_at_an_early_look():
     # one present short of curtailment: no verdict until the look
     reads[:60] = ['present'] * 7 + ['absent'] * 25 + [None] * 28
     assert cl.sequential_read(keys, _rate(keys, reads), design)['decision'] is None
+    # 39 of 39 decided with corners still unrated: CONTINUE, not a reserve-exhausted PASS
+    reads[:60] = ['absent'] * 39 + [None] * 21
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert seq['decision'] is None and seq['verdict'].startswith('CONTINUE: look 1 of 4')
     reads[:60] = ['absent'] * 60
     reads[:40] = ['absent'] * 36 + ['present'] * 4      # neither boundary at look 1
     reads[40:] = [None] * 75
@@ -612,6 +626,11 @@ def test_stop_at_an_early_look():
 def test_a_look_no_count_can_settle_is_printed_as_such():
     text = cl.design_text(cl.make_design([10, 20, 100]))
     assert 'look 1: n = 10, no count passes, FAIL at <= 2' in text and 'None' not in text
+    # ...and in a verdict (review 2, H2): 8 presents first settle FAIL before look 1
+    keys = [f'u{i:03d}#0' for i in range(100)]
+    seq = cl.sequential_read(keys, _rate(keys, ['present'] * 8), cl.make_design([10, 20, 100]))
+    assert seq['stop'] == 'curtailed' and 'no count passes, FAIL <= 2' in seq['verdict']
+    assert 'None' not in seq['verdict']
     assert 'look 1: n = 40, no count passes, no count fails yet' in cl.design_text(
         {'z': 2.0, 'correction': '-', 'operating_characteristics': [],
          'looks': [{'look': 1, 'n': 40, 'pass_min_absent': None, 'fail_max_absent': -1}]})
