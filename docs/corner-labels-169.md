@@ -612,10 +612,26 @@ does, and the calibrated z pays for it:
 | 80 | 75 / 71 | 76 / 72 |
 | 100 | 92 / 91 | **93** / 92 |
 
-Looking four times at z = 1.96 would raise P(PASS | 0.85) to 0.043. **The cost: the final bar
-is 93 of 100, not #169's 92**, since 92/100 has a lower bound of 0.840 at z = 2.192. At 40, the
-issue's numbers (lower bound 0.912 for 40/40 and 0.871 for 39/40) are for z = 1.96. At z = 2.192
-they are 0.893 and 0.852, so 39 of 40 still passes, and 38 of 40 (0.816) does not. The z
+Looking four times at z = 1.96 would raise P(PASS | 0.85) to 0.043.
+
+**The final bar is 93 of 100, not #169's 92.** That is not only the price of looking early.
+Two things set it:
+
+- 92 of 100 passes #169's rule by a hair. Its lower bound is 0.85002 at z = 1.96 and drops
+  below 0.85 at z = 1.961, so any z above 1.96 moves the final bar to 93 (at z = 2.192 the
+  bound is 0.840).
+- #169's one-look rule has an exact false-pass rate of 0.0275 at precision 0.85. That is above
+  the 0.025 that `make_design` holds a multi-look design to, so every multi-look design gets a
+  z above 1.96. That includes a design whose early looks cannot pass at all: `--looks
+  10,20,100` gets z = 1.961 and a final bar of 93.
+
+For 40/60/80/100 the early looks would set 93 anyway: calibrated to 0.0275 instead of 0.025,
+it still gets z = 2.192. A one-look design (`--n 100 --reserve 15`) keeps z = 1.96, the bar of
+92 and the false-pass rate of 0.0275. Holding it to 0.025 too would change the #169 rule, so
+that is left as a decision.
+
+At 40, the issue's numbers (lower bound 0.912 for 40/40 and 0.871 for 39/40) are for z = 1.96.
+At z = 2.192 they are 0.893 and 0.852, so 39 of 40 still passes, and 38 of 40 (0.816) does not. The z
 depends on the schedule: 2.179 for 30/50/75/100, 2.101 for 25/50/75/100, 1.961 for 40/100.
 
 Operating characteristics, P(PASS) / expected decided corners, by the true precision

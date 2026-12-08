@@ -737,6 +737,7 @@ python scripts/corner_gallery.py build --items-from $D/sample.csv     --corners-
 python scripts/corner_gallery.py render --bundle $B --rater jonf
 python scripts/corner_labels.py score --proposals $D/proposals.jsonl --sample $D/sample.csv     --bundle $B --verdicts $B/verdicts__jonf.json --out $D/score_gallery169.json
 # A SEQUENTIAL SAMPLE (#183) for the next rated test: a new dir, a reserve, looks; same build and score
+D2=runs/<city>/corner_labels<issue>/<build>   # a build dir with proposals.jsonl and no sample yet
 python scripts/corner_labels.py sample --proposals $D2/proposals.jsonl --out $D2/sample.csv     --reserve 15 --looks 40,60,80,100   # prints the boundaries and P(PASS) / expected n
 ```
 
