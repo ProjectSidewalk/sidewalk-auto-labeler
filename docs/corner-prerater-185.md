@@ -1,10 +1,13 @@
-# Corner pre-rater, Stage 0: does the #169 rule need the inventory? (issue #185)
+# Corner pre-rater (issue #185): Stage 0, does the #169 rule need the inventory? Stage 1, can Gemini pre-rate absent corners?
 
-Tool: `scripts/corner_prerater.py` (`gate`, `figures`; `gate --check`). Tests:
-`tests/test_corner_prerater.py`. Output: `runs/vancouver/corner_prerater185/gate.json`.
-Figure: `docs/figures/corner-prerater-185/stage0_pfree.png`. Plan:
-`corner-prerater-absence-2026-11-15.md` (Claude Fable 5.2, reviewed by Claude Opus 5.5), Stage 0
-only. Issues: [#185](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/185),
+Tool: `scripts/corner_prerater.py` (`gate`, `figures`, `gate --check`; Stage 1 `export`,
+`score`), with Stage 1 logic in `scripts/corner_prerater_s1.py` and the paid calls in
+`scripts/corner_vlm.py`. Tests: `tests/test_corner_prerater.py`,
+`tests/test_corner_prerater_s1.py`. Output: `runs/vancouver/corner_prerater185/gate.json` and
+`stage1/`. Figure: `docs/figures/corner-prerater-185/stage0_pfree.png`. Plan:
+`corner-prerater-absence-2026-11-15.md` (Claude Fable 5.2, reviewed by Claude Opus 5.5), Stages
+0 and 1. The plan file is not in this repo; the frozen rule is checkable against freeze commit
+`8292305` (see "What was frozen"). Issues: [#185](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/185),
 [#169](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/169).
 
 **Result (2026-11-15): PASS.** If the city inventory were not there to remove corners, the
@@ -14,8 +17,9 @@ standing in for the inventory would add about one point of precision.
 
 **Stage 1 result (2026-11-16): KILL.** Gemini cannot pre-rate absent corners from this prompt.
 Every one of the four kill arms catches only 1 of the 6 blind-present units, and the
-pre-registered rule needs at least 3. Spend: $27.42 logged, matched by billing. Stage 1b and
-Stage 2 do not run. See "Stage 1" below.
+pre-registered rule needs at least 3. On Jon's final (post-reveal) verdicts it is 1 of 4. Spend:
+$27.42 logged; billing matched it when checked, but only the smoke test's billing snapshot is
+archived. Stage 1b and Stage 2 do not run. See "Stage 1" below.
 
 ## The question and the gate
 
@@ -131,7 +135,8 @@ P=/c/Users/jonf/anaconda3/envs/sidewalk-auto-labeler/python.exe
 $P scripts/corner_prerater.py gate            # writes runs/vancouver/corner_prerater185/gate.json
 $P scripts/corner_prerater.py gate --check    # CHECK OK: ... reproduces (PASS, worst case 0.9288)
 $P scripts/corner_prerater.py figures         # docs/figures/corner-prerater-185/
-$P -m pytest tests/test_corner_prerater.py --doctest-modules scripts/corner_prerater.py
+$P -m pytest tests/test_corner_prerater.py tests/test_corner_prerater_s1.py \
+    --doctest-modules scripts/corner_prerater.py scripts/corner_prerater_s1.py
 ```
 
 The tool commit is `82b47cd` on branch `corner-prerater-185`, recorded as `tool_git_sha` in `gate.json`. `--check` ignores only that field
@@ -190,12 +195,42 @@ A flag means the model answered present or can't tell. All 4,092 calls ended
 | argon_multi_r2 | measure | 340 / 29 / 12 | 1 | 1 | 0.104 (38) | 0.05 | — |
 | argon_noaerial | measure | 353 / 13 / 15 | 3 | 3 | 0.060 (22) | 0.19 | — |
 
-**Verdict: KILL (every kill arm fails).** Every arm catches the same unit,
+**Verdict: KILL (every kill arm fails).** Every arm but no-aerial catches the same unit,
 `g243:vancouver:res:n47231852`, and only that unit. Most of each arm's flags on absent corners
 are can't-tell answers rather than false presents: 29 of 38 for Argon multi-view, and all 27
-for Flash multi-view. So the models mostly agree that the corners are absent. What they miss is
-the few corners where a ramp is actually there. Agreement with the blind verdicts beyond chance
-is close to zero (kappa 0.05–0.10).
+for Flash multi-view. So the models mostly agree that the corners are absent, and they miss
+most of the corners Jon rated present. Agreement with the blind verdicts beyond chance is close
+to zero (kappa 0.05–0.10).
+
+**Three of the six present units are contestable; without them every kill arm still catches 1
+of 3.** The rule was fixed on blind verdicts, which is what a pre-rater replaces, so the KILL
+above is the pre-registered result. But three units are weaker evidence than the rest:
+
+- `g243:vancouver:res:n47237304` #0 and #1: blind present, both revised to absent after the
+  reveal (note: an alley where the sidewalk slopes down, so no ramp is needed).
+- `g169:vancouver:res:n47255336` #2: blind present, revised to can't tell.
+- `g243:vancouver:res:n47287760` #2: present blind and final, but judged from live imagery the
+  model cannot see (the plan's `LIVE_IMAGERY_KEY`). Its source is gallery 243's hand-recorded
+  sidecar `live_imagery__jonf.json` (unit note: "I went into PS and explored area"). The unit was
+  rated before the page had its `used_live_imagery` flag, so the verdict file's flag, and the
+  `truth.used_live_imagery` copied from it into `requests.jsonl`, read false for it. The constant
+  is right and the field is stale. The field is recorded only and never scored, and
+  `requests.jsonl` is frozen, so neither changes.
+
+The plan's sensitivity reads (all in `score.json` `scores.<arm>.present_*`):
+
+| arm | blind, 6 units | blind without live, 5 | final, 4 units | final without live, 3 |
+|---|---:|---:|---:|---:|
+| argon_multi_r1, flash_multi, argon_single, flash_single, argon_multi_r2 (each) | 1 | 1 | 1 | 1 |
+| argon_noaerial | 3 | 3 | 2 | 2 |
+| Wilson 95% for 1 caught | 0.03–0.56 | 0.04–0.62 | 0.05–0.70 | 0.06–0.79 |
+
+On final verdicts every kill arm still catches 1 unit, `res:n47231852`. Two units,
+`g243:vancouver:art:n47270030` (3 present corners) and `g243:vancouver:art:n47337266`, are
+present on both reads and were not judged from live imagery, and all four kill arms miss both
+(flash_multi calls one of n47270030's three corners present, which does not catch the unit).
+One of no-aerial's three blind catches is `g169:vancouver:res:n47255336`, whose final verdict is
+can't tell.
 
 **Repeatability.** The two Argon multi-view replicates differ on 6 of 381 corners (1.6%). Their
 catches and flag rate are identical. The noise is far too small to have moved the verdict.
@@ -204,15 +239,74 @@ catches and flag rate are identical. The noise is far too small to have moved th
 the rule: 3 of 6 units caught, flag rate 0.060, kappa 0.19.
 - It was declared measure-only before any call.
 - It is the best of six arms, picked after the fact.
-- 3 of 6 has a Wilson 95% interval of 0.23–0.88 on the 5 units with no live label.
+- 3 of 6 has a Wilson 95% interval of 0.19–0.81. Without the live-imagery unit it is 3 of 5,
+  0.23–0.88. On final verdicts it is 2 of 4 (0.15–0.85), because one of its catches is the g169
+  corner Jon revised to can't tell.
 
 So it does not reverse the kill. It suggests the aerial and overlay panel may confuse the model
 more than they help. A test of that would need its own pre-registration and fresh present
 corners, because these 9 have now been used. That test is not proposed here.
 
-**Kind of absence.** The models call far more corners "missing ramp" than the rater did. Across
-arms, 54–97 corners got a missing-ramp kind from the model alone, against 2–4 from the rater
-alone (`absent_kind_agreement`). This is the same tendency seen in the can't-tell flags.
+**Kind of absence.** `absent_kind_agreement` (the plan's secondary measure) counts agreement on
+`no_sidewalk` only, among corners the rater (blind) and the arm both call absent. Its
+`model_only` means the model said no sidewalk and the rater did not; `rater_only` is the
+reverse. The two agree on no sidewalk at 141–146 corners per arm. Most of the 54–97
+`model_only` corners are not disagreements: 72 of the 365 blind-absent corners carry no kind
+from the rater at all (70 of them in gallery 243), and 48–53 of each arm's `model_only` are
+those. The real disagreements are in the middle columns below (`absent_kind_crosstab`):
+
+| arm | both no sidewalk | model no sidewalk, rater gave no kind | model no sidewalk, rater curb_no_ramp | rater no sidewalk, model curb_no_ramp (`rater_only`) |
+|---|---:|---:|---:|---:|
+| argon_multi_r1 | 141 | 48 | 6 | 3 |
+| flash_multi | 145 | 53 | 44 | 0 |
+| argon_single | 146 | 48 | 10 | 2 |
+| flash_single | 144 | 50 | 30 | 3 |
+| argon_multi_r2 | 141 | 48 | 8 | 3 |
+| argon_noaerial | 145 | 48 | 9 | 4 |
+
+Where both give a kind, the models lean toward "no sidewalk" over "curb, no ramp": slightly for
+Argon (6–10 against 2–4) and clearly for Flash (30–44 against 0–3). Neither the rater nor any
+model used `unspecified`, and no model left the kind empty on an absent answer.
+
+**Per gallery and per stratum.** The plan reports per gallery and never pools the two rubric
+versions as a headline. The kill pools them (declared amendment 4 below), so here is the split
+(`score.json` `per_gallery`):
+
+| arm | gallery | answers (absent / can't tell / present) | units caught | corners caught | flags on absent (rate) | kappa |
+|---|---|---|---:|---:|---:|---:|
+| argon_multi_r1 | g243 (rubric v1) | 249 / 26 / 6 | 1 of 5 | 1 of 8 | 30 of 269 (0.112) | 0.05 |
+| argon_multi_r1 | g169 (rubric v2) | 91 / 4 / 5 | 0 of 1 | 0 of 1 | 8 of 96 (0.083) | 0.04 |
+| flash_multi | g243 | 258 / 21 / 2 | 1 of 5 | 2 of 8 | 21 of 269 (0.078) | 0.08 |
+| flash_multi | g169 | 94 / 6 / 0 | 0 of 1 | 0 of 1 | 6 of 96 (0.062) | -0.04 |
+| argon_single | g243 | 257 / 15 / 9 | 1 of 5 | 2 of 8 | 21 of 269 (0.078) | 0.13 |
+| argon_single | g169 | 83 / 3 / 14 | 0 of 1 | 0 of 1 | 15 of 96 (0.156) | 0.05 |
+| flash_single | g243 | 259 / 21 / 1 | 1 of 5 | 1 of 8 | 20 of 269 (0.074) | 0.08 |
+| flash_single | g169 | 87 / 11 / 2 | 0 of 1 | 0 of 1 | 12 of 96 (0.125) | 0.07 |
+| argon_multi_r2 | g243 | 251 / 25 / 5 | 1 of 5 | 1 of 8 | 28 of 269 (0.104) | 0.06 |
+| argon_multi_r2 | g169 | 89 / 4 / 7 | 0 of 1 | 0 of 1 | 10 of 96 (0.104) | 0.03 |
+| argon_noaerial | g243 | 263 / 10 / 8 | 2 of 5 | 2 of 8 | 15 of 269 (0.056) | 0.17 |
+| argon_noaerial | g169 | 90 / 3 / 7 | 1 of 1 | 1 of 1 | 7 of 96 (0.073) | 0.26 |
+
+Gallery 169 holds one present unit, so its catches say little. The Argon arms flag 8–15 of its
+96 absent corners against 21–30 of gallery 243's 269, and the flags differ in kind: in gallery
+169 the Argon arms' flags are about half or more false presents (argon_single 12 of 15), while
+in gallery 243 every arm's flags are mostly can't tell (`flag_present`, `flag_cant_tell`).
+
+By stratum (the unit type in the key: `art`erial, `res`idential, `sig`nal), flags on
+blind-absent corners, with the rate (`score.json` `per_stratum`):
+
+| gallery:stratum (absent corners; present units) | argon_multi_r1 | flash_multi | argon_single | flash_single | argon_multi_r2 | argon_noaerial |
+|---|---:|---:|---:|---:|---:|---:|
+| g169:art (33; 0) | 5 (0.15) | 4 (0.12) | 4 (0.12) | 4 (0.12) | 5 (0.15) | 2 (0.06) |
+| g169:res (63; 1) | 3 (0.05) | 2 (0.03) | 11 (0.17) | 8 (0.13) | 5 (0.08) | 5 (0.08) |
+| g243:art (76; 2) | 21 (0.28) | 14 (0.18) | 10 (0.13) | 9 (0.12) | 19 (0.25) | 8 (0.11) |
+| g243:res (191; 3) | 7 (0.04) | 5 (0.03) | 9 (0.05) | 9 (0.05) | 7 (0.04) | 7 (0.04) |
+| g243:sig (2; 0) | 2 | 2 | 2 | 2 | 2 | 0 |
+
+Units caught per stratum: every arm but no-aerial catches 0 of 2 in g243:art, 1 of 3 in
+g243:res and 0 of 1 in g169:res; no-aerial catches 1 of each. In gallery 243 the flags
+concentrate in arterial units: the Argon multi-view arms flag a quarter of its absent arterial
+corners and 4% of its residential ones.
 
 **Single view on the other crops.** The `--views rest` legs (Argon $4.87, Flash $2.78) record
 an answer for each of the 903 non-nearest crops. Under the declared rule, the single-view arm's
@@ -234,16 +328,25 @@ analysis of crop choice.
 | flash_single rest | 2.78 |
 | **total** | **27.42** (cap 40) |
 
-Cloud Monitoring confirms the full legs (UTC window ending 2026-11-18; the smoke test falls
-outside it and was reconciled separately):
+Cloud Monitoring confirmed the full legs when `vertex_usage.py --days 1 --reconcile` ran right
+after the chain (one daily bucket, the UTC day 2026-11-17, window ending 2026-11-18; the full
+legs ran about 01:10–03:00 UTC that day, with ledger rows stamped 01:19–02:59 in
+`usage_log.jsonl`, and the smoke test, stamped 04:06–04:08 UTC on 2026-11-16, falls in the day
+before and was reconciled separately):
 
-| model | billed tokens in | logged tokens in | $ (~) |
+| model | billed tokens in | logged tokens in | $ (~, logged) |
 |---|---:|---:|---:|
-| gemini-4-argon | 8,662,662 | 8,662,662 | 20.47 |
-| gemini-3.8-flash | 4,384,808 | 4,454,763 | 6.29 |
+| gemini-4-argon | 8,662,662 (unarchived) | 8,662,662 | 20.47 |
+| gemini-3.8-flash | 4,384,808 (unarchived) | 4,454,763 | 6.37 |
 
-`vertex_usage.py --reconcile` reports every billed model "ok". Argon matches to the token. The
-Flash ledger is 1.6% above billing, which is within the tool's tolerance.
+`vertex_usage.py --reconcile` reported every billed model "ok": Argon to the token, and the Flash
+ledger 1.6% above billing, within the tool's tolerance. **The billed column is unarchived.** The
+reconcile ran without `--save-rows`, so no snapshot of it exists in this repo, in RampNet, or in
+any local worktree (searched 2026-12-07), and re-fetching it would need a new Cloud Monitoring
+query. Those two billed numbers, and "matches to the token", rest on the run log only. The
+logged column, and the $ column, reproduce from `stage1/usage_log.jsonl` (sum the rows whose
+`run_options.keys` is not `smoke`). The smoke test's billing does have a committed snapshot
+(below).
 
 ### What was frozen
 
@@ -259,9 +362,22 @@ one crop and no aerial; the arm's answer is the nearest crop's. Counts: 381 corn
 blind-absent, 9 present in 6 units, 7 can't tell) and 1,284 crops. All crops match their
 bundle's `images.sha256`.
 
+`requests.json` records `tool_git_sha` `8857a42`, the commit before the freeze, because the
+export ran from the uncommitted tree that `8292305` then committed; the frozen texts themselves
+are in `requests.json` and their digest is pinned in the tests.
+
+**What the archive does not hold (review 1, item 8; documented, not fixed).**
+- `corner_vlm.py` does not re-check the aerial and crop sha256 in `requests.jsonl` before it
+  sends. The crops were checked at export against the bundles' `images.sha256`.
+- The rendered aerials (`stage1/aerial/`) are git-ignored and regenerable, but their pixels
+  depend on `arialbd.ttf` being installed, with a silent fall-back to PIL's default font. The
+  exact aerial bytes sent are not archived; their sha256 at export is in `requests.jsonl`.
+- `requests.jsonl` holds absolute local paths, so `requests_sha256` is specific to this machine's
+  layout. A re-export elsewhere gives a different digest with the same content otherwise.
+
 ### Smoke test
 
-Seeded 20 corners (, `random.Random(185)`; by chance all 20 are blind-absent):
+Seeded 20 corners (`random.Random(185)`; by chance all 20 are blind-absent):
 
 | arm | calls | tokens in / out (thinking) | logged $ | $ per call | answers on 20 absent |
 |---|---:|---|---:|---:|---|
@@ -314,10 +430,14 @@ reported per gallery.
 | every answer (call id, verdict, kind, tokens, finish reason, model build) | `stage1/responses/<arm>.jsonl` |
 | per-leg tokens and $ | `stage1/usage_log.jsonl` (same rows in RampNet `analysis_out/usage_log.jsonl`) |
 | billed tokens, smoke test, 2026-11-16 UTC | `stage1/billed_2026-11-16_smoke.json` |
-| billed tokens, full legs | this doc, Spend table (`vertex_usage.py --days 1 --reconcile`, run right after the chain) |
+| billed tokens, full legs | **unarchived**: this doc's Spend table only (`vertex_usage.py --days 1 --reconcile`, run right after the chain without `--save-rows`) |
+| logged tokens and $, full legs and smoke | `stage1/usage_log.jsonl` |
 | per-arm catches, flag rates, kappa, kill verdict | `stage1/score.json` `scores`, `per_arm`, `kill_verdict` |
-| per-gallery counts | `stage1/score.json` `per_gallery` |
-| absent-kind agreement | `stage1/score.json` `absent_kind_agreement` |
+| final-verdict and no-live reads (1 of 4, 1 of 3, 1 of 5) | `stage1/score.json` `scores.<arm>.present_final`, `present_final_no_live`, `present_blind_no_live` |
+| live-imagery corner | gallery 243's `live_imagery__jonf.json` (read-only, sibling worktree); `LIVE_IMAGERY_KEY` in `scripts/corner_prerater_s1.py` |
+| per-gallery table | `stage1/score.json` `per_gallery` |
+| per-stratum table | `stage1/score.json` `per_stratum` (keys `<gallery>:<art\|res\|sig>`) |
+| absent-kind agreement, cross-tab, 72 rater-null corners | `stage1/score.json` `absent_kind_agreement`, `absent_kind_crosstab`; the 72 from `requests.jsonl` `truth.blind_kind` |
 | r1 vs r2 differences (6 keys) | `stage1/score.json` `replicate_change` |
 
 ## What happens next (from the plan)

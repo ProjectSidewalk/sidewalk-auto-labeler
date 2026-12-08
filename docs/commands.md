@@ -732,7 +732,8 @@ python scripts/corner_labels.py score --proposals $D/proposals.jsonl --sample $D
 ## Corner pre-rater and the inventory stand-in (#185)
 
 Write-up: [corner-prerater-185.md](corner-prerater-185.md). Plan
-`corner-prerater-absence-2026-11-15.md`; Stages 0 and 1 are approved (Stage 1 smoke only so far). `gate` asks
+`corner-prerater-absence-2026-11-15.md`; Stages 0 and 1 are approved and done: Stage 0 PASS, Stage 1
+KILL (2026-11-16; Stage 1b and Stage 2 do not run). `gate` asks
 whether the #169 rule still clears 0.90 without the inventory: P_free = (3,070 p + 283 (1 - v))
 / 3,353, worst case p at its Wilson lower bound and v at its Wilson upper bound. It recomputes
 the 283 from the split table (and checks it against `unlabeled.csv`), p from gallery 169's blind
@@ -744,13 +745,15 @@ reading needs shapely >= 2 (use the conda env); `--sidewalks none` skips it. `ex
 (prompt frozen, sha256 in `stage1/requests.json`), `scripts/corner_vlm.py run` makes the paid
 Gemini calls with RampNet's venv and harness (tagged ledger rows in RampNet's ledger and
 `stage1/usage_log.jsonl`, `--budget-usd` per leg, resumable), and `score` applies the kill
-rule. The leg list is in the write-up.
+rule and writes the per-gallery and per-stratum tables ($0, committed files only). The leg list
+is in the write-up.
 
 ```bash
 P=/c/Users/jonf/anaconda3/envs/sidewalk-auto-labeler/python.exe
 $P scripts/corner_prerater.py gate            # defaults point at the sibling worktrees
 $P scripts/corner_prerater.py gate --check    # recompute, compare with the committed gate.json
 $P scripts/corner_prerater.py figures         # docs/figures/corner-prerater-185/
+$P scripts/corner_prerater.py score           # stage1/score.json from the committed answers; no call
 ```
 
 ## Runs rebuilt from the pano store; provenance gate
