@@ -1,9 +1,11 @@
-"""The Crosswalk send gate (crosswalk_gate.py, send_to_ps.py): PS-contract tests, torch-free.
+"""The Crosswalk send gate (crosswalk_gate.py, send_to_ps.py, scripts/build_crosswalk_gate.py):
+PS-contract tests, torch-free.
 
 A Crosswalk send goes out only through the gate file built for that exact results file; the
-gate drops exactly the detections it says to drop and never touches CurbRamp; the static rule
-is the fallback for panos without pixels; and a campaign cannot change rules mid-way.
-Nothing is POSTed and no segmenter runs: gate files are built from synthetic distances.
+gate drops exactly the detections it says to drop and never touches CurbRamp; a pano the gate
+could not judge refuses the send unless --drop-ungated; a campaign cannot change its rule, or
+its verdicts, mid-way. Nothing is POSTed and no segmenter runs: gate files are built from
+synthetic distances, and the build script runs with a fake segmenter and a fake source.
 """
 import json
 from pathlib import Path
@@ -11,6 +13,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from PIL import Image
 
 import main
 import send_to_ps
@@ -65,14 +68,15 @@ def _capture(monkeypatch):
 
 
 def _build(path, distances, no_pixels=()):
-    """Write the gate for `path` from {(pano_id, index): distance}."""
+    """Write the gate for `path` from {(pano_id, index): distance}; panos in `no_pixels` had
+    none."""
     import crosswalk_gate as cg
     records = [json.loads(s) for s in path.read_text(encoding='utf-8').splitlines() if s]
     measured = {}
     for rec in records:
         pid = rec['pano']['panorama_id']
         if cg.candidates(rec, 0.23):
-            measured[pid] = {'no_pixels': 'fetch failed' if pid in no_pixels else None,
+            measured[pid] = {'no_pixels': 'failure: timeout' if pid in no_pixels else None,
                              'seg_dist': {i: distances.get((pid, i))
                                           for i, _ in cg.candidates(rec, 0.23)}}
     doc = cg.build_gate(path, records, measured, 0.23, cg.SEGMENTER_REVISION)
@@ -84,9 +88,10 @@ def _record(path):
     return json.loads(Path(f'{path}.submission.json').read_text(encoding='utf-8'))
 
 
-# Three sendable Crosswalk detections (>= 0.23, off the rig, inside the range gate) and one
-# CurbRamp detection on the same pano.
-XW = [(0.50, 0.60, 0.90), (0.25, 0.62, 0.50), (0.75, 0.64, 0.40)]
+# Three sendable Crosswalk detections (>= 0.23, off the rig, inside the range gate), and one
+# stored below the operating point: the gate holds no verdict for it, so it must never be
+# asked (the confidence filter runs first). One CurbRamp detection for the mixed lines.
+XW = [(0.50, 0.60, 0.90), (0.25, 0.62, 0.50), (0.75, 0.64, 0.40), (0.60, 0.61, 0.10)]
 CURB = [(0.40, 0.70, 0.80)]
 
 
@@ -94,7 +99,7 @@ CURB = [(0.40, 0.70, 0.80)]
 
 def test_a_crosswalk_send_refuses_a_missing_gate(monkeypatch, tmp_path):
     """No gate file beside a Crosswalk results file: refused before anything is POSTed.
-    --no-crosswalk-gate sends it ungated, and the record says so."""
+    --no-crosswalk-gate sends it ungated, and the record says so (without the rebuild hint)."""
     path = _write(tmp_path / 'runs' / 'xw' / 'results.jsonl', [_line(monkeypatch, 'G1', XW)])
     sent = _capture(monkeypatch)
     with pytest.raises(ValueError, match='crosswalk_gate.json'):
@@ -103,7 +108,8 @@ def test_a_crosswalk_send_refuses_a_missing_gate(monkeypatch, tmp_path):
     send_to_ps.process_jsonl_file(str(path), PROD, no_crosswalk_gate=True)
     assert len(sent[0]['labels']) == 3
     gate = _record(path)['endpoints'][PROD]['crosswalk_gate']
-    assert gate['overridden'] is True and 'crosswalk_gate.json' in gate['reason']
+    assert gate['overridden'] is True and 'crosswalk_gate.json missing' in gate['reason']
+    assert 'build_crosswalk_gate' not in gate['reason']
 
 
 def test_the_gate_drops_its_keep_false_detections_and_never_curb_ramp(monkeypatch, tmp_path):
@@ -114,8 +120,8 @@ def test_the_gate_drops_its_keep_false_detections_and_never_curb_ramp(monkeypatc
     line = _line(monkeypatch, 'G1', XW, curb=CURB)
     path = _write(tmp_path / 'runs' / 'mix' / 'results.jsonl', [line])
     doc = _build(path, {('G1', 0): 0.004, ('G1', 1): 0.03, ('G1', 2): None})
-    assert doc['counts'] == {'candidates': 3, 'keep': 1, 'static': 0,
-                             'no_pixels_candidates': 0, 'panos': 1, 'no_pixels_panos': 0}
+    assert doc['counts'] == {'candidates': 3, 'keep': 1, 'sendable': 3, 'sendable_keep': 1,
+                             'sendable_no_pixels': 0, 'panos': 1, 'no_pixels_panos': 0}
     sent = _capture(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD)
     by_type = {p['label_type']: p for p in sent}
@@ -126,7 +132,31 @@ def test_the_gate_drops_its_keep_false_detections_and_never_curb_ramp(monkeypatc
     gate = types['Crosswalk']['crosswalk_gate']
     assert gate['rule'] == cg.RULE and gate['segmenter']['revision'] == cg.SEGMENTER_REVISION
     assert gate['gate_sha256'] == cg.file_digest(cg.gate_path_for(path))[0]
+    assert 'ungated_dropped' not in gate
     assert types['Crosswalk']['labels_submitted'] == 1      # recounted through the gate
+
+
+def test_a_gate_with_unjudged_panos_refuses_unless_drop_ungated(monkeypatch, tmp_path, capsys):
+    """A pano without pixels: its detections are dropped, and the send refuses until either
+    the gate is rebuilt or --drop-ungated says so; the flag, count and panos are recorded."""
+    path = _write(tmp_path / 'xw' / 'results.jsonl',
+                  [_line(monkeypatch, 'G1', XW), _line(monkeypatch, 'G2', XW)])
+    doc = _build(path, {('G1', 0): 0.004, ('G2', 0): 0.004}, no_pixels={'G2'})
+    assert doc['no_pixels'] == {'G2': 'failure: timeout'}
+    assert doc['counts']['sendable_no_pixels'] == 3 and doc['counts']['no_pixels_panos'] == 1
+    assert not any(r[4] for r in doc['panos']['G2']['dets'])
+    sent = _capture(monkeypatch)
+    with pytest.raises(ValueError, match='could not judge 1 pano'):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert sent == []
+    send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
+    assert 'a real run would REFUSE' in capsys.readouterr().out
+    send_to_ps.process_jsonl_file(str(path), PROD, drop_ungated=True)
+    assert [len(p['labels']) for p in sent] == [1, 0]
+    state = _record(path)['endpoints'][PROD]
+    assert state['labels_submitted'] == 1
+    assert state['crosswalk_gate']['ungated_dropped'] == {'flag': '--drop-ungated', 'labels': 3,
+                                                          'panos': ['G2']}
 
 
 def test_a_one_byte_change_makes_the_gate_stale(monkeypatch, tmp_path):
@@ -148,8 +178,56 @@ def test_a_one_byte_change_makes_the_gate_stale(monkeypatch, tmp_path):
         cg.load_for_send(path, sha, size, 0.1)     # a lower --min-confidence than it covers
 
 
-def test_resuming_under_another_rule_is_refused(monkeypatch, tmp_path):
-    """A campaign sent gated cannot finish ungated, nor the reverse; the same rule resumes."""
+@pytest.mark.parametrize('edit', [
+    lambda d: d.update(radius=0.05),
+    lambda d: d.update(rule='crosswalk_gate_v0'),
+    lambda d: d['segmenter'].update(revision='deadbeef'),
+    lambda d: d.update(no_pixels_policy='static'),
+    lambda d: d.update(no_pixels=[]),
+    lambda d: d.update(version=2),
+    lambda d: d.update(min_confidence=None),
+    lambda d: d.update(panos=[]),
+    lambda d: d['panos']['G1']['dets'][0].pop(),
+])
+def test_another_rule_version_or_a_malformed_gate_is_refused(monkeypatch, tmp_path, edit):
+    import crosswalk_gate as cg
+    path = _write(tmp_path / 'xw' / 'results.jsonl', [_line(monkeypatch, 'G1', XW)])
+    _build(path, {('G1', 0): 0.004})
+    gp = cg.gate_path_for(path)
+    doc = json.loads(gp.read_text(encoding='utf-8'))
+    edit(doc)
+    gp.write_text(json.dumps(doc), encoding='utf-8')
+    sha, size = cg.file_digest(path)
+    with pytest.raises(cg.GateRefused):
+        cg.load_for_send(path, sha, size, 0.23)
+    gp.write_text('[]', encoding='utf-8')
+    with pytest.raises(cg.GateRefused, match='format version'):
+        cg.load_for_send(path, sha, size, 0.23)
+
+
+def test_a_missing_or_moved_verdict_stops_the_run(monkeypatch, tmp_path, capsys):
+    """Neither passed nor silently dropped: the run stops at that line, sends nothing of it,
+    marks nothing, and fails."""
+    import crosswalk_gate as cg
+    path = _write(tmp_path / 'xw' / 'results.jsonl',
+                  [_line(monkeypatch, 'G1', XW), _line(monkeypatch, 'G2', XW)])
+    _build(path, {('G1', 0): 0.004, ('G2', 0): 0.004})
+    gp = cg.gate_path_for(path)
+    doc = json.loads(gp.read_text(encoding='utf-8'))
+    del doc['panos']['G1']
+    gp.write_text(json.dumps(doc), encoding='utf-8')
+    sent = _capture(monkeypatch)
+    with pytest.raises(ValueError, match='stopped: Line 1: .*no verdict'):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert sent == [] and (path.parent / 'results.jsonl.submitted').read_text() == ''
+    gate = cg.SendGate(doc, gp, 'x')
+    with pytest.raises(cg.MissingVerdict, match='but the gate judged'):
+        gate.keeps('G2', 0, {'x_normalized': 0.51, 'y_normalized': 0.6, 'confidence': 0.9})
+
+
+def test_resuming_under_another_rule_is_refused(monkeypatch, tmp_path, capsys):
+    """A campaign sent gated cannot finish ungated, nor the reverse; the same rule resumes.
+    A dry run says what the real run would refuse."""
     lines = [_line(monkeypatch, 'G1', XW), _line(monkeypatch, 'G2', XW)]
     gated = _write(tmp_path / 'a' / 'results.jsonl', lines)
     _build(gated, {('G1', 0): 0.004, ('G2', 0): 0.004})
@@ -163,6 +241,9 @@ def test_resuming_under_another_rule_is_refused(monkeypatch, tmp_path):
     ungated = _write(tmp_path / 'b' / 'results.jsonl', lines)
     _build(ungated, {('G1', 0): 0.004, ('G2', 0): 0.004})
     send_to_ps.process_jsonl_file(str(ungated), PROD, limit=1, no_crosswalk_gate=True)
+    capsys.readouterr()
+    send_to_ps.process_jsonl_file(str(ungated), PROD, dry_run=True)
+    assert 'a real run would REFUSE' in capsys.readouterr().out
     with pytest.raises(ValueError, match='--no-crosswalk-gate'):
         send_to_ps.process_jsonl_file(str(ungated), PROD)
     # A record from before the gate existed (no key) reads as ungated, too.
@@ -176,61 +257,58 @@ def test_resuming_under_another_rule_is_refused(monkeypatch, tmp_path):
     assert _record(ungated)['endpoints'][PROD]['labels_submitted'] == 6
 
 
-def test_the_spec_names_the_modules_rule():
+def test_a_multi_type_resume_is_held_to_its_types_entry(monkeypatch, tmp_path):
+    path = _write(tmp_path / 'm' / 'results.jsonl', [_line(monkeypatch, 'G1', XW, curb=CURB),
+                                                     _line(monkeypatch, 'G2', XW, curb=CURB)])
+    _build(path, {('G1', 0): 0.004, ('G2', 0): 0.004})
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    with pytest.raises(ValueError, match='switching rules'):
+        send_to_ps.process_jsonl_file(str(path), PROD, no_crosswalk_gate=True)
+
+
+def test_a_rebuilt_gate_resumes_only_on_the_same_verdicts(monkeypatch, tmp_path, capsys):
+    """Same rule, new gate file: a resume is refused when the new gate judges a recorded line
+    differently (the record would miscount what is live), and goes on when it judges every
+    recorded line the same, as after a gap-fill append."""
+    lines = [_line(monkeypatch, 'G1', XW), _line(monkeypatch, 'G2', XW)]
+    path = _write(tmp_path / 'a' / 'results.jsonl', lines)
+    _build(path, {('G1', 0): 0.004, ('G2', 0): 0.004})
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    _build(path, {('G1', 0): 0.03, ('G1', 1): 0.01, ('G2', 0): 0.004})
+    with pytest.raises(ValueError, match='different keep/drop verdicts'):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [len(p['labels']) for p in sent] == [1]
+    assert _record(path)['endpoints'][PROD]['labels_submitted'] == 1
+
+    _build(path, {('G1', 0): 0.004, ('G2', 0): 0.004})      # the original verdicts back
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    with open(path, 'a', encoding='utf-8', newline='\n') as f:      # a gap-fill append
+        f.write(json.dumps(_line(monkeypatch, 'G3', XW)) + '\n')
+    _build(path, {('G1', 0): 0.0041, ('G2', 0): 0.004, ('G3', 1): 0.01})
+    capsys.readouterr()
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert 'judges all 2 recorded line(s) exactly as before' in capsys.readouterr().out
+    state = _record(path)['endpoints'][PROD]
+    assert [len(p['labels']) for p in sent] == [1, 1, 1] and state['labels_submitted'] == 3
+    assert len(state['crosswalk_gate']['superseded_gate_sha256']) == 1
+
+
+def test_the_rule_and_its_boundaries():
     import crosswalk_gate as cg
     assert reg.spec_for('Crosswalk').send_gate == cg.RULE
     assert reg.spec_for('CurbRamp').send_gate is None
-
-
-# --- the static rule and the no-pixels fallback ------------------------------------------
-
-def _mly(pid, seq, t, lat, dets):
-    """A minimal Mapillary Crosswalk record: what static_flags and build_gate read."""
-    return {'pano': {'panorama_id': pid, 'source': 'mapillary', 'sequence_id': seq,
-                     'lat': lat, 'lng': -121.0, 'source_metadata': {'captured_at': t}},
-            'label_types': ['Crosswalk'], 'label_type': 'Crosswalk',
-            'detections': [{'x_normalized': x, 'y_normalized': y, 'confidence': c,
-                            'label_type': 'Crosswalk'} for x, y, c in dets]}
-
-
-def _sequence(seq, n, det_at, step_m=30.0):
-    """n frames step_m apart, frame k carrying det_at(k)."""
-    return [_mly(f'{seq}{k}', seq, 1000 + k, 38.0 + k * step_m / 111195.0, [det_at(k)])
-            for k in range(n)]
-
-
-def test_static_flag():
-    """A fixed hotspot is static; a crosswalk moving across the frame is not; fewer than
-    three other frames with a hit is never static, whatever the share."""
-    import crosswalk_gate as cg
-    fixed = _sequence('A', 10, lambda k: (0.30, 0.80, 0.5))
-    moving = _sequence('B', 10, lambda k: (0.05 + 0.08 * k, 0.65, 0.5))
-    short = _sequence('C', 3, lambda k: (0.30, 0.80, 0.5))     # 2 other frames: h = 2
-    flags = cg.static_flags(fixed + moving + short, 0.23)
-    assert all(flags[(f'A{k}', 0)] for k in range(10))
-    assert not any(flags[(f'B{k}', 0)] for k in range(10))
-    assert not any(flags[(f'C{k}', 0)] for k in range(3))
-    # frames closer than 20 m thin away: 10 frames 1 m apart are one thinned frame
-    close = _sequence('D', 10, lambda k: (0.30, 0.80, 0.5), step_m=1.0)
-    assert not any(cg.static_flags(close, 0.23)[(f'D{k}', 0)] for k in range(10))
-
-
-def test_no_pixels_falls_back_to_the_static_rule(tmp_path):
-    """Without pixels a Mapillary detection is kept unless static; a GSV one is dropped."""
-    import crosswalk_gate as cg
-    recs = (_sequence('A', 10, lambda k: (0.30, 0.80, 0.5))
-            + _sequence('B', 10, lambda k: (0.05 + 0.08 * k, 0.65, 0.5)))
-    path = _write(tmp_path / 'm' / 'results.jsonl', recs)
-    measured = {r['pano']['panorama_id']: {'no_pixels': 'fetch failed', 'seg_dist': {}}
-                for r in recs}
-    doc = cg.build_gate(path, recs, measured, 0.23, cg.SEGMENTER_REVISION)
-    keep = {pid: e['dets'][0][5] for pid, e in doc['panos'].items()}
-    assert not any(keep[f'A{k}'] for k in range(10))
-    assert all(keep[f'B{k}'] for k in range(10))
-    gsv = [dict(r, pano=dict(r['pano'], source='gsv')) for r in recs]
-    doc = cg.build_gate(path, gsv, measured, 0.23, cg.SEGMENTER_REVISION)
-    assert not any(e['dets'][0][5] for e in doc['panos'].values())
-    assert all(e['dets'][0][4] is None for e in doc['panos'].values())   # no static flag
+    assert cg.verdict(0.02, None) and not cg.verdict(0.02001, None)
+    assert not cg.verdict(0.0, 'failure: timeout')                # no pixels: dropped
+    rec = {'label_types': ['Crosswalk'], 'detections': [
+        {'x_normalized': .5, 'y_normalized': .6, 'confidence': c, 'label_type': 'Crosswalk'}
+        for c in (0.23, 0.2299)]}
+    assert [i for i, _ in cg.candidates(rec, 0.23)] == [0]
+    v1 = {**cg.rule_identity(), 'gate_sha256': 'a'}
+    v2 = {**v1, 'rule': 'crosswalk_gate_v2', 'gate_sha256': 'b'}
+    assert cg.same_rule(v1, dict(v1, gate_sha256='c')) and not cg.same_rule(v1, v2)
+    assert not cg.same_rule(v1, None) and cg.same_rule(None, {'overridden': True})
 
 
 def test_mask_distance_wraps_x_at_the_seam():
@@ -239,3 +317,68 @@ def test_mask_distance_wraps_x_at_the_seam():
     m[512, 0] = True
     assert b.mask_distance(m, 1.0 - 0.5 / 2048, 512.5 / 1024) == round(1 / 2048, 5)
     assert b.mask_distance(m, 0.5, 0.5) is None
+
+
+# --- the build step ----------------------------------------------------------------------
+
+def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_path):
+    """build_crosswalk_gate.main() with a fake segmenter and source: a transient failure is
+    retried and, still failing, listed as no_pixels (retryable) and retried by the next run; a
+    deterministic skip is not retried; a measured pano is reused from the cache; --store
+    --no-fetch reads pixels from the store only."""
+    import build_crosswalk_gate as b
+    import crosswalk_gate as cg
+    import sources
+    path = _write(tmp_path / 'run' / 'results.jsonl',
+                  [_line(monkeypatch, f'G{k}', XW) for k in (1, 2, 3)])
+    calls = {'fetch': [], 'mask': 0}
+
+    class FakeSegmenter:
+        revision = cg.SEGMENTER_REVISION
+        environment = {'torch': 'fake', 'transformers': 'fake', 'device': 'none'}
+
+        def __init__(self, checkpoint=None):
+            pass
+
+        def crosswalk_mask(self, image, maps):
+            calls['mask'] += 1
+            m = np.zeros((1024, 2048), bool)
+            m[int(0.60 * 1024), int(0.50 * 2048)] = True      # paint under detection 0 only
+            return m
+
+    class FakeSource:
+        def prepare(self):
+            pass
+
+        def fetch_pano(self, pid, lat, lng):
+            calls['fetch'].append(pid)
+            if pid == 'G2':
+                return {'status': 'failure', 'reason': 'timeout'}
+            if pid == 'G3':
+                return {'status': 'skipped', 'reason': 'Image no longer exists'}
+            return {'status': 'success', 'image': Image.new('RGB', (8, 4))}
+
+    monkeypatch.setattr(b, 'Segmenter', FakeSegmenter)
+    monkeypatch.setattr(b, 'view_maps', lambda yaw: None)
+    monkeypatch.setattr(b.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(sources, 'get_source', lambda name: FakeSource())
+    doc = b.main([str(path.parent), '--fetch-retries', '2', '--fetch-backoff', '0'])
+    assert calls['fetch'] == ['G1', 'G2', 'G2', 'G2', 'G3'] and calls['mask'] == 1
+    assert sorted(doc['no_pixels']) == ['G2', 'G3'] and '(after 3 tries)' in doc['no_pixels']['G2']
+    assert [r[4] for r in doc['panos']['G1']['dets']] == [True, False, False]
+    assert doc['environments'] == [{'torch': 'fake', 'transformers': 'fake', 'device': 'none',
+                                    'panos': 3}]
+    sha, size = cg.file_digest(path)
+    assert cg.load_for_send(path, sha, size, 0.23).no_pixels.keys() == {'G2', 'G3'}
+
+    calls['fetch'].clear()
+    b.main([str(path.parent), '--fetch-retries', '0'])
+    assert calls['fetch'] == ['G2'] and calls['mask'] == 1          # only the retryable one
+
+    store = tmp_path / 'store' / 'G2'
+    store.mkdir(parents=True)
+    Image.new('RGB', (8, 4)).save(store / 'G2.jpg')
+    calls['fetch'].clear()
+    doc = b.main([str(path), '--store', str(tmp_path / 'store'), '--no-fetch'])
+    assert calls['fetch'] == [] and calls['mask'] == 2
+    assert list(doc['no_pixels']) == ['G3']

@@ -1,4 +1,4 @@
-"""The Crosswalk send-path gate: the torch-free half (rule, static flags, gate file, verdicts).
+"""The Crosswalk send-path gate: the torch-free half (rule, gate file, verdicts).
 
 crosswalk_s4 fires on things that look like zebra paint: the capture vehicle's own roof,
 brick and paver sidewalks, stop text and stripes, shadows. A second, independent model removes
@@ -8,9 +8,9 @@ right where the label sits. Two halves:
 - **Build** (GPU, offline, once per results file): ``scripts/build_crosswalk_gate.py`` runs the
   segmenter over every pano that has a Crosswalk candidate and writes ``crosswalk_gate.json``
   beside the results file (``<stem>.crosswalk_gate.json`` beside any other file name).
-- **Send**: ``send_to_ps.py`` loads it (``load_for_send``), refuses a missing, stale or
-  other-rule gate, drops the detections the gate says to drop (``SendGate.keeps``, applied in
-  ``send_to_ps.transform_record``), and records the rule in the submission record.
+- **Send**: ``send_to_ps.py`` loads it (``load_for_send``), refuses a missing, stale, malformed
+  or other-rule gate, drops the detections the gate says to drop (``SendGate.keeps``, applied in
+  ``send_to_ps.transform_record``), and records the gate in the submission record.
 
 The rule (``RULE`` = crosswalk_gate_v1; frozen on Juneau on 2026-12-08 and applied unchanged to
 the Rio Linda and Richmond rating pages, docs/crosswalk-send-gate.md):
@@ -21,29 +21,24 @@ the Rio Linda and Richmond rating pages, docs/crosswalk-send-gate.md):
   crosswalk pixel of every view projected into one 2048 x 1024 pano-frame mask.
 - Keep a Crosswalk detection iff a crosswalk mask pixel lies within ``RADIUS`` = 0.02 of it,
   Euclidean in normalized (x, y), with x wrapped at the 360-degree seam.
-- No pixels (the pano could not be fetched or read): fall back to the static rule, on
-  Mapillary only (``STATIC['sources']``). A detection there is kept unless it is static.
-  On any other source a no-pixels detection is dropped, because nothing vouches for it.
-- Static (a capture-vehicle part, fixed in the camera frame): across the detection's
-  sequence, thinned to frames ``thin_m`` = 20 m apart in capture order, at least
-  ``min_hits`` = 3 other frames, and at least ``min_share`` = 10% of them, hold a stored
-  Crosswalk detection within ``radius`` = 0.010 of the same (x, y).
+- No pixels (the pano could not be fetched or read, after retries): the detection is DROPPED,
+  on every source (Jon, 2026-12-08). The gate file lists every such pano, and send_to_ps.py
+  refuses a gate that has any unless --drop-ungated is given, which it records.
 
 The gate file is bound to the results file it was built from (sha256 and byte length), so a
-gate cannot vouch for a file edited after it ran. The rule identity (``rule_identity``) binds
-a campaign: a campaign sent under one rule is never resumed under another.
+gate cannot vouch for a file edited after it ran. A campaign is bound to the rule
+(``rule_identity``) and to the verdicts it was sent under (``SendGate.verdict_digest``): a
+rebuilt gate resumes a campaign only if it judges every line the campaign recorded the same way.
 
 Stdlib only: send_to_ps.py and the tests import it without torch or numpy.
 
 Example::
 
-    >>> verdict(0.004, None, None)
-    True
-    >>> verdict(0.03, None, None), verdict(None, None, None)
+    >>> verdict(0.004, None), verdict(0.02, None)
+    (True, True)
+    >>> verdict(0.02001, None), verdict(None, None)
     (False, False)
-    >>> verdict(None, 'fetch failed', False), verdict(None, 'fetch failed', True)
-    (True, False)
-    >>> verdict(None, 'fetch failed', None)     # no static flag (not Mapillary): drop
+    >>> verdict(None, 'failure: Graph API metadata unavailable')   # no pixels: dropped
     False
 """
 import hashlib
@@ -54,7 +49,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-import geo
+from detectors import beyond_range_gate, on_camera_rig
 from detectors.registry import CROSSWALK, detections_of_type, spec_for
 
 RULE = 'crosswalk_gate_v1'
@@ -72,11 +67,24 @@ SEGMENTER = {
     'source_w': 4096,
     'grid': [2048, 1024],
 }
-STATIC = {'sources': ['mapillary'], 'radius': 0.010, 'min_share': 0.10, 'min_hits': 3,
-          'thin_m': 20.0}
+NO_PIXELS = 'drop'
 # Distances beyond this are stored as null: only "within RADIUS" decides anything.
 MAX_DISTANCE = 0.05
-DET_FIELDS = ['index', 'x', 'y', 'seg_dist', 'static', 'keep']
+DET_FIELDS = ['index', 'x', 'y', 'seg_dist', 'keep']
+
+
+class GateRefused(ValueError):
+    """The gate cannot gate this send. `short` is the reason without the rebuild hint (what a
+    submission record keeps, so no local path lands in a tracked file)."""
+
+    def __init__(self, short, hint=''):
+        super().__init__(short + (f' {hint}' if hint else ''))
+        self.short = short
+
+
+class MissingVerdict(ValueError):
+    """The gate holds no verdict for a sendable detection, or one for another point. The send
+    stops: a gate that cannot vouch for a detection must neither pass nor silently drop it."""
 
 
 def rule_identity():
@@ -86,7 +94,12 @@ def rule_identity():
     identity read back from a file or a submission record compares equal to this one.
     """
     segmenter = dict(SEGMENTER, classes={str(k): v for k, v in SEGMENTER['classes'].items()})
-    return {'rule': RULE, 'radius': RADIUS, 'segmenter': segmenter, 'static_fallback': STATIC}
+    return {'rule': RULE, 'radius': RADIUS, 'segmenter': segmenter, 'no_pixels_policy': NO_PIXELS}
+
+
+def identity_sha256():
+    """sha256 of the rule identity (the build step's cache key, beside the candidate points)."""
+    return hashlib.sha256(json.dumps(rule_identity(), sort_keys=True).encode()).hexdigest()
 
 
 def gate_path_for(results_path):
@@ -108,15 +121,12 @@ def file_digest(path):
     return digest.hexdigest(), size
 
 
-def verdict(seg_dist, no_pixels, static):
-    """Keep one Crosswalk detection? (See the module docstring for the rule.)
-
-    seg_dist: distance to the nearest crosswalk mask pixel, None when none lies within
-    MAX_DISTANCE. no_pixels: None when the segmenter ran, else why it could not.
-    static: the static flag (True/False), or None where it is not computed.
-    """
+def verdict(seg_dist, no_pixels):
+    """Keep one Crosswalk detection? seg_dist: distance to the nearest crosswalk mask pixel,
+    None when none lies within MAX_DISTANCE. no_pixels: None when the segmenter ran, else why
+    it could not (then the detection is dropped)."""
     if no_pixels:
-        return static is False
+        return False
     return seg_dist is not None and seg_dist <= RADIUS
 
 
@@ -128,79 +138,22 @@ def candidates(record, min_confidence):
             if d['confidence'] >= min_confidence]
 
 
-def _wrapped_distance(x1, y1, x2, y2):
-    dx = abs(x1 - x2)
-    dx = min(dx, 1.0 - dx)
-    return math.hypot(dx, y1 - y2)
+def sendable(detection):
+    """Would send_to_ps send this candidate if the gate kept it (the type's rig mask and range
+    gate)? Only for the counts: the gate judges every candidate."""
+    spec = spec_for(LABEL_TYPE)
+    y = detection['y_normalized']
+    return not (spec.mask_rig and on_camera_rig(y)) and not beyond_range_gate(
+        y, spec.min_depression_deg)
 
 
-def static_flags(records, min_confidence, params=None):
-    """{(pano_id, index): bool} for every Crosswalk candidate on a static-rule source.
-
-    Candidates on other sources get no entry (their flag is None). Every stored Crosswalk
-    detection counts toward a hotspot, at any confidence; only candidates are flagged.
-
-    Usage::
-
-        flags = static_flags(records, 0.23)
-        flags[('1026849740504774', 0)]   # True: on the capture vehicle
-    """
-    p = dict(STATIC, **(params or {}))
-    r = p['radius']
-    panos = {}
-    for rec in records:
-        pano = rec['pano']
-        if pano.get('source') not in p['sources']:
-            continue
-        sm = pano.get('source_metadata') or {}
-        panos[pano['panorama_id']] = {
-            'seq': pano.get('sequence_id') or sm.get('sequence') or '?',
-            't': sm.get('captured_at') or 0, 'lat': pano['lat'], 'lng': pano['lng'],
-            'dets': [(d['x_normalized'], d['y_normalized'])
-                     for d in detections_of_type(rec, LABEL_TYPE)],
-            'cands': candidates(rec, min_confidence)}
-    by_seq = defaultdict(list)
-    for pid, v in panos.items():
-        by_seq[v['seq']].append(pid)
-    # Grid buckets one cell wide in each direction (cell >= r), x wrapped, so a query only
-    # looks at its 3 x 3 neighbourhood.
-    n = max(1, int(1.0 / r))
-    flags = {}
-    for pids in by_seq.values():
-        pids.sort(key=lambda q: (panos[q]['t'], q))
-        frames = []
-        for q in pids:
-            if not frames or geo.haversine_m(panos[frames[-1]]['lat'], panos[frames[-1]]['lng'],
-                                             panos[q]['lat'], panos[q]['lng']) >= p['thin_m']:
-                frames.append(q)
-        index = {q: k for k, q in enumerate(frames)}
-        grid = defaultdict(list)
-        for k, q in enumerate(frames):
-            for x, y in panos[q]['dets']:
-                grid[(int(x * n) % n, min(n - 1, int(y * n)))].append((k, x, y))
-        for pid in pids:
-            own = index.get(pid)
-            n_other = len(frames) - (1 if own is not None else 0)
-            for i, d in panos[pid]['cands']:
-                x, y = d['x_normalized'], d['y_normalized']
-                hit = set()
-                cx, cy = int(x * n) % n, min(n - 1, int(y * n))
-                cells = {((cx + a) % n, cy + b) for a in (-1, 0, 1) for b in (-1, 0, 1)}
-                for cell in cells:
-                    for k, hx, hy in grid.get(cell, ()):
-                        if k != own and _wrapped_distance(x, y, hx, hy) <= r:
-                            hit.add(k)
-                h = len(hit)
-                flags[(pid, i)] = (n_other > 0 and h >= p['min_hits']
-                                   and h / n_other >= p['min_share'])
-    return flags
-
-
-def build_gate(results_path, records, distances, min_confidence, segmenter_revision):
+def build_gate(results_path, records, distances, min_confidence, segmenter_revision,
+               environments=None):
     """The gate document for a results file.
 
     distances: {pano_id: {'no_pixels': None or reason, 'seg_dist': {index: float or None}}}
     for every pano with a candidate (scripts/build_crosswalk_gate.py measures them).
+    environments: the software and device the distances came from (recorded, not checked).
     Raises ValueError when a candidate pano has no measurement or the segmenter revision is
     not the rule's.
     """
@@ -208,8 +161,7 @@ def build_gate(results_path, records, distances, min_confidence, segmenter_revis
         raise ValueError(f'segmenter revision {segmenter_revision!r} is not the rule\'s '
                          f'{SEGMENTER_REVISION!r}')
     sha, size = file_digest(results_path)
-    flags = static_flags(records, min_confidence)
-    panos, sources = {}, set()
+    panos, no_pixels, sources = {}, {}, set()
     counts = defaultdict(int)
     for rec in records:
         cands = candidates(rec, min_confidence)
@@ -220,20 +172,23 @@ def build_gate(results_path, records, distances, min_confidence, segmenter_revis
         if pid not in distances:
             raise ValueError(f'pano {pid} has Crosswalk candidates but no segmenter result')
         m = distances[pid]
-        no_pixels = m.get('no_pixels')
+        reason = m.get('no_pixels')
         rows = []
         for i, d in cands:
-            dist = None if no_pixels else m['seg_dist'].get(i)
-            static = flags.get((pid, i))
-            keep = verdict(dist, no_pixels, static)
-            rows.append([i, d['x_normalized'], d['y_normalized'], dist, static, keep])
+            dist = None if reason else m['seg_dist'].get(i)
+            keep = verdict(dist, reason)
+            rows.append([i, d['x_normalized'], d['y_normalized'], dist, keep])
             counts['candidates'] += 1
             counts['keep'] += keep
-            counts['static'] += bool(static)
-            counts['no_pixels_candidates'] += bool(no_pixels)
+            if sendable(d):
+                counts['sendable'] += 1
+                counts['sendable_keep'] += keep
+                counts['sendable_no_pixels'] += bool(reason)
         counts['panos'] += 1
-        counts['no_pixels_panos'] += bool(no_pixels)
-        panos[pid] = {'no_pixels': no_pixels, 'dets': rows}
+        if reason:
+            no_pixels[pid] = reason
+        panos[pid] = {'no_pixels': reason, 'dets': rows}
+    counts['no_pixels_panos'] = len(no_pixels)
     return {
         'version': GATE_FILE_VERSION,
         **rule_identity(),
@@ -244,19 +199,27 @@ def build_gate(results_path, records, distances, min_confidence, segmenter_revis
         'results_bytes': size,
         'sources': sorted(s for s in sources if s),
         'built_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'environments': environments or [],
         'counts': dict(counts),
+        'no_pixels': dict(sorted(no_pixels.items())),
         'det_fields': DET_FIELDS,
         'panos': panos,
     }
 
 
 def write_gate(path, doc):
-    """Write a gate document whole-or-not-at-all (a truncated gate would refuse the send)."""
+    """Write a gate document whole-or-not-at-all (a truncated gate would refuse the send).
+    One pano per line, so the tracked file diffs pano by pano when it is rebuilt."""
     path = Path(path)
     tmp = path.with_name(path.name + '.tmp')
+    head = {k: v for k, v in doc.items() if k != 'panos'}
     with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(doc, f, separators=(',', ':'))
-        f.write('\n')
+        f.write(json.dumps(head, separators=(',', ':'))[:-1] + ',"panos":{\n')
+        items = list(doc['panos'].items())
+        for n, (pid, entry) in enumerate(items):
+            sep = ',' if n < len(items) - 1 else ''
+            f.write(f'{json.dumps(pid)}:{json.dumps(entry, separators=(",", ":"))}{sep}\n')
+        f.write('}}\n')
     os.replace(tmp, path)
 
 
@@ -267,74 +230,112 @@ class SendGate:
         self.path, self.sha256 = Path(path), sha256
         self.min_confidence = doc['min_confidence']
         self.counts = doc.get('counts') or {}
+        self.no_pixels = dict(doc.get('no_pixels') or {})
         self._panos = doc['panos']
 
     def keeps(self, pano_id, index, detection):
-        """Whether the gate keeps this Crosswalk detection. Raises ValueError when the gate
-        holds no verdict for it, or holds one for a different point: a gate that cannot
-        vouch for a detection must not let it through or silently drop it."""
+        """Whether the gate keeps this Crosswalk detection. Raises MissingVerdict when the
+        gate holds no verdict for it, or holds one for a different point."""
         entry = self._panos.get(pano_id)
         row = None
         if entry is not None:
             row = next((r for r in entry['dets'] if r[0] == index), None)
         if row is None:
-            raise ValueError(
+            raise MissingVerdict(
                 f'{self.path.name} holds no verdict for Crosswalk detection {index} of pano '
                 f'{pano_id} (confidence {detection["confidence"]}); it covers detections at or '
                 f'above {self.min_confidence}. Rebuild it: python scripts/build_crosswalk_gate.py')
         if (row[1], row[2]) != (detection['x_normalized'], detection['y_normalized']):
-            raise ValueError(
+            raise MissingVerdict(
                 f'{self.path.name}: detection {index} of pano {pano_id} sits at '
                 f'({detection["x_normalized"]}, {detection["y_normalized"]}) but the gate '
                 f'judged ({row[1]}, {row[2]}). Rebuild the gate.')
-        return bool(row[5])
+        return bool(row[4])
 
-    def record_value(self):
+    def verdict_digest(self, input_file, n_lines):
+        """sha256 of the keep/drop verdicts on the first n_lines non-blank lines of the
+        results file (pano id, index, point, keep). Two gates with equal digests over the
+        lines a campaign recorded put the same labels on the server from those lines."""
+        out = []
+        with open(input_file, encoding='utf-8') as f:
+            seen = 0
+            for line in f:
+                if not line.strip():
+                    continue
+                seen += 1
+                if seen > n_lines:
+                    break
+                pid = (json.loads(line).get('pano') or {}).get('panorama_id')
+                entry = self._panos.get(pid)
+                if entry is not None:
+                    out.append([pid, [[r[0], r[1], r[2], bool(r[4])] for r in entry['dets']]])
+        return hashlib.sha256(json.dumps(out, separators=(',', ':')).encode()).hexdigest()
+
+    def record_value(self, input_file, total_lines, drop_ungated=False):
         """The submission record's `crosswalk_gate` entry for a campaign sent under this gate."""
-        return {**rule_identity(), 'gate_file': self.path.name, 'gate_sha256': self.sha256,
-                'counts': self.counts}
+        value = {**rule_identity(), 'gate_file': self.path.name, 'gate_sha256': self.sha256,
+                 'verdicts_sha256': self.verdict_digest(input_file, total_lines),
+                 'verdicts_lines': total_lines, 'counts': self.counts}
+        if self.no_pixels:
+            value['ungated_dropped'] = {'flag': '--drop-ungated' if drop_ungated else None,
+                                        'labels': self.counts.get('sendable_no_pixels', 0),
+                                        'panos': sorted(self.no_pixels)}
+        return value
 
 
 def load_for_send(results_path, results_sha256, results_bytes, min_confidence):
-    """The SendGate for a results file, or ValueError saying why it cannot gate a send:
-    missing, unreadable, built from another version of the file (sha256 or length),
-    under another rule, or covering fewer detections than this send's threshold reaches."""
+    """The SendGate for a results file, or GateRefused saying why it cannot gate a send:
+    missing, unreadable or malformed, built from another version of the file (sha256 or
+    length), under another rule, or covering fewer detections than this send's threshold
+    reaches. A gate with panos it could not judge (no pixels) loads; the caller decides."""
     path = gate_path_for(results_path)
-    rebuild = f'python scripts/build_crosswalk_gate.py {Path(results_path).as_posix()}'
+    hint = f'Rebuild it: python scripts/build_crosswalk_gate.py {Path(results_path).as_posix()}'
     if not path.exists():
-        raise ValueError(f'no Crosswalk gate beside {Path(results_path).name} ({path.name} '
-                         f'missing). Build it: {rebuild}')
+        raise GateRefused(f'no Crosswalk gate beside {Path(results_path).name} ({path.name} '
+                          f'missing).', hint.replace('Rebuild', 'Build'))
     try:
         raw = path.read_bytes()
         doc = json.loads(raw)
     except (OSError, ValueError) as e:
-        raise ValueError(f'{path.name} is unreadable ({e}). Rebuild it: {rebuild}') from None
-    if doc.get('version') != GATE_FILE_VERSION:
-        raise ValueError(f'{path.name} has format version {doc.get("version")!r}, not '
-                         f'{GATE_FILE_VERSION}. Rebuild it: {rebuild}')
+        raise GateRefused(f'{path.name} is unreadable ({e}).', hint) from None
+    if not isinstance(doc, dict) or doc.get('version') != GATE_FILE_VERSION:
+        version = doc.get('version') if isinstance(doc, dict) else type(doc).__name__
+        raise GateRefused(f'{path.name} has format version {version!r}, not '
+                          f'{GATE_FILE_VERSION}.', hint)
     if (doc.get('results_sha256'), doc.get('results_bytes')) != (results_sha256, results_bytes):
-        raise ValueError(
+        raise GateRefused(
             f'{path.name} describes a different version of {Path(results_path).name} (sha256 '
             f'{str(doc.get("results_sha256"))[:12]}..., {doc.get("results_bytes")} bytes; the '
             f'file is {results_sha256[:12]}..., {results_bytes} bytes): the file changed after '
-            f'the gate was built. Rebuild it: {rebuild}')
+            f'the gate was built.', hint)
     found = {k: doc.get(k) for k in rule_identity()}
     if found != rule_identity():
-        raise ValueError(f'{path.name} was built under another rule ({found.get("rule")!r}, '
-                         f'segmenter revision {(found.get("segmenter") or {}).get("revision")!r}, '
-                         f'radius {found.get("radius")!r}); this code applies {RULE}. '
-                         f'Rebuild it: {rebuild}')
-    if min_confidence < doc.get('min_confidence', math.inf):
-        raise ValueError(f'{path.name} judges Crosswalk detections at or above '
-                         f'{doc.get("min_confidence")}, but this send reaches down to '
-                         f'{min_confidence}. Rebuild it with --min-confidence {min_confidence}.')
+        seg = found.get('segmenter') if isinstance(found.get('segmenter'), dict) else {}
+        raise GateRefused(f'{path.name} was built under another rule ({found.get("rule")!r}, '
+                          f'segmenter revision {seg.get("revision")!r}, radius '
+                          f'{found.get("radius")!r}); this code applies {RULE}.', hint)
+    floor, panos = doc.get('min_confidence'), doc.get('panos')
+    malformed = [k for k, ok in (('min_confidence', isinstance(floor, (int, float))),
+                                 ('panos', isinstance(panos, dict)),
+                                 ('no_pixels', isinstance(doc.get('no_pixels', {}), dict)))
+                 if not ok]
+    if not malformed and not all(isinstance(e, dict) and isinstance(e.get('dets'), list)
+                                 and all(isinstance(r, list) and len(r) == len(DET_FIELDS)
+                                         for r in e['dets']) for e in panos.values()):
+        malformed = ['panos']
+    if malformed:
+        raise GateRefused(f'{path.name} is malformed ({", ".join(malformed)}).', hint)
+    if min_confidence < floor:
+        raise GateRefused(f'{path.name} judges Crosswalk detections at or above {floor}, but '
+                          f'this send reaches down to {min_confidence}.',
+                          f'Rebuild it with --min-confidence {min_confidence}.')
     return SendGate(doc, path, hashlib.sha256(raw).hexdigest())
 
 
 def same_rule(recorded, current):
     """Do two `crosswalk_gate` record values (None = ungated: a campaign sent before the gate
-    existed, or under --no-crosswalk-gate) apply the same rule? The gate file's sha256 is not
-    part of it: a gate rebuilt after a pure append judges the old lines the same way."""
+    existed, or under --no-crosswalk-gate) apply the same rule? Whether they hold the same
+    verdicts is a separate question (send_to_ps.check_send_gate_on_resume)."""
     def ident(v):
         if not v or v.get('overridden'):
             return None

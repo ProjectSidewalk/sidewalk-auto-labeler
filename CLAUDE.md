@@ -458,7 +458,9 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
   type; bands are refused on any file that is not CurbRamp-only.
 - **Crosswalk send gate** (`crosswalk_gate.py`, `scripts/build_crosswalk_gate.py`): a Crosswalk
   send needs `crosswalk_gate.json` built for that exact file (GPU), keeps only what it keeps,
-  and records the rule; `--no-crosswalk-gate` sends ungated (recorded). One rule per campaign.
+  and records the rule; `--no-crosswalk-gate` sends ungated (recorded). One rule, and one set of
+  verdicts on sent lines, per campaign. No pixels = dropped; a gate listing such panos refuses
+  unless `--drop-ungated` (recorded). The gate file is tracked in git.
   `docs/crosswalk-send-gate.md`.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).

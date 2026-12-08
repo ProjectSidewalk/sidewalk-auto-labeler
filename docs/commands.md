@@ -1371,17 +1371,24 @@ Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
 # segmenter (pinned revision) on every pano with a Crosswalk detection >= 0.23 and writes one
 # verdict per detection, bound to the results file's sha256 + byte length. Pixels: --store first
 # (<id[:2]>/<id>.jpg or <id>.jpg), else the run's own source (fetch_pano, as main.py; Mapillary
-# needs MAPILLARY_ACCESS_TOKEN). Resumable through <gate>.cache.jsonl; a retryable fetch failure
-# is retried on the next run. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
+# needs MAPILLARY_ACCESS_TOKEN). A retryable fetch failure is retried (--fetch-retries 3, backoff
+# --fetch-backoff 15 60 240 s); a pano still without pixels is listed in the gate's no_pixels and
+# its labels dropped, and the run ends with "NOT GATED: N pano(s) ... M sendable label(s)".
+# Resumable through <gate>.cache.jsonl (not tracked); a re-run retries the retryable panos. The
+# gate file itself is tracked in git. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
 # ...offline HF cache without refs/main: --checkpoint <cache>/snapshots/4772b6bf...
 
-# SEND: a Crosswalk send refuses a missing / stale / other-rule gate, drops what it drops, prints
-# "Held back by the send gate", and records crosswalk_gate {rule, segmenter revision, gate sha256}
-# in the campaign entry. A campaign cannot switch rules (gated <-> ungated) on resume.
+# SEND: a Crosswalk send refuses a missing / stale / malformed / other-rule gate, drops what it
+# drops, prints "Held back by the send gate", and records crosswalk_gate {rule, segmenter
+# revision, gate sha256, verdicts_sha256} in the campaign entry. A campaign cannot switch rules
+# (gated <-> ungated) on resume, nor resume under a rebuilt gate whose verdicts on the recorded
+# lines differ. A gate listing panos without pixels refuses; --drop-ungated drops their labels
+# and records the flag, the count and the pano ids.
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
-# Finish a campaign sent before the gate existed (Juneau), or send ungated on purpose (recorded):
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop-ungated
+# Finish a campaign sent before the gate existed (Juneau -test), or send ungated (recorded):
 python send_to_ps.py runs/juneau_crosswalk/results.check.jsonl --endpoint <url> --no-crosswalk-gate
 
 # SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:

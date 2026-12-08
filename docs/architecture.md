@@ -614,13 +614,17 @@ bytes, pinned against fixtures captured from main (`tests/test_multitype_submit.
 **Send gate (Crosswalk).** A type whose `DetectorSpec.send_gate` is set (Crosswalk:
 `crosswalk_gate_v1`) is sent only through `crosswalk_gate.json`, built for that exact file by
 `scripts/build_crosswalk_gate.py` (a Vistas segmenter must see crosswalk paint within 0.02 of the
-label; static-only fallback on Mapillary panos without pixels). `crosswalk_gate.load_for_send`
-refuses a missing, stale (sha256 or length), other-rule or too-high-floor gate;
-`transform_record(..., send_gate=)` drops what it drops after the other filters, and
-`SendGate.keeps` raises on a detection it has no verdict for. The campaign entry records
-`crosswalk_gate` (rule identity + gate sha256, or `{overridden, reason}` under
-`--no-crosswalk-gate`); `check_send_gate_on_resume` refuses a rule change mid-campaign, and a
-record without the key reads as ungated. Rule and evidence:
+label; a pano without pixels after the build step's retries is listed in the gate's `no_pixels`
+and its labels dropped). The gate file is tracked in git. `crosswalk_gate.load_for_send`
+refuses a missing, malformed, stale (sha256 or length), other-rule or too-high-floor gate, and
+the send refuses a gate with any `no_pixels` pano unless `--drop-ungated` (recorded as
+`ungated_dropped`: flag, label count, pano ids). `transform_record(..., send_gate=)` drops what
+it drops after the other filters; `SendGate.keeps` raises `MissingVerdict` on a detection it has
+no verdict for, and the send loop stops the run there (nothing of that line sent or marked).
+The campaign entry records `crosswalk_gate` (rule identity, gate sha256, and `verdicts_sha256`
+over the lines the record covers; or `{overridden, reason}` under `--no-crosswalk-gate`);
+`check_send_gate_on_resume` refuses a rule change mid-campaign, and a rebuilt gate whose
+verdicts on the recorded lines differ. A record without the key reads as ungated. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
 
 ## Output format notes

@@ -5,20 +5,25 @@ type's operating point, 0.23; --min-confidence lowers it), run the rule's segmen
 (crosswalk_gate.SEGMENTER: Mask2Former swin-large Mapillary Vistas at a pinned revision, six
 90-degree views pitched -30 degrees, 1024 x 1024) and measure each candidate's distance to
 the nearest crosswalk pixel in the pano frame. crosswalk_gate.build_gate turns those
-distances, plus the static flags for Mapillary, into per-detection verdicts, bound to the
-results file's sha256 and byte length. send_to_ps.py refuses a Crosswalk send without it.
+distances into per-detection verdicts, bound to the results file's sha256 and byte length.
+send_to_ps.py refuses a Crosswalk send without it.
 
 Pixels come from --store (a local pano store, `<id[:2]>/<id>.jpg` or `<id>.jpg`) when the
 pano is there, otherwise from the run's own imagery source (sources.get_source(...).fetch_pano,
 the call main.py makes; Mapillary reads MAPILLARY_ACCESS_TOKEN from the environment or
-./.env). --no-fetch uses the store only. A pano without pixels is recorded as `no_pixels`
-with the reason; the gate then falls back to the static rule on Mapillary and drops the
-detection elsewhere (crosswalk_gate.verdict). A retryable fetch failure is not cached, so a
-re-run retries it. Pixels are not kept.
+./.env). --no-fetch uses the store only. A retryable fetch failure (status `failure`, or
+an exception) is retried --fetch-retries times with backoff; a deterministic skip (gone, not
+a 360 pano) is not. A pano still without pixels is listed in the gate file's `no_pixels` with
+the reason, its detections are dropped, and send_to_ps.py refuses the gate unless
+--drop-ungated is given. The run ends by saying how many panos and sendable labels it could
+not gate; a re-run retries the retryable ones. Pixels are not kept.
+
+The gate file records the software and device the distances came from (`environments`), and
+is tracked in git beside the run's submission records.
 
 Resumable: each pano's measurement is appended to `<gate file>.cache.jsonl` as it finishes;
-a re-run reuses every cached pano whose candidate points and segmenter revision match, so a
-pure append to the results file (a gap fill) only measures the new panos.
+a re-run reuses every cached pano whose candidate points and rule identity match, so a pure
+append to the results file (a gap fill) only measures the new panos.
 
 Usage (GPU; klone `sal` env, or any CUDA box):
 
@@ -132,6 +137,10 @@ class Segmenter:
         self.revision = getattr(self.model.config, '_commit_hash', None)
         if not self.revision and checkpoint:
             self.revision = Path(checkpoint).name
+        import transformers
+        self.environment = {'torch': torch.__version__, 'transformers': transformers.__version__,
+                            'cuda': torch.version.cuda, 'device': torch.cuda.get_device_name(0),
+                            'dtype': 'float16'}
         if self.revision != cg.SEGMENTER_REVISION:
             raise SystemExit(f'segmenter revision {self.revision!r} is not the rule\'s '
                              f'{cg.SEGMENTER_REVISION!r} (crosswalk_gate.SEGMENTER_REVISION)')
@@ -190,19 +199,43 @@ def source_name(pano):
     return src if src in ('mapillary', 'panoramax') else 'gsv'
 
 
-def main():
+def fetch_with_retries(source, pano, retries, backoff):
+    """(image or None, no_pixels reason or None, retryable). Retries a `failure` status or an
+    exception up to `retries` times, sleeping backoff[k] (the last value repeats) between
+    tries; a `skipped` status is deterministic and returned at once."""
+    reason = None
+    for attempt in range(retries + 1):
+        try:
+            got = source.fetch_pano(pano['panorama_id'], pano['lat'], pano['lng'])
+        except Exception as e:   # a network or decode error: as retryable as a failure status
+            got = {'status': 'failure', 'reason': f'{type(e).__name__}: {e}'}
+        if got.get('status') == 'success':
+            return got['image'], None, False
+        reason = f"{got.get('status')}: {got.get('reason')}"
+        if got.get('status') == 'skipped':
+            return None, reason, False
+        if attempt < retries:
+            time.sleep(backoff[min(attempt, len(backoff) - 1)])
+    return None, f'{reason} (after {retries + 1} tries)', True
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('results', help='a run directory (its results.jsonl) or a results file')
     ap.add_argument('--store', help='local pano store read before fetching')
     ap.add_argument('--no-fetch', action='store_true',
                     help='never fetch from the imagery source; panos missing from --store '
                          'are recorded as no_pixels')
+    ap.add_argument('--fetch-retries', type=int, default=3,
+                    help='retries of a retryable fetch failure (default 3)')
+    ap.add_argument('--fetch-backoff', type=float, nargs='+', default=[15.0, 60.0, 240.0],
+                    help='seconds between retries (the last value repeats)')
     ap.add_argument('--min-confidence', type=float, default=None,
                     help='judge Crosswalk detections at or above this (default: the type\'s '
                          'operating point); a send may not reach below it')
     ap.add_argument('--checkpoint', help='local snapshot directory of the segmenter (offline '
                                          'cache); default: the hub id at the pinned revision')
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
 
     results = Path(a.results)
     if results.is_dir():
@@ -212,6 +245,7 @@ def main():
     floor = cg.default_min_confidence() if a.min_confidence is None else a.min_confidence
     gate_path = cg.gate_path_for(results)
     cache_path = gate_path.with_name(gate_path.name + '.cache.jsonl')
+    identity = cg.identity_sha256()
 
     with open(results, encoding='utf-8') as f:
         records = [json.loads(line) for line in f if line.strip()]
@@ -230,10 +264,11 @@ def main():
                 if line.strip():
                     e = json.loads(line)
                     cached[e['pano_id']] = e
+
     def reusable(pid):
         e = cached.get(pid)
         return (e is not None and e['points'] == points[pid] and not e.get('retryable')
-                and e.get('revision') == cg.SEGMENTER_REVISION)
+                and e.get('identity') == identity)
     todo = [rec for rec in todo if not reusable(rec['pano']['panorama_id'])]
     log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
         f'{len(points) - len(todo)} cached, {len(todo)} to measure')
@@ -260,13 +295,10 @@ def main():
                     if name not in prepared:
                         source.prepare()
                         prepared.add(name)
-                    got = source.fetch_pano(pid, pano['lat'], pano['lng'])
-                    if got.get('status') == 'success':
-                        image = got['image']
-                    else:
-                        no_pixels = f"{got.get('status')}: {got.get('reason')}"
-                        retryable = got.get('status') != 'skipped'
-                entry = {'pano_id': pid, 'points': points[pid], 'revision': seg.revision,
+                    image, no_pixels, retryable = fetch_with_retries(
+                        source, pano, a.fetch_retries, a.fetch_backoff)
+                entry = {'pano_id': pid, 'points': points[pid], 'identity': identity,
+                         'revision': seg.revision, 'environment': seg.environment,
                          'no_pixels': no_pixels, 'retryable': retryable, 'seg_dist': {}}
                 if image is not None:
                     xw = seg.crosswalk_mask(image, maps)
@@ -282,13 +314,22 @@ def main():
     distances = {pid: {'no_pixels': cached[pid].get('no_pixels'),
                        'seg_dist': {int(i): d for i, d in cached[pid]['seg_dist'].items()}}
                  for pid in points}
-    doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION)
+    envs = {}
+    for pid in points:
+        key = json.dumps(cached[pid].get('environment'), sort_keys=True)
+        envs[key] = envs.get(key, 0) + 1
+    environments = [dict(json.loads(k) or {}, panos=n) for k, n in sorted(envs.items())]
+    doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION, environments)
     cg.write_gate(gate_path, doc)
-    retry = sum(1 for pid in points if cached[pid].get('retryable'))
     log(f'wrote {gate_path}: {json.dumps(doc["counts"])}')
-    if retry:
-        log(f'WARNING: {retry} pano(s) failed to fetch (retryable) and fall back to the static '
-            f'rule in this gate; re-run to retry them.')
+    if doc['no_pixels']:
+        retry = sum(1 for pid in doc['no_pixels'] if cached[pid].get('retryable'))
+        log(f'NOT GATED: {len(doc["no_pixels"])} pano(s) without pixels ({retry} retryable), '
+            f'carrying {doc["counts"].get("sendable_no_pixels", 0)} sendable Crosswalk '
+            f'label(s); their labels are dropped, and send_to_ps.py refuses this gate unless '
+            f'--drop-ungated is given. Re-run to retry: {", ".join(list(doc["no_pixels"])[:5])}'
+            f'{", ..." if len(doc["no_pixels"]) > 5 else ""}')
+    return doc
 
 
 if __name__ == '__main__':

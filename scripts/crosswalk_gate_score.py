@@ -18,9 +18,12 @@ The per-card probe file is not committed; its sha256 is in the doc.
 
 Estimates: "unsure" cards are left out. A stratified page weights each stratum by its share of
 the population (static / non-static, the page's sampling strata); the kept set's precision
-weights each stratum by its estimated kept labels, with a normal-approximation 95% interval.
-The Wilson interval on the raw kept cards (k/n) is printed beside it, which is the honest
-interval when every kept card is a crosswalk.
+weights each stratum by its estimated kept labels, and the share of real crosswalks kept weights
+each stratum by its estimated real crosswalks. Intervals: a 95% Wilson interval per stratum,
+combined with the same weights (lower bounds summed, upper bounds summed). That is conservative,
+and unlike a normal approximation it does not collapse to zero width on a 0/n or n/n stratum.
+On one stratum it is the plain Wilson interval. The page strata come from the sampling script's
+static rule, not from any rule the send path applies.
 """
 import argparse
 import csv
@@ -59,15 +62,27 @@ def load_verdicts(sample, ratings_path):
     return v, notes
 
 
+def combined(parts):
+    """(estimate, lo, hi) of sum w * k/n over [(w, k, n)], each stratum with its Wilson bounds."""
+    parts = [(w, k, n) for w, k, n in parts if n and w]
+    tot = sum(w for w, _, _ in parts)
+    if not tot:
+        return (float('nan'),) * 3
+    est = sum(w / tot * k / n for w, k, n in parts)
+    lo = sum(w / tot * wilson(k, n)[0] for w, k, n in parts)
+    hi = sum(w / tot * wilson(k, n)[1] for w, k, n in parts)
+    return est, lo, hi
+
+
 def score(sample, v, keep):
-    """(precision, lo, hi, labels kept, real crosswalks kept, share kept, parts, k, n)."""
+    """{precision, lo, hi, kept, kept_true, true, recall, rlo, rhi, parts, k, n}."""
     decided = [c for c in sample['cards'] if v.get(c['card_id']) in ('crosswalk', 'not_crosswalk')]
     strata = sorted({c.get('stratum') or 'all' for c in decided})
     N = sample['population']
     Nh = ({'all': N} if strata == ['all'] else
           {'static': sample['population_static'], 'non_static': N - sample['population_static']})
     kept_labels = kept_true = true = 0.0
-    parts, pw, k_all, n_all = [], [], 0, 0
+    parts, prec, rec, k_all, n_all = [], [], [], 0, 0
     for h in strata:
         dh = [c for c in decided if (c.get('stratum') or 'all') == h]
         kh = [c for c in dh if keep(c['card_id'])]
@@ -78,14 +93,12 @@ def score(sample, v, keep):
         true += Nh[h] * yes_all / len(dh)
         parts.append(f'{h} {yes}/{len(kh)}')
         k_all, n_all = k_all + yes, n_all + len(kh)
-        if kh:
-            pw.append((Nh[h] * len(kh) / len(dh), yes / len(kh), len(kh)))
-    tot = sum(K for K, _, _ in pw)
-    est = sum(K / tot * p for K, p, _ in pw)
-    var = sum((K / tot) ** 2 * p * (1 - p) / max(1, n - 1) for K, p, n in pw)
-    h95 = 1.96 * math.sqrt(var)
-    return (est, max(0.0, est - h95), min(1.0, est + h95), kept_labels, kept_true,
-            kept_true / true if true else float('nan'), parts, k_all, n_all, true)
+        prec.append((Nh[h] * len(kh) / len(dh), yes, len(kh)))
+        rec.append((Nh[h] * yes_all / len(dh), yes, yes_all))
+    est, lo, hi = combined(prec)
+    r, rlo, rhi = combined(rec)
+    return dict(precision=est, lo=lo, hi=hi, kept=kept_labels, kept_true=kept_true, true=true,
+                recall=r, rlo=rlo, rhi=rhi, parts=parts, k=k_all, n=n_all)
 
 
 def main():
@@ -112,12 +125,12 @@ def main():
     print(f"{sample['city']}: {len(v)} rated, verdicts {dict(Counter(v.values()))}; "
           f"population {sample['population']:,} labels as sent")
     for name, keep in gates.items():
-        est, lo, hi, kept, kept_true, share, parts, k, n, true = score(sample, v, keep)
-        wl, wh = wilson(k, n)
-        print(f'  {name:25s} precision {est:.3f} [{lo:.3f}, {hi:.3f}] ({", ".join(parts)}; '
-              f'Wilson on {k}/{n} [{wl:.2f}, {wh:.2f}]); labels kept ~{kept:,.0f} of '
-              f'{sample["population"]:,}; real crosswalks kept ~{kept_true:,.0f} of {true:,.0f} '
-              f'({share:.2f})')
+        s = score(sample, v, keep)
+        print(f'  {name:25s} precision {s["precision"]:.3f} [{s["lo"]:.2f}, {s["hi"]:.2f}] '
+              f'(kept cards that are crosswalks: {", ".join(s["parts"])}); labels kept '
+              f'~{s["kept"]:,.0f} of {sample["population"]:,}; real crosswalks kept '
+              f'~{s["kept_true"]:,.0f} of {s["true"]:,.0f}: {s["recall"]:.2f} '
+              f'[{s["rlo"]:.2f}, {s["rhi"]:.2f}]')
     if a.notes:
         for verdict, note in notes:
             print(f'    [{verdict}] {note}')

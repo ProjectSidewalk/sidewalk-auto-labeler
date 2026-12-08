@@ -1783,35 +1783,65 @@ def _gate_text_of(value: Optional[Dict[str, Any]]) -> str:
 
 def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
                               file_types: list, gate_values: Dict[str, Dict[str, Any]],
-                              record_path: Path) -> None:
+                              record_path: Path, send_gates: Dict[str, Any],
+                              input_file: Path) -> Optional[str]:
     """Refuse (ValueError) to resume a campaign under another send gate than it was sent under.
 
-    A gate only removes labels, and PS is insert-only, so a campaign that switched rules
+    A gate only removes labels, and PS is insert-only, so a campaign that changed its gate
     mid-way would hold part of the city under each, and its record could count only one.
-    Like a changed --min-confidence, that is refused. The comparison is the rule's identity
-    (crosswalk_gate.same_rule: rule, radius, segmenter revision, static fallback), not the
-    gate file's hash. A recorded entry without `crosswalk_gate` was sent before the gate
-    existed, which reads as ungated, the same as --no-crosswalk-gate: Juneau, live on prod
-    without the gate, resumes only under --no-crosswalk-gate.
+    Two things must hold, against the campaign entry (the endpoint entry of a single-type file,
+    `types[T]` of a multi-type one):
+
+    - the same RULE (crosswalk_gate.same_rule: rule, radius, segmenter, no-pixels policy). A
+      recorded entry without `crosswalk_gate` was sent before the gate existed, which reads as
+      ungated, the same as --no-crosswalk-gate: Juneau resumes only under that flag;
+    - the same VERDICTS. A gate file other than the recorded one (rebuilt after a gap-fill
+      append, or after a retried fetch, or on another machine) resumes only if it judges every
+      line the record covers exactly as the recorded gate did (`verdicts_sha256` over the
+      record's `total_lines`, crosswalk_gate.SendGate.verdict_digest). Otherwise labels the
+      server holds, or lacks, would no longer match what the record recounts.
+
+    Returns a note when a rebuilt gate was accepted on equal verdicts, else None.
     """
     endpoint = canonical_endpoint(endpoint_url)
     here = (record.get('endpoints') or {}).get(endpoint) or {}
+    notes = []
     for label_type, value in sorted(gate_values.items()):
         entry = (here.get('types') or {}).get(label_type) if len(file_types) > 1 else here
         if not entry or not entry.get('submitted_lines'):
             continue
         recorded = entry.get('crosswalk_gate')
-        if crosswalk_gate.same_rule(recorded, value):
+        if not crosswalk_gate.same_rule(recorded, value):
+            current = None if value.get('overridden') else value
+            raise ValueError(
+                f"{record_path.name} says the {label_type} campaign to {endpoint} was sent under "
+                f"send gate {_gate_text_of(recorded)}, but this run applies "
+                f"{_gate_text_of(current)}. A gate removes labels and PS is insert-only, so "
+                f"switching rules mid-campaign leaves the city under two rules and the record "
+                f"unable to count what is live. Finish the campaign under the rule it started "
+                f"with{' (--no-crosswalk-gate)' if crosswalk_gate.same_rule(recorded, None) else ''}"
+                f", or start a new campaign under a new name. --ignore-submission-guard overrides.")
+        if value.get('overridden') or recorded.get('gate_sha256') == value.get('gate_sha256'):
             continue
-        current = None if value.get('overridden') else value
-        raise ValueError(
-            f"{record_path.name} says the {label_type} campaign to {endpoint} was sent under "
-            f"send gate {_gate_text_of(recorded)}, but this run applies "
-            f"{_gate_text_of(current)}. A gate removes labels and PS is insert-only, so "
-            f"switching rules mid-campaign leaves the city under two rules and the record "
-            f"unable to count what is live. Finish the campaign under the rule it started with"
-            f"{' (--no-crosswalk-gate)' if crosswalk_gate.same_rule(recorded, None) else ''}, "
-            f"or start a new campaign under a new name. --ignore-submission-guard overrides.")
+        lines = recorded.get('verdicts_lines')
+        gate = send_gates[label_type]
+        same = (isinstance(lines, int) and recorded.get('verdicts_sha256')
+                and gate.verdict_digest(input_file, lines) == recorded['verdicts_sha256'])
+        if not same:
+            raise ValueError(
+                f"{record_path.name} says the {label_type} campaign to {endpoint} was sent under "
+                f"gate file sha256 {str(recorded.get('gate_sha256'))[:12]}..., and "
+                f"{gate.path.name} is now {gate.sha256[:12]}... with different keep/drop verdicts "
+                f"on the {lines} line(s) that record covers. Resuming would send or withhold "
+                f"labels on lines already sent under the old verdicts, and the record could no "
+                f"longer count what is live. Restore the gate file the campaign was sent under "
+                f"(it is tracked in git), or start a new campaign under a new name. "
+                f"--ignore-submission-guard overrides.")
+        notes.append(f"{label_type}: {gate.path.name} was rebuilt "
+                     f"({str(recorded.get('gate_sha256'))[:12]}... -> {gate.sha256[:12]}...) and "
+                     f"judges all {lines} recorded line(s) exactly as before, so the campaign "
+                     f"resumes under it.")
+    return " ".join(notes) or None
 
 
 def write_submission_record(record_path: Path, input_file: Path, digest: str, total_lines: int,
@@ -2076,6 +2106,7 @@ def process_jsonl_file(
     allow_mixed_decode: bool = False,
     allow_mixed_border: bool = False,
     no_crosswalk_gate: bool = False,
+    drop_ungated: bool = False,
 ) -> None:
     """
     Process a JSONL file containing detections from main.py by reading each line and sending
@@ -2118,6 +2149,8 @@ def process_jsonl_file(
             such a type is sent only through the gate file built for this exact file
             (crosswalk_gate.load_for_send), and a missing, stale or other-rule gate refuses
             the run. The override is written into the submission record.
+        drop_ungated: Send through a gate that lists panos it could not judge (no pixels
+            after retries), dropping their labels; refused without it. Recorded.
     """
     input_file = Path(file_path)
 
@@ -2293,9 +2326,11 @@ def process_jsonl_file(
                 print(f"NOTE (range gate): {gate_note}")
 
     # The Crosswalk send gate (crosswalk_gate.py): a type whose spec names one is sent only
-    # through the gate file built for this exact file. A missing, stale or other-rule gate
-    # refuses; --no-crosswalk-gate sends the type ungated and the record says so. A dry run
-    # applies a gate that loads and otherwise previews ungated, saying what a real run would do.
+    # through the gate file built for this exact file. A missing, stale, malformed or other-rule
+    # gate refuses, and so does a gate with panos it could not judge (no pixels) unless
+    # --drop-ungated drops their labels; --no-crosswalk-gate sends the type ungated. Every
+    # override is recorded. A dry run applies a gate that loads (with its no-pixel labels
+    # dropped) and otherwise previews ungated, saying what a real run would do instead.
     send_gates: Dict[str, Any] = {}
     gate_values: Dict[str, Dict[str, Any]] = {}
     for t in file_types:
@@ -2303,15 +2338,16 @@ def process_jsonl_file(
             continue
         floor = type_states[t][1] if multi_type else min_confidence
         try:
-            loaded = crosswalk_gate.load_for_send(input_file, digest, total_bytes, floor)
-            problem = None
-        except ValueError as e:
-            loaded, problem = None, str(e)
+            loaded, problem = crosswalk_gate.load_for_send(input_file, digest, total_bytes,
+                                                           floor), None
+        except crosswalk_gate.GateRefused as e:
+            loaded, problem = None, e
         if no_crosswalk_gate:
             print(f"WARNING (--no-crosswalk-gate): {t} is sent WITHOUT its send gate"
                   + (f" ({problem})" if problem else "") + ".")
             gate_values[t] = {"overridden": True,
-                              "reason": "--no-crosswalk-gate" + (f": {problem}" if problem else "")}
+                              "reason": "--no-crosswalk-gate"
+                                        + (f": {problem.short}" if problem else "")}
             continue
         if loaded is None:
             if dry_run:
@@ -2319,18 +2355,48 @@ def process_jsonl_file(
                       f"dry run shows {t} ungated.")
                 continue
             raise ValueError(f"{problem}  (--no-crosswalk-gate sends {t} without it, recorded)")
-        send_gates[t], gate_values[t] = loaded, loaded.record_value()
+        counts = loaded.counts
         print(f"{t} send gate: {loaded.path.name} ({crosswalk_gate.RULE}; keeps "
-              f"{loaded.counts.get('keep', '?')} of {loaded.counts.get('candidates', '?')} "
-              f"candidates at or above {loaded.min_confidence}).")
-    if gate_values and not dry_run and previous_record:
+              f"{counts.get('sendable_keep', '?')} of {counts.get('sendable', '?')} sendable "
+              f"candidates at or above {loaded.min_confidence}; "
+              f"{counts.get('sendable_no_pixels', 0)} of them on "
+              f"{len(loaded.no_pixels)} pano(s) without pixels).")
+        if loaded.no_pixels:
+            ids = sorted(loaded.no_pixels)
+            what = (f"{loaded.path.name} could not judge {len(ids)} pano(s) (no pixels after "
+                    f"retries: {', '.join(ids[:5])}{', ...' if len(ids) > 5 else ''}), which "
+                    f"carry {counts.get('sendable_no_pixels', '?')} sendable {t} label(s).")
+            if drop_ungated:
+                print(f"WARNING (--drop-ungated): {what} They are dropped, and the record lists "
+                      f"the panos.")
+            elif dry_run:
+                print(f"NOTE (dry run, {t} send gate): a real run would REFUSE: {what} This dry "
+                      f"run drops them.")
+            else:
+                raise ValueError(
+                    f"{what} Rebuild the gate to retry the fetches (python "
+                    f"scripts/build_crosswalk_gate.py {input_file.as_posix()}), or pass "
+                    f"--drop-ungated to send without those labels; PS is insert-only, so a "
+                    f"label dropped from a sent line is not sent later. The flag and the panos "
+                    f"are recorded.")
+        send_gates[t] = loaded
+        gate_values[t] = loaded.record_value(input_file, total_lines, drop_ungated)
+    if gate_values and (gate_record if dry_run else previous_record):
         try:
-            check_send_gate_on_resume(previous_record, endpoint_url, file_types, gate_values,
-                                      record_path)
+            gate_note = check_send_gate_on_resume(
+                gate_record if dry_run else previous_record, endpoint_url, file_types,
+                gate_values, record_path, send_gates, input_file)
+            if gate_note:
+                print(f"NOTE (send gate): {gate_note}")
         except ValueError as e:
-            if not ignore_guard:
+            if dry_run:
+                print(f"NOTE (dry run, send gate): a real run would REFUSE: {e}")
+            elif not ignore_guard:
                 raise
-            print(f"WARNING (--ignore-submission-guard): {e}")
+            else:
+                print(f"WARNING (--ignore-submission-guard): {e} The record will recount every "
+                      f"sent line under this run's gate, so its label count may no longer match "
+                      f"what is live.")
 
     # ...and that its pano positions were checked and passed (SidewalkWebpage#5361). Same
     # shape: a dry run is exempt, the override downgrades the refusal to a warning.
@@ -2366,6 +2432,7 @@ def process_jsonl_file(
     filtered_detections = 0
     gated_detections = {t: 0 for t in file_types if gates[t] is not None}   # issue #192
     send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
+    gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
     attempted = 0          # records touched this run; what --limit caps
     limit_reached = False
     interrupted = False
@@ -2482,6 +2549,11 @@ def process_jsonl_file(
                     error_count += 1
                     print(f"Line {line_number}: Invalid JSON - {e}")
                     continue
+                except crosswalk_gate.MissingVerdict as e:
+                    # Not a per-line error: the gate does not describe this file's detections,
+                    # so stop here (nothing of this line is sent) and fail the run below.
+                    gate_stop = f"Line {line_number}: {e}"
+                    break
                 except Exception as e:
                     error_count += 1
                     print(f"Line {line_number}: Unexpected error - {e}")
@@ -2595,6 +2667,8 @@ def process_jsonl_file(
                  f"Re-run to continue from here ({where_recorded} records what already landed)."))
     if interrupted:
         raise SystemExit(130)
+    if gate_stop:
+        raise ValueError(f"stopped: {gate_stop}")
 
 
 def main() -> None:
@@ -2679,6 +2753,14 @@ def main() -> None:
              "submission record, and a campaign cannot switch between gated and ungated."
     )
     parser.add_argument(
+        "--drop-ungated", action="store_true",
+        help="Send through a Crosswalk gate that lists panos it could not judge (no pixels "
+             "after the build step's retries), dropping those panos' Crosswalk labels. Without "
+             "it such a gate refuses the send: rebuild the gate first to retry the fetches. PS "
+             "is insert-only, so a dropped label on a sent line is not sent later. The flag, "
+             "the label count and the pano ids are written into the submission record."
+    )
+    parser.add_argument(
         "--allow-store-file",
         action="store_true",
         help="Submit a file rebuilt from the Project Sidewalk pano store "
@@ -2757,7 +2839,7 @@ def main() -> None:
                            args.ignore_position_check, args.max_confidence,
                            args.reposition_live_city, args.allow_store_file,
                            args.allow_mixed_decode, args.allow_mixed_border,
-                           args.no_crosswalk_gate)
+                           args.no_crosswalk_gate, args.drop_ungated)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
 
