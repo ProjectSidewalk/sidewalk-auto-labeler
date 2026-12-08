@@ -34,6 +34,7 @@ from urllib.parse import urlparse
 import requests
 from dotenv import load_dotenv
 
+import crosswalk_gate
 import position_check
 from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE,
                        beyond_range_gate, borders_in_file, decodes_in_file, on_camera_rig,
@@ -240,7 +241,8 @@ def _spec_gate(spec, range_gate: RangeGate) -> Optional[float]:
 def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = None,
                      max_confidence: Optional[float] = None,
                      mask_rig: bool = True, label_type: Optional[str] = None,
-                     range_gate: RangeGate = True) -> Dict[str, Any]:
+                     range_gate: RangeGate = True,
+                     send_gate: Optional['crosswalk_gate.SendGate'] = None) -> Dict[str, Any]:
     """
     Convert a main.py JSONL record into the payload expected by Project Sidewalk.
 
@@ -278,6 +280,13 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
     names that type, and carries that type's model provenance (registry.provenance_for).
     Without it, the record must be single-type and is transformed exactly as before #168;
     a multi-type record RAISES ValueError rather than sending every type under one name.
+
+    send_gate is a loaded crosswalk_gate.SendGate: for a type whose spec names a send gate
+    (DetectorSpec.send_gate; Crosswalk), every detection that passes the filters above is
+    kept only if the gate keeps it (crosswalk_gate.SendGate.keeps, which raises when the gate
+    holds no verdict for it). None sends the type ungated, which is how a campaign sent before
+    the gate, or under --no-crosswalk-gate, is recounted. Ignored for a type without a gate,
+    so CurbRamp is never touched.
     """
     if label_type is None:
         types = record_types(data)
@@ -301,12 +310,15 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
     # just below 1.0, which would round to width -- one past the last column; a no-op for
     # every argmax record), y unwrapped and always < height.
     width, height = modified_data['pano']['width'], modified_data['pano']['height']
+    gated = send_gate if spec.send_gate is not None else None
+    pano_id = (data.get('pano') or {}).get('panorama_id')
     shipped = [
-        detection for detection in detections
+        detection for index, detection in enumerate(detections)
         if detection['confidence'] >= min_confidence
         and (max_confidence is None or detection['confidence'] < max_confidence)
         and not (mask_rig and on_camera_rig(detection['y_normalized']))
         and not beyond_range_gate(detection['y_normalized'], gate)
+        and (gated is None or gated.keeps(pano_id, index, detection))
     ]
     modified_data['labels'] = []
     for detection in shipped:
@@ -1650,7 +1662,8 @@ def check_live_positions(input_file: Path, endpoint_url: str, trust_own_record: 
 
 def count_labels(input_file: Path, line_numbers: Set[int], min_confidence: float,
                  max_confidence: Optional[float] = None, mask_rig: bool = True,
-                 label_type: Optional[str] = None, range_gate: RangeGate = True) -> int:
+                 label_type: Optional[str] = None, range_gate: RangeGate = True,
+                 send_gate: Optional['crosswalk_gate.SendGate'] = None) -> int:
     """How many labels the given lines of the JSONL submit at `min_confidence`.
 
     Recounted from the file and the sidecar rather than accumulated in memory, so the record
@@ -1666,6 +1679,9 @@ def count_labels(input_file: Path, line_numbers: Set[int], min_confidence: float
 
     `range_gate` is held to the same rule as `mask_rig` (issue #192): a recount passes the
     record's `range_gate_deg` (absent = None = a campaign sent ungated), never this run's.
+
+    `send_gate` replays the Crosswalk gate the campaign was sent under (None = ungated); the
+    resume guard (check_send_gate_on_resume) makes sure it is the recorded rule.
     """
     if not line_numbers:
         return 0
@@ -1675,7 +1691,7 @@ def count_labels(input_file: Path, line_numbers: Set[int], min_confidence: float
             if line_number in line_numbers and line.strip():
                 labels += len(transform_record(json.loads(line), min_confidence,
                                                max_confidence, mask_rig, label_type,
-                                               range_gate)['labels'])
+                                               range_gate, send_gate)['labels'])
     return labels
 
 
@@ -1741,6 +1757,63 @@ def _recorded_range_gate(entry: Dict[str, Any], label_type: str, first: bool,
     return gate, (spec_gate is not None or 'range_gate_deg' in entry or gate is not None)
 
 
+def _gate_entry(previous: Dict[str, Any], value: Dict[str, Any]) -> Dict[str, Any]:
+    """The `crosswalk_gate` entry to write over a campaign entry's previous one. A gate rebuilt
+    under the same rule (after a pure append, say) has a new sha256; the ones it replaced are
+    kept in `superseded_gate_sha256`, so the record still names every gate file that judged a
+    sent line."""
+    value = dict(value)
+    old = previous.get('crosswalk_gate') or {}
+    superseded = list(old.get('superseded_gate_sha256') or [])
+    if old.get('gate_sha256') and old['gate_sha256'] != value.get('gate_sha256'):
+        superseded.append(old['gate_sha256'])
+    if superseded:
+        value['superseded_gate_sha256'] = superseded
+    return value
+
+
+def _gate_text_of(value: Optional[Dict[str, Any]]) -> str:
+    """A recorded `crosswalk_gate` value as the messages print it."""
+    if not value:
+        return "none (sent before the gate existed)"
+    if value.get('overridden'):
+        return "none (--no-crosswalk-gate)"
+    return f"{value.get('rule')} (segmenter {(value.get('segmenter') or {}).get('revision', '?')[:12]})"
+
+
+def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
+                              file_types: list, gate_values: Dict[str, Dict[str, Any]],
+                              record_path: Path) -> None:
+    """Refuse (ValueError) to resume a campaign under another send gate than it was sent under.
+
+    A gate only removes labels, and PS is insert-only, so a campaign that switched rules
+    mid-way would hold part of the city under each, and its record could count only one.
+    Like a changed --min-confidence, that is refused. The comparison is the rule's identity
+    (crosswalk_gate.same_rule: rule, radius, segmenter revision, static fallback), not the
+    gate file's hash. A recorded entry without `crosswalk_gate` was sent before the gate
+    existed, which reads as ungated, the same as --no-crosswalk-gate: Juneau, live on prod
+    without the gate, resumes only under --no-crosswalk-gate.
+    """
+    endpoint = canonical_endpoint(endpoint_url)
+    here = (record.get('endpoints') or {}).get(endpoint) or {}
+    for label_type, value in sorted(gate_values.items()):
+        entry = (here.get('types') or {}).get(label_type) if len(file_types) > 1 else here
+        if not entry or not entry.get('submitted_lines'):
+            continue
+        recorded = entry.get('crosswalk_gate')
+        if crosswalk_gate.same_rule(recorded, value):
+            continue
+        current = None if value.get('overridden') else value
+        raise ValueError(
+            f"{record_path.name} says the {label_type} campaign to {endpoint} was sent under "
+            f"send gate {_gate_text_of(recorded)}, but this run applies "
+            f"{_gate_text_of(current)}. A gate removes labels and PS is insert-only, so "
+            f"switching rules mid-campaign leaves the city under two rules and the record "
+            f"unable to count what is live. Finish the campaign under the rule it started with"
+            f"{' (--no-crosswalk-gate)' if crosswalk_gate.same_rule(recorded, None) else ''}, "
+            f"or start a new campaign under a new name. --ignore-submission-guard overrides.")
+
+
 def write_submission_record(record_path: Path, input_file: Path, digest: str, total_lines: int,
                             total_bytes: int, submitted_lines: Set[int], endpoint_url: str,
                             min_confidence: float, previous: Dict[str, Any],
@@ -1756,7 +1829,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             label_types: Optional[list] = None,
                             type_frames: Optional[Dict[str, Dict[str, Any]]] = None,
                             store_note: Optional[str] = None,
-                            range_gates: Optional[Dict[str, Optional[float]]] = None) -> None:
+                            range_gates: Optional[Dict[str, Optional[float]]] = None,
+                            send_gates: Optional[Dict[str, Any]] = None,
+                            gate_values: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -1791,7 +1866,16 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     `range_gates` = {T: the cut this run applied} overrides it per type; process_jsonl_file
     passes it, and it differs from the recorded cut only when range_gate_on_resume has
     proven the change safe (adoption).
+
+    `send_gates` = {T: the crosswalk_gate.SendGate this run applied} and `gate_values` = {T:
+    the `crosswalk_gate` entry to record} cover a type with a send gate (Crosswalk): the
+    campaign entry (the endpoint entry of a single-type file, `types[T]` of a multi-type one)
+    gets `crosswalk_gate` = the rule, the segmenter revision and the gate file's sha256, or
+    {overridden, reason} under --no-crosswalk-gate, and its labels are recounted through the
+    same gate. Absent for every type without a send gate, so a CurbRamp record is unchanged.
     """
+    send_gates = send_gates or {}
+    gate_values = gate_values or {}
     now = datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')
     single_type = label_types[0] if label_types else CURB_RAMP
     endpoint = canonical_endpoint(endpoint_url)
@@ -1854,12 +1938,15 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                 "submitted_lines": len(lines),
                 "labels_submitted": count_labels(input_file, lines, confidence,
                                                  mask_rig=masked, label_type=label_type,
-                                                 range_gate=gate),
+                                                 range_gate=gate,
+                                                 send_gate=send_gates.get(label_type)),
                 "min_confidence": confidence,
                 "rig_masked": masked,
             }
             if write_gate:
                 entry["range_gate_deg"] = gate
+            if label_type in gate_values:
+                entry["crosswalk_gate"] = _gate_entry(type_state, gate_values[label_type])
             type_state.update(entry)
             type_state.update({
                 "first_submission_utc": type_state.get('first_submission_utc', now),
@@ -1890,10 +1977,13 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         state["rig_masked"] = base_masked
         if write_gate:
             state["range_gate_deg"] = gate
+        if single_type in gate_values:
+            state["crosswalk_gate"] = _gate_entry(state, gate_values[single_type])
         state.update({
             "submitted_lines": len(submitted_lines),
             "labels_submitted": count_labels(input_file, submitted_lines, min_confidence,
-                                             mask_rig=base_masked, range_gate=gate),
+                                             mask_rig=base_masked, range_gate=gate,
+                                             send_gate=send_gates.get(single_type)),
             "min_confidence": min_confidence,
             "first_submission_utc": state.get('first_submission_utc', now),
             "last_submission_utc": now,
@@ -1985,6 +2075,7 @@ def process_jsonl_file(
     allow_store_file: bool = False,
     allow_mixed_decode: bool = False,
     allow_mixed_border: bool = False,
+    no_crosswalk_gate: bool = False,
 ) -> None:
     """
     Process a JSONL file containing detections from main.py by reading each line and sending
@@ -2023,6 +2114,10 @@ def process_jsonl_file(
         allow_mixed_decode: Submit a file that mixes peak decodes, or whose decode differs
             from campaigns already recorded beside it (see ``check_detection_decode``).
         allow_mixed_border: The same for peak border rules (see ``check_detection_border``).
+        no_crosswalk_gate: Send a type with a send gate (Crosswalk) WITHOUT it. By default
+            such a type is sent only through the gate file built for this exact file
+            (crosswalk_gate.load_for_send), and a missing, stale or other-rule gate refuses
+            the run. The override is written into the submission record.
     """
     input_file = Path(file_path)
 
@@ -2197,6 +2292,46 @@ def process_jsonl_file(
             if gate_note:
                 print(f"NOTE (range gate): {gate_note}")
 
+    # The Crosswalk send gate (crosswalk_gate.py): a type whose spec names one is sent only
+    # through the gate file built for this exact file. A missing, stale or other-rule gate
+    # refuses; --no-crosswalk-gate sends the type ungated and the record says so. A dry run
+    # applies a gate that loads and otherwise previews ungated, saying what a real run would do.
+    send_gates: Dict[str, Any] = {}
+    gate_values: Dict[str, Dict[str, Any]] = {}
+    for t in file_types:
+        if spec_for(t).send_gate is None:
+            continue
+        floor = type_states[t][1] if multi_type else min_confidence
+        try:
+            loaded = crosswalk_gate.load_for_send(input_file, digest, total_bytes, floor)
+            problem = None
+        except ValueError as e:
+            loaded, problem = None, str(e)
+        if no_crosswalk_gate:
+            print(f"WARNING (--no-crosswalk-gate): {t} is sent WITHOUT its send gate"
+                  + (f" ({problem})" if problem else "") + ".")
+            gate_values[t] = {"overridden": True,
+                              "reason": "--no-crosswalk-gate" + (f": {problem}" if problem else "")}
+            continue
+        if loaded is None:
+            if dry_run:
+                print(f"NOTE (dry run, {t} send gate): a real run would REFUSE: {problem} This "
+                      f"dry run shows {t} ungated.")
+                continue
+            raise ValueError(f"{problem}  (--no-crosswalk-gate sends {t} without it, recorded)")
+        send_gates[t], gate_values[t] = loaded, loaded.record_value()
+        print(f"{t} send gate: {loaded.path.name} ({crosswalk_gate.RULE}; keeps "
+              f"{loaded.counts.get('keep', '?')} of {loaded.counts.get('candidates', '?')} "
+              f"candidates at or above {loaded.min_confidence}).")
+    if gate_values and not dry_run and previous_record:
+        try:
+            check_send_gate_on_resume(previous_record, endpoint_url, file_types, gate_values,
+                                      record_path)
+        except ValueError as e:
+            if not ignore_guard:
+                raise
+            print(f"WARNING (--ignore-submission-guard): {e}")
+
     # ...and that its pano positions were checked and passed (SidewalkWebpage#5361). Same
     # shape: a dry run is exempt, the override downgrades the refusal to a warning.
     position_state: Optional[Dict[str, Any]] = None
@@ -2230,6 +2365,7 @@ def process_jsonl_file(
     skipped_count = 0
     filtered_detections = 0
     gated_detections = {t: 0 for t in file_types if gates[t] is not None}   # issue #192
+    send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
     attempted = 0          # records touched this run; what --limit caps
     limit_reached = False
     interrupted = False
@@ -2307,29 +2443,39 @@ def process_jsonl_file(
                     # Parse a line of JSON and convert to the PS payload format.
                     json_data = json.loads(line)
 
-                    def payload_of(label_type, range_gate):
+                    def payload_of(label_type, range_gate, send_gate=None):
                         """The PS payload of one type of this line (None: the single type)."""
                         if label_type is not None:
                             return transform_record(json_data, type_states[label_type][1], None,
                                                     label_type=label_type,
-                                                    range_gate=range_gate)
+                                                    range_gate=range_gate,
+                                                    send_gate=send_gate)
                         return transform_record(
                             json_data, min_confidence, max_confidence, range_gate=range_gate,
-                            label_type=file_types[0] if 'label_types' in json_data else None)
+                            label_type=file_types[0] if 'label_types' in json_data else None,
+                            send_gate=send_gate)
                     if multi_type:
                         # One payload per type that ran on this pano and is not yet sent
                         # (a resume after a half-sent line sends only the missing types).
-                        parts = [(t, payload_of(t, gates[t])) for t in record_types(json_data)
+                        parts = [(t, payload_of(t, gates[t], send_gates.get(t)))
+                                 for t in record_types(json_data)
                                  if line_number not in type_states[t][0]]
                     else:
-                        parts = [(None, payload_of(None, gates[file_types[0]]))]
+                        parts = [(None, payload_of(None, gates[file_types[0]],
+                                                   send_gates.get(file_types[0])))]
                     # What the range gate held back (issue #192), counted apart from the
-                    # confidence and rig filters: the same payload without the gate.
+                    # confidence and rig filters: the same payload without the gate. Then
+                    # what the send gate held back on top of it, the same way.
                     for label_type, part in parts:
                         t = label_type or file_types[0]
+                        if t in send_gated:
+                            held = (len(payload_of(label_type, gates[t])['labels'])
+                                    - len(part['labels']))
+                            send_gated[t] += held
+                            filtered_detections -= held
                         if t in gated_detections:
                             held = (len(payload_of(label_type, False)['labels'])
-                                    - len(part['labels']))
+                                    - len(payload_of(label_type, gates[t])['labels']))
                             gated_detections[t] += held
                             filtered_detections -= held
                 except json.JSONDecodeError as e:
@@ -2410,7 +2556,8 @@ def process_jsonl_file(
                                 {t: (load_submitted_lines(path), confidence)
                                  for t, (_, confidence, path) in type_states.items()},
                                 min_confidence_from if multi_type else None,
-                                file_types, type_frames, store_note, gates)
+                                file_types, type_frames, store_note, gates,
+                                send_gates, gate_values)
         record_written = True
 
     # Print summary.
@@ -2433,6 +2580,10 @@ def process_jsonl_file(
         print("Held back by the range gate (issue #192; kept in the file, not submitted): "
               + ", ".join(f"{t} {n} (shallower than {gates[t]:g} deg below the horizon)"
                           for t, n in gated_detections.items()))
+    if send_gated:
+        # Only when a send gate was applied, so every other run prints as before.
+        print("Held back by the send gate (crosswalk_gate.py; kept in the file, not submitted): "
+              + ", ".join(f"{t} {n} ({send_gates[t].path.name})" for t, n in send_gated.items()))
     if record_written:
         print(f"Submission record:             {record_path.name}")
     if limit_reached:
@@ -2519,6 +2670,15 @@ def main() -> None:
              "submission record."
     )
     parser.add_argument(
+        "--no-crosswalk-gate", action="store_true",
+        help="Send Crosswalk labels WITHOUT the send gate. By default a Crosswalk send needs "
+             "crosswalk_gate.json (or <stem>.crosswalk_gate.json) built for this exact file by "
+             "scripts/build_crosswalk_gate.py, and keeps only the labels it keeps; a missing, "
+             "stale or other-rule gate refuses the run. Use it to finish a campaign that was "
+             "sent before the gate existed (Juneau); the override is written into the "
+             "submission record, and a campaign cannot switch between gated and ungated."
+    )
+    parser.add_argument(
         "--allow-store-file",
         action="store_true",
         help="Submit a file rebuilt from the Project Sidewalk pano store "
@@ -2596,7 +2756,8 @@ def main() -> None:
                            args.min_confidence, args.limit, args.ignore_submission_guard,
                            args.ignore_position_check, args.max_confidence,
                            args.reposition_live_city, args.allow_store_file,
-                           args.allow_mixed_decode, args.allow_mixed_border)
+                           args.allow_mixed_decode, args.allow_mixed_border,
+                           args.no_crosswalk_gate)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
 

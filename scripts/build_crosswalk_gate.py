@@ -1,0 +1,295 @@
+"""Build the Crosswalk send gate for a results file (GPU step): crosswalk_gate.json beside it.
+
+For every pano with a Crosswalk candidate (a stored Crosswalk detection at or above the
+type's operating point, 0.23; --min-confidence lowers it), run the rule's segmenter
+(crosswalk_gate.SEGMENTER: Mask2Former swin-large Mapillary Vistas at a pinned revision, six
+90-degree views pitched -30 degrees, 1024 x 1024) and measure each candidate's distance to
+the nearest crosswalk pixel in the pano frame. crosswalk_gate.build_gate turns those
+distances, plus the static flags for Mapillary, into per-detection verdicts, bound to the
+results file's sha256 and byte length. send_to_ps.py refuses a Crosswalk send without it.
+
+Pixels come from --store (a local pano store, `<id[:2]>/<id>.jpg` or `<id>.jpg`) when the
+pano is there, otherwise from the run's own imagery source (sources.get_source(...).fetch_pano,
+the call main.py makes; Mapillary reads MAPILLARY_ACCESS_TOKEN from the environment or
+./.env). --no-fetch uses the store only. A pano without pixels is recorded as `no_pixels`
+with the reason; the gate then falls back to the static rule on Mapillary and drops the
+detection elsewhere (crosswalk_gate.verdict). A retryable fetch failure is not cached, so a
+re-run retries it. Pixels are not kept.
+
+Resumable: each pano's measurement is appended to `<gate file>.cache.jsonl` as it finishes;
+a re-run reuses every cached pano whose candidate points and segmenter revision match, so a
+pure append to the results file (a gap fill) only measures the new panos.
+
+Usage (GPU; klone `sal` env, or any CUDA box):
+
+    python scripts/build_crosswalk_gate.py runs/rio_linda_crosswalk
+    python scripts/build_crosswalk_gate.py runs/juneau_crosswalk/results.jsonl --store /path/to/store --no-fetch
+
+Torch and transformers are imported only inside Segmenter, so the helpers here import
+without them.
+"""
+import argparse
+import json
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+REPO = Path(__file__).resolve().parents[1]
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+import crosswalk_gate as cg  # noqa: E402
+
+VIEW = cg.SEGMENTER['views']['size']
+PITCH = cg.SEGMENTER['views']['pitch']
+FOV = cg.SEGMENTER['views']['fov']
+YAWS = cg.SEGMENTER['views']['yaws']
+SOURCE_W = cg.SEGMENTER['source_w']
+GW, GH = cg.SEGMENTER['grid']
+CLASS_IDS = tuple(sorted(cg.SEGMENTER['classes']))
+
+
+def log(*a):
+    print(time.strftime('%H:%M:%S'), *a, flush=True)
+
+
+def view_maps(yaw_deg):
+    """Pano-normalized (X, Y) of every pixel centre of one view, each (VIEW, VIEW): a
+    gnomonic, roll-free view at yaw_deg pitched PITCH (RampNet equirect_tiling's math)."""
+    yaw, pitch = math.radians(yaw_deg), math.radians(PITCH)
+    cp = math.cos(pitch)
+    f = np.array([cp * math.sin(yaw), math.sin(pitch), cp * math.cos(yaw)])
+    r = np.cross([0.0, 1.0, 0.0], f)
+    r /= np.linalg.norm(r)
+    up = np.cross(f, r)
+    t = math.tan(math.radians(FOV) / 2.0)
+    uu = ((np.arange(VIEW) + 0.5) / VIEW * 2.0 - 1.0) * t
+    vv = (1.0 - (np.arange(VIEW) + 0.5) / VIEW * 2.0) * t
+    a, b = uu[None, :], vv[:, None]
+    d = [f[i] + a * r[i] + b * up[i] for i in range(3)]
+    n = np.sqrt(d[0] ** 2 + d[1] ** 2 + d[2] ** 2)
+    lon = np.arctan2(d[0] / n, d[2] / n)
+    lat = np.arcsin(np.clip(d[1] / n, -1, 1))
+    X = (lon / (2 * math.pi) + 0.5) % 1.0
+    Y = np.clip(0.5 - lat / math.pi, 0.0, 1.0 - 1e-9)
+    return X, Y
+
+
+def render(src, X, Y):
+    """Nearest-neighbour sample of an (H, W, 3) pano array at normalized (X, Y)."""
+    sh, sw = src.shape[:2]
+    sx = np.clip((X * sw).astype(np.int64), 0, sw - 1)
+    sy = np.clip((Y * sh).astype(np.int64), 0, sh - 1)
+    return Image.fromarray(src[sy, sx])
+
+
+def mask_distance(mask, x, y, max_d=cg.MAX_DISTANCE):
+    """Distance in normalized (x, y) from (x, y) to the nearest True pixel centre of a
+    (GH, GW) pano-frame mask, x wrapped at the seam; None when none lies within max_d.
+
+        >>> m = np.zeros((GH, GW), bool); m[512, 0] = True
+        >>> mask_distance(m, 1.0 - 0.5 / GW, 512.5 / GH)    # across the seam: one pixel
+        0.00049
+    """
+    gh, gw = mask.shape
+    px, py = int(x * gw) % gw, min(gh - 1, int(y * gh))
+    rx, ry = int(math.ceil(max_d * gw)) + 1, int(math.ceil(max_d * gh)) + 1
+    cols = np.arange(px - rx, px + rx + 1) % gw
+    rows = np.arange(max(0, py - ry), min(gh, py + ry + 1))
+    win = mask[np.ix_(rows, cols)]
+    if not win.any():
+        return None
+    yy, xx = np.nonzero(win)
+    gx = (cols[xx] + 0.5) / gw
+    gy = (rows[yy] + 0.5) / gh
+    dx = np.abs(gx - x)
+    dx = np.minimum(dx, 1 - dx)
+    d = float(np.sqrt(dx ** 2 + (gy - y) ** 2).min())
+    return round(d, 5) if d <= max_d else None
+
+
+class Segmenter:
+    """The rule's segmenter at its pinned revision, fp16 on CUDA (as the rule was frozen)."""
+
+    def __init__(self, checkpoint=None):
+        import torch
+        from transformers import AutoImageProcessor, Mask2FormerForUniversalSegmentation
+        if not torch.cuda.is_available():
+            raise SystemExit('the gate is built on a CUDA GPU (fp16, as the rule was frozen)')
+        self.torch = torch
+        # A local snapshot directory (an offline HF cache without refs/main) is named by its
+        # commit; otherwise the hub id is loaded at the pinned revision.
+        path, kw = ((checkpoint, {}) if checkpoint else
+                    (cg.SEGMENTER_ID, {'revision': cg.SEGMENTER_REVISION}))
+        self.processor = AutoImageProcessor.from_pretrained(path, **kw)
+        self.processor.size = {'height': VIEW, 'width': VIEW}
+        self.model = (Mask2FormerForUniversalSegmentation.from_pretrained(path, **kw)
+                      .eval().half().to('cuda'))
+        self.revision = getattr(self.model.config, '_commit_hash', None)
+        if not self.revision and checkpoint:
+            self.revision = Path(checkpoint).name
+        if self.revision != cg.SEGMENTER_REVISION:
+            raise SystemExit(f'segmenter revision {self.revision!r} is not the rule\'s '
+                             f'{cg.SEGMENTER_REVISION!r} (crosswalk_gate.SEGMENTER_REVISION)')
+        id2label = {int(k): v for k, v in self.model.config.id2label.items()}
+        for cid, name in cg.SEGMENTER['classes'].items():
+            if id2label.get(cid) != name:
+                raise SystemExit(f'class {cid} is {id2label.get(cid)!r}, expected {name!r}')
+
+    def segment(self, image):
+        """(VIEW, VIEW) int64 class map of one view image."""
+        torch = self.torch
+        inputs = self.processor(images=image, return_tensors='pt')
+        inputs = {k: (v.to('cuda').half() if v.is_floating_point() else v.to('cuda'))
+                  for k, v in inputs.items()}
+        with torch.inference_mode():
+            out = self.model(**inputs)
+        mask_probs = out.masks_queries_logits.float().sigmoid()
+        class_probs = out.class_queries_logits.float().softmax(-1)[..., :-1]
+        semantic = torch.einsum('bqc,bqhw->bchw', class_probs, mask_probs)[0]
+        seg = semantic.argmax(0)
+        seg = torch.nn.functional.interpolate(seg[None, None].float(), size=(VIEW, VIEW),
+                                              mode='nearest')[0, 0]
+        return seg.to(torch.int64).cpu().numpy()
+
+    def crosswalk_mask(self, image, maps):
+        """(GH, GW) bool pano-frame mask of the crosswalk classes, OR over the six views."""
+        im = image.convert('RGB')
+        if im.width > SOURCE_W:
+            im = im.resize((SOURCE_W, SOURCE_W // 2), Image.BILINEAR)
+        src = np.asarray(im)
+        xw = np.zeros((GH, GW), bool)
+        for yaw in YAWS:
+            X, Y = maps[yaw]
+            sel = np.isin(self.segment(render(src, X, Y)), CLASS_IDS)
+            gx = (X * GW).astype(np.int64) % GW
+            gy = (Y * GH).astype(np.int64)
+            xw[gy[sel], gx[sel]] = True
+        return xw
+
+
+def store_image(store, pano_id):
+    """The pano's JPEG from a local store (sharded or flat layout), or None."""
+    if store is None:
+        return None
+    for p in (Path(store) / pano_id[:2] / f'{pano_id}.jpg', Path(store) / f'{pano_id}.jpg'):
+        if p.is_file():
+            im = Image.open(p)
+            im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
+            return im
+    return None
+
+
+def source_name(pano):
+    """The sources/ module for a pano block (legacy GSV records store streetlevel's string)."""
+    src = pano.get('source')
+    return src if src in ('mapillary', 'panoramax') else 'gsv'
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('results', help='a run directory (its results.jsonl) or a results file')
+    ap.add_argument('--store', help='local pano store read before fetching')
+    ap.add_argument('--no-fetch', action='store_true',
+                    help='never fetch from the imagery source; panos missing from --store '
+                         'are recorded as no_pixels')
+    ap.add_argument('--min-confidence', type=float, default=None,
+                    help='judge Crosswalk detections at or above this (default: the type\'s '
+                         'operating point); a send may not reach below it')
+    ap.add_argument('--checkpoint', help='local snapshot directory of the segmenter (offline '
+                                         'cache); default: the hub id at the pinned revision')
+    a = ap.parse_args()
+
+    results = Path(a.results)
+    if results.is_dir():
+        results = results / 'results.jsonl'
+    if not results.is_file():
+        raise SystemExit(f'{results}: no such results file')
+    floor = cg.default_min_confidence() if a.min_confidence is None else a.min_confidence
+    gate_path = cg.gate_path_for(results)
+    cache_path = gate_path.with_name(gate_path.name + '.cache.jsonl')
+
+    with open(results, encoding='utf-8') as f:
+        records = [json.loads(line) for line in f if line.strip()]
+    todo, points = [], {}
+    for rec in records:
+        cands = cg.candidates(rec, floor)
+        if cands:
+            pid = rec['pano']['panorama_id']
+            points[pid] = [[i, d['x_normalized'], d['y_normalized']] for i, d in cands]
+            todo.append(rec)
+
+    cached = {}
+    if cache_path.exists():
+        with open(cache_path, encoding='utf-8') as f:
+            for line in f:
+                if line.strip():
+                    e = json.loads(line)
+                    cached[e['pano_id']] = e
+    def reusable(pid):
+        e = cached.get(pid)
+        return (e is not None and e['points'] == points[pid] and not e.get('retryable')
+                and e.get('revision') == cg.SEGMENTER_REVISION)
+    todo = [rec for rec in todo if not reusable(rec['pano']['panorama_id'])]
+    log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
+        f'{len(points) - len(todo)} cached, {len(todo)} to measure')
+
+    if todo:
+        from dotenv import load_dotenv
+        load_dotenv()
+        from sources import get_source
+        prepared = set()
+        seg = Segmenter(a.checkpoint)
+        maps = {yaw: view_maps(yaw) for yaw in YAWS}
+        status = {}
+        with open(cache_path, 'a', encoding='utf-8', newline='\n') as cache:
+            for k, rec in enumerate(todo, 1):
+                pano = rec['pano']
+                pid = pano['panorama_id']
+                t0 = time.time()
+                image, no_pixels, retryable = store_image(a.store, pid), None, False
+                if image is None and a.no_fetch:
+                    no_pixels = 'not in --store (--no-fetch)'
+                elif image is None:
+                    name = source_name(pano)
+                    source = get_source(name)
+                    if name not in prepared:
+                        source.prepare()
+                        prepared.add(name)
+                    got = source.fetch_pano(pid, pano['lat'], pano['lng'])
+                    if got.get('status') == 'success':
+                        image = got['image']
+                    else:
+                        no_pixels = f"{got.get('status')}: {got.get('reason')}"
+                        retryable = got.get('status') != 'skipped'
+                entry = {'pano_id': pid, 'points': points[pid], 'revision': seg.revision,
+                         'no_pixels': no_pixels, 'retryable': retryable, 'seg_dist': {}}
+                if image is not None:
+                    xw = seg.crosswalk_mask(image, maps)
+                    entry['seg_dist'] = {str(i): mask_distance(xw, x, y) for i, x, y in points[pid]}
+                kind = 'measured' if image is not None else 'retryable' if retryable else 'no_pixels'
+                status[kind] = status.get(kind, 0) + 1
+                cache.write(json.dumps(entry) + '\n')
+                cache.flush()
+                cached[pid] = entry
+                if k % 25 == 0 or k == len(todo):
+                    log(f'[{k}/{len(todo)}] {pid} {time.time() - t0:.2f} s; {status}')
+
+    distances = {pid: {'no_pixels': cached[pid].get('no_pixels'),
+                       'seg_dist': {int(i): d for i, d in cached[pid]['seg_dist'].items()}}
+                 for pid in points}
+    doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION)
+    cg.write_gate(gate_path, doc)
+    retry = sum(1 for pid in points if cached[pid].get('retryable'))
+    log(f'wrote {gate_path}: {json.dumps(doc["counts"])}')
+    if retry:
+        log(f'WARNING: {retry} pano(s) failed to fetch (retryable) and fall back to the static '
+            f'rule in this gate; re-run to retry them.')
+
+
+if __name__ == '__main__':
+    main()
