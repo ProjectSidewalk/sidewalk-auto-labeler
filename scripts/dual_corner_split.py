@@ -33,13 +33,13 @@ Arms (pre-registered, section 1 of the doc):
   split+randmember    reference for the placement clause: the rule's sub-sites, one random
                       member each
 
-Usage:
-    python scripts/dual_corner_split.py tune bend --runs-root runs \\
-        --inventory bend=<scratch>/inv/bend/inventory.geojson         # Bend only
-    python scripts/dual_corner_split.py score bend gainesville --runs-root runs \\
-        --inventory bend=<scratch>/inv/bend/inventory.geojson \\
-        --inventory gainesville=<scratch>/inv/gainesville/inventory.geojson
+Usage (the committed CSVs; <scratch>/runs is staged as the doc's Replication says: the
+verified inventory_oracle snapshots and Gainesville's first 35,204 results lines):
+    python scripts/dual_corner_split.py tune bend --runs-root <scratch>/runs     # Bend only
+    python scripts/dual_corner_split.py score bend gainesville --runs-root <scratch>/runs
     python scripts/dual_corner_split.py verdict
+--inventory CITY=PATH scores another snapshot (e.g. the 2026-11-27 fresh pulls); it is
+labelled SUBSTITUTE unless its sha256 matches the record.
 
 No network, no GPU. numpy, scipy and shapely (as BVE).
 """
@@ -54,9 +54,12 @@ from pathlib import Path
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-for _p in (REPO_ROOT / 'scripts', REPO_ROOT):  # root ends up first (scripts/position_check.py is a shim)
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
+# Root ends up first (scripts/position_check.py is a shim). Forced, not gap-filled, as
+# tests/conftest.py explains: a "not in" guard can leave scripts/ in front of the root.
+for _p in (str(REPO_ROOT / 'scripts'), str(REPO_ROOT)):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
 
 import best_view_emission as bve  # noqa: E402
 import fuse_sites as fs  # noqa: E402
@@ -596,14 +599,32 @@ def verdict(rows, boots, city=CONFIRM_CITY, tier=0.30, frame='auto', setting='ru
 
 # ---------------------------------------------------------------------------------- CLI
 
+def _shown_path(file):
+    """The inventory path to record: a `<runs-root>/...` placeholder (the default snapshot,
+    as best_view_emission.load_points names it) passes through untouched; a path inside the
+    repo is kept; any other path keeps only its last three parts, so no machine-specific
+    absolute path is recorded.
+
+    Example:
+        >>> _shown_path('<runs-root>/bend/inventory_oracle/inventory.geojson')
+        '<runs-root>/bend/inventory_oracle/inventory.geojson'
+        >>> _shown_path('/no/such/scratch/inv/bend/inventory.geojson')
+        '<external>/inv/bend/inventory.geojson'
+    """
+    if str(file).startswith('<runs-root>/'):
+        return str(file)
+    f = Path(file).resolve()
+    if REPO_ROOT in f.parents:
+        return str(file)
+    return '<external>/' + '/'.join(f.parts[-3:])
+
+
 def _inventory(args, city):
     paths = dict(s.split('=', 1) for s in args.inventory)
     inv_ll, prov = bve.load_points(city, args.runs_root, paths.get(city))
     results = Path(args.runs_root) / city / 'results.jsonl'
     prov['results_sha256'] = fs.file_sha256(results)
-    f = Path(prov['file']).resolve()
-    if REPO_ROOT not in f.parents:          # never record a machine-specific absolute path
-        prov['file'] = '<external>/' + '/'.join(f.parts[-3:])
+    prov['file'] = _shown_path(prov['file'])
     print(f'{city}: inventory {prov["status"]} ({prov["kept"]} kept), results sha256 '
           f'{prov["results_sha256"][:12]}', file=sys.stderr)
     return inv_ll, prov, results

@@ -111,11 +111,11 @@ def test_select_follows_the_preregistered_objective():
     assert dcs.select(rows)['n_labels'] == 30          # none reach it: highest coverage
 
 
-def _rows(cov_all, cov_split, gain, lo):
-    base = dict(city='gainesville', tier='0.3000', frame='auto')
+def _rows(cov_all, cov_split, gain, lo, city='gainesville', setting='rule'):
+    base = dict(city=city, tier='0.3000', frame='auto')
     rows = [dict(base, arm='all', setting='rule', covered_r5=str(cov_all)),
-            dict(base, arm='best+split', setting='rule', covered_r5=str(cov_split))]
-    boots = [dict(base, setting='rule', p90_gain=str(gain), p90_gain_lo='0', p90_gain_hi='0',
+            dict(base, arm='best+split', setting=setting, covered_r5=str(cov_split))]
+    boots = [dict(base, setting=setting, p90_gain=str(gain), p90_gain_lo='0', p90_gain_hi='0',
                   cov_diff_vs_best_random_split='0.01',
                   cov_diff_vs_best_random_split_lo=str(lo),
                   cov_diff_vs_best_random_split_hi='0.02')]
@@ -127,4 +127,39 @@ def test_verdict_clauses():
     assert dcs.verdict(*_rows(0.89, 0.875, 0.9, 0.001))[0] == dcs.FAIL    # (i)
     assert dcs.verdict(*_rows(0.89, 0.885, 0.4, 0.001))[0] == dcs.FAIL    # (ii)
     assert dcs.verdict(*_rows(0.89, 0.885, 0.9, -0.001))[0] == dcs.FAIL   # (iii)
+    assert dcs.verdict(*_rows(0.89, 0.885, 0.9, 0.0))[0] == dcs.FAIL      # (iii) CI touches 0
     assert dcs.verdict([], [])[0] == dcs.UNDETERMINED
+
+
+def test_verdict_reads_the_confirmatory_city_and_the_rule_setting(tmp_path):
+    import best_view_emission as bve
+    # Bend passes, Gainesville fails clause (iii): the confirmatory verdict is FAIL.
+    br, bb = _rows(0.91, 0.905, 1.3, 0.001, city='bend')
+    gr, gb = _rows(0.89, 0.885, 0.9, -0.001)
+    # a passing `knee` row listed first must not stand in for the rule's own row
+    kr, kb = _rows(0.89, 0.885, 0.9, 0.001, setting='knee')
+    assert dcs.verdict(kr[1:] + gr, kb + gb)[0] == dcs.FAIL
+    assert dcs.verdict(kr[1:] + gr, kb + gb, setting='knee')[0] == dcs.PASS
+    for city, rows, boots in (('bend', br, bb), ('gainesville', gr, gb)):
+        bve.write_csv(tmp_path / f'{city}_arms.csv', rows)
+        bve.write_csv(tmp_path / f'{city}_bootstrap.csv', boots)
+    assert dcs.cmd_verdict(N(out=str(tmp_path))) == dcs.FAIL
+
+
+def test_covered_vector_needs_one_label_within_5_m_of_a_pool_ramp():
+    inv = np.array([[0.0, 0.0], [20.0, 0.0], [40.0, 0.0]])
+    pool = np.array([True, True, False])
+    cov = dcs.covered_vector(inv, pool, np.array([[1.0, 0.0], [25.1, 0.0], [40.0, 0.0]]))
+    assert cov.tolist() == [True, False, False]
+
+
+def test_site_plan_keeps_the_best_member_in_part_k():
+    def det(pid, e, y):
+        return N(operational=True, pano_id=pid, det_index=0, y=y, conf=0.5, e=e, n=0.0, cov=I)
+    # the best member (largest dip, y 0.80) is in the group at e = 6
+    dets = [det('a', 0.0, 0.60), det('b', 0.2, 0.61), det('c', 6.0, 0.80), det('d', 6.2, 0.62)]
+    labels = {(d.pano_id, 0): N(e=d.e, n=0.0, range_m=5.0 + d.e) for d in dets}
+    p = dcs.SitePlan(N(id=7, members=[(d, None) for d in dets]), labels)
+    assert p.best == ('c', 0) and p.keep == (2, 3) and p.other == (0, 1)
+    assert p.k_keep == ('c', 0) and p.k_other == ('b', 0)
+    assert p.label_sep == pytest.approx(5.8) and p.other_range == pytest.approx(5.2)
