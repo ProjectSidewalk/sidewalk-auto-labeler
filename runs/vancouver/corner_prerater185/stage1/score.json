@@ -1350,6 +1350,1953 @@
    }
   }
  },
+ "per_stratum": {
+  "argon_multi_r1": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 28,
+     "cant_tell": 3,
+     "present": 3
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 5,
+    "flag_rate": 0.15151515151515152,
+    "flag_wilson95": [
+     0.06650359257960956,
+     0.30920213138460484
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 3,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.10917030567685562
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 63,
+     "cant_tell": 1,
+     "present": 2
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 3,
+    "flag_rate": 0.047619047619047616,
+    "flag_wilson95": [
+     0.016325872842212416,
+     0.13091177556835826
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 1,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.033942558746736094
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 62,
+     "cant_tell": 20,
+     "present": 1
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 21,
+    "flag_rate": 0.27631578947368424,
+    "flag_wilson95": [
+     0.18840105352742306,
+     0.38575577699701535
+    ],
+    "flag_present": 1,
+    "flag_cant_tell": 20,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.0998580217699952
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 187,
+     "cant_tell": 4,
+     "present": 5
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 7,
+    "flag_rate": 0.03664921465968586,
+    "flag_wilson95": [
+     0.017864045764811088,
+     0.07370572167704938
+    ],
+    "flag_present": 4,
+    "flag_cant_tell": 3,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.2672897196261692
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "cant_tell": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 2,
+    "flag_rate": 1.0,
+    "flag_wilson95": [
+     0.34237195288961925,
+     1.0
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.0
+   }
+  },
+  "argon_multi_r2": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 28,
+     "cant_tell": 3,
+     "present": 3
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 5,
+    "flag_rate": 0.15151515151515152,
+    "flag_wilson95": [
+     0.06650359257960956,
+     0.30920213138460484
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 3,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.10917030567685562
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 61,
+     "cant_tell": 1,
+     "present": 4
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 5,
+    "flag_rate": 0.07936507936507936,
+    "flag_wilson95": [
+     0.03437534033651937,
+     0.17270528011541472
+    ],
+    "flag_present": 4,
+    "flag_cant_tell": 1,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.04142011834319496
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 64,
+     "cant_tell": 18,
+     "present": 1
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 19,
+    "flag_rate": 0.25,
+    "flag_wilson95": [
+     0.16628799382577897,
+     0.3577696402897699
+    ],
+    "flag_present": 1,
+    "flag_cant_tell": 18,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.09710218607015768
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 187,
+     "cant_tell": 5,
+     "present": 4
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 7,
+    "flag_rate": 0.03664921465968586,
+    "flag_wilson95": [
+     0.017864045764811088,
+     0.07370572167704938
+    ],
+    "flag_present": 3,
+    "flag_cant_tell": 4,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.2681105302464536
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "cant_tell": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 2,
+    "flag_rate": 1.0,
+    "flag_wilson95": [
+     0.34237195288961925,
+     1.0
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.0
+   }
+  },
+  "argon_noaerial": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 31,
+     "present": 3
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 2,
+    "flag_rate": 0.06060606060606061,
+    "flag_wilson95": [
+     0.016780530429070947,
+     0.19606581717798194
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 0,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.2330827067669174
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 59,
+     "cant_tell": 3,
+     "present": 4
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 5,
+    "flag_rate": 0.07936507936507936,
+    "flag_wilson95": [
+     0.03437534033651937,
+     0.17270528011541472
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 3,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g169:vancouver:res:n47255336"
+     ]
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g169:vancouver:res:n47255336"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.2655007949125595
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 74,
+     "cant_tell": 7,
+     "present": 2
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 8,
+    "flag_rate": 0.10526315789473684,
+    "flag_wilson95": [
+     0.054310612607017986,
+     0.19420144125963795
+    ],
+    "flag_present": 1,
+    "flag_cant_tell": 7,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:art:n47337266"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:art:n47337266"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:art:n47337266"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:art:n47337266"
+     ]
+    },
+    "kappa_blind": 0.059870550161812607
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 187,
+     "cant_tell": 3,
+     "present": 6
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 7,
+    "flag_rate": 0.03664921465968586,
+    "flag_wilson95": [
+     0.017864045764811088,
+     0.07370572167704938
+    ],
+    "flag_present": 5,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.2664670658682644
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "absent": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 0,
+    "flag_rate": 0.0,
+    "flag_wilson95": [
+     0.0,
+     0.6576280471103807
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 0,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": null
+   }
+  },
+  "flash_multi": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 30,
+     "cant_tell": 4
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 4,
+    "flag_rate": 0.12121212121212122,
+    "flag_wilson95": [
+     0.04816083267584231,
+     0.2732584325026516
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 4,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.049382716049382665
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 64,
+     "cant_tell": 2
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 2,
+    "flag_rate": 0.031746031746031744,
+    "flag_wilson95": [
+     0.00874934404029698,
+     0.10856681834959193
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.03125000000000005
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 68,
+     "cant_tell": 14,
+     "present": 1
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 14,
+    "flag_rate": 0.18421052631578946,
+    "flag_wilson95": [
+     0.11302493284924942,
+     0.2857847102440753
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 14,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.00895522388059688
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 190,
+     "cant_tell": 5,
+     "present": 1
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 5,
+    "flag_rate": 0.02617801047120419,
+    "flag_wilson95": [
+     0.011232210619450546,
+     0.05980806004143501
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 5,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.1667453944260743
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "cant_tell": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 2,
+    "flag_rate": 1.0,
+    "flag_wilson95": [
+     0.34237195288961925,
+     1.0
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.0
+   }
+  },
+  "argon_single": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 29,
+     "cant_tell": 1,
+     "present": 4
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 4,
+    "flag_rate": 0.12121212121212122,
+    "flag_wilson95": [
+     0.04816083267584231,
+     0.2732584325026516
+    ],
+    "flag_present": 3,
+    "flag_cant_tell": 1,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.14141414141414102
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 54,
+     "cant_tell": 2,
+     "present": 10
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 11,
+    "flag_rate": 0.1746031746031746,
+    "flag_wilson95": [
+     0.10039293923176863,
+     0.28621659734425586
+    ],
+    "flag_present": 9,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.01702127659574451
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 73,
+     "cant_tell": 9,
+     "present": 1
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 10,
+    "flag_rate": 0.13157894736842105,
+    "flag_wilson95": [
+     0.07306803021855036,
+     0.22554322005699518
+    ],
+    "flag_present": 1,
+    "flag_cant_tell": 9,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.07709923664122137
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 184,
+     "cant_tell": 4,
+     "present": 8
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 9,
+    "flag_rate": 0.04712041884816754,
+    "flag_wilson95": [
+     0.02498510790877515,
+     0.08711415631406022
+    ],
+    "flag_present": 6,
+    "flag_cant_tell": 3,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 2,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 2,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.3337453646477128
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "cant_tell": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 2,
+    "flag_rate": 1.0,
+    "flag_wilson95": [
+     0.34237195288961925,
+     1.0
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.0
+   }
+  },
+  "flash_single": {
+   "g169:art": {
+    "corners": 34,
+    "called": 34,
+    "answers": {
+     "absent": 30,
+     "cant_tell": 4
+    },
+    "absent": 33,
+    "absent_called": 33,
+    "flagged": 4,
+    "flag_rate": 0.12121212121212122,
+    "flag_wilson95": [
+     0.04816083267584231,
+     0.2732584325026516
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 4,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.049382716049382665
+   },
+   "g169:res": {
+    "corners": 66,
+    "called": 66,
+    "answers": {
+     "absent": 57,
+     "cant_tell": 7,
+     "present": 2
+    },
+    "absent": 63,
+    "absent_called": 63,
+    "flagged": 8,
+    "flag_rate": 0.12698412698412698,
+    "flag_wilson95": [
+     0.06577246340780174,
+     0.2310726151061776
+    ],
+    "flag_present": 2,
+    "flag_cant_tell": 6,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 1,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.7934567085261071
+     ],
+     "corners": 1,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.11882510013351123
+   },
+   "g243:art": {
+    "corners": 83,
+    "called": 83,
+    "answers": {
+     "absent": 74,
+     "cant_tell": 9
+    },
+    "absent": 76,
+    "absent_called": 76,
+    "flagged": 9,
+    "flag_rate": 0.11842105263157894,
+    "flag_wilson95": [
+     0.06356747118952921,
+     0.20999418088157157
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 9,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 2,
+     "units_caught": 0,
+     "units_wilson95": [
+      0.0,
+      0.6576280471103807
+     ],
+     "corners": 4,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": -0.07269789983844861
+   },
+   "g243:res": {
+    "corners": 196,
+    "called": 196,
+    "answers": {
+     "absent": 185,
+     "cant_tell": 10,
+     "present": 1
+    },
+    "absent": 191,
+    "absent_called": 191,
+    "flagged": 9,
+    "flag_rate": 0.04712041884816754,
+    "flag_wilson95": [
+     0.02498510790877515,
+     0.08711415631406022
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 9,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 3,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.0614903152761605,
+      0.7923450448735121
+     ],
+     "corners": 4,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 2,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_blind_no_live": {
+     "units": 2,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.09452865480086614,
+      0.9054713451991339
+     ],
+     "corners": 3,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "present_final_no_live": {
+     "units": 1,
+     "units_caught": 1,
+     "units_wilson95": [
+      0.20654329147389294,
+      1.0
+     ],
+     "corners": 1,
+     "corners_caught": 1,
+     "corners_cant_tell": 0,
+     "caught_units": [
+      "g243:vancouver:res:n47231852"
+     ]
+    },
+    "kappa_blind": 0.2331268340397791
+   },
+   "g243:sig": {
+    "corners": 2,
+    "called": 2,
+    "answers": {
+     "cant_tell": 2
+    },
+    "absent": 2,
+    "absent_called": 2,
+    "flagged": 2,
+    "flag_rate": 1.0,
+    "flag_wilson95": [
+     0.34237195288961925,
+     1.0
+    ],
+    "flag_present": 0,
+    "flag_cant_tell": 2,
+    "flag_no_answer": 0,
+    "present_blind": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_blind_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "present_final_no_live": {
+     "units": 0,
+     "units_caught": 0,
+     "units_wilson95": null,
+     "corners": 0,
+     "corners_caught": 0,
+     "corners_cant_tell": 0,
+     "caught_units": []
+    },
+    "kappa_blind": 0.0
+   }
+  }
+ },
  "absent_kind_agreement": {
   "argon_multi_r1": {
    "both": 141,
@@ -1385,6 +3332,55 @@
    "model_only": 80,
    "neither": 106,
    "rater_only": 3
+  }
+ },
+ "absent_kind_crosstab": {
+  "argon_multi_r1": {
+   "curb_no_ramp|curb_no_ramp": 111,
+   "curb_no_ramp|no_sidewalk": 6,
+   "no_sidewalk|curb_no_ramp": 3,
+   "no_sidewalk|no_sidewalk": 141,
+   "null|curb_no_ramp": 18,
+   "null|no_sidewalk": 48
+  },
+  "argon_multi_r2": {
+   "curb_no_ramp|curb_no_ramp": 108,
+   "curb_no_ramp|no_sidewalk": 8,
+   "no_sidewalk|curb_no_ramp": 3,
+   "no_sidewalk|no_sidewalk": 141,
+   "null|curb_no_ramp": 19,
+   "null|no_sidewalk": 48
+  },
+  "argon_noaerial": {
+   "curb_no_ramp|curb_no_ramp": 114,
+   "curb_no_ramp|no_sidewalk": 9,
+   "no_sidewalk|curb_no_ramp": 4,
+   "no_sidewalk|no_sidewalk": 145,
+   "null|curb_no_ramp": 23,
+   "null|no_sidewalk": 48
+  },
+  "flash_multi": {
+   "curb_no_ramp|curb_no_ramp": 80,
+   "curb_no_ramp|no_sidewalk": 44,
+   "no_sidewalk|no_sidewalk": 145,
+   "null|curb_no_ramp": 16,
+   "null|no_sidewalk": 53
+  },
+  "argon_single": {
+   "curb_no_ramp|curb_no_ramp": 106,
+   "curb_no_ramp|no_sidewalk": 10,
+   "no_sidewalk|curb_no_ramp": 2,
+   "no_sidewalk|no_sidewalk": 146,
+   "null|curb_no_ramp": 17,
+   "null|no_sidewalk": 48
+  },
+  "flash_single": {
+   "curb_no_ramp|curb_no_ramp": 88,
+   "curb_no_ramp|no_sidewalk": 30,
+   "no_sidewalk|curb_no_ramp": 3,
+   "no_sidewalk|no_sidewalk": 144,
+   "null|curb_no_ramp": 18,
+   "null|no_sidewalk": 50
   }
  },
  "replicate_change": {

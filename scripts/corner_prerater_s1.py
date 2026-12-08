@@ -55,7 +55,12 @@ KILL_ARMS = ('argon_multi_r1', 'flash_multi', 'argon_single', 'flash_single')
 KILL_MAX_UNITS = 2          # catches <= 2 of 6 units fails the arm
 KILL_MAX_FLAG = 0.10        # flag rate above 10% fails the arm
 SMOKE_N, SMOKE_SEED = 20, 185
-#: the one corner Jon judged from live imagery the model cannot see (plan Stage 1)
+#: the one corner Jon judged from live imagery the model cannot see (plan Stage 1). The source
+#: is gallery 243's hand-recorded sidecar live_imagery__jonf.json (unit note: "I went into PS
+#: and explored area"), not the verdict file: that unit was rated before the page had its
+#: used_live_imagery flag, so the flag reads false there and requests.jsonl's
+#: truth.used_live_imagery (copied from the flag) is false for this corner too. This constant,
+#: not that field, is what present_sets uses.
 LIVE_IMAGERY_KEY = 'g243:vancouver:res:n47287760#2'
 VERDICTS = ('present', 'absent', 'cant_tell')
 ABSENT_KINDS = ('curb_no_ramp', 'no_sidewalk', 'unspecified')
@@ -391,9 +396,16 @@ def present_sets(reqs):
     return sets
 
 
-def score_arm(reqs, answers, gallery=None):
-    """Catches, flag rate and agreement for one arm's answers, optionally one gallery."""
-    rs = [q for q in reqs if gallery is None or q['gallery'] == gallery]
+def stratum(q):
+    """A request's unit type: art, res or sig (the middle field of `vancouver:res:n…`)."""
+    return q['unit'].split(':')[1]
+
+
+def score_arm(reqs, answers, gallery=None, stratum_=None):
+    """Catches, flag rate and agreement for one arm's answers, optionally one gallery and/or
+    one stratum (unit type). The kill reads only the pooled call (no filter)."""
+    rs = [q for q in reqs if (gallery is None or q['gallery'] == gallery)
+          and (stratum_ is None or stratum(q) == stratum_)]
     keys = {q['key'] for q in rs}
     called = [q for q in rs if answers.get(q['key']) is not None]
     absent = [q for q in rs if q['truth']['blind'] == 'absent']
@@ -422,23 +434,43 @@ def score_arm(reqs, answers, gallery=None):
     pairs = [(q['truth']['blind'], answers[q['key']]) for q in called
              if answers[q['key']] in VERDICTS]
     out['kappa_blind'] = kappa(pairs)
-    # absent_kind agreement on no_sidewalk, among corners both call absent
     return out
 
 
-def kind_agreement(reqs, responses, arm):
-    """no_sidewalk agreement among corners the rater and the arm both call absent."""
+def _both_absent(reqs, responses, arm):
+    """(request, response) for each corner the rater (blind) and the arm both call absent."""
     _, mode, _ = ARMS[arm]
     by_id = {r['call_id']: r for r in responses}
-    t = Counter()
     for q in reqs:
         cid = q['key'] if mode != 'single' else f"{q['key']}@{q['nearest']}"
         r = by_id.get(cid)
-        if not r or r.get('verdict') != 'absent' or q['truth']['blind'] != 'absent':
-            continue
+        if r and r.get('verdict') == 'absent' and q['truth']['blind'] == 'absent':
+            yield q, r
+
+
+def kind_agreement(reqs, responses, arm):
+    """no_sidewalk agreement among corners the rater and the arm both call absent.
+
+    `model_only` = the model said no_sidewalk and the rater did not (the rater's kind may be
+    curb_no_ramp, unspecified or null); `rater_only` = the reverse. See kind_crosstab for what
+    the rater's side actually was."""
+    t = Counter()
+    for q, r in _both_absent(reqs, responses, arm):
         h = q['truth']['blind_kind'] == 'no_sidewalk'
         m = r.get('absent_kind') == 'no_sidewalk'
         t['both' if h and m else 'rater_only' if h else 'model_only' if m else 'neither'] += 1
+    return dict(sorted(t.items()))
+
+
+def kind_crosstab(reqs, responses, arm):
+    """{'<rater kind>|<model kind>': n} over corners both call absent; a null kind is 'null'.
+
+    >>> q = {'key': 'g:u#0', 'nearest': 1, 'truth': {'blind': 'absent', 'blind_kind': None}}
+    >>> kind_crosstab([q], [{'call_id': 'g:u#0', 'verdict': 'absent',
+    ...                      'absent_kind': 'no_sidewalk'}], 'flash_multi')
+    {'null|no_sidewalk': 1}"""
+    t = Counter(f"{q['truth']['blind_kind'] or 'null'}|{r.get('absent_kind') or 'null'}"
+                for q, r in _both_absent(reqs, responses, arm))
     return dict(sorted(t.items()))
 
 
@@ -447,8 +479,8 @@ def kill_verdict(arm_scores):
     per = {}
     for arm in KILL_ARMS:
         s = arm_scores.get(arm)
-        if s is None or s['called'] < s['corners']:
-            per[arm] = 'incomplete'
+        if s is None or s['called'] < s['corners'] or s['flag_rate'] is None:
+            per[arm] = 'incomplete'     # no flag rate = no blind-absent corner answered
             continue
         p = s['present_blind']
         fails = []

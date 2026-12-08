@@ -1,7 +1,8 @@
 """VLM pre-rater for corner galleries, and the inventory stand-in question (issue #185).
 
 Plan: corner-prerater-absence-2026-11-15.md (Claude Fable 5.2, reviewed by Claude Opus 5.5).
-Write-up: docs/corner-prerater-185.md. Only Stage 0 is approved and implemented here.
+Write-up: docs/corner-prerater-185.md. Stage 0 (`gate`, PASS) and Stage 1 (`export`, `score`;
+KILL on 2026-11-16) are implemented here; Stage 1b and Stage 2 do not run.
 
 Subcommands:
 
@@ -26,8 +27,9 @@ Subcommands:
            the page draws it (stage1/aerial/, git-ignored, regenerable). The paid calls are
            made by scripts/corner_vlm.py; logic in scripts/corner_prerater_s1.py.
   score    Stage 1 answers -> <out>/stage1/score.json: present units caught, flag rate on
-           the blind-absent corners, per arm and per gallery, and the pre-registered kill.
-           Stage 1b and Stage 2 are not approved and not implemented.
+           the blind-absent corners, per arm, per gallery and per gallery x unit type, the
+           absent-kind tables, and the pre-registered kill (result: KILL, every kill arm
+           catches 1 of 6 units). Stage 1b and Stage 2 are not run, and not implemented.
 
 --check (on `gate`) recomputes everything and compares it with the committed gate.json,
 ignoring only the build time and the tool's git sha. Exit 1 on any difference.
@@ -646,21 +648,26 @@ def cmd_score(args):
     for arm in s1.ARMS:
         p = st / 'responses' / f'{arm}.jsonl'
         resp[arm] = s1.read_jsonl(p) if p.exists() else []
-    scores, per_gallery, kinds = {}, {}, {}
+    scores, per_gallery, per_stratum, kinds, crosstab = {}, {}, {}, {}, {}
+    cells = sorted({(q['gallery'], s1.stratum(q)) for q in reqs})
     for arm in s1.ARMS:
         if not resp[arm]:
             continue
         ans = s1.arm_answers(reqs, resp[arm], arm)
         scores[arm] = s1.score_arm(reqs, ans)
         per_gallery[arm] = {g: s1.score_arm(reqs, ans, g) for g in s1.GALLERIES}
+        # reporting only (review 1, item 5): gallery x unit type; the kill reads `scores`
+        per_stratum[arm] = {f'{g}:{t}': s1.score_arm(reqs, ans, g, t) for g, t in cells}
         kinds[arm] = s1.kind_agreement(reqs, resp[arm], arm)
+        crosstab[arm] = s1.kind_crosstab(reqs, resp[arm], arm)
     verdict, per_arm = s1.kill_verdict(scores)
     out = {'schema': 'sidewalk-auto-labeler.corner_prerater.stage1_score/1', 'issue': ISSUE,
            'kill_rule': {'arms': list(s1.KILL_ARMS), 'fail_if_units_caught_le': s1.KILL_MAX_UNITS,
                          'fail_if_flag_rate_gt': s1.KILL_MAX_FLAG,
                          'kill_if': 'every arm fails'},
            'kill_verdict': verdict, 'per_arm': per_arm, 'scores': scores,
-           'per_gallery': per_gallery, 'absent_kind_agreement': kinds,
+           'per_gallery': per_gallery, 'per_stratum': per_stratum,
+           'absent_kind_agreement': kinds, 'absent_kind_crosstab': crosstab,
            'replicate_change': (s1.replicate_change(reqs, resp['argon_multi_r1'],
                                                     resp['argon_multi_r2'])
                                 if resp['argon_multi_r1'] and resp['argon_multi_r2'] else None),
