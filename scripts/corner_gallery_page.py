@@ -157,9 +157,11 @@ function unknownTags(state, UNITS, ids) {
 # rated absent (review M1). A verdict key sets `ratedCi`; b / n and tag keys leave it; whatever
 # else clears `last` (a corner pick, j / k, a click, a unit change, completion) clears it too,
 # and focus entering any corner's fieldset clears both (fix rounds 1 and 2). Order: `ratedCi`
-# when set, else the corner whose tag checkbox holds keyboard focus (`focusCi`), else the active
-# corner. So focus moved onto a tag box after a verdict key wins (S1), but a box left focused
-# by an earlier click does not outrank a verdict key pressed since (review 2, R2-1).
+# when set, else the corner whose tag checkbox holds keyboard focus (`focusCi`) if that focus
+# arrived after the last keyboard command (a verdict key, j / k, 1-9), else the active corner.
+# So focus moved onto a tag box after a verdict key wins (S1), but a box left focused by an
+# earlier click does not outrank a verdict key (review 2, R2-1) or a corner pick (closing
+# check C1) pressed since.
 KEYS_JS = r"""
 function nextUnratedIdx(verdicts, from) {
   for (let d = 1; d <= verdicts.length; d++) {
@@ -188,9 +190,13 @@ function planKey(verdicts, active, last, key) {
   return {op: 'none', active: active, last: last};
 }
 function ratedAfter(ratedCi, plan) { return plan.op === 'verdict' ? plan.ci : ratedCi; }
-function tagTarget(active, ratedCi, focusCi) {
+// focusCi: the corner whose tag checkbox holds focus, else null; focusAt / cmdAt: when focus
+// last arrived on a tag box and when the last keyboard command (a verdict key, j / k, 1-9) ran,
+// on one counter. The box counts only if its focus arrived after that command (closing check C1).
+function tagTarget(active, ratedCi, focusCi, focusAt, cmdAt) {
   if (ratedCi !== null && ratedCi !== undefined) return ratedCi;
-  return focusCi === null || focusCi === undefined ? active : focusCi;
+  const fresh = focusCi !== null && focusCi !== undefined && focusAt > cmdAt;
+  return fresh ? focusCi : active;
 }
 // The tag list after toggling id: unique, sorted.
 function toggledTags(tags, id) {
@@ -427,7 +433,7 @@ if (TAGS.length) {
   document.getElementById('taghelp').innerHTML = '<b>Tags</b> (optional, any number per corner; a tag replaces a note that ' +
     'would say the same thing). A tag key acts on the corner just rated with p / a / t, also after b / n, else on the ' +
     'active corner. Moving focus into a corner (Tab, a click) resets that: a tag key then acts on the corner whose tag ' +
-    'checkbox has focus, else the active one. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
+    'checkbox has focus, until the next p / a / t, j / k or 1-9; else the active one. <b>Tag before you press c:</b> tags set before the unit is done are part of the blind read; a change ' +
     'after the reveal is recorded (tags_after_inventory). Tags are descriptive and never scored.<ul>' +
     TAGS.map(t => '<li><kbd>' + esc(t.key) + '</kbd> <b>' + esc(t.label) + '</b>: ' + esc(t.help) + '</li>').join('') + '</ul>';
   document.getElementById('tagdescs').innerHTML = TAGS.map(t => '<span id="taghelp-' + esc(t.id) + '">' + esc(t.help) + '</span>').join('');
@@ -465,6 +471,7 @@ function pxPerMetre(u) {
 // --- navigation and edits ----------------------------------------------------------------
 let idx = 0, active = 0, last = null;   // last: set by the preceding verdict key (planKey)
 let ratedCi = null;                     // the corner of the most recent verdict key: tag keys act on it (KEYS_JS)
+let seq = 0, tagFocusAt = 0, cmdAt = 0; // moments (one counter) of the last focus on a tag box and the last keyboard command (tagTarget)
 try { const i = parseInt(localStorage.getItem(ISTORE), 10); if (i >= 0 && i < UNITS.length) idx = i; } catch (e) {}
 function cur() { return UNITS[idx]; }
 function S() { return state[cur().id]; }
@@ -658,10 +665,11 @@ function renderUnit() {
   }));
   right.querySelectorAll('input[name^="ak-"]').forEach(el => el.addEventListener('change', () => setKind(+el.name.slice(3), el.value)));
   right.querySelectorAll('input[name^="tg-"]').forEach(el => el.addEventListener('change', () => toggleTag(+el.name.slice(3), el.value, false)));
-  right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('focusin', () => {
+  right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('focusin', ev => {
     // focus moved into a corner: tag keys (S1) and b / n (review 2, nit 7) no longer mean the
     // corner rated before
     ratedCi = null; last = null;
+    if ((ev.target.name || '').startsWith('tg-')) tagFocusAt = ++seq;
     if (active !== +el.dataset.ci) { active = +el.dataset.ci; refresh(); }
   }));
   right.querySelectorAll('fieldset.corner').forEach(el => el.addEventListener('mousedown', () => { active = +el.dataset.ci; last = null; ratedCi = null; refresh(); }));
@@ -860,12 +868,13 @@ document.addEventListener('keydown', ev => {
   if (k === 'Escape') { toggleHelp(false); return; }
   if (k === 'ArrowLeft' && tag !== 'input') go(-1);
   else if (k === 'ArrowRight' && tag !== 'input') go(1);
-  else if (k >= '1' && k <= '9') { if (+k - 1 < u.corners.length) pick(+k - 1); }
-  else if (k === 'j') pick((active + 1) % u.corners.length);
-  else if (k === 'k') pick((active - 1 + u.corners.length) % u.corners.length);
+  else if (k >= '1' && k <= '9') { if (+k - 1 < u.corners.length) { cmdAt = ++seq; pick(+k - 1); } }
+  else if (k === 'j') { cmdAt = ++seq; pick((active + 1) % u.corners.length); }
+  else if (k === 'k') { cmdAt = ++seq; pick((active - 1 + u.corners.length) % u.corners.length); }
   else if (TAG_BY_KEY[k]) {
     const fe = document.activeElement, fn = (fe && fe.name) || '';
-    toggleTag(tagTarget(active, ratedCi, fn.startsWith('tg-') ? +fn.slice(3) : null), TAG_BY_KEY[k].id, true);
+    toggleTag(tagTarget(active, ratedCi, fn.startsWith('tg-') ? +fn.slice(3) : null, tagFocusAt, cmdAt),
+              TAG_BY_KEY[k].id, true);
   }
   else if ('patbn'.includes(k)) {
     const s = S();
@@ -874,7 +883,7 @@ document.addEventListener('keydown', ev => {
       const plan = planKey(u.corners.map(c => s.corners[c.k].verdict), active, last, k);
       if (plan.op === 'refuse') { say(plan.msg); flashNotice(plan.msg); }
       else if (plan.op === 'verdict') {
-        setVerdict(plan.ci, plan.value);
+        setVerdict(plan.ci, plan.value); cmdAt = ++seq;
         active = plan.active; last = plan.last; ratedCi = ratedAfter(ratedCi, plan); refresh(); scrollActive();
         if (plan.active !== plan.ci) say('Corner ' + u.corners[plan.ci].corner + ': ' + VLABEL[plan.value] +
           (plan.value === 'absent' ? ' (b or n now adds why). ' : '. ') + 'Corner ' + u.corners[plan.active].corner + ' active.');

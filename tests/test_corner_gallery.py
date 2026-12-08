@@ -897,8 +897,10 @@ console.log(JSON.stringify({{
   messy: copyCorners({{'0': {{verdict: 'absent', tags: ['x', 'a', 'x']}}}}),
   r: r, unknown: unknownTags(r.state, {json.dumps(units)}, ['unsafe_crossing', 'nothing_to_cross_to']),
   m1: [active, last, ratedCi, tagTarget(active, ratedCi)], noRated: tagTarget(1, null),
-  focused: [tagTarget(active, ratedCi, 1), tagTarget(active, ratedCi, 0), tagTarget(active, ratedCi, null)],
-  noRatedFocused: [tagTarget(2, null, 0), tagTarget(2, null, null), tagTarget(2, 1, 0)],
+  focused: [tagTarget(active, ratedCi, 1, 3, 2), tagTarget(active, ratedCi, 0, 3, 2),
+            tagTarget(active, ratedCi, null, 3, 2)],
+  noRatedFocused: [tagTarget(2, null, 0, 3, 2), tagTarget(2, null, null, 3, 2), tagTarget(2, 1, 0, 1, 2)],
+  staleFocus: [tagTarget(1, null, 0, 1, 2), tagTarget(2, null, 0, 1, 2), tagTarget(1, null, 0, 2, 2)],
   toggles: [toggledTags(['x'], 'a'), toggledTags(['a', 'x'], 'x'), toggledTags(undefined, 'a')]}}));
 """
     p = tmp_path / 't.js'
@@ -916,12 +918,17 @@ console.log(JSON.stringify({{
                               'u5 corner 0 (blind read): made_up']
     assert st['u4']['tags_after_inventory'] is False                    # nit 9: normalised on load
     assert out['m1'] == [1, None, 0, 0] and out['noRated'] == 1          # M1: corner 0, not 1
-    # rule (fix round 2): ratedCi, else the focused tag box's corner, else active. After `a b`
-    # ratedCi is 0, so a focused box does not redirect it (review 2, R2-1: a box clicked
+    # rule (a): ratedCi, else the focused tag box's corner if its focus arrived after the last
+    # keyboard command (the 4th and 5th arguments are those two moments), else active. After
+    # `a b` ratedCi is 0, so a focused box does not redirect it (review 2, R2-1: a box clicked
     # earlier, then `a a u`, tags the corner just rated); with ratedCi cleared (focus moved,
-    # S1) the focused box's corner wins
+    # S1) a box focused since the last command wins
     assert out['focused'] == [0, 0, 0]
     assert out['noRatedFocused'] == [0, 2, 1]
+    # closing check C1: a box focused BEFORE the last command (click corner 0's box, then j or
+    # 3) does not redirect the tag key; the active corner gets it. Focus and command at the same
+    # moment count as stale.
+    assert out['staleFocus'] == [1, 2, 1]
     assert out['toggles'] == [['a', 'x'], ['a'], ['a']]
     it = cg.build_item(full_record(), 'na_noramp', {}, {})
     for ts in (None, {'version': 1, 'tags': cg.TAG_SET_V1}):

@@ -156,8 +156,10 @@ note that would say the same thing; the note stays.
 - A tag key acts on the corner just rated with `p`/`a`/`t`, also after `b`/`n`, else on the
   active corner. A corner pick, a click, a unit change, completion, or keyboard focus entering
   a corner resets that (and also what `b`/`n` act on). After such a reset, a tag key acts on
-  the corner whose tag checkbox has focus, else on the active corner. A verdict key pressed
-  later takes over again, so a box left focused by an earlier click does not redirect it.
+  the corner whose tag checkbox has focus, if that focus arrived after the last keyboard
+  command (`p`/`a`/`t`, `j`/`k`, `1`-`9`), else on the active corner. So a box left focused
+  by an earlier click does not redirect a tag key once a verdict key or a corner pick has been
+  pressed since.
 - **Tag before `c`.** Tags are frozen into `blind` with the verdicts at the first completion.
   They can still be changed on a complete unit without reopening it, as reasons can, and a
   change after the reveal sets `tags_after_inventory`.
