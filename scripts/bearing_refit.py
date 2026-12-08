@@ -542,6 +542,40 @@ def fmt(v, nd=2):
     return '—' if v is None else f'{v:.{nd}f}'
 
 
+def rule1_pass(d, lo):
+    """Rule 1 for one city: B beats A iff D = median|az_A| - median|az_B| >= 0.25 deg and
+    the CI's lower bound > 0. D > 0 means B's azimuth errors are SMALLER.
+
+    Example:
+        >>> rule1_pass(0.81, 0.36), rule1_pass(1.30, -0.52), rule1_pass(-5.67, -8.70)
+        (True, False, False)
+    """
+    return d is not None and d >= RULE1_MIN_DIFF_DEG and lo > 0
+
+
+def rule2_pass(med_shift_a, med_shift_b):
+    """Rule 2 for one (city, height) cell: robust iff median B shift < 0.25 x median A shift.
+
+    Example:
+        >>> rule2_pass(1.41, 0.164), rule2_pass(1.55, 0.771)
+        (True, False)
+    """
+    return bool(med_shift_a) and med_shift_b < RULE2_MAX_RATIO * med_shift_a
+
+
+def overall_verdicts(head_rows, stress_rows):
+    """The pre-registered overall verdicts from per-city rule-1 rows and per-cell rule-2 rows
+    (only the open-imagery cities vote): rule 1 PASS iff >= 2 of the 3 open cities pass;
+    rule 2 PASS iff all 6 open (city, height) cells pass."""
+    votes = sum(1 for r in head_rows if r['city'] in OPEN_CITIES and truthy(r['rule1_pass']))
+    open_stress = [r for r in stress_rows if r['city'] in OPEN_CITIES]
+    robust = bool(open_stress) and all(truthy(r['rule2_pass']) for r in open_stress) \
+        and len(open_stress) == 2 * len(OPEN_CITIES)
+    return {'votes': votes, 'rule1': 'PASS' if votes >= 2 else 'FAIL',
+            'robust_cells': sum(1 for r in open_stress if truthy(r['rule2_pass'])),
+            'open_cells': len(open_stress), 'rule2': 'PASS' if robust else 'FAIL'}
+
+
 def summarize():
     cities = [c for c in CITIES if (OUT_ROOT / c / 'refs.csv').exists()]
     md = []
@@ -552,7 +586,7 @@ def summarize():
         member_unit = [r for r in unit if truthy(r['member'])]
         member_lost = [r for r in lost if truthy(r['member'])]
         d, lo, hi = boot_median_diff(member_unit, 'az_a', 'az_b')
-        passes = d is not None and d >= RULE1_MIN_DIFF_DEG and lo > 0
+        passes = rule1_pass(d, lo)
         head_rows.append({
             'city': city, 'n_refs': len(member_unit),
             'n_sites': len({r['site_id'] for r in member_unit}),
@@ -643,7 +677,7 @@ def summarize():
                                      if fnum(r[f'b_reassoc_shift_{tag}']) < 1e-6)
                                  / len(both)) if both else None,
                 'ratio_b_over_a': None if not ma else mb / ma,
-                'rule2_pass': bool(ma) and mb < RULE2_MAX_RATIO * ma})
+                'rule2_pass': rule2_pass(ma, mb)})
     # EXPLORATORY (post hoc, after the pre-registered tables): by camera baseline and by
     # number of capture sequences, GT-free units and member refs at the primary spread.
     explore = []
@@ -678,15 +712,11 @@ def summarize():
     rr.write_csv(out / 'summary_keeps.csv', keeps_out)
     rr.write_csv(out / 'summary_stress.csv', stress_out)
 
-    votes = sum(1 for r in head_rows if r['city'] in OPEN_CITIES and r['rule1_pass'])
-    open_stress = [r for r in stress_out if r['city'] in OPEN_CITIES]
-    robust = bool(open_stress) and all(r['rule2_pass'] for r in open_stress) \
-        and len(open_stress) == 2 * len(OPEN_CITIES)
-    md.append(f'Rule 1: B beats A in {votes} of {len(OPEN_CITIES)} open cities -> '
-              f'{"PASS" if votes >= 2 else "FAIL"}')
-    md.append(f'Rule 2: height-robust in {sum(r["rule2_pass"] for r in open_stress)} of '
-              f'{len(open_stress)} open (city, height) cells -> '
-              f'{"PASS" if robust else "FAIL"}')
+    v = overall_verdicts(head_rows, stress_out)
+    md.append(f'Rule 1: B beats A in {v["votes"]} of {len(OPEN_CITIES)} open cities -> '
+              f'{v["rule1"]}')
+    md.append(f'Rule 2: height-robust in {v["robust_cells"]} of '
+              f'{v["open_cells"]} open (city, height) cells -> {v["rule2"]}')
     md.append('')
     md.append('| city | refs (sites, box) | med abs az A | med abs az B | D = A - B [95% CI] | '
               'p90 A / B | rule 1 | med row A / B px | med A-B dist m |')
@@ -757,7 +787,7 @@ def summarize():
                   f"{fmt(r['share_b_better'])} | {fmt(r['D_deg'])} "
                   f"[{fmt(r['D_lo'])}, {fmt(r['D_hi'])}] |")
     text = '\n'.join(md) + '\n'
-    (out / 'summary.md').write_text(text, encoding='utf-8')
+    (out / 'summary.md').write_text(text, encoding='utf-8', newline='\n')
     print(text)
 
 

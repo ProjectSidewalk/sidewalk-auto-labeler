@@ -1407,12 +1407,15 @@ python scripts/recall_by_tilt.py --benchmark-root ../RampNet/benchmark \
 # against the city inventory: anchored p90 distance, coverage at 3/5/8 m, workload, approximate
 # server clustering. The inventory is verified only when its sha256 matches
 # runs/<city>/inventory_oracle/inventory.json; any other file is a SUBSTITUTE and `verdict`
-# prints UNDETERMINED (the doc records Jon's ruling on the 2026-11-27 fresh pulls). Needs numpy,
-# scipy, shapely; no network. Doc: docs/overnight/best_view_emission.md.
-python scripts/best_view_emission.py score bend gainesville --runs-root runs \
-    --inventory bend=<inv>/bend/inventory.geojson \
-    --inventory gainesville=<inv>/gainesville/inventory.geojson
+# prints UNDETERMINED. VERDICT: FAIL on the verified 2026-09-26 snapshots (Gainesville reads the
+# first 35,204 lines of its grown results.jsonl; the doc's Replication stages a scratch runs
+# root). Needs numpy, scipy, shapely; no network. Doc: docs/overnight/best_view_emission.md.
+python scripts/best_view_emission.py score bend gainesville --runs-root <scratch>/runs
 python scripts/best_view_emission.py verdict
+
+# One takeaway figure per overnight study, from the committed CSVs only (no run files, no
+# network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
+python scripts/overnight_figures.py
 ```
 
 ## Tests

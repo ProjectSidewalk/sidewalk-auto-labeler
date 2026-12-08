@@ -88,8 +88,6 @@ def test_ps_clusters_cannot_link_and_threshold():
     assert bve.ps_clusters(pts[:2], ['a', 'a']).tolist() == [0, 1]
 
 
-
-
 def _row(city, arm, p90, cov):
     return {'city': city, 'tier': '0.3', 'frame': 'auto', 'arm': arm,
             'm1_one_p90': p90, 'covered_r5': cov}
@@ -124,6 +122,24 @@ def test_verdict_pass_fail_undetermined():
         == bve.UNDETERMINED
     only_g = [r for r in _rows(rand_p90_g=3.4) if r['city'] == 'gainesville']
     assert bve.verdict(only_g, {'gainesville': 'verified'})[0] == bve.UNDETERMINED
+
+
+def test_load_points_verified_only_on_a_hash_match(tmp_path):
+    import json
+    run = tmp_path / 'bend'
+    (run / 'inventory_oracle').mkdir(parents=True)
+    (run / 'area.geojson').write_text(json.dumps(
+        {'type': 'Polygon', 'coordinates': [[[0, 0], [1, 0], [1, 1], [0, 1], [0, 0]]]}))
+    inv = run / 'inventory_oracle' / 'inventory.geojson'
+    inv.write_text(json.dumps({'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'properties': {'LifeCycleStatus': 'I'},
+         'geometry': {'type': 'Point', 'coordinates': [0.5, 0.5]}}]}))
+    rec = run / 'inventory_oracle' / 'inventory.json'
+    rec.write_text(json.dumps({'sha256': bve.sha256_file(inv)}))
+    pts, prov = bve.load_points('bend', tmp_path)
+    assert prov['status'] == 'verified' and pts == [(0.5, 0.5)]
+    rec.write_text(json.dumps({'sha256': '0' * 64}))
+    assert bve.load_points('bend', tmp_path)[1]['status'] == 'SUBSTITUTE'
 
 
 def test_synthesize_matches_the_documented_example(tmp_path):

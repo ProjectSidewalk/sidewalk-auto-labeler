@@ -28,6 +28,26 @@ def test_flags_from_k_and_fraction():
     assert rp.flags_from(ts, [2, 1], n_frames, K=3, F=0.2) == [False, False]
 
 
+def test_preregistered_checks_and_tuning_selection():
+    # (a) recall >= 0.80; (b) true-flag rate <= 0.2%; (c) mean null <= 0.10 x real, n/a at 0
+    v = rp.check_verdicts(10, 8, 1000, 2, {'x': (100, 10.0), 'y': (100, 10.5), 'z': (0, 3.0)})
+    assert v == {'a': 'PASS', 'b': 'PASS', 'c': {'x': 'PASS', 'y': 'FAIL', 'z': 'n/a'}}
+    v = rp.check_verdicts(10, 7, 1000, 3, {})
+    assert (v['a'], v['b']) == ('FAIL', 'FAIL')
+    assert rp.check_verdicts(0, 0, 0, 0, {})['a'] == 'FAIL'
+    # selection: fewest above-49 flags among eligible cells, then larger K; else best recall
+    tie = rp.FrozenRule().tie
+    rows = [dict(T=4, K=3, F=0.0, eligible=True, above_flagged=5, below_recall=0.9),
+            dict(T=8, K=5, F=0.0, eligible=True, above_flagged=5, below_recall=0.8),
+            dict(T=4, K=10, F=0.0, eligible=False, above_flagged=0, below_recall=0.2)]
+    pick, any_elig = rp.select_cell(rows, tie)
+    assert any_elig and (pick['T'], pick['K']) == (8, 5)
+    for r in rows:
+        r['eligible'] = False
+    pick, any_elig = rp.select_cell(rows, tie)
+    assert not any_elig and pick['below_recall'] == 0.9
+
+
 def test_frame_groups_collapses_stationary_frames():
     P = rp.RunPano
     panos = {

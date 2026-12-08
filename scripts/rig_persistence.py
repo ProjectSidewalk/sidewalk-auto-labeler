@@ -335,12 +335,50 @@ def tune(rule, laurens):
                          below_recall=fb / nb if nb else float('nan'),
                          above_n=len(targets) - nb, above_flagged=fa,
                          eligible=nb > 0 and fb / nb >= BAR_A))
+    pick, any_elig = select_cell(rows, rule.tie)
+    return rows, pick, any_elig
+
+
+def select_cell(rows, tie):
+    """The pre-registered tuning selection: (picked row, any cell eligible).
+
+    Among eligible cells (below-49 recall >= BAR_A), the one flagging the FEWEST members
+    above 49 deg, ties broken by `tie`; with no eligible cell, the highest below-49 recall.
+
+    Example:
+        >>> rows = [dict(K=3, F=0.0, T=4, eligible=True, above_flagged=9, below_recall=0.9),
+        ...         dict(K=5, F=0.0, T=4, eligible=True, above_flagged=2, below_recall=0.8),
+        ...         dict(K=8, F=0.0, T=4, eligible=False, above_flagged=0, below_recall=0.5)]
+        >>> select_cell(rows, FrozenRule().tie)[0]['K']
+        5
+    """
     elig = [r for r in rows if r['eligible']]
     if elig:
-        pick = min(elig, key=lambda r: (r['above_flagged'],) + rule.tie(r))
-    else:
-        pick = min(rows, key=lambda r: (-r['below_recall'],) + rule.tie(r))
-    return rows, pick, bool(elig)
+        return min(elig, key=lambda r: (r['above_flagged'],) + tie(r)), True
+    return min(rows, key=lambda r: (-r['below_recall'],) + tie(r)), False
+
+
+def check_verdicts(below_n, below_flagged, true_n, true_flagged, null_by_city):
+    """The pre-registered checks (a), (b), (c) as {'a': ..., 'b': ..., 'c': {city: ...}}.
+
+    (a) PASS iff below_flagged / below_n >= BAR_A (Laurens members below 49 deg).
+    (b) PASS iff true_flagged / true_n <= BAR_B (verdict-true detections at 0.55, pooled).
+    (c) per city, from (real flagged, mean null flagged): 'n/a' with no real flag, else PASS
+        iff mean null <= BAR_C x real.
+
+    Example:
+        >>> check_verdicts(158, 129, 1482, 146, {'lyon': (100, 4.4), 'juneau': (0, 1.0)})
+        {'a': 'PASS', 'b': 'FAIL', 'c': {'lyon': 'PASS', 'juneau': 'n/a'}}
+    """
+    a = 'PASS' if below_n and below_flagged / below_n >= BAR_A else 'FAIL'
+    b = 'PASS' if true_n and true_flagged / true_n <= BAR_B else 'FAIL'
+    c = {city: null_check(real, mean_null) for city, (real, mean_null) in null_by_city.items()}
+    return {'a': a, 'b': b, 'c': c}
+
+
+def null_check(real, mean_null):
+    """Check (c) for one city: 'n/a' with no real flag, else PASS iff mean null <= BAR_C x real."""
+    return 'n/a' if real == 0 else ('PASS' if mean_null <= BAR_C * real else 'FAIL')
 
 
 def load_city(city, runs_root):
@@ -440,7 +478,8 @@ def run_rule(rule, data, cities, out, benchmark_root):
               'laurens_above_flagged': pick['above_flagged'],
               'stationary_m': STATIONARY_M, 'member_min_conf': OPERATIONAL_CONFIDENCE,
               'nadir_mask_deg_for_reporting_only': NADIR_MASK_DEG}
-    (out / 'frozen.json').write_text(json.dumps(frozen, indent=1) + '\n')
+    (out / 'frozen.json').write_text(json.dumps(frozen, indent=1) + '\n', encoding='utf-8',
+                                     newline='\n')
     print(f'[{rule.name}] FROZEN {prm} (eligible cells exist: {any_elig})', file=sys.stderr)
 
     summary_rows, yhist_rows, span_rows, null_rows, example_rows = [], [], [], [], []
@@ -491,7 +530,7 @@ def run_rule(rule, data, cities, out, benchmark_root):
         mean_null = sum(nc) / len(nc)
         null_rows.append([city, real, mean_null, min(nc), max(nc),
                           (mean_null / real) if real else None,
-                          ('n/a' if real == 0 else ('PASS' if mean_null <= BAR_C * real else 'FAIL'))])
+                          null_check(real, mean_null)])
 
         # examples: above-mask flags first, highest confidence, one per pano
         fl_m = sorted([m for m, f in zip(tg, fl) if f],
@@ -587,19 +626,17 @@ def run_rule(rule, data, cities, out, benchmark_root):
     lnr = data['laurens']
     lb = sum(1 for m in lnr['targets'] if below(m))
     lbf = sum(1 for m, f in zip(lnr['targets'], lnr['flag_list']) if f and below(m))
+    v = check_verdicts(lb, lbf, tn, tf, {r[0]: (r[1], r[2]) for r in null_rows})
     summary['checks'] = {
         'a': {'laurens_below_n': lb, 'flagged': lbf, 'recall': lbf / lb if lb else None,
-              'ci95': wilson(lbf, lb), 'bar': BAR_A,
-              'verdict': 'PASS' if lb and lbf / lb >= BAR_A else 'FAIL'},
+              'ci95': wilson(lbf, lb), 'bar': BAR_A, 'verdict': v['a']},
         'b': {'true_n': tn, 'true_flagged': tf, 'rate': tf / tn if tn else None,
-              'ci95': wilson(tf, tn), 'bar': BAR_B,
-              'verdict': 'PASS' if tn and tf / tn <= BAR_B else 'FAIL'},
-        'c': {r[0]: r[-1] for r in null_rows}}
-    (out / 'summary.json').write_text(json.dumps(summary, indent=1, default=str) + '\n')
+              'ci95': wilson(tf, tn), 'bar': BAR_B, 'verdict': v['b']},
+        'c': v['c']}
+    (out / 'summary.json').write_text(json.dumps(summary, indent=1, default=str) + '\n',
+                                      encoding='utf-8', newline='\n')
     print(rule.name, json.dumps(summary['checks'], indent=1, default=str))
     return summary
-
-
 
 
 def main():

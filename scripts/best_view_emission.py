@@ -492,6 +492,9 @@ def load_points(city, runs_root, path=None):
     entry = ioracle.INVENTORIES[city]
     rec_path = Path(runs_root) / city / 'inventory_oracle' / 'inventory.json'
     record = json.loads(rec_path.read_text(encoding='utf-8')) if rec_path.exists() else {}
+    # the provenance names the default snapshot machine-independently
+    shown = str(path) if path is not None \
+        else f'<runs-root>/{city}/inventory_oracle/inventory.geojson'
     if path is None:
         path = rec_path.with_name('inventory.geojson')
         if not path.exists():
@@ -513,7 +516,7 @@ def load_points(city, runs_root, path=None):
     inside = ioracle.in_area(feats, area)
     keep = ioracle.kept(inside, entry)
     verified = bool(record) and digest == record.get('sha256')
-    prov = {'city': city, 'file': str(path), 'sha256': digest,
+    prov = {'city': city, 'file': shown, 'sha256': digest,
             'status': 'verified' if verified else 'SUBSTITUTE',
             'record_sha256': record.get('sha256'), 'record_fetched_utc': record.get('fetched_utc'),
             'record_in_area': record.get('in_area'), 'record_kept': record.get('kept'),
