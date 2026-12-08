@@ -42,6 +42,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
+- [Crosswalk send gate](#crosswalk-send-gate)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -1359,6 +1360,33 @@ python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <sto
 # all do. The held-back labels are transform_record(..., range_gate=False) minus the gated payload.
 # Crosswalk fusion: fuse_sites.py --label-type Crosswalk (sites.Crosswalk.jsonl); its spec has no
 # fuse_overrides, so the association knobs are CurbRamp's.
+```
+
+## Crosswalk send gate
+
+Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
+
+```bash
+# BUILD (GPU; klone or any CUDA box): crosswalk_gate.json beside results.jsonl. Runs the Vistas
+# segmenter (pinned revision) on every pano with a Crosswalk detection >= 0.23 and writes one
+# verdict per detection, bound to the results file's sha256 + byte length. Pixels: --store first
+# (<id[:2]>/<id>.jpg or <id>.jpg), else the run's own source (fetch_pano, as main.py; Mapillary
+# needs MAPILLARY_ACCESS_TOKEN). Resumable through <gate>.cache.jsonl; a retryable fetch failure
+# is retried on the next run. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
+# ...offline HF cache without refs/main: --checkpoint <cache>/snapshots/4772b6bf...
+
+# SEND: a Crosswalk send refuses a missing / stale / other-rule gate, drops what it drops, prints
+# "Held back by the send gate", and records crosswalk_gate {rule, segmenter revision, gate sha256}
+# in the campaign entry. A campaign cannot switch rules (gated <-> ungated) on resume.
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
+# Finish a campaign sent before the gate existed (Juneau), or send ungated on purpose (recorded):
+python send_to_ps.py runs/juneau_crosswalk/results.check.jsonl --endpoint <url> --no-crosswalk-gate
+
+# SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
+python scripts/crosswalk_gate_score.py --page rio_linda_strat
+python scripts/crosswalk_gate_score.py --page richmond
 ```
 
 ## Tests

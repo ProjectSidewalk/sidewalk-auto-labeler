@@ -108,6 +108,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
+| `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
@@ -455,5 +456,9 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
   `{CurbRamp}`.
 - **`send_to_ps.py`** guards decode/border per type, against only campaigns that sent that
   type; bands are refused on any file that is not CurbRamp-only.
+- **Crosswalk send gate** (`crosswalk_gate.py`, `scripts/build_crosswalk_gate.py`): a Crosswalk
+  send needs `crosswalk_gate.json` built for that exact file (GPU), keeps only what it keeps,
+  and records the rule; `--no-crosswalk-gate` sends ungated (recorded). One rule per campaign.
+  `docs/crosswalk-send-gate.md`.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).

@@ -611,6 +611,18 @@ CurbRamp file is unchanged**: same payloads, same `<file>.submitted` bytes, same
 bytes, pinned against fixtures captured from main (`tests/test_multitype_submit.py`,
 `tests/fixtures/multitype_submit/`, un-ignored in `.gitignore` by `!tests/fixtures/**`).
 
+**Send gate (Crosswalk).** A type whose `DetectorSpec.send_gate` is set (Crosswalk:
+`crosswalk_gate_v1`) is sent only through `crosswalk_gate.json`, built for that exact file by
+`scripts/build_crosswalk_gate.py` (a Vistas segmenter must see crosswalk paint within 0.02 of the
+label; static-only fallback on Mapillary panos without pixels). `crosswalk_gate.load_for_send`
+refuses a missing, stale (sha256 or length), other-rule or too-high-floor gate;
+`transform_record(..., send_gate=)` drops what it drops after the other filters, and
+`SendGate.keeps` raises on a detection it has no verdict for. The campaign entry records
+`crosswalk_gate` (rule identity + gate sha256, or `{overridden, reason}` under
+`--no-crosswalk-gate`); `check_send_gate_on_resume` refuses a rule change mid-campaign, and a
+record without the key reads as ungated. Rule and evidence:
+[crosswalk-send-gate.md](crosswalk-send-gate.md).
+
 ## Output format notes
 
 - The detector emits normalized coordinates; Stage 1 stores them normalized in the JSONL.
