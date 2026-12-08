@@ -684,8 +684,8 @@ Step 5 was not re-run from the prefix.
 - **Step 13.** `bayonne_archive.sh` is in
   [`scripts/makelab_archive/`](../scripts/makelab_archive/README.md), copied byte for byte
   from `/projects/makeabilitylab/sidewalk-auto-labeler/` on 2026-11-22 (sha256 in
-  `SHA256SUMS`). That is its only copy on the host: there is no `~/bayonne_archive.sh`,
-  contrary to `docs/panoramax-lyon.md` §6. Both passes ran `scripts/export_benchmark.py` from
+  `SHA256SUMS`). That is its only copy on the host: there is no `~/bayonne_archive.sh`
+  (an earlier version of `docs/panoramax-lyon.md` §6 named one). Both passes ran `scripts/export_benchmark.py` from
   the makelab Python 3.12 checkout at commit `632e819` (its reflog has no move after
   2026-09-30, and the script was unmodified). The script never renames anything, so the 10 m
   files were renamed `*.10m.*` by hand between the two passes. Their mtimes are unchanged

@@ -23,15 +23,18 @@ bundles and native-res archives").
   `ALL_DONE <date>` and no exit code, so for Morgantown and Budapest the code is only in
   `fetch.log`.
 - Only `bayonne_archive.sh` and `lyon_archive.sh` end with `exit $rc`. The first eight
-  always exit 0, so read the marker or `fetch.log`, never the driver's own status.
+  exit 0 whatever `export_benchmark.py` returned (each exits 1 only if its `cd` fails), so
+  read the marker or `fetch.log`, never the driver's own status.
 - The Panoramax two write the `.done` marker before the final `end rc=` line of `fetch.log`
   (the first eight do the reverse). If you clone one as a template, write the marker last, so
-  that anything waiting on it sees a complete log.
+  that anything waiting on it sees a complete log, and point `PY` / `SCRIPT` at a checkout of
+  current main, not `632e819` (main paces Panoramax requests; see "Re-running an archive"
+  below).
 
 **Don't run these from a checkout.** They `cd` to the absolute share path, and each calls a
 specific interpreter. The first eight use `.venv/bin/python scripts/export_benchmark.py`
 relative to the share copy of the repo. That copy's files now carry mtimes up to 2026-08-31,
-so the July archives may have run an earlier state of it.
+so the archives before that date (all but Laurens) may have run an earlier state of it.
 The Panoramax two use the makelab Python 3.12 checkout (the `PY` and `SCRIPT` lines name it).
 
 **Re-running an archive.** The table's last column is the record of what ran. Only the
