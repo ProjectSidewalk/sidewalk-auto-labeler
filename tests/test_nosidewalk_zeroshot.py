@@ -316,13 +316,18 @@ def test_draw_sample_dev_fraction():
 
 def test_osm_face_rows_follow_same_direction():
     edges = {7: {'properties': {'osm_way_id': 70, 'osm_ways': [
+        {'osm_way_id': 71, 'same_direction': True},          # another way listed first
         {'osm_way_id': 70, 'same_direction': False}]}},
-             8: {'properties': {'osm_way_id': 80, 'osm_ways': []}}}
-    tags = {70: {'sidewalk': 'right'}, 80: {'sidewalk': 'right'}}
+             8: {'properties': {'osm_way_id': 80, 'osm_ways': [{'osm_way_id': 80}]}},  # no key
+             9: {'properties': {'osm_way_id': 90, 'osm_ways': []}}}
+    tags = {70: {'sidewalk': 'right'}, 71: {'sidewalk': 'both'}, 80: {'sidewalk': 'left'},
+            90: {'sidewalk': 'right'}}
     got = {r['face_uid']: r['osm_sidewalk'] for r in nz.osm_face_rows(edges, tags)}
-    # edge 7 runs against its OSM way: PS left is the way's right
+    # edge 7 runs against ITS way (70, not the first listed): PS left is the way's right.
+    # A missing same_direction key means same direction (edges 8 and 9).
     assert got == {'seattle:7:left': 'present', 'seattle:7:right': 'absent',
-                   'seattle:8:left': 'absent', 'seattle:8:right': 'present'}
+                   'seattle:8:left': 'present', 'seattle:8:right': 'absent',
+                   'seattle:9:left': 'absent', 'seattle:9:right': 'present'}
 
 
 def test_bootstrap_resamples_whole_streets_per_stratum():
@@ -349,6 +354,7 @@ def test_ci_is_the_central_95_percent():
     assert nz.ci(reps[:9], 'x') is None
     assert nz.ci_above_zero([0.01, 0.4]) and not nz.ci_above_zero([-0.01, 0.4])
     assert not nz.ci_above_zero(None)
+    assert not nz.ci_above_zero([0.0, 0.4])              # touching 0 does not exclude it
 
 
 # A hand-computed scoring fixture: four faces on two discordant streets (D, weight 1), one
@@ -409,13 +415,19 @@ def test_face_rows_controls_and_dev_threshold():
     sample = [{'face_uid': nz.face_uid(e, side), 'street_edge_id': int(e), 'stratum': h,
                'weight': WEIGHT[h], 'truth2': t, 'way_type': 'residential',
                'split': 'dev' if e in ('1', '3') else 'test'} for e, side, h, t, _ in SCORED]
-    prim = {nz.face_uid(e, side): {'score': s, 'n_views': 2, 'n_observed': 2}
-            for e, side, _, _, s in SCORED}
-    sp = {r['face_uid']: {'m1': 'none', 'm2_k2': 'present', 'ns': '1', 'audits': '1',
-                          'arterial_label': 'x', 'mid_lat': '', 'mid_lng': ''} for r in sample}
-    rows = nz.face_rows(sample, prim, sp, {}, {'residential': 0.2})
+    prim = {nz.face_uid(e, side): {'score': s, 'n_views': 5, 'n_observed': i}
+            for i, (e, side, _, _, s) in enumerate(SCORED)}
+    sp = {r['face_uid']: {'m1': f"m1-{r['face_uid']}", 'm2_k2': f"m2-{r['face_uid']}",
+                          'ns': '1', 'audits': '1', 'arterial_label': 'x', 'mid_lat': '',
+                          'mid_lng': ''} for r in sample}
+    osm = {'seattle:1:left': {'osm_sidewalk': 'absent'}}
+    rows = nz.face_rows(sample, prim, sp, osm, {'residential': 0.2})
     by = {r['face_uid']: r for r in rows}
     left, right = by['seattle:1:left'], by['seattle:1:right']
+    # pass-through fields come from the face itself, not from its other face
+    assert (left['n_observed'], right['n_observed']) == (0, 1)
+    assert (left['ps_m1'], left['ps_m2_k2']) == ('m1-seattle:1:left', 'm2-seattle:1:left')
+    assert (left['osm_sidewalk'], right['osm_sidewalk']) == ('absent', None)
     assert (left['swap_score'], right['swap_score']) == (0.3, 0.1)   # the OTHER face's score
     assert left['street_mean_score'] == pytest.approx(0.2)
     assert left['prior_score'] == -0.2                   # lower = absent, like the method
@@ -425,3 +437,16 @@ def test_face_rows_controls_and_dev_threshold():
     for r in rows:
         r['split'] = 'test' if r['split'] == 'dev' else 'dev'
     assert nz.dev_threshold(rows, 'score') == 0.4        # the other split gives another tau
+    for r in rows:
+        r['split'] = 'test'
+    assert nz.dev_threshold(rows, 'score') is None       # no dev rows: no threshold
+
+
+def test_dev_threshold_reads_its_key_and_weights():
+    rows = [{'split': 'dev', 'truth2': 'none', 'weight': 10.0, 'score': 0.0, 'swap_score': 0.2},
+            {'split': 'dev', 'truth2': 'none', 'weight': 1.0, 'score': 0.5, 'swap_score': 0.6},
+            {'split': 'dev', 'truth2': 'present', 'weight': 1.0, 'score': 0.7, 'swap_score': 0.1},
+            {'split': 'test', 'truth2': 'none', 'weight': 1.0, 'score': 0.9, 'swap_score': None}]
+    # weighted recall at the lowest absent score is 10/11 >= 0.67 (unweighted 1/2 would not be)
+    assert nz.dev_threshold(rows, 'score') == 0.0
+    assert nz.dev_threshold(rows, 'swap_score') == 0.2   # each variant gets its own tau
