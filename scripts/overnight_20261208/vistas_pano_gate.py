@@ -26,6 +26,9 @@ imports the labeler's own `sources.mapillary` from <repo> (Graph metadata, then 
 the detector's 4096x2048 exactly as main.py does) and saves it to the store as JPEG q95, downloading
 ahead of the GPU (`--fetch-threads`, default 1, each at most one Graph call per second). The token is read from `--env` (MAPILLARY_ACCESS_TOKEN=...) into this process only and is
 never printed. The segmentation and the per-point measurements are unchanged.
+
+GSV panos (2026-12-08, St. Louis / Teaneck test): `--fetch-gsv <repo>` does the same with the labeler's GSV path
+(sources.gsv metadata, panorama.fetch_panorama -> 4096x2048). Segmentation and measurements unchanged.
 """
 import argparse
 import csv
@@ -204,6 +207,33 @@ def mapillary_fetcher(repo, env_path, store):
     return fetch
 
 
+def gsv_fetcher(repo, store):
+    """GSV counterpart of mapillary_fetcher (added 2026-12-08 for the St. Louis / Teaneck test): the labeler's own
+    path, streetlevel metadata by id (sources.gsv.fetch_metadata_with_retry) then panorama.fetch_panorama, which
+    returns the detector's 4096x2048 image exactly as main.py feeds it. Saved as JPEG q95. No token needed."""
+    import sys
+    sys.path.insert(0, os.path.abspath(repo))
+    from sources import gsv as G
+    from panorama import fetch_panorama
+
+    def fetch(pid):
+        path = os.path.join(store, pid[:2], pid + ".jpg")
+        if os.path.exists(path):
+            return "cached"
+        meta, _ = G.fetch_metadata_with_retry(pid)
+        if meta is None:
+            return "no_metadata"
+        image = fetch_panorama(meta)
+        if image is None:
+            return "download_failed"
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        tmp = path + ".tmp"
+        image.save(tmp, "JPEG", quality=95)
+        os.replace(tmp, path)
+        return "fetched"
+    return fetch
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--points", required=True)
@@ -214,6 +244,7 @@ def main():
     ap.add_argument("--checkpoint", default=CHECKPOINT,
                     help="HF id or a local snapshot dir (an offline cache without refs/main needs the dir)")
     ap.add_argument("--fetch-mapillary", metavar="REPO", help="fetch missing panos with <repo>/sources/mapillary.py")
+    ap.add_argument("--fetch-gsv", metavar="REPO", help="fetch missing GSV panos with <repo>'s sources.gsv")
     ap.add_argument("--env", help="file holding MAPILLARY_ACCESS_TOKEN= (with --fetch-mapillary)")
     ap.add_argument("--shard", default="0/1", help="i/n: run only panos whose sorted index %% n == i")
     ap.add_argument("--fetch-only", action="store_true", help="fetch into the store, no GPU (light I/O)")
@@ -233,9 +264,12 @@ def main():
     if not todo:
         return
     futures, fetch_status = {}, defaultdict(int)
-    if a.fetch_mapillary:
+    if a.fetch_mapillary and a.fetch_gsv:
+        raise SystemExit("--fetch-mapillary and --fetch-gsv are exclusive")
+    if a.fetch_mapillary or a.fetch_gsv:
         from concurrent.futures import ThreadPoolExecutor
-        fetch = mapillary_fetcher(a.fetch_mapillary, a.env, a.store)
+        fetch = (mapillary_fetcher(a.fetch_mapillary, a.env, a.store) if a.fetch_mapillary
+                 else gsv_fetcher(a.fetch_gsv, a.store))
         pool = ThreadPoolExecutor(a.fetch_threads)
         futures = {pid: pool.submit(fetch, pid) for pid in todo}
         if a.fetch_only:
