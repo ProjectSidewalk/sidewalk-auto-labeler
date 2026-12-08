@@ -1,0 +1,361 @@
+{
+ "params": {
+  "r": 0.01,
+  "S": 0.1,
+  "Q": 0.3,
+  "keep_d": 0.02
+ },
+ "cities": {
+  "rio_linda": {
+   "by_rig": {
+    "Pilot One | marker_geo1": {
+     "panos": 16462,
+     "S0": 12595,
+     "no_e1_pixels": 0,
+     "static": 8853,
+     "S1": 3773,
+     "S2": 1018,
+     "S2_in_tripped_seq": 938,
+     "S0_per100": 76.5,
+     "S1_per100": 22.9,
+     "S2_per100": 6.2
+    },
+    "ALL": {
+     "panos": 16462,
+     "S0": 12595,
+     "no_e1_pixels": 0,
+     "static": 8853,
+     "S1": 3773,
+     "S2": 1018,
+     "S2_in_tripped_seq": 938,
+     "S0_per100": 76.5,
+     "S1_per100": 22.9,
+     "S2_per100": 6.2
+    }
+   },
+   "sequences_tripped": 66,
+   "sequences_eligible": 74,
+   "e1_vs_mapillary_sample": {
+    "static": {
+     "neither": 99,
+     "both": 1,
+     "kappa": 1.0
+    },
+    "non_static": {
+     "neither": 76,
+     "mly_only": 3,
+     "both": 13,
+     "e1_only": 8,
+     "kappa": 0.637
+    }
+   }
+  },
+  "richmond": {
+   "by_rig": {
+    "iSTAR Pulsar | HKocen": {
+     "panos": 2746,
+     "S0": 15487,
+     "no_e1_pixels": 0,
+     "static": 866,
+     "S1": 14848,
+     "S2": 7732,
+     "S2_in_tripped_seq": 3650,
+     "S0_per100": 564.0,
+     "S1_per100": 540.7,
+     "S2_per100": 281.6
+    },
+    "ALL": {
+     "panos": 9723,
+     "S0": 34947,
+     "no_e1_pixels": 0,
+     "static": 2003,
+     "S1": 33647,
+     "S2": 19213,
+     "S2_in_tripped_seq": 7017,
+     "S0_per100": 359.4,
+     "S1_per100": 346.1,
+     "S2_per100": 197.6
+    },
+    "GoPro Max | jacobwhall": {
+     "panos": 1851,
+     "S0": 4378,
+     "no_e1_pixels": 0,
+     "static": 7,
+     "S1": 4377,
+     "S2": 2543,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 236.5,
+     "S1_per100": 236.5,
+     "S2_per100": 137.4
+    },
+    "GoPro Max | mhpob": {
+     "panos": 589,
+     "S0": 524,
+     "no_e1_pixels": 0,
+     "static": 0,
+     "S1": 524,
+     "S2": 227,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 89.0,
+     "S1_per100": 89.0,
+     "S2_per100": 38.5
+    },
+    "GoPro Max | yo_scottie_oh": {
+     "panos": 779,
+     "S0": 2233,
+     "no_e1_pixels": 0,
+     "static": 169,
+     "S1": 2140,
+     "S2": 1342,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 286.6,
+     "S1_per100": 274.7,
+     "S2_per100": 172.3
+    },
+    "iSTAR Pulsar | RichmondVA": {
+     "panos": 1116,
+     "S0": 4811,
+     "no_e1_pixels": 0,
+     "static": 313,
+     "S1": 4623,
+     "S2": 2636,
+     "S2_in_tripped_seq": 1212,
+     "S0_per100": 431.1,
+     "S1_per100": 414.2,
+     "S2_per100": 236.2
+    },
+    "iSTAR Pulsar | echostorm": {
+     "panos": 806,
+     "S0": 3904,
+     "no_e1_pixels": 0,
+     "static": 204,
+     "S1": 3739,
+     "S2": 1936,
+     "S2_in_tripped_seq": 518,
+     "S0_per100": 484.4,
+     "S1_per100": 463.9,
+     "S2_per100": 240.2
+    },
+    "none | vukmercd23": {
+     "panos": 891,
+     "S0": 1805,
+     "no_e1_pixels": 0,
+     "static": 193,
+     "S1": 1771,
+     "S2": 1405,
+     "S2_in_tripped_seq": 288,
+     "S0_per100": 202.6,
+     "S1_per100": 198.8,
+     "S2_per100": 157.7
+    },
+    "none | TimmonsPavement": {
+     "panos": 872,
+     "S0": 1730,
+     "no_e1_pixels": 0,
+     "static": 251,
+     "S1": 1550,
+     "S2": 1349,
+     "S2_in_tripped_seq": 1349,
+     "S0_per100": 198.4,
+     "S1_per100": 177.8,
+     "S2_per100": 154.7
+    },
+    "insta360 x4 | HKocen": {
+     "panos": 4,
+     "S0": 18,
+     "no_e1_pixels": 0,
+     "static": 0,
+     "S1": 18,
+     "S2": 15,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 450.0,
+     "S1_per100": 450.0,
+     "S2_per100": 375.0
+    },
+    "none | pmfox97": {
+     "panos": 69,
+     "S0": 57,
+     "no_e1_pixels": 0,
+     "static": 0,
+     "S1": 57,
+     "S2": 28,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 82.6,
+     "S1_per100": 82.6,
+     "S2_per100": 40.6
+    }
+   },
+   "sequences_tripped": 84,
+   "sequences_eligible": 164,
+   "e1_vs_mapillary_sample": {
+    "static": {
+     "neither": 62,
+     "both": 27,
+     "e1_only": 10,
+     "mly_only": 1,
+     "kappa": 0.752
+    },
+    "non_static": {
+     "neither": 50,
+     "both": 36,
+     "e1_only": 12,
+     "mly_only": 2,
+     "kappa": 0.717
+    }
+   }
+  },
+  "honolulu": {
+   "by_rig": {
+    "none | hmhtb": {
+     "panos": 11333,
+     "S0": 18284,
+     "no_e1_pixels": 0,
+     "static": 2773,
+     "S1": 15555,
+     "S2": 9374,
+     "S2_in_tripped_seq": 1121,
+     "S0_per100": 161.3,
+     "S1_per100": 137.3,
+     "S2_per100": 82.7
+    },
+    "ALL": {
+     "panos": 11497,
+     "S0": 18480,
+     "no_e1_pixels": 0,
+     "static": 2773,
+     "S1": 15751,
+     "S2": 9473,
+     "S2_in_tripped_seq": 1121,
+     "S0_per100": 160.7,
+     "S1_per100": 137.0,
+     "S2_per100": 82.4
+    },
+    "RICOH THETA S | pinpiointmapping": {
+     "panos": 164,
+     "S0": 196,
+     "no_e1_pixels": 0,
+     "static": 0,
+     "S1": 196,
+     "S2": 99,
+     "S2_in_tripped_seq": 0,
+     "S0_per100": 119.5,
+     "S1_per100": 119.5,
+     "S2_per100": 60.4
+    }
+   },
+   "sequences_tripped": 16,
+   "sequences_eligible": 49,
+   "e1_vs_mapillary_sample": {
+    "static": {
+     "neither": 98,
+     "both": 2,
+     "kappa": 1.0
+    },
+    "non_static": {
+     "e1_only": 15,
+     "neither": 43,
+     "both": 42,
+     "kappa": 0.707
+    }
+   }
+  },
+  "delavan": {
+   "by_rig": {
+    "Ladybug | GIS_ISG": {
+     "panos": 4437,
+     "S0": 1303,
+     "no_e1_pixels": 0,
+     "static": 47,
+     "S1": 1256,
+     "S2": 955,
+     "S2_in_tripped_seq": 225,
+     "S0_per100": 29.4,
+     "S1_per100": 28.3,
+     "S2_per100": 21.5
+    },
+    "ALL": {
+     "panos": 4437,
+     "S0": 1303,
+     "no_e1_pixels": 0,
+     "static": 47,
+     "S1": 1256,
+     "S2": 955,
+     "S2_in_tripped_seq": 225,
+     "S0_per100": 29.4,
+     "S1_per100": 28.3,
+     "S2_per100": 21.5
+    }
+   },
+   "sequences_tripped": 4,
+   "sequences_eligible": 33,
+   "e1_vs_mapillary_sample": {
+    "static": {
+     "neither": 47,
+     "kappa": null
+    },
+    "non_static": {
+     "both": 54,
+     "neither": 23,
+     "e1_only": 21,
+     "mly_only": 2,
+     "kappa": 0.511
+    }
+   }
+  },
+  "petersburg": {
+   "by_rig": {
+    "none | TimmonsPavement": {
+     "panos": 12035,
+     "S0": 5147,
+     "no_e1_pixels": 0,
+     "static": 502,
+     "S1": 4734,
+     "S2": 3759,
+     "S2_in_tripped_seq": 2034,
+     "S0_per100": 42.8,
+     "S1_per100": 39.3,
+     "S2_per100": 31.2
+    },
+    "ALL": {
+     "panos": 12077,
+     "S0": 5149,
+     "no_e1_pixels": 0,
+     "static": 502,
+     "S1": 4736,
+     "S2": 3759,
+     "S2_in_tripped_seq": 2034,
+     "S0_per100": 42.6,
+     "S1_per100": 39.2,
+     "S2_per100": 31.1
+    },
+    "none | vukmercd23": {
+     "panos": 42,
+     "S0": 2,
+     "no_e1_pixels": 0,
+     "static": 0,
+     "S1": 2,
+     "S0_per100": 4.8,
+     "S1_per100": 4.8,
+     "S2_per100": 0.0
+    }
+   },
+   "sequences_tripped": 45,
+   "sequences_eligible": 178,
+   "e1_vs_mapillary_sample": {
+    "static": {
+     "neither": 78,
+     "mly_only": 5,
+     "both": 8,
+     "e1_only": 9,
+     "kappa": 0.453
+    },
+    "non_static": {
+     "both": 63,
+     "neither": 19,
+     "e1_only": 18,
+     "kappa": 0.571
+    }
+   }
+  }
+ }
+}

@@ -525,3 +525,105 @@ are unchanged.
 
 To score it after Jon rates: join on `card_id`, compute precision and the share of real crosswalks kept per page
 (the strat page needs its stratum weights), and do not change the file.
+
+Not a score, and computed only after the file was committed: the cards' own E1 verdicts compared with the
+Mapillary probe's flags (`probe.json` `xw_dist` ≤ 0.02, unwrapped), and with each card's stratum from
+`sample.json`.
+
+| Page | Both keep | E1 only | Mapillary only | Neither | Kappa | E1 keeps static cards (non-reserve) |
+|---|---|---|---|---|---|---|
+| Rio Linda strat | 19 | 13 | 2 | 66 | 0.62 | 0 of 10 |
+| Richmond | 34 | 13 | 0 | 43 | 0.71 | 15 of 29 |
+
+### Task 2. City-wide counts of the candidate gate (no crops, no ratings)
+
+Every sendable s4 label (≥ 0.23, rig mask, 5.625° range gate) in five cities: 72,474 labels on 24,578 panos.
+These were run as klone array **43943775_[0-7]** (ckpt-all, 8 GPUs; 8 shards, each 61–77 min; 24,578 of 24,578
+panos done, 0 without pixels).
+- Fetch: one thread per shard, at most one Graph call per second each.
+- Output on klone: `xwalk_overnight_20261208/day2/e1_city/` (tgz sha256 a259efdf…). Masks are in
+  `/gscratch/scrubbed/jfroehli/xwalk_day2/masks_city/`.
+- I started the array with an 8 h limit and lowered it to 2 h with `scontrol` once I saw the rating job's 2 h
+  limit start during the maintenance reservation; then it started. The vault CurbRamp job, with its 9 h limit,
+  did not.
+
+Stages, per city and rig; numbers in brackets are labels per 100 panos of that rig in the run.
+- **S0**: as sent.
+- **S1**: static (E2, r 0.010, S 0.10, frozen on Juneau) suppressed unless E1-corroborated.
+- **S2**: the E1 gate, keep iff ≤ 0.02. S2 equals the E1 gate alone, because S1 only removes labels E1 drops;
+  S1 matters only as the fallback for panos without pixels.
+- **"In tripped seq."**: S2 labels in a sequence the breaker (Q 0.30) flags. It is a flag only; nothing is held.
+
+| City · rig | Panos | S0 as sent | Static | S1 | S2 E1 gate | S2 in tripped seq. |
+|---|---|---|---|---|---|---|
+| **Rio Linda** · Labpano Pilot One · marker_geo1 | 16,462 | 12,595 (76.5) | 8,853 | 3,773 (22.9) | **1,018 (6.2)** | 938 |
+| **Richmond, all** | 9,723 | 34,947 (359.4) | 2,003 | 33,647 (346.1) | **19,213 (197.6)** | 7,017 |
+| · iSTAR Pulsar · HKocen | 2,746 | 15,487 (564.0) | 866 | 14,848 (540.7) | 7,732 (281.6) | 3,650 |
+| · GoPro Max · jacobwhall | 1,851 | 4,378 (236.5) | 7 | 4,377 (236.5) | 2,543 (137.4) | 0 |
+| · iSTAR Pulsar · RichmondVA | 1,116 | 4,811 (431.1) | 313 | 4,623 (414.2) | 2,636 (236.2) | 1,212 |
+| · "none" · vukmercd23 | 891 | 1,805 (202.6) | 193 | 1,771 (198.8) | 1,405 (157.7) | 288 |
+| · "none" · TimmonsPavement | 872 | 1,730 (198.4) | 251 | 1,550 (177.8) | 1,349 (154.7) | 1,349 |
+| · iSTAR Pulsar · echostorm | 806 | 3,904 (484.4) | 204 | 3,739 (463.9) | 1,936 (240.2) | 518 |
+| · GoPro Max · yo_scottie_oh | 779 | 2,233 (286.6) | 169 | 2,140 (274.7) | 1,342 (172.3) | 0 |
+| · GoPro Max · mhpob | 589 | 524 (89.0) | 0 | 524 (89.0) | 227 (38.5) | 0 |
+| · "none" · pmfox97, insta360 x4 · HKocen | 73 | 75 | 0 | 75 | 43 | 0 |
+| **Honolulu, all** (vault) | 11,497 | 18,480 (160.7) | 2,773 | 15,751 (137.0) | **9,473 (82.4)** | 1,121 |
+| · "none" · hmhtb | 11,333 | 18,284 (161.3) | 2,773 | 15,555 (137.3) | 9,374 (82.7) | 1,121 |
+| · Ricoh Theta S · pinpiointmapping (2017) | 164 | 196 (119.5) | 0 | 196 (119.5) | 99 (60.4) | 0 |
+| **Delavan** (vault) · Ladybug · GIS_ISG | 4,437 | 1,303 (29.4) | 47 | 1,256 (28.3) | **955 (21.5)** | 225 |
+| **Petersburg** (non-vault), all | 12,077 | 5,149 (42.6) | 502 | 4,736 (39.2) | **3,759 (31.1)** | 2,034 |
+| · "none" · TimmonsPavement | 12,035 | 5,147 (42.8) | 502 | 4,734 (39.3) | 3,759 (31.2) | 2,034 |
+| · "none" · vukmercd23 | 42 | 2 (4.8) | 0 | 2 (4.8) | 0 | 0 |
+| *Juneau (overnight E1, for reference)* | 5,333 | 3,579 (67.1) | 144 | | *2,411 (45.2)* | |
+
+Sequences tripped / eligible: Rio Linda 66/74, Richmond 84/164, Honolulu 16/49, Delavan 4/33, Petersburg
+45/178.
+
+**E1 vs the Mapillary gate** on the seeded corroboration samples only (100 static + 100 non-static per city, the
+same labels and caches as overnight, so no new Graph calls; both at ≤ 0.02, x wrapped):
+
+| City | Static: both / E1 only / Mapillary only / neither (kappa) | Non-static: both / E1 only / Mapillary only / neither (kappa) |
+|---|---|---|
+| Rio Linda | 1 / 0 / 0 / 99 (1.0) | 13 / 8 / 3 / 76 (0.64) |
+| Richmond | 27 / 10 / 1 / 62 (0.75) | 36 / 12 / 2 / 50 (0.72) |
+| Honolulu | 2 / 0 / 0 / 98 (1.0) | 42 / 15 / 0 / 43 (0.71) |
+| Delavan | 0 / 0 / 0 / 47 (n/a) | 54 / 21 / 2 / 23 (0.51) |
+| Petersburg | 8 / 9 / 5 / 78 (0.45) | 63 / 18 / 0 / 19 (0.57) |
+
+Reading (counts, not precision):
+- **The gate removes most of what looked wrong overnight, and what it keeps differs a lot by rig.** Rio Linda's
+  Labpano truck goes from 76.5 to 6.2 labels per 100 panos. Honolulu drops by half (160.7 → 82.4), Delavan and
+  Petersburg by a quarter. Richmond keeps 55% of labels and stays at 198 per 100 panos, the highest, with the
+  iSTAR rigs at 236–282.
+- **E1 keeps more than the Mapillary gate everywhere** (E1-only far outnumbers Mapillary-only), consistent with
+  Juneau (E1 kept 0.967 of real crosswalks, Mapillary 0.870). On the Labpano and hmhtb rigs it keeps almost no static
+  labels (1 and 2 of 100, all also Mapillary-corroborated), but on Richmond and on Petersburg's TimmonsPavement
+  it keeps 37 and 17 of 100. Richmond's static set is not only vehicle (overnight: 28 of 100
+  Mapillary-corroborated). So the static rule was over-removing there, and E1 rescues 703 of Richmond's 2,003
+  static labels.
+- **S1 adds nothing once E1 runs** (all five cities had pixels for every pano). Its only use in a send path is
+  as a fallback.
+- **The breaker as frozen flags most of what survives in Rio Linda (938 of 1,018), and all 1,349 survivors of
+  Richmond's TimmonsPavement**: report-only, as proposed.
+- Which of these labels are real needs ratings: the two pending pages (frozen above) are the first test.
+
+Files: `xwalk_overnight/day2/day2_city_table.json` (all rows and the agreement counts), committed as
+`docs/overnight_crosswalk_20261208/day2_city_table.json`. Script `day2_city_table.py`; it checks label order
+against the points file it sent.
+
+### Task 3. CurbRamp vault job 43933933
+
+Not run: still PENDING at 14:35Z, "ReqNodeNotAvail, Reserved for maintenance" (`December8_Maintenance`,
+2026-12-08 09:00Z to 12-09 09:00Z). Its 9 h 5 min time limit is the likely reason the scheduler does not start
+it, since the 2 h jobs above did start. Left as instructed, with no aggregate. Two options are Jon's or the
+coordinator's: wait for the reservation to end, or lower its time limit to 2 h with `scontrol` and resubmit it
+when it times out. `main.py` resumes from `already_processed.txt`.
+
+### Task 4. Draft PR description (not opened)
+
+`xwalk_plan/PR_DRAFT_crosswalk_send_gate.md` in the scratchpad. It proposes a precomputed `crosswalk_gate.json`
+beside a run's results, written by a GPU build step, and applied by `send_to_ps.transform_record` to Crosswalk
+only. It is refused when missing or stale, in the `position_check.json` pattern, and is recorded in the
+submission record. The draft lists the files and tests (lean, no torch), and the open decisions: adopt or wait
+for the prospective score; the radius; what to do with no pixels; the breaker as report-only; live cities;
+other sources; and where it runs.
