@@ -691,8 +691,10 @@ Step 5 was not re-run from the prefix.
   files were renamed `*.10m.*` by hand between the two passes. Their mtimes are unchanged
   from the 10 m pass (`index.10m.csv` and `bayonne_archive.10m.done` 2026-10-01T10:01:18Z,
   `results.10m.jsonl` and `manifest.10m.json` 05:49:36Z, staged before the 05:50:30Z start),
-  which fits an `mv`, not a copy. To redo the 5 m pass exactly: stage the 5 m
-  `results.jsonl` and run the step-13 command from `632e819`.
+  which fits an `mv`, not a copy. `632e819` is the record of what ran, not the commit to
+  re-run: it predates PR #173's pacing, so a re-run against the public instances stages the
+  5 m `results.jsonl` and runs the same step-13 command from current main (paced; see
+  "Re-running it today" below).
 - **Which run each step read.** Steps 4, 5 and 7 were re-run on 2026-10-07 on the 5 m
   run's `results.jsonl` (`data/inputs.csv`), with `--run-root` pointed at a directory
   holding the 5 m Bayonne run and the five comparators (steps 4 and 5 take the run
