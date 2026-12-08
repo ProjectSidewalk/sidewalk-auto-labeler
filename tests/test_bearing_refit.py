@@ -27,7 +27,29 @@ def test_b_solution_refuses_rays_meeting_behind_a_camera():
     assert pos is None and sp > 50
 
 
-
 def test_azimuth_error_wraps():
     assert math.isclose(br.azimuth_error((0, 0), (0, -1), 179.0), 1.0, abs_tol=1e-9)
     assert math.isclose(br.azimuth_error((0, 0), (0, -1), -179.0), -1.0, abs_tol=1e-9)
+
+
+def test_preregistered_rules():
+    # D = median|az_A| - median|az_B| is POSITIVE when B's errors are smaller
+    rows = [{'site_id': i, 'az_a': 4.0 + 0.1 * i, 'az_b': -(1.0 + 0.1 * i)} for i in range(20)]
+    d, lo, _hi = br.boot_median_diff(rows, 'az_a', 'az_b', n_boot=200)
+    assert d > 0 and lo > 0 and br.rule1_pass(d, lo)
+    # rule 1: D >= 0.25 deg AND the CI's lower bound > 0
+    assert br.rule1_pass(0.25, 0.01) and not br.rule1_pass(0.24, 0.10)
+    assert not br.rule1_pass(1.30, -0.52) and not br.rule1_pass(None, None)
+    # rule 2: median B shift < 0.25 x median A shift
+    assert br.rule2_pass(1.0, 0.24) and not br.rule2_pass(1.0, 0.25) and not br.rule2_pass(0, 0)
+    # overall: rule 1 needs 2 of the 3 open cities (paterson does not vote); rule 2 all 6 cells
+    head = [{'city': 'richmond', 'rule1_pass': True}, {'city': 'laurens', 'rule1_pass': False},
+            {'city': 'bayonne', 'rule1_pass': False}, {'city': 'paterson', 'rule1_pass': True}]
+    cells = [{'city': c, 'rule2_pass': True} for c in br.OPEN_CITIES for _h in (2.0, 3.2)]
+    v = br.overall_verdicts(head, cells)
+    assert (v['votes'], v['rule1'], v['rule2']) == (1, 'FAIL', 'PASS')
+    head[1]['rule1_pass'] = True
+    cells[-1]['rule2_pass'] = False
+    v = br.overall_verdicts(head, cells)
+    assert (v['rule1'], v['robust_cells'], v['rule2']) == ('PASS', 5, 'FAIL')
+    assert br.overall_verdicts(head, cells[:5])['rule2'] == 'FAIL'   # a missing cell fails

@@ -33,3 +33,24 @@ def test_rig_class():
     assert rbt.rig_class('lyon', {'camera_make': 'GoPro', 'camera_model': 'MAX2'}) == 'other_360'
     assert rbt.rig_class('richmond', {'camera_make': 'none', 'camera_model': 'none'}) == 'unknown'
     assert rbt.rig_class('paterson', {}) == 'gsv'
+
+
+def test_logistic_recovers_slope():
+    # a flipped gradient sign would drive the fit away from -0.8
+    rng = np.random.default_rng(1)
+    x = rng.normal(size=4000)
+    y = (rng.uniform(size=4000) < 1 / (1 + np.exp(-(0.3 - 0.8 * x)))).astype(float)
+    beta = rbt.logistic_fit(np.column_stack([np.ones_like(x), x]), y)
+    assert abs(beta[1] + 0.8) < 0.15
+
+
+def test_preregistered_checks():
+    ok = dict(gap=0.12, gap_ci_lo=0.02, coef_ci_hi=-0.05, shuffle_reach=9)
+    assert rbt.covariate_checks(**ok)['passes']
+    # each clause on its own sinks the verdict
+    for bad in (dict(gap=0.09), dict(gap_ci_lo=0.0), dict(coef_ci_hi=0.0),
+                dict(shuffle_reach=10)):
+        assert not rbt.covariate_checks(**{**ok, **bad})['passes'], bad
+    assert rbt.overall_verdict(True, False) == 'ESTABLISHED'
+    assert rbt.overall_verdict(False, True).startswith('SECONDARY ONLY')
+    assert rbt.overall_verdict(False, False) == 'NOT ESTABLISHED'

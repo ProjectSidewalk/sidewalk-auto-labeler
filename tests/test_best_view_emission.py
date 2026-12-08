@@ -88,8 +88,6 @@ def test_ps_clusters_cannot_link_and_threshold():
     assert bve.ps_clusters(pts[:2], ['a', 'a']).tolist() == [0, 1]
 
 
-
-
 def _row(city, arm, p90, cov):
     return {'city': city, 'tier': '0.3', 'frame': 'auto', 'arm': arm,
             'm1_one_p90': p90, 'covered_r5': cov}

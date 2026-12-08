@@ -512,6 +512,35 @@ def shuffle_test(units, key, edges, n_draws, seed, obs_gap):
                 gap_median=float(np.median(gaps)), gap_q95=float(np.quantile(gaps, 0.95)))
 
 
+def covariate_checks(gap, gap_ci_lo, coef_ci_hi, shuffle_reach):
+    """The three pre-registered checks for one covariate (|T| or |tilt|).
+
+    1. Q1 - Q4 recall gap >= GAP_BAR and its CI excludes 0 (lower bound > 0).
+    2. The logistic tilt coefficient's CI lies wholly below 0 (upper bound < 0).
+    3. Fewer than SHUFFLE_FAIL_DRAWS of the shuffles reach a gap >= GAP_BAR.
+
+    Example (the |T| row of the report):
+        >>> covariate_checks(0.060, -0.009, -0.035, 40)['passes']
+        False
+        >>> covariate_checks(0.12, 0.02, -0.05, 3)['passes']
+        True
+    """
+    c1 = gap >= GAP_BAR and gap_ci_lo > 0
+    c2 = coef_ci_hi < 0
+    c3 = shuffle_reach < SHUFFLE_FAIL_DRAWS
+    return dict(c1_bucket_gap=c1, c2_logistic=c2, c3_shuffle_clean=c3,
+                passes=bool(c1 and c2 and c3))
+
+
+def overall_verdict(passes_T, passes_tilt):
+    """ESTABLISHED only if |T| passes all three; |tilt| alone is 'secondary only'."""
+    if passes_T:
+        return 'ESTABLISHED'
+    if passes_tilt:
+        return 'SECONDARY ONLY (|tilt| passes, |T| does not): not established'
+    return 'NOT ESTABLISHED'
+
+
 def horizon_check(units, flip=False):
     """GT points above the horizon: image frame vs gravity frame (convention check)."""
     img = sum(1 for u in units if u['img_dip'] < 0)
@@ -588,10 +617,6 @@ def main():
     write_csv(args.out / 'horizon_check.csv', hc_rows)
     summary['horizon_check'] = hc
 
-    def tilt_tables(units, tag):
-        posed = [u for u in units if u['posed']]
-        return posed
-
     results = {}
     for pop in ('unbiased', 'all_panos'):
         units = pop_units[pop]
@@ -637,19 +662,11 @@ def main():
     def verdict_for(key):
         b, lg, sh = r[key]['bucket'], r[key]['logistic'], r[key]['shuffle']
         coef = lg[1]
-        c1 = b['gap'] >= GAP_BAR and b['ci'][0] > 0
-        c2 = coef['ci_hi'] < 0
-        c3 = sh['n_reach_bar'] < SHUFFLE_FAIL_DRAWS
+        c = covariate_checks(b['gap'], b['ci'][0], coef['ci_hi'], sh['n_reach_bar'])
         return dict(gap=b['gap'], gap_ci=b['ci'], coef=coef, shuffle_reach=sh['n_reach_bar'],
-                    perm_p=sh['perm_p'], c1_bucket_gap=c1, c2_logistic=c2, c3_shuffle_clean=c3,
-                    passes=bool(c1 and c2 and c3))
+                    perm_p=sh['perm_p'], **c)
     v_T, v_tilt = verdict_for('T'), verdict_for('tilt')
-    if v_T['passes']:
-        verdict = 'ESTABLISHED'
-    elif v_tilt['passes']:
-        verdict = 'SECONDARY ONLY (|tilt| passes, |T| does not): not established'
-    else:
-        verdict = 'NOT ESTABLISHED'
+    verdict = overall_verdict(v_T['passes'], v_tilt['passes'])
     summary['verdict'] = verdict
     summary['verdict_T'] = v_T
     summary['verdict_tilt'] = v_tilt
