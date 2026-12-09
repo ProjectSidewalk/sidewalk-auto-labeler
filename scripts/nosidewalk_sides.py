@@ -195,6 +195,25 @@ def offset_line(g, metres):
     return pts
 
 
+def wrap180(a):
+    return (a + 540.0) % 360.0 - 180.0
+
+
+def side_marks(tangent, label_bearing, camera_heading):
+    """Horizontal positions (% of image width) of the bearings that face each side of the street.
+
+    Uses only the street's orientation, never the camera position, so a camera recorded metres off
+    the street cannot move them. The context crop is centred on the label's bearing and spans
+    +-CTX_HALF_DEG; the strip is the whole 360, centred on the camera heading."""
+    out = {'ctx': [], 'strip': []}
+    for side, normal in (('left', tangent - 90.0), ('right', tangent + 90.0)):
+        rel = wrap180(normal - label_bearing)
+        if abs(rel) <= CTX_HALF_DEG:
+            out['ctx'].append({'side': side, 'x': round(50 + rel / CTX_HALF_DEG * 50, 2)})
+        out['strip'].append({'side': side, 'x': round(50 + wrap180(normal - camera_heading) / 360 * 100, 2)})
+    return out
+
+
 def cmd_page(args):
     import nosidewalk_laurens as nl
     snap = nl.study_snapshot()
@@ -203,6 +222,8 @@ def cmd_page(args):
     labels = [r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))
               if not r['stored_side']]
     labels.sort(key=lambda r: (int(r['street_edge_id']), int(r['label_id'])))
+    heading = {r['label_id']: float(r['camera_heading'])
+               for r in csv.DictReader(open(SIDES_DIR / 'crop_jobs.csv', encoding='utf-8'))}
     items = []
     for r in labels:
         g = geoms[int(r['street_edge_id'])]
@@ -222,7 +243,9 @@ def cmd_page(args):
                       'line': [[round(lat, 7), round(lng, 7)] for lat, lng in
                                (g.frame.to_latlng(x, y) for x, y in g.xy)],
                       'left': offset_line(g, FACE_OFFSET_M), 'right': offset_line(g, -FACE_OFFSET_M),
-                      'left_name': left_name, 'right_name': right_name})
+                      'left_name': left_name, 'right_name': right_name,
+                      'marks': side_marks(float(r['tangent_deg']), float(r['bearing_deg']),
+                                          heading[r['label_id']])})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     html = PAGE.replace('__ITEMS__', json.dumps(items)).replace('__SERVER__', nl.SERVER)
@@ -242,8 +265,14 @@ PAGE = r"""<!DOCTYPE html>
   header { padding: 8px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; background: #222; }
   header button { font-size: 15px; padding: 6px 12px; }
   main { display: grid; grid-template-columns: 1fr 430px; gap: 10px; padding: 10px; }
+  .imgwrap { position: relative; }
   #ctx { width: 100%; display: block; }
   #strip { width: 100%; display: block; margin-top: 6px; }
+  .mark { position: absolute; top: 0; bottom: 0; width: 0; border-left: 3px dashed; pointer-events: none; opacity: 0.85; }
+  .mark span { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); white-space: nowrap;
+               font-size: 14px; font-weight: 600; padding: 2px 6px; border-radius: 3px; }
+  .mark.left { border-color: #2b8cf0; } .mark.left span { background: #2b8cf0; color: #fff; }
+  .mark.right { border-color: #ff8c00; } .mark.right span { background: #ff8c00; color: #000; }
   #map { height: 430px; }
   .choice { display: block; width: 100%; font-size: 17px; padding: 10px; margin: 6px 0; border: 3px solid transparent; cursor: pointer; }
   .choice.sel { border-color: #fff; }
@@ -267,8 +296,9 @@ PAGE = r"""<!DOCTYPE html>
 </header>
 <main>
   <section>
-    <img id="ctx" alt="The label's view, with the label circled in red; compass bearings along the top edge">
-    <img id="strip" alt="The whole panorama, label circled, yellow box = the view above">
+    <div class="imgwrap" id="ctxwrap"><img id="ctx" alt="The label's view, with the label circled in red; compass bearings along the top edge; dashed blue and orange lines mark the directions that face each side of the street"></div>
+    <div class="imgwrap" id="stripwrap"><img id="strip" alt="The whole panorama, label circled, yellow box = the view above; dashed blue and orange lines mark the directions that face each side of the street"></div>
+    <div class="meta">Dashed lines: looking that way you face the blue / orange side of the street (from the street's direction only, not the camera position).</div>
   </section>
   <aside>
     <div id="map" role="img" aria-label="Aerial map: the street with its two faces in blue and orange, the camera as a white dot and the viewing direction as a white line"></div>
@@ -295,6 +325,17 @@ function show() {
   const it = ITEMS[i];
   document.getElementById('ctx').src = 'img/' + it.id + '_ctx.jpg';
   document.getElementById('strip').src = 'img/' + it.id + '_strip.jpg';
+  for (const [wrap, key] of [['ctxwrap', 'ctx'], ['stripwrap', 'strip']]) {
+    const w = document.getElementById(wrap);
+    w.querySelectorAll('.mark').forEach(m => m.remove());
+    for (const m of it.marks[key]) {
+      const d = document.createElement('div');
+      d.className = 'mark ' + m.side;
+      d.style.left = m.x + '%';
+      d.innerHTML = '<span>' + (m.side === 'left' ? 'blue side' : 'orange side') + '</span>';
+      w.appendChild(d);
+    }
+  }
   document.getElementById('ln').textContent = it.left_name;
   document.getElementById('rn').textContent = it.right_name;
   const n = Object.keys(verdicts).length;
