@@ -217,3 +217,11 @@ def test_other_edge_m_ignores_edges_met_only_at_a_node():
     d = ns.other_edge_m(geoms, 1, 42.84005, -94.84999)
     assert 58 < d < 64                                               # edge 3, not edge 2 (~5.6 m) or edge 1
     assert ns.other_edge_m({1: geoms[1]}, 1, 42.84005, -94.84999) is None
+
+
+def test_overlay_side_is_the_heading_rule():
+    # B1 of review 1: the side the page's marks imply is the rule's side, here on three geometries
+    assert ns.overlay_side({'tangent_deg': '30', 'bearing_deg': '250'}, 200.0) == ('left', 'both')
+    assert ns.overlay_side({'tangent_deg': '0', 'bearing_deg': '270'}, 270.0) == ('left', 'mark')
+    assert ns.overlay_side({'tangent_deg': '0', 'bearing_deg': '10'}, 0.0) == ('right', 'along')
+    assert ns.heading_side({'lateral_sin': str(ns.lateral_sin(10.0, 0.0))}) == 'right'

@@ -1190,12 +1190,15 @@ python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/fig
 ```bash
 # SIDELESS NOSIDEWALK (follow-up to #208/#209) -- a STUDY; docs/nosidewalk-laurens-sides.md.
 # PS stores no street_side within 1 m of the centerline (SidewalkWebpage#2886). Jon hand-sided the 159 expert
-# NoSidewalk labels in that band; score tests the heading rule on them and re-reads #209 with them
-# (truth_hand, a named post-hoc sensitivity: #209's primary is unchanged).
+# NoSidewalk labels in that band; score compares the heading rule with them and re-reads #209 with them
+# (truth_hand, a named post-hoc sensitivity: #209's primary is unchanged). The page is NOT blind to the rule:
+# its side marks encode the heading rule's answer (score: rule.page_marks, 159/159), so 155/159 agreement is
+# not an independent accuracy; the 4 overrides are. A blind re-rate without marks is Jon's call, pending.
 python scripts/nosidewalk_sides.py prepare                 # reads #209's committed snapshot; byte-identical
 python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
                                                            # on recycle: crops from the PS pano store
-python scripts/nosidewalk_sides.py page --out <dir>        # local review page; --recheck <ids> for a re-check
+python scripts/nosidewalk_sides.py page --out <dir>        # local review page (needs network: Leaflet, Esri tiles);
+                                                           # --recheck <ids>: same page, those ids only, not blind
 python scripts/nosidewalk_sides.py score                   # COMMITTED files only; byte-identical
 ```
 

@@ -533,6 +533,45 @@ def rule_agreement(labels, verdicts):
     return rule
 
 
+def overlay_side(r, camera_heading):
+    """The side the review page's marks imply for a label (review 1 of PR 213, B1), and what it showed.
+
+    The label sits at the context crop's centre (x = 50). A side mark inside the crop is a bearing
+    that faces that side; the along-street line splits the crop, with the face named by the badge on
+    the label's half. Returns (side, shown) with shown in {'mark', 'along', 'both', 'none'}; side is
+    None when nothing is shown, and the function raises if the two marks contradict each other.
+
+    Example: street digitized NNE (30 deg), label WSW (250 deg): the left face's mark is inside the
+    crop, and the label is right of the SW along-line, whose screen-right face is left.
+        >>> overlay_side({'tangent_deg': '30', 'bearing_deg': '250'}, 200.0)
+        ('left', 'both')
+    """
+    m = side_marks(float(r['tangent_deg']), float(r['bearing_deg']), camera_heading)
+    implied = {mk['side'] for mk in m['ctx']}
+    a = m['ctx_along']
+    if a is not None:
+        on_screen_left = 50.0 < a['x']
+        implied.add(a['screen_left'] if on_screen_left else ('right' if a['screen_left'] == 'left' else 'left'))
+    if len(implied) > 1:
+        raise ValueError(f"{r.get('label_uid')}: marks imply both sides")
+    shown = {(True, False): 'mark', (False, True): 'along', (True, True): 'both'}.get(
+        (bool(m['ctx']), a is not None), 'none')
+    return (implied.pop() if implied else None), shown
+
+
+def overlay_agreement(labels, heading):
+    """How often the page's marks imply the heading rule's side, over the sideless labels."""
+    shown, same, n = {}, 0, 0
+    for u, r in labels.items():
+        if r['stored_side']:
+            continue
+        side, how = overlay_side(r, heading[r['label_id']])
+        n += 1
+        same += side == heading_side(r)
+        shown[how] = shown.get(how, 0) + 1
+    return {'n': n, 'marks_imply_heading_rule_side': same, 'shown': shown}
+
+
 def hand_truth(faces, labels, verdicts):
     """{face_uid: truth} with #209's unknown faces resolved by the hand sides: absent if any
     hand-sided label sits on the face, else present. Known faces keep #209's primary truth.
@@ -591,6 +630,9 @@ def cmd_score(args):
     labels = {r['label_uid']: r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))}
     # 1. the heading rule against the hand sides, and against the stored side where one exists
     rule = rule_agreement(labels, verdicts)
+    heading = {r['label_id']: float(r['camera_heading'])
+               for r in csv.DictReader(open(SIDES_DIR / 'crop_jobs.csv', encoding='utf-8'))}
+    rule['page_marks'] = overlay_agreement(labels, heading)
     # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
     faces = nl.nz.read_csv(nl.DATA_DIR / 'face_scores.csv')
     rows = face_rows(faces, labels, verdicts, nl.SOURCES)
