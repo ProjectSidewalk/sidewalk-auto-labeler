@@ -1,0 +1,43 @@
+{
+ "arms": {
+  "no_cannot_link": {
+   "clusters": 4355,
+   "clusters_per_leg_median": 2.75,
+   "intersections_with_crosswalk": 225,
+   "more_clusters_than_legs": 196,
+   "share": 0.871
+  },
+  "server_rule": {
+   "clusters": 9986,
+   "clusters_per_leg_median": 6.0,
+   "intersections_with_crosswalk": 225,
+   "more_clusters_than_legs": 208,
+   "share": 0.924
+  }
+ },
+ "detections_per_pano": {
+  "1": 1220,
+  "2": 901,
+  "3": 692,
+  "4": 580,
+  "5": 470,
+  "6": 2373
+ },
+ "kept_detections": 34947,
+ "panos": 9723,
+ "panos_with_detection": 6236,
+ "placed": 34944,
+ "same_pano_pair_dist_quantiles": {
+  "10": 2.3,
+  "25": 4.9,
+  "50": 8.4,
+  "75": 14.2,
+  "90": 20.2
+ },
+ "same_pano_pairs": 162680,
+ "same_pano_pairs_within_10m": 0.583,
+ "same_pano_pairs_within_5m": 0.261,
+ "seam_pairs": 2158,
+ "static_dropped": 0,
+ "static_filter": false
+}

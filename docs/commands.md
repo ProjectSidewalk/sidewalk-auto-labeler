@@ -831,6 +831,31 @@ python scripts/label_frame_beta.py pool --pool <tilt-jm-pool.csv.gz> --pose <til
     --detections runs/_pooled/label_frame_beta/pool_detections.jsonl   # -> runs/_pooled/label_frame_beta/
 ```
 
+## Per-type clustering (Crosswalk, NoSidewalk)
+
+`scripts/clustering_per_type.py` measures how Project Sidewalk's server clustering treats Crosswalk
+and NoSidewalk, offline, on a committed snapshot of public `/v3/api` pulls
+(`docs/figures/clustering-per-type/data/`, gzipped). Findings and the replication table:
+[docs/clustering-per-type.md](clustering-per-type.md) (SidewalkWebpage#6117, #210).
+
+```bash
+pip install pandas scipy haversine matplotlib   # analysis extras
+python scripts/clustering_per_type.py all       # every published number, ~2 min, no network
+python scripts/clustering_per_type.py figures   # the two figures + CSVs, byte-identical
+# On your own pulls or another AI run:
+python scripts/clustering_per_type.py step1 <pulls_dir> out.json [city ...]
+python scripts/clustering_per_type.py step2 <pulls_dir>/<city> {sdot,osm} <gt_file> out.json
+python scripts/clustering_per_type.py ai runs/<name>/results.jsonl <pulls_dir>/<city> out.json [--static-filter]
+```
+
+Notes:
+- `label_id` is per city, so labels are keyed `<city>:<label_id>`; `step1` asserts uniqueness.
+- The offline rule is rebuilt on exactly the labels the server clustered (the clusters API lists
+  them); it reproduces 98-100% of served clusters, which is what makes the arms comparable.
+- `ai` applies what `send_to_ps.py` would (the type's operational tier, rig mask and range gate)
+  and treats every AI label as one user. `--static-filter` is off by default: in Richmond it drops
+  real crosswalks.
+
 ## Mined-positive precision
 
 ```bash
