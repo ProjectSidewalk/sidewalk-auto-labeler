@@ -1,5 +1,61 @@
 # Overnight crosswalk results, 2026-12-07 → 12-08
 
+## Preface, 2026-12-09: reading this hand-off note in the repo
+
+Added by Claude Opus 5.5 (`claude-opus-5-5`) after review 1 of PR 214, which is how this file reaches main (the
+overnight branch never had its own PR). Everything below the preface is the hand-off note as written on 12-08,
+except five small edits, each marked "corrected 2026-12-09" or "trimmed to the decision, 2026-12-09". Its "Nothing was sent; no PR" and "a copy of
+this file" lines describe the night itself.
+
+**Scratch names in the body, and what they are in the repo.** Files committed here sit in
+`docs/overnight_crosswalk_20261208/` and scripts in `scripts/overnight_20261208/`.
+
+| Name in the body | In the repo |
+|---|---|
+| `OVERNIGHT_2026-12-08.md` (the brief) | not committed |
+| `wt-xwalk-overnight/scripts/overnight_20261208/*.py` | `scripts/overnight_20261208/` |
+| `xwalk_overnight/out/e1_score.json` | `e1_score.json`: the summary the scorer prints (rules, per class, per rig, agreement counts). The per-label list of the 38 gate disagreements is not committed. |
+| `xwalk_overnight/out/e2/e2_juneau.json`, `e2_report.json` | same names |
+| E2 corroboration sample output (`e2_corroboration_sample.py`) | `e2_corroboration.json` |
+| `xwalk_overnight/out/e2/e2_<city>.json` (per-label shares), `e2_report_noe1.json` | not committed |
+| `xwalk_overnight/out/e3/e3_recall.json`, `e3_predictions_r3.csv` | same names |
+| `xwalk_overnight/out/e3/e3_candidates.csv`, `e3_validator_labels.csv` | not committed |
+| `xwalk_overnight/out/e4_gemini.json`, `e4_placebo.json` | same names |
+| `xwalk_overnight/out/e5/e5_<city>.json`, `e5_<city>_with_ramp.json`, `e5_corroboration_<city>.json` | same names |
+| `xwalk_overnight/out/e5/e5_mly_cache.json` (Graph API cache) | not committed |
+| `xwalk_overnight/day2/day2_city_table.json` | `day2_city_table.json` |
+| `xwalk_plan/mly_probe/e1_freeze_2026-12-08.json` | `e1_freeze_rating_pages_2026-12-08.json` (sha256 `0cd9d7f9…`; the same bytes are on main as `docs/figures/crosswalk-send-gate/data/e1_freeze_rating_pages_2026-12-08.json`) |
+| `xwalk_plan/PR_DRAFT_crosswalk_send_gate.md` | not committed; it became PR 206, the merged send gate (`docs/crosswalk-send-gate.md`) |
+
+Not in the repo either: Jon's Juneau votes file, the run files (`results.jsonl`), the recall285 marks, the per-pano
+masks and the crops. The klone and scratchpad paths in the body are as recorded at hand-off; this preface does not
+confirm that they still exist. Two tables have no committed source: E3's "validator verdicts by candidate kind and
+position" (it needs `e3_candidates.csv`) and the s4 placebo row of E4 (16 / 18 and 24 / 22; `e4_placebo.json` holds
+the four Gemini legs only).
+
+**Superseded since the night.**
+- Decision 4 and E1's "next step" (the Vistas-trained segmenter in the send path): decided by Jon on 2026-12-08;
+  the gate merged as PR 206.
+- "E1 on a second voted city before any adoption": overtaken. The gate was scored prospectively on the Rio Linda
+  and Richmond pages (`docs/crosswalk-send-gate.md`, "Prospective") and then on two GSV cities, Teaneck and St.
+  Louis (`docs/crosswalk_gsv_test_20261208/RESULTS.md`).
+- Day 2, task 1 ("to score after Jon rates"): scored in `docs/crosswalk-send-gate.md` with
+  `scripts/crosswalk_gate_score.py`. The merged code's verdicts differ from this freeze on 5 of 190 cards. The whole
+  difference is the quality-95 JPEG step that the overnight script adds (`docs/crosswalk-send-gate.md`, "Pixels";
+  Amendment 2 of `docs/crosswalk_gsv_test_20261208/PREREGISTRATION.md`).
+- Honolulu, Delavan and Petersburg (E5, day 2) are computer-vision test cities only, not Project Sidewalk
+  deployment cities (Jon, 2026-12-09).
+- `example_geojson/como_core_2026-12.geojson` is another GIS_ISG (FLIR Ladybug) square from the E5 scouting, near
+  Lake Como, WI. No run reported here used it; Delavan was chosen.
+
+**Replication.** The scripts record how each committed JSON was made. Their inputs (above) are not in the repo, so
+they do not rerun offline; each script's docstring gives its usage, and `docs/commands.md` ("Overnight Crosswalk
+study") lists them by experiment. What can be checked from the repo alone: the kappas from `e1_score.json`'s
+agreement counts, the E2 selection rule against `e2_juneau.json`'s grid, `e3_predictions_r3.csv`'s cut counts, and
+the freeze file's sha256.
+
+## Hand-off note, 2026-12-08
+
 Implementer: Claude Opus 5.5 (`claude-opus-5-5`). Brief: `OVERNIGHT_2026-12-08.md` beside this file. Nothing was
 sent to any PS server; no PR, issue comment or review was made. All five experiments ran; CurbRamp on the vault
 cities (job 43933933) was still queued or running at hand-off (see E5).
@@ -58,11 +114,13 @@ labels as sent (0.722 as sent).
    your call; a Juneau-only freeze cannot satisfy both plan targets.
 3. **Excluding whole rigs** (Rio Linda's Labpano truck: after suppression 1.9 labels per 100 panos remain;
    Evansdale Hopen111) versus suppress-and-send.
-4. **Our Vistas gate (E1) in the send path** (CC BY-NC-SA Vistas training data: the open licence question).
+4. **Our Vistas gate (E1) in the send path.** (Trimmed to the decision, 2026-12-09.)
 5. **Mapillary detections** as a gate or training signal (provider terms): unchanged from the plan.
-6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I committed only aggregate JSONs
-   (rates and shares, no per-label lists, no polygons, no Graph API caches); the rest stays in the scratchpad and
-   on klone.
+6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I committed aggregate JSONs (rates
+   and shares) plus two per-item files, the 190-card freeze (`e1_freeze_rating_pages_2026-12-08.json`: card ids,
+   E1 distances and keep flags) and `e3_predictions_r3.csv` (186 candidate label uids with the validator's
+   scores); no polygons and no Graph API caches (corrected 2026-12-09: it said "no per-label lists"). The rest stays
+   in the scratchpad and on klone.
 7. **Neon as a recall teacher** for near crosswalks (E4): plan step 6 input; any new paid call is yours.
 8. **Rating anything new**: E3's 79 validator-verified additions (or a seeded sample of the 186 proposals),
    and whether Honolulu or Delavan becomes a blind prospective test. Your time, your call.
@@ -116,8 +174,9 @@ neither 146; observed agreement 0.89, Cohen's kappa 0.78. Of the 34 E1-only, 32 
 
 **By Jon's FP class** (n / E1 keeps / Mapillary keeps): capture-car roof 52/0/0, brick or paver sidewalk 40/0/0,
 fence/tree shadows 11/0/1, stairs 6/0/0, parking-lot stripes 5/0/0, turn lane 4/0/0, other road markings
-4/0/0, driveway crossing 3/0/0, curb ramp 3/1/0, placement off the crosswalk 1/1/0, the 8 singleton classes
-0/0/0. E1's two kept Disagrees are `juneau-ak:8454` (curb ramp, at 0.0005) and `juneau-ak:6000` (placement off
+4/0/0, driveway crossing 3/0/0, curb ramp 3/1/0, placement off the crosswalk 1/1/0, and 7 labels in 6 small
+classes 0/0/0: (no comment) 2, other car roof, reflection in a window, median, fence, plain sidewalk (corrected
+2026-12-09; it said "the 8 singleton classes"). E2 counts 53 car roofs: these 52 plus the "other car roof". E1's two kept Disagrees are `juneau-ak:8454` (curb ramp, at 0.0005) and `juneau-ak:6000` (placement off
 the crosswalk, at 0.011: the segmenter is right that a crosswalk is there, the label sits off it).
 
 **By rig** (n / E1 keeps / Mapillary keeps): Trimble MX7 Agree 182/166/138, Disagree 97/2/1; GoPro Max Agree
@@ -129,13 +188,13 @@ stair and stripe label Jon voted. This is one city and one segmenter rig; Juneau
 from (via the Mapillary probe), so the threshold is not independently validated. The wrap-vs-unwrap change was
 not measured separately (labels near the seam are few).
 
-Where the numbers live: `xwalk_overnight/out/e1_score.json` (all rows above, per-class, per-rig, the 38
-gate-disagreement labels); per-pano masks and components on klone in
+Where the numbers live: `xwalk_overnight/out/e1_score.json` (all rows above, per-class, per-rig, and the
+agreement counts; corrected 2026-12-09: the committed copy has no per-label list of the 38 gate disagreements); per-pano masks and components on klone in
 `xwalk_overnight_20261208/e1_juneau/` (tgz sha256 748e362b…, local copy `xwalk_overnight/data/e1_full/`);
 scorer `scripts/overnight_20261208/e1_score.py`, segmenter `vistas_pano_gate.py`.
 
 Next step: E1 on a second voted city before any adoption (Rio Linda/Richmond are Jon's pending prospective
-test, so they must be scored only after he rates); adoption, and the Vistas licence question, are Jon's.
+test, so they must be scored only after he rates); adoption is Jon's. (Trimmed to the decision, 2026-12-09.)
 
 ## E2. Vehicle-frame static suppression + quarantine breaker
 
