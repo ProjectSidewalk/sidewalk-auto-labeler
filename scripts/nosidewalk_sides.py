@@ -413,6 +413,113 @@ show();
 """
 
 
+# --- score -----------------------------------------------------------------------------------
+def heading_side(r):
+    """The heading rule (SidewalkWebpage#2886's 'heading method'): the sign of the angle between
+    the camera-to-label bearing and the street's bearing at the camera's foot. Never reads the
+    estimated label position, so it can decide the sub-metre band the stored side leaves empty."""
+    return 'left' if float(r['lateral_sin']) > 0 else 'right'
+
+
+def hand_truth(faces, labels, verdicts):
+    """{face_uid: truth} with #209's unknown faces resolved by the hand sides: absent if any
+    hand-sided label sits on the face, else present. Known faces keep #209's primary truth."""
+    on_face = {}
+    for uid, side in verdicts.items():
+        if side in ('left', 'right'):
+            r = labels[uid]
+            on_face.setdefault(f"laurens:{r['street_edge_id']}:{side}", []).append(uid)
+    out = {}
+    for f in faces:
+        t = f['truth']
+        if t == 'unknown':
+            t = 'absent' if f['face_uid'] in on_face else 'present'
+        out[f['face_uid']] = t
+    return out
+
+
+def cmd_score(args):
+    import nosidewalk_laurens as nl
+    data = nl.DATA_DIR
+    verdicts = json.loads(Path(args.verdicts).read_text(encoding='utf-8'))['verdicts']
+    labels = {r['label_uid']: r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))}
+    sideless = {u for u, r in labels.items() if not r['stored_side']}
+    if set(verdicts) != sideless:
+        raise SystemExit(f'verdicts cover {len(verdicts)} labels, expected the {len(sideless)} sideless ones')
+    # 1. the heading rule against the hand sides, and against the stored side where one exists
+    decided = {u: v for u, v in verdicts.items() if v in ('left', 'right')}
+    agree = [u for u in decided if heading_side(labels[u]) == decided[u]]
+    sided = [r for r in labels.values() if r['stored_side']]
+    rule = {'hand_n_rated': len(verdicts), 'hand_n_decided': len(decided), 'hand_n_unsure': len(verdicts) - len(decided),
+            'heading_agrees_with_hand': len(agree),
+            'heading_disagrees_with_hand': sorted(set(decided) - set(agree), key=lambda u: int(u.split(':')[1])),
+            'stored_n': len(sided),
+            'heading_agrees_with_stored': sum(heading_side(r) == r['stored_side'] for r in sided)}
+    bands = {}
+    for name, lo, hi in (('camera_0_4m', 0, 4), ('camera_4_8m', 4, 8), ('camera_8m_plus', 8, 1e9)):
+        h = [u for u in decided if lo <= abs(float(labels[u]['cam_cross_m'])) < hi]
+        st = [r for r in sided if lo <= abs(float(r['cam_cross_m'])) < hi]
+        bands[name] = {'hand': [sum(heading_side(labels[u]) == decided[u] for u in h), len(h)],
+                       'stored': [sum(heading_side(r) == r['stored_side'] for r in st), len(st)]}
+    rule['by_camera_offset'] = bands
+    # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
+    faces = [r for r in nl.nz.read_csv(data / 'face_scores.csv')]
+    ht = hand_truth(faces, labels, verdicts)
+    rows = []
+    for f in faces:
+        row = dict(f)
+        row['street_edge_id'] = int(f['street_edge_id'])
+        row['truth_hand'] = ht[f['face_uid']]
+        for src in nl.SOURCES:
+            v = f.get(f'score_{src}')
+            row[f'score_{src}'] = float(v) if v not in (None, '') else None
+        rows.append(row)
+    by_street = {}
+    for r in rows:
+        by_street.setdefault(r['street_edge_id'], {})[r['street_side']] = r
+    for r in rows:
+        for tk in ('truth', 'truth_hand'):
+            pair = {s: by_street[r['street_edge_id']][s][tk] for s in nl.SIDES}
+            r[f'disc_{tk}'] = sorted(pair.values()) == ['absent', 'present']
+        r['stratum'] = 'D' if r['disc_truth_hand'] else 'O'
+    prev = nl.seattle_prevalence()
+
+    def block(rr):
+        out = {}
+        for tk in ('truth', 'truth_hand'):
+            for src in nl.SOURCES:
+                m = nl.metric_block(rr, tk, f'score_{src}', nl.SEATTLE_TAU_GSV, prev)
+                for k in ('n', 'n_absent', 'n_present', 'auc', 'recall', 'specificity'):
+                    out[f'{tk}|{src}|{k}'] = m.get(k)
+                d = nl.metric_block([r for r in rr if r[f'disc_{tk}']], tk, f'score_{src}')
+                out[f'{tk}|{src}|disc_auc'] = d.get('auc')
+                out[f'{tk}|{src}|disc_n_streets'] = len({r['street_edge_id'] for r in rr if r[f'disc_{tk}']})
+        return out
+    result = {'rule': rule, 'unknown_faces_resolved': {f['face_uid']: ht[f['face_uid']]
+                                                       for f in faces if f['truth'] == 'unknown'},
+              'populations': {}}
+    for tag, rr in (('all', rows), ('test', [r for r in rows if r['split'] == 'test'])):
+        point = block(rr)
+        reps = nl.paired_bootstrap(rr, block, args.n_boot)
+        result['populations'][tag] = {'point': point, 'ci95': {k: nl.nz.ci(reps, k) for k in point
+                                                               if k.endswith(('|auc', '|disc_auc'))}}
+    out = SIDES_DIR / 'side_metrics.json'
+    with open(out, 'w', encoding='utf-8', newline='\n') as f:   # LF on every OS: byte-identical re-runs
+        f.write(json.dumps(result, indent=1, sort_keys=True) + '\n')
+    print(json.dumps(rule, indent=1))
+    for tag in ('all', 'test'):
+        P, C = result['populations'][tag]['point'], result['populations'][tag]['ci95']
+        for src in nl.SOURCES:
+            for tk in ('truth', 'truth_hand'):
+                ci = C.get(f'{tk}|{src}|auc') or [float('nan')] * 2
+                dci = C.get(f'{tk}|{src}|disc_auc') or [float('nan')] * 2
+                print(f"{tag:4s} {src} {tk:10s} n={P[f'{tk}|{src}|n']:3d} AUC {P[f'{tk}|{src}|auc']:.3f} "
+                      f"[{ci[0]:.3f}, {ci[1]:.3f}]  recall {P[f'{tk}|{src}|recall']:.3f} spec "
+                      f"{P[f'{tk}|{src}|specificity']:.3f}  discordant {P[f'{tk}|{src}|disc_n_streets']} streets "
+                      f"AUC {P[f'{tk}|{src}|disc_auc']:.3f} [{dci[0]:.3f}, {dci[1]:.3f}]")
+    print(f'wrote {out}')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -423,10 +530,13 @@ def main():
     c.add_argument('--store', default=STORE)
     p = sub.add_parser('page')
     p.add_argument('--out', required=True)
+    sc = sub.add_parser('score')
+    sc.add_argument('--verdicts', default=str(SIDES_DIR / 'side_verdicts.json'))
+    sc.add_argument('--n-boot', type=int, default=2000)
     p.add_argument('--recheck', help='comma list of label ids: write side_recheck.html stepping through only these '
                                        '(same saved verdicts; Export still writes every label)')
     args = ap.parse_args()
-    {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page}[args.cmd](args)
+    {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page, 'score': cmd_score}[args.cmd](args)
 
 
 if __name__ == '__main__':

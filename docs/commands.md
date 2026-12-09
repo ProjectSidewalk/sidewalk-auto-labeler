@@ -40,6 +40,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Footway: segmenter vs depth study](#footway-segmenter-vs-depth-study)
 - [NoSidewalk zero-shot study (Seattle vs SDOT)](#nosidewalk-zero-shot-study-seattle-vs-sdot)
 - [NoSidewalk on Laurens (expert labels, Mapillary + GSV)](#nosidewalk-on-laurens-expert-labels-mapillary--gsv)
+- [Sideless NoSidewalk labels on Laurens (hand sides)](#sideless-nosidewalk-labels-on-laurens-hand-sides)
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
@@ -1179,6 +1180,20 @@ python scripts/nosidewalk_laurens.py score      # COMMITTED files only; first-sn
 # confirmation: snapshot, faces and panos of a later pull each take their own --out (+ --snapshot)
 python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE, frozen taus (see the doc)
 python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
+```
+
+## Sideless NoSidewalk labels on Laurens (hand sides)
+
+```bash
+# SIDELESS NOSIDEWALK (follow-up to #208/#209) -- a STUDY; docs/nosidewalk-laurens-sides.md.
+# PS stores no street_side within 1 m of the centerline (SidewalkWebpage#2886). Jon hand-sided the 159 expert
+# NoSidewalk labels in that band; score tests the heading rule on them and re-reads #209 with them
+# (truth_hand, a named post-hoc sensitivity: #209's primary is unchanged).
+python scripts/nosidewalk_sides.py prepare                 # reads #209's committed snapshot; byte-identical
+python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
+                                                           # on recycle: crops from the PS pano store
+python scripts/nosidewalk_sides.py page --out <dir>        # local review page; --recheck <ids> for a re-check
+python scripts/nosidewalk_sides.py score                   # COMMITTED files only; byte-identical
 ```
 
 ## Position check and reposition

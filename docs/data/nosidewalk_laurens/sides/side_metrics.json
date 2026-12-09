@@ -1,0 +1,200 @@
+{
+ "populations": {
+  "all": {
+   "ci95": {
+    "truth_hand|gsv|auc": [
+     0.7707662925386118,
+     0.8815663119193428
+    ],
+    "truth_hand|gsv|disc_auc": [
+     0.49900756143667296,
+     0.7524102079395082
+    ],
+    "truth_hand|mly|auc": [
+     0.7586637498835151,
+     0.8748038772718553
+    ],
+    "truth_hand|mly|disc_auc": [
+     0.40831758034026466,
+     0.7713137996219279
+    ],
+    "truth|gsv|auc": [
+     0.7765295891775201,
+     0.8860669628307593
+    ],
+    "truth|gsv|disc_auc": [
+     0.4394295953675588,
+     0.7370399739416462
+    ],
+    "truth|mly|auc": [
+     0.7599486380836784,
+     0.878391899288451
+    ],
+    "truth|mly|disc_auc": [
+     0.3610861034164358,
+     0.7958589645008329
+    ]
+   },
+   "point": {
+    "truth_hand|gsv|auc": 0.8305158845817546,
+    "truth_hand|gsv|disc_auc": 0.6257088846880907,
+    "truth_hand|gsv|disc_n_streets": 23,
+    "truth_hand|gsv|n": 214,
+    "truth_hand|gsv|n_absent": 141,
+    "truth_hand|gsv|n_present": 73,
+    "truth_hand|gsv|recall": 0.45390070921985815,
+    "truth_hand|gsv|specificity": 0.9726027397260274,
+    "truth_hand|mly|auc": 0.8199142670766937,
+    "truth_hand|mly|disc_auc": 0.5992438563327032,
+    "truth_hand|mly|disc_n_streets": 23,
+    "truth_hand|mly|n": 220,
+    "truth_hand|mly|n_absent": 147,
+    "truth_hand|mly|n_present": 73,
+    "truth_hand|mly|recall": 0.4489795918367347,
+    "truth_hand|mly|specificity": 0.9863013698630136,
+    "truth|gsv|auc": 0.8375426257459505,
+    "truth|gsv|disc_auc": 0.5895061728395061,
+    "truth|gsv|disc_n_streets": 18,
+    "truth|gsv|n": 206,
+    "truth|gsv|n_absent": 138,
+    "truth|gsv|n_present": 68,
+    "truth|gsv|recall": 0.4492753623188406,
+    "truth|gsv|specificity": 0.9852941176470589,
+    "truth|mly|auc": 0.8217933006535948,
+    "truth|mly|disc_auc": 0.5833333333333334,
+    "truth|mly|disc_n_streets": 18,
+    "truth|mly|n": 212,
+    "truth|mly|n_absent": 144,
+    "truth|mly|n_present": 68,
+    "truth|mly|recall": 0.4444444444444444,
+    "truth|mly|specificity": 0.9852941176470589
+   }
+  },
+  "test": {
+   "ci95": {
+    "truth_hand|gsv|auc": [
+     0.7724112132911323,
+     0.9005831173692036
+    ],
+    "truth_hand|gsv|disc_auc": [
+     0.4844290657439446,
+     0.8062283737024222
+    ],
+    "truth_hand|mly|auc": [
+     0.7266940940546572,
+     0.8744177779879567
+    ],
+    "truth_hand|mly|disc_auc": [
+     0.356401384083045,
+     0.8235294117647058
+    ],
+    "truth|gsv|auc": [
+     0.7887416908332345,
+     0.9074622711658196
+    ],
+    "truth|gsv|disc_auc": [
+     0.41404257015306123,
+     0.8215561224489789
+    ],
+    "truth|mly|auc": [
+     0.7218781738247283,
+     0.8727424242424241
+    ],
+    "truth|mly|disc_auc": [
+     0.2781065088757396,
+     0.834319526627219
+    ]
+   },
+   "point": {
+    "truth_hand|gsv|auc": 0.8411566646860764,
+    "truth_hand|gsv|disc_auc": 0.6608996539792388,
+    "truth_hand|gsv|disc_n_streets": 17,
+    "truth_hand|gsv|n": 150,
+    "truth_hand|gsv|n_absent": 99,
+    "truth_hand|gsv|n_present": 51,
+    "truth_hand|gsv|recall": 0.494949494949495,
+    "truth_hand|gsv|specificity": 0.9607843137254902,
+    "truth_hand|mly|auc": 0.805254140491148,
+    "truth_hand|mly|disc_auc": 0.6089965397923875,
+    "truth_hand|mly|disc_n_streets": 17,
+    "truth_hand|mly|n": 154,
+    "truth_hand|mly|n_absent": 103,
+    "truth_hand|mly|n_present": 51,
+    "truth_hand|mly|recall": 0.42718446601941745,
+    "truth_hand|mly|specificity": 1.0,
+    "truth|gsv|auc": 0.8534766396139505,
+    "truth|gsv|disc_auc": 0.6390532544378699,
+    "truth|gsv|disc_n_streets": 13,
+    "truth|gsv|n": 144,
+    "truth|gsv|n_absent": 97,
+    "truth|gsv|n_present": 47,
+    "truth|gsv|recall": 0.4948453608247423,
+    "truth|gsv|specificity": 0.9787234042553191,
+    "truth|mly|auc": 0.8013482199283758,
+    "truth|mly|disc_auc": 0.5739644970414202,
+    "truth|mly|disc_n_streets": 13,
+    "truth|mly|n": 148,
+    "truth|mly|n_absent": 101,
+    "truth|mly|n_present": 47,
+    "truth|mly|recall": 0.42574257425742573,
+    "truth|mly|specificity": 1.0
+   }
+  }
+ },
+ "rule": {
+  "by_camera_offset": {
+   "camera_0_4m": {
+    "hand": [
+     62,
+     65
+    ],
+    "stored": [
+     1078,
+     1091
+    ]
+   },
+   "camera_4_8m": {
+    "hand": [
+     90,
+     91
+    ],
+    "stored": [
+     372,
+     414
+    ]
+   },
+   "camera_8m_plus": {
+    "hand": [
+     3,
+     3
+    ],
+    "stored": [
+     68,
+     127
+    ]
+   }
+  },
+  "hand_n_decided": 159,
+  "hand_n_rated": 159,
+  "hand_n_unsure": 0,
+  "heading_agrees_with_hand": 155,
+  "heading_agrees_with_stored": 1518,
+  "heading_disagrees_with_hand": [
+   "laurens:845",
+   "laurens:848",
+   "laurens:4114",
+   "laurens:4747"
+  ],
+  "stored_n": 1632
+ },
+ "unknown_faces_resolved": {
+  "laurens:109:left": "present",
+  "laurens:127:right": "present",
+  "laurens:12:right": "absent",
+  "laurens:145:left": "present",
+  "laurens:149:left": "present",
+  "laurens:44:right": "present",
+  "laurens:57:left": "absent",
+  "laurens:60:left": "absent"
+ }
+}
