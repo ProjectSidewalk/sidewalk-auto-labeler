@@ -271,10 +271,11 @@ PAGE = r"""<!DOCTYPE html>
     <img id="strip" alt="The whole panorama, label circled, yellow box = the view above">
   </section>
   <aside>
-    <div id="map" role="img" aria-label="Aerial map: the street with its two faces in blue and orange, the camera as a white dot and the viewing direction as a white line"></div>
+    <div id="map" role="img" aria-label="Aerial map: the street with its two faces in blue and orange, the camera as a large yellow dot labelled Camera and the viewing direction as a yellow line"></div>
     <button class="choice" id="c-left" data-v="left">1 &middot; Blue face (<span id="ln"></span> side, solid)</button>
     <button class="choice" id="c-right" data-v="right">2 &middot; Orange face (<span id="rn"></span> side, dashed)</button>
     <button class="choice" id="c-unsure" data-v="unsure">3 &middot; Can't tell</button>
+    <div class="meta"><span style="color:#ffe600">&#9679;</span> Camera &nbsp; <span style="color:#ffe600">&#9473;</span> direction the label was placed in (45 m) &nbsp; thin white line = street centerline</div>
     <div class="meta" id="info"></div>
   </aside>
 </main>
@@ -308,8 +309,10 @@ function show() {
   L.polyline(it.right, {color: '#ff8c00', weight: 7, opacity: 0.85, dashArray: '10 8'}).addTo(layer);
   const pts = it.line.concat(it.left, it.right);
   if (it.cam) {
-    L.polyline(it.ray, {color: '#fff', weight: 2, dashArray: '2 5'}).addTo(layer);
-    L.circleMarker(it.cam, {radius: 7, color: '#000', weight: 2, fillColor: '#fff', fillOpacity: 1}).addTo(layer);
+    L.polyline(it.ray, {color: '#000', weight: 6, opacity: 0.6}).addTo(layer);
+    L.polyline(it.ray, {color: '#ffe600', weight: 3}).addTo(layer);
+    L.circleMarker(it.cam, {radius: 11, color: '#000', weight: 3, fillColor: '#ffe600', fillOpacity: 1})
+      .bindTooltip('Camera', {permanent: true, direction: 'top', offset: [0, -10]}).addTo(layer);
     pts.push(it.cam);
   }
   map.fitBounds(L.latLngBounds(pts).pad(0.15));
