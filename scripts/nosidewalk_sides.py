@@ -22,7 +22,9 @@ bearing and `side_marks` draws, from the street's bearing, the bearings that fac
 which half of the screen is which face, so the label's position against those marks IS the
 heading rule's answer (review 1 of PR 213 found the marks imply the rule's side on 159 of 159).
 Agreement between hand sides made on this page and the rule is therefore not independent; the
-hand overrides of the rule are. `crops` needs only numpy and Pillow; the page loads Leaflet from
+hand overrides of the rule are. `page --blind N` writes the independent version: a seeded random N
+with every heading- or bearing-derived cue removed (see `blind_page`); `score` reads its export,
+side_verdicts_blind.json, when present (`rule.blind`). `crops` needs only numpy and Pillow; the page loads Leaflet from
 unpkg and aerial tiles from Esri, so it needs the network.
 """
 import argparse
@@ -700,6 +702,40 @@ def stratified(rows, tk):
     return [dict(r, stratum='D' if r[f'disc_{tk}'] else 'O') for r in rows]
 
 
+def wilson95(k, n):
+    """Wilson score 95% interval for k successes in n (rounded to 3 places)."""
+    z = 1.959963984540054
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return [round(c - h, 3), round(c + h, 3)]
+
+
+def blind_agreement(labels, blind, marked):
+    """The heading rule against the blind re-rate (page --blind): the independent measurement review 1
+    of PR 213 asked for. `blind` is side_verdicts_blind.json; its sample must be the one blind_page draws
+    from its seed, and every sampled label must be rated. `marked` are the first-pass verdicts, for the
+    rater's agreement with themselves across the two pages."""
+    sideless = sorted(int(u.split(':')[1]) for u, r in labels.items() if not r['stored_side'])
+    import random
+    expect = [f'laurens:{i}' for i in random.Random(blind['seed']).sample(sideless, len(blind['sample']))]
+    if blind['sample'] != expect:
+        raise SystemExit('side_verdicts_blind.json: its sample is not the one page --blind draws from its seed')
+    v = blind['verdicts']
+    if set(v) != set(expect) or set(v.values()) - set(VERDICTS):
+        raise SystemExit('side_verdicts_blind.json: every sampled label needs one of ' + ', '.join(VERDICTS))
+    decided = [u for u in expect if v[u] in ('left', 'right')]
+    k = sum(heading_side(labels[u]) == v[u] for u in decided)
+    return {'seed': blind['seed'], 'exported': blind['exported'], 'n_sample': len(expect),
+            'n_decided': len(decided), 'n_unsure': len(expect) - len(decided),
+            'unsure': [u for u in expect if v[u] not in ('left', 'right')],
+            'heading_agrees': k, 'wilson95': wilson95(k, len(decided)),
+            'agrees_with_marked_rating': sum(marked[u] == v[u] for u in decided),
+            'disagreements': [{'label': u, 'blind': v[u], 'heading_rule': heading_side(labels[u]),
+                               'marked_page': marked[u]} for u in decided if heading_side(labels[u]) != v[u]]}
+
+
 def cmd_score(args):
     import nosidewalk_laurens as nl
     verdicts = json.loads(Path(args.verdicts).read_text(encoding='utf-8'))['verdicts']
@@ -709,6 +745,9 @@ def cmd_score(args):
     heading = {r['label_id']: float(r['camera_heading'])
                for r in csv.DictReader(open(SIDES_DIR / 'crop_jobs.csv', encoding='utf-8'))}
     rule['page_marks'] = overlay_agreement(labels, heading)
+    blind_path = SIDES_DIR / 'side_verdicts_blind.json'
+    if blind_path.exists():
+        rule['blind'] = blind_agreement(labels, json.loads(blind_path.read_text(encoding='utf-8')), verdicts)
     # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
     faces = nl.nz.read_csv(nl.DATA_DIR / 'face_scores.csv')
     rows = face_rows(faces, labels, verdicts, nl.SOURCES)

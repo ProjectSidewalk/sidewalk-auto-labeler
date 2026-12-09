@@ -1193,7 +1193,8 @@ python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/fig
 # NoSidewalk labels in that band; score compares the heading rule with them and re-reads #209 with them
 # (truth_hand, a named post-hoc sensitivity: #209's primary is unchanged). The page is NOT blind to the rule:
 # its side marks encode the heading rule's answer (score: rule.page_marks, 159/159), so 155/159 agreement is
-# not an independent accuracy; the 4 overrides are. A blind re-rate without marks is Jon's call, pending.
+# not an independent accuracy. The blind re-rate (page --blind 40, seed 20261209) is: 36/38 (2 can't tell),
+# in side_metrics.json rule.blind; score reads side_verdicts_blind.json when it is present.
 python scripts/nosidewalk_sides.py prepare                 # reads #209's committed snapshot; byte-identical
 python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
                                                            # on recycle: crops from the PS pano store

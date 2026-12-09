@@ -147,6 +147,37 @@
   }
  },
  "rule": {
+  "blind": {
+   "agrees_with_marked_rating": 36,
+   "disagreements": [
+    {
+     "blind": "right",
+     "heading_rule": "left",
+     "label": "laurens:3242",
+     "marked_page": "left"
+    },
+    {
+     "blind": "left",
+     "heading_rule": "right",
+     "label": "laurens:964",
+     "marked_page": "right"
+    }
+   ],
+   "exported": "2026-12-09T22:59:31.316Z",
+   "heading_agrees": 36,
+   "n_decided": 38,
+   "n_sample": 40,
+   "n_unsure": 2,
+   "seed": 20261209,
+   "unsure": [
+    "laurens:3157",
+    "laurens:760"
+   ],
+   "wilson95": [
+    0.827,
+    0.985
+   ]
+  },
   "by_camera_offset": {
    "camera_0_4m": {
     "hand": [

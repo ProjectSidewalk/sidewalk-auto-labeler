@@ -247,3 +247,26 @@ def test_blind_page_carries_nothing_derived_from_heading_or_bearing():
                and it['marks']['ctx_along'] is None and not it['marks']['strip_along'] for it in shown)
     assert 'Open in Project Sidewalk' not in html and 'it.ray' not in html
     assert 'tickmask' in html and "_blind_7';" in html and 'side_verdicts_blind.json' in html
+
+
+def test_blind_agreement_checks_the_draw_and_counts():
+    """score's blind block: the exported sample must be page --blind's seeded draw, every sampled label
+    rated, and agreement counted over left/right only (Wilson interval, disagreements listed)."""
+    import random
+    labels = {f'laurens:{i}': {'stored_side': '', 'lateral_sin': '0.5' if i % 2 else '-0.5'} for i in range(1, 31)}
+    labels['laurens:99'] = {'stored_side': 'left', 'lateral_sin': '0.5'}          # sided: never sampled
+    sample = [f'laurens:{i}' for i in random.Random(3).sample(list(range(1, 31)), 6)]
+    rule = {u: ('left' if float(labels[u]['lateral_sin']) > 0 else 'right') for u in sample}
+    v = dict(rule)
+    flip = sample[0]
+    v[flip] = 'right' if rule[flip] == 'left' else 'left'
+    v[sample[1]] = 'unsure'
+    blind = {'seed': 3, 'exported': 'x', 'sample': sample, 'verdicts': v}
+    out = ns.blind_agreement(labels, blind, dict(rule))
+    assert (out['n_decided'], out['n_unsure'], out['heading_agrees']) == (5, 1, 4)
+    assert out['wilson95'] == ns.wilson95(4, 5) and out['wilson95'][0] < 0.8 < out['wilson95'][1]
+    assert [d['label'] for d in out['disagreements']] == [flip] and out['agrees_with_marked_rating'] == 4
+    with pytest.raises(SystemExit):
+        ns.blind_agreement(labels, dict(blind, sample=sample[::-1]), rule)
+    with pytest.raises(SystemExit):
+        ns.blind_agreement(labels, dict(blind, verdicts={u: x for u, x in v.items() if u != flip}), rule)
