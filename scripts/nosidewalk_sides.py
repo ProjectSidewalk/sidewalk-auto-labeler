@@ -299,6 +299,13 @@ def cmd_page(args):
     items = [page_item(r, geoms[int(r['street_edge_id'])], heading.get(r['label_id'])) for r in labels]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if args.blind:
+        if args.recheck:
+            raise SystemExit('--blind and --recheck do not combine')
+        html, sample = blind_page(items, nl.SERVER, args.blind, args.seed)
+        (out / 'side_blind.html').write_text(html, encoding='utf-8')
+        print(f"wrote {out / 'side_blind.html'}: {len(sample)} of {len(items)} labels, seed {args.seed}")
+        return
     recheck = [int(x) for x in args.recheck.split(',')] if args.recheck else None
     unknown = sorted(set(recheck or []) - {it['id'] for it in items})
     if unknown:
@@ -308,6 +315,75 @@ def cmd_page(args):
             .replace('__RECHECK__', json.dumps(recheck)))
     (out / name).write_text(html, encoding='utf-8')
     print(f"wrote {out / name}: {len(items)} labels" + (f', re-checking {len(recheck)}' if recheck else ''))
+
+
+TICK_PX = 52   # the compass ticks `crops` draws fill the top ~45 px of both images
+BLIND_SEED = 20261209
+
+
+def blind_page(items, server, n, seed):
+    """The blind re-rate page: a seeded random `n` of the sideless labels, in that random order, with
+    everything derived from the camera heading or the label bearing taken away.
+
+    Review 1 of PR 213 showed the main page drew the heading rule's answer (side marks, the
+    street-ahead line, the map's viewing ray, and the compass ticks with the north-up map). Here the
+    marks and the ray are dropped and the ticks are covered, so the rater must place the label by
+    matching what the panorama shows to the aerial map. The Project Sidewalk link goes too (its viewer
+    shows a heading). Verdicts save under their own localStorage key and export to
+    side_verdicts_blind.json with the seed and the sample. Returns (html, sampled ids)."""
+    import random
+    by_id = {it['id']: it for it in items}
+    sample = random.Random(seed).sample(sorted(by_id), n)
+    no_marks = {'ctx': [], 'strip': [], 'ctx_along': None, 'strip_along': []}
+    bitems = [dict(by_id[i], marks=no_marks, ray=None) for i in sample]
+    html = (PAGE.replace('__ITEMS__', json.dumps(bitems)).replace('__SERVER__', server)
+            .replace('__RECHECK__', 'null'))
+    swaps = [
+        ('<title>Laurens: which side', '<title>Laurens BLIND re-rate: which side'),
+        ('<strong>Which side of the street is this NoSidewalk label on?</strong>',
+         '<strong>Blind re-rate: which side of the street is this NoSidewalk label on?</strong>'),
+        ('  #map { height: 430px; }',
+         '  #map { height: 430px; }\n  .tickmask { position: absolute; left: 0; right: 0; top: 0; background: #111; '
+         'pointer-events: none; }'),
+        ('alt="The label\'s view, with the label circled in red; compass bearings along the top edge; dashed blue and '
+         'orange lines mark the directions that face each side of the street"',
+         'alt="The label\'s view, with the label circled in red"'),
+        ('alt="The whole panorama, label circled, yellow box = the view above; dashed blue and orange lines mark the '
+         'directions that face each side of the street"',
+         'alt="The whole panorama, label circled, yellow box = the view above"'),
+        ('<div class="meta">Dashed blue / orange lines: looking that way you face that side of the street. White dashed '
+         'line: looking along the street; left of it is the side named on the left badge. All from the street\'s '
+         'direction only, not the camera position.</div>',
+         '<div class="meta">No side marks and no compass, on purpose. Match what the panorama shows (houses, '
+         'driveways, trees, a cross street) to the aerial map; the white dot is the camera. If you cannot place the '
+         'label, press 3.</div>'),
+        (', the camera as a white dot and the viewing direction as a white line"', ', the camera as a white dot"'),
+        ("const STORE = 'nosidewalk_sides_208_laurens';",
+         f"const STORE = 'nosidewalk_sides_208_laurens_blind_{seed}';\nconst SEED = {seed};"),
+        ("  document.getElementById('strip').src = 'img/' + it.id + '_strip.jpg';\n",
+         "  document.getElementById('strip').src = 'img/' + it.id + '_strip.jpg';\n"
+         "  for (const id of ['ctx', 'strip']) {   // hide each image until its compass ticks are covered\n"
+         "    const im = document.getElementById(id), w = im.parentNode;\n"
+         "    let m = w.querySelector('.tickmask');\n"
+         "    if (!m) { m = document.createElement('div'); m.className = 'tickmask'; w.appendChild(m); }\n"
+         "    im.style.visibility = 'hidden';\n"
+         f"    const cover = () => {{ m.style.height = ({TICK_PX} / im.naturalHeight * 100) + '%'; "
+         "im.style.visibility = 'visible'; };\n"
+         "    if (im.complete && im.naturalHeight) cover(); else im.onload = cover;\n"
+         "  }\n"),
+        (" +\n    `<br><a href=\"${SERVER}/label/${it.id}\" target=\"_blank\" rel=\"noopener\">Open in Project "
+         "Sidewalk</a>`;", ';'),
+        ("    L.polyline(it.ray, {color: '#fff', weight: 2, dashArray: '2 5'}).addTo(layer);\n", ''),
+        ("const out = {page: 'nosidewalk_sides_208', exported: new Date().toISOString(), n_items: ITEMS.length,",
+         "const out = {page: 'nosidewalk_sides_208_blind', exported: new Date().toISOString(), n_items: ITEMS.length, "
+         "seed: SEED, sample: ITEMS.map(it => it.uid),"),
+        ("a.download = 'side_verdicts.json';", "a.download = 'side_verdicts_blind.json';"),
+    ]
+    for old, new in swaps:
+        if html.count(old) != 1:
+            raise RuntimeError(f'blind_page: expected one {old[:60]!r} in the page template')
+        html = html.replace(old, new)
+    return html, sample
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -724,6 +800,10 @@ def main():
     sc.add_argument('--n-boot', type=int, default=2000)
     p.add_argument('--recheck', help='comma list of label ids: write side_recheck.html stepping through only these '
                                        '(same saved verdicts; Export still writes every label)')
+    p.add_argument('--blind', type=int, metavar='N',
+                   help='write side_blind.html: a seeded random N of the sideless labels with no side marks, no '
+                        'viewing ray, the compass ticks covered and no Project Sidewalk link (own saved verdicts)')
+    p.add_argument('--seed', type=int, default=BLIND_SEED, help=f'seed for --blind (default {BLIND_SEED})')
     args = ap.parse_args()
     {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page, 'score': cmd_score}[args.cmd](args)
 

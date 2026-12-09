@@ -7,6 +7,9 @@ resolve #209's unknown faces, and the arithmetic `score` reports (bands, groups,
 discordance and bootstrap strata). Tests after the first four were added in fix round 1 of PR 213,
 each written against a mutant that the earlier tests let survive.
 """
+import json
+import re
+
 import pytest
 
 import nosidewalk_sides as ns
@@ -225,3 +228,22 @@ def test_overlay_side_is_the_heading_rule():
     assert ns.overlay_side({'tangent_deg': '0', 'bearing_deg': '270'}, 270.0) == ('left', 'mark')
     assert ns.overlay_side({'tangent_deg': '0', 'bearing_deg': '10'}, 0.0) == ('right', 'along')
     assert ns.heading_side({'lateral_sin': str(ns.lateral_sin(10.0, 0.0))}) == 'right'
+
+
+def test_blind_page_carries_nothing_derived_from_heading_or_bearing():
+    """The blind re-rate page (after review 1's B1): no marks, no viewing ray, no PS link, ticks covered,
+    its own saved verdicts, and a sample fixed by the seed."""
+    marks = {'ctx': [{'side': 'left', 'x': 40.0}], 'strip': [{'side': 'right', 'x': 10.0}],
+             'ctx_along': {'x': 60.0, 'name': 'N', 'screen_left': 'left'}, 'strip_along': [{'x': 5.0, 'name': 'S'}]}
+    items = [{'id': i, 'uid': f'laurens:{i}', 'street': 1, 'tags': '', 'cam': [42.0, -95.0],
+              'ray': [[42.0, -95.0], [42.001, -95.0]], 'line': [], 'left': [], 'right': [],
+              'left_name': 'W', 'right_name': 'E', 'marks': marks} for i in range(1, 21)]
+    html, sample = ns.blind_page(items, 'https://example.org', 8, 7)
+    assert sample == ns.blind_page(items, 'https://example.org', 8, 7)[1]
+    assert len(set(sample)) == 8 and sample != sorted(sample)
+    shown = json.loads(re.search(r'const ITEMS = (\[.*?\]);\n', html).group(1))
+    assert [it['id'] for it in shown] == sample
+    assert all(it['ray'] is None and not it['marks']['ctx'] and not it['marks']['strip']
+               and it['marks']['ctx_along'] is None and not it['marks']['strip_along'] for it in shown)
+    assert 'Open in Project Sidewalk' not in html and 'it.ray' not in html
+    assert 'tickmask' in html and "_blind_7';" in html and 'side_verdicts_blind.json' in html
