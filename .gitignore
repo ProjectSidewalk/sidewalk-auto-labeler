@@ -16,6 +16,8 @@ smoke_check
 runs/**
 !runs/*/
 !runs/*/manifest.json
+# A do-not-send hold on a run, kept beside it (runs/rio_linda/HOLD.md, PR 204)
+!runs/*/HOLD.md
 !runs/*/area.geojson
 !runs/*/*_verdicts.json
 !runs/*/*.submission.json
