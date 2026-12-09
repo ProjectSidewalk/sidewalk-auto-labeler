@@ -4,8 +4,40 @@ Issue #208. Code: `scripts/nosidewalk_laurens.py` (+ `scripts/nosidewalk_laurens
 `docs/data/nosidewalk_laurens/`; figures: `docs/figures/nosidewalk-laurens/`. Written by Claude Opus 5.5
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
-**Status: pre-registered, not yet scored.** Results, Key takeaways, Replication and "Where each number lives" are
-added after scoring, below the pre-registration, which is not edited after its commit except by dated amendments.
+**Status: scored 2026-12-08 PT.** The pre-registration (section 2) was committed and pushed as `0923e42` before any view
+was rendered or any score existed; it is unchanged since except where an amendment below says so (none so far).
+
+> **Key takeaways** (all study streets unless marked; numbers from `docs/data/nosidewalk_laurens/metrics.json`,
+> `populations.<all|test>.point` / `.ci95`, keys `<truth>|<source>|<metric>`)
+>
+> 1. **The arm ranks Laurens faces, on both sources, about as well as Seattle's Mapillary arm, and well below
+>    Seattle's GSV arm.** AUC Mapillary 0.822 [0.760, 0.879], GSV 0.838 [0.783, 0.885] (`truth|mly|auc`,
+>    `truth|gsv|auc`); Seattle GSV 0.95, Seattle Mapillary 0.79. R1 reads **undetermined** on both (CI straddles
+>    0.80). On full faces (the tier) it reads **transfers**: 0.876 [0.810, 0.937] and 0.895 [0.839, 0.944]
+>    (`truth_full|*|auc`). Figure `transfer_forest`.
+> 2. **At the frozen Seattle threshold it is precise but finds under half the absent faces.** Both sources: 1 of 68
+>    present faces called absent (specificity 0.985, precision 0.985 against a 0.68 always-absent baseline), recall
+>    0.444 (Mapillary) and 0.449 (GSV) (`truth|*|recall`, `|specificity`, `|precision`). R2 reads **fails** on the
+>    primary truth (recall < 0.50, and the dev-refit tau does not reach both bars on the test streets) and
+>    **transfers** on the full-face tier (recall 0.639 and 0.617). Figures `score_by_truth`, `transfer_forest`.
+> 3. **Partial faces are what the threshold misses.** Faces whose labels say the sidewalk "ends abruptly", or whose
+>    opposite face says "other side has a sidewalk", score between full absent and present faces: Mapillary medians
+>    0.017 (full absent), 0.071 (partial), 0.142 (present); 18% of partial faces fall at or below tau vs 64% of
+>    full ones (`descriptive.score_distribution|mly`). Figure `partial_faces`.
+> 4. **No detectable source gap at this n; the expected Mapillary score-scale shift did not happen.**
+>    AUC(GSV) − AUC(Mapillary) = +0.015 [−0.049, +0.077] on 206 paired faces (+0.048 [−0.019, +0.118] on the test
+>    split) (`truth|paired|auc_gsv_minus_mly`); R3 reads "no detectable gap at this n". Laurens' GoPro Max scores sit
+>    on GSV's scale, so Seattle's own Mapillary threshold (15× lower) recalls only 0.229 (`truth|mly@mlytau|recall`).
+>    Face scores correlate across sources at Spearman 0.61. Figure `source_paired`.
+> 5. **Much of the ranking is street-level, not face-level.** The side-blind street mean ranks faces at least as
+>    well as the face's own score (AUC 0.852 Mapillary, 0.854 GSV; `control|street_mean_*|auc`), and the side-swap
+>    control reaches 0.79–0.80 (`control|swap_*|auc`), because 59 of 110 streets are absent on both sides. On the
+>    18 discordant streets, the descriptive test of side discrimination, AUC is 0.58 (Mapillary) and 0.59 (GSV)
+>    against a swap null of 0.42 and 0.41 (`descriptive.discordant|*`).
+>
+> **Test-split comparator for later ideas** (77 streets, 148 Mapillary / 144 GSV faces): AUC 0.801 [0.725, 0.875]
+> Mapillary, 0.853 [0.792, 0.908] GSV; at the Seattle tau recall 0.426 / 0.495, specificity 1.000 / 0.979
+> (`populations.test`).
 
 ## 1. Question
 
@@ -190,3 +222,214 @@ scoring (truth-blind): coverage counts, the pooled band class histogram, the hea
 Also provisional: the 30% dev fraction.
 
 Amendments are dated and demote the affected number to exploratory.
+
+## 3. What ran (2026-12-08 PT)
+
+| Step | Where | Record |
+|---|---|---|
+| Snapshot pull: T fixed 04:20:00Z, DB call 04:20:31–35Z, CSV 04:20:41Z, streets 04:20:42Z (UTC) | makelab1 (read-only), public API | `snapshot_2026-12-09/snapshot.json` |
+| `snapshot`, `faces`, `panos` | local | `faces_summary.json`, `panos_summary.json` |
+| Pre-registration pushed | GitHub | commit `0923e42` |
+| `views --source gsv`: 739 of 740 panos (`laurens` GSV pano `vWBIWkdjM4v39tyyYQJAxQ` returned no metadata), 1,480 views | klone job 43953737, 8 CPUs, 3 min 9 s | `fetched_gsv.csv`, `klone_logs/` |
+| `views --source mly`: 762 of 762 panos, 1,526 views | klone job 43953738, 8 CPUs, 5 min 59 s | `fetched_mly.csv` |
+| segment + `bands` (#201's klone script, unchanged), both sources in one job | klone job 43953739, 1 × Quadro RTX 6000, fp16, 10 min 53 s (0.18 GPU-hours), 6.2 images/s | `segment_manifest.json.gz`, `bands_meta.json`, `view_bands.jsonl.gz` |
+| `nosidewalk_zeroshot.py manifest` (sha256 of 3,006 views + 3,006 label maps) | klone job 43953740, 1 min 45 s | `input_manifest.json.gz` |
+| `score` (2,000 bootstrap reps), `figures` | local, about 1 min | `metrics.json`, `face_scores.csv`, `gallery.csv`, figures |
+
+Truth-blind checks after rendering: every live Mapillary compass matched the run record (max difference 0.00005°) and
+every live GSV heading matched (max 0.048°) (`views_summary.json`). #201 segmented on an A40; this run used a Quadro
+RTX 6000, under the same fp16 recipe, and both Laurens sources shared it, so the paired comparison is on one GPU.
+Running `score` twice gave identical `metrics.json`; running `figures` twice gave identical figure bytes.
+
+## 4. Results
+
+### 4.1 Primary, per source (unweighted census; 95% street-cluster bootstrap CIs)
+
+All study streets (110 streets; 212 Mapillary and 206 GSV faces with known truth observed):
+
+| | Mapillary | GSV | Seattle (#201, weighted) |
+|---|---|---|---|
+| AUC | 0.822 [0.760, 0.879] | 0.838 [0.783, 0.885] | GSV 0.947; Mapillary 0.788 |
+| Recall of absent at Seattle tau | 0.444 [0.361, 0.531] | 0.449 [0.356, 0.545] | 0.72 |
+| Specificity at Seattle tau | 0.985 [0.950, 1.000] | 0.985 [0.950, 1.000] | 0.99 |
+| Precision at Seattle tau (baseline = prevalence) | 0.985 (0.679) | 0.984 (0.670) | 0.92 |
+| Precision restated at Seattle's 0.174 prevalence (weakly determined) | 0.864 [0.646, 1.000] | 0.865 [0.650, 1.000] | |
+| Coverage of known-truth faces | 1.000 | 0.972 (3 streets have no GSV pano) | |
+
+Test split (77 streets; 148 Mapillary, 144 GSV faces): AUC 0.801 [0.725, 0.875] and 0.853 [0.792, 0.908]; recall
+0.426 and 0.495; specificity 1.000 (47 of 47) and 0.979; restated precision 1.000 and 0.830 [0.595, 1.000].
+
+Paired (faces both observe; GSV minus Mapillary): AUC +0.015 [−0.049, +0.077], recall +0.007 [−0.086, +0.102],
+specificity 0.000 [−0.045, +0.041] on all streets; on the test split AUC +0.048 [−0.019, +0.118].
+
+### 4.2 Readings
+
+| | Primary truth, all | Primary, test | Full-face tier, all | Full-face, test |
+|---|---|---|---|---|
+| R1 Mapillary | undetermined | undetermined | **transfers** (0.876 [0.810, 0.937]) | undetermined (0.874 [0.788, 0.950]) |
+| R1 GSV | undetermined | undetermined | **transfers** (0.895 [0.839, 0.944]) | **transfers** (0.918 [0.859, 0.969]) |
+| R2 Mapillary (Seattle tau) | fails | fails | **transfers** (recall 0.639, spec 0.985) | **transfers** (0.617, 1.000) |
+| R2 GSV (Seattle tau) | fails | fails | **transfers** (0.617, 0.985) | **transfers** (0.667, 0.979) |
+| R2 Mapillary at Seattle's Mapillary tau | fails (recall 0.229) | fails | fails (0.337) | fails |
+| R3 | no detectable gap | no detectable gap | no detectable gap | no detectable gap |
+
+R2 "fails" rather than "shifted" on the primary truth because the dev-refit thresholds (Mapillary 0.0725, GSV 0.1179;
+`frozen_taus`) trade specificity for recall on the test streets: Mapillary recall 0.683 at specificity 0.872, GSV
+0.763 at 0.723 (`refit_on_test_streets`), both under the 0.90 specificity bar.
+
+As pre-registered, the primary and full-face readings differ, and that difference is attributed to the truth
+definition (partial faces), not to transfer.
+
+**The recorded expectation was wrong.** It predicted that R2 for Mapillary at the Seattle tau would read "shifted" or
+"fails" from score scale alone. On the full-face tier it reads "transfers", and on the primary truth Mapillary fails
+for the same reason GSV does (recall), not from scale: Laurens' Mapillary scores sit on GSV's scale (figure
+`source_paired`), unlike Seattle's.
+
+### 4.3 Secondary and controls (all study streets)
+
+| | Mapillary | GSV |
+|---|---|---|
+| Side-swap AUC (the other face's score) | 0.789 | 0.802 |
+| Side-blind street mean AUC | 0.852 | 0.854 |
+| Seattle way-type prior AUC | 0.594 (source-free) | |
+
+Truth sensitivities (AUC [CI]; recall and specificity at the Seattle tau):
+
+| Truth | Mapillary | GSV |
+|---|---|---|
+| primary (`truth`) | 0.822 [0.760, 0.879]; 0.444, 0.985 | 0.838 [0.783, 0.885]; 0.449, 0.985 |
+| direction rule (`truth_dir`) | 0.824 [0.762, 0.882]; 0.441, 0.986 | 0.841 [0.788, 0.888]; 0.453, 0.986 |
+| unknown as absent | 0.819 [0.755, 0.876]; 0.434, 0.985 | 0.825 [0.766, 0.878]; 0.445, 0.985 |
+| unknown as present | 0.799 [0.733, 0.860]; 0.444, 0.961 | 0.817 [0.760, 0.871]; 0.449, 0.947 |
+| absent needs a mid-block label | 0.821 [0.758, 0.879]; 0.449, 0.985 | 0.843 [0.789, 0.891]; 0.462, 0.985 |
+| absent needs 2 labels | 0.830 [0.767, 0.887]; 0.474, 0.985 | 0.844 [0.790, 0.892]; 0.477, 0.985 |
+| direction-disagreeing labels dropped | 0.822 [0.759, 0.879]; 0.448, 0.985 | 0.838 [0.783, 0.886]; 0.453, 0.985 |
+
+No sensitivity moves an AUC by more than 0.023 or changes an R1 reading. Unknown faces score like partial ones
+(GSV median 0.159, Mapillary 0.072), so counting them present costs a little specificity.
+
+### 4.4 Descriptive (stated in advance; no reading)
+
+- **Discordant streets** (18, all observed by both): AUC 0.583 Mapillary, 0.590 GSV; side-swap null 0.417 and 0.410.
+  13 of the 18 absent faces are partial.
+- **Score distributions** (`descriptive.score_distribution|<source>`): medians full absent / partial absent /
+  present: Mapillary 0.017 / 0.071 / 0.142, GSV 0.015 / 0.104 / 0.169. 27% (Mapillary) and 33% (GSV) of full absent faces score exactly 0.
+- **#201's variants** (AUC, primary truth): median pooling 0.852 / 0.877 and mean pooling 0.845 / 0.868 (Mapillary /
+  GSV) beat the pre-registered q75 (0.822 / 0.838); the near half-band alone is weakest (0.776 / 0.614); Curb share
+  0.596 / 0.640. Not tuned on: q75 stays the arm.
+- **Slices:** residential AUC 0.819 / 0.804 (161 / 157 faces), tertiary 0.805 / 0.882 (51 / 49). Nearly every face
+  has 5 observed pano-sides and occlusion under 0.2, so those slices are uninformative here.
+- **Errors at the Seattle tau** (`gallery.csv`, ids and links only): one false absent per source
+  (`laurens:82:left` on Mapillary, score 0; `laurens:66:left` on GSV, 0.016), and 80 (Mapillary) and 76 (GSV)
+  missed absent faces, of which the gallery lists a seeded 20 per source.
+
+### 4.5 Figures
+
+![Two strip plots, Mapillary left and GSV right, of face scores on a symlog axis for absent and present faces, with the Seattle threshold as a dashed line. Present faces cluster above the threshold (one exception per source); absent faces spread across the whole range, about half above the threshold.](figures/nosidewalk-laurens/score_by_truth.png)
+
+*`score_by_truth`: does the Seattle threshold fall between absent and present faces?* Almost every present face is
+above it; about half of absent faces are too.
+
+![Forest plot with three panels (AUC, recall at Seattle tau, specificity at Seattle tau) and four rows (Mapillary and GSV, each on the primary truth and the full-face tier), points with 95% CIs for all streets (filled) and the test split (open), dashed lines at the reading bars 0.80, 0.50 and 0.90, and dotted lines at Seattle's values. AUC CIs straddle 0.80 on the primary truth and clear it on the full-face tier; recall sits below 0.50 on the primary truth and above it on the tier; specificity is near 1 everywhere.](figures/nosidewalk-laurens/transfer_forest.png)
+
+*`transfer_forest`: how far is each source from Seattle?* Recall is the gap; specificity matches Seattle.
+
+![Scatter of Mapillary face score against GSV face score on symlog axes for faces both sources observe, coloured by truth, with Spearman rho 0.61. Present faces cluster in the upper right; absent faces spread along both axes, including a column at GSV score 0 and a row at Mapillary score 0.](figures/nosidewalk-laurens/source_paired.png)
+
+*`source_paired`: do Mapillary and GSV score the same face alike?* Broadly, and on the same scale.
+
+![Cumulative distributions of face score for full absent, partial absent and present faces, one panel per source, with the Seattle threshold. The partial-face curve lies between the full-absent and present curves on both sources.](figures/nosidewalk-laurens/partial_faces.png)
+
+*`partial_faces`: do partial faces sit between full absent and present faces?* Yes, on both sources.
+
+## 5. Amendments
+
+None to the rules, metrics or readings. Two notes, made after scoring and changing no number:
+
+- 2026-12-08: the `metrics.json` key `gallery_faces` was renamed `gallery_rows`, because it counts gallery rows
+  (one per view), not faces. `score` re-run: identical output apart from the key.
+- The plan expected the direction rule to resolve about 6 of the 8 unknown faces; section 2.3 records, before
+  scoring, that the rule as written resolves 3.
+
+## 6. Caveats
+
+- **`present` is inferred**: an audited side with no expert NoSidewalk label. An auditor who missed a side makes a
+  false `present`.
+- **Partial faces count as absent** in the primary truth (Jon's rule), and Seattle's SDOT truth counted them present;
+  this alone separates the primary and full-face readings.
+- **Truth was made on the same Mapillary imagery** that the Mapillary arm scores, which may favour that arm; GSV is
+  14 months older than the truth's imagery.
+- **Mixed frame for Mapillary**: raw GPS positions with SfM compass headings.
+- **Candidates are run panos only.** Project Sidewalk holds 221 Mapillary panos not in the run records (111 mid-block on
+  study streets), and 209 expert NoSidewalk labels sit on 85 of them.
+- **Camera height unchanged at 2.5 m** for a roof-rack GoPro Max; no Laurens-tuned band or height.
+- **Small present class**: 68 faces on 43 streets, so specificity and the restated precision are weakly determined.
+- **Street-level signal**: the side-blind street mean ranks faces as well as the face score; discordant-street
+  discrimination (18 streets) is weak. Face-level side discrimination is not established here.
+
+## 7. Replication
+
+Every step below is deterministic given its inputs; seeds `20261208` (split, bootstrap, gallery) and #201's constants.
+
+```bash
+# 1. Snapshot (2026-12-09T04:20Z): the SQL is snapshot_2026-12-09/snapshot.json "queries"; pull.json fields are
+#    recorded in snapshot.json "pulls". The snapshot command reads the pulled files and needs no network.
+python scripts/nosidewalk_laurens.py snapshot --pull-dir <pull> --cutoff 2026-12-09T04:20:00Z
+# 2. Truth and panos (run records are git-ignored; pass a checkout that has them)
+python scripts/nosidewalk_laurens.py faces --mly-run-dir runs/laurens
+python scripts/nosidewalk_laurens.py panos --mly-run-dir runs/laurens --gsv-run-dir runs/laurens_gsv
+# 3. klone, W=/gscratch/scrubbed/$USER/nosidewalk-laurens-2026-12, code/ = this branch at 0923e42
+sbatch -o $W/logs/%x-%j.out --export=ALL,W=$W,STEP=gsv scripts/nosidewalk_laurens_klone.sh
+sbatch -o $W/logs/%x-%j.out --export=ALL,W=$W,STEP=mly,ENV_FILE=<.env> scripts/nosidewalk_laurens_klone.sh
+sbatch -o $W/logs/%x-%j.out --dependency=afterok:<gsv>:<mly> --export=ALL,W=$W,STEP=segment --gpus=1 --mem=64G \
+    scripts/nosidewalk_zeroshot_klone.sh
+sbatch -o $W/logs/%x-%j.out --dependency=afterok:<segment> --export=ALL,W=$W,STEP=manifest scripts/nosidewalk_laurens_klone.sh
+# 4. Bring back fetched_*.csv, bands_meta.json, view_bands.jsonl (gzip -n), input_manifest.json (gzip -n),
+#    labels/segment_manifest.json (gzip -n) into docs/data/nosidewalk_laurens/, then (committed files only):
+python scripts/nosidewalk_laurens.py score
+python scripts/nosidewalk_laurens.py figures
+```
+
+Inputs and their sha256:
+
+| Input | sha256 |
+|---|---|
+| `scripts/nosidewalk_zeroshot.py` at #201 `b90b8c1` (LF bytes; pinned in `score`) | `493bc85cb2f8acd44a920dbcf3b4ab821ac48a6f8ed2cad45c2606e1d7607feb` |
+| `runs/laurens/results.raw.jsonl` (Mapillary run record, raw GPS) | `a7da290de5b0576cf5f54ab5bc1615a52fba766c47da3acb97e57c272860340a` |
+| `runs/laurens_gsv/results.jsonl` (GSV run record) | `83f49aaecac1b37cf05f6687ac350694681832229f33107b42142437f43338e7` |
+| rawLabels CSV as pulled | `1160cbf088f7a563ca3353eba1df8a179033f341dd2cbdabcc5503f50e46bc25` |
+| streets GeoJSON as pulled | `3ee60e7e90495df5a4b50b03877f6846874dae9e3651be33897271fa86401cb3` |
+| every snapshot file | `snapshot_2026-12-09/snapshot.json` `files_sha256` |
+| every rendered view and label map (6,013 files) | `input_manifest.json.gz` (sha256 `ce1836ea…8ee4`) |
+| per-pano normalised 4096×2048 pixels | `fetched_<source>.csv` `image_sha256` |
+
+Model: `facebook/mask2former-swin-large-mapillary-vistas-semantic` @ `4772b6bf101d91f2534c106dc524d906aeb3c68a`,
+torch 2.6.0, transformers 5.15.0, fp16, Quadro RTX 6000 (klone `ckpt-all`). View fetch: klone Python env with
+streetlevel 0.12.10, numpy 2.2.6, Pillow 12.0.0. Score and figures: Python 3.12.13, numpy 2.5.1, matplotlib 3.11.2,
+Pillow 12.3.0. Runtimes in section 3.
+
+**For archiving to the lab share** (klone scrubbed storage purges after 21 days), under
+`/gscratch/scrubbed/jfroehli/nosidewalk-laurens-2026-12/work/`: `views/gsv/` (1,480 JPEGs, 619.6 MB), `views/mly/`
+(1,526 JPEGs, 538.6 MB), `labels/` (3,006 PNG label maps + `segment_manifest.json`, 26.1 MB), and the
+`fetched_*.jsonl` logs; per-file sha256 in `input_manifest.json.gz`. The source panos are already archived.
+
+## 8. Where each number lives
+
+All paths under `docs/data/nosidewalk_laurens/` unless noted.
+
+| Number | File and key |
+|---|---|
+| Snapshot counts, DB vs CSV cross-check | `snapshot_2026-12-09/label_counts.json`, `snapshot.json` `row_counts` |
+| Study streets, truth, tier, sensitivity and pattern counts, side alignment, split | `faces_summary.json`; per face `faces.csv` |
+| Street eligibility and audit status | `streets_status.csv` |
+| Pano counts, run-record hashes, heading diagnostic, PS pano diagnostic | `panos_summary.json` |
+| Fetch results, live-heading checks | `views_summary.json`, `fetched_<source>.csv` |
+| Every primary, secondary and control metric with CI | `metrics.json` `populations.<all\|test>.point` / `.ci95`, keys `<truth>\|<source>\|<metric>`, `<truth>\|paired\|…`, `coverage\|…`, `control\|…` |
+| Mapillary at Seattle's Mapillary tau | same, `<truth>\|mly@mlytau\|<metric>` |
+| Refit taus and their test-street metrics | `metrics.json` `frozen_taus`, `populations.all.refit_on_test_streets` |
+| Readings R1–R3 | `metrics.json` `readings.<all\|test>.<truth\|truth_full>` |
+| Discordant streets, score distributions, variants, slices | `metrics.json` `descriptive` |
+| Per-face scores (every variant, controls) | `face_scores.csv` |
+| Error list | `gallery.csv` |
+| Model, revision, GPU | `bands_meta.json`, `segment_manifest.json.gz` |
+| Figures and their hashes | `docs/figures/nosidewalk-laurens/`, `figures_manifest.json` |

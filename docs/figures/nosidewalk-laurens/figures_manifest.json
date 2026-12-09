@@ -1,0 +1,13 @@
+{
+ "files_sha256": {
+  "partial_faces.png": "31e6b0b244745fc147154d053b1c751252d2cbc44910d288939e5639392bb050",
+  "partial_faces.svg": "83552a5b1c30bf2d9fca38977f69dadae0fd52acf14412073e5a5b92687d2592",
+  "score_by_truth.png": "4e1dc6c540bcc81605280660c5738e681cd9c68715d5fd0ec54a5cdb559097cf",
+  "score_by_truth.svg": "61c458dd08fbdad18baebfadce861cfea896eb7b4d86d66bd72aa0b491a5d2e6",
+  "source_paired.png": "b841116a74c954505622591f2b4522c8f8e2e3a0e9051362fc6f2619a2a24757",
+  "source_paired.svg": "628faf7c8717a298aa039790e4b6dcadea8d6d467e7455bf4acfd4e0633c3def",
+  "transfer_forest.png": "7e556578864d1b03f078f473518b1a85ddb5e2c6c243132b70915f072162aacb",
+  "transfer_forest.svg": "e51bf0e4a7df669131de4e753d07a6599b6a52c0a69fddb54cd4d033db0b1349"
+ },
+ "matplotlib": "3.11.2"
+}

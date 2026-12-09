@@ -1246,7 +1246,7 @@ def cmd_score(args):  # noqa: C901  (one linear report)
         print(f'score: {tag} done ({len(rr)} faces)', flush=True)
     result['descriptive'] = descriptive(rows, variants, taus)
     gal = gallery_rows(rows, views_by, taus)
-    result['gallery_faces'] = {f'{a}|{b}': n for (a, b), n in
+    result['gallery_rows'] = {f'{a}|{b}': n for (a, b), n in
                                sorted(Counter((g['source'], g['kind']) for g in gal).items())}
     keep = (['face_uid', 'city', 'street_edge_id', 'street_side', 'way_type', 'len_m',
              'pattern', 'split', 'tier'] + list(TRUTHS)
@@ -1304,8 +1304,233 @@ def main(argv=None):
      'score': cmd_score, 'figures': cmd_figures}[args.cmd](args)
 
 
-def cmd_figures(args):
-    raise SystemExit('figures: written after scoring (see the doc)')
+# --- figures (anywhere; committed files only) -------------------------------------------------
+
+FIG_MLY, FIG_GSV = '#257de0', '#f47230'        # categorical slots 1-2 (validated pair)
+FIG_PRESENT, FIG_ABSENT, FIG_PARTIAL = '#257de0', '#f47230', '#00b894'   # slots 1-3
+FIG_INK, FIG_INK2, FIG_GRID = '#191919', '#666666', '#e6e6e6'
+SRC_NAME = {'mly': 'Mapillary (2025-11)', 'gsv': 'GSV (2024-09)'}
+SYMLOG = 1e-3                                   # linear below 0.001 walkway share
+
+
+def seattle_reference():
+    """#201's population-weighted test-set point estimates at the Seattle GSV tau, from its
+    committed face_scores.csv (Laurens is a census, so weighted is the comparable figure)."""
+    rows = [r for r in nz.read_csv(NZ_DATA / 'face_scores.csv')
+            if r['split'] == 'test' and r['score'] not in ('', None)]
+    s = np.array([float(r['score']) for r in rows])
+    y = np.array([r['truth2'] == 'none' for r in rows])
+    w = np.array([float(r['weight']) for r in rows])
+    pred = s <= SEATTLE_TAU_GSV
+    m = json.loads(NZ_METRICS.read_text(encoding='utf-8'))
+    return {'auc': nz.weighted_auc(s, y, w),
+            'recall': float((w * (pred & y)).sum() / w[y].sum()),
+            'specificity': float((w * (~pred & ~y)).sum() / w[~y].sum()),
+            'mly_auc': m['variants'][MLY_VARIANT_KEY]['auc']}
+
+
+def _fig_style(plt):
+    plt.rcParams.update({'font.family': 'DejaVu Sans', 'font.size': 9,
+                         'axes.spines.top': False, 'axes.spines.right': False,
+                         'axes.edgecolor': FIG_INK2, 'xtick.color': FIG_INK2,
+                         'ytick.color': FIG_INK2, 'text.color': FIG_INK,
+                         'axes.labelcolor': FIG_INK, 'svg.hashsalt': 'nosidewalk-laurens',
+                         'svg.fonttype': 'none'})
+
+
+def _save(fig, out, stem):
+    fig.savefig(out / f'{stem}.png', dpi=200, metadata={'Software': None})
+    fig.savefig(out / f'{stem}.svg', metadata={'Date': None, 'Creator': None})
+    return [out / f'{stem}.png', out / f'{stem}.svg']
+
+
+def _tau_lines(ax, src, horizontal=False):
+    lines = [(SEATTLE_TAU_GSV, '--', 'Seattle tau')]
+    if src == 'mly':
+        lines.append((SEATTLE_TAU_MLY, ':', 'Seattle Mapillary tau'))
+    for t, ls, name in lines:
+        (ax.axhline if horizontal else ax.axvline)(t, color=FIG_INK, linewidth=1, linestyle=ls,
+                                                   label=f'{name} = {t:.4f}')
+
+
+def cmd_figures(args):  # noqa: C901
+    """Four figures, one question each, from face_scores.csv and metrics.json only."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    _fig_style(plt)
+    dd = Path(args.data)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = nz.read_csv(dd / 'face_scores.csv')
+    for r in rows:
+        for src in SOURCES:
+            r[f'score_{src}'] = _f(r[f'score_{src}'])
+    met = json.loads((dd / 'metrics.json').read_text(encoding='utf-8'))
+    rng = np.random.default_rng(SEED)
+    written = []
+
+    # 1. score_by_truth: does the Seattle tau fall between absent and present faces?
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.0), sharey=True)
+    classes = [('absent', FIG_ABSENT, 'absent'), ('present', FIG_PRESENT, 'present')]
+    for ax, src in zip(axes, SOURCES):
+        for i, (t, color, name) in enumerate(classes):
+            v = np.array([r[f'score_{src}'] for r in rows
+                          if r['truth'] == t and r[f'score_{src}'] is not None])
+            yj = i + rng.uniform(-0.28, 0.28, len(v))
+            ax.scatter(v, yj, s=14, color=color, alpha=0.75, linewidths=0.5,
+                       edgecolors='white', label=f'{name} (n={len(v)})')
+        _tau_lines(ax, src)
+        ax.set_xscale('symlog', linthresh=SYMLOG)
+        ax.set_xlim(-0.0002, 1.0)
+        ax.set_yticks([0, 1], ['absent', 'present'])
+        ax.set_title(SRC_NAME[src], loc='left', fontsize=10)
+        ax.set_xlabel('face score: q75 walkway share (symlog; linear below 0.001)')
+        ax.grid(axis='x', color=FIG_GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.legend(frameon=False, fontsize=7.5, loc='upper left', bbox_to_anchor=(0, -0.22), ncol=2)
+    fig.suptitle('Study faces by expert truth; absent is predicted at or left of the tau line',
+                 x=0.01, ha='left', fontsize=10.5)
+    fig.tight_layout()
+    written += _save(fig, out, 'score_by_truth')
+    plt.close(fig)
+
+    # 2. transfer_forest: how far is each source from Seattle?
+    ref = seattle_reference()
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.3), sharey=True)
+    combos = [(src, tk) for src in SOURCES for tk in ('truth', 'truth_full')]
+    labels = [f"{'Mapillary' if s == 'mly' else 'GSV'}, {'primary' if t == 'truth' else 'full-face'}"
+              for s, t in combos]
+    panels = [('auc', 'AUC', R1_AUC, 'R1 bar 0.80'),
+              ('recall', 'recall of absent at Seattle tau', R2_RECALL, 'R2 bar 0.50'),
+              ('specificity', 'specificity at Seattle tau', R2_SPECIFICITY, 'R2 bar 0.90')]
+    for ax, (k, title, bar, barname) in zip(axes, panels):
+        for j, (src, tk) in enumerate(combos):
+            color = FIG_MLY if src == 'mly' else FIG_GSV
+            for pop_name, dy, fill in (('all', -0.13, True), ('test', 0.13, False)):
+                P = met['populations'][pop_name]
+                v = P['point'].get(f'{tk}|{src}|{k}')
+                c = P['ci95'].get(f'{tk}|{src}|{k}')
+                if v is None:
+                    continue
+                if c:
+                    ax.plot(c, [j + dy] * 2, color=color, linewidth=2, solid_capstyle='round')
+                ax.plot([v], [j + dy], marker='o', markersize=6, color=color,
+                        markerfacecolor=color if fill else 'white', markeredgewidth=1.5,
+                        linestyle='none')
+        box = {'facecolor': 'white', 'edgecolor': 'none', 'pad': 1}
+        ax.axvline(bar, color=FIG_INK, linewidth=1, linestyle='--')
+        ax.text(bar - 0.01, len(combos) - 0.45, barname, fontsize=7.5, ha='right',
+                color=FIG_INK, bbox=box)
+        ax.axvline(ref[k], color=FIG_INK2, linewidth=1, linestyle=':')
+        ax.text(ref[k] + 0.01, -0.75, f"Seattle GSV {ref[k]:.2f}", fontsize=7.5, ha='left'
+                if ref[k] < 0.8 else 'right', color=FIG_INK2, bbox=box)
+        if k == 'auc':
+            ax.axvline(ref['mly_auc'], color=FIG_INK2, linewidth=1, linestyle=(0, (1, 3)))
+            ax.text(ref['mly_auc'] - 0.01, -1.1, f"Seattle Mapillary {ref['mly_auc']:.2f}",
+                    fontsize=7.5, ha='right', color=FIG_INK2, bbox=box)
+        ax.set_xlim(0, 1.02)
+        ax.set_ylim(len(combos) - 0.2, -1.35)
+        ax.set_yticks(range(len(combos)), labels)
+        ax.set_title(title, loc='left', fontsize=9.5)
+        ax.grid(axis='x', color=FIG_GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+    fig.suptitle('Laurens vs Seattle: point and 95% street-bootstrap CI; filled = all study '
+                 'streets, open = test split', x=0.01, ha='left', fontsize=10)
+    fig.tight_layout()
+    written += _save(fig, out, 'transfer_forest')
+    plt.close(fig)
+
+    # 3. source_paired: do Mapillary and GSV score the same face alike?
+    both = [r for r in rows if r['score_mly'] is not None and r['score_gsv'] is not None
+            and r['truth'] in ('absent', 'present')]
+    fig, ax = plt.subplots(figsize=(5.6, 5.8))
+    for t, color in (('present', FIG_PRESENT), ('absent', FIG_ABSENT)):
+        rr = [r for r in both if r['truth'] == t]
+        ax.scatter([r['score_gsv'] for r in rr], [r['score_mly'] for r in rr], s=18,
+                   color=color, alpha=0.8, linewidths=0.5, edgecolors='white',
+                   label=f'{t} (n={len(rr)})')
+    ax.axvline(SEATTLE_TAU_GSV, color=FIG_INK, linewidth=1, linestyle='--')
+    ax.axhline(SEATTLE_TAU_GSV, color=FIG_INK, linewidth=1, linestyle='--',
+               label=f'Seattle tau = {SEATTLE_TAU_GSV:.4f}')
+    ax.axhline(SEATTLE_TAU_MLY, color=FIG_INK, linewidth=1, linestyle=':',
+               label=f'Seattle Mapillary tau = {SEATTLE_TAU_MLY:.4f}')
+    for setter in (ax.set_xscale, ax.set_yscale):
+        setter('symlog', linthresh=SYMLOG)
+    ax.set_xlim(-0.0002, 1.0)
+    ax.set_ylim(-0.0002, 1.0)
+    rho = _spearman([r['score_gsv'] for r in both], [r['score_mly'] for r in both])
+    ax.set_xlabel('GSV face score (symlog)')
+    ax.set_ylabel('Mapillary face score (symlog)')
+    ax.set_title(f'Faces both sources observe (n={len(both)}), Spearman rho = {rho:.2f}',
+                 loc='left', fontsize=10)
+    ax.grid(color=FIG_GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, fontsize=7.5, loc='upper left', bbox_to_anchor=(0, -0.22), ncol=2)
+    fig.tight_layout()
+    written += _save(fig, out, 'source_paired')
+    plt.close(fig)
+
+    # 4. partial_faces: do partial faces sit between full absent and present faces?
+    fig, axes = plt.subplots(1, 2, figsize=(9, 4.0), sharey=True)
+    groups = [('absent, full', FIG_ABSENT, lambda r: r['truth'] == 'absent' and r['tier'] == 'full'),
+              ('absent, partial', FIG_PARTIAL,
+               lambda r: r['truth'] == 'absent' and r['tier'] == 'partial'),
+              ('present', FIG_PRESENT, lambda r: r['truth'] == 'present')]
+    for ax, src in zip(axes, SOURCES):
+        for name, color, keep in groups:
+            v = np.sort([r[f'score_{src}'] for r in rows if keep(r)
+                         and r[f'score_{src}'] is not None])
+            if not len(v):
+                continue
+            ax.step(np.concatenate([[v[0]], v]), np.concatenate([[0], np.arange(1, len(v) + 1)
+                                                                 / len(v)]),
+                    where='post', color=color, linewidth=2, label=f'{name} (n={len(v)})')
+        _tau_lines(ax, src)
+        ax.set_xscale('symlog', linthresh=SYMLOG)
+        ax.set_xlim(-0.0002, 1.0)
+        ax.set_ylim(0, 1.02)
+        ax.set_title(SRC_NAME[src], loc='left', fontsize=10)
+        ax.set_xlabel('face score (symlog)')
+        ax.grid(color=FIG_GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+        ax.legend(frameon=False, fontsize=7.5, loc='upper left', bbox_to_anchor=(0, -0.22), ncol=2)
+    axes[0].set_ylabel('share of faces at or below score')
+    fig.suptitle('Cumulative face scores: full absent, partial absent and present faces',
+                 x=0.01, ha='left', fontsize=10.5)
+    fig.tight_layout()
+    written += _save(fig, out, 'partial_faces')
+    plt.close(fig)
+    man = {p.name: nz.sha256_file(p) for p in written}
+    nz.write_json(out / 'figures_manifest.json', {'files_sha256': man,
+                                                  'matplotlib': matplotlib.__version__})
+    print(f'figures: {len(written)} files -> {out}')
+
+
+def _avg_ranks(v):
+    """Ranks with ties given their average rank (many faces score exactly 0)."""
+    v = np.asarray(v, dtype=float)
+    order = np.argsort(v, kind='mergesort')
+    ranks = np.empty(len(v))
+    i = 0
+    while i < len(v):
+        j = i
+        while j + 1 < len(v) and v[order[j + 1]] == v[order[i]]:
+            j += 1
+        ranks[order[i:j + 1]] = (i + j) / 2.0
+        i = j + 1
+    return ranks
+
+
+def _spearman(a, b):
+    """Spearman rank correlation with average ranks for ties.
+
+        >>> round(_spearman([0, 0, 1, 2], [0, 1, 1, 3]), 3)
+        0.833
+    """
+    if len(a) < 3:
+        return float('nan')
+    return float(np.corrcoef(_avg_ranks(a), _avg_ranks(b))[0, 1])
 
 
 if __name__ == '__main__':
