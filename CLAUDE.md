@@ -106,6 +106,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `aerial_sidewalks.py`, `aerial_fetch_tiles.py`, `t2n_convert.py` | Tile2Net aerial polygons (#104) | `docs/aerial-sidewalk-study.md`; NEGATIVE |
 | `footway_segmentation.py` | segmenter vs depth (#47 step 2) | `docs/footway-depth-study.md` |
 | `nosidewalk_zeroshot.py` | zero-shot NoSidewalk per face, Seattle vs SDOT | `docs/overnight/nosidewalk_zeroshot.md`; CONTINUE |
+| `nosidewalk_laurens.py` | #201's arm on Laurens vs expert labels, Mapillary + GSV (#208) | `docs/nosidewalk-laurens.md`; AUC 0.82 Mly / 0.84 GSV, R2 fails (recall 0.44), full faces transfer; discordant AUC 0.58/0.59 (CI holds 0.5), so #201's gate is not met |
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |

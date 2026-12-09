@@ -39,6 +39,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Aerial sidewalks (Tile2Net) study](#aerial-sidewalks-tile2net-study)
 - [Footway: segmenter vs depth study](#footway-segmenter-vs-depth-study)
 - [NoSidewalk zero-shot study (Seattle vs SDOT)](#nosidewalk-zero-shot-study-seattle-vs-sdot)
+- [NoSidewalk on Laurens (expert labels, Mapillary + GSV)](#nosidewalk-on-laurens-expert-labels-mapillary--gsv)
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
@@ -1160,6 +1161,27 @@ python scripts/nosidewalk_zeroshot.py bands --work $WORK
 python scripts/nosidewalk_zeroshot.py osm-tags                         # optional; Overpass drifts
 python scripts/nosidewalk_zeroshot.py score --sp-face sp_face.csv.gz  # COMMITTED files only; byte-reproducible
 python scripts/nosidewalk_zeroshot.py figures   # COMMITTED files only: docs/figures/nosidewalk-zeroshot/
+```
+
+## NoSidewalk on Laurens (expert labels, Mapillary + GSV)
+
+```bash
+# NOSIDEWALK LAURENS (#208) -- a pre-registered STUDY, not production; docs/nosidewalk-laurens.md.
+# #201's arm, UNCHANGED and pinned (score refuses if nosidewalk_zeroshot.py's LF sha256 or the Seattle taus
+# change), scored on Laurens, IA against expert NoSidewalk labels on expert-complete streets. Every id is
+# laurens:<edge>:<side>. Small outputs are committed in docs/data/nosidewalk_laurens/; views and label maps
+# stay on klone (sha256 in input_manifest.json.gz). The snapshot pull is one read-only DB call on makelab1
+# (the SQL is in snapshot_<date>/snapshot.json) plus the public rawLabels CSV and streets GeoJSON.
+python scripts/nosidewalk_laurens.py snapshot --pull-dir $PULL --cutoff 2026-12-09T04:20:00Z   # no network
+python scripts/nosidewalk_laurens.py faces --mly-run-dir runs/laurens            # truth, tiers, split
+python scripts/nosidewalk_laurens.py panos --mly-run-dir runs/laurens --gsv-run-dir runs/laurens_gsv
+sbatch --export=ALL,W=$W,STEP=gsv scripts/nosidewalk_laurens_klone.sh           # klone: views by pano id
+sbatch --export=ALL,W=$W,STEP=mly,ENV_FILE=$ENV scripts/nosidewalk_laurens_klone.sh   # needs the token
+sbatch --export=ALL,W=$W,STEP=segment --gpus=1 --mem=64G scripts/nosidewalk_zeroshot_klone.sh  # #201's, as is
+python scripts/nosidewalk_laurens.py score      # COMMITTED files only; first-snapshot study streets
+# confirmation: snapshot, faces and panos of a later pull each take their own --out (+ --snapshot)
+python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE, frozen taus (see the doc)
+python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
 ```
 
 ## Position check and reposition
