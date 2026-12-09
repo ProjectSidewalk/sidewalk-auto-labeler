@@ -256,9 +256,12 @@ def cmd_page(args):
                                           heading[r['label_id']])})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    html = PAGE.replace('__ITEMS__', json.dumps(items)).replace('__SERVER__', nl.SERVER)
-    (out / 'side_review.html').write_text(html, encoding='utf-8')
-    print(f"wrote {out / 'side_review.html'}: {len(items)} labels")
+    recheck = [int(x) for x in args.recheck.split(',')] if args.recheck else None
+    name = 'side_recheck.html' if recheck else 'side_review.html'
+    html = (PAGE.replace('__ITEMS__', json.dumps(items)).replace('__SERVER__', nl.SERVER)
+            .replace('__RECHECK__', json.dumps(recheck)))
+    (out / name).write_text(html, encoding='utf-8')
+    print(f"wrote {out / name}: {len(items)} labels" + (f', re-checking {len(recheck)}' if recheck else ''))
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -321,6 +324,8 @@ PAGE = r"""<!DOCTYPE html>
 </main>
 <script>
 const ITEMS = __ITEMS__;
+const RECHECK = __RECHECK__;   // label ids to step through again (null = all)
+const VIEW = RECHECK ? ITEMS.filter(it => RECHECK.includes(it.id)) : ITEMS;
 const SERVER = '__SERVER__';
 const STORE = 'nosidewalk_sides_208_laurens';
 let verdicts = JSON.parse(localStorage.getItem(STORE) || '{}');
@@ -333,7 +338,7 @@ L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/Worl
 let layer = L.layerGroup().addTo(map);
 function save() { localStorage.setItem(STORE, JSON.stringify(verdicts)); }
 function show() {
-  const it = ITEMS[i];
+  const it = VIEW[i];
   document.getElementById('ctx').src = 'img/' + it.id + '_ctx.jpg';
   document.getElementById('strip').src = 'img/' + it.id + '_strip.jpg';
   for (const [wrap, key] of [['ctxwrap', 'ctx'], ['stripwrap', 'strip']]) {
@@ -360,7 +365,9 @@ function show() {
   document.getElementById('ln').textContent = it.left_name;
   document.getElementById('rn').textContent = it.right_name;
   const n = Object.keys(verdicts).length;
-  document.getElementById('pos').textContent = `Label ${i + 1} of ${ITEMS.length} · ${n} rated`;
+  document.getElementById('pos').textContent = RECHECK
+    ? `Re-check ${i + 1} of ${VIEW.length} (your earlier answer is outlined) · ${n} of ${ITEMS.length} rated`
+    : `Label ${i + 1} of ${ITEMS.length} · ${n} rated`;
   document.getElementById('info').innerHTML =
     `${it.uid} · street ${it.street}` + (it.tags ? ` · tags: ${it.tags.replaceAll('|', ', ')}` : '') +
     `<br><a href="${SERVER}/label/${it.id}" target="_blank" rel="noopener">Open in Project Sidewalk</a>`;
@@ -377,12 +384,12 @@ function show() {
   map.fitBounds(L.latLngBounds(pts).pad(0.15));
   for (const b of document.querySelectorAll('.choice')) b.classList.toggle('sel', verdicts[it.id] === b.dataset.v);
 }
-function rate(v) { verdicts[ITEMS[i].id] = v; save(); if (i < ITEMS.length - 1) i++; show(); }
+function rate(v) { verdicts[VIEW[i].id] = v; save(); if (i < VIEW.length - 1) i++; show(); }
 for (const b of document.querySelectorAll('.choice')) b.onclick = () => rate(b.dataset.v);
 document.getElementById('prev').onclick = () => { if (i > 0) i--; show(); };
-document.getElementById('next').onclick = () => { if (i < ITEMS.length - 1) i++; show(); };
+document.getElementById('next').onclick = () => { if (i < VIEW.length - 1) i++; show(); };
 document.getElementById('nextopen').onclick = () => {
-  const j = ITEMS.findIndex(it => !(it.id in verdicts)); if (j >= 0) { i = j; show(); } else alert('All labels rated. Export when ready.'); };
+  const j = VIEW.findIndex(it => !(it.id in verdicts)); if (j >= 0) { i = j; show(); } else alert('All labels rated. Export when ready.'); };
 document.getElementById('export').onclick = () => {
   const left = ITEMS.filter(it => !(it.id in verdicts)).length;
   if (left && !confirm(left + ' labels are unrated. Export anyway?')) return;
@@ -398,7 +405,7 @@ document.addEventListener('keydown', ev => {
   else if (ev.key === 'ArrowLeft') document.getElementById('prev').click();
   else if (ev.key === 'ArrowRight') document.getElementById('next').click();
 });
-const first = ITEMS.findIndex(it => !(it.id in verdicts)); i = first >= 0 ? first : 0;
+const first = RECHECK ? -1 : VIEW.findIndex(it => !(it.id in verdicts)); i = first >= 0 ? first : 0;
 show();
 </script>
 </body>
@@ -416,6 +423,8 @@ def main():
     c.add_argument('--store', default=STORE)
     p = sub.add_parser('page')
     p.add_argument('--out', required=True)
+    p.add_argument('--recheck', help='comma list of label ids: write side_recheck.html stepping through only these '
+                                       '(same saved verdicts; Export still writes every label)')
     args = ap.parse_args()
     {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page}[args.cmd](args)
 
