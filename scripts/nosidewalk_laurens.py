@@ -1338,9 +1338,14 @@ def _fig_style(plt):
                          'svg.fonttype': 'none'})
 
 
+CRLF, LF = bytes([13, 10]), bytes([10])
+
+
 def _save(fig, out, stem):
     fig.savefig(out / f'{stem}.png', dpi=200, metadata={'Software': None})
-    fig.savefig(out / f'{stem}.svg', metadata={'Date': None, 'Creator': None})
+    svg = out / f'{stem}.svg'
+    fig.savefig(svg, metadata={'Date': None, 'Creator': None})
+    svg.write_bytes(svg.read_bytes().replace(CRLF, LF))   # LF on every platform
     return [out / f'{stem}.png', out / f'{stem}.svg']
 
 
