@@ -73,7 +73,7 @@ chose to drop labels without pixels rather than fall back to it.
   it judges all of those lines exactly as the recorded gate did; lines appended since the last
   write are free. A record without a digest, or without `crosswalk_gate` at all (sent before
   the gate existed, which reads as ungated), refuses a rebuilt gate. This whole-file binding is
-  provisional (decision 10).
+  decision 10.
 - **After a partial send** (a `--limit` canary, an interrupt) a rebuild must reproduce every
   verdict in the file, including on lines not yet sent. So retry fetches before the first send.
   When a resume is refused: if the results file is unchanged, restore the gate file the
@@ -199,11 +199,15 @@ Still provisional:
    frozen on Juneau it trips 12–35% of sequences elsewhere.
 8. **Where the build step runs:** klone GPU. Fetched pixels are not kept.
 9. Every send remains per-operation and Jon's.
+
+Decided by Jon after the closing check, 2026-12-08:
+
 10. **A campaign is bound to the verdicts of the whole file** as of its last record write, not
-    only of the lines it sent. It fails closed and is simple to state; the cost is that a
-    rebuild after a partial send must reproduce every verdict (see "After a partial send"). The
-    alternative, not built: bind only the sent lines (the sidecar's line set, which is what the
-    recount reads), so a canary followed by a rebuild that changes unsent lines resumes.
+    only of the lines it sent: a rebuilt gate must match on every label. It fails closed and is
+    simple to state; the cost is that a rebuild after a partial send must reproduce every
+    verdict (see "After a partial send"). The alternative, not built: bind only the sent lines
+    (the sidecar's line set, which is what the recount reads), so a canary followed by a
+    rebuild that changes unsent lines resumes.
 
 ## Not done
 

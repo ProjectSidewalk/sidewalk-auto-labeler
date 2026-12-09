@@ -349,7 +349,7 @@ def test_ungated_dropped_counts_sent_lines_at_the_sends_floor_and_survives_a_reb
 def test_the_campaign_is_bound_to_the_verdicts_of_every_line_it_recorded(monkeypatch, tmp_path):
     """The verdict digest covers every line the file had at the last record write: a changed
     verdict on a later sent line refuses, and so does one on a line not yet sent (the
-    provisional whole-file binding, decision 10). A record without a digest refuses a rebuilt
+    whole-file binding, decision 10). A record without a digest refuses a rebuilt
     gate too."""
     import crosswalk_gate as cg
     lines = [_line(monkeypatch, k, XW) for k in ('G1', 'G2', 'G3')]

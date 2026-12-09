@@ -1390,8 +1390,9 @@ python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --n
 # and records the flag, the sent lines' dropped-label count and the pano ids.
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop-ungated
-# Finish a campaign sent before the gate existed (Juneau -test), or send ungated (recorded):
-python send_to_ps.py runs/juneau_crosswalk/results.check.jsonl --endpoint <url> --no-crosswalk-gate
+# Send ungated (recorded as {overridden, reason}); a campaign sent before the gate existed
+# resumes only this way:
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-crosswalk-gate
 
 # SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
 python scripts/crosswalk_gate_score.py --page rio_linda_strat

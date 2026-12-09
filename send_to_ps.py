@@ -1831,7 +1831,7 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
       results file had at the last record write (`verdicts_sha256` over `verdicts_lines`,
       crosswalk_gate.SendGate.verdict_digest) exactly as the recorded gate did: the sent lines
       AND the not-yet-sent ones. Binding the whole file fails closed and keeps the rule simple
-      (provisional, docs/crosswalk-send-gate.md decision 10); the cost is that after a partial
+      (docs/crosswalk-send-gate.md decision 10); the cost is that after a partial
       send (a --limit canary, an interrupt) a rebuild must reproduce every verdict, so retry
       fetches before the first send. Lines appended after the last write are free.
 
