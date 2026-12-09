@@ -785,6 +785,44 @@ def cmd_score(args):
     print(f'wrote {out}')
 
 
+def cmd_figures(args):
+    """docs/figures/nosidewalk-laurens-sides/misses.jpg: the context crops of the labels where the hand side
+    and the heading rule disagree (side_metrics.json), 2 per row, each captioned with both answers as
+    compass faces. Needs the crops `crops` wrote (--img); the figure is committed, the crops are not."""
+    from PIL import Image, ImageDraw, ImageFont
+    metrics = json.load(open(SIDES_DIR / 'side_metrics.json', encoding='utf-8'))
+    verdicts = json.load(open(SIDES_DIR / 'side_verdicts.json', encoding='utf-8'))['verdicts']
+    labels = {r['label_uid']: r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))}
+    misses = metrics['rule']['heading_disagrees_with_hand']
+    try:
+        font = ImageFont.load_default(size=22)
+    except TypeError:
+        font = ImageFont.load_default()
+    w, cap, gap = 700, 34, 10
+    tiles = []
+    for uid in misses:
+        r = labels[uid]
+        t = float(r['tangent_deg'])
+        face = {'left': compass8((t - 90) % 360), 'right': compass8((t + 90) % 360)}
+        im = Image.open(Path(args.img) / f"{r['label_id']}_ctx.jpg").convert('RGB')
+        im = im.resize((w, round(im.height * w / im.width)), Image.BILINEAR)
+        tile = Image.new('RGB', (w, im.height + cap), (255, 255, 255))
+        tile.paste(im, (0, 0))
+        ImageDraw.Draw(tile).text((6, im.height + 5), f"{uid}: hand {face[verdicts[uid]]} side, heading rule "
+                                  f"{face[heading_side(r)]} side", fill=(0, 0, 0), font=font)
+        tiles.append(tile)
+    cols = 2
+    rows = (len(tiles) + cols - 1) // cols
+    th = max(t.height for t in tiles)
+    out = Image.new('RGB', (cols * w + (cols - 1) * gap, rows * th + (rows - 1) * gap), (255, 255, 255))
+    for k, t in enumerate(tiles):
+        out.paste(t, ((k % cols) * (w + gap), (k // cols) * (th + gap)))
+    dest = REPO_ROOT / 'docs' / 'figures' / 'nosidewalk-laurens-sides'
+    dest.mkdir(parents=True, exist_ok=True)
+    out.save(dest / 'misses.jpg', quality=82)
+    print(f"wrote {dest / 'misses.jpg'}: {len(tiles)} labels")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -804,8 +842,11 @@ def main():
                    help='write side_blind.html: a seeded random N of the sideless labels with no side marks, no '
                         'viewing ray, the compass ticks covered and no Project Sidewalk link (own saved verdicts)')
     p.add_argument('--seed', type=int, default=BLIND_SEED, help=f'seed for --blind (default {BLIND_SEED})')
+    f = sub.add_parser('figures')
+    f.add_argument('--img', required=True, help='the crops directory `crops` wrote')
     args = ap.parse_args()
-    {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page, 'score': cmd_score}[args.cmd](args)
+    {'prepare': cmd_prepare, 'crops': cmd_crops, 'page': cmd_page, 'score': cmd_score,
+     'figures': cmd_figures}[args.cmd](args)
 
 
 if __name__ == '__main__':

@@ -115,6 +115,13 @@ filter it would drop 17 correct answers to catch 1 miss. It does not flag `laure
 cross streets on the aerial map do not appear to be Project Sidewalk edges (by eye). A corner-aware rule would need
 the full road network (OSM), and four cases are too few to fit one.
 
+![The 4 labels where the hand side and the heading rule disagree](figures/nosidewalk-laurens-sides/misses.jpg)
+
+*The 4 disagreements, as the rater's context crop showed them: label circled in red, compass bearings along the top
+edge, each captioned with the face the rater chose and the face the heading rule gives. All 4 sit where a cross
+street meets the labelled one. Imagery: Mapillary contributor GIS_ISG, CC BY-SA 4.0 (captured 2025-11). Regenerate
+with `figures` (section 6).*
+
 ### 4.2 #209 with the hand sides
 
 Unknown faces resolved: absent `laurens:12:right`, `laurens:57:left`, `laurens:60:left`; present
@@ -153,9 +160,6 @@ on its own strata fixed that; `truth_hand`'s overall CIs did not change and its 
   inventories; this one from expert NoSidewalk labels in one Mapillary city, against hand sides made on a page that
   drew the rule's answer.
 - **Camera positions are Project Sidewalk's** (`pano_data`, raw GPS for Laurens's Mapillary imagery).
-- **No figure of the 4 misses.** The crops are cut from the PS pano store on the lab share and are not committed
-  (section 6), so the doc carries no panorama imagery. `page --recheck 845,848,4114,4747` on rebuilt crops shows
-  the 4 as the rater saw them.
 
 ## 6. Replication
 
@@ -169,6 +173,8 @@ python scripts/nosidewalk_sides.py page --out <dir>
 python scripts/nosidewalk_sides.py page --out <dir> --recheck 845,848,4114,4747
 # 4. scoring (committed inputs only; a few seconds)
 python scripts/nosidewalk_sides.py score
+# 5. the figure of the 4 disagreements (needs the crops from step 2; byte-identical on re-run)
+python scripts/nosidewalk_sides.py figures --img <dir>/img
 ```
 
 `prepare` and `score` re-run byte-identically from committed files, and `page` regenerates the two pages the rater
@@ -191,3 +197,4 @@ is not self-contained: it loads Leaflet from unpkg and aerial tiles from Esri, s
 | `truth` reproduces #209 | `side_metrics.json` → `truth_reproduces_209`; bootstrap in `bootstrap` |
 | 1 m floor (≥ 1.0007 sided, ≤ 0.9854 sideless) | `sides/labels.csv`, absolute `centerline_offset_m` vs `stored_side` |
 | Page marks imply the rule's side on 159/159 (107 along, 14 mark, 38 both) | `side_metrics.json` → `rule.page_marks` |
+| The 4 disagreements, pictured | `docs/figures/nosidewalk-laurens-sides/misses.jpg` (`figures`) |

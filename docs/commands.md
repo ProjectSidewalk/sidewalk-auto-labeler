@@ -1199,7 +1199,9 @@ python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/si
                                                            # on recycle: crops from the PS pano store
 python scripts/nosidewalk_sides.py page --out <dir>        # local review page (needs network: Leaflet, Esri tiles);
                                                            # --recheck <ids>: same page, those ids only, not blind
+python scripts/nosidewalk_sides.py page --out <dir> --blind 40   # side_blind.html: seeded 40, no marks/ray/ticks/PS link
 python scripts/nosidewalk_sides.py score                   # COMMITTED files only; byte-identical
+python scripts/nosidewalk_sides.py figures --img <dir>/img # docs/figures/nosidewalk-laurens-sides/misses.jpg
 ```
 
 ## Position check and reposition
