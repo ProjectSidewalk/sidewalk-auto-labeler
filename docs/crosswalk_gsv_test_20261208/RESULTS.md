@@ -29,6 +29,11 @@ frozen on Juneau: precision 0.958, keeping 0.967 of real crosswalks. It was not 
 | Pooled (secondary) | 96/157 = 0.611 [0.53, 0.68] | **93/93 = 1.000 [0.96, 1.00]** | **93/96 = 0.969 [0.91, 0.99]** | 61/61 | 3 |
 | Juneau (reference) | | 0.958 | 0.967 | | |
 
+**Sensitivity (not pre-registered; added 2026-12-09 after review 1).** All 3 unsure cards are E1-kept. Counted as
+not-crosswalk, precision after E1 is Teaneck 66/67 = 0.985 [0.92, 1.00], St. Louis 27/29 = 0.931 [0.78, 0.98] and
+pooled 93/96 = 0.969 [0.91, 0.99]. The pooled worst case is still above Juneau's 0.958. Source: `score.json`,
+`precision_e1_unsure_as_no`.
+
 Brackets are Wilson 95% intervals over cards. Cards from one pano are not independent:
 - Teaneck's 80 cards come from 75 panos, and St. Louis's from 67.
 - St. Louis's 23 brick-road false positives come from 16 panos.
@@ -160,6 +165,7 @@ different GPU (fp16). The rated verdicts are therefore the committed gate files,
 | Number | File |
 |---|---|
 | Precision, real crosswalks kept, unsure, misses (per city and pooled) | `score.json` (from `score.py`) |
+| Worst-case sensitivity (unsure counted as not-crosswalk) | `score.json`, `precision_e1_unsure_as_no` (not pre-registered) |
 | Jon's verdicts and notes | `ratings_teaneck.csv` (sha256 59801b25...), `ratings_st-louis.csv` (sha256 f245445f...) |
 | Frozen E1 verdict per card | `e1_freeze_gsv_2026-12-08.json` (commit aa1718d) |
 | E1 verdict for every city-wide label | `crosswalk_gate_teaneck.json`, `crosswalk_gate_st-louis.json` |

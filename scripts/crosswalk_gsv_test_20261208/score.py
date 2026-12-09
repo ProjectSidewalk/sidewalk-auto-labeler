@@ -3,7 +3,8 @@
 Joins each rating page's export to the frozen E1 verdicts (``e1_freeze_gsv_2026-12-08.json``) on
 (pano_id, x, y), then reports, per city and pooled: precision as sent, E1 precision (yes among E1-kept),
 and the share of real crosswalks E1 keeps, each with a Wilson 95% interval. Unsure ratings are reported
-and left out of every precision.
+and left out of every precision. One sensitivity line that was not pre-registered,
+``precision_e1_unsure_as_no``, counts every unsure E1-kept card as not-crosswalk (the worst case).
 
 Usage::
 
@@ -56,6 +57,7 @@ def metrics(rows):
     kept = [o for o in rows if o["e1_keep"]]
     ky = sum(o["verdict"] == "crosswalk" for o in kept)
     kn = sum(o["verdict"] == "not_crosswalk" for o in kept)
+    kn_worst = sum(o["verdict"] != "crosswalk" for o in kept)  # sensitivity: an unsure card counts as not-crosswalk
     return {
         "cards": len(rows), "verdicts": dict(Counter(o["verdict"] for o in rows)),
         "precision_as_sent": {"k": len(yes), "n": len(yes) + len(no), "wilson": wilson(len(yes), len(yes) + len(no))},
@@ -68,6 +70,9 @@ def metrics(rows):
                          for o in yes if not o["e1_keep"]],
         "false_positives_kept": [{k: o[k] for k in ("card_id", "conf", "e1_dist", "note")}
                                  for o in no if o["e1_keep"]],
+        # Not pre-registered (added after review 1): the worst case for the unsure cards. The primary
+        # precision_e1 above leaves them out, as section 6 says.
+        "precision_e1_unsure_as_no": {"k": ky, "n": ky + kn_worst, "wilson": wilson(ky, ky + kn_worst)},
     }
 
 
@@ -89,6 +94,8 @@ def main():
         s, e, r = m["precision_as_sent"], m["precision_e1"], m["real_kept"]
         print(f"{name:<9} as sent {s['k']}/{s['n']} {s['wilson']}  E1 {e['k']}/{e['n']} {e['wilson']}  "
               f"real kept {r['k']}/{r['n']} {r['wilson']}  unsure {len(m['unsure'])}")
+        w = m["precision_e1_unsure_as_no"]
+        print(f"{'':<9} sensitivity, unsure counted as not-crosswalk: E1 {w['k']}/{w['n']} {w['wilson']}")
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, indent=1)
 

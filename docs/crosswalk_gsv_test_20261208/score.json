@@ -63,6 +63,15 @@
     }
    ],
    "false_positives_kept": [],
+   "precision_e1_unsure_as_no": {
+    "k": 66,
+    "n": 67,
+    "wilson": [
+     0.9851,
+     0.9202,
+     0.9974
+    ]
+   },
    "cards_detail": [
     {
      "card_id": "teaneck:a20K2ZNAN34x-ypJYSaXNA:3",
@@ -767,6 +776,15 @@
     }
    ],
    "false_positives_kept": [],
+   "precision_e1_unsure_as_no": {
+    "k": 27,
+    "n": 29,
+    "wilson": [
+     0.931,
+     0.7804,
+     0.9809
+    ]
+   },
    "cards_detail": [
     {
      "card_id": "st-louis:fd1XiZlmE5FjW0M1anVMDw:0",
@@ -1487,6 +1505,15 @@
     "note": ""
    }
   ],
-  "false_positives_kept": []
+  "false_positives_kept": [],
+  "precision_e1_unsure_as_no": {
+   "k": 93,
+   "n": 96,
+   "wilson": [
+    0.9688,
+    0.9121,
+    0.9893
+   ]
+  }
  }
 }
