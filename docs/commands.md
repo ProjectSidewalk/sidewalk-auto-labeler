@@ -1463,7 +1463,53 @@ python scripts/recall_by_tilt.py --benchmark-root ../RampNet/benchmark \
 # root). Needs numpy, scipy, shapely; no network. Doc: docs/overnight/best_view_emission.md.
 python scripts/best_view_emission.py score bend gainesville --runs-root <scratch>/runs
 python scripts/best_view_emission.py verdict
+```
 
+## Per-rig threshold study (overnight)
+
+```bash
+# PER-RIG THRESHOLD. Leave-one-city-out over 8 judged open-imagery RampNet bundles: a threshold
+# per camera rig (A2) vs one global threshold chosen the same way (A1) vs production's 0.30 (A0),
+# maximizing U = TP - lambda FP (lambda 1). Predictions are RampNet's low-floor op_cache (Lyon:
+# the run's stored peaks), cut to the 0.10 floor, exclude_border and the rig mask. Sub-0.55
+# precision is a lower bound (bundle trap). VERDICT: FAIL; 0.30 holds. ~40 s plus bootstrap
+# (2,000 draws, 200 rig shuffles), seeded. Doc: docs/overnight/per_rig_threshold.md.
+python scripts/per_rig_threshold.py --rampnet-root ../RampNet \
+    --out docs/overnight/data/per_rig_threshold          # --quick: smoke draws only
+```
+
+## Dual-corner split study (overnight)
+
+```bash
+# DUAL-CORNER SPLIT. Splits fused sites at their minimum-chi-square two-part cut and emits one
+# best-view label per part (scored like best_view_emission, at SERVER placement). `tune` reads
+# Bend only (the rule is frozen in the script); `score` runs both cities, tiers 0.30/0.55, frames
+# auto/2.6 m, the frozen rule and the exploratory `knee`. Same verified snapshots and scratch
+# runs root as best_view_emission (Gainesville = first 35,204 lines). VERDICT: FAIL in Gainesville
+# (all three clauses). Needs numpy, scipy, shapely; no network; about 15 min.
+# Doc: docs/overnight/dual_corner_split.md.
+python scripts/dual_corner_split.py tune bend --runs-root <scratch>/runs
+python scripts/dual_corner_split.py score bend gainesville --runs-root <scratch>/runs
+python scripts/dual_corner_split.py verdict
+```
+
+## Crosswalk FP filter study (overnight)
+
+```bash
+# CROSSWALK FP FILTERS. GT-free geometric filters for the Juneau Crosswalk pilot's labels:
+# rig-cell mask (A), steep-dip cut (B), dip x beside-the-vehicle band (C), A union the better
+# of B/C (D), each tuned on the non-random votes and confirmed once on the seeded random sample
+# (weighted to 3,579), with a random-removal control. VERDICT: C passes the registered rule but
+# is not independent of its design (design_leak_sensitivity.csv); nothing adopted. --results is
+# the CurbRamp run over the same panos (pano blocks only, for camera-to-travel offsets).
+# Stdlib only; ~20 s. Doc: docs/overnight/crosswalk_fp_filters.md.
+python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/validation \
+    --results runs/juneau/results.jsonl --out docs/overnight/data/crosswalk_fp_filters
+```
+
+## Overnight figures
+
+```bash
 # One takeaway figure per overnight study, from the committed CSVs only (no run files, no
 # network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
 python scripts/overnight_figures.py

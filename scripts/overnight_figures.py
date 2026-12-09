@@ -15,6 +15,13 @@ Figures:
                           split's own curve (the pooled gap is a city mix, flat within split)
   best_view_emission.png  per city, the two clauses of the rule on the verified snapshots:
                           p90 distance random vs best, and covered at 5 m all vs best
+  per_rig_threshold.png   dU(per-rig - global) with 95% CI for the primary analysis and each
+                          sensitivity, beside the U-optimal threshold of GoPro Max and
+                          Trimble MX7 in each city (the optimum belongs to the city)
+  dual_corner_split.png   covered at 5 m per arm in Bend and Gainesville (verified snapshots),
+                          beside clause (iii): the rule vs a random split, 95% CI
+  crosswalk_fp_filters.png  the paired precision gain of arms B and C with 95% CI, beside the
+                          Disagree classes arm C removes and leaves
 """
 import csv
 import json
@@ -180,11 +187,159 @@ def best_view_emission():
     save(fig, 'best_view_emission')
 
 
+def per_rig_threshold():
+    d = DATA / 'per_rig_threshold'
+    summ = read_csv(d / 'summary.csv')
+    best = [r for r in read_csv(d / 'rig_curves.csv')
+            if r['kind'] == 'best_lam1' and r['city'] != 'ALL']
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.5, 3.8), gridspec_kw={'width_ratios': [1.1, 1]})
+    fig.subplots_adjust(wspace=0.45)
+    names = {'primary': 'primary (lambda 1)', 'lambda_0.5': 'lambda 0.5', 'lambda_2': 'lambda 2',
+             'one_city_rigs': 'one-city rigs allowed', 'rig_x_source': 'rig x source',
+             'equal_city_weight': 'equal city weight', 'exclude_top': '`top` panos excluded'}
+    for i, r in enumerate(summ):
+        v, lo, hi = float(r['d_A2-A1']), float(r['d_A2-A1_lo']), float(r['d_A2-A1_hi'])
+        color = BLUE if r['analysis'] == 'primary' else INK2
+        a1.plot([lo, hi], [i, i], color=color, linewidth=2)
+        a1.plot([v], [i], 'o', color=color, markersize=7, markeredgecolor='white',
+                markeredgewidth=1.5)
+    a1.axvline(0, color=ORANGE, linewidth=2, label='criterion 1: CI must lie above 0')
+    a1.set_yticks(range(len(summ)), [names.get(r['analysis'], r['analysis']) for r in summ])
+    a1.set_ylim(len(summ) + 0.4, -0.6)          # inverted, with room for the legend
+    a1.set_xlabel('dU(per-rig - global) per 100 GT, 95% CI', color=INK)
+    a1.legend(frameon=False, fontsize=8, loc='lower right')
+    style(a1)
+    a1.grid(axis='x', color=GRID, linewidth=0.6)
+    a1.set_title('Per-rig vs one global threshold (held-out cities)', color=INK, fontsize=10)
+    rigs = [('gopro_max', 'GoPro Max'), ('trimble_mx7', 'Trimble MX7')]
+    for j, (rig, label) in enumerate(rigs):
+        pts = sorted((float(r['threshold']), r['city']) for r in best
+                     if r['rig'] == rig and int(r['gt']) >= 20)
+        a2.plot([t for t, _c in pts], [j] * len(pts), 'o', color=BLUE, markersize=8,
+                markeredgecolor='white', markeredgewidth=1.5)
+        for k, (t, c) in enumerate(pts):
+            a2.text(t, j + (0.22 if k % 2 == 0 else -0.22), c.replace('_mapillary', ''),
+                    ha='center', va='center', color=INK2, fontsize=7)
+    a2.axvline(0.30, color=ORANGE, linewidth=2, label='production 0.30')
+    a2.set_yticks(range(len(rigs)), [r[1] for r in rigs])
+    a2.set_ylim(-0.6, len(rigs) - 0.4)
+    a2.invert_yaxis()
+    a2.set_xlim(0.05, 0.55)
+    a2.set_xlabel('U-optimal threshold in one city (lambda 1, >= 20 GT)', color=INK)
+    a2.legend(frameon=False, fontsize=8, loc='lower right')
+    style(a2)
+    a2.grid(axis='x', color=GRID, linewidth=0.6)
+    a2.set_title('One rig, different cities: the optimum moves with the city', color=INK,
+                 fontsize=10)
+    fig.suptitle('Per-rig threshold: FAIL (no gain over one global threshold; 0.30 holds)',
+                 color=INK, fontsize=11, y=1.03)
+    save(fig, 'per_rig_threshold')
+
+
+def dual_corner_split():
+    cities = ('bend', 'gainesville')
+    arms = (('all', INK2), ('best', ORANGE), ('best+split', BLUE),
+            ('best+random_split', '#8fbcef'))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.5, 3.8), gridspec_kw={'width_ratios': [1.5, 1]})
+    fig.subplots_adjust(wspace=0.3)
+    for i, c in enumerate(cities):
+        rows = {r['arm']: r for r in read_csv(DATA / 'dual_corner_split' / f'{c}_arms.csv')
+                if float(r['tier']) == 0.30 and r['frame'] == 'auto' and r['setting'] == 'rule'}
+        w = 0.2
+        for k, (arm, color) in enumerate(arms):
+            x = i + (k - 1.5) * w
+            v = float(rows[arm]['covered_r5'])
+            a1.bar(x, v, width=w * 0.92, color=color, label=arm if i == 0 else None)
+            a1.text(x, v - 0.003, f'{v:.3f}', ha='center', va='top', color='white', fontsize=7,
+                    rotation=90)
+        bar = float(rows['all']['covered_r5']) - 0.010
+        a1.plot([i - 2 * w, i + 2 * w], [bar, bar], color=INK, linewidth=1, linestyle='--',
+                label='clause (i): all - 1 pt' if i == 0 else None)
+    a1.set_ylim(0.80, 0.96)
+    a1.set_xticks(range(len(cities)), ['Bend (tuning)', 'Gainesville (confirmatory)'])
+    a1.set_ylabel('covered at 5 m', color=INK)
+    a1.legend(frameon=False, fontsize=7, loc='upper left', ncol=3)
+    style(a1)
+    a1.set_title('Coverage per arm (tier 0.30, auto, verified snapshots)', color=INK,
+                 fontsize=10)
+    for i, c in enumerate(cities):
+        b = next(r for r in read_csv(DATA / 'dual_corner_split' / f'{c}_bootstrap.csv')
+                 if float(r['tier']) == 0.30 and r['frame'] == 'auto' and r['setting'] == 'rule')
+        v, lo, hi = (100 * float(b[f'cov_diff_vs_best_random_split{s}']) for s in ('', '_lo', '_hi'))
+        a2.plot([lo, hi], [i, i], color=BLUE, linewidth=2)
+        a2.plot([v], [i], 'o', color=BLUE, markersize=8, markeredgecolor='white',
+                markeredgewidth=1.5)
+        a2.text(hi + 0.04, i, f'{v:+.2f} [{lo:+.2f}, {hi:+.2f}]', va='center', color=INK,
+                fontsize=8)
+    a2.axvline(0, color=ORANGE, linewidth=2, label='clause (iii): CI must lie above 0')
+    a2.set_yticks(range(len(cities)), ['Bend', 'Gainesville'])
+    a2.set_ylim(-0.6, len(cities) - 0.4)
+    a2.invert_yaxis()
+    a2.set_xlim(-0.4, 1.2)
+    a2.set_xlabel('covered: best+split - best+random_split (pt), 95% CI', color=INK)
+    a2.legend(frameon=False, fontsize=8, loc='lower right')
+    style(a2)
+    a2.grid(axis='x', color=GRID, linewidth=0.6)
+    a2.set_title('The rule vs a random split of the same sites', color=INK, fontsize=10)
+    fig.suptitle('Dual-corner split: FAIL in Gainesville (all three clauses)', color=INK,
+                 fontsize=11, y=1.03)
+    save(fig, 'dual_corner_split')
+
+
+def crosswalk_fp_filters():
+    d = DATA / 'crosswalk_fp_filters'
+    arms = {r['arm']: r for r in read_csv(d / 'arms.csv') if r['mode'] == 'primary'}
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(11, 3.8), gridspec_kw={'width_ratios': [1, 1.2]})
+    fig.subplots_adjust(wspace=0.55)
+    show = (('B', 'B: dip > 35 deg'), ('C', 'C: dip 30-40 deg, abeam +/-45'))
+    for i, (k, label) in enumerate(show):
+        r = arms[k]
+        v, lo, hi = (100 * float(r[c]) for c in ('delta', 'delta_lo', 'delta_hi'))
+        a1.plot([lo, hi], [i, i], color=BLUE, linewidth=2)
+        a1.plot([v], [i], 'o', color=BLUE, markersize=8, markeredgecolor='white',
+                markeredgewidth=1.5)
+        a1.text(hi + 0.2, i, f'{v:+.1f} [{lo:+.1f}, {hi:+.1f}]\ncontrol p {float(r["control_p"]):.3f}',
+                va='center', color=INK, fontsize=8)
+    a1.axvline(0, color=ORANGE, linewidth=2, label='criterion (i): CI must lie above 0')
+    a1.set_yticks(range(len(show)), [s[1] for s in show])
+    a1.set_ylim(len(show) + 0.1, -0.6)          # inverted, with room for the legend
+    a1.set_xlim(-1, 10)
+    a1.set_xlabel('weighted precision gain (pt), 95% CI, random sample (79 labels)', color=INK)
+    a1.legend(frameon=False, fontsize=8, loc='lower right')
+    style(a1)
+    a1.grid(axis='x', color=GRID, linewidth=0.6)
+    a1.set_title('Arms that passed tuning (A and D failed it)', color=INK, fontsize=10)
+    fp = [r for r in read_csv(d / 'remaining_fp.csv')
+          if r['arm'] == 'C' and r['disagree_left'] != ''][:6]
+    fp.reverse()
+    y = range(len(fp))
+    rem = [int(r['disagree_removed']) for r in fp]
+    left = [int(r['disagree_left']) for r in fp]
+    a2.barh(y, rem, color=BLUE, label='removed by C')
+    a2.barh(y, left, left=rem, color=GRID, label='left')
+    for yi, (rv, lv) in enumerate(zip(rem, left)):
+        a2.text(rv + lv + 0.6, yi, f'{rv} of {rv + lv}', va='center', color=INK, fontsize=8)
+    a2.set_yticks(list(y), [r['fp_class'].split(' (')[0].replace(' / access-aisle', '')
+                            for r in fp], fontsize=8)
+    a2.set_xlim(0, 62)
+    a2.set_xlabel('Disagree votes (all voted labels, exploratory)', color=INK)
+    a2.legend(frameon=False, fontsize=8, loc='lower right')
+    style(a2)
+    a2.grid(axis='x', color=GRID, linewidth=0.6)
+    a2.set_title('What C removes: brick sidewalk, never the car roof', color=INK, fontsize=10)
+    fig.suptitle('Crosswalk FP filters (Juneau): C passes the registered rule; not independent of '
+                 'its design', color=INK, fontsize=11, y=1.03)
+    save(fig, 'crosswalk_fp_filters')
+
+
 def main():
     rig_persistence()
     bearing_refit()
     recall_by_tilt()
     best_view_emission()
+    per_rig_threshold()
+    dual_corner_split()
+    crosswalk_fp_filters()
 
 
 if __name__ == '__main__':
