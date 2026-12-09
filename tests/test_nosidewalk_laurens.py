@@ -2,10 +2,12 @@
 
 Only what the Laurens study adds on top of scripts/nosidewalk_zeroshot.py: the expert truth
 rules, the snapshot cutoff, the side and direction rules, city-scoped ids, the split, the
-confirmation set, the arm pin and the paired bootstrap. Geometry, pooling, AUC and pano
-selection are #201's and are covered by tests/test_nosidewalk_zeroshot.py.
+confirmation set, the arm pin and the paired bootstrap. Tests 13-20, added after review 1
+of #209, pin the boundaries, the readings and the frozen-output guards. Geometry, pooling,
+AUC and pano selection are #201's and are covered by tests/test_nosidewalk_zeroshot.py.
 """
 import json
+import math
 from datetime import datetime, timezone
 
 import pytest
@@ -225,3 +227,160 @@ def test_paired_bootstrap_same_streets_both_sources_seeded():
     assert reps == nz.bootstrap(rows, fn, 50, seed=20261208)
     assert reps != nz.bootstrap(rows, fn, 50, seed=nz.SEED)
     assert nl.SEED == 20261208
+
+
+# Added 2026-12-08 after review 1 of #209: boundaries, the readings and the confirmation set
+# on the real faces.csv shape. They pin the registered rules; they change none of them.
+
+# 13 -----------------------------------------------------------------------------------------
+
+def test_confirmation_set_from_real_faces_csv_shape():
+    """The first faces.csv lists every street, in_study False included; a street that joins
+    the study later must land in the confirmation set."""
+    first = nz.read_csv(nl.DATA_DIR / 'faces.csv')
+    outside = sorted({int(r['street_edge_id']) for r in first if not nl._bool(r['in_study'])})
+    assert outside                                         # the shape the test is about
+    joiner = outside[0]
+    new = [dict(r, in_study='True') if int(r['street_edge_id']) == joiner else r for r in first]
+    got = nl.confirmation_rows(first, new)
+    assert {int(r['street_edge_id']) for r in got} == {joiner}
+    assert len(got) == 2                                   # both faces of the street
+    assert nl.confirmation_rows(first, first) == []
+
+
+# 14 -----------------------------------------------------------------------------------------
+
+def test_drop_direction_disagreeing_drops_only_sided_labels_looking_at_the_other_face():
+    g = nz.EdgeGeom(NORTH)
+    panos = {'p1': {'lat': 42.8405, 'lng': -94.85002}}
+    looks_west = {'heading': 0.0, 'pano_x': 1440}           # bearing 270 -> left face
+    agree = nl.expert_ns_labels([_label(1, 1, 'left', **looks_west)], T)[0]
+    disagree = nl.expert_ns_labels([_label(2, 1, 'right', **looks_west)], T)[0]
+    sideless = nl.expert_ns_labels([_label(3, 1, '', **looks_west)], T)[0]
+    along = nl.expert_ns_labels([_label(4, 1, 'right', heading=0.0, pano_x=2880)], T)[0]
+    off = nl.expert_ns_labels([_label(5, 1, 'right', pano_id='far', **looks_west)], T)[0]
+    panos['far'] = {'lat': 42.8405, 'lng': -94.85008}       # beyond 4 m: rule abstains
+    kept, dropped = nl.drop_direction_disagreeing([agree, disagree, sideless, along, off],
+                                                  panos, {1: g})
+    assert [x['label_id'] for x in kept] == [1, 3, 4, 5]
+    assert dropped == ['laurens:2']
+
+
+# 15 -----------------------------------------------------------------------------------------
+
+def test_registered_constants_and_committed_split():
+    assert nl.DEV_FRACTION == 0.30 and nl.SEED == 20261208 and nl.N_BOOT == 2000
+    assert nl.DIR_MAX_CROSS_M == 4.0 and nl.DIR_MIN_SIN == 0.5 and nl.SIDE_ALIGN_MIN == 0.99
+    assert (nl.R1_AUC, nl.R2_RECALL, nl.R2_SPECIFICITY) == (0.80, 0.50, 0.90)
+    s = json.loads((nl.DATA_DIR / 'faces_summary.json').read_text(encoding='utf-8'))
+    assert (s['seed'], s['dev_fraction']) == (nl.SEED, nl.DEV_FRACTION)
+    assert s['split_streets'] == {'dev': 33, 'test': 77}
+    faces = [r for r in nz.read_csv(nl.DATA_DIR / 'faces.csv') if nl._bool(r['in_study'])]
+    patterns = {int(r['street_edge_id']): r['pattern'] for r in faces}
+    split = nl.split_streets(patterns)
+    assert all(split[int(r['street_edge_id'])] == r['split'] for r in faces)
+
+
+# 16 -----------------------------------------------------------------------------------------
+
+def test_boundaries_cutoff_alignment_direction_and_pin(tmp_path):
+    # a label created exactly at T counts
+    assert [x['label_id'] for x in nl.expert_ns_labels(
+        [_label(1, 10, 'left', created='2026-12-09T00:00:00Z')], T)] == [1]
+    # side alignment: 99 of 100 passes, 98 of 100 refuses
+    g = nz.EdgeGeom(NORTH)
+    west = {'lat': 42.8405, 'lng': -94.85004}
+
+    def labels(n_bad):
+        return nl.expert_ns_labels([_label(i, 1, 'right' if i < n_bad else 'left', **west)
+                                    for i in range(100)], T)
+    assert nl.check_side_alignment(labels(1), {1: g})['agree'] == 99
+    with pytest.raises(SystemExit):
+        nl.check_side_alignment(labels(2), {1: g})
+    # direction rule: 40 deg off the street axis (|sin| 0.64) is sideways; at exactly
+    # min_sin the rule still assigns (>=)
+    on_street = {'lat': 42.8405, 'lng': -94.85002}
+    lab = nl.expert_ns_labels([_label(1, 1, '', heading=0.0, pano_x=2880 - 640)], T)[0]
+    assert nl.direction_side(lab, on_street, g) == 'left'           # bearing 320
+    _, _, tangent = g.project(on_street['lat'], on_street['lng'])
+    lateral = abs(math.sin(math.radians(nl.label_bearing(lab) - tangent)))
+    assert nl.direction_side(lab, on_street, g, min_sin=lateral) == 'left'
+    # the pin also covers Seattle's Mapillary tau
+    m = json.loads(nl.NZ_METRICS.read_text(encoding='utf-8'))
+    m['variants'][nl.MLY_VARIANT_KEY]['tau_dev'] = 0.5
+    mp = tmp_path / 'metrics.json'
+    mp.write_text(json.dumps(m), encoding='utf-8')
+    with pytest.raises(SystemExit):
+        nl.check_pin(metrics_path=mp)
+
+
+# 17 -----------------------------------------------------------------------------------------
+
+def test_street_pattern_is_order_free():
+    assert nl.street_pattern('absent', 'present') == nl.street_pattern('present', 'absent') == 'AP'
+    assert nl.street_pattern('unknown', 'absent') == 'AU'
+    assert nl.street_pattern('present', 'present') == 'PP'
+
+
+# 18 -----------------------------------------------------------------------------------------
+
+def test_readings_r1_r2_r3_bars_are_inclusive_as_registered():
+    assert nl.reading_r1([0.80, 0.95]) == 'transfers'
+    assert nl.reading_r1([0.7999, 0.95]) == 'undetermined'
+    assert nl.reading_r1([0.70, 0.80]) == 'undetermined'          # upper bound must be < 0.80
+    assert nl.reading_r1([0.60, 0.7999]) == 'does not'
+    assert nl.reading_r1(None) == 'undetermined'
+    ok = {'recall': 0.50, 'specificity': 0.90}
+    assert nl.reading_r2(ok, None) == 'transfers'
+    low = {'recall': 0.4999, 'specificity': 0.99}
+    assert nl.reading_r2(low, ok) == 'shifted'
+    assert nl.reading_r2(low, {'recall': 0.9, 'specificity': 0.8999}) == 'fails'
+    assert nl.reading_r2(low, None) == 'fails'
+    assert nl.reading_r2({'recall': 0.9, 'specificity': 0.8999}, ok) == 'shifted'
+    assert nl.reading_r3([0.001, 0.1]) == 'GSV better'
+    assert nl.reading_r3([-0.1, -0.001]) == 'Mapillary better'
+    assert nl.reading_r3([0.0, 0.1]) == 'no detectable gap at this n'
+    assert nl.reading_r3([-0.1, 0.0]) == 'no detectable gap at this n'
+    assert nl.reading_r3(None) == 'no detectable gap at this n'
+
+
+# 19 -----------------------------------------------------------------------------------------
+
+def test_metric_block_refit_on_dev_only_and_seattle_prevalence():
+    rows = [{'truth': t, 's': s, 'split': sp} for t, s, sp in (
+        ('absent', 0.0, 'dev'), ('absent', 0.01, 'dev'), ('absent', 0.2, 'test'),
+        ('present', 0.1, 'dev'), ('present', 0.3, 'test'), ('unknown', 0.0, 'dev'),
+        ('absent', None, 'dev'))]
+    m = nl.metric_block(rows, 'truth', 's', tau=0.01, prevalence=0.2)
+    assert (m['n'], m['n_absent'], m['n_present']) == (5, 3, 2)   # unknown and unscored out
+    assert m['auc'] == pytest.approx(5 / 6)
+    assert m['recall'] == pytest.approx(2 / 3) and m['specificity'] == 1.0
+    assert m['precision'] == 1.0 and m['baseline_precision'] == pytest.approx(0.6)
+    assert m['precision_at_seattle_prevalence'] == 1.0
+    m2 = nl.metric_block(rows, 'truth', 's', tau=0.1, prevalence=0.2)   # 1 of 2 present wrong
+    rec, spec = 2 / 3, 0.5
+    assert m2['precision_at_seattle_prevalence'] == pytest.approx(
+        rec * 0.2 / (rec * 0.2 + (1 - spec) * 0.8))
+    both = [dict(r, score_mly=r['s'], score_gsv=r['s']) for r in rows]
+    # dev absent scores {0.0, 0.01}: recall 0.67 needs both -> 0.01; the test absent 0.2 is unseen
+    assert nl.refit_taus(both) == {'mly': 0.01, 'gsv': 0.01}
+    assert nl.seattle_prevalence() == pytest.approx((4183 + 2748 / 2) / 31974)
+
+
+# 20 -----------------------------------------------------------------------------------------
+
+def test_study_snapshot_is_first_and_frozen_outputs_are_guarded(tmp_path):
+    for name in ('snapshot_2026-12-09', 'snapshot_2027-01-15'):
+        (tmp_path / name).mkdir()
+    assert nl.study_snapshot(tmp_path).name == 'snapshot_2026-12-09'
+    nl.guard_frozen_out(tmp_path / 'snapshot_2026-12-09', tmp_path)     # the study: allowed
+    with pytest.raises(SystemExit):
+        nl.guard_frozen_out(tmp_path / 'snapshot_2027-01-15', tmp_path)
+    nl.guard_frozen_out(tmp_path / 'snapshot_2027-01-15', tmp_path / 'later')   # own dir: ok
+    assert nl.study_snapshot().name == 'snapshot_2026-12-09'
+    (tmp_path / 'later').mkdir()
+    (tmp_path / 'later' / 'metrics_confirm.json').write_text('{}', encoding='utf-8')
+    args = nl.argparse.Namespace(data=str(nl.DATA_DIR), confirm=str(tmp_path / 'later'),
+                                 n_boot=10)
+    with pytest.raises(SystemExit, match='scored once'):
+        nl.cmd_score(args)

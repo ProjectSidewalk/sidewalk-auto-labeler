@@ -547,11 +547,21 @@ def load_snapshot(snap):
     return meta, cutoff, rows, streets, tasks
 
 
-def latest_snapshot(data=DATA_DIR):
+def study_snapshot(data=DATA_DIR):
+    """The study's snapshot: the FIRST snapshot_* under `data` (later ones only confirm)."""
     snaps = sorted(Path(data).glob('snapshot_*'))
     if not snaps:
         raise SystemExit(f'no snapshot_* under {data}')
-    return snaps[0]                 # the FIRST snapshot is the study's; later ones confirm
+    return snaps[0]
+
+
+def guard_frozen_out(snap, out):
+    """Refuse to write a later snapshot's faces or panos over the frozen study files: `out`
+    holds a study snapshot and `snap` is not it. Write a later snapshot to its own --out."""
+    snaps = sorted(Path(out).glob('snapshot_*'))
+    if snaps and Path(snap).resolve() != snaps[0].resolve():
+        raise SystemExit(f'{out} holds the frozen study files of {snaps[0].name}; write '
+                         f'{Path(snap).name} to its own --out (it is a confirmation set)')
 
 
 # --- run records ---------------------------------------------------------------------------
@@ -602,7 +612,8 @@ def truth_variants(f, f_dir, f_dd):
 
 
 def cmd_faces(args):
-    snap = Path(args.snapshot) if args.snapshot else latest_snapshot()
+    snap = Path(args.snapshot) if args.snapshot else study_snapshot()
+    guard_frozen_out(snap, args.out)
     meta, cutoff, rows, streets, tasks = load_snapshot(snap)
     geoms = {e: nz.EdgeGeom(s['coords']) for e, s in streets.items()}
     labels = expert_ns_labels(rows, cutoff)
@@ -733,7 +744,8 @@ def heading_diagnostic(panos, min_step_m=2.0):
 
 
 def cmd_panos(args):
-    snap = Path(args.snapshot) if args.snapshot else latest_snapshot()
+    snap = Path(args.snapshot) if args.snapshot else study_snapshot()
+    guard_frozen_out(snap, args.out)
     meta, cutoff, rows, streets, tasks = load_snapshot(snap)
     geoms = {e: nz.EdgeGeom(s['coords']) for e, s in streets.items()}
     faces = nz.read_csv(Path(args.out) / 'faces.csv')
@@ -1108,14 +1120,21 @@ def refit_on(rows, refit, prev):
     return out
 
 
-def descriptive(rows, variants, taus):
-    """Pre-declared descriptive numbers: discordant streets, partial faces, variants, slices."""
+def descriptive(rows, variants, taus, n_boot=N_BOOT):
+    """Pre-declared descriptive numbers: discordant streets, partial faces, variants, slices.
+
+    On a discordant street the swap score of each face is the other face's score, so
+    swap_auc = 1 - auc by construction; the null for auc is 0.5. auc_ci95 (added 2026-12-08,
+    review 1 of #209) is a street-cluster bootstrap over the discordant streets alone."""
     out = {}
     disc = [r for r in rows if r['pattern'] == 'AP']
+    disc_reps = paired_bootstrap(disc, lambda smp: {
+        src: metric_block(smp, 'truth', f'score_{src}').get('auc') for src in SOURCES}, n_boot)
     for src in SOURCES:
         out[f'discordant|{src}'] = {
             'n_streets': len({r['street_edge_id'] for r in disc}),
             'auc': metric_block(disc, 'truth', f'score_{src}').get('auc'),
+            'auc_ci95': nz.ci(disc_reps, src),
             'swap_auc': metric_block(disc, 'truth', f'swap_{src}').get('auc'),
             'n_observed': metric_block(disc, 'truth', f'score_{src}')['n']}
         groups = {'absent_full': [r for r in rows if r['truth'] == 'absent' and r['tier'] == 'full'],
@@ -1201,6 +1220,9 @@ def cmd_score(args):  # noqa: C901  (one linear report)
     confirm = None
     if args.confirm:
         cdir = Path(args.confirm)
+        if (cdir / 'metrics_confirm.json').exists():
+            raise SystemExit(f'confirm: {cdir / "metrics_confirm.json"} exists; the '
+                             'confirmation set is scored once')
         first_metrics = json.loads((data / 'metrics.json').read_text(encoding='utf-8'))
         frozen = confirm_taus(first_metrics)
         confirm = confirmation_rows(faces_all, nz.read_csv(cdir / 'faces.csv'))
@@ -1244,7 +1266,7 @@ def cmd_score(args):  # noqa: C901  (one linear report)
                 if k.startswith('truth|')}}
         result['readings'].update(readings(point, cis, refit_test, tag))
         print(f'score: {tag} done ({len(rr)} faces)', flush=True)
-    result['descriptive'] = descriptive(rows, variants, taus)
+    result['descriptive'] = descriptive(rows, variants, taus, args.n_boot)
     gal = gallery_rows(rows, views_by, taus)
     result['gallery_rows'] = {f'{a}|{b}': n for (a, b), n in
                                sorted(Counter((g['source'], g['kind']) for g in gal).items())}
@@ -1306,7 +1328,6 @@ def main(argv=None):
 
 # --- figures (anywhere; committed files only) -------------------------------------------------
 
-FIG_MLY, FIG_GSV = '#257de0', '#f47230'        # categorical slots 1-2 (validated pair)
 FIG_PRESENT, FIG_ABSENT, FIG_PARTIAL = '#257de0', '#f47230', '#00b894'   # slots 1-3
 FIG_INK, FIG_INK2, FIG_GRID = '#191919', '#666666', '#e6e6e6'
 SRC_NAME = {'mly': 'Mapillary (2025-11)', 'gsv': 'GSV (2024-09)'}
@@ -1411,7 +1432,7 @@ def cmd_figures(args):  # noqa: C901
               ('specificity', 'specificity at Seattle tau', R2_SPECIFICITY, 'R2 bar 0.90')]
     for ax, (k, title, bar, barname) in zip(axes, panels):
         for j, (src, tk) in enumerate(combos):
-            color = FIG_MLY if src == 'mly' else FIG_GSV
+            color = FIG_INK           # source is named on the y axis; hue means truth elsewhere
             for pop_name, dy, fill in (('all', -0.13, True), ('test', 0.13, False)):
                 P = met['populations'][pop_name]
                 v = P['point'].get(f'{tk}|{src}|{k}')
@@ -1434,7 +1455,7 @@ def cmd_figures(args):  # noqa: C901
             ax.axvline(ref['mly_auc'], color=FIG_INK2, linewidth=1, linestyle=(0, (1, 3)))
             ax.text(ref['mly_auc'] - 0.01, -1.1, f"Seattle Mapillary {ref['mly_auc']:.2f}",
                     fontsize=7.5, ha='right', color=FIG_INK2, bbox=box)
-        ax.set_xlim(0, 1.02)
+        ax.set_xlim(0.5 if k == 'auc' else 0, 1.02)   # AUC below 0.5 is not a ranking
         ax.set_ylim(len(combos) - 0.2, -1.35)
         ax.set_yticks(range(len(combos)), labels)
         ax.set_title(title, loc='left', fontsize=9.5)

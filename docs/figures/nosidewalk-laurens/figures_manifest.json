@@ -6,8 +6,8 @@
   "score_by_truth.svg": "09aeea384c3857f4a06b631aa2705d41334b534ec79995b3e007dfa8adf91f03",
   "source_paired.png": "b841116a74c954505622591f2b4522c8f8e2e3a0e9051362fc6f2619a2a24757",
   "source_paired.svg": "10c02dd5707f15861faaa245eb2bfacc01af3f87289a2294502f7dd7dfeddd31",
-  "transfer_forest.png": "7e556578864d1b03f078f473518b1a85ddb5e2c6c243132b70915f072162aacb",
-  "transfer_forest.svg": "3ca54129a2d03a0550129af0066a4a13cfe89381170a3dc80147cbedf3f77707"
+  "transfer_forest.png": "d7e48368ed7329537926a1136c2452481b58141b2712aa12ea4a85e2283f2826",
+  "transfer_forest.svg": "99023c7ab1c6ed100d6e672be466dc38381f28cdb59594b2c1f849f66867d0e5"
  },
  "matplotlib": "3.11.2"
 }
