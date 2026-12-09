@@ -155,6 +155,13 @@ shipped and frozen verdicts each drop 5, but not the same 5: one crosswalk moves
 radius (0.028 → 0.019) and another loses its crosswalk segment (0.011 → none). City-wide the
 gate keeps 19,273 labels (198.2 per 100 panos).
 
+### Prospective on GSV: Teaneck and St. Louis (blind ratings, 2026-12-09)
+
+The shipped gate's verdicts were frozen before rating, under a pre-registered plan. Every rated card it kept was a
+crosswalk (Teaneck 66/66, St. Louis 27/27; pooled Wilson [0.96, 1.00]), and it kept 93 of 96 real crosswalks
+(0.969); details in
+[crosswalk_gsv_test_20261208/RESULTS.md](crosswalk_gsv_test_20261208/RESULTS.md).
+
 ### Effect, city-wide (counts only)
 
 Labels as sent → kept, labels per 100 panos in brackets (no ratings outside Juneau, Rio Linda
@@ -293,8 +300,9 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
 | Rio Linda 1,030 and Richmond 19,273 kept city-wide | those gate files' `counts.sendable_keep` |
 | Pixels section: card comparisons, byte-identical re-encode, GPU flips | klone `gate206_20261208/` (`cards_compare.json`, `cards_store_compare.json`, `full_vs_frozen.json`, job logs); the re-encode check was run by hand on the 5 changed panos |
 | Mapillary-detection reference rows | per-card probe file, not committed; archived on the lab share (sha256 `da69dd10…`) |
-| Juneau table, FP classes | branch `crosswalk-overnight-2026-12-08`: `docs/overnight_crosswalk_20261208/RESULTS.md` (E1), `e1_score.json`, `scripts/overnight_20261208/e1_score.py` |
-| City-wide effect table | same branch: `docs/overnight_crosswalk_20261208/day2_city_table.json` (`S0` as sent, `S2` gate), `scripts/overnight_20261208/day2_city_table.py` |
+| Juneau table, FP classes | `docs/overnight_crosswalk_20261208/RESULTS.md` (E1), `docs/overnight_crosswalk_20261208/e1_score.json`, `scripts/overnight_20261208/e1_score.py` |
+| City-wide effect table | `docs/overnight_crosswalk_20261208/day2_city_table.json` (`S0` as sent, `S2` gate), `scripts/overnight_20261208/day2_city_table.py` |
+| GSV prospective result (Teaneck, St. Louis) | `docs/crosswalk_gsv_test_20261208/score.json` (from its `score.py`); write-up `RESULTS.md` beside it |
 | The rule's parameters | `crosswalk_gate.py` (`SEGMENTER`, `RADIUS`, `NO_PIXELS`); the freeze file's `rule` block |
 | Richmond "unsure" card kept | `ratings_richmond.csv` + the freeze file (`e1_keep`) |
 | 3070 parity (3 panos, 21 candidates) | this PR's description; `scripts/build_crosswalk_gate.py` on 3 panos of the Rio Linda page |
