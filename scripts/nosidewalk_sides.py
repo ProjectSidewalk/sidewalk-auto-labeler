@@ -205,12 +205,20 @@ def side_marks(tangent, label_bearing, camera_heading):
     Uses only the street's orientation, never the camera position, so a camera recorded metres off
     the street cannot move them. The context crop is centred on the label's bearing and spans
     +-CTX_HALF_DEG; the strip is the whole 360, centred on the camera heading."""
-    out = {'ctx': [], 'strip': []}
+    out = {'ctx': [], 'strip': [], 'ctx_along': None, 'strip_along': []}
     for side, normal in (('left', tangent - 90.0), ('right', tangent + 90.0)):
         rel = wrap180(normal - label_bearing)
         if abs(rel) <= CTX_HALF_DEG:
             out['ctx'].append({'side': side, 'x': round(50 + rel / CTX_HALF_DEG * 50, 2)})
         out['strip'].append({'side': side, 'x': round(50 + wrap180(normal - camera_heading) / 360 * 100, 2)})
+    # Looking along the street: facing the digitized direction, its left face is on screen-left.
+    for along, screen_left in ((tangent, 'left'), (tangent + 180.0, 'right')):
+        out['strip_along'].append({'x': round(50 + wrap180(along - camera_heading) / 360 * 100, 2),
+                                   'name': compass8(along)})
+        rel = wrap180(along - label_bearing)
+        if abs(rel) <= CTX_HALF_DEG:
+            out['ctx_along'] = {'x': round(50 + rel / CTX_HALF_DEG * 50, 2), 'name': compass8(along),
+                                'screen_left': screen_left}
     return out
 
 
@@ -273,6 +281,9 @@ PAGE = r"""<!DOCTYPE html>
                font-size: 14px; font-weight: 600; padding: 2px 6px; border-radius: 3px; }
   .mark.left { border-color: #2b8cf0; } .mark.left span { background: #2b8cf0; color: #fff; }
   .mark.right { border-color: #ff8c00; } .mark.right span { background: #ff8c00; color: #000; }
+  .mark.along { border-color: #fff; } .mark.along span { background: #fff; color: #000; }
+  .edge { position: absolute; top: 40%; font-size: 17px; font-weight: 700; padding: 4px 10px; border-radius: 4px; pointer-events: none; }
+  .edge.left { background: #2b8cf0; color: #fff; } .edge.right { background: #ff8c00; color: #000; }
   #map { height: 430px; }
   .choice { display: block; width: 100%; font-size: 17px; padding: 10px; margin: 6px 0; border: 3px solid transparent; cursor: pointer; }
   .choice.sel { border-color: #fff; }
@@ -298,7 +309,7 @@ PAGE = r"""<!DOCTYPE html>
   <section>
     <div class="imgwrap" id="ctxwrap"><img id="ctx" alt="The label's view, with the label circled in red; compass bearings along the top edge; dashed blue and orange lines mark the directions that face each side of the street"></div>
     <div class="imgwrap" id="stripwrap"><img id="strip" alt="The whole panorama, label circled, yellow box = the view above; dashed blue and orange lines mark the directions that face each side of the street"></div>
-    <div class="meta">Dashed lines: looking that way you face the blue / orange side of the street (from the street's direction only, not the camera position).</div>
+    <div class="meta">Dashed blue / orange lines: looking that way you face that side of the street. White dashed line: looking along the street; left of it is the side named on the left badge. All from the street's direction only, not the camera position.</div>
   </section>
   <aside>
     <div id="map" role="img" aria-label="Aerial map: the street with its two faces in blue and orange, the camera as a white dot and the viewing direction as a white line"></div>
@@ -328,12 +339,22 @@ function show() {
   for (const [wrap, key] of [['ctxwrap', 'ctx'], ['stripwrap', 'strip']]) {
     const w = document.getElementById(wrap);
     w.querySelectorAll('.mark').forEach(m => m.remove());
-    for (const m of it.marks[key]) {
+    w.querySelectorAll('.edge').forEach(m => m.remove());
+    const add = (cls, x, text) => {
       const d = document.createElement('div');
-      d.className = 'mark ' + m.side;
-      d.style.left = m.x + '%';
-      d.innerHTML = '<span>' + (m.side === 'left' ? 'blue side' : 'orange side') + '</span>';
-      w.appendChild(d);
+      d.className = 'mark ' + cls; d.style.left = x + '%';
+      d.innerHTML = '<span>' + text + '</span>'; w.appendChild(d);
+    };
+    for (const m of it.marks[key]) add(m.side, m.x, m.side === 'left' ? 'blue side' : 'orange side');
+    const along = key === 'ctx' ? (it.marks.ctx_along ? [it.marks.ctx_along] : []) : it.marks.strip_along;
+    for (const a of along) add('along', a.x, 'street ahead (' + a.name + ')');
+    if (key === 'ctx' && it.marks.ctx_along) {
+      const sl = it.marks.ctx_along.screen_left, sr = sl === 'left' ? 'right' : 'left';
+      const nm = s => s === 'left' ? 'blue side' : 'orange side';
+      const L_ = document.createElement('div'); L_.className = 'edge ' + sl; L_.style.left = '8px';
+      L_.textContent = '◀ ' + nm(sl); w.appendChild(L_);
+      const R_ = document.createElement('div'); R_.className = 'edge ' + sr; R_.style.right = '8px';
+      R_.textContent = nm(sr) + ' ▶'; w.appendChild(R_);
     }
   }
   document.getElementById('ln').textContent = it.left_name;
