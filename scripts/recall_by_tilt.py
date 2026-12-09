@@ -612,7 +612,6 @@ def main():
         img, grav = horizon_check(us)
         _, flip = horizon_check(us, flip=True)
         hc[s] = dict(image=img, gravity=grav, flipped=flip)
-    # Lyon reproduction of lyon_review_159's 87 -> 2 (declined read level, same pool)
     hc_rows = [dict(split=k, **v) for k, v in hc.items()]
     write_csv(args.out / 'horizon_check.csv', hc_rows)
     summary['horizon_check'] = hc

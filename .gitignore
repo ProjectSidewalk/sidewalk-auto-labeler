@@ -28,6 +28,11 @@ runs/**
 !runs/*/position_report.html
 !runs/*/*.position_check.json
 !runs/*/*.position_report.html
+# Crosswalk send gate (crosswalk_gate.py): the per-detection verdicts a gated campaign was sent
+# under. The submission record keeps its sha256, and a recount needs the file itself, so it is
+# tracked with the run's provenance. Its build cache (*.crosswalk_gate.json.cache.jsonl) is not.
+!runs/*/crosswalk_gate.json
+!runs/*/*.crosswalk_gate.json
 # Server-side clustering evaluation (scripts/eval_ps_clustering.py, protocol and
 # findings in docs/ps-clustering-eval.md): the report and its per-arm CSV are the
 # study's evidence, small and stable, so they are tracked like manifest.json. The

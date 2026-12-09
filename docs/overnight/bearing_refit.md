@@ -125,7 +125,10 @@ A few more sites per cell now count as "B unsolvable after" (for example Bayonne
   0.99-1.07), so the gain is the sub-metre cross-ray part. The GT-free leave-one-view-out
   says the same with tight CIs (Richmond +1.08 [0.96, 1.21], Laurens +2.24 [1.10, 3.00],
   Paterson +0.88 [0.82, 0.93]). **On Panoramax (raw GPS, 4 m catalog accuracy, integer-degree
-  headings) B is worse on every metric**, GT-free included (-1.01 [-1.48, -0.53]). So bearing
+  headings) B is worse on the headline and GT-free medians** (-5.67 [-8.70, -0.25] and -1.01
+  [-1.48, -0.53]), though not on every metric: its headline p90 is slightly lower (27.06 vs 27.59),
+  it leads on the missed-mark subset (+2.67 [-3.76, 5.62], CI spans 0), and it ties A on
+  single-sequence GT-free units (+0.03 [-1.40, 1.34]). So bearing
   triangulation is not a source-agnostic fix for the unknown height. It should not replace
   A for open imagery as a rule, and certainly not for Panoramax.
 

@@ -42,6 +42,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
+- [Crosswalk send gate](#crosswalk-send-gate)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -235,6 +236,8 @@ python scripts/export_benchmark.py runs/clovis/results.jsonl \
 # index.csv/decayed.txt are written beside a `panos/` dir (else into --out itself), so
 # per-city manifests never collide when several cities share an archive root.
 python scripts/export_benchmark.py runs/clovis/results.jsonl --out /path/to/archive/clovis/panos
+# The makelab2 drivers that ran this for every archived city (fetch.log, .done marker) are
+# copied verbatim in scripts/makelab_archive/; its README says which code each one ran.
 ```
 
 ## GSV depth harvest and stand-in planes
@@ -1294,11 +1297,12 @@ python scripts/crosswalk_parity.py --checkpoint <A>/checkpoints/crosswalk_s4/fin
 # store path (store JPEG -> panorama.normalize_image, what a records-mode run feeds the
 # detector) P 0.802 / R 0.850 / F1 0.825 vs stored 0.815 / 0.843 / 0.829 (348 panos with a
 # native store JPEG); the live zoom-3 GSV fetch P 0.832 / R 0.835 / F1 0.833 vs stored
-# 0.836 (278 fetchable panos). Individual peaks move between paths (crosswalk_parity.py
+# 0.829 / 0.843 / 0.836 (278 fetchable panos). Individual peaks move between paths (crosswalk_parity.py
 # --native, report only, fetches through the labeler's GSV path instead of reading the
-# JPEGs: median per-pano max |diff| 0.044, max 0.27), but precision and recall stay within a
-# point. Seattle only: it says nothing about Juneau imagery, where RampNet's rated marks put
-# s4's recall at 63 of 110. The two scripts behind the table are not yet in the repo.
+# JPEGs: median per-pano max |diff| 0.044, max 0.27), but F1 stays within half a point (the
+# store path's precision is 1.3 points lower, its recall 0.7 higher). Seattle only: it says
+# nothing about Juneau imagery, where RampNet's rated marks put s4's recall at 63 of 110. The
+# two scripts behind the table are not yet in the repo.
 
 # SMOKE SEND RUNBOOK for a new city (every step needs Jon's clearance of the exact plan, and
 # the city and s4-vs-s7 are his call). Juneau went first: the store-backed pilot below sent
@@ -1331,7 +1335,7 @@ python scripts/crosswalk_parity.py --checkpoint <A>/checkpoints/crosswalk_s4/fin
 python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <store>/<city> \
     --records runs/<city>/results.jsonl --types Crosswalk --crosswalk-checkpoint <pth>
 # NOT yet for Crosswalk: reinfer.py (CurbRamp only), detect_from_store.py's server-metadata
-# mode (CurbRamp only; it writes GSV pano blocks), and fusion (PR #176).
+# mode (CurbRamp only; it writes GSV pano blocks). Fusion shipped in PR #176 (see below).
 #
 # RANGE GATE (#192, Jon 2026-11-17). PS places a label from its pixel row with a distance
 # estimate bounded near 23.85 m, so far detections land far short of their target. send_to_ps
@@ -1462,6 +1466,43 @@ python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/va
 # One takeaway figure per overnight study, from the committed CSVs only (no run files, no
 # network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
 python scripts/overnight_figures.py
+```
+
+## Crosswalk send gate
+
+Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
+
+```bash
+# BUILD (GPU; klone or any CUDA box): crosswalk_gate.json beside results.jsonl. Runs the Vistas
+# segmenter (pinned revision) on every pano with a Crosswalk detection >= 0.23 and writes one
+# verdict per detection, bound to the results file's sha256 + byte length. Pixels: --store first
+# (<id[:2]>/<id>.jpg or <id>.jpg), else the run's own source (fetch_pano, as main.py; Mapillary
+# needs MAPILLARY_ACCESS_TOKEN). A retryable fetch failure is retried (--fetch-retries 3, backoff
+# --fetch-backoff 15 60 240 s); a pano still without pixels is listed in the gate's no_pixels and
+# its labels dropped, and the run ends with "NOT GATED: N pano(s) ... M sendable label(s)".
+# Resumable through <gate>.cache.jsonl (not tracked); a pano without pixels is never reused from
+# it, so a re-run tries every one again. Retry BEFORE the first send: a started campaign resumes
+# under a rebuilt gate only if every verdict in the file is unchanged. The gate file is tracked. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
+# ...offline HF cache without refs/main: --checkpoint <cache>/snapshots/4772b6bf...
+
+# SEND: a Crosswalk send refuses a missing / stale / malformed / other-rule gate, drops what it
+# drops, prints "Held back by the send gate", and records crosswalk_gate {rule, segmenter
+# revision, gate sha256, verdicts_sha256} in the campaign entry. A campaign cannot switch rules
+# (gated <-> ungated) on resume, nor resume under a rebuilt gate whose verdicts differ anywhere in
+# the lines the file had at the last record write, sent or not (crosswalk-send-gate.md, "After a
+# partial send"). A gate listing panos without pixels refuses; --drop-ungated drops their labels
+# and records the flag, the sent lines' dropped-label count and the pano ids.
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop-ungated
+# Send ungated (recorded as {overridden, reason}); a campaign sent before the gate existed
+# resumes only this way:
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-crosswalk-gate
+
+# SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
+python scripts/crosswalk_gate_score.py --page rio_linda_strat
+python scripts/crosswalk_gate_score.py --page richmond
 ```
 
 ## Tests

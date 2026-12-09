@@ -220,7 +220,7 @@ without touching other rigs. A global mask would cost the real ramps other camer
 the same pixel. Lyon is a training-only city (RampNet#159, no submission), so this matters
 for training data, not for production. Bayonne's cell should stay unmasked.
 
-### Candidate rig finds beyond the mask (need eyeballing; GT-unconfirmed except where noted)
+### Candidate rig finds beyond the mask (the top three cells were eyeballed afterwards; see above)
 
 From `amendment_a/band_summary.csv`. The most common coarse cell per dip band, and how many
 sequences share it:
@@ -248,8 +248,9 @@ on verdict-true ramps, because real ramps on the travel axis persist too. It is 
 for the 49 deg mask. What it is good for is a GT-free SCREEN: the local-window variant passes the
 null in Lyon, Bayonne and Morgantown and points at fixed cells (Lyon 38 deg above the horizon, Lyon
 27 deg ahead, Bayonne 15.5 deg ahead) that recur across 14-19 sequences and that the mask cannot
-reach. Those want a human look at the band_examples panos, and if confirmed, a per-rig cell mask
-(keyed on producer + camera model), not a persistence filter.
+reach. The eyeball check above settled those three: both Lyon cells are parts of the Grand Lyon
+Ladybug rig, and Bayonne's is street content, not a rig, and stays unmasked. The fix for the Lyon
+cells is a per-rig cell mask (keyed on producer + camera model), not a persistence filter.
 
 ### Caveats
 

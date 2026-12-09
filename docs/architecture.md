@@ -611,6 +611,23 @@ CurbRamp file is unchanged**: same payloads, same `<file>.submitted` bytes, same
 bytes, pinned against fixtures captured from main (`tests/test_multitype_submit.py`,
 `tests/fixtures/multitype_submit/`, un-ignored in `.gitignore` by `!tests/fixtures/**`).
 
+**Send gate (Crosswalk).** A type whose `DetectorSpec.send_gate` is set (Crosswalk:
+`crosswalk_gate_v1`) is sent only through `crosswalk_gate.json`, built for that exact file by
+`scripts/build_crosswalk_gate.py` (a Vistas segmenter must see crosswalk paint within 0.02 of the
+label; a pano without pixels after the build step's retries is listed in the gate's `no_pixels`
+and its labels dropped). The gate file is tracked in git. `crosswalk_gate.load_for_send`
+refuses a missing, malformed, stale (sha256 or length), other-rule or too-high-floor gate, and
+the send refuses a gate with any `no_pixels` pano unless `--drop-ungated` (recorded as
+`ungated_dropped`: flag, label count, pano ids). `transform_record(..., send_gate=)` drops what
+it drops after the other filters; `SendGate.keeps` raises `MissingVerdict` on a detection it has
+no verdict for, and the send loop stops the run there (nothing of that line sent or marked).
+The campaign entry records `crosswalk_gate` (rule identity, gate sha256, and `verdicts_sha256`
+over the lines the record covers; or `{overridden, reason}` under `--no-crosswalk-gate`);
+`check_send_gate_on_resume` refuses a rule change mid-campaign, and a rebuilt gate whose
+verdicts differ anywhere in the lines the file had at the last record write, sent or not
+(decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
+[crosswalk-send-gate.md](crosswalk-send-gate.md).
+
 ## Output format notes
 
 - The detector emits normalized coordinates; Stage 1 stores them normalized in the JSONL.
@@ -712,7 +729,11 @@ The plumbing for more than one detector (Planning#36). Two specs exist: CurbRamp
   predictions. It proves the loader, not the operating point on live pixels: 0.23 was chosen on
   RampNet's stored JPEGs, and the labeler's own GSV fetch gives per-peak values that move by a
   median per-pano max of about 0.04, which a JPEG q92 re-encode does not remove (numbers in
-  `docs/commands.md`, Crosswalk section).
+  `docs/commands.md`, Crosswalk section). A later check (2026-11-16, PR #188 follow-up) scored
+  the operating point itself on labeler-made pixels, on the Seattle test GT at 0.23: F1 0.825
+  on the store path vs 0.829 stored (precision 1.3 points lower, recall 0.7 higher), and 0.833
+  on the live GSV fetch vs a stored 0.836, though individual peaks move. Seattle only (same
+  section).
 - **Readers go through the helpers**, never the keys: `record_types(rec)` (the detectors that
   RAN on the pano; `label_types`, else `[label_type or 'CurbRamp']`), `detection_type(rec, d)`
   (the detection's own `label_type`, else the line's, else CurbRamp, and it RAISES on an
