@@ -3,12 +3,16 @@
 Only what the Laurens study adds on top of scripts/nosidewalk_zeroshot.py: the expert truth
 rules, the snapshot cutoff, the side and direction rules, city-scoped ids, the split, the
 confirmation set, the arm pin and the paired bootstrap. Tests 13-20, added after review 1
-of #209, pin the boundaries, the readings and the frozen-output guards. Geometry, pooling,
+of #209, pin the boundaries, the readings and the frozen-output guards; tests 21-23, added
+after review 2, pin the guards' wiring in the commands and the discordant CI. Geometry, pooling,
 AUC and pano selection are #201's and are covered by tests/test_nosidewalk_zeroshot.py.
 """
+import gzip
 import json
 import math
+import shutil
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 
@@ -305,6 +309,7 @@ def test_boundaries_cutoff_alignment_direction_and_pin(tmp_path):
     _, _, tangent = g.project(on_street['lat'], on_street['lng'])
     lateral = abs(math.sin(math.radians(nl.label_bearing(lab) - tangent)))
     assert nl.direction_side(lab, on_street, g, min_sin=lateral) == 'left'
+    assert nl.direction_side(lab, on_street, g, min_sin=lateral + 1e-9) is None
     # the pin also covers Seattle's Mapillary tau
     m = json.loads(nl.NZ_METRICS.read_text(encoding='utf-8'))
     m['variants'][nl.MLY_VARIANT_KEY]['tau_dev'] = 0.5
@@ -373,6 +378,8 @@ def test_study_snapshot_is_first_and_frozen_outputs_are_guarded(tmp_path):
     for name in ('snapshot_2026-12-09', 'snapshot_2027-01-15'):
         (tmp_path / name).mkdir()
     assert nl.study_snapshot(tmp_path).name == 'snapshot_2026-12-09'
+    (tmp_path / 'snapshot_00_notes.md').write_text('x', encoding='utf-8')   # a file, not a dir
+    assert nl.study_snapshot(tmp_path).name == 'snapshot_2026-12-09'
     nl.guard_frozen_out(tmp_path / 'snapshot_2026-12-09', tmp_path)     # the study: allowed
     with pytest.raises(SystemExit):
         nl.guard_frozen_out(tmp_path / 'snapshot_2027-01-15', tmp_path)
@@ -384,3 +391,98 @@ def test_study_snapshot_is_first_and_frozen_outputs_are_guarded(tmp_path):
                                  n_boot=10)
     with pytest.raises(SystemExit, match='scored once'):
         nl.cmd_score(args)
+
+
+# Added 2026-12-08 after review 2 of #209.
+
+# 21 -----------------------------------------------------------------------------------------
+
+def test_faces_and_panos_commands_are_wired_to_the_guards(tmp_path, monkeypatch):
+    for name in ('snapshot_2026-12-09', 'snapshot_2027-01-15'):
+        (tmp_path / name).mkdir()
+    later = tmp_path / 'snapshot_2027-01-15'
+    for cmd in (nl.cmd_faces, nl.cmd_panos):
+        # a later snapshot into the dir holding the study snapshot: refused before any read
+        with pytest.raises(SystemExit, match='frozen study files'):
+            cmd(nl.argparse.Namespace(snapshot=str(later), out=str(tmp_path),
+                                      mly_run_dir='unused', gsv_run_dir='unused'))
+        # no --snapshot and a fresh --out: refused, never the study snapshot by default
+        with pytest.raises(SystemExit, match='pass --snapshot'):
+            cmd(nl.argparse.Namespace(snapshot=None, out=str(tmp_path / 'fresh'),
+                                      mly_run_dir='unused', gsv_run_dir='unused'))
+
+    # no --snapshot: the FIRST snapshot directory under --out is the one loaded
+    class Loaded(Exception):
+        pass
+
+    def fake_load(snap):
+        raise Loaded(Path(snap).name)
+    monkeypatch.setattr(nl, 'load_snapshot', fake_load)
+    for cmd in (nl.cmd_faces, nl.cmd_panos):
+        with pytest.raises(Loaded, match='snapshot_2026-12-09'):
+            cmd(nl.argparse.Namespace(snapshot=None, out=str(tmp_path),
+                                      mly_run_dir='unused', gsv_run_dir='unused'))
+
+
+# 22 -----------------------------------------------------------------------------------------
+
+def test_snapshot_reruns_byte_identical_and_is_written_once(tmp_path):
+    """Doc section 7 step 1 from the committed pull files, then a second write is refused."""
+    snap = nl.DATA_DIR / 'snapshot_2026-12-09'
+    pull = tmp_path / 'pull'
+    pull.mkdir()
+    for f in ('db_query.sh', 'pull.json'):
+        shutil.copyfile(snap / 'pull' / f, pull / f)
+    shutil.copyfile(snap / 'streets.geojson', pull / 'streets.geojson')
+    (pull / 'db.txt').write_bytes(gzip.decompress((snap / 'pull' / 'db.txt.gz').read_bytes()))
+    (pull / 'raw_labels.csv').write_bytes(gzip.decompress((snap / 'raw_labels.csv.gz').read_bytes()))
+    out = tmp_path / 'snap'
+    args = nl.argparse.Namespace(pull_dir=str(pull), cutoff='2026-12-09T04:20:00Z',
+                                 out=str(out), allow_label_mismatch=False)
+    nl.cmd_snapshot(args)
+    for f in sorted(p.name for p in snap.iterdir() if p.is_file()):
+        assert (out / f).read_bytes() == (snap / f).read_bytes(), f
+    with pytest.raises(SystemExit, match='written once'):
+        nl.cmd_snapshot(args)
+
+
+# 23 -----------------------------------------------------------------------------------------
+
+def _disc_rows(n_disc, n_other=6):
+    """Faces for descriptive(): n_disc AP streets (Mapillary ranks 2 of 3 right, GSV all) plus
+    PP streets scored 0, which would drag the AUC down if they leaked into the discordant CI."""
+    rows = []
+
+    def face(e, side, truth, pattern, mly, gsv):
+        return {'street_edge_id': e, 'face_uid': f'laurens:{e}:{side}', 'pattern': pattern,
+                'stratum': 'D' if pattern == 'AP' else 'O', 'truth': truth,
+                'tier': 'full' if truth == 'absent' else '', 'way_type': 'residential',
+                'score_mly': mly, 'score_gsv': gsv, 'swap_mly': None, 'swap_gsv': None,
+                'occluded_mean_mly': 0.0, 'occluded_mean_gsv': 0.0,
+                'n_observed_mly': 3, 'n_observed_gsv': 3}
+    for e in range(n_disc):
+        right = e % 3 != 2
+        rows += [face(e, 'left', 'absent', 'AP', 0.01 if right else 0.2, 0.01),
+                 face(e, 'right', 'present', 'AP', 0.2 if right else 0.01, 0.2)]
+    for e in range(100, 100 + n_other):
+        rows += [face(e, s, 'present', 'PP', 0.0, 0.0) for s in ('left', 'right')]
+    return rows
+
+
+def test_discordant_auc_ci_is_per_source_over_discordant_streets_only():
+    taus = {'mly': 0.03, 'gsv': 0.03}
+    rows = _disc_rows(12)
+    got = nl.descriptive(rows, {}, taus, n_boot=50)
+    disc = [r for r in rows if r['pattern'] == 'AP']
+    reps = nz.bootstrap(disc, lambda smp: {
+        src: nl.metric_block(smp, 'truth', f'score_{src}').get('auc') for src in nl.SOURCES},
+        50, seed=nl.SEED)
+    assert got['discordant|mly']['auc_ci95'] == nz.ci(reps, 'mly')
+    assert got['discordant|gsv']['auc_ci95'] == [1.0, 1.0]
+    assert got['discordant|mly']['auc_ci95'] != got['discordant|gsv']['auc_ci95']
+    assert got['discordant|mly']['n_streets'] == 12
+    # n_boot is honoured: 5 reps are under nz.ci's 10-value minimum, the default 2,000 are not
+    assert nl.descriptive(rows, {}, taus, n_boot=5)['discordant|mly']['auc_ci95'] is None
+    few = nl.descriptive(_disc_rows(nl.DISC_CI_MIN_STREETS - 1), {}, taus, n_boot=50)
+    assert few['discordant|mly']['auc_ci95'] is None              # too few streets for a CI
+    assert few['discordant|mly']['auc'] is not None

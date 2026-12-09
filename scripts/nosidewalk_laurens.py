@@ -93,9 +93,10 @@ DIR_MIN_SIN = 0.5                            # ... and looking clearly sideways
 SIDE_ALIGN_MIN = 0.99                        # faces refuses below this geometric agreement
 
 # Readings (no CONTINUE/STOP verdict; provisional framing)
-R1_AUC = nz.CONTINUE_DISC_AUC                # 0.80, #201's bar; Seattle Mapillary AUC was 0.797
+R1_AUC = nz.CONTINUE_DISC_AUC                # 0.80: #201's bar on DISCORDANT AUC, here on overall AUC (C1)
 R2_RECALL = 0.50
 R2_SPECIFICITY = 0.90
+DISC_CI_MIN_STREETS = 10                     # descriptive only: no discordant CI below this
 
 TRUTHS = ('truth', 'truth_full', 'truth_dir', 'truth_unk_absent', 'truth_unk_present',
           'truth_mid', 'truth_2lab', 'truth_dropdis')
@@ -495,6 +496,10 @@ def cmd_snapshot(args):
                          f'{[f"{CITY}:{i}" for i in only_db[:10]]}, only in CSV '
                          f'{[f"{CITY}:{i}" for i in only_csv[:10]]}')
     after = sum(parse_time(r['time_created']) > cutoff for r in rows)
+    if (out / 'snapshot.json').exists():
+        raise SystemExit(f'snapshot: {out} already holds a snapshot; a snapshot is written once. '
+                         'Pass a fresh --out (a later pull on the same UTC date would otherwise '
+                         'replace the study snapshot)')
     out.mkdir(parents=True, exist_ok=True)
     gzip_bytes_deterministic(raw_bytes, out / 'raw_labels.csv.gz')
     (out / 'streets.geojson').write_bytes(streets_bytes)
@@ -547,18 +552,31 @@ def load_snapshot(snap):
     return meta, cutoff, rows, streets, tasks
 
 
+def _snapshot_dirs(data):
+    return sorted(p for p in Path(data).glob('snapshot_*') if p.is_dir())
+
+
 def study_snapshot(data=DATA_DIR):
-    """The study's snapshot: the FIRST snapshot_* under `data` (later ones only confirm)."""
-    snaps = sorted(Path(data).glob('snapshot_*'))
+    """The study's snapshot: the FIRST snapshot_* directory under `data` (later ones only
+    confirm)."""
+    snaps = _snapshot_dirs(data)
     if not snaps:
-        raise SystemExit(f'no snapshot_* under {data}')
+        raise SystemExit(f'no snapshot_* directory under {data}; pass --snapshot')
     return snaps[0]
+
+
+def snapshot_for(args):
+    """--snapshot if given, else the first snapshot under --out. A fresh confirmation --out
+    holds none, so it must name its snapshot instead of silently getting the study's."""
+    snap = Path(args.snapshot) if args.snapshot else study_snapshot(args.out)
+    guard_frozen_out(snap, args.out)
+    return snap
 
 
 def guard_frozen_out(snap, out):
     """Refuse to write a later snapshot's faces or panos over the frozen study files: `out`
     holds a study snapshot and `snap` is not it. Write a later snapshot to its own --out."""
-    snaps = sorted(Path(out).glob('snapshot_*'))
+    snaps = _snapshot_dirs(out)
     if snaps and Path(snap).resolve() != snaps[0].resolve():
         raise SystemExit(f'{out} holds the frozen study files of {snaps[0].name}; write '
                          f'{Path(snap).name} to its own --out (it is a confirmation set)')
@@ -612,8 +630,7 @@ def truth_variants(f, f_dir, f_dd):
 
 
 def cmd_faces(args):
-    snap = Path(args.snapshot) if args.snapshot else study_snapshot()
-    guard_frozen_out(snap, args.out)
+    snap = snapshot_for(args)
     meta, cutoff, rows, streets, tasks = load_snapshot(snap)
     geoms = {e: nz.EdgeGeom(s['coords']) for e, s in streets.items()}
     labels = expert_ns_labels(rows, cutoff)
@@ -744,8 +761,7 @@ def heading_diagnostic(panos, min_step_m=2.0):
 
 
 def cmd_panos(args):
-    snap = Path(args.snapshot) if args.snapshot else study_snapshot()
-    guard_frozen_out(snap, args.out)
+    snap = snapshot_for(args)
     meta, cutoff, rows, streets, tasks = load_snapshot(snap)
     geoms = {e: nz.EdgeGeom(s['coords']) for e, s in streets.items()}
     faces = nz.read_csv(Path(args.out) / 'faces.csv')
@@ -1125,14 +1141,18 @@ def descriptive(rows, variants, taus, n_boot=N_BOOT):
 
     On a discordant street the swap score of each face is the other face's score, so
     swap_auc = 1 - auc by construction; the null for auc is 0.5. auc_ci95 (added 2026-12-08,
-    review 1 of #209) is a street-cluster bootstrap over the discordant streets alone."""
+    review 1 of #209) is a street-cluster bootstrap over the discordant streets alone, and is
+    null below DISC_CI_MIN_STREETS streets (a bootstrap over one to a few streets is degenerate;
+    the study has 18, so its CI is unaffected)."""
     out = {}
     disc = [r for r in rows if r['pattern'] == 'AP']
+    n_disc = len({r['street_edge_id'] for r in disc})
     disc_reps = paired_bootstrap(disc, lambda smp: {
-        src: metric_block(smp, 'truth', f'score_{src}').get('auc') for src in SOURCES}, n_boot)
+        src: metric_block(smp, 'truth', f'score_{src}').get('auc') for src in SOURCES},
+        n_boot) if n_disc >= DISC_CI_MIN_STREETS else []
     for src in SOURCES:
         out[f'discordant|{src}'] = {
-            'n_streets': len({r['street_edge_id'] for r in disc}),
+            'n_streets': n_disc,
             'auc': metric_block(disc, 'truth', f'score_{src}').get('auc'),
             'auc_ci95': nz.ci(disc_reps, src),
             'swap_auc': metric_block(disc, 'truth', f'swap_{src}').get('auc'),
