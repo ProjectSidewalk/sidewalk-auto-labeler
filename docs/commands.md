@@ -1176,6 +1176,7 @@ sbatch --export=ALL,W=$W,STEP=gsv scripts/nosidewalk_laurens_klone.sh           
 sbatch --export=ALL,W=$W,STEP=mly,ENV_FILE=$ENV scripts/nosidewalk_laurens_klone.sh   # needs the token
 sbatch --export=ALL,W=$W,STEP=segment --gpus=1 --mem=64G scripts/nosidewalk_zeroshot_klone.sh  # #201's, as is
 python scripts/nosidewalk_laurens.py score      # COMMITTED files only; first-snapshot study streets
+# confirmation: snapshot, faces and panos of a later pull each take their own --out (+ --snapshot)
 python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE, frozen taus (see the doc)
 python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
 ```

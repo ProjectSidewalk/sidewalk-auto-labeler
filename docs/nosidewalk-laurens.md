@@ -5,9 +5,9 @@ Issue #208. Code: `scripts/nosidewalk_laurens.py` (+ `scripts/nosidewalk_laurens
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
 **Status: scored 2026-12-08 PT.** The pre-registration (section 2) was committed and pushed as `0923e42` before any view
-was rendered or any score existed; it is unchanged since. Section 5 holds the notes made after scoring: no amendment
-to a rule, metric or reading, and dated clarifications (2026-12-08, after review 1 of #209) that change no
-pre-registered number.
+was rendered or any score existed; it is unchanged since. Section 5 holds the notes made after scoring. No rule,
+metric or number was changed. Dated clarifications (2026-12-08, after reviews 1 and 2 of #209) reword how two
+registered readings are to be read: R1's bar (C1) and the side-swap comparison (C4).
 
 > **Key takeaways** (all study streets unless marked; numbers from `docs/data/nosidewalk_laurens/metrics.json`,
 > `populations.<all|test>.point` / `.ci95`, keys `<truth>|<source>|<metric>`)
@@ -369,8 +369,9 @@ None to the rules, metrics or readings. Two notes, made after scoring and changi
 - The plan expected the direction rule to resolve about 6 of the 8 unknown faces; section 2.3 records, before
   scoring, that the rule as written resolves 3.
 
-**Clarifications, 2026-12-08, after review 1 of #209.** These change no rule, no reading and no number registered in
-`0923e42`; section 2 stays as frozen. `score` was re-run: `metrics.json` gained only the two discordant CIs below, every
+**Clarifications, 2026-12-08, after reviews 1 and 2 of #209.** These change no rule and no number registered in
+`0923e42`, and section 2 stays as frozen. Two of them change how a registered reading is to be read: C1 (what R1's
+bar measures) and C4 (the side-swap comparison is not evidence). `score` was re-run: `metrics.json` gained only the two discordant CIs below, every
 other value is byte-for-byte the same, and `face_scores.csv` and `gallery.csv` are unchanged.
 
 - **C1, R1's bar.** Section 2.6 calls 0.80 "#201's `CONTINUE_DISC_AUC`". The number is #201's, but #201 applied it to
@@ -383,17 +384,22 @@ other value is byte-for-byte the same, and `face_scores.csv` and `gallery.csv` a
   the latter.
 - **C3, segmentation environment.** The pin in 2.1 covers the script and Seattle's thresholds. This clarification
   adds the environment. #201's Seattle segment jobs and this run used the same interpreter, with torch 2.6.0 and
-  transformers 5.15.0 (both `segment_manifest.json`). Both logs print the same load report:
+  transformers 5.15.0 (both `segment_manifest.json`). Both runs' logs print the same load report:
   `swin.layernorm.{weight,bias}` MISSING (newly initialised) and `relative_position_index` UNEXPECTED. So "unchanged"
   holds for the model as loaded, not only for the script. Whether those two parameters affect the label maps was not
   tested here. A re-run under another transformers version is a different arm until shown otherwise. Only the GPU
-  differed (A40 for Seattle, Quadro RTX 6000 here).
+  differed (A40 for Seattle, Quadro RTX 6000 here). Evidence: for Laurens, `klone_logs/nszs-43953739.out` and
+  `segment_manifest.json.gz`. For Seattle, #201's repo files record neither, so the load reports, the log hashes and
+  the manifest's versions were read on klone (read-only, #201's scrubbed work dir) and committed in
+  `seattle_201_segment_env.txt`.
 - **C4, the side-swap null.** On a discordant street the swap score of a face is the other face's score, so swap
   AUC = 1 − AUC there. The comparison 2.7 registered is therefore not evidence; the null for discordant AUC is 0.5.
   A CI for discordant AUC (`descriptive.discordant|<source>.auc_ci95`) was added to `score`: the same street
-  bootstrap as 2.5, over the 18 discordant streets.
-- **C5, the cutoff.** T = 04:20:00Z was chosen 19 s before it was recorded (`cutoff_fixed_at` 04:20:19Z) and 12 s before
-  the database pull started. "Fixed before the pulls" in 2.2 means before any pull began. `snapshot` checks only that
+  bootstrap as 2.5, over the 18 discordant streets, beside `n_streets`. Below 10 discordant streets (possible on the
+  confirmation set) no CI is given, because a bootstrap over one to a few streets is degenerate.
+- **C5, the cutoff.** T = 04:20:00Z is a round time chosen just before it was recorded (`cutoff_fixed_at`
+  04:20:19Z). The database pull started at 04:20:31Z, 31 s after T and 12 s after the recording. "Fixed before the
+  pulls" in 2.2 means before any pull began. `snapshot` checks only that
   each pull started after T; no label was created after T (`label_counts.json`).
 - **C6, per-street scores of unaudited streets.** Section 2.4 is true of committed *scores*. `view_bands.jsonl.gz`
   holds per-view class histograms for all 159 eligible streets, 49 of them outside the study. That was the plan, and
@@ -407,6 +413,12 @@ other value is byte-for-byte the same, and `face_scores.csv` and `gallery.csv` a
   blue and orange mean present and absent in the other figures, and the AUC panel now starts at 0.5. The pulled
   files behind the snapshot are now committed (`snapshot_2026-12-09/pull/`), so `snapshot` re-runs from the repo
   (section 7).
+- **Code changes after review 2, with no effect on any number.** `snapshot` refuses an `--out` that already holds a
+  `snapshot.json`; before this, a later pull on the same UTC date could replace the study snapshot. Snapshots are
+  directories only. Without `--snapshot`, `faces` and `panos` load the first snapshot under `--out`, so a confirmation
+  run names its snapshot and its own `--out` rather than silently getting the study's. Tests 21–23 pin the guards'
+  wiring in the commands, the snapshot re-run and the discordant CI. `faces`, `panos`, `score` and `figures` re-run
+  byte-identically.
 
 ## 6. Caveats
 
@@ -440,6 +452,12 @@ S=docs/data/nosidewalk_laurens/snapshot_2026-12-09; P=<scratch>/pull; mkdir -p $
 cp $S/pull/db_query.sh $S/pull/pull.json $S/streets.geojson $P/
 gzip -dc $S/pull/db.txt.gz > $P/db.txt; gzip -dc $S/raw_labels.csv.gz > $P/raw_labels.csv
 python scripts/nosidewalk_laurens.py snapshot --pull-dir $P --cutoff 2026-12-09T04:20:00Z --out <scratch>/snap
+#    db_query.sh is the record of the pull that ran, and snapshot.json embeds its text, so it stays as run. For a
+#    LATER pull, harden it first: set -euo pipefail; send psql stderr to a separate file instead of 2>&1; run every
+#    query in one psql session inside BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY, so all tables share one
+#    snapshot. The 2026-12-09 pull is unaffected: snapshot refuses a missing or empty section, the pull took 4 s,
+#    no label or task falls after T, and the DB and CSV expert label sets agree. Write the later snapshot to its own
+#    --out (snapshot refuses to overwrite one) and pass it to faces and panos with --snapshot and --out.
 # 2. Truth and panos (run records are git-ignored; pass a checkout that has them)
 python scripts/nosidewalk_laurens.py faces --mly-run-dir runs/laurens
 python scripts/nosidewalk_laurens.py panos --mly-run-dir runs/laurens --gsv-run-dir runs/laurens_gsv
@@ -498,4 +516,5 @@ All paths under `docs/data/nosidewalk_laurens/` unless noted.
 | Per-face scores (every variant, controls) | `face_scores.csv` |
 | Error list | `gallery.csv` |
 | Model, revision, GPU | `bands_meta.json`, `segment_manifest.json.gz` |
+| Segmentation environment, Laurens vs #201's Seattle (C3) | `segment_manifest.json.gz`, `klone_logs/nszs-43953739.out`, `seattle_201_segment_env.txt` |
 | Figures and their hashes | `docs/figures/nosidewalk-laurens/`, `figures_manifest.json` |
