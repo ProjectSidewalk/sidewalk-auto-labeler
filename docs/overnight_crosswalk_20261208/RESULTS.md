@@ -650,11 +650,17 @@ CurbRamp labels as sent (≥ 0.30, outside the 49° rig mask), from `e5_aggregat
 | Honolulu · Ricoh Theta S · pinpiointmapping (2017) | 164 | 24 (14.6) | 2 | 196 (119.5) |
 | **Honolulu, all** | 11,497 | **8,097 (70.4)** | 422 | 18,480 (160.7) |
 | **Delavan** · Ladybug · GIS_ISG | 4,437 | **3,812 (85.9)** | 0 | 1,303 (29.4) |
-| Petersburg (non-vault) | 12,077 | pending (1,908 panos done) | | 5,149 (42.6) |
+| Petersburg · "none" · TimmonsPavement | 12,035 | 9,061 (75.3) | 0 | 5,147 (42.8) |
+| Petersburg · "none" · vukmercd23 | 42 | 35 (83.3) | 0 | 2 (4.8) |
+| **Petersburg, all** (non-vault) | 12,077 | **9,096 (75.3)** | 0 | 5,149 (42.6) |
+
+**Petersburg addendum, 2026-12-09.** The resubmit loop's later jobs ended in requeues and timeouts. The last one,
+**43967720**, finished the city at 13:57Z on 2026-12-09 (log `day2/ramp_driver.log`): 12,077 panos, matching the
+Crosswalk run.
 
 The hmhtb rig has 420 CurbRamp detections inside the rig mask, so part of the vehicle is visible below 49° of
-dip; Delavan's Ladybug has none. On hmhtb, Crosswalk outnumbers CurbRamp two to one, and on Delavan it is the
+dip; Delavan's Ladybug and Petersburg's TimmonsPavement have none. On hmhtb, Crosswalk outnumbers CurbRamp two to one, and on Delavan it is the
 other way round, which fits the Crosswalk static signal seen on hmhtb (E5). Counts only; no crops were looked at.
 
-Files: `xwalk_overnight/out/e5/e5_{honolulu,delavan}_with_ramp.json`, committed under
+Files: `xwalk_overnight/out/e5/e5_{honolulu,delavan,petersburg}_with_ramp.json`, committed under
 `docs/overnight_crosswalk_20261208/`; run dirs on klone are `repo-rio-linda/runs/{honolulu,delavan,petersburg}_core/`.
