@@ -1,0 +1,75 @@
+{
+ "eligible_streets": 159,
+ "gsv": {
+  "dates": {
+   "2024-09": 741
+  },
+  "run_panos": 2137,
+  "selected_panos": 741,
+  "streets_by_n_panos": {
+   "0": 6,
+   "1": 2,
+   "2": 2,
+   "3": 2,
+   "4": 6,
+   "5": 141
+  },
+  "streets_ge2_panos": 151,
+  "study_streets_ge2_panos": 107,
+  "study_streets_no_pano": 3,
+  "unique_panos": 740,
+  "views": 1482
+ },
+ "mly": {
+  "dates": {
+   "2025-11": 763
+  },
+  "run_panos": 4495,
+  "selected_panos": 763,
+  "streets_by_n_panos": {
+   "2": 5,
+   "3": 5,
+   "4": 7,
+   "5": 142
+  },
+  "streets_ge2_panos": 159,
+  "study_streets_ge2_panos": 110,
+  "study_streets_no_pano": 0,
+  "unique_panos": 762,
+  "views": 1526
+ },
+ "mly_heading_vs_track": {
+  "median_deg": 2.37,
+  "n": 4438,
+  "n_over_30": 139,
+  "p90_deg": 11.88
+ },
+ "ps_pano_diagnostic": {
+  "expert_ns_labels_on_panos_not_in_run_records": 209,
+  "not_in_run_records": 223,
+  "not_in_run_records_by_source": {
+   "mapillary": 221,
+   "tutorial": 2
+  },
+  "not_in_run_records_midblock_on_study_streets": 111,
+  "ps_by_source": {
+   "mapillary": 4716,
+   "tutorial": 2
+  },
+  "ps_panos": 4718,
+  "their_pano_ids": 85
+ },
+ "run_records": {
+  "gsv": {
+   "path": "runs/laurens_gsv/results.jsonl",
+   "sha256": "83f49aaecac1b37cf05f6687ac350694681832229f33107b42142437f43338e7"
+  },
+  "mly": {
+   "path": "runs/laurens/results.raw.jsonl",
+   "sha256": "a7da290de5b0576cf5f54ab5bc1615a52fba766c47da3acb97e57c272860340a"
+  }
+ },
+ "snapshot": "snapshot_2026-12-09",
+ "study_streets": 110,
+ "study_streets_ge2_both": 107
+}

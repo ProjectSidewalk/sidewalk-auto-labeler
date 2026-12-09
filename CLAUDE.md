@@ -105,9 +105,14 @@ named here. Verdicts are summarised only where they set a production default.
 | `depth_at_detection.py` | depth plane under each detection (#47) | `docs/depth-at-detection-study.md`; no FP filter |
 | `aerial_sidewalks.py`, `aerial_fetch_tiles.py`, `t2n_convert.py` | Tile2Net aerial polygons (#104) | `docs/aerial-sidewalk-study.md`; NEGATIVE |
 | `footway_segmentation.py` | segmenter vs depth (#47 step 2) | `docs/footway-depth-study.md` |
+| `nosidewalk_zeroshot.py` | zero-shot NoSidewalk per face, Seattle vs SDOT | `docs/overnight/nosidewalk_zeroshot.md`; CONTINUE |
+| `nosidewalk_laurens.py` | #201's arm on Laurens vs expert labels, Mapillary + GSV (#208) | `docs/nosidewalk-laurens.md`; AUC 0.82 Mly / 0.84 GSV, R2 fails (recall 0.44), full faces transfer; discordant AUC 0.58/0.59 (CI holds 0.5), so #201's gate is not met |
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
+| `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
+| `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
+| `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
@@ -455,5 +460,11 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
   `{CurbRamp}`.
 - **`send_to_ps.py`** guards decode/border per type, against only campaigns that sent that
   type; bands are refused on any file that is not CurbRamp-only.
+- **Crosswalk send gate** (`crosswalk_gate.py`, `scripts/build_crosswalk_gate.py`): a Crosswalk
+  send needs `crosswalk_gate.json` built for that exact file (GPU), keeps only what it keeps,
+  and records the rule; `--no-crosswalk-gate` sends ungated (recorded). One rule, and one set of
+  verdicts on the whole file (sent or not) as of the last record write, per campaign. No pixels = dropped; a gate listing such panos refuses
+  unless `--drop-ungated` (recorded). The gate file is tracked in git.
+  `docs/crosswalk-send-gate.md`.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).
