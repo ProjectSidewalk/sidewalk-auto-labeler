@@ -11,6 +11,10 @@ Usage (the committed evidence; prints both tables in docs/crosswalk-send-gate.md
     python scripts/crosswalk_gate_score.py --page rio_linda_strat
     python scripts/crosswalk_gate_score.py --page richmond
 
+The doc's headline gate rows use the verdicts of the code as it ships, on the same cards:
+add --freeze docs/figures/crosswalk-send-gate/data/shipped_verdicts_rating_pages_2026-12-09.json
+(the frozen run segmented JPEG round-tripped pixels; see the doc's "Pixels" section).
+
 Inputs default to docs/figures/crosswalk-send-gate/data/ (sample_<page>.json, ratings_<page>.csv,
 e1_freeze_rating_pages_2026-12-08.json). --probe adds the Mapillary-detection gate row (a card
 is kept iff a Mapillary crosswalk detection polygon contains the point or lies within 0.02).

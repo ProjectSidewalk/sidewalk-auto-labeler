@@ -14,7 +14,10 @@ it), `DetectorSpec.send_gate` (`detectors/registry.py`). Tests:
 ## The rule (`crosswalk_gate_v1`)
 
 Frozen on Juneau on 2026-12-08 (overnight E1), then applied unchanged to the Rio Linda and
-Richmond rating pages before Jon rated them.
+Richmond rating pages before Jon rated them. The precision figures below are scored with the
+verdicts this code produces as it ships. Those differ from the frozen verdicts on 4 rated cards,
+because the frozen run saved each pano as a JPEG before segmenting it
+(see [Pixels](#pixels-why-the-shipped-verdicts-differ-from-the-frozen-ones)).
 
 - **Segmenter:** Mask2Former swin-large Mapillary Vistas,
   `facebook/mask2former-swin-large-mapillary-vistas-semantic` at revision
@@ -115,7 +118,8 @@ The gate's verdict on every card of the two pages was committed before any ratin
 | Rule | Precision [95%] | Cards | Real crosswalks kept | Labels kept (est.) |
 |---|---|---|---|---|
 | As sent | 0.049 [0.03, 0.30] | static 0/10, non-static 25/79 | 1.00 [0.87, 1.00] | 12,595 |
-| **Gate** | **0.767 [0.59, 0.88]** | 23/30 kept are crosswalks | **0.92 [0.75, 0.98]** | ~747 |
+| **Gate (shipped verdicts)** | **0.719 [0.55, 0.84]** | 23/32 kept are crosswalks | **0.92 [0.75, 0.98]** | ~796 |
+| Gate, frozen verdicts (JPEG round trip) | 0.767 [0.59, 0.88] | 23/30 | 0.92 [0.75, 0.98] | ~747 |
 | Mapillary-detection gate (reference) | 0.789 [0.57, 0.92] | 15/19 | 0.60 [0.41, 0.77] | ~473 |
 
 Intervals are 95% Wilson, per stratum, combined by stratum weight (the scorer's docstring). The
@@ -123,58 +127,98 @@ as-sent interval is wide because the static stratum, 84% of the labels, is 0/10.
 
 **The gate's precision here is measured on the non-static stratum only.** The gate kept none of
 the 10 static cards, so the static stratum adds nothing to the estimate. The city-wide count of
-labels the gate keeps, computed from every label rather than estimated from the page, is 1,018
-(6.2 per 100 panos) against the page's ~747, so some kept labels do fall in the static
+labels the gate keeps, computed from every label rather than estimated from the page, is 1,030
+(6.3 per 100 panos) against the page's ~796, so some kept labels do fall in the static
 stratum, and their precision is unmeasured. The page's strata come from the sampling script's static rule
 (tolerance 0.015, at least 3 frames, 15 m apart, in `sample_rio_linda_strat.json`), not from any
-rule the send path applies. The 7 kept non-crosswalks are real road paint that looks like a crosswalk: two
-striped speed bumps, a stop line, a stop line with STOP text, a green bike-lane crossing, YIELD
-triangles and lane lines (Jon's notes in the ratings CSV). Every capture-car roof was dropped.
+rule the send path applies. The 9 kept non-crosswalks are real road paint that looks like a crosswalk: two
+striped speed bumps, two stop lines, a stop line with STOP text, STOP text with a lane marker,
+a green bike-lane crossing, YIELD triangles and lane lines (Jon's notes in the ratings CSV).
+One stop line and the STOP text with a lane marker are the two cards the frozen verdicts
+dropped (no crosswalk pixel in reach) and the shipped verdicts keep (0.014 and 0.011). Every
+capture-car roof was dropped.
 
 **Richmond** (Mapillary, several rigs; 80 cards, 74 decided):
 
 | Rule | Precision [95%] | Cards | Real crosswalks kept | Labels kept (est.) |
 |---|---|---|---|---|
 | As sent | 0.635 [0.52, 0.74] | 47/74 | 1.00 [0.92, 1.00] | 34,947 |
-| **Gate** | **1.00 [0.92, 1.00]** | 42/42 | **0.89 [0.77, 0.95]** | ~19,835 |
+| **Gate (shipped verdicts)** | **1.00 [0.92, 1.00]** | 42/42 | **0.89 [0.77, 0.95]** | ~19,835 |
+| Gate, frozen verdicts (JPEG round trip) | 1.00 [0.92, 1.00] | 42/42 | 0.89 [0.77, 0.95] | ~19,835 |
 | Mapillary-detection gate (reference) | 1.00 [0.89, 1.00] | 30/30 | 0.64 [0.49, 0.76] | ~14,168 |
 
 Intervals are 95% Wilson (one stratum). Of the 6 cards rated "unsure" (left out above), the
 gate kept 1. All 27 false alarms on the page (capture-car roofs, brick and cobblestone roads, a bike lane, a
 turn lane, driveway entrances, parking stripes) were dropped. 5 of 47 crosswalks were dropped
-too; 4 of them sit just outside the radius (0.021 to 0.030). City-wide the gate keeps 19,213
-labels (197.6 per 100 panos).
+too: 3 sit just outside the radius (0.021 to 0.030) and 2 have no crosswalk pixel in reach. The
+shipped and frozen verdicts each drop 5, but not the same 5: one crosswalk moves inside the
+radius (0.028 → 0.019) and another loses its crosswalk segment (0.011 → none). City-wide the
+gate keeps 19,273 labels (198.2 per 100 panos).
 
 ### Effect, city-wide (counts only)
 
-Labels as sent → kept, labels per 100 panos in brackets (day 2 of the overnight run; no ratings
-outside Juneau, Rio Linda and Richmond).
+Labels as sent → kept, labels per 100 panos in brackets (no ratings outside Juneau, Rio Linda
+and Richmond). Rio Linda and Richmond are this code's full-city gate files (fresh fetch, klone,
+2026-12-09). Honolulu, Delavan and Petersburg are day 2 of the overnight run, on JPEG
+round-tripped pixels; on the two cities built both ways that moved the count by 1.2% and 0.3%
+(1,018 → 1,030, 19,213 → 19,273). Juneau's pixels are the PS pano store's own JPEGs, the files
+its detections were made from; the overnight run read them directly and so does this code with
+`--store`, so no round trip is involved there (not rebuilt city-wide with this code).
 
 | City (rig) | As sent | Gate |
 |---|---|---|
 | Juneau (Trimble MX7, GoPro Max) | 3,579 (67.1) | 2,411 (45.2) |
-| Rio Linda (Labpano truck) | 12,595 (76.5) | 1,018 (6.2) |
-| Richmond (iSTAR, GoPro Max, others) | 34,947 (359.4) | 19,213 (197.6) |
+| Rio Linda (Labpano truck) | 12,595 (76.5) | 1,030 (6.3) |
+| Richmond (iSTAR, GoPro Max, others) | 34,947 (359.4) | 19,273 (198.2) |
 | Honolulu (hmhtb) | 18,480 (160.7) | 9,473 (82.4) |
 | Delavan WI (Ladybug) | 1,303 (29.4) | 955 (21.5) |
 | Petersburg VA (TimmonsPavement) | 5,149 (42.6) | 3,759 (31.1) |
 
-### This code reproduces the frozen gate
+### Pixels: why the shipped verdicts differ from the frozen ones
 
-`scripts/build_crosswalk_gate.py` ported `vistas_pano_gate.py` (the script behind every number
-above) and was run on 3 Rio Linda panos on an RTX 3070 (transformers 5.12.1, fp16), reading the
-rating page's 4096-px JPEGs. It reproduced the frozen verdict on all 3 rated cards (2 kept, 1
-dropped). Two distances matched to the 5th decimal; one moved from 0.01019 to 0.00847, both
-inside 0.02. That is too few panos to bound how often a verdict can flip between machines; the
-klone run that builds a real gate file is the larger check.
+**What differed.** The frozen run (`vistas_pano_gate.py --fetch-mapillary`, overnight day 2)
+fetched each pano with the labeler's own `sources.mapillary` (normalized to 4096 × 2048), saved
+it to a local store as a **JPEG at quality 95**, and segmented the saved file. The JPEG step was
+not part of the rule: the script had been written for Juneau, whose pixels already sit on disk
+as JPEGs in the PS pano store, and the Mapillary fetch was added by writing into that store
+layout. This code fetches the same way and segments the image in memory, which is also how the
+detector saw it (`main.py` never re-encodes). The freeze file records the segmenter, views,
+classes and radius, but not that step.
 
-That check read the page's JPEGs (`--store`). The default path fetches each pano from its
-source (`sources.<name>.fetch_pano`) and skips the frozen run's JPEG round trip. On the same 3
-panos (all 21 Crosswalk candidates at or above 0.23, torch 2.8.0+cu126, transformers 5.12.1) it
-flipped none of the 21 verdicts against the store path; where both distances were in reach they
-differed by at most 0.0005. It has not been run on a whole city: that happens when klone builds
-the first real gate file. The gate
-file records the stack each distance came from, so a later rebuild elsewhere can be compared.
+**It is the JPEG step and nothing else** (klone, 2026-12-08/09, this code at `a823da1`):
+
+| Build | Cards matching the frozen verdicts |
+|---|---|
+| This code on the frozen run's stored JPEGs (`--store … --no-fetch`) | 190 / 190, every distance identical |
+| This code, default path (fresh fetch), card panos only | 185 / 190 |
+| This code, default path, full city (the gate files above) | 185 / 190, the same 5 cards |
+
+Re-fetching the 5 changed panos and saving each at quality 95 reproduces the stored files byte
+for byte, so Mapillary served the same image both times. The re-encode changes 41–74% of the
+pixels, by about one grey level on average (at most 63). The segmenter's mask is a hard argmax,
+so a faint crosswalk segment can appear or vanish at its edge, and a distance near 0.02 can
+cross it.
+
+**How much the verdicts depend on it.** 5 of 190 cards (4 of the 170 rated, plus 1 reserve)
+changed, both ways: Rio Linda gained 2 kept false alarms (precision 0.767 → 0.719), and Richmond
+swapped one kept crosswalk for another (unchanged). City-wide the kept count moved by 1.2%
+(Rio Linda) and 0.3% (Richmond).
+
+**Rebuilding gives the same verdicts on the same pixels; across GPUs it is close but not
+exact.** The card-only and full-city fresh builds agree on every candidate on Rio Linda's card
+panos (407 of 407). On Richmond's (1,009 candidates) they agree on 1,008: one non-card verdict
+flips, and three candidates gain or lose a segment in reach. Those Richmond panos were
+segmented on different GPUs in the two builds (A40 vs A100/L40, fp16), and the fetched bytes
+are identical, so the GPU and its numerics are the likely cause. An earlier 3-pano check on an
+RTX 3070 had found no flips in 21 candidates, which is too few to see a rate like this. The gate
+file records the stack each distance came from (`environments`), and decision 10 makes a
+rebuild that changes any recorded verdict refuse, so a resume can never silently send under
+different verdicts.
+
+**Takeaway.** A verdict near the radius depends on exactly which pixels and which GPU produced
+it. The precision figures here are scored with the verdicts of the code that ships, and the
+frozen ones are kept beside them for the record. A future freeze should run the code that will
+ship, on the pixel path it will use.
 
 ## Decisions
 
@@ -214,15 +258,20 @@ Decided by Jon after the closing check, 2026-12-08:
 - `coverage_check.py`, `review_order.py` and `position_check.campaigns_for` replay a campaign
   without its send gate, so for a gated Crosswalk campaign they count the labels before the gate.
   Their "is the pano live" answers are unaffected (a gated pano is still sent, with fewer labels).
-- No gate file has been built for a whole city with this code yet (klone is down until the
-  evening of 2026-12-08), so the default fetch path is verified only when klone first builds one.
+- Juneau, Honolulu, Delavan and Petersburg have no gate file built with this code yet (Rio
+  Linda and Richmond do, on klone, 2026-12-09; not committed, since neither city has a gated
+  campaign).
 
 ## Replication
 
 ```bash
-# The two prospective tables (as sent and gate rows) from the committed evidence:
-python scripts/crosswalk_gate_score.py --page rio_linda_strat --notes
-python scripts/crosswalk_gate_score.py --page richmond --notes
+# The two prospective tables from the committed evidence: the shipped-verdict gate rows...
+D=docs/figures/crosswalk-send-gate/data
+python scripts/crosswalk_gate_score.py --page rio_linda_strat --notes --freeze $D/shipped_verdicts_rating_pages_2026-12-09.json
+python scripts/crosswalk_gate_score.py --page richmond --notes --freeze $D/shipped_verdicts_rating_pages_2026-12-09.json
+# ...and the frozen-verdict rows (the default --freeze):
+python scripts/crosswalk_gate_score.py --page rio_linda_strat
+python scripts/crosswalk_gate_score.py --page richmond
 # ...the Mapillary-detection reference rows need the per-card probe file (not committed;
 # archived on the lab share, sha256 da69dd10...):
 python scripts/crosswalk_gate_score.py --page richmond --probe <probe.json>
@@ -240,9 +289,12 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
 | Jon's verdicts and notes | `data/ratings_rio_linda_strat.csv`, `data/ratings_richmond.csv` |
 | Cards, strata, population counts | `data/sample_rio_linda_strat.json` (sha256 `d95cad20…`), `data/sample_richmond.json` (`6b4c15bc…`) |
 | Gate verdicts frozen before rating | `data/e1_freeze_rating_pages_2026-12-08.json` (sha256 `0cd9d7f9…`; first committed as `172c2ea` on branch `crosswalk-overnight-2026-12-08`) |
+| Shipped gate verdicts on the same 190 cards | `data/shipped_verdicts_rating_pages_2026-12-09.json`, read from the full-city gate files (their sha256s inside; on klone, `repo-gate206/runs/{rio_linda,richmond}_crosswalk/crosswalk_gate.json`) |
+| Rio Linda 1,030 and Richmond 19,273 kept city-wide | those gate files' `counts.sendable_keep` |
+| Pixels section: card comparisons, byte-identical re-encode, GPU flips | klone `gate206_20261208/` (`cards_compare.json`, `cards_store_compare.json`, `full_vs_frozen.json`, job logs); the re-encode check was run by hand on the 5 changed panos |
 | Mapillary-detection reference rows | per-card probe file, not committed; archived on the lab share (sha256 `da69dd10…`) |
 | Juneau table, FP classes | branch `crosswalk-overnight-2026-12-08`: `docs/overnight_crosswalk_20261208/RESULTS.md` (E1), `e1_score.json`, `scripts/overnight_20261208/e1_score.py` |
 | City-wide effect table | same branch: `docs/overnight_crosswalk_20261208/day2_city_table.json` (`S0` as sent, `S2` gate), `scripts/overnight_20261208/day2_city_table.py` |
 | The rule's parameters | `crosswalk_gate.py` (`SEGMENTER`, `RADIUS`, `NO_PIXELS`); the freeze file's `rule` block |
 | Richmond "unsure" card kept | `ratings_richmond.csv` + the freeze file (`e1_keep`) |
-| 3070 parity (3 cards) | this PR's description; `scripts/build_crosswalk_gate.py` on 3 panos of the Rio Linda page |
+| 3070 parity (3 panos, 21 candidates) | this PR's description; `scripts/build_crosswalk_gate.py` on 3 panos of the Rio Linda page |
