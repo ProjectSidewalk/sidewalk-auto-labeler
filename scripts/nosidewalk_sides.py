@@ -1,9 +1,9 @@
 """Which side of the street is a sideless NoSidewalk label on? (follow-up to #208 / #209)
 
 Project Sidewalk leaves `street_side` empty when its estimated label position falls within
-1 m of the street centerline (measured on the 2026-12-09 Laurens snapshot: every sided label
-is >= 1.0007 m off, every sideless one < 0.994 m). 159 of the 1,791 expert NoSidewalk labels
-there have no side; 39 of them are the only labels on #209's 8 "unknown" faces.
+1 m of the street centerline (measured on the 2026-12-09 Laurens snapshot: every sided expert
+NoSidewalk label is >= 1.0007 m off, every sideless one <= 0.9854 m). 159 of the 1,791 expert
+NoSidewalk labels there have no side; 39 of them sit on the streets of #209's 8 "unknown" faces.
 
 This script builds Jon's hand labels for those 159 and scores side rules against them:
 
@@ -16,8 +16,14 @@ This script builds Jon's hand labels for those 159 and scores side rules against
     # local: score the side rules on the sided labels and on Jon's exported verdicts
     python scripts/nosidewalk_sides.py score --verdicts <dir>/side_verdicts.json
 
-The page is blind: it shows the label in the image, the camera on an aerial map, and the two
-faces of the street in two colours, never a rule's guess. `crops` needs only numpy and Pillow.
+The page shows the label in the image, the camera on an aerial map, and the two faces of the
+street in two colours. It is NOT blind to the heading rule: the crop is centred on the label's
+bearing and `side_marks` draws, from the street's bearing, the bearings that face each side and
+which half of the screen is which face, so the label's position against those marks IS the
+heading rule's answer (review 1 of PR 213 found the marks imply the rule's side on 159 of 159).
+Agreement between hand sides made on this page and the rule is therefore not independent; the
+hand overrides of the rule are. `crops` needs only numpy and Pillow; the page loads Leaflet from
+unpkg and aerial tiles from Esri, so it needs the network.
 """
 import argparse
 import csv
@@ -70,10 +76,11 @@ def cmd_prepare(args):
             continue
         bearing = nl.label_bearing(lab)
         _, cam_cross, tangent = g.project(float(p['lat']), float(p['lng']))
-        lateral = -math.sin(math.radians(bearing - tangent))          # + = toward left
+        other = other_edge_m(geoms, lab['street_edge_id'], float(p['lat']), float(p['lng']))
         rec.update(geometry='ok', cam_lat=p['lat'], cam_lng=p['lng'],
                    cam_cross_m=round(cam_cross, 3), tangent_deg=round(tangent, 3),
-                   bearing_deg=round(bearing, 3), lateral_sin=round(lateral, 4))
+                   bearing_deg=round(bearing, 3), lateral_sin=round(lateral_sin(bearing, tangent), 4),
+                   other_edge_m='' if other is None else round(other, 3))
         out.append(rec)
         if not lab['side']:
             jobs.append({'label_id': lab['label_id'], 'pano_id': lab['pano_id'],
@@ -86,6 +93,35 @@ def cmd_prepare(args):
     n_sideless = sum(1 for r in out if not r['stored_side'])
     print(f'{len(out)} expert NoSidewalk labels, {n_sideless} sideless, '
           f"{sum(r['geometry'] != 'ok' for r in out)} without geometry; {len(jobs)} crop jobs")
+
+
+def lateral_sin(bearing, tangent):
+    """How far the camera-to-label bearing points to the LEFT of the street's digitized direction:
+    -sin(bearing - tangent), so > 0 = left (the side #201 and Project Sidewalk call 'left').
+
+    Example: a street running due north (tangent 0) and a label due west (bearing 270):
+        >>> round(lateral_sin(270.0, 0.0), 6)
+        1.0
+    """
+    return -math.sin(math.radians(bearing - tangent))
+
+
+def other_edge_m(geoms, edge_id, lat, lng):
+    """Distance (m) from the camera to the nearest OTHER Project Sidewalk street edge whose closest
+    point to the camera is interior to that edge (not one of its end nodes), or None if there is none.
+
+    The corner test in `score` flags a label when this is smaller than the camera's offset from its
+    own street: the camera then sits nearer a cross street than the labelled one. Requiring an
+    interior foot keeps the edges that only meet the labelled one at a shared node (its continuation
+    past an intersection) from flagging every label near a node."""
+    best = None
+    for e, g in geoms.items():
+        if e == edge_id:
+            continue
+        s, cross, _ = g.project(lat, lng)
+        if 0.0 < s < g.length and (best is None or abs(cross) < best):
+            best = abs(cross)
+    return best
 
 
 def write_csv(path, rows):
@@ -204,7 +240,9 @@ def side_marks(tangent, label_bearing, camera_heading):
 
     Uses only the street's orientation, never the camera position, so a camera recorded metres off
     the street cannot move them. The context crop is centred on the label's bearing and spans
-    +-CTX_HALF_DEG; the strip is the whole 360, centred on the camera heading."""
+    +-CTX_HALF_DEG; the strip is the whole 360, centred on the camera heading. Because the label sits
+    at the crop's centre, its place against these marks is the heading rule's answer: the marks
+    show the rater the rule's side (see the module docstring)."""
     out = {'ctx': [], 'strip': [], 'ctx_along': None, 'strip_along': []}
     for side, normal in (('left', tangent - 90.0), ('right', tangent + 90.0)):
         rel = wrap180(normal - label_bearing)
@@ -222,6 +260,32 @@ def side_marks(tangent, label_bearing, camera_heading):
     return out
 
 
+def page_item(r, g, camera_heading):
+    """One label's entry in the review page: map lines, the two faces, their compass names, marks.
+
+    `r` is a labels.csv row, `g` its street's EdgeGeom. The blue face ('left', keys 1) is the one
+    left of the edge's digitized direction, drawn FACE_OFFSET_M to that side."""
+    tangent = float(r['tangent_deg']) if r.get('tangent_deg') else None
+    cam = [float(r['cam_lat']), float(r['cam_lng'])] if r.get('cam_lat') else None
+    ray = None
+    if cam is not None:
+        b = math.radians(float(r['bearing_deg']))
+        dlat = RAY_M * math.cos(b) / 111_320.0
+        dlng = RAY_M * math.sin(b) / (111_320.0 * math.cos(math.radians(cam[0])))
+        ray = [cam, [cam[0] + dlat, cam[1] + dlng]]
+    no_marks = {'ctx': [], 'strip': [], 'ctx_along': None, 'strip_along': []}
+    return {'id': int(r['label_id']), 'uid': r['label_uid'],
+            'street': int(r['street_edge_id']), 'tags': r['tags'],
+            'cam': cam, 'ray': ray,
+            'line': [[round(lat, 7), round(lng, 7)] for lat, lng in
+                     (g.frame.to_latlng(x, y) for x, y in g.xy)],
+            'left': offset_line(g, FACE_OFFSET_M), 'right': offset_line(g, -FACE_OFFSET_M),
+            'left_name': compass8((tangent - 90) % 360) if tangent is not None else '?',
+            'right_name': compass8((tangent + 90) % 360) if tangent is not None else '?',
+            'marks': (side_marks(tangent, float(r['bearing_deg']), camera_heading)
+                      if r.get('geometry') == 'ok' and camera_heading is not None else no_marks)}
+
+
 def cmd_page(args):
     import nosidewalk_laurens as nl
     snap = nl.study_snapshot()
@@ -232,31 +296,13 @@ def cmd_page(args):
     labels.sort(key=lambda r: (int(r['street_edge_id']), int(r['label_id'])))
     heading = {r['label_id']: float(r['camera_heading'])
                for r in csv.DictReader(open(SIDES_DIR / 'crop_jobs.csv', encoding='utf-8'))}
-    items = []
-    for r in labels:
-        g = geoms[int(r['street_edge_id'])]
-        tangent = float(r['tangent_deg']) if r.get('tangent_deg') else None
-        left_name = compass8((tangent - 90) % 360) if tangent is not None else '?'
-        right_name = compass8((tangent + 90) % 360) if tangent is not None else '?'
-        cam = [float(r['cam_lat']), float(r['cam_lng'])] if r.get('cam_lat') else None
-        ray = None
-        if cam is not None:
-            b = math.radians(float(r['bearing_deg']))
-            dlat = RAY_M * math.cos(b) / 111_320.0
-            dlng = RAY_M * math.sin(b) / (111_320.0 * math.cos(math.radians(cam[0])))
-            ray = [cam, [cam[0] + dlat, cam[1] + dlng]]
-        items.append({'id': int(r['label_id']), 'uid': r['label_uid'],
-                      'street': int(r['street_edge_id']), 'tags': r['tags'],
-                      'cam': cam, 'ray': ray,
-                      'line': [[round(lat, 7), round(lng, 7)] for lat, lng in
-                               (g.frame.to_latlng(x, y) for x, y in g.xy)],
-                      'left': offset_line(g, FACE_OFFSET_M), 'right': offset_line(g, -FACE_OFFSET_M),
-                      'left_name': left_name, 'right_name': right_name,
-                      'marks': side_marks(float(r['tangent_deg']), float(r['bearing_deg']),
-                                          heading[r['label_id']])})
+    items = [page_item(r, geoms[int(r['street_edge_id'])], heading.get(r['label_id'])) for r in labels]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     recheck = [int(x) for x in args.recheck.split(',')] if args.recheck else None
+    unknown = sorted(set(recheck or []) - {it['id'] for it in items})
+    if unknown:
+        raise SystemExit(f'--recheck: {unknown} are not among the {len(items)} sideless labels')
     name = 'side_recheck.html' if recheck else 'side_review.html'
     html = (PAGE.replace('__ITEMS__', json.dumps(items)).replace('__SERVER__', nl.SERVER)
             .replace('__RECHECK__', json.dumps(recheck)))
@@ -414,21 +460,91 @@ show();
 
 
 # --- score -----------------------------------------------------------------------------------
+VERDICTS = ('left', 'right', 'unsure')
+TRUTH_KEYS = ('truth', 'truth_hand')
+BANDS = (('camera_0_4m', 0, 4), ('camera_4_8m', 4, 8), ('camera_8m_plus', 8, 1e9))
+BOOTSTRAP_METHOD = ("each truth bootstrapped as #209 bootstraps its own: AUC over streets resampled within that "
+                    "truth's discordant / other strata; discordant AUC over that truth's discordant streets alone")
+CORNER_DEFINITION = ("other_edge_m < |cam_cross_m|: the camera is nearer another Project Sidewalk street edge "
+                     "(its closest point interior to that edge) than the labelled one")
+
+
 def heading_side(r):
-    """The heading rule (SidewalkWebpage#2886's 'heading method'): the sign of the angle between
-    the camera-to-label bearing and the street's bearing at the camera's foot. Never reads the
-    estimated label position, so it can decide the sub-metre band the stored side leaves empty."""
-    return 'left' if float(r['lateral_sin']) > 0 else 'right'
+    """The heading rule (SidewalkWebpage#2886's 'heading method'): which side of the street's digitized
+    direction the camera-to-label bearing points to. Never reads the estimated label position, so it can
+    decide the sub-metre band the stored side leaves empty.
+
+    Reads the SIGN of `lateral_sin`, the sign of a zero included: prepare rounds to 4 decimals and
+    Python keeps the sign of a value rounded to zero (-1e-6 -> -0.0), so a tiny lateral still reads on
+    its own side. Only an exact 0 (bearing exactly along the street) is a tie; it reads left.
+
+    Example:
+        >>> heading_side({'lateral_sin': '0.0'}), heading_side({'lateral_sin': '-0.0'})
+        ('left', 'right')
+    """
+    return 'left' if math.copysign(1.0, float(r['lateral_sin'])) > 0 else 'right'
+
+
+def at_corner(r):
+    """The corner test (#2886's RQ5 idea, CORNER_DEFINITION). Needs prepare's `other_edge_m`."""
+    v = r.get('other_edge_m')
+    return v not in (None, '') and float(v) < abs(float(r['cam_cross_m']))
+
+
+def check_verdicts(labels, verdicts):
+    """Refuse a verdict file that does not cover exactly the sideless labels, or holds another value."""
+    sideless = {u for u, r in labels.items() if not r['stored_side']}
+    if set(verdicts) != sideless:
+        raise SystemExit(f'verdicts cover {len(verdicts)} labels, expected the {len(sideless)} sideless ones')
+    bad = sorted({v for v in verdicts.values() if v not in VERDICTS})
+    if bad:
+        raise SystemExit(f'verdict values {bad}: expected one of {VERDICTS}')
+
+
+def rule_agreement(labels, verdicts):
+    """The heading rule against the hand sides and against the stored side, by camera offset band
+    (|cam_cross_m|, metres from the centerline), plus the two checks section 4.1 and 5 quote: hand
+    answers within one camera-and-street group, and the corner test."""
+    check_verdicts(labels, verdicts)
+    by_id = lambda u: int(u.split(':')[1])  # noqa: E731
+    decided = {u: v for u, v in verdicts.items() if v in ('left', 'right')}
+    agree = {u for u in decided if heading_side(labels[u]) == decided[u]}
+    sided = [r for r in labels.values() if r['stored_side']]
+    rule = {'hand_n_rated': len(verdicts), 'hand_n_decided': len(decided), 'hand_n_unsure': len(verdicts) - len(decided),
+            'heading_agrees_with_hand': len(agree),
+            'heading_disagrees_with_hand': sorted(set(decided) - agree, key=by_id),
+            'stored_n': len(sided),
+            'heading_agrees_with_stored': sum(heading_side(r) == r['stored_side'] for r in sided)}
+    bands = {}
+    for name, lo, hi in BANDS:
+        h = [u for u in decided if lo <= abs(float(labels[u]['cam_cross_m'])) < hi]
+        st = [r for r in sided if lo <= abs(float(r['cam_cross_m'])) < hi]
+        bands[name] = {'hand': [sum(u in agree for u in h), len(h)],
+                       'stored': [sum(heading_side(r) == r['stored_side'] for r in st), len(st)]}
+    rule['by_camera_offset'] = bands
+    groups = {}
+    for u in decided:
+        groups.setdefault((labels[u]['pano_id'], labels[u]['street_edge_id']), set()).add(decided[u])
+    rule['camera_street_groups'] = {'n': len(groups), 'n_mixed': sum(len(v) > 1 for v in groups.values())}
+    flagged = [u for u in decided if at_corner(labels[u])]
+    rule['corner_test'] = {'definition': CORNER_DEFINITION,
+                           'misses_flagged': sorted((u for u in flagged if u not in agree), key=by_id),
+                           'agreements_flagged': sum(u in agree for u in flagged)}
+    return rule
 
 
 def hand_truth(faces, labels, verdicts):
     """{face_uid: truth} with #209's unknown faces resolved by the hand sides: absent if any
-    hand-sided label sits on the face, else present. Known faces keep #209's primary truth."""
+    hand-sided label sits on the face, else present. Known faces keep #209's primary truth.
+    'unsure' verdicts side nothing; any other value is refused."""
     on_face = {}
     for uid, side in verdicts.items():
-        if side in ('left', 'right'):
-            r = labels[uid]
-            on_face.setdefault(f"laurens:{r['street_edge_id']}:{side}", []).append(uid)
+        if side == 'unsure':
+            continue
+        if side not in ('left', 'right'):
+            raise ValueError(f'{uid}: verdict {side!r}')
+        r = labels[uid]
+        on_face.setdefault(f"laurens:{r['street_edge_id']}:{side}", []).append(uid)
     out = {}
     for f in faces:
         t = f['truth']
@@ -438,39 +554,17 @@ def hand_truth(faces, labels, verdicts):
     return out
 
 
-def cmd_score(args):
-    import nosidewalk_laurens as nl
-    data = nl.DATA_DIR
-    verdicts = json.loads(Path(args.verdicts).read_text(encoding='utf-8'))['verdicts']
-    labels = {r['label_uid']: r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))}
-    sideless = {u for u, r in labels.items() if not r['stored_side']}
-    if set(verdicts) != sideless:
-        raise SystemExit(f'verdicts cover {len(verdicts)} labels, expected the {len(sideless)} sideless ones')
-    # 1. the heading rule against the hand sides, and against the stored side where one exists
-    decided = {u: v for u, v in verdicts.items() if v in ('left', 'right')}
-    agree = [u for u in decided if heading_side(labels[u]) == decided[u]]
-    sided = [r for r in labels.values() if r['stored_side']]
-    rule = {'hand_n_rated': len(verdicts), 'hand_n_decided': len(decided), 'hand_n_unsure': len(verdicts) - len(decided),
-            'heading_agrees_with_hand': len(agree),
-            'heading_disagrees_with_hand': sorted(set(decided) - set(agree), key=lambda u: int(u.split(':')[1])),
-            'stored_n': len(sided),
-            'heading_agrees_with_stored': sum(heading_side(r) == r['stored_side'] for r in sided)}
-    bands = {}
-    for name, lo, hi in (('camera_0_4m', 0, 4), ('camera_4_8m', 4, 8), ('camera_8m_plus', 8, 1e9)):
-        h = [u for u in decided if lo <= abs(float(labels[u]['cam_cross_m'])) < hi]
-        st = [r for r in sided if lo <= abs(float(r['cam_cross_m'])) < hi]
-        bands[name] = {'hand': [sum(heading_side(labels[u]) == decided[u] for u in h), len(h)],
-                       'stored': [sum(heading_side(r) == r['stored_side'] for r in st), len(st)]}
-    rule['by_camera_offset'] = bands
-    # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
-    faces = [r for r in nl.nz.read_csv(data / 'face_scores.csv')]
+def face_rows(faces, labels, verdicts, sources):
+    """#209's face rows (face_scores.csv) with `truth_hand` and, per truth, `disc_<truth>`: the street
+    has one absent and one present face under that truth. Under `truth` that is #209's own pattern AP,
+    which is checked."""
     ht = hand_truth(faces, labels, verdicts)
     rows = []
     for f in faces:
         row = dict(f)
         row['street_edge_id'] = int(f['street_edge_id'])
         row['truth_hand'] = ht[f['face_uid']]
-        for src in nl.SOURCES:
+        for src in sources:
             v = f.get(f'score_{src}')
             row[f'score_{src}'] = float(v) if v not in (None, '') else None
         rows.append(row)
@@ -478,15 +572,34 @@ def cmd_score(args):
     for r in rows:
         by_street.setdefault(r['street_edge_id'], {})[r['street_side']] = r
     for r in rows:
-        for tk in ('truth', 'truth_hand'):
-            pair = {s: by_street[r['street_edge_id']][s][tk] for s in nl.SIDES}
-            r[f'disc_{tk}'] = sorted(pair.values()) == ['absent', 'present']
-        r['stratum'] = 'D' if r['disc_truth_hand'] else 'O'
+        for tk in TRUTH_KEYS:
+            pair = [by_street[r['street_edge_id']][s][tk] for s in ('left', 'right')]
+            r[f'disc_{tk}'] = sorted(pair) == ['absent', 'present']
+        if 'pattern' in r and r['disc_truth'] != (r['pattern'] == 'AP'):
+            raise SystemExit(f"{r['face_uid']}: discordance under truth disagrees with #209's pattern {r['pattern']}")
+    return rows
+
+
+def stratified(rows, tk):
+    """Copies of `rows` with #209's bootstrap stratum for truth `tk`: 'D' on its discordant streets, else 'O'."""
+    return [dict(r, stratum='D' if r[f'disc_{tk}'] else 'O') for r in rows]
+
+
+def cmd_score(args):
+    import nosidewalk_laurens as nl
+    verdicts = json.loads(Path(args.verdicts).read_text(encoding='utf-8'))['verdicts']
+    labels = {r['label_uid']: r for r in csv.DictReader(open(SIDES_DIR / 'labels.csv', encoding='utf-8'))}
+    # 1. the heading rule against the hand sides, and against the stored side where one exists
+    rule = rule_agreement(labels, verdicts)
+    # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
+    faces = nl.nz.read_csv(nl.DATA_DIR / 'face_scores.csv')
+    rows = face_rows(faces, labels, verdicts, nl.SOURCES)
     prev = nl.seattle_prevalence()
+    unknown_streets = {f['street_edge_id'] for f in faces if f['truth'] == 'unknown'}
 
     def block(rr):
         out = {}
-        for tk in ('truth', 'truth_hand'):
+        for tk in TRUTH_KEYS:
             for src in nl.SOURCES:
                 m = nl.metric_block(rr, tk, f'score_{src}', nl.SEATTLE_TAU_GSV, prev)
                 for k in ('n', 'n_absent', 'n_present', 'auc', 'recall', 'specificity'):
@@ -495,22 +608,56 @@ def cmd_score(args):
                 out[f'{tk}|{src}|disc_auc'] = d.get('auc')
                 out[f'{tk}|{src}|disc_n_streets'] = len({r['street_edge_id'] for r in rr if r[f'disc_{tk}']})
         return out
-    result = {'rule': rule, 'unknown_faces_resolved': {f['face_uid']: ht[f['face_uid']]
-                                                       for f in faces if f['truth'] == 'unknown'},
+
+    def cis(rr):
+        """95% CIs of the AUC and the discordant AUC, per BOOTSTRAP_METHOD."""
+        out = {}
+        for tk in TRUTH_KEYS:
+            def auc(smp):
+                return {src: nl.metric_block(smp, tk, f'score_{src}').get('auc') for src in nl.SOURCES}
+            st = stratified(rr, tk)
+            reps = nl.paired_bootstrap(st, auc, args.n_boot)
+            disc = [r for r in st if r['stratum'] == 'D']
+            n_disc = len({r['street_edge_id'] for r in disc})
+            dreps = nl.paired_bootstrap(disc, auc, args.n_boot) if n_disc >= nl.DISC_CI_MIN_STREETS else []
+            for src in nl.SOURCES:
+                out[f'{tk}|{src}|auc'] = nl.nz.ci(reps, src)
+                out[f'{tk}|{src}|disc_auc'] = nl.nz.ci(dreps, src)
+        return out
+    result = {'rule': rule,
+              'unknown_faces_resolved': {r['face_uid']: r['truth_hand'] for r in rows if r['truth'] == 'unknown'},
+              'sideless_on_unknown_face_streets': sum(1 for r in labels.values() if not r['stored_side']
+                                                      and r['street_edge_id'] in unknown_streets),
+              'bootstrap': {'seed': nl.SEED, 'n_boot': args.n_boot, 'method': BOOTSTRAP_METHOD},
               'populations': {}}
     for tag, rr in (('all', rows), ('test', [r for r in rows if r['split'] == 'test'])):
         point = block(rr)
-        reps = nl.paired_bootstrap(rr, block, args.n_boot)
-        result['populations'][tag] = {'point': point, 'ci95': {k: nl.nz.ci(reps, k) for k in point
-                                                               if k.endswith(('|auc', '|disc_auc'))}}
+        result['populations'][tag] = {'point': point, 'ci95': {k: v for k, v in cis(rr).items() if v is not None}}
+    # #209's published `truth` numbers must reproduce (AUC, CI, discordant AUC and its CI)
+    pub = json.loads((nl.DATA_DIR / 'metrics.json').read_text(encoding='utf-8'))
+    mismatch = []
+    for tag in ('all', 'test'):
+        mine, theirs = result['populations'][tag], pub['populations'][tag]
+        for src in nl.SOURCES:
+            k = f'truth|{src}|auc'
+            if mine['point'][k] != theirs['point'][k] or mine['ci95'].get(k) != theirs['ci95'][k]:
+                mismatch.append(f'{tag}|{k}')
+    for src in nl.SOURCES:
+        d, mine = pub['descriptive'][f'discordant|{src}'], result['populations']['all']
+        if mine['point'][f'truth|{src}|disc_auc'] != d['auc'] or mine['ci95'].get(f'truth|{src}|disc_auc') != d['auc_ci95']:
+            mismatch.append(f'all|truth|{src}|disc_auc')
+    result['truth_reproduces_209'] = {'checked': 'point + ci95 of AUC (all, test) and discordant AUC (all)',
+                                      'mismatches': mismatch}
     out = SIDES_DIR / 'side_metrics.json'
     with open(out, 'w', encoding='utf-8', newline='\n') as f:   # LF on every OS: byte-identical re-runs
         f.write(json.dumps(result, indent=1, sort_keys=True) + '\n')
     print(json.dumps(rule, indent=1))
+    print(f"sideless labels on unknown-face streets: {result['sideless_on_unknown_face_streets']}; "
+          f"#209 truth mismatches: {mismatch or 'none'}")
     for tag in ('all', 'test'):
         P, C = result['populations'][tag]['point'], result['populations'][tag]['ci95']
         for src in nl.SOURCES:
-            for tk in ('truth', 'truth_hand'):
+            for tk in TRUTH_KEYS:
                 ci = C.get(f'{tk}|{src}|auc') or [float('nan')] * 2
                 dci = C.get(f'{tk}|{src}|disc_auc') or [float('nan')] * 2
                 print(f"{tag:4s} {src} {tk:10s} n={P[f'{tk}|{src}|n']:3d} AUC {P[f'{tk}|{src}|auc']:.3f} "

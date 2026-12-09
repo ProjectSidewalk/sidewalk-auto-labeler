@@ -1,4 +1,9 @@
 {
+ "bootstrap": {
+  "method": "each truth bootstrapped as #209 bootstraps its own: AUC over streets resampled within that truth's discordant / other strata; discordant AUC over that truth's discordant streets alone",
+  "n_boot": 2000,
+  "seed": 20261208
+ },
  "populations": {
   "all": {
    "ci95": {
@@ -7,32 +12,32 @@
      0.8815663119193428
     ],
     "truth_hand|gsv|disc_auc": [
-     0.49900756143667296,
-     0.7524102079395082
+     0.500945179584121,
+     0.7504725897920604
     ],
     "truth_hand|mly|auc": [
      0.7586637498835151,
      0.8748038772718553
     ],
     "truth_hand|mly|disc_auc": [
-     0.40831758034026466,
-     0.7713137996219279
+     0.40637996219281664,
+     0.7731568998109641
     ],
     "truth|gsv|auc": [
-     0.7765295891775201,
-     0.8860669628307593
+     0.782904953837674,
+     0.8851571127065784
     ],
     "truth|gsv|disc_auc": [
-     0.4394295953675588,
-     0.7370399739416462
+     0.44135802469135804,
+     0.7345679012345679
     ],
     "truth|mly|auc": [
-     0.7599486380836784,
-     0.878391899288451
+     0.7595935854581097,
+     0.8793157327586206
     ],
     "truth|mly|disc_auc": [
-     0.3610861034164358,
-     0.7958589645008329
+     0.35185185185185186,
+     0.7932098765432098
     ]
    },
    "point": {
@@ -77,32 +82,32 @@
      0.9005831173692036
     ],
     "truth_hand|gsv|disc_auc": [
-     0.4844290657439446,
-     0.8062283737024222
+     0.49480968858131485,
+     0.8063148788927331
     ],
     "truth_hand|mly|auc": [
      0.7266940940546572,
      0.8744177779879567
     ],
     "truth_hand|mly|disc_auc": [
-     0.356401384083045,
-     0.8235294117647058
+     0.35986159169550175,
+     0.8339100346020761
     ],
     "truth|gsv|auc": [
-     0.7887416908332345,
-     0.9074622711658196
+     0.7916144258836986,
+     0.9083544349118119
     ],
     "truth|gsv|disc_auc": [
-     0.41404257015306123,
-     0.8215561224489789
+     0.41420118343195267,
+     0.8165680473372781
     ],
     "truth|mly|auc": [
-     0.7218781738247283,
-     0.8727424242424241
+     0.7251957907154057,
+     0.8748461921850079
     ],
     "truth|mly|disc_auc": [
-     0.2781065088757396,
-     0.834319526627219
+     0.2838757396449704,
+     0.8461538461538461
     ]
    },
    "point": {
@@ -174,6 +179,17 @@
     ]
    }
   },
+  "camera_street_groups": {
+   "n": 137,
+   "n_mixed": 0
+  },
+  "corner_test": {
+   "agreements_flagged": 17,
+   "definition": "other_edge_m < |cam_cross_m|: the camera is nearer another Project Sidewalk street edge (its closest point interior to that edge) than the labelled one",
+   "misses_flagged": [
+    "laurens:4114"
+   ]
+  },
   "hand_n_decided": 159,
   "hand_n_rated": 159,
   "hand_n_unsure": 0,
@@ -186,6 +202,11 @@
    "laurens:4747"
   ],
   "stored_n": 1632
+ },
+ "sideless_on_unknown_face_streets": 39,
+ "truth_reproduces_209": {
+  "checked": "point + ci95 of AUC (all, test) and discordant AUC (all)",
+  "mismatches": []
  },
  "unknown_faces_resolved": {
   "laurens:109:left": "present",
