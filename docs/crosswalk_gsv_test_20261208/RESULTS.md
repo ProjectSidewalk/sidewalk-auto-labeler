@@ -107,23 +107,53 @@ labels lie on Teaneck run panos and 10 on St. Louis run panos. The full output i
 - **Not settled: recall.** Recall against all crosswalks in the area was not measured; "real crosswalks kept" is
   measured only among the detector's own labels.
 
+## Jon's decisions in this study
+
+| Date | Decision |
+|---|---|
+| 2026-12-08 | The Mapillary Vistas training licence (non-commercial) is fine for the gate's segmenter |
+| 2026-12-08 | Redraw St. Louis from a citywide cell grid rather than one ward (Amendment 1), before any imagery or detection |
+| 2026-12-09 | Evaluate the gate as it ships: the merged in-memory pixel path, not the overnight script's JPEG path (Amendment 2), before any sample or E1 run |
+| 2026-12-09 | Crosswalk sends stay on hold while the clustering work settles how to send (one label per crosswalk) |
+| 2026-12-09 | The 160 verdicts and notes in `ratings_<city>.csv`, rated blind on the standard page; 3 cards rated unsure |
+
 ## Replication
 
-All paths are relative to the repo root. The gate files, run results and raw label CSVs are inputs from the
-klone run (job 43947382, gate job 43969890). Their sha256s are recorded in `e1_freeze_gsv_2026-12-08.json`.
+All paths are relative to the repo root. In-repo:
+- the gate files (`crosswalk_gate_<city>.json`; sha256s match the freeze);
+- the samples and candidate lists;
+- the run records (`runs/<city>_gsv_xwalk/`: area, manifest, position check).
+
+**On the lab share**, everything else: `/projects/makeabilitylab/RampNet/archives/crosswalk_gsv_test_2026-12/`.
+- **Archive file:** `xwalk-gsv-test-2026-12.tar`, 387 MB, sha256 `a72c8057b3e25b7452458153212309a08dfb9f48c0edc5c4706b9c689c9ca43d`.
+- **Rating pages, as rated:** self-contained, with the crops embedded.
+- **The GSV panos they were cut from.** GSV does not re-fetch byte-exactly, so the panos are kept.
+- **City-wide data:** `results.jsonl` for both cities, the gate caches, and the klone sbatch files and logs.
+- **The `rawLabels` pulls:** Teaneck sha256 `6f551d12...`, St. Louis `66afa358...`.
+- **The Mapillary rating pages behind PR 206.**
+
+Each file is listed in the archive's README and SHA256SUMS. With `<A>` the unpacked archive:
 
 ```bash
 D=docs/crosswalk_gsv_test_20261208
+K=<A>/klone_run.tar   # tar xf it; runs land in repo-rio-linda/runs/<city>_gsv_xwalk/
 python scripts/crosswalk_gsv_test_20261208/score.py --freeze $D/e1_freeze_gsv_2026-12-08.json \
     --ratings teaneck=$D/ratings_teaneck.csv --ratings st-louis=$D/ratings_st-louis.csv --out $D/score.json
 python scripts/crosswalk_gsv_test_20261208/gsv_test.py table \
-    --gate teaneck=<teaneck crosswalk_gate.json> --gate st-louis=<st-louis crosswalk_gate.json> \
-    --city teaneck=<teaneck results.jsonl> --city st-louis=<st-louis results.jsonl> --out $D/citywide_counts.json
-python scripts/crosswalk_gsv_test_20261208/gsv_test.py human --gate teaneck=<...> --gate st-louis=<...> \
-    --city teaneck=<results.jsonl>,<teaneck_rawLabels_Crosswalk.csv>,<area.geojson> \
-    --city st-louis=<results.jsonl>,<st-louis_rawLabels_Crosswalk.csv>,<area.geojson> \
+    --gate teaneck=$D/crosswalk_gate_teaneck.json --gate st-louis=$D/crosswalk_gate_st-louis.json \
+    --city teaneck=<teaneck_gsv_xwalk/results.jsonl> --city st-louis=<st-louis_gsv_xwalk/results.jsonl> \
+    --out $D/citywide_counts.json
+python scripts/crosswalk_gsv_test_20261208/gsv_test.py human \
+    --gate teaneck=$D/crosswalk_gate_teaneck.json --gate st-louis=$D/crosswalk_gate_st-louis.json \
+    --city teaneck=<results.jsonl>,<A>/api/teaneck_rawLabels_Crosswalk.csv,runs/teaneck_gsv_xwalk/area.geojson \
+    --city st-louis=<results.jsonl>,<A>/api/st-louis_rawLabels_Crosswalk.csv,runs/st-louis_gsv_xwalk/area.geojson \
     --out $D/human_labels_exploratory.json
+# Rebuild the gate verdicts from scratch (GPU; labeler main at adcf2b21, see klone/gsv_gate.sbatch):
+python scripts/build_crosswalk_gate.py runs/<city>_gsv_xwalk   # needs that city's results.jsonl in the run dir
 ```
+
+A rebuilt gate re-fetches the panos from GSV, which may serve different imagery today, and it may run on a
+different GPU (fp16). The rated verdicts are therefore the committed gate files, not a rebuild.
 
 ## Where each number lives
 
@@ -132,6 +162,9 @@ python scripts/crosswalk_gsv_test_20261208/gsv_test.py human --gate teaneck=<...
 | Precision, real crosswalks kept, unsure, misses (per city and pooled) | `score.json` (from `score.py`) |
 | Jon's verdicts and notes | `ratings_teaneck.csv` (sha256 59801b25...), `ratings_st-louis.csv` (sha256 f245445f...) |
 | Frozen E1 verdict per card | `e1_freeze_gsv_2026-12-08.json` (commit aa1718d) |
+| E1 verdict for every city-wide label | `crosswalk_gate_teaneck.json`, `crosswalk_gate_st-louis.json` |
+| The 80 + 10 drawn cards per city, and the page's candidate list | `sample_<city>.json`, `candidates_<city>.csv` |
+| The pages, crops and panos Jon rated | lab-share archive (above) |
 | City-wide and per-year counts | `citywide_counts.json` |
 | Human-label matches | `human_labels_exploratory.json` |
 | False-positive categories | Jon's notes in the ratings CSVs, grouped by hand above |
