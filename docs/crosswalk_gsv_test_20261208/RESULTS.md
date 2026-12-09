@@ -3,6 +3,27 @@
 Written 2026-12-09 by Claude Opus 5.5 (`claude-opus-5-5`), after Jon rated both pages. The plan is
 [PREREGISTRATION.md](PREREGISTRATION.md), with Amendments 1 and 2. Nothing below changes that plan.
 
+> **Key takeaways**
+> 1. **E1 kept no false positive in either city.** Precision after E1 is 66/66 in Teaneck and 27/27 in St. Louis
+>    (pooled 93/93, Wilson [0.96, 1.00]); it removed all 61 false positives. Figure (a); `score.json`,
+>    `precision_e1`, `false_positives_removed`.
+> 2. **It kept Juneau's share of real crosswalks**: 66/68 and 27/28 (pooled 0.969 against Juneau's 0.967).
+>    Figure (b); `score.json`, `real_kept`.
+> 3. **The detector alone differs a lot between the cities** (0.86 in Teaneck, 0.36 in St. Louis, mostly brick
+>    roads and lane markings); after E1 the two agree. Figure (a), orange; `precision_as_sent`.
+> 4. **Counting the 3 unsure cards as wrong** (not pre-registered) still leaves the pooled precision at 0.969,
+>    above Juneau's 0.958. Figure (a), hollow diamonds; `precision_e1_unsure_as_no`.
+> 5. **Not measured: recall** against all crosswalks in the area, and how to send one label per crosswalk.
+
+![Precision as sent and after E1 per city and pooled, and the share of real crosswalks E1 keeps, with Wilson
+95% intervals and the Juneau freeze as dashed reference lines. After E1 every rated city is at 1.0 precision,
+and the real-kept shares sit on Juneau's 0.967 line.](fig_precision.png)
+
+*Figure. Does the Juneau-frozen gate hold on two new GSV cities? (a) Precision as sent (orange squares), after E1
+(blue dots, pre-registered) and after E1 with unsure counted as not-crosswalk (hollow diamonds); (b) the share of
+real crosswalks E1 keeps. Wilson 95% over cards; dashed lines are the Juneau freeze. Regenerate with
+`scripts/crosswalk_gsv_test_20261208/figures.py` (reads only `score.json`; data in `fig_precision.csv`).*
+
 ## What was tested
 
 **E1** is the Crosswalk send gate: `crosswalk_gate_v1` in labeler main, `scripts/build_crosswalk_gate.py`, and
@@ -141,9 +162,10 @@ Each file is listed in the archive's README and SHA256SUMS. With `<A>` the unpac
 
 ```bash
 D=docs/crosswalk_gsv_test_20261208
-K=<A>/klone_run.tar   # tar xf it; runs land in repo-rio-linda/runs/<city>_gsv_xwalk/
+# results.jsonl for both cities: tar xf <A>/klone_run.tar (runs land in repo-rio-linda/runs/<city>_gsv_xwalk/)
 python scripts/crosswalk_gsv_test_20261208/score.py --freeze $D/e1_freeze_gsv_2026-12-08.json \
     --ratings teaneck=$D/ratings_teaneck.csv --ratings st-louis=$D/ratings_st-louis.csv --out $D/score.json
+python scripts/crosswalk_gsv_test_20261208/figures.py --dir $D   # fig_precision.{png,svg,csv}, from score.json only
 python scripts/crosswalk_gsv_test_20261208/gsv_test.py table \
     --gate teaneck=$D/crosswalk_gate_teaneck.json --gate st-louis=$D/crosswalk_gate_st-louis.json \
     --city teaneck=<teaneck_gsv_xwalk/results.jsonl> --city st-louis=<st-louis_gsv_xwalk/results.jsonl> \
@@ -166,6 +188,7 @@ different GPU (fp16). The rated verdicts are therefore the committed gate files,
 |---|---|
 | Precision, real crosswalks kept, unsure, misses (per city and pooled) | `score.json` (from `score.py`) |
 | Worst-case sensitivity (unsure counted as not-crosswalk) | `score.json`, `precision_e1_unsure_as_no` (not pre-registered) |
+| The figure and every number plotted in it | `fig_precision.png` / `.svg`, `fig_precision.csv` (from `figures.py`, matplotlib 3.11.2) |
 | Jon's verdicts and notes | `ratings_teaneck.csv` (sha256 59801b25...), `ratings_st-louis.csv` (sha256 f245445f...) |
 | Frozen E1 verdict per card | `e1_freeze_gsv_2026-12-08.json` (commit aa1718d) |
 | E1 verdict for every city-wide label | `crosswalk_gate_teaneck.json`, `crosswalk_gate_st-louis.json` |
