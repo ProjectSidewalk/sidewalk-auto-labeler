@@ -375,9 +375,11 @@ Alt text, in order:
 ## 6. What remains, and decisions for Jon
 
 - **Remaining slices** (46,942 panos, about 10.4 h at 1.25 panos/s): the command above.
-- **Native-res archive (deferred; not started).** The retrain needs pixels. On makelab2:
-  - read `~/bayonne_archive.sh`, or the copy under
-    `/projects/makeabilitylab/sidewalk-auto-labeler/`, and clone it for `lyon`;
+- **Native-res archive (deferred at the time; done 2026-10-09, §8).** The retrain needs
+  pixels. On makelab2:
+  - clone `bayonne_archive.sh` for `lyon`. Both it and the resulting `lyon_archive.sh` are in
+    [`scripts/makelab_archive/`](../scripts/makelab_archive/README.md), copied from the share
+    on 2026-11-22;
   - check `df -h /projects/makeabilitylab` first. Lyon's 8192x4096 files are ~5 MB each,
     and the pool had 18 TB free on 2026-10-06;
   - a non-zero exit means the archive is not 1:1 (`makelab-archive-protocol`).

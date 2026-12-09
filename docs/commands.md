@@ -45,6 +45,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
+- [Crosswalk send gate](#crosswalk-send-gate)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -238,6 +239,8 @@ python scripts/export_benchmark.py runs/clovis/results.jsonl \
 # index.csv/decayed.txt are written beside a `panos/` dir (else into --out itself), so
 # per-city manifests never collide when several cities share an archive root.
 python scripts/export_benchmark.py runs/clovis/results.jsonl --out /path/to/archive/clovis/panos
+# The makelab2 drivers that ran this for every archived city (fetch.log, .done marker) are
+# copied verbatim in scripts/makelab_archive/; its README says which code each one ran.
 ```
 
 ## GSV depth harvest and stand-in planes
@@ -1421,6 +1424,147 @@ python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <sto
 # all do. The held-back labels are transform_record(..., range_gate=False) minus the gated payload.
 # Crosswalk fusion: fuse_sites.py --label-type Crosswalk (sites.Crosswalk.jsonl); its spec has no
 # fuse_overrides, so the association knobs are CurbRamp's.
+```
+
+## Rig persistence study (overnight)
+
+```bash
+# RIG PERSISTENCE. Flags a detection >= 0.30 when the same heatmap spot (within T px, seam-wrapped)
+# fires in >= K distinct non-stationary frames of its capture sequence; tunes (T, K, F) on Laurens,
+# freezes them, scores the other open cities against the 49 deg nadir mask (not applied here).
+# Refuses multi-type (#168) and non-default decode/border records. No network/GPU; ~3 min;
+# byte-identical on rerun. Verdict and caveats: docs/overnight/rig_persistence.md.
+python scripts/rig_persistence.py run --runs-root runs --benchmark-root ../RampNet/benchmark \
+    --out docs/overnight/data/rig_persistence        # --rule frozen|local|both, --cities ...
+```
+
+## Bearing refit study (overnight)
+
+```bash
+# BEARING REFIT. Bearing-only IRLS ray intersection (B) vs fusion's flat 2.6 m GLS (A) on one
+# frozen site set (tier 0.55, rig mask, >= 3 views); leave-pano-out azimuth error against RampNet
+# boxes/peaks, GT-free leave-one-view-out, and a wrong-height stress (2.0 / 3.2 m; B solvable
+# needs spread >= 10 deg on both sides). `run` writes per-city CSVs, `summarize` applies the
+# pre-registered rules. No network/GPU; 2-4 min per city. Doc: docs/overnight/bearing_refit.md.
+for c in richmond laurens bayonne paterson; do
+  python scripts/bearing_refit.py run $c --run-root runs --benchmark-root ../RampNet/benchmark
+done
+python scripts/bearing_refit.py summarize     # -> docs/overnight/data/bearing_refit/summary*
+```
+
+## Recall by tilt study (overnight)
+
+```bash
+# RECALL BY TILT. One row per GT ramp of the judged RampNet bundles (no run files), the pano's
+# pose in #113's convention, and the pre-registered three-clause rule (quartile gap, logistic
+# coefficient, within-rig x city pose shuffle). --lyon-tilt is REQUIRED to exist (Lyon's pose
+# source); the script raises rather than reading Lyon as unposed. Bundles must be CurbRamp-only.
+# ~10 s, seeded. Doc: docs/overnight/recall_by_tilt.md.
+python scripts/recall_by_tilt.py --benchmark-root ../RampNet/benchmark \
+    --lyon-tilt ../RampNet/analysis_out/pano_tilt/lyon.json \
+    --out docs/overnight/data/recall_by_tilt        # --quick: smoke draws only
+```
+
+## Best-view emission study (overnight)
+
+```bash
+# BEST-VIEW EMISSION. Arms choose which of today's labels to emit (all / one best-dip member per
+# fused site / random member / range gates), each scored at SERVER placement (ps_placement)
+# against the city inventory: anchored p90 distance, coverage at 3/5/8 m, workload, approximate
+# server clustering. The inventory is verified only when its sha256 matches
+# runs/<city>/inventory_oracle/inventory.json; any other file is a SUBSTITUTE and `verdict`
+# prints UNDETERMINED. VERDICT: FAIL on the verified 2026-09-26 snapshots (Gainesville reads the
+# first 35,204 lines of its grown results.jsonl; the doc's Replication stages a scratch runs
+# root). Needs numpy, scipy, shapely; no network. Doc: docs/overnight/best_view_emission.md.
+python scripts/best_view_emission.py score bend gainesville --runs-root <scratch>/runs
+python scripts/best_view_emission.py verdict
+```
+
+## Per-rig threshold study (overnight)
+
+```bash
+# PER-RIG THRESHOLD. Leave-one-city-out over 8 judged open-imagery RampNet bundles: a threshold
+# per camera rig (A2) vs one global threshold chosen the same way (A1) vs production's 0.30 (A0),
+# maximizing U = TP - lambda FP (lambda 1). Predictions are RampNet's low-floor op_cache (Lyon:
+# the run's stored peaks), cut to the 0.10 floor, exclude_border and the rig mask. Sub-0.55
+# precision is a lower bound (bundle trap). VERDICT: FAIL; 0.30 holds. ~40 s plus bootstrap
+# (2,000 draws, 200 rig shuffles), seeded. Doc: docs/overnight/per_rig_threshold.md.
+python scripts/per_rig_threshold.py --rampnet-root ../RampNet \
+    --out docs/overnight/data/per_rig_threshold          # --quick: smoke draws only
+```
+
+## Dual-corner split study (overnight)
+
+```bash
+# DUAL-CORNER SPLIT. Splits fused sites at their minimum-chi-square two-part cut and emits one
+# best-view label per part (scored like best_view_emission, at SERVER placement). `tune` reads
+# Bend only (the rule is frozen in the script); `score` runs both cities, tiers 0.30/0.55, frames
+# auto/2.6 m, the frozen rule and the exploratory `knee`. Same verified snapshots and scratch
+# runs root as best_view_emission (Gainesville = first 35,204 lines). VERDICT: FAIL in Gainesville
+# (all three clauses). Needs numpy, scipy, shapely; no network; about 15 min.
+# Doc: docs/overnight/dual_corner_split.md.
+python scripts/dual_corner_split.py tune bend --runs-root <scratch>/runs
+python scripts/dual_corner_split.py score bend gainesville --runs-root <scratch>/runs
+python scripts/dual_corner_split.py verdict
+```
+
+## Crosswalk FP filter study (overnight)
+
+```bash
+# CROSSWALK FP FILTERS. GT-free geometric filters for the Juneau Crosswalk pilot's labels:
+# rig-cell mask (A), steep-dip cut (B), dip x beside-the-vehicle band (C), A union the better
+# of B/C (D), each tuned on the non-random votes and confirmed once on the seeded random sample
+# (weighted to 3,579), with a random-removal control. VERDICT: C passes the registered rule but
+# is not independent of its design (design_leak_sensitivity.csv); nothing adopted. --results is
+# the CurbRamp run over the same panos (pano blocks only, for camera-to-travel offsets).
+# Stdlib only; ~20 s. Doc: docs/overnight/crosswalk_fp_filters.md.
+python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/validation \
+    --results runs/juneau/results.jsonl --out docs/overnight/data/crosswalk_fp_filters
+```
+
+## Overnight figures
+
+```bash
+# One takeaway figure per overnight study, from the committed CSVs only (no run files, no
+# network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
+python scripts/overnight_figures.py
+```
+
+## Crosswalk send gate
+
+Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
+
+```bash
+# BUILD (GPU; klone or any CUDA box): crosswalk_gate.json beside results.jsonl. Runs the Vistas
+# segmenter (pinned revision) on every pano with a Crosswalk detection >= 0.23 and writes one
+# verdict per detection, bound to the results file's sha256 + byte length. Pixels: --store first
+# (<id[:2]>/<id>.jpg or <id>.jpg), else the run's own source (fetch_pano, as main.py; Mapillary
+# needs MAPILLARY_ACCESS_TOKEN). A retryable fetch failure is retried (--fetch-retries 3, backoff
+# --fetch-backoff 15 60 240 s); a pano still without pixels is listed in the gate's no_pixels and
+# its labels dropped, and the run ends with "NOT GATED: N pano(s) ... M sendable label(s)".
+# Resumable through <gate>.cache.jsonl (not tracked); a pano without pixels is never reused from
+# it, so a re-run tries every one again. Retry BEFORE the first send: a started campaign resumes
+# under a rebuilt gate only if every verdict in the file is unchanged. The gate file is tracked. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
+python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
+# ...offline HF cache without refs/main: --checkpoint <cache>/snapshots/4772b6bf...
+
+# SEND: a Crosswalk send refuses a missing / stale / malformed / other-rule gate, drops what it
+# drops, prints "Held back by the send gate", and records crosswalk_gate {rule, segmenter
+# revision, gate sha256, verdicts_sha256} in the campaign entry. A campaign cannot switch rules
+# (gated <-> ungated) on resume, nor resume under a rebuilt gate whose verdicts differ anywhere in
+# the lines the file had at the last record write, sent or not (crosswalk-send-gate.md, "After a
+# partial send"). A gate listing panos without pixels refuses; --drop-ungated drops their labels
+# and records the flag, the sent lines' dropped-label count and the pano ids.
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --dry-run
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop-ungated
+# Send ungated (recorded as {overridden, reason}); a campaign sent before the gate existed
+# resumes only this way:
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-crosswalk-gate
+
+# SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
+python scripts/crosswalk_gate_score.py --page rio_linda_strat
+python scripts/crosswalk_gate_score.py --page richmond
 ```
 
 ## Tests

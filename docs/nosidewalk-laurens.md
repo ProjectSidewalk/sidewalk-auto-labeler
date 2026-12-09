@@ -244,8 +244,10 @@ Amendments are dated and demote the affected number to exploratory.
 | `score` (2,000 bootstrap reps), `figures` | local, about 1 min | `metrics.json`, `face_scores.csv`, `gallery.csv`, figures |
 
 Truth-blind checks after rendering: every live Mapillary compass matched the run record (max difference 0.00005°) and
-every live GSV heading matched (max 0.048°) (`views_summary.json`). #201 segmented on an A40; this run used a Quadro
-RTX 6000, under the same fp16 recipe, and both Laurens sources shared it, so the paired comparison is on one GPU.
+every live GSV heading matched (max 0.048°) (`views_summary.json`). #201 segmented its GSV views on an RTX 2080 Ti
+and its Mapillary views on an A40 (`docs/overnight/nosidewalk_zeroshot.md` section 2; its manifests record only the
+last job's device). This run used one Quadro RTX 6000 for both Laurens sources, under the same fp16 recipe, so the
+paired comparison is on one GPU.
 The segmentation environment is #201's: the same klone interpreter (`nosidewalk_zeroshot_klone.sh`'s default
 `PY_GPU`), torch 2.6.0, transformers 5.15.0, model revision `4772b6bf`, read from both runs' `segment_manifest.json`.
 Both runs' logs print the same transformers load report (section 5, clarification C3).
@@ -362,7 +364,8 @@ above it; about half of absent faces are too.
 
 ## 5. Amendments
 
-None to the rules, metrics or readings. Two notes, made after scoring and changing no number:
+No amendment to a rule, metric or number; C1 and C4 reword two readings. Two notes, made after scoring and changing
+no number:
 
 - 2026-12-08: the `metrics.json` key `gallery_faces` was renamed `gallery_rows`, because it counts gallery rows
   (one per view), not faces. `score` re-run: identical output apart from the key.
@@ -388,10 +391,10 @@ other value is byte-for-byte the same, and `face_scores.csv` and `gallery.csv` a
   `swin.layernorm.{weight,bias}` MISSING (newly initialised) and `relative_position_index` UNEXPECTED. So "unchanged"
   holds for the model as loaded, not only for the script. Whether those two parameters affect the label maps was not
   tested here. A re-run under another transformers version is a different arm until shown otherwise. Only the GPU
-  differed (A40 for Seattle, Quadro RTX 6000 here). Evidence: for Laurens, `klone_logs/nszs-43953739.out` and
-  `segment_manifest.json.gz`. For Seattle, #201's repo files record neither, so the load reports, the log hashes and
-  the manifest's versions were read on klone (read-only, #201's scrubbed work dir) and committed in
-  `seattle_201_segment_env.txt`.
+  differed (Seattle: RTX 2080 Ti for GSV, A40 for Mapillary; here one Quadro RTX 6000). Evidence: for Laurens,
+  `klone_logs/nszs-43953739.out` and `segment_manifest.json.gz`. For Seattle, #201's repo files record neither, so
+  the load reports, the log hashes and the manifest's versions were read on klone (read-only, #201's scrubbed work
+  dir) and committed in `seattle_201_segment_env.txt`.
 - **C4, the side-swap null.** On a discordant street the swap score of a face is the other face's score, so swap
   AUC = 1 − AUC there. The comparison 2.7 registered is therefore not evidence; the null for discordant AUC is 0.5.
   A CI for discordant AUC (`descriptive.discordant|<source>.auc_ci95`) was added to `score`: the same street
@@ -491,10 +494,15 @@ torch 2.6.0, transformers 5.15.0, fp16, Quadro RTX 6000 (klone `ckpt-all`). View
 streetlevel 0.12.10, numpy 2.2.6, Pillow 12.0.0. Score and figures: Python 3.12.13, numpy 2.5.1, matplotlib 3.11.2,
 Pillow 12.3.0. Runtimes in section 3.
 
-**For archiving to the lab share** (klone scrubbed storage purges after 21 days), under
-`/gscratch/scrubbed/jfroehli/nosidewalk-laurens-2026-12/work/`: `views/gsv/` (1,480 JPEGs, 619.6 MB), `views/mly/`
-(1,526 JPEGs, 538.6 MB), `labels/` (3,006 PNG label maps + `segment_manifest.json`, 26.1 MB), and the
-`fetched_*.jsonl` logs; per-file sha256 in `input_manifest.json.gz`. The source panos are already archived.
+**Archive (2026-12-09).** klone's scrubbed work dir purges after 21 days, so its outputs are on the lab share at
+`/projects/makeabilitylab/RampNet/archives/nosidewalk_laurens_208/`: `nosidewalk_laurens_208.tar` (652.8 MB, sha256
+`43578f578bbb7a48caa09721214f830a1fce4e780d6a4355cb10c1c47159e752`, in `nosidewalk_laurens_208.tar.sha256`), a README,
+`files.list` and `SHA256SUMS` (4,499 files). The tar holds the work dir and logs: `views/gsv/` (1,480 JPEGs),
+`labels/` (3,006 PNG label maps + `segment_manifest.json`) and the `fetched_*.jsonl` logs. **`views/mly/` is left
+out on purpose:** the Mapillary views rebuild byte-exactly from the archived source panos (10 of 10 `image_sha256`
+matched), while the GSV views do not, because they were fetched at Google's zoom 3 (4096×2048) and the archives hold
+zoom 5. Verify with `sha256sum -c nosidewalk_laurens_208.tar.sha256`, then after `tar -xf`, `sha256sum -c SHA256SUMS`;
+per-view sha256 are also in `input_manifest.json.gz`.
 
 ## 8. Where each number lives
 
