@@ -1,0 +1,137 @@
+# Prospective test of the E1 Crosswalk gate on GSV: St. Louis and Teaneck (results)
+
+Written 2026-12-09 by Claude Opus 5.5 (`claude-opus-5-5`), after Jon rated both pages. The plan is
+[PREREGISTRATION.md](PREREGISTRATION.md), with Amendments 1 and 2. Nothing below changes that plan.
+
+## What was tested
+
+**E1** is the Crosswalk send gate: `crosswalk_gate_v1` in labeler main, `scripts/build_crosswalk_gate.py`, and
+`docs/crosswalk-send-gate.md`. The crosswalk detector (crosswalk_s4) proposes a label. A separate street-scene
+segmenter then looks at the same pano:
+- the model is Mask2Former trained on Mapillary Vistas, with its crosswalk classes 8 and 23;
+- it views the pano through six 90° views pitched down 30°.
+
+The label is kept only if a pixel the segmenter calls crosswalk lies within 0.02 of it (x/W, y/H). The rule was
+frozen on Juneau: precision 0.958, keeping 0.967 of real crosswalks. It was not tuned on either city here.
+
+- **Freeze.** Each city's 80 cards were drawn at random from its sendable labels (confidence ≥ 0.23, rig mask,
+  range gate). Their E1 verdicts were frozen and pushed (commit aa1718d) before any rating page existed.
+- **Rating.** Jon rated the cards blind, on the standard `score_274.py cards --blind --definition paint_brick`
+  page.
+- **Unsure cards.** Unsure ratings are reported and left out of every precision. No card needed the reserve.
+
+## Primary result (section 6)
+
+| | Precision as sent | **Precision after E1** | **Real crosswalks E1 keeps** | FPs E1 removes | Unsure |
+|---|---|---|---|---|---|
+| Teaneck | 68/79 = 0.861 [0.77, 0.92] | **66/66 = 1.000 [0.95, 1.00]** | **66/68 = 0.971 [0.90, 0.99]** | 11/11 | 1 |
+| St. Louis | 28/78 = 0.359 [0.26, 0.47] | **27/27 = 1.000 [0.88, 1.00]** | **27/28 = 0.964 [0.82, 0.99]** | 50/50 | 2 |
+| Pooled (secondary) | 96/157 = 0.611 [0.53, 0.68] | **93/93 = 1.000 [0.96, 1.00]** | **93/96 = 0.969 [0.91, 0.99]** | 61/61 | 3 |
+| Juneau (reference) | | 0.958 | 0.967 | | |
+
+Brackets are Wilson 95% intervals over cards. Cards from one pano are not independent:
+- Teaneck's 80 cards come from 75 panos, and St. Louis's from 67.
+- St. Louis's 23 brick-road false positives come from 16 panos.
+
+So the intervals are somewhat narrower than the data justify.
+
+**Reading.** On GSV, E1 kept no false positive in either city. It also kept as many real crosswalks as it did on
+Juneau. The detector alone differs a lot between the two cities: 0.86 in Teaneck, 0.36 in St. Louis. After E1, the
+two cities agree.
+
+### The cases E1 got wrong, or that were close
+
+- **Real crosswalks E1 dropped (3):**
+  - `teaneck:QlMeA62sSblabdyMX1lIKA:1` (confidence 0.519): nearest crosswalk pixel at 0.024, just outside 0.02.
+  - `teaneck:xCo8HRfHvHqG7-6zIlFknA:4` (confidence 0.230): nearest crosswalk pixel at 0.037. Jon's note: "Crosshair
+    falls just outside the actual crosswalk but yellow captures it". The yellow is the page's detection outline.
+  - `st-louis:gSS59GWEE9yEwJ2clcHXYA:0` (confidence 0.456): no crosswalk pixel anywhere in the pano.
+- **Unsure (3), all kept by E1:**
+  - `teaneck:SWS0CctSmbANWGn38WhyPA:3`: "I would say yes if forced to vote".
+  - `st-louis:vzl-8_ZJ6b7K_1SeWVo1jw:0`: a very faint crosswalk, with the crosshair on the stop line.
+  - `st-louis:m_MrfMd5I5xQzlW5YSznxg:2`: no note.
+
+### What the detector's false positives were (Jon's notes)
+
+E1 removed every one of these. They describe the raw detector, not what would be sent.
+
+| St. Louis (50) | n | Teaneck (11) | n |
+|---|---|---|---|
+| Brick road or alley | 23 | Text painted on the road ("YIELD", "ONLY", "MPH 25", no-park) | 4 |
+| Bike lane, turn lane, markings parallel to the road | 13 | Parking-lot stripes | 3 |
+| Road blemishes or debris | 5 | Snow on a road or driveway | 2 |
+| Rail track | 3 | Double yellow line | 1 |
+| Driveway, plain road, stairs, "STREET CALM" paint, white curb, no note | 6 | Car | 1 |
+
+In St. Louis the false positives have lower confidence than the real crosswalks (median 0.36 vs 0.59). They also
+sit lower in the pano (median y 0.64 vs 0.55), so they are closer to the camera.
+
+## City-wide counts (section 7)
+
+| | Panos | Labels as sent | /100 panos | E1 kept | /100 panos | Without pixels |
+|---|---|---|---|---|---|---|
+| Teaneck | 3,039 | 1,624 | 53.4 | 1,376 | 45.3 | 0 |
+| St. Louis | 2,103 | 873 | 41.5 | 332 | 15.8 | 0 |
+
+Rows by GSV capture year are in [citywide_counts.json](citywide_counts.json). Most years have too few panos to read
+anything into them. The two big years per city, 2025 and 2026, keep the same pattern as the city totals:
+- Teaneck keeps 0.92 and 0.83 of its labels;
+- St. Louis keeps 0.16 and 0.44.
+
+These counts are per-view labels, not crosswalks. Each crosswalk is labelled several times, from neighbouring panos
+and more than once per pano (the clustering session's finding, SidewalkWebpage#6117). They must not be read as a
+crosswalk inventory.
+
+## Human Crosswalk labels (section 8, exploratory, descriptive only)
+
+Human labels come from `rawLabels?labelType=Crosswalk`, without SidewalkAI. Teaneck's were pulled 2026-12-08 and
+St. Louis's 2026-12-09.
+
+| | Human labels in area | s4 labels within 10 m of a human label, as sent → after E1 | Human labels in area within 10 m of an s4 label, as sent → after E1 |
+|---|---|---|---|
+| Teaneck | 657 | 0.873 → 0.962 | 601 → 596 (0.915 → 0.907) |
+| St. Louis | 50 | 0.313 → 0.723 | 47 → 47 (0.94 → 0.94) |
+
+These shares move the same way as the rated precision. They are not a precision, because human coverage of
+either area is incomplete. Same-pano matches are rare, because human labels sit on different panos: 113 human
+labels lie on Teaneck run panos and 10 on St. Louis run panos. The full output is in
+[human_labels_exploratory.json](human_labels_exploratory.json).
+
+## What this does and does not settle
+
+- **Settled.** On two new GSV cities, rated prospectively, E1 as it ships held Juneau's precision and kept the
+  same share of real crosswalks.
+- **Not settled: how to send.** Crosswalk sends stay on hold pending the clustering work: one label per
+  crosswalk, against today's several per-view labels. That work is SidewalkWebpage#6117 and labeler#210/#211.
+  Any send needs Jon's clearance of the exact plan.
+- **Not settled: recall.** Recall against all crosswalks in the area was not measured; "real crosswalks kept" is
+  measured only among the detector's own labels.
+
+## Replication
+
+All paths are relative to the repo root. The gate files, run results and raw label CSVs are inputs from the
+klone run (job 43947382, gate job 43969890). Their sha256s are recorded in `e1_freeze_gsv_2026-12-08.json`.
+
+```bash
+D=docs/crosswalk_gsv_test_20261208
+python scripts/crosswalk_gsv_test_20261208/score.py --freeze $D/e1_freeze_gsv_2026-12-08.json \
+    --ratings teaneck=$D/ratings_teaneck.csv --ratings st-louis=$D/ratings_st-louis.csv --out $D/score.json
+python scripts/crosswalk_gsv_test_20261208/gsv_test.py table \
+    --gate teaneck=<teaneck crosswalk_gate.json> --gate st-louis=<st-louis crosswalk_gate.json> \
+    --city teaneck=<teaneck results.jsonl> --city st-louis=<st-louis results.jsonl> --out $D/citywide_counts.json
+python scripts/crosswalk_gsv_test_20261208/gsv_test.py human --gate teaneck=<...> --gate st-louis=<...> \
+    --city teaneck=<results.jsonl>,<teaneck_rawLabels_Crosswalk.csv>,<area.geojson> \
+    --city st-louis=<results.jsonl>,<st-louis_rawLabels_Crosswalk.csv>,<area.geojson> \
+    --out $D/human_labels_exploratory.json
+```
+
+## Where each number lives
+
+| Number | File |
+|---|---|
+| Precision, real crosswalks kept, unsure, misses (per city and pooled) | `score.json` (from `score.py`) |
+| Jon's verdicts and notes | `ratings_teaneck.csv` (sha256 59801b25...), `ratings_st-louis.csv` (sha256 f245445f...) |
+| Frozen E1 verdict per card | `e1_freeze_gsv_2026-12-08.json` (commit aa1718d) |
+| City-wide and per-year counts | `citywide_counts.json` |
+| Human-label matches | `human_labels_exploratory.json` |
+| False-positive categories | Jon's notes in the ratings CSVs, grouped by hand above |
