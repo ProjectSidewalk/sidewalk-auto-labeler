@@ -4,7 +4,7 @@
 
 Added by Claude Opus 5.5 (`claude-opus-5-5`) after review 1 of PR 214, which is how this file reaches main (the
 overnight branch never had its own PR). Everything below the preface is the hand-off note as written on 12-08,
-except five small edits, each marked "corrected 2026-12-09" or "trimmed to the decision, 2026-12-09". Its "Nothing was sent; no PR" and "a copy of
+except six small edits, each marked "corrected 2026-12-09" or "trimmed to the decision, 2026-12-09". Its "Nothing was sent; no PR" and "a copy of
 this file" lines describe the night itself.
 
 **Scratch names in the body, and what they are in the repo.** Files committed here sit in
@@ -115,7 +115,7 @@ labels as sent (0.722 as sent).
 3. **Excluding whole rigs** (Rio Linda's Labpano truck: after suppression 1.9 labels per 100 panos remain;
    Evansdale Hopen111) versus suppress-and-send.
 4. **Our Vistas gate (E1) in the send path.** (Trimmed to the decision, 2026-12-09.)
-5. **Mapillary detections** as a gate or training signal (provider terms): unchanged from the plan.
+5. **Mapillary detections** as a gate or training signal: unchanged from the plan. (Trimmed to the decision, 2026-12-09.)
 6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I committed aggregate JSONs (rates
    and shares) plus two per-item files, the 190-card freeze (`e1_freeze_rating_pages_2026-12-08.json`: card ids,
    E1 distances and keep flags) and `e3_predictions_r3.csv` (186 candidate label uids with the validator's
@@ -175,7 +175,7 @@ neither 146; observed agreement 0.89, Cohen's kappa 0.78. Of the 34 E1-only, 32 
 **By Jon's FP class** (n / E1 keeps / Mapillary keeps): capture-car roof 52/0/0, brick or paver sidewalk 40/0/0,
 fence/tree shadows 11/0/1, stairs 6/0/0, parking-lot stripes 5/0/0, turn lane 4/0/0, other road markings
 4/0/0, driveway crossing 3/0/0, curb ramp 3/1/0, placement off the crosswalk 1/1/0, and 7 labels in 6 small
-classes 0/0/0: (no comment) 2, other car roof, reflection in a window, median, fence, plain sidewalk (corrected
+classes 7/0/0: (no comment) 2, other car roof, reflection in a window, median, fence, plain sidewalk (corrected
 2026-12-09; it said "the 8 singleton classes"). E2 counts 53 car roofs: these 52 plus the "other car roof". E1's two kept Disagrees are `juneau-ak:8454` (curb ramp, at 0.0005) and `juneau-ak:6000` (placement off
 the crosswalk, at 0.011: the segmenter is right that a crosswalk is there, the label sits off it).
 

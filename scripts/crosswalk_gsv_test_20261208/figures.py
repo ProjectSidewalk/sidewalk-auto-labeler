@@ -73,7 +73,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--dir", default="docs/crosswalk_gsv_test_20261208", help="holds score.json; outputs go here")
     a = ap.parse_args()
-    score = json.load(open(os.path.join(a.dir, "score.json"), encoding="utf-8"))
+    with open(os.path.join(a.dir, "score.json"), encoding="utf-8") as f:
+        score = json.load(f)
     rows = rows_from(score)
 
     with open(os.path.join(a.dir, "fig_precision.csv"), "w", encoding="utf-8", newline="") as f:

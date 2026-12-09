@@ -21,6 +21,7 @@ import math
 from collections import Counter
 
 TOL = 1e-3  # the page export rounds x and y to 4 decimals
+VERDICTS = {"crosswalk", "not_crosswalk", "unsure"}  # the rating page's three keys; anything else refuses
 
 
 def wilson(k, n, z=1.96):
@@ -45,6 +46,8 @@ def join(ratings_csv, cards):
         assert not c["reserve"], c["card_id"]
         out.append({"card_id": c["card_id"], "verdict": r["verdict"], "note": r["note"], "conf": float(r["conf"]),
                     "e1_keep": c["e1_keep"], "e1_dist": c["e1_dist"]})
+    bad = {o["verdict"] for o in out} - VERDICTS
+    assert not bad, f"unexpected verdicts {bad}"
     ids = [o["card_id"] for o in out]
     assert len(ids) == 80 and len(set(ids)) == 80, "expected the 80 sample cards, each once"
     assert all(o["e1_keep"] is not None for o in out), "a card without pixels needs the reserve rule"

@@ -18,9 +18,11 @@ Subcommands
 Examples (the path every reported number used; the commands with all arguments are in RESULTS.md, Replication)
   python gsv_test.py sample --city teaneck --results runs/teaneck_gsv_xwalk/results.jsonl --out std/teaneck/sample.json
   python gsv_test.py fetch --sample std/teaneck/sample.json --out-dir std/teaneck
-  python gsv_test.py freeze --gate teaneck=<gate.json> --gate st-louis=<gate.json> --page std/teaneck/sample.json       --page std/st-louis/sample.json --builder adcf2b21 --job <id> --out e1_freeze_gsv_2026-12-08.json
+  python gsv_test.py freeze --gate teaneck=<gate.json> --gate st-louis=<gate.json> --page std/teaneck/sample.json
+      --page std/st-louis/sample.json --builder adcf2b21 --job <id> --out e1_freeze_gsv_2026-12-08.json
   python gsv_test.py table --gate teaneck=<gate.json> --gate st-louis=<gate.json> --city teaneck=... --out table.json
-  python gsv_test.py human --gate teaneck=<gate.json> --city teaneck=<results.jsonl>,<rawLabels.csv>,<area.geojson>       --out human.json
+  python gsv_test.py human --gate teaneck=<gate.json> --city teaneck=<results.jsonl>,<rawLabels.csv>,<area.geojson>
+      --out human.json
 
 Superseded, NOT USED for any reported number: `points`, the `--e1 <dir>` option of table/human and e1_lookup (the
 overnight script's E1 output, replaced by the merged gate files under Amendment 2).
