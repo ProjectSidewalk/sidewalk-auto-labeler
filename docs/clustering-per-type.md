@@ -26,14 +26,21 @@ pulls. Nothing here changes production code: it is one analysis script,
    pair on the same leg within 6 m cuts the split rate by 2–8 points with merges flat; a 15 m radius
    or no cannot-link costs merges in Seattle (Figure 1). Seattle (1,207 crosswalks scored) carries
    this verdict; Teaneck (252) is too small to reject an arm on its own.
-4. **AI Crosswalk labels would over-split most intersections, and grouping each pano's
-   detections does not fix it.** Under the server's rule, with every AI label under one user,
-   92% of Richmond intersections with a Crosswalk cluster get more Crosswalk clusters than legs,
-   against 3–18% for human labels in five cities. Grouping each pano's detections at 10 m first
-   (the proposal in #210) leaves 84%; even one label per pano leaves 52% (Figure 2;
-   `data/results/ai_richmond.json`, `arms`). Most of the excess comes from detections in
-   *different* panos landing more than 10 m apart (placement scatter along long crosswalks, and
-   false positives), so a per-pano rule alone cannot reach the human level.
+4. **AI Crosswalk labels over-split, but "more clusters than legs" cannot rank fixes for
+   them.** Under the server's rule, with every AI label under one user, Richmond gets a median
+   of 6 Crosswalk clusters per intersection leg. Grouping each pano's detections at 10 m first
+   (the proposal in #210) brings that to 2.25 (`data/results/ai_richmond.json`, `arms`). But the
+   share of intersections with more clusters than legs saturates with label density: one point at
+   each camera position, with no detector at all, scores 70–82% under the same rule, against 92%
+   for the AI labels and 3–18% for human labels (Figure 2, `arms.control_*`). Cameras sit about
+   5 m apart, and a 10 m complete-linkage cut breaks any dense run of points into pieces at most
+   10 m across, so a 25 m radius around a node catches more pieces than legs. The AI detections form such a run: 85% of them have detections from two or
+   more other panos within 5 m (`other_panos_within_5m`). Restricting to simple intersections
+   (degree 3–5, no other node within 30 m) changes nothing (`simple_nodes_share`). So the
+   comparisons between AI rules, and against the human cities, need a crosswalk inventory, not
+   this share. Earlier versions of this takeaway, and the #6117 and #210 comments, called the
+   "one label per pano" arm a floor. It merges *all* of a pano's detections into one point, though
+   a pano at a 4-way intersection can see four crosswalks, so it is an extreme, not a usable rule.
 5. **NoSidewalk is mostly multi-label (user, pano) groups**: 53–90% of NoSidewalk labels sit in
    one, and dropping the cannot-link would give 9–28% fewer clusters (`data/results/step1.json`,
    `NoSidewalk`). The NoSidewalk redesign (intervals per block face) is not measured here yet.
@@ -49,19 +56,21 @@ clusters, *merge* the share of clusters (with at least 2 matched labels) whose l
 or more mapped crosswalks. Lower-left is better; the dashed line is the adoption bar set in
 #6117. Data: `figures/clustering-per-type/data/fig_split_merge.csv`.
 
-![Horizontal bars. Human labels: Columbus 3%, Oradell 7%, Seattle 8%, Teaneck 9%, Burnaby 18% of intersections have more Crosswalk clusters than legs. Richmond AI run: 52% with one label per pano, 84% with each pano's detections grouped at 10 m, 87% without the cannot-link, 92% under the server rule.](figures/clustering-per-type/over_legs.png)
+![Horizontal bars of the share of intersections with more Crosswalk clusters than legs, with the median clusters per leg. Human labels: Columbus 3%, Oradell 7%, Seattle 8%, Teaneck 9%, Burnaby 18%, medians 0.3 to 0.8 per leg. Controls with no detector, one point per Richmond camera position: 70% for cameras with a detection and 82% for every camera, medians 1.5 and 1.67. Richmond AI run: 52% with all of a pano's detections merged to one point (median 1.25), 84% with each pano's detections grouped at 10 m (2.25), 87% without the cannot-link (2.75), 92% under the server rule (6).](figures/clustering-per-type/over_legs.png)
 
-**Figure 2. How often does an intersection end up with more Crosswalk clusters than it has legs?**
-For human labels, served clusters from the live API; for the AI run, the server's rule rebuilt
-offline on the 34,947 detections `send_to_ps.py` would send from the unsent Richmond Crosswalk
-run (operational tier 0.23, rig mask, 5.625° range gate), of which 34,944 are placed by the
-labeler's flat raycast at 2.6 m (3 rays fall beyond its 25 m limit). The per-pano bars group a
-pano's detections by complete linkage on ground position and place each group at its centroid;
-"one label per pano" is the floor any per-pano rule can reach. More clusters than legs is
-usually an over-split, but not always: divided roads, slip lanes and set-back crossings can hold
-two real crosswalks on one leg, which inflates the human baseline somewhat. It also misses
-over-splits where one leg holds two clusters while another holds none. Data:
-`figures/clustering-per-type/data/fig_over_legs.csv`.
+**Figure 2. How often does an intersection end up with more Crosswalk clusters than it has legs,
+and does that measure tell rules apart?** For human labels, served clusters from the live API;
+for the AI run, the server's rule rebuilt offline on the 34,947 detections `send_to_ps.py` would
+send from the unsent Richmond Crosswalk run (operational tier 0.23, rig mask, 5.625° range gate),
+of which 34,944 are placed by the labeler's flat raycast at 2.6 m (3 rays fall beyond its 25 m
+limit). The per-pano bars group a pano's detections by complete linkage on ground position and
+place each group at its centroid; "merged to one point" puts every detection of a pano into one
+group, which discards real crosswalks where a pano sees several. The green controls put one point
+at each camera position and run the same rule: they show that any dense set of points scores
+70–82%, so the share alone cannot rank AI rules. The median clusters per leg does separate them.
+More clusters than legs is also not always an over-split: divided roads, slip lanes and set-back
+crossings can hold two real crosswalks on one leg. It misses over-splits where one leg holds two
+clusters while another holds none. Data: `figures/clustering-per-type/data/fig_over_legs.csv`.
 
 ## Method
 
@@ -116,17 +125,20 @@ against the inventories by membership instead.
 - The inventories describe today's crosswalks; the imagery is older.
 - The AI figures use the labeler's placement. With the server's own placement
   (`ps_placement.label_latlng`, `ai --placement ps`) the headline holds: 92% under the server
-  rule, 83% grouped per pano at 10 m, 56% with one label per pano
+  rule, 83% grouped per pano at 10 m, 56% with all of a pano's detections merged to one point
   (`data/results/ai_richmond_ps_placement.json`). Same-pano pairs land closer under it (median
   7.5 m vs 8.4 m; 31% vs 26% within 5 m).
 - The AI labels include false positives (rated precision as sent: 0.635 on 80 Richmond cards,
   scored 2026-12-08 in the labeler's crosswalk rating pages; not committed here). The
   `ai --static-filter` option drops detections that sit at the same image position across a
   sequence; in Richmond it is wrong (17 of 29 rated static cards were crosswalks, same source),
-  so the headline leaves it off. With it on: 91% under the server rule, 48% with one label per
-  pano (`data/results/ai_richmond_static_filter.json`).
-- Richmond's PS intersection table covers less area than the AI run (225 intersections with a
-  Crosswalk cluster).
+  so the headline leaves it off. With it on: 91% under the server rule, 48% with all of a pano's
+  detections merged to one point (`data/results/ai_richmond_static_filter.json`).
+- Richmond's PS intersection table covers less area than the AI run: 237 usable nodes, 225 of
+  them with an AI Crosswalk cluster, and only 19 with a human one, so there is no same-city human
+  baseline. Clusters more than 25 m from any node are not counted at all.
+- Whether OSM maps Richmond's crossings well enough to serve as an inventory for the AI run is not
+  checked yet.
 
 ## Replication
 
@@ -224,6 +236,9 @@ Package versions used: Python 3.12.10, numpy 2.5.0, pandas 3.0.5, scipy 1.18.0, 
 | Seattle with nearest-point matching (caveat) | `data/results/step2_seattle.json` | `point_gt_12m` |
 | AI detections per pano, pair distances, seam pairs | `data/results/ai_richmond.json` | `detections_per_pano`, `same_pano_pair_dist_quantiles`, `seam_pairs` |
 | AI intersections over legs, per rule (incl. per-pano grouping) | `data/results/ai_richmond.json` | `arms.<rule>` |
+| detector-free camera-position controls | `data/results/ai_richmond.json` | `arms.control_camera_panos_with_detection`, `arms.control_camera_all_panos` |
+| the same share on simple intersections only | `data/results/ai_richmond.json` | `arms.<rule>.simple_nodes_share`, `simple_nodes` |
+| AI detections with 0 / 2+ other panos within 5 m | `data/results/ai_richmond.json` | `other_panos_within_5m` |
 | the same with PS placement / with the static filter | `data/results/ai_richmond_ps_placement.json`, `ai_richmond_static_filter.json` | `arms.<rule>` |
 
 (Paths are relative to `docs/figures/clustering-per-type/`.)

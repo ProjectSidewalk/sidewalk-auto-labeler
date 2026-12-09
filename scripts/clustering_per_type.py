@@ -401,6 +401,7 @@ def cmd_step1(data, out, cities=()):
 MATCH_M = 8.0
 GT_HALF_LEN_M = 10.0
 NODE_RADIUS_M = 25.0
+SIMPLE_NODE_ISOLATION_M = 30.0   # a "simple" intersection has no other node this close
 LEG_THRESHOLDS_M = (4.0, 6.0, 8.0, 10.0)
 BIG = sys.float_info.max
 
@@ -874,8 +875,20 @@ def cmd_ai(results, city_dir, out, static_filter=False, placement='labeler'):
     res['same_pano_pairs_within_10m'] = round(float((dists <= 10).mean()), 3)
     res['seam_pairs'] = int(seam)
 
-    # Server rule vs no cannot-link, and the server rule after grouping each pano's detections
-    # (#210's proposal; one_per_pano is the floor any per-pano grouping can reach). One AI user.
+    # How continuous is the field? For each detection, the number of OTHER panos with a detection
+    # within 5 m. A near-continuous band (most detections supported by 2+ other panos) is cut into
+    # pieces by any 10 m complete-linkage rule, whatever the points are.
+    tree = cKDTree(df[['mx', 'my']].to_numpy())
+    pid = df['pano_id'].to_numpy()
+    supp = np.array([len({pid[k] for k in nb}) - 1 for nb in tree.query_ball_point(df[['mx', 'my']].to_numpy(), 5.0)])
+    res['other_panos_within_5m'] = {'none': round(float((supp == 0).mean()), 3),
+                                    'two_or_more': round(float((supp >= 2).mean()), 3)}
+
+    # Server rule vs no cannot-link, the server rule after grouping each pano's detections (#210's
+    # proposal), and two detector-free CONTROLS: one point at each camera position. The controls show
+    # how much of "more clusters than legs" any dense set of points scores under this rule.
+    # one_per_pano merges ALL of a pano's detections into one point: an extreme, not a usable rule
+    # and not a floor (a pano at a 4-way intersection can see four crosswalks). One AI user.
     def as_labels(d):
         return pd.DataFrame({'label_id': np.arange(len(d)), 'user_id': 'AI', 'pano_id': d['pano_id'].values,
                              'lat': d['lat'].values, 'lng': d['lng'].values, 'region_id': 0})
@@ -884,21 +897,38 @@ def cmd_ai(results, city_dir, out, static_filter=False, placement='labeler'):
     ints = ints[~ints['grade_separated'].astype(bool)].reset_index(drop=True)
     ix, iy = fr.xy(ints['lat'], ints['lng'])
     itree = cKDTree(np.column_stack([ix, iy]))
+    deg = ints['degree'].to_numpy()
+    # "Simple" node: degree 3-5 and no other node within 30 m (not a split junction or roundabout ring).
+    nn = itree.query(np.column_stack([ix, iy]), k=2)[0][:, 1]
+    simple = (nn > SIMPLE_NODE_ISOLATION_M) & (deg >= 3) & (deg <= 5)
+    res['nodes'] = int(len(ints))
+    res['simple_nodes'] = int(simple.sum())
     arms = {'server_rule': (df, run_partition(lab)), 'no_cannot_link': (df, run_partition(lab, cannot_link=False))}
     for name, m in (('per_pano_5m', 5.0), ('per_pano_10m', 10.0), ('one_per_pano', None)):
         g = group_per_pano(df, m)
         arms[name] = (g, run_partition(as_labels(g)))
+
+    def camera_points(ids):
+        cp = pd.DataFrame([(i, panos[i]['lat'], panos[i]['lng']) for i in ids], columns=['pano_id', 'lat', 'lng'])
+        cp['mx'], cp['my'] = fr.xy(cp['lat'], cp['lng'])
+        return cp
+    for name, ids in (('control_camera_panos_with_detection', sorted(df['pano_id'].unique())),
+                      ('control_camera_all_panos', sorted(panos))):
+        cp = camera_points(ids)
+        arms[name] = (cp, run_partition(as_labels(cp)))
     res['arms'] = {}
     for name, (d_, a) in arms.items():
         c = pd.DataFrame({'a': a, 'x': d_['mx'].values, 'y': d_['my'].values}).groupby('a').mean()
         d, j = itree.query(c[['x', 'y']].to_numpy())
         att = pd.Series(j[d <= NODE_RADIUS_M]).value_counts()
-        deg = ints['degree'].to_numpy()
         over = int(sum(n > deg[k] for k, n in att.items()))
+        att_s = att[simple[att.index]]
+        over_s = int(sum(n > deg[k] for k, n in att_s.items()))
         res['arms'][name] = {'labels': int(len(d_)), 'clusters': int(len(c)), 'intersections_with_crosswalk': int(len(att)),
                              'more_clusters_than_legs': over,
                              'share': round(over / len(att), 3) if len(att) else None,
-                             'clusters_per_leg_median': round(float(np.median(att.values / deg[att.index])), 2)}
+                             'clusters_per_leg_median': round(float(np.median(att.values / deg[att.index])), 2),
+                             'simple_nodes_share': round(over_s / len(att_s), 3) if len(att_s) else None}
     write_json(res, out)
 
 
@@ -980,32 +1010,39 @@ def cmd_figures():
     _save(fig, 'split_merge')
     plt.close(fig)
 
-    # Figure 2: intersections with more Crosswalk clusters than legs, human cities vs the AI run.
+    # Figure 2: intersections with more Crosswalk clusters than legs: human cities, the AI run, and
+    # detector-free controls (one point per camera position) that show the measure saturating.
     s1, ai = load('step1.json'), load('ai_richmond.json')
     rows = []
     for city in ('columbus-oh', 'oradell-nj', 'seattle-wa', 'teaneck-nj', 'burnaby'):
         c = s1[city]['Crosswalk']
         rows.append({'who': f'{CITY_NAMES[city]}, human labels', 'kind': 'human', 'share': c['share_more_than_legs'],
-                     'over': c['intersections_more_crosswalks_than_legs'], 'of': c['intersections_with_crosswalk']})
-    for arm, label in (('one_per_pano', 'AI, one label per pano (floor)'),
-                       ('per_pano_10m', "AI, each pano's detections grouped at 10 m"),
-                       ('no_cannot_link', 'AI, server rule without cannot-link'),
-                       ('server_rule', 'AI, server rule as deployed')):
+                     'over': c['intersections_more_crosswalks_than_legs'], 'of': c['intersections_with_crosswalk'],
+                     'per_leg_median': c['crosswalk_clusters_per_leg_quantiles']['50']})
+    for arm, label, kind in (
+            ('control_camera_panos_with_detection', 'control: a point at each camera with a detection', 'control'),
+            ('control_camera_all_panos', 'control: a point at every camera position', 'control'),
+            ('one_per_pano', "AI, all of a pano's detections merged to one point", 'AI'),
+            ('per_pano_10m', "AI, each pano's detections grouped at 10 m", 'AI'),
+            ('no_cannot_link', 'AI, server rule without cannot-link', 'AI'),
+            ('server_rule', 'AI, server rule as deployed', 'AI')):
         a = ai['arms'][arm]
-        rows.append({'who': label, 'kind': 'AI', 'share': a['share'], 'over': a['more_clusters_than_legs'],
-                     'of': a['intersections_with_crosswalk']})
+        rows.append({'who': label, 'kind': kind, 'share': a['share'], 'over': a['more_clusters_than_legs'],
+                     'of': a['intersections_with_crosswalk'], 'per_leg_median': a['clusters_per_leg_median']})
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(DATA, 'fig_over_legs.csv'), index=False, lineterminator='\n')
-    fig, ax = plt.subplots(figsize=(8.4, 4.0))
+    fig, ax = plt.subplots(figsize=(9.0, 4.8))
     ypos = np.arange(len(df))[::-1]
+    color = {'human': COLORS[0], 'AI': COLORS[1], 'control': COLORS[2]}
+    legend = {'human': 'human labels (live)', 'AI': 'AI Crosswalk run, Richmond (unsent)',
+              'control': 'control: no detector, Richmond cameras'}
     for y, r in zip(ypos, df.itertuples(index=False)):
-        c = COLORS[1] if r.kind == 'AI' else COLORS[0]
-        ax.barh(y, r.share, height=0.62, color=c, edgecolor='white', linewidth=2,
-                label=('AI Crosswalk run, Richmond (unsent)' if r.kind == 'AI' else 'human labels (live)'))
-        ax.text(r.share + 0.01, y, f'{r.share:.0%}  ({r.over} of {r.of})', va='center', fontsize=8, color=INK)
+        ax.barh(y, r.share, height=0.62, color=color[r.kind], edgecolor='white', linewidth=2, label=legend[r.kind])
+        ax.text(r.share + 0.01, y, f'{r.share:.0%}  ({r.over} of {r.of}; median {r.per_leg_median:g} per leg)',
+                va='center', fontsize=7.5, color=INK)
     ax.set_yticks(ypos, df['who'])
-    ax.set_xlim(0, 1.2)
-    ax.set_xticks(np.linspace(0, 1, 6))   # room for the value labels, no 120% tick
+    ax.set_xlim(0, 1.45)
+    ax.set_xticks(np.linspace(0, 1, 6))   # room for the value labels, no tick past 100%
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     ax.grid(axis='x', color=GRID, lw=0.6)
     ax.set_axisbelow(True)
@@ -1015,8 +1052,10 @@ def cmd_figures():
     h, lab = ax.get_legend_handles_labels()
     keep = {lab_: h_ for h_, lab_ in zip(h, lab)}
     ax.legend(keep.values(), keep.keys(), loc='upper right', frameon=False, fontsize=8)
-    fig.suptitle("AI crosswalks over-split most intersections, even with one label per pano",
-                 x=0.01, ha='left', fontsize=10, color=INK)
+    ctrl = df[df['kind'] == 'control']['share']
+    fig.suptitle(f"Points at camera positions alone score {ctrl.min():.0%}–{ctrl.max():.0%}: the share "
+                 "saturates with label density; clusters per leg still separate the AI run",
+                 x=0.01, ha='left', fontsize=9.5, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     _save(fig, 'over_legs')
     plt.close(fig)

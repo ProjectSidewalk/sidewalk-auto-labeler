@@ -857,6 +857,9 @@ Notes:
   and treats every AI label as one user. `--static-filter` is off by default: in Richmond it drops
   real crosswalks. `--placement ps` places labels with the server's own toLatLng
   (`ps_placement.label_latlng`) instead of the labeler's flat raycast.
+- `ai` also runs two detector-free controls (one point at each camera position). They score 70-82%
+  on "more clusters than legs", so that share saturates with label density and cannot rank AI
+  rules; quote it only beside the controls, and prefer clusters per leg or an inventory.
 
 ## Mined-positive precision
 
