@@ -96,3 +96,27 @@ a human match, and share of in-area human labels with an s4 match, each before a
   `--scan-only` on the union is the recorded pano count. Script: `draw_areas.py --citywide-cells`.
 - **Teaneck unchanged.** The first St. Louis draw stays in the record as `areas_st-louis.original.json` and
   `example_geojson/st-louis_gsv_xwalk_2026-12.original.geojson`; the amended draw takes the canonical names.
+
+### Amendment 2, 2026-12-09: E1 is built with the merged send-gate code, on its in-memory pixel path
+
+- **Reason.** The send gate merged into labeler main on 2026-12-09 (PR #206). On the Mapillary rating pages, the
+  overnight script's verdicts differed from the merged code's on 5 of 190 cards. The overnight script saves each
+  fetched pano as a quality-95 JPEG and segments the saved file; the merged code segments the fetched image in
+  memory. Re-encoding the re-fetched panos at quality 95 reproduced the stored files byte for byte, so the JPEG
+  step is the whole difference (`docs/crosswalk-send-gate.md`, "Pixels", on main). Jon chose (2026-12-09) to
+  evaluate the gate as it ships. This test therefore measures the merged code, not the overnight script.
+- **State when written.** Detection had finished for both cities (klone job 43947382; results sha256 Teaneck
+  b8539570..., St. Louis 72bf7b09...). No sample had been drawn, no E1 had run on either city, and no image had been
+  looked at.
+- **Section 2, E1.** Replaced by `python scripts/build_crosswalk_gate.py <run dir>` from a labeler main checkout at
+  adcf2b21 (default path: each pano fetched with `sources.gsv.fetch_pano`, as main.py does, and segmented in
+  memory; no store, no JPEG). One gate file per city (`crosswalk_gate.json` beside `results.jsonl`) holds the
+  verdict of every Crosswalk detection >= 0.23. The rule is unchanged: `crosswalk_gate_v1` is the same segmenter
+  revision, classes, views and 0.02 radius as above. Panos the build could not fetch after its retries are listed
+  in the gate's `no_pixels`, and their cards get keep = null, as section 4 already says.
+- **Section 4, freeze.** `gsv_test.py freeze` reads the two gate files instead of `day2_freeze.py` reading the
+  overnight output dir. Same file name and contents per card (e1_dist, e1_keep, missing pixels), plus each gate
+  file's sha256 and the GPUs it was built on.
+- **Sections 7 and 8** read the same gate files (`gsv_test.py table|human --gate <city>=<file>`).
+- **Unchanged:** areas, detection, sample (section 3), rating pages (section 5) and scoring (section 6). The panos
+  saved for the rating pages are for display only and play no part in any verdict.

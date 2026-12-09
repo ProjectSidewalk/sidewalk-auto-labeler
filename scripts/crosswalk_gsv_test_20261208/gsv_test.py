@@ -11,13 +11,16 @@ Subcommands
   human    EXPLORATORY: agreement of sendable s4 labels with human Crosswalk labels (public rawLabels), before and
            after E1.
 
-The freeze itself is scripts/overnight_20261208/day2_freeze.py, unchanged (it joins on card_id = point_id).
+  freeze   (Amendment 2) per-card E1 verdicts of the sampled cards, read from the gate files that the merged
+           scripts/build_crosswalk_gate.py wrote; table and human read the same files with --gate city=<file>.
 
 Examples
   python gsv_test.py points --city teaneck=runs/teaneck_gsv_xwalk/results.jsonl --out points.csv
   python gsv_test.py sample --city teaneck --results runs/teaneck_gsv_xwalk/results.jsonl --out std/teaneck/sample.json
   python gsv_test.py fetch --sample std/teaneck/sample.json --out-dir std/teaneck
   python gsv_test.py table --e1 e1_gsv --city teaneck=.../results.jsonl --city st-louis=... --out table.json
+  python gsv_test.py freeze --gate teaneck=<gate.json> --gate st-louis=<gate.json> --page std/teaneck/sample.json       --page std/st-louis/sample.json --builder adcf2b21 --job <id> --out e1_freeze_gsv_2026-12-08.json
+  python gsv_test.py table --gate teaneck=<gate.json> --gate st-louis=<gate.json> --city teaneck=... --out table.json
   python gsv_test.py human --e1 e1_gsv --city teaneck=<results.jsonl>,<rawLabels.csv>,<area.geojson> --out human.json
 """
 import argparse
@@ -143,6 +146,81 @@ def cmd_fetch(a):
     print(f"{len(cards)} cards, {len(pids)} panos {dict(status)} -> {a.out_dir}")
 
 
+def gate_lookup(gate_path, city, pids):
+    """Amendment 2: the same {pano_id: {card_id: dist}} as e1_lookup, read from a crosswalk_gate.json built by the
+    merged scripts/build_crosswalk_gate.py. Its `index` is the detection's position in detections_of_type(record,
+    'Crosswalk'), the det_index of the card id. Panos in the gate's no_pixels are absent (keep None)."""
+    g = json.load(open(gate_path, encoding="utf-8"))
+    assert g["det_fields"] == ["index", "x", "y", "seg_dist", "keep"], g["det_fields"]
+    missing = set(g.get("no_pixels") or {})
+    out = {}
+    for pid in pids:
+        e = g["panos"].get(pid)
+        if e is None or pid in missing:
+            continue
+        out[pid] = {f"{city}:{pid}:{r[0]}": r[3] for r in e["dets"]}
+        for r in e["dets"]:   # the gate's own keep must agree with the radius rule used here
+            assert bool(r[4]) == (r[3] is not None and r[3] <= KEEP_D), (pid, r)
+    return out
+
+
+def verdicts(a, city, pids):
+    """E1 distances for one city: from its gate file (--gate city=path) or the overnight E1 dir (--e1)."""
+    gates = dict(s.split("=", 1) for s in (getattr(a, "gate", None) or []))
+    if gates:
+        return gate_lookup(gates[city], city, pids)
+    return e1_lookup(a.e1, pids)
+
+
+def sha256_of(path):
+    import hashlib
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def cmd_freeze(a):
+    """Amendment 2: per-card E1 verdicts of the sampled cards, read from the gate files, before any page exists."""
+    gates = dict(s.split("=", 1) for s in a.gate)
+    out = {"what": "E1 (crosswalk_gate_v1) verdicts on every sampled card, frozen before any rating page was built "
+                   "(PREREGISTRATION.md section 4 and Amendment 2)",
+           "builder": a.builder, "jobs": a.job, "gate_files": {}, "pages": {}, "cards": []}
+    rule = None
+    for page in a.page:
+        s = json.load(open(page, encoding="utf-8"))
+        city = s["city"]
+        g = json.load(open(gates[city], encoding="utf-8"))
+        r = {k: g[k] for k in ("rule", "radius", "segmenter", "no_pixels_policy", "min_confidence")}
+        assert rule in (None, r), "the two gate files were built under different rules"
+        rule = r
+        out["gate_files"][city] = {"sha256": sha256_of(gates[city]), "results_sha256": g["results_sha256"],
+                                   "built_utc": g.get("built_utc"), "environments": g.get("environments"),
+                                   "counts": g.get("counts"), "no_pixels_panos": len(g.get("no_pixels") or {})}
+        d = gate_lookup(gates[city], city, {c["pano_id"] for c in s["cards"]})
+        keep = drop = none = 0
+        for c in s["cards"]:
+            e = d.get(c["pano_id"])
+            if e is None:
+                dist, k = None, None
+            else:
+                assert c["card_id"] in e, f"{c['card_id']}: not in the gate (built from another results file?)"
+                dist = e[c["card_id"]]
+                k = dist is not None and dist <= KEEP_D
+            keep += k is True; drop += k is False; none += k is None
+            out["cards"].append({"card_id": c["card_id"], "page": city, "pano_id": c["pano_id"], "x": c["x"],
+                                 "y": c["y"], "reserve": c["reserve"], "e1_dist": dist, "e1_keep": k,
+                                 "missing_pixels": k is None})
+        out["pages"][city] = {"sample_json_sha256": sha256_of(page), "cards": len(s["cards"]), "keep": keep,
+                              "drop": drop, "no_pixels": none}
+        print(city, out["pages"][city])
+    out["rule"] = rule
+    with open(a.out, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, indent=1)
+    print("->", a.out, sha256_of(a.out))
+
+
 def e1_lookup(e1_dir, pids):
     """{pano_id: {point_id: xw_dist}} for panos with pixels; panos without pixels are absent."""
     out = {}
@@ -168,7 +246,7 @@ def cmd_table(a):
     for spec in a.city:
         city, results = spec.split("=", 1)
         panos, labels, _ = sendable_labels(results, city)
-        e1 = e1_lookup(a.e1, {L["pano_id"] for L in labels})
+        e1 = verdicts(a, city, {L["pano_id"] for L in labels})
         rows = collections.defaultdict(collections.Counter)
         for pid, p in panos.items():
             for key in ("ALL", f"year {str(p.get('capture_date'))[:4]}"):
@@ -203,7 +281,7 @@ def cmd_human(a):
         city, rest = spec.split("=", 1)
         results, raw, area = rest.split(",")
         panos, labels, _ = sendable_labels(results, city)
-        e1 = e1_lookup(a.e1, {L["pano_id"] for L in labels})
+        e1 = verdicts(a, city, {L["pano_id"] for L in labels})
         gj = json.load(open(area, encoding="utf-8"))
         geoms = [shape(f["geometry"]) for f in gj["features"]] if gj.get("type") == "FeatureCollection" \
             else [shape(gj.get("geometry", gj))]
@@ -295,14 +373,25 @@ def main():
     f.add_argument("--sample", required=True); f.add_argument("--out-dir", required=True)
     f.add_argument("--include-reserve", action="store_true")
     t = sub.add_parser("table")
-    t.add_argument("--e1", required=True); t.add_argument("--city", action="append", required=True)
+    t.add_argument("--e1"); t.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
+    t.add_argument("--city", action="append", required=True)
     t.add_argument("--out", required=True)
     h = sub.add_parser("human")
-    h.add_argument("--e1", required=True); h.add_argument("--city", action="append", required=True)
+    h.add_argument("--e1"); h.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
+    h.add_argument("--city", action="append", required=True)
     h.add_argument("--out", required=True)
+    z = sub.add_parser("freeze")
+    z.add_argument("--gate", action="append", required=True, help="city=crosswalk_gate.json")
+    z.add_argument("--page", action="append", required=True, help="a sample.json")
+    z.add_argument("--job", action="append", default=[], help="klone job ids of the gate builds")
+    z.add_argument("--builder", required=True, help="labeler commit the gate files were built with")
+    z.add_argument("--out", required=True)
     a = ap.parse_args()
+    if a.cmd in ("table", "human") and not (a.e1 or a.gate):
+        ap.error("give --gate city=file (Amendment 2) or --e1 <dir>")
     add_repo(a.repo)
-    {"points": cmd_points, "sample": cmd_sample, "fetch": cmd_fetch, "table": cmd_table, "human": cmd_human}[a.cmd](a)
+    {"points": cmd_points, "sample": cmd_sample, "fetch": cmd_fetch, "table": cmd_table, "human": cmd_human,
+     "freeze": cmd_freeze}[a.cmd](a)
 
 
 if __name__ == "__main__":
