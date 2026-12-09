@@ -24,7 +24,8 @@ heading rule's answer (review 1 of PR 213 found the marks imply the rule's side 
 Agreement between hand sides made on this page and the rule is therefore not independent; the
 hand overrides of the rule are. `page --blind N` writes the independent version: a seeded random N
 with every heading- or bearing-derived cue removed (see `blind_page`); `score` reads its export,
-side_verdicts_blind.json, when present (`rule.blind`). `crops` needs only numpy and Pillow; the page loads Leaflet from
+side_verdicts_blind.json, when present (`rule.blind`). `page --second-look <ids>` re-shows the blind
+disagreements with the compass and the PS link (an adjudication, reported apart in `rule.blind.second_look`). `crops` needs only numpy and Pillow; the page loads Leaflet from
 unpkg and aerial tiles from Esri, so it needs the network.
 """
 import argparse
@@ -301,6 +302,12 @@ def cmd_page(args):
     items = [page_item(r, geoms[int(r['street_edge_id'])], heading.get(r['label_id'])) for r in labels]
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
+    if args.second_look:
+        ids = [int(x) for x in args.second_look.split(',')]
+        html = second_look_page(items, nl.SERVER, ids)
+        (out / 'side_adjudicate.html').write_text(html, encoding='utf-8')
+        print(f"wrote {out / 'side_adjudicate.html'}: {len(ids)} labels")
+        return
     if args.blind:
         if args.recheck:
             raise SystemExit('--blind and --recheck do not combine')
@@ -386,6 +393,34 @@ def blind_page(items, server, n, seed):
             raise RuntimeError(f'blind_page: expected one {old[:60]!r} in the page template')
         html = html.replace(old, new)
     return html, sample
+
+
+def second_look_page(items, server, ids):
+    """The second-look page for the blind re-rate's disagreements (Jon's request, 2026-12-09): those labels
+    with no side marks and no viewing ray, but with the compass ticks and the Project Sidewalk link, so the
+    rater can orient. Its answers are an adjudication of the blind disagreements, reported apart from the
+    blind number (`rule.blind.second_look`): a second look at disagreements only can move agreement one way.
+    Own localStorage key; exports side_verdicts_adjudicate.json (committed as side_verdicts_second_look.json)."""
+    by_id = {it['id']: it for it in items}
+    missing = sorted(set(ids) - set(by_id))
+    if missing:
+        raise SystemExit(f'--second-look: {missing} are not among the {len(items)} sideless labels')
+    no_marks = {'ctx': [], 'strip': [], 'ctx_along': None, 'strip_along': []}
+    shown = [dict(by_id[i], marks=no_marks, ray=None) for i in ids]
+    html = (PAGE.replace('__ITEMS__', json.dumps(shown)).replace('__SERVER__', server)
+            .replace('__RECHECK__', 'null'))
+    heading = ', '.join(f'laurens:{i}' for i in ids)
+    for old, new in [
+            ("const STORE = 'nosidewalk_sides_208_laurens';", "const STORE = 'nosidewalk_sides_208_laurens_adjudicate';"),
+            ("<strong>Which side of the street is this NoSidewalk label on?</strong>",
+             f"<strong>Second look at the {len(ids)} blind disagreements ({heading})</strong>"),
+            ("    L.polyline(it.ray, {color: '#fff', weight: 2, dashArray: '2 5'}).addTo(layer);\n", ''),
+            ("a.download = 'side_verdicts.json';", "a.download = 'side_verdicts_adjudicate.json';"),
+            ("page: 'nosidewalk_sides_208',", "page: 'nosidewalk_sides_208_adjudicate',")]:
+        if html.count(old) != 1:
+            raise RuntimeError(f'second_look_page: expected one {old[:60]!r} in the page template')
+        html = html.replace(old, new)
+    return html
 
 
 PAGE = r"""<!DOCTYPE html>
@@ -736,6 +771,20 @@ def blind_agreement(labels, blind, marked):
                                'marked_page': marked[u]} for u in decided if heading_side(labels[u]) != v[u]]}
 
 
+def second_look(labels, blind, look):
+    """The rater's second look at the blind disagreements (page --second-look): must cover exactly
+    those labels. Reported beside the blind number, never folded into it."""
+    ids = [d['label'] for d in blind['disagreements']]
+    v = look['verdicts']
+    if sorted(v) != sorted(ids) or set(v.values()) - set(VERDICTS):
+        raise SystemExit('side_verdicts_second_look.json must rate exactly the blind disagreements: ' + ', '.join(ids))
+    return {'exported': look['exported'],
+            'note': 'adjudication of the blind disagreements only, on a page with the compass and the PS link; '
+                    'not part of the blind agreement',
+            'labels': {u: {'second_look': v[u], 'heading_rule': heading_side(labels[u])} for u in ids},
+            'agrees_with_rule': sum(v[u] == heading_side(labels[u]) for u in ids)}
+
+
 def cmd_score(args):
     import nosidewalk_laurens as nl
     verdicts = json.loads(Path(args.verdicts).read_text(encoding='utf-8'))['verdicts']
@@ -748,6 +797,10 @@ def cmd_score(args):
     blind_path = SIDES_DIR / 'side_verdicts_blind.json'
     if blind_path.exists():
         rule['blind'] = blind_agreement(labels, json.loads(blind_path.read_text(encoding='utf-8')), verdicts)
+        look_path = SIDES_DIR / 'side_verdicts_second_look.json'
+        if look_path.exists():
+            rule['blind']['second_look'] = second_look(labels, rule['blind'],
+                                                       json.loads(look_path.read_text(encoding='utf-8')))
     # 2. #209's metrics with the hand truth, as a named post-hoc sensitivity (never the primary)
     faces = nl.nz.read_csv(nl.DATA_DIR / 'face_scores.csv')
     rows = face_rows(faces, labels, verdicts, nl.SOURCES)
@@ -881,6 +934,8 @@ def main():
                    help='write side_blind.html: a seeded random N of the sideless labels with no side marks, no '
                         'viewing ray, the compass ticks covered and no Project Sidewalk link (own saved verdicts)')
     p.add_argument('--seed', type=int, default=BLIND_SEED, help=f'seed for --blind (default {BLIND_SEED})')
+    p.add_argument('--second-look', help='comma list of label ids: write side_adjudicate.html, those labels with no '
+                                         'side marks or ray but with the compass and the PS link (an adjudication)')
     f = sub.add_parser('figures')
     f.add_argument('--img', required=True, help='the crops directory `crops` wrote')
     args = ap.parse_args()

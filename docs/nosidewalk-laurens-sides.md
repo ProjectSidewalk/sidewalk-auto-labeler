@@ -2,7 +2,7 @@
 
 **2026-12-09** · tool `scripts/nosidewalk_sides.py` · data `docs/data/nosidewalk_laurens/sides/` · rater: Jon
 (expert), one pass plus a re-check of the 4 disagreements, both on a page that drew the heading rule's answer
-(section 3), then a blind re-rate of a seeded 40 on a page that did not
+(section 3), then a blind re-rate of a seeded 40 on a page that did not, and a second look at its 2 disagreements
 
 ## 1. Findings
 
@@ -14,10 +14,16 @@
 >    with 2 of a seeded random 40 marked "can't tell". The blind page (`page --blind 40`) has no side marks, no
 >    viewing ray, the compass covered and no link to the Project Sidewalk viewer, so the rater had to place each
 >    label by matching the panorama to the aerial map. He found this very hard and expected many mistakes; the
->    2 disagreements (`laurens:3242`, `laurens:964`) also contradict his own first-pass answers on the marked
->    page, so on those 2 either the blind or the marked answer is wrong, and which is not known. On this page the
->    rater's errors are independent of the rule's, and then, for a rule better than a coin flip, expected
->    agreement is below the rule's accuracy: 94.7% reads as a lower bound on it, not an upper one.
+>    2 disagreements (`laurens:3242`, `laurens:964`) also contradicted his own first-pass answers; on a second
+>    look (with the compass and the Project Sidewalk viewer, no side marks) he sided with the rule on both, so in
+>    this sample no rule error was found. That second look is reported apart and does not change 36/38: looking
+>    again only at disagreements can move agreement one way. **How to read 36/38:** if the rater's blind errors
+>    are unrelated to the rule's, expected agreement is at or below the rule's accuracy, so rater mistakes would
+>    lower this number, not raise it. That is an assumption, not a result of blinding: both can fail on the same
+>    labels (intersections), and in a two-way choice two errors on one label count as agreement; the same rater
+>    rated the same crops on the marked page earlier that day, and the blind answers equal those on 36 of 38,
+>    which cannot be told apart from recall; and the 2 undecided labels are excluded. The interval is what the
+>    data support.
 > 3. **The first pass (155 of 159, 97.5%) is not an independent measurement.** The review page drew the rule's answer on
 >    every label: the crop is centred on the label, and marks drawn from the street's bearing show which bearings face
 >    each side, so the label's place against the marks is the rule's side (it implies the rule's side on 159 of 159). The
@@ -27,10 +33,14 @@
 >    fails (a visual judgment, not computed). The expert kept all 4 on a re-check that was not blind (section 3). By
 >    camera offset from the centerline the agreement is 62/65 under 4 m, 90/91 at 4–8 m and 3/3 beyond.
 > 4. **SidewalkWebpage#2886 measured the heading rule at about 77% in this band** (Seattle, against SDOT
->    inventories) and therefore stores no side. The blind 36/38 is above that, and its CI's lower end (82.7%)
->    clears 77%, but the two are not the same measurement: #2886 scored all label types against an external
->    inventory, this scores expert NoSidewalk labels against one expert's blind reading of the imagery. Laurens
->    also differs in imagery (Mapillary, raw GPS) and street type (small-town residential).
+>    inventories) and therefore stores no side. That 77.2% (798 labels within 1 m) is on #2886's pooled clean
+>    truth sets, on-sidewalk labels plus curb ramps within 6 m of their ramp, not on every type, and curb ramps sit
+>    at corners, where the rule fails. #2886's nearer figure for `NoSidewalk` in this band points the other way:
+>    where both methods agree there, they match SDOT's paved side 58.8% of the time (n = 28), a small sample
+>    against a truth (SDOT's paved side) that #2886 itself found disagrees with 1 in 6 `NoSidewalk` labels on
+>    one-sided streets. The blind 36/38 here is one expert's reading of the imagery for expert `NoSidewalk`
+>    labels in a small Mapillary city (raw GPS, small-town residential streets): a different measurement, not a
+>    refutation of either Seattle figure.
 > 5. **Above 1 m the stored side stays the better answer**, consistent with #2886: the heading rule agrees with it
 >    on 1,518 of 1,632 sided labels (93.0%), falling to 89.9% with the camera 4–8 m off and 53.5% beyond 8 m.
 > 6. **#209's results barely move.** With the 8 unknown faces resolved by the hand sides (3 absent, 5 present),
@@ -76,6 +86,10 @@ unknown faces.
   not record which page version each verdict was made on, and commit times say when a version entered the repo,
   not when it was loaded in the browser. So the repo cannot say how many verdicts were made with the marks on
   screen: either many were made before the marks existed, or most were made in the minutes after.
+- **Re-check:** after the first pass, Jon stepped through the 4 labels the rule disagreed with on `page --recheck`:
+  the same page with the same marks, showing only those 4, with his earlier answer outlined. With two choices, the
+  rule's answer is the one not outlined, for anyone who knows why these 4 were chosen. It was not blind. No answer
+  changed; the pull ran toward flipping, so the 4 overrides stand, as a consistency check.
 - **Blind re-rate** (after review 1 of PR 213, Jon's call): `page --blind 40` draws a seeded random 40 of the 159
   (seed 20261209; `score` checks that the exported sample is exactly that draw) and shows them in that order on the
   same page with every heading- or bearing-derived cue removed: no side marks, no along-street line or badges, no
@@ -83,10 +97,12 @@ unknown faces.
   (it shows a heading). What is left: the label circled in the crop and the strip, and the aerial map with the
   two faces and the camera dot. Verdicts save under their own key and export to `side_verdicts_blind.json`
   (exported 2026-12-09T22:59Z). The sample happens to contain none of the 4 overrides.
-- **Re-check:** Jon then stepped through the 4 labels the rule disagreed with on `page --recheck`: the same page
-  with the same marks, showing only those 4, with his earlier answer outlined. With two choices, the rule's answer
-  is the one not outlined, for anyone who knows why these 4 were chosen. It was not blind. No answer changed; the
-  pull ran toward flipping, so the 4 overrides stand, as a consistency check.
+- **Second look** (Jon's request after seeing the blind result): `page --second-look 3242,964` shows the 2 blind
+  disagreements with no side marks or viewing ray but with the compass ticks and the Project Sidewalk link, so the
+  rater can orient. Exported to `side_verdicts_second_look.json` (2026-12-09T23:16Z); `score` requires it to cover
+  exactly the blind disagreements and reports it apart (`rule.blind.second_look`), never inside the blind number.
+  The compass comes from the camera heading, one of the rule's inputs, so this is an adjudication, not a blind
+  measurement.
 - **Scoring (`score`):** the rule against the hand sides and against the stored side of the 1,632 sided labels;
   then #209's primary metrics recomputed from its committed `face_scores.csv` under two truths, #209's primary
   (`truth`) and `truth_hand` (unknown faces resolved: absent if any hand-sided label is on the face, else
@@ -110,6 +126,7 @@ side is independent too.
 | Population | Heading rule agrees |
 |---|---|
 | **Blind re-rate, seeded 40** | **36 / 38 decided (94.7%, 95% CI 82.7–98.5%); 2 can't tell** |
+| Second look at the 2 blind disagreements (not blind; reported apart) | rater sides with the rule on 2 / 2 |
 | Hand sides (marked page), all | 155 / 159 (97.5%), not independent |
 | Hand sides, camera < 4 m from centerline | 62 / 65 |
 | Hand sides, camera 4–8 m | 90 / 91 |
@@ -163,19 +180,21 @@ on its own strata fixed that; `truth_hand`'s overall CIs did not change and its 
 
 - **The first-pass page drew the heading rule's answer** (section 3), so the 97.5% is agreement with a rater who
   could see the rule's side, not an independent accuracy, and the page gained its marks during the session
-  without the verdicts recording which version each was made on. The blind 36/38 is the independent number.
-- **The blind task was hard, and n is small.** The rater found placing himself on the map without a compass very
-  difficult. With his errors independent of the rule's, they lower expected agreement rather than inflate it;
-  but 38 decided labels give a wide interval (82.7–98.5%), and the 2 disagreements are not adjudicated.
-- **One rater.** Jon labelled every side, on both pages; the re-check covered only the 4 disagreements and was
-  not blind. The
+  without the verdicts recording which version each was made on. The blind 36/38 is the independent number,
+  read with the next caveat.
+- **The blind task was hard, n is small, and independence is assumed.** The rater found placing himself on the
+  map without a compass very difficult; his 2 blind disagreements were his own errors by his second look. Rater
+  errors lower expected agreement only if they are unrelated to the rule's (finding 2 gives the ways they may not
+  be). 38 decided labels give a wide interval (82.7–98.5%), and the 2 "can't tell" were not looked at again.
+- **One rater, one day.** Jon labelled every side on every page, the marked pass in the morning and the blind
+  pass that evening on the same crops; the re-check covered only the 4 disagreements and was not blind. The
   consistency check is internal: across the 137 groups of labels placed from one camera on one street, no group
   got mixed answers (`score` → `rule.camera_street_groups`).
 - **The 1,632 stored sides are not ground truth**, they are Project Sidewalk's geometric side; #2886 measured them
   at 94–99% accurate from 1 m outward against SDOT.
-- **Not comparable with #2886's 77%.** That figure came from Seattle GSV labels of every type against SDOT
-  inventories; this one from expert NoSidewalk labels in one Mapillary city, against hand sides made on a page that
-  drew the rule's answer.
+- **Not the same measurement as #2886's figures** (finding 4). #2886's 77.2% pools on-sidewalk labels and curb
+  ramps against SDOT, and its `NoSidewalk` figure (58.8%, n = 28) is scored against SDOT's paved side; the blind
+  36/38 is one expert's reading of the imagery for expert `NoSidewalk` labels in one Mapillary city.
 - **Camera positions are Project Sidewalk's** (`pano_data`, raw GPS for Laurens's Mapillary imagery).
 
 ## 6. Replication
@@ -189,16 +208,18 @@ python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/si
 python scripts/nosidewalk_sides.py page --out <dir>
 python scripts/nosidewalk_sides.py page --out <dir> --recheck 845,848,4114,4747
 python scripts/nosidewalk_sides.py page --out <dir> --blind 40     # seed 20261209: the blind re-rate page
+python scripts/nosidewalk_sides.py page --out <dir> --second-look 3242,964   # second look at the blind misses
 # 4. scoring (committed inputs only; a few seconds)
 python scripts/nosidewalk_sides.py score
 # 5. the figure of the 4 disagreements (needs the crops from step 2; byte-identical on re-run)
 python scripts/nosidewalk_sides.py figures --img <dir>/img
 ```
 
-`prepare` and `score` re-run byte-identically from committed files, and `page` regenerates the two pages the rater
-used. The crops are not committed (68 MB, 318 files locally); they rebuild from the PS pano store
-(`/projects/makeabilitylab/sidewalk_panos/Panoramas/laurens-ia/`), which this PR's reviews did not re-run. The page
-is not self-contained: it loads Leaflet from unpkg and aerial tiles from Esri, so it needs the network.
+`prepare` and `score` re-run byte-identically from committed files, and `page` regenerates the four pages the rater
+used (first pass, re-check, blind, second look). The crops are not committed (68 MB, 318 files locally); they
+rebuild from the PS pano store (`/projects/makeabilitylab/sidewalk_panos/Panoramas/laurens-ia/`), which this PR's
+reviews did not re-run. The page is not self-contained: it loads Leaflet from unpkg and aerial tiles from Esri, so
+it needs the network.
 
 ## 7. Where each number lives
 
@@ -208,6 +229,7 @@ is not self-contained: it loads Leaflet from unpkg and aerial tiles from Esri, s
 | Hand sides (re-check export, 2026-12-09T14:40Z) | `sides/side_verdicts.json` |
 | Blind re-rate verdicts, seed and sample (2026-12-09T22:59Z) | `sides/side_verdicts_blind.json` |
 | Blind 36/38, CI, 2 can't tell, the 2 disagreements | `side_metrics.json` → `rule.blind` |
+| Second look: 2 / 2 with the rule (2026-12-09T23:16Z) | `sides/side_verdicts_second_look.json`; `rule.blind.second_look` |
 | Rule agreement, by camera band | `sides/side_metrics.json` → `rule`, `rule.by_camera_offset` |
 | 137 camera-and-street groups, 0 mixed | `side_metrics.json` → `rule.camera_street_groups` |
 | Corner test: 1 miss flagged, 17 agreements flagged | `side_metrics.json` → `rule.corner_test` (definition inside) |

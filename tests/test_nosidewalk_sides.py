@@ -270,3 +270,26 @@ def test_blind_agreement_checks_the_draw_and_counts():
         ns.blind_agreement(labels, dict(blind, sample=sample[::-1]), rule)
     with pytest.raises(SystemExit):
         ns.blind_agreement(labels, dict(blind, verdicts={u: x for u, x in v.items() if u != flip}), rule)
+
+
+def test_second_look_page_and_score_block():
+    """The second look: those labels only, no marks or ray, the PS link and compass kept, its own saved
+    verdicts; score requires it to rate exactly the blind disagreements and keeps it apart."""
+    marks = {'ctx': [{'side': 'left', 'x': 40.0}], 'strip': [], 'ctx_along': None, 'strip_along': []}
+    items = [{'id': i, 'uid': f'laurens:{i}', 'street': 1, 'tags': '', 'cam': [42.0, -95.0],
+              'ray': [[42.0, -95.0], [42.001, -95.0]], 'line': [], 'left': [], 'right': [],
+              'left_name': 'W', 'right_name': 'E', 'marks': marks} for i in range(1, 6)]
+    html = ns.second_look_page(items, 'https://example.org', [4, 2])
+    shown = json.loads(re.search(r'const ITEMS = (\[.*?\]);\n', html).group(1))
+    assert [it['id'] for it in shown] == [4, 2]
+    assert all(it['ray'] is None and not it['marks']['ctx'] for it in shown)
+    assert 'Open in Project Sidewalk' in html and 'it.ray' not in html and 'tickmask' not in html
+    assert "_adjudicate';" in html and 'side_verdicts_adjudicate.json' in html
+    with pytest.raises(SystemExit):
+        ns.second_look_page(items, 'https://example.org', [9])
+    labels = {'laurens:4': {'lateral_sin': '0.5'}, 'laurens:2': {'lateral_sin': '-0.5'}}
+    blind = {'disagreements': [{'label': 'laurens:4'}, {'label': 'laurens:2'}]}
+    out = ns.second_look(labels, blind, {'exported': 'x', 'verdicts': {'laurens:4': 'left', 'laurens:2': 'left'}})
+    assert out['agrees_with_rule'] == 1 and out['labels']['laurens:2'] == {'second_look': 'left', 'heading_rule': 'right'}
+    with pytest.raises(SystemExit):
+        ns.second_look(labels, blind, {'exported': 'x', 'verdicts': {'laurens:4': 'left'}})

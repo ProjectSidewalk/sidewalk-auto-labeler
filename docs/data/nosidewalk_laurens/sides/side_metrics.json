@@ -168,6 +168,21 @@
    "n_decided": 38,
    "n_sample": 40,
    "n_unsure": 2,
+   "second_look": {
+    "agrees_with_rule": 2,
+    "exported": "2026-12-09T23:16:45.849Z",
+    "labels": {
+     "laurens:3242": {
+      "heading_rule": "left",
+      "second_look": "left"
+     },
+     "laurens:964": {
+      "heading_rule": "right",
+      "second_look": "right"
+     }
+    },
+    "note": "adjudication of the blind disagreements only, on a page with the compass and the PS link; not part of the blind agreement"
+   },
    "seed": 20261209,
    "unsure": [
     "laurens:3157",
