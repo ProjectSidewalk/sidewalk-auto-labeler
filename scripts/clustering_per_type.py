@@ -15,11 +15,13 @@ pulls (docs/figures/clustering-per-type/data/pulls/<city>/, gzipped; fetched 202
           against SDOT's Marked Crosswalks layer, Teaneck against OSM crossings.
   ai      a labeler Crosswalk run (results.jsonl) put through the server's rule as one AI user:
           detections per pano, same-pano pair distances, seam pairs, and intersections with more
-          Crosswalk clusters than legs.
+          Crosswalk clusters than legs, under the server's rule and after grouping each pano's
+          detections (#210).
   all     every published number, from the committed data, into data/results/*.json.
   figures the two figures (PNG + SVG) and their CSVs, from data/results; byte-reproducible.
 
-Labels are keyed ``<city>:<label_id>`` wherever two cities could meet (label_id is per city).
+label_id is per city. Every subcommand reads one city's files at a time, so ids never meet across
+cities; step1 still builds ``<city>:<label_id>`` and asserts it unique.
 
 Usage:
     python scripts/clustering_per_type.py all
@@ -27,6 +29,7 @@ Usage:
     python scripts/clustering_per_type.py step1 <pulls_dir> <out.json> [city ...]
     python scripts/clustering_per_type.py step2 <city_dir> {sdot,osm} <gt_file> <out.json>
     python scripts/clustering_per_type.py ai <results.jsonl[.gz]> <city_dir> <out.json> [--static-filter]
+                                            [--placement {labeler,ps}]
 
 Needs the analysis extras (pandas scipy haversine), like scripts/eval_ps_clustering.py, whose
 tested per-region blocked linkage this reuses. Findings: docs/clustering-per-type.md.
@@ -51,7 +54,8 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 import eval_ps_clustering as epc  # noqa: E402  (per-region blocked complete linkage, tested)
 import geo  # noqa: E402
-from detectors import beyond_range_gate, on_camera_rig  # noqa: E402
+from detectors import beyond_range_gate, on_camera_rig, ps_pixel  # noqa: E402
+import ps_placement  # noqa: E402
 from detectors import registry  # noqa: E402
 
 DATA = os.path.join(ROOT, 'docs', 'figures', 'clustering-per-type', 'data')
@@ -72,7 +76,7 @@ def topen(path):
 
 def write_json(obj, out):
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
-    with open(out, 'w', encoding='utf-8') as fh:
+    with open(out, 'w', encoding='utf-8', newline='\n') as fh:   # LF on every platform
         json.dump(obj, fh, indent=1, sort_keys=True)
         fh.write('\n')
     print('wrote', out, flush=True)
@@ -721,6 +725,33 @@ def cmd_step2(city_dir, kind, gt_path, out):
                 cause['leg_8_keys_different_nodes'] += 1
     res['split_cause'] = dict(sorted(cause.items()))
 
+    # The counterfactual that settles how much the cannot-link causes: split crosswalks under the
+    # deployed clusters vs the same rule without the cannot-link, and how many of the latter
+    # still have labels more than 10 m apart (which no 10 m complete-linkage rule can join).
+    x, y = fr.xy(labels['lat'], labels['lng'])
+
+    def split_units(a):
+        return {u for u, idx in by_unit.items() if len(idx) >= 2 and len({a[i] for i in idx}) >= 2}
+
+    def spread(idx):
+        return max(math.hypot(x[i] - x[j], y[i] - y[j]) for k, i in enumerate(idx) for j in idx[k + 1:])
+
+    dep, nocl = split_units(arms['deployed']), split_units(arms['ps_noCL'])
+    res['no_cannot_link_counterfactual'] = {
+        'deployed_split_units': len(dep), 'no_cannot_link_split_units': len(nocl),
+        'fixed_by_dropping_cannot_link': len(dep - nocl), 'newly_split': len(nocl - dep),
+        'still_split_with_labels_over_10m_apart': sum(spread(by_unit[u]) > 10.0 for u in nocl)}
+    # Same-(user, pano) pairs of matched labels: one crosswalk, or two? (Inventory-based, so it
+    # does not lean on leg assignment, unlike step1's same_user_pano_pairs.)
+    same = diff = 0
+    for _k, g in labels.assign(_u=unit).dropna(subset=['_u']).groupby(['user_id', 'pano_id']):
+        us = g['_u'].tolist()
+        for k, a in enumerate(us):
+            for b in us[k + 1:]:
+                same += a == b
+                diff += a != b
+    res['same_user_pano_pairs_by_unit'] = {'same_crosswalk': same, 'different_crosswalks': diff}
+
     if kind == 'sdot':
         # Robustness: match each label to the nearest SDOT point within 12 m instead of to the
         # perpendicular segment drawn through it (which can pick the wrong street at a corner).
@@ -781,9 +812,24 @@ def static_mask(df):
     return out
 
 
-def cmd_ai(results, city_dir, out, static_filter=False):
+def group_per_pano(df, max_m):
+    """One row per group of a pano's detections: complete linkage on ground position cut at
+    max_m (None = the whole pano is one group), placed at the group's centroid."""
+    out = []
+    for _pid, g in df.groupby('pano_id', sort=False):
+        a = (np.ones(len(g), int) if max_m is None or len(g) == 1 else
+             fcluster(linkage(g[['mx', 'my']].to_numpy(), 'complete'), max_m, 'distance'))
+        for k in np.unique(a):
+            m = g[a == k]
+            out.append(m.iloc[0].to_dict() | {c: m[c].mean() for c in ('lat', 'lng', 'mx', 'my')})
+    return pd.DataFrame(out).reset_index(drop=True)
+
+
+def cmd_ai(results, city_dir, out, static_filter=False, placement='labeler'):
+    """placement: 'labeler' = geo.detection_ground_point, flat at 2.6 m, rays beyond 25 m dropped;
+    'ps' = ps_placement.label_latlng, the server's own toLatLng at its pixel (what PS would store)."""
     df, panos = load_ai(results)
-    res = {'panos': len(panos), 'kept_detections': len(df)}
+    res = {'panos': len(panos), 'kept_detections': len(df), 'placement': placement}
     # Off by default: send_to_ps.py does not apply it, and in Richmond it is wrong (17 of 29 rated
     # static cards were crosswalks, scored 2026-12-08). The published numbers have it off.
     st = static_mask(df) if static_filter else np.zeros(len(df), bool)
@@ -793,7 +839,13 @@ def cmd_ai(results, city_dir, out, static_filter=False):
 
     pts = []
     for r in df.itertuples(index=False):
-        g = geo.detection_ground_point(geo.pano_pose(panos[r.pano_id]), r.x, r.y, apply_pose=False)
+        p = panos[r.pano_id]
+        if placement == 'ps':
+            px, py = ps_pixel(r.x, r.y, p['width'], p['height'])
+            pts.append(ps_placement.label_latlng(p['lat'], p['lng'], px, py, p['width'], p['height'],
+                                                 p['camera_heading']))
+            continue
+        g = geo.detection_ground_point(geo.pano_pose(p), r.x, r.y, apply_pose=False)
         pts.append((g.lat, g.lng) if g else (np.nan, np.nan))
     df['lat'], df['lng'] = zip(*pts)
     df = df[df['lat'].notna()].reset_index(drop=True)
@@ -822,22 +874,28 @@ def cmd_ai(results, city_dir, out, static_filter=False):
     res['same_pano_pairs_within_10m'] = round(float((dists <= 10).mean()), 3)
     res['seam_pairs'] = int(seam)
 
-    # Server rule vs no cannot-link; one AI user.
-    lab = pd.DataFrame({'label_id': np.arange(len(df)), 'user_id': 'AI', 'pano_id': df['pano_id'],
-                        'lat': df['lat'], 'lng': df['lng'], 'region_id': 0})
+    # Server rule vs no cannot-link, and the server rule after grouping each pano's detections
+    # (#210's proposal; one_per_pano is the floor any per-pano grouping can reach). One AI user.
+    def as_labels(d):
+        return pd.DataFrame({'label_id': np.arange(len(d)), 'user_id': 'AI', 'pano_id': d['pano_id'].values,
+                             'lat': d['lat'].values, 'lng': d['lng'].values, 'region_id': 0})
+    lab = as_labels(df)
     ints = pd.read_csv(data_path(city_dir, 'int.csv'))
     ints = ints[~ints['grade_separated'].astype(bool)].reset_index(drop=True)
     ix, iy = fr.xy(ints['lat'], ints['lng'])
     itree = cKDTree(np.column_stack([ix, iy]))
-    arms = {'server_rule': run_partition(lab), 'no_cannot_link': run_partition(lab, cannot_link=False)}
+    arms = {'server_rule': (df, run_partition(lab)), 'no_cannot_link': (df, run_partition(lab, cannot_link=False))}
+    for name, m in (('per_pano_5m', 5.0), ('per_pano_10m', 10.0), ('one_per_pano', None)):
+        g = group_per_pano(df, m)
+        arms[name] = (g, run_partition(as_labels(g)))
     res['arms'] = {}
-    for name, a in arms.items():
-        c = pd.DataFrame({'a': a, 'x': x, 'y': y}).groupby('a').mean()
+    for name, (d_, a) in arms.items():
+        c = pd.DataFrame({'a': a, 'x': d_['mx'].values, 'y': d_['my'].values}).groupby('a').mean()
         d, j = itree.query(c[['x', 'y']].to_numpy())
         att = pd.Series(j[d <= NODE_RADIUS_M]).value_counts()
         deg = ints['degree'].to_numpy()
         over = int(sum(n > deg[k] for k, n in att.items()))
-        res['arms'][name] = {'clusters': int(len(c)), 'intersections_with_crosswalk': int(len(att)),
+        res['arms'][name] = {'labels': int(len(d_)), 'clusters': int(len(c)), 'intersections_with_crosswalk': int(len(att)),
                              'more_clusters_than_legs': over,
                              'share': round(over / len(att), 3) if len(att) else None,
                              'clusters_per_leg_median': round(float(np.median(att.values / deg[att.index])), 2)}
@@ -929,22 +987,25 @@ def cmd_figures():
         c = s1[city]['Crosswalk']
         rows.append({'who': f'{CITY_NAMES[city]}, human labels', 'kind': 'human', 'share': c['share_more_than_legs'],
                      'over': c['intersections_more_crosswalks_than_legs'], 'of': c['intersections_with_crosswalk']})
-    for arm, label in (('no_cannot_link', 'Richmond, AI run, rule without cannot-link'),
-                       ('server_rule', 'Richmond, AI run, server rule')):
+    for arm, label in (('one_per_pano', 'AI, one label per pano (floor)'),
+                       ('per_pano_10m', "AI, each pano's detections grouped at 10 m"),
+                       ('no_cannot_link', 'AI, server rule without cannot-link'),
+                       ('server_rule', 'AI, server rule as deployed')):
         a = ai['arms'][arm]
         rows.append({'who': label, 'kind': 'AI', 'share': a['share'], 'over': a['more_clusters_than_legs'],
                      'of': a['intersections_with_crosswalk']})
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(DATA, 'fig_over_legs.csv'), index=False, lineterminator='\n')
-    fig, ax = plt.subplots(figsize=(8.4, 3.4))
+    fig, ax = plt.subplots(figsize=(8.4, 4.0))
     ypos = np.arange(len(df))[::-1]
     for y, r in zip(ypos, df.itertuples(index=False)):
         c = COLORS[1] if r.kind == 'AI' else COLORS[0]
         ax.barh(y, r.share, height=0.62, color=c, edgecolor='white', linewidth=2,
-                label=('AI Crosswalk run (unsent)' if r.kind == 'AI' else 'human labels (live)'))
+                label=('AI Crosswalk run, Richmond (unsent)' if r.kind == 'AI' else 'human labels (live)'))
         ax.text(r.share + 0.01, y, f'{r.share:.0%}  ({r.over} of {r.of})', va='center', fontsize=8, color=INK)
     ax.set_yticks(ypos, df['who'])
     ax.set_xlim(0, 1.2)
+    ax.set_xticks(np.linspace(0, 1, 6))   # room for the value labels, no 120% tick
     ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
     ax.grid(axis='x', color=GRID, lw=0.6)
     ax.set_axisbelow(True)
@@ -954,7 +1015,7 @@ def cmd_figures():
     h, lab = ax.get_legend_handles_labels()
     keep = {lab_: h_ for h_, lab_ in zip(h, lab)}
     ax.legend(keep.values(), keep.keys(), loc='upper right', frameon=False, fontsize=8)
-    fig.suptitle('An AI Crosswalk run would over-split almost every intersection',
+    fig.suptitle("AI crosswalks over-split most intersections, even with one label per pano",
                  x=0.01, ha='left', fontsize=10, color=INK)
     fig.tight_layout(rect=(0, 0, 1, 0.95))
     _save(fig, 'over_legs')
@@ -971,8 +1032,10 @@ def cmd_all():
     cmd_step2(os.path.join(pulls, 'teaneck-nj'), 'osm',
               data_path(os.path.join(pulls, 'teaneck-nj'), 'gt_osm.json'),
               os.path.join(res, 'step2_teaneck.json'))
-    cmd_ai(os.path.join(DATA, 'ai', 'richmond_crosswalk_results.jsonl.gz'),
-           os.path.join(pulls, 'richmond-va'), os.path.join(res, 'ai_richmond.json'))
+    ai, rva = os.path.join(DATA, 'ai', 'richmond_crosswalk_results.jsonl.gz'), os.path.join(pulls, 'richmond-va')
+    cmd_ai(ai, rva, os.path.join(res, 'ai_richmond.json'))
+    cmd_ai(ai, rva, os.path.join(res, 'ai_richmond_ps_placement.json'), placement='ps')
+    cmd_ai(ai, rva, os.path.join(res, 'ai_richmond_static_filter.json'), static_filter=True)
 
 
 def main(argv=None):
@@ -995,6 +1058,8 @@ def main(argv=None):
     p.add_argument('out')
     p.add_argument('--static-filter', action='store_true',
                    help='drop detections at the same x, y in >= 3 other panos of the sequence')
+    p.add_argument('--placement', choices=('labeler', 'ps'), default='labeler',
+                   help="labeler: flat raycast at 2.6 m (default); ps: the server's own toLatLng")
     a = ap.parse_args(argv)
     if a.cmd == 'all':
         cmd_all()
@@ -1005,7 +1070,7 @@ def main(argv=None):
     elif a.cmd == 'step2':
         cmd_step2(a.city_dir, a.kind, a.gt_file, a.out)
     else:
-        cmd_ai(a.results, a.city_dir, a.out, a.static_filter)
+        cmd_ai(a.results, a.city_dir, a.out, a.static_filter, a.placement)
 
 
 if __name__ == '__main__':

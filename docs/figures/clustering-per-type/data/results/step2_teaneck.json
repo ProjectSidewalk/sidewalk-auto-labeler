@@ -204,6 +204,17 @@
  "labels_matched": 1032,
  "labels_matched_share": 0.338,
  "match_m": 8.0,
+ "no_cannot_link_counterfactual": {
+  "deployed_split_units": 54,
+  "fixed_by_dropping_cannot_link": 23,
+  "newly_split": 1,
+  "no_cannot_link_split_units": 32,
+  "still_split_with_labels_over_10m_apart": 24
+ },
+ "same_user_pano_pairs_by_unit": {
+  "different_crosswalks": 284,
+  "same_crosswalk": 154
+ },
  "split_cause": {
   "deployed_split_units": 54,
   "deployed_with_same_user_pano_pair": 38,

@@ -4,13 +4,39 @@
    "clusters": 4355,
    "clusters_per_leg_median": 2.75,
    "intersections_with_crosswalk": 225,
+   "labels": 34944,
    "more_clusters_than_legs": 196,
    "share": 0.871
+  },
+  "one_per_pano": {
+   "clusters": 2263,
+   "clusters_per_leg_median": 1.25,
+   "intersections_with_crosswalk": 223,
+   "labels": 6236,
+   "more_clusters_than_legs": 115,
+   "share": 0.516
+  },
+  "per_pano_10m": {
+   "clusters": 3797,
+   "clusters_per_leg_median": 2.25,
+   "intersections_with_crosswalk": 225,
+   "labels": 15123,
+   "more_clusters_than_legs": 190,
+   "share": 0.844
+  },
+  "per_pano_5m": {
+   "clusters": 5274,
+   "clusters_per_leg_median": 3.33,
+   "intersections_with_crosswalk": 225,
+   "labels": 21079,
+   "more_clusters_than_legs": 198,
+   "share": 0.88
   },
   "server_rule": {
    "clusters": 9986,
    "clusters_per_leg_median": 6.0,
    "intersections_with_crosswalk": 225,
+   "labels": 34944,
    "more_clusters_than_legs": 208,
    "share": 0.924
   }
@@ -27,6 +53,7 @@
  "panos": 9723,
  "panos_with_detection": 6236,
  "placed": 34944,
+ "placement": "labeler",
  "same_pano_pair_dist_quantiles": {
   "10": 2.3,
   "25": 4.9,

@@ -204,6 +204,13 @@
  "labels_matched": 4718,
  "labels_matched_share": 0.873,
  "match_m": 8.0,
+ "no_cannot_link_counterfactual": {
+  "deployed_split_units": 322,
+  "fixed_by_dropping_cannot_link": 59,
+  "newly_split": 2,
+  "no_cannot_link_split_units": 265,
+  "still_split_with_labels_over_10m_apart": 205
+ },
  "point_gt_12m": {
   "deployed": {
    "bcubed_f1": 0.939,
@@ -233,6 +240,10 @@
    "split": "232/1221",
    "split_rate": 0.19
   }
+ },
+ "same_user_pano_pairs_by_unit": {
+  "different_crosswalks": 2772,
+  "same_crosswalk": 313
  },
  "split_cause": {
   "deployed_split_units": 322,

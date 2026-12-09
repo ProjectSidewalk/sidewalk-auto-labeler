@@ -840,7 +840,7 @@ and NoSidewalk, offline, on a committed snapshot of public `/v3/api` pulls
 
 ```bash
 pip install pandas scipy haversine matplotlib   # analysis extras
-python scripts/clustering_per_type.py all       # every published number, ~2 min, no network
+python scripts/clustering_per_type.py all       # every published number, ~4 min, no network
 python scripts/clustering_per_type.py figures   # the two figures + CSVs, byte-identical
 # On your own pulls or another AI run:
 python scripts/clustering_per_type.py step1 <pulls_dir> out.json [city ...]
@@ -849,12 +849,14 @@ python scripts/clustering_per_type.py ai runs/<name>/results.jsonl <pulls_dir>/<
 ```
 
 Notes:
-- `label_id` is per city, so labels are keyed `<city>:<label_id>`; `step1` asserts uniqueness.
+- `label_id` is per city. Every subcommand reads one city's files at a time, so ids never meet
+  across cities; `step1` still builds `<city>:<label_id>` and asserts it unique.
 - The offline rule is rebuilt on exactly the labels the server clustered (the clusters API lists
   them); it reproduces 98-100% of served clusters, which is what makes the arms comparable.
 - `ai` applies what `send_to_ps.py` would (the type's operational tier, rig mask and range gate)
   and treats every AI label as one user. `--static-filter` is off by default: in Richmond it drops
-  real crosswalks.
+  real crosswalks. `--placement ps` places labels with the server's own toLatLng
+  (`ps_placement.label_latlng`) instead of the labeler's flat raycast.
 
 ## Mined-positive precision
 
