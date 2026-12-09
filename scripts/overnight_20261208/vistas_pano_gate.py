@@ -29,6 +29,8 @@ never printed. The segmentation and the per-point measurements are unchanged.
 
 GSV panos (2026-12-08, St. Louis / Teaneck test): `--fetch-gsv <repo>` does the same with the labeler's GSV path
 (sources.gsv metadata, panorama.fetch_panorama -> 4096x2048). Segmentation and measurements unchanged.
+NOT USED for any reported number: that test's Amendment 2 replaced this path with the merged
+scripts/build_crosswalk_gate.py (docs/crosswalk_gsv_test_20261208/PREREGISTRATION.md).
 """
 import argparse
 import csv
@@ -244,7 +246,7 @@ def main():
     ap.add_argument("--checkpoint", default=CHECKPOINT,
                     help="HF id or a local snapshot dir (an offline cache without refs/main needs the dir)")
     ap.add_argument("--fetch-mapillary", metavar="REPO", help="fetch missing panos with <repo>/sources/mapillary.py")
-    ap.add_argument("--fetch-gsv", metavar="REPO", help="fetch missing GSV panos with <repo>'s sources.gsv")
+    ap.add_argument("--fetch-gsv", metavar="REPO", help="fetch missing GSV panos with <repo>'s sources.gsv (superseded; not used for any reported number)")
     ap.add_argument("--env", help="file holding MAPILLARY_ACCESS_TOKEN= (with --fetch-mapillary)")
     ap.add_argument("--shard", default="0/1", help="i/n: run only panos whose sorted index %% n == i")
     ap.add_argument("--fetch-only", action="store_true", help="fetch into the store, no GPU (light I/O)")

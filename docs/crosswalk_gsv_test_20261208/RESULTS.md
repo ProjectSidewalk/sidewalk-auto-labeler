@@ -137,7 +137,7 @@ labels lie on Teaneck run panos and 10 on St. Louis run panos. The full output i
 
 | Date | Decision |
 |---|---|
-| 2026-12-08 | The Mapillary Vistas training licence (non-commercial) is fine for the gate's segmenter |
+| 2026-12-08 | The gate's segmenter (Mask2Former trained on Mapillary Vistas) may be used in the send path |
 | 2026-12-08 | Redraw St. Louis from a citywide cell grid rather than one ward (Amendment 1), before any imagery or detection |
 | 2026-12-09 | Evaluate the gate as it ships: the merged in-memory pixel path, not the overnight script's JPEG path (Amendment 2), before any sample or E1 run |
 | 2026-12-09 | Crosswalk sends stay on hold while the clustering work settles how to send (one label per crosswalk) |
@@ -181,6 +181,10 @@ python scripts/build_crosswalk_gate.py runs/<city>_gsv_xwalk   # needs that city
 
 A rebuilt gate re-fetches the panos from GSV, which may serve different imagery today, and it may run on a
 different GPU (fp16). The rated verdicts are therefore the committed gate files, not a rebuild.
+
+Not used for any reported number: the pre-Amendment-2 path, kept as the record of the original plan. That is
+`klone/gsv_e1.sbatch`, `gsv_test.py points`, the `--e1` option of `table` and `human`, and
+`scripts/overnight_20261208/vistas_pano_gate.py --fetch-gsv`.
 
 ## Where each number lives
 

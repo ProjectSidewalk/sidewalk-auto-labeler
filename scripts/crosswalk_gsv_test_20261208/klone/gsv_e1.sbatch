@@ -11,6 +11,8 @@
 #SBATCH --open-mode=append
 #SBATCH --array=0-3
 #SBATCH --output=/gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_gsv_20261208/e1_%A_%a.log
+# SUPERSEDED, NOT USED for any reported number: Amendment 2 replaced this job with klone/gsv_gate.sbatch
+# (the merged scripts/build_crosswalk_gate.py). Kept as the record of the original plan.
 # GSV Crosswalk E1 test (2026-12-08; PREREGISTRATION.md sections 2 and 4): the frozen E1 rule (Vistas classes 8+23,
 # six views pitched -30 deg, keep iff a crosswalk pixel within 0.02, x wrapped, revision 4772b6bf) on every sendable
 # s4 label of the St. Louis and Teaneck runs. Pixels: the labeler's own GSV fetch (4096x2048), fetched ahead into the

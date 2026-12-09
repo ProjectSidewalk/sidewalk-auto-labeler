@@ -2,7 +2,8 @@
 PREREGISTRATION.md. Run from anywhere with the labeler repo importable (--repo, default: two levels up).
 
 Subcommands
-  points   sendable s4 labels of one or more runs -> the E1 points CSV (pano_id, point_id, x, y), point_id = card id
+  points   NOT USED for any reported number (pre-Amendment-2 path, with --e1 and klone/gsv_e1.sbatch): sendable s4
+           labels of one or more runs -> the E1 points CSV (pano_id, point_id, x, y), point_id = card id
            `<city>:<pano_id>:<det_index>`.
   sample   seeded 80 + 10 draw of one city's sendable labels -> sample.json (schema of xwalk_rate/richmond).
   fetch    the sample's panos, fetched as main.py does (sources.gsv + panorama.fetch_panorama, 4096x2048), and the
@@ -14,14 +15,15 @@ Subcommands
   freeze   (Amendment 2) per-card E1 verdicts of the sampled cards, read from the gate files that the merged
            scripts/build_crosswalk_gate.py wrote; table and human read the same files with --gate city=<file>.
 
-Examples
-  python gsv_test.py points --city teaneck=runs/teaneck_gsv_xwalk/results.jsonl --out points.csv
+Examples (the path every reported number used; the commands with all arguments are in RESULTS.md, Replication)
   python gsv_test.py sample --city teaneck --results runs/teaneck_gsv_xwalk/results.jsonl --out std/teaneck/sample.json
   python gsv_test.py fetch --sample std/teaneck/sample.json --out-dir std/teaneck
-  python gsv_test.py table --e1 e1_gsv --city teaneck=.../results.jsonl --city st-louis=... --out table.json
   python gsv_test.py freeze --gate teaneck=<gate.json> --gate st-louis=<gate.json> --page std/teaneck/sample.json       --page std/st-louis/sample.json --builder adcf2b21 --job <id> --out e1_freeze_gsv_2026-12-08.json
   python gsv_test.py table --gate teaneck=<gate.json> --gate st-louis=<gate.json> --city teaneck=... --out table.json
-  python gsv_test.py human --e1 e1_gsv --city teaneck=<results.jsonl>,<rawLabels.csv>,<area.geojson> --out human.json
+  python gsv_test.py human --gate teaneck=<gate.json> --city teaneck=<results.jsonl>,<rawLabels.csv>,<area.geojson>       --out human.json
+
+Superseded, NOT USED for any reported number: `points`, the `--e1 <dir>` option of table/human and e1_lookup (the
+overnight script's E1 output, replaced by the merged gate files under Amendment 2).
 """
 import argparse
 import collections
@@ -222,7 +224,9 @@ def cmd_freeze(a):
 
 
 def e1_lookup(e1_dir, pids):
-    """{pano_id: {point_id: xw_dist}} for panos with pixels; panos without pixels are absent."""
+    """{pano_id: {point_id: xw_dist}} for panos with pixels; panos without pixels are absent.
+
+    Superseded by gate_lookup (Amendment 2); not used for any reported number."""
     out = {}
     for pid in pids:
         p = os.path.join(e1_dir, "panos", pid + ".json")
@@ -373,11 +377,11 @@ def main():
     f.add_argument("--sample", required=True); f.add_argument("--out-dir", required=True)
     f.add_argument("--include-reserve", action="store_true")
     t = sub.add_parser("table")
-    t.add_argument("--e1"); t.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
+    t.add_argument("--e1", help="superseded (pre-Amendment 2); not used for any reported number"); t.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
     t.add_argument("--city", action="append", required=True)
     t.add_argument("--out", required=True)
     h = sub.add_parser("human")
-    h.add_argument("--e1"); h.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
+    h.add_argument("--e1", help="superseded (pre-Amendment 2); not used for any reported number"); h.add_argument("--gate", action="append", help="city=crosswalk_gate.json (Amendment 2)")
     h.add_argument("--city", action="append", required=True)
     h.add_argument("--out", required=True)
     z = sub.add_parser("freeze")
