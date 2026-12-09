@@ -157,15 +157,16 @@ gate keeps 19,273 labels (198.2 per 100 panos).
 
 ### Prospective on GSV: Teaneck and St. Louis (blind ratings, 2026-12-09)
 
-The shipped gate's verdicts were frozen before rating, under a pre-registered plan. Every rated card it kept was a
-crosswalk (Teaneck 66/66, St. Louis 27/27; pooled Wilson [0.96, 1.00]), and it kept 93 of 96 real crosswalks
-(0.969); details in
+The shipped gate's verdicts were frozen before rating, under a pre-registered plan. Every decided card it kept was
+a crosswalk (Teaneck 66/66, St. Louis 27/27; pooled Wilson [0.96, 1.00]), and it kept 93 of 96 real crosswalks
+(0.969). The 3 cards rated "unsure" were all kept and are left out above; counted as not-crosswalk, the pooled
+precision is 93/96 = 0.969. Details in
 [crosswalk_gsv_test_20261208/RESULTS.md](crosswalk_gsv_test_20261208/RESULTS.md).
 
 ### Effect, city-wide (counts only)
 
-Labels as sent → kept, labels per 100 panos in brackets (no ratings outside Juneau, Rio Linda
-and Richmond). Rio Linda and Richmond are this code's full-city gate files (fresh fetch, klone,
+Labels as sent → kept, labels per 100 panos in brackets (of the cities in this table, only Juneau,
+Rio Linda and Richmond have ratings). Rio Linda and Richmond are this code's full-city gate files (fresh fetch, klone,
 2026-12-09). Honolulu, Delavan and Petersburg are day 2 of the overnight run, on JPEG
 round-tripped pixels; on the two cities built both ways that moved the count by 1.2% and 0.3%
 (1,018 → 1,030, 19,213 → 19,273). Juneau's pixels are the PS pano store's own JPEGs, the files
