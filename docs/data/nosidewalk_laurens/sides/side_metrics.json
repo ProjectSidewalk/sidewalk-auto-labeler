@@ -1,0 +1,276 @@
+{
+ "bootstrap": {
+  "method": "each truth bootstrapped as #209 bootstraps its own: AUC over streets resampled within that truth's discordant / other strata; discordant AUC over that truth's discordant streets alone",
+  "n_boot": 2000,
+  "seed": 20261208
+ },
+ "populations": {
+  "all": {
+   "ci95": {
+    "truth_hand|gsv|auc": [
+     0.7707662925386118,
+     0.8815663119193428
+    ],
+    "truth_hand|gsv|disc_auc": [
+     0.500945179584121,
+     0.7504725897920604
+    ],
+    "truth_hand|mly|auc": [
+     0.7586637498835151,
+     0.8748038772718553
+    ],
+    "truth_hand|mly|disc_auc": [
+     0.40637996219281664,
+     0.7731568998109641
+    ],
+    "truth|gsv|auc": [
+     0.782904953837674,
+     0.8851571127065784
+    ],
+    "truth|gsv|disc_auc": [
+     0.44135802469135804,
+     0.7345679012345679
+    ],
+    "truth|mly|auc": [
+     0.7595935854581097,
+     0.8793157327586206
+    ],
+    "truth|mly|disc_auc": [
+     0.35185185185185186,
+     0.7932098765432098
+    ]
+   },
+   "point": {
+    "truth_hand|gsv|auc": 0.8305158845817546,
+    "truth_hand|gsv|disc_auc": 0.6257088846880907,
+    "truth_hand|gsv|disc_n_streets": 23,
+    "truth_hand|gsv|n": 214,
+    "truth_hand|gsv|n_absent": 141,
+    "truth_hand|gsv|n_present": 73,
+    "truth_hand|gsv|recall": 0.45390070921985815,
+    "truth_hand|gsv|specificity": 0.9726027397260274,
+    "truth_hand|mly|auc": 0.8199142670766937,
+    "truth_hand|mly|disc_auc": 0.5992438563327032,
+    "truth_hand|mly|disc_n_streets": 23,
+    "truth_hand|mly|n": 220,
+    "truth_hand|mly|n_absent": 147,
+    "truth_hand|mly|n_present": 73,
+    "truth_hand|mly|recall": 0.4489795918367347,
+    "truth_hand|mly|specificity": 0.9863013698630136,
+    "truth|gsv|auc": 0.8375426257459505,
+    "truth|gsv|disc_auc": 0.5895061728395061,
+    "truth|gsv|disc_n_streets": 18,
+    "truth|gsv|n": 206,
+    "truth|gsv|n_absent": 138,
+    "truth|gsv|n_present": 68,
+    "truth|gsv|recall": 0.4492753623188406,
+    "truth|gsv|specificity": 0.9852941176470589,
+    "truth|mly|auc": 0.8217933006535948,
+    "truth|mly|disc_auc": 0.5833333333333334,
+    "truth|mly|disc_n_streets": 18,
+    "truth|mly|n": 212,
+    "truth|mly|n_absent": 144,
+    "truth|mly|n_present": 68,
+    "truth|mly|recall": 0.4444444444444444,
+    "truth|mly|specificity": 0.9852941176470589
+   }
+  },
+  "test": {
+   "ci95": {
+    "truth_hand|gsv|auc": [
+     0.7724112132911323,
+     0.9005831173692036
+    ],
+    "truth_hand|gsv|disc_auc": [
+     0.49480968858131485,
+     0.8063148788927331
+    ],
+    "truth_hand|mly|auc": [
+     0.7266940940546572,
+     0.8744177779879567
+    ],
+    "truth_hand|mly|disc_auc": [
+     0.35986159169550175,
+     0.8339100346020761
+    ],
+    "truth|gsv|auc": [
+     0.7916144258836986,
+     0.9083544349118119
+    ],
+    "truth|gsv|disc_auc": [
+     0.41420118343195267,
+     0.8165680473372781
+    ],
+    "truth|mly|auc": [
+     0.7251957907154057,
+     0.8748461921850079
+    ],
+    "truth|mly|disc_auc": [
+     0.2838757396449704,
+     0.8461538461538461
+    ]
+   },
+   "point": {
+    "truth_hand|gsv|auc": 0.8411566646860764,
+    "truth_hand|gsv|disc_auc": 0.6608996539792388,
+    "truth_hand|gsv|disc_n_streets": 17,
+    "truth_hand|gsv|n": 150,
+    "truth_hand|gsv|n_absent": 99,
+    "truth_hand|gsv|n_present": 51,
+    "truth_hand|gsv|recall": 0.494949494949495,
+    "truth_hand|gsv|specificity": 0.9607843137254902,
+    "truth_hand|mly|auc": 0.805254140491148,
+    "truth_hand|mly|disc_auc": 0.6089965397923875,
+    "truth_hand|mly|disc_n_streets": 17,
+    "truth_hand|mly|n": 154,
+    "truth_hand|mly|n_absent": 103,
+    "truth_hand|mly|n_present": 51,
+    "truth_hand|mly|recall": 0.42718446601941745,
+    "truth_hand|mly|specificity": 1.0,
+    "truth|gsv|auc": 0.8534766396139505,
+    "truth|gsv|disc_auc": 0.6390532544378699,
+    "truth|gsv|disc_n_streets": 13,
+    "truth|gsv|n": 144,
+    "truth|gsv|n_absent": 97,
+    "truth|gsv|n_present": 47,
+    "truth|gsv|recall": 0.4948453608247423,
+    "truth|gsv|specificity": 0.9787234042553191,
+    "truth|mly|auc": 0.8013482199283758,
+    "truth|mly|disc_auc": 0.5739644970414202,
+    "truth|mly|disc_n_streets": 13,
+    "truth|mly|n": 148,
+    "truth|mly|n_absent": 101,
+    "truth|mly|n_present": 47,
+    "truth|mly|recall": 0.42574257425742573,
+    "truth|mly|specificity": 1.0
+   }
+  }
+ },
+ "rule": {
+  "blind": {
+   "agrees_with_marked_rating": 36,
+   "disagreements": [
+    {
+     "blind": "right",
+     "heading_rule": "left",
+     "label": "laurens:3242",
+     "marked_page": "left"
+    },
+    {
+     "blind": "left",
+     "heading_rule": "right",
+     "label": "laurens:964",
+     "marked_page": "right"
+    }
+   ],
+   "exported": "2026-12-09T22:59:31.316Z",
+   "heading_agrees": 36,
+   "n_decided": 38,
+   "n_sample": 40,
+   "n_unsure": 2,
+   "second_look": {
+    "agrees_with_rule": 2,
+    "exported": "2026-12-09T23:16:45.849Z",
+    "labels": {
+     "laurens:3242": {
+      "heading_rule": "left",
+      "second_look": "left"
+     },
+     "laurens:964": {
+      "heading_rule": "right",
+      "second_look": "right"
+     }
+    },
+    "note": "adjudication of the blind disagreements only, on a page with the compass and the PS link; not part of the blind agreement"
+   },
+   "seed": 20261209,
+   "unsure": [
+    "laurens:3157",
+    "laurens:760"
+   ],
+   "wilson95": [
+    0.827,
+    0.985
+   ]
+  },
+  "by_camera_offset": {
+   "camera_0_4m": {
+    "hand": [
+     62,
+     65
+    ],
+    "stored": [
+     1078,
+     1091
+    ]
+   },
+   "camera_4_8m": {
+    "hand": [
+     90,
+     91
+    ],
+    "stored": [
+     372,
+     414
+    ]
+   },
+   "camera_8m_plus": {
+    "hand": [
+     3,
+     3
+    ],
+    "stored": [
+     68,
+     127
+    ]
+   }
+  },
+  "camera_street_groups": {
+   "n": 137,
+   "n_mixed": 0
+  },
+  "corner_test": {
+   "agreements_flagged": 17,
+   "definition": "other_edge_m < |cam_cross_m|: the camera is nearer another Project Sidewalk street edge (its closest point interior to that edge) than the labelled one",
+   "misses_flagged": [
+    "laurens:4114"
+   ]
+  },
+  "hand_n_decided": 159,
+  "hand_n_rated": 159,
+  "hand_n_unsure": 0,
+  "heading_agrees_with_hand": 155,
+  "heading_agrees_with_stored": 1518,
+  "heading_disagrees_with_hand": [
+   "laurens:845",
+   "laurens:848",
+   "laurens:4114",
+   "laurens:4747"
+  ],
+  "page_marks": {
+   "marks_imply_heading_rule_side": 159,
+   "n": 159,
+   "shown": {
+    "along": 107,
+    "both": 38,
+    "mark": 14
+   }
+  },
+  "stored_n": 1632
+ },
+ "sideless_on_unknown_face_streets": 39,
+ "truth_reproduces_209": {
+  "checked": "point + ci95 of AUC (all, test) and discordant AUC (all)",
+  "mismatches": []
+ },
+ "unknown_faces_resolved": {
+  "laurens:109:left": "present",
+  "laurens:127:right": "present",
+  "laurens:12:right": "absent",
+  "laurens:145:left": "present",
+  "laurens:149:left": "present",
+  "laurens:44:right": "present",
+  "laurens:57:left": "absent",
+  "laurens:60:left": "absent"
+ }
+}
