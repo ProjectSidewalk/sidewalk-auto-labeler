@@ -5,13 +5,17 @@ Issue #212. Code: `scripts/nosidewalk_profile.py`; small data: `docs/data/noside
 `scripts/nosidewalk_laurens.py`), whose code and committed data are used unchanged. Written by Claude Opus 5.5
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
-**Status: stage 1 (pre-registration and dev analysis).** No test split of any study has been read by this code. Stage
+**Status: stage 1 (pre-registration and dev analysis).** No test-split band score of any study has been read by this
+code, and no new test number exists. The one test-split read is `baseline`, which recomputes section 1.5's q75
+baselines from #208's already published face scores (no band; `baseline_208.json`). Stage
 2, the test read, waits for Jon's decision A (section 7). The pre-registration (section 1), the complete scoring code,
 `stretches.csv`, `dev.json` and `prereg.json` were first committed and pushed together as **`24b1279`**. Amendment 1
 (section 8, 2026-12-10, before any test read, in response to review 1) changed the guards and re-stamped `prereg.json`
-in **`ab71ab3`**; the analysis, the selection and every stage-1 number are unchanged.
+in **`ab71ab3`**. Amendment 2 (2026-12-10, before any test read, in response to review 2) tightened the guards, moved
+that baseline out of `dev`, and re-stamped `prereg.json` in **`dfae2e2`**. Through both, the analysis, the selection and
+every stage-1 dev number are unchanged.
 
-> **Key takeaways (stage 1: geometry and dev streets only; no test number exists yet)**
+> **Key takeaways (stage 1: geometry and dev streets only; no new test number exists yet)**
 >
 > 1. **Geometry: the committed views sample a side, they do not profile it.** One view sees at most ±7.75 m along
 >    the street at sidewalk distance, and a side's views reach a median 60% (Mapillary) and 57% (GSV) of its length.
@@ -147,7 +151,10 @@ row before any band is loaded (`require_split`, `load_band_subset` parses only t
   stamped into the read. `dev` refuses to re-stamp `prereg.json` once a `score_*.json` exists unless
   `--amend "<reason>"` is given, which appends a dated entry to `prereg.json` `amendments`. Figure code lives in
   `scripts/nosidewalk_profile_figures.py`, outside the hash-pinned script, so a stage-2 figure leaves the
-  pre-registration valid. A discordant CI is computed only with at least 10 streets, as in #208.)
+  pre-registration valid. A discordant CI is computed only with at least 10 streets, as in #208. Amendment 2:
+  `dev` needs `--amend` for any re-stamp that changes `prereg.json`, before or after a read, and none for an
+  identical one; paths are resolved before the guard; a file whose bytes differ from HEAD's blob refuses even if
+  git is told to ignore the change.)
   `--read-test face` writes no stretch-level test output; `--read-test all` writes the stretch level, plus the face
   level if it has not been read.
 - Amendments are dated and numbered. The affected number is marked exploratory wherever it is quoted, and work
@@ -251,13 +258,15 @@ Stage 2 adds `face_reread`, and `within_face` if `all` is read.
 python scripts/nosidewalk_profile.py stretches   # ~1 s: stretches.csv, label_feet.csv, view_reach.csv,
                                                  #       reach_footprint.csv, stretches_summary.json
 python scripts/nosidewalk_profile.py dev         # ~25 s: dev.json, dev_views.csv, dev_faces.csv, prereg.json
+                                                 #   (refuses if prereg.json would change: see below)
+python scripts/nosidewalk_profile.py baseline    # ~1 s: baseline_208.json, from #208's published face scores
 python scripts/nosidewalk_profile.py figures     # ~4 s: docs/figures/nosidewalk-profile/ (code in
                                                  #   scripts/nosidewalk_profile_figures.py)
-pytest tests/test_nosidewalk_profile.py          # 38 tests, synthetic rows and a throwaway git repo only
+pytest tests/test_nosidewalk_profile.py          # 49 tests, synthetic rows and a throwaway git repo only
 # stage 2 only, after Jon's decision A; each refuses a second run:
 python scripts/nosidewalk_profile.py score --read-test face   # -> score_face.json
 python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.json (+ score_face.json if unread)
-# after a read, any re-stamp of prereg.json is an amendment:
+# any re-stamp that changes prereg.json is an amendment, recorded in it:
 python scripts/nosidewalk_profile.py dev --amend "<reason>"
 # confirmation set, once (a later snapshot's faces.csv from nosidewalk_laurens.py faces --out $C, committed):
 python scripts/nosidewalk_profile.py stretches --snapshot <later snapshot dir> --faces $C/faces.csv --out $C
@@ -269,7 +278,7 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> 
 - **Seeds.** 20261208 for every bootstrap (2,000 street reps), permutation null (2,000) and run2 shuffle (200), and
   for the figure gallery and jitter.
 - **Inputs.** `prereg.json` `inputs_sha256` holds the sha256 of all 23 inputs (LF-normalised for text, raw bytes for
-  `.gz`) and `script_sha256` that of this script (`46a6ffe6615a…`, since amendment 1; `ae713d195c64…` at `24b1279`). The main ones: `faces.csv` `50539b878970…`,
+  `.gz`) and `script_sha256` that of this script (`d6086cdbd69e…` since amendment 2; `46a6ffe6615a…` at amendment 1, `ae713d195c64…` at `24b1279`). The main ones: `faces.csv` `50539b878970…`,
   `view_bands.jsonl.gz` (Laurens) `b2dfaa0825d5…`, `views_mly.csv` `8dc0e6a632a4…`, `views_gsv.csv` `b9cd35bca270…`,
   `raw_labels.csv.gz` `beabc2291e61…`, `streets.geojson` `3ee60e7e9049…`, Seattle `face_scores.csv` `b559a7abc96e…`
   and `view_bands.jsonl.gz` `5617eca73344…`, `nosidewalk_zeroshot.py` `493bc85cb2f8…` (#201's pin).
@@ -294,7 +303,7 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> 
 | Per-view dev shares, per-face dev statistics | `dev_views.csv`, `dev_faces.csv` | `share`, `share_near`; `q75`, `min`, `min2`, `run2` |
 | Input and script hashes | `prereg.json` | `inputs_sha256`, `script_sha256` |
 | Figure data | `docs/figures/nosidewalk-profile/<name>.csv` | one per figure |
-| Baselines of the registered comparison (q75 discordant AUC 0.639 [0.414, 0.817] on 13 test streets, absent side lower on 7 / 8 of 13, test overall 0.853, partial-vs-present 0.748, full tier 0.918) | `dev.json` | `baseline_208_published_scores.<src>`: from #208's published face scores (`docs/data/nosidewalk_laurens/face_scores.csv`), no band read; `score` re-derives the first two as `face.<src>.registered.q75_disc_auc` / `q75_disc_auc_ci95` |
+| Baselines of the registered comparison (q75 discordant AUC 0.639 [0.414, 0.817] on 13 test streets, absent side lower on 7 / 8 of 13, test overall 0.853, partial-vs-present 0.748, full tier 0.918) | `baseline_208.json` (from `baseline`) | `<src>`: from #208's published test-split face scores (`docs/data/nosidewalk_laurens/face_scores.csv`), no band read; `test_disc_streets_both_scored` is the denominator of "absent side lower". `score` re-derives the first two as `face.<src>.registered.q75_disc_auc` / `q75_disc_auc_ci95` when every discordant test face has at least 2 observed views in that source, which can be known only at the read |
 | Stage 2 (not yet written) | `score_face.json`, `score_all.json` | `face.<src>.registered`, `stretch.<src>.within_face` |
 
 ## 7. Decisions for Jon
@@ -321,8 +330,9 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> 
 ## 8. Amendments
 
 **Amendment 1 (2026-12-10 UTC, before any test read, in response to review 1 of PR #216).** Recorded in `prereg.json`
-`amendments`. No rule, statistic, threshold, selection or stage-1 number changed; the dev numbers regenerate
-identically. What changed:
+`amendments`. No statistic, threshold, selection or stage-1 number changed, and the dev numbers regenerate
+identically. One reading rule was added (item 3): it has no effect at the 13 test streets, but a confirmation set with
+fewer than 10 discordant streets reads "undetermined". What changed:
 
 1. `git_dirty` also refuses untracked and git-ignored files (`git ls-files --error-unmatch`, `git status --ignored`):
    review 1 showed a read from an ignored `--data` directory passed every guard. A `--confirm` directory's inputs are
@@ -331,9 +341,28 @@ identically. What changed:
 3. The registered discordant CI is computed only at 10 or more streets (#208's rule; the 13 test streets clear it).
 4. `dev.json` gains `baseline_208_published_scores` (the provenance of section 1.5's baselines) and reports the
    unrounded q75 check (`check_q75_equals_208_face_score`).
-5. Figure data CSVs now carry every column (the pooled rows' CI, null and p; the reach footprint; label ids).
+5. Figure data CSVs now carry every column (the pooled rows' CI, null and p; the reach footprint; label ids). Two
+   figure images changed cosmetically (`dev_face_pooling`: the "selected" label; `dev_within_face`: the legend).
 6. Corrections to the text: the pre-registration date (2026-12-09 PT / 2026-12-10 UTC), GSV's 32 dev streets, the
    power note in 1.6, and #208 / #209 naming (#208 is the issue, #209 its PR).
 
 Twenty-one tests were added to pin the registered quantities (`tests/test_nosidewalk_profile.py`, from
 `test_reading` on).
+
+**Amendment 2 (2026-12-10 UTC, before any test read, in response to review 2 of PR #216).** Recorded in `prereg.json`
+`amendments` as entry 2. No rule, statistic, threshold, selection or stage-1 number changed; the dev numbers
+regenerate identically. What changed:
+
+1. `git_dirty` resolves paths against the working directory before asking git, as the loaders do. Review 2 showed
+   that a relative `--data` run from another directory passed the guard on the committed files while the read used
+   others. It also refuses a tracked file whose bytes differ from HEAD's blob, which catches
+   `update-index --assume-unchanged` / `--skip-worktree`. `score` resolves `--data` and `--confirm` once.
+2. `dev` computes first and needs `--amend` only when the re-stamp would change `prereg.json`, before or after a
+   read. An identical re-stamp needs nothing, so `dev` stays reproducible after stage 2, and every hash change is
+   logged.
+3. The q75 baselines moved from `dev.json` to `baseline_208.json` (new `baseline` subcommand), so `dev` reads the
+   dev split only. The block now also reports how many streets have both sides scored, and gives a CI only at 10 or
+   more streets.
+4. `study_faces`, an unused function, was removed, and the script docstring describes amendments 1 and 2.
+
+Eleven tests were added (49 in all), covering the baselines, the q75 check, the `dev` wiring and the git guards.
