@@ -1,0 +1,183 @@
+{
+ "band_scores_read": false,
+ "by_source": {
+  "gsv": 1054,
+  "mly": 1060
+ },
+ "class_counts": {
+  "gsv": {
+   "dev": {
+    "absent": 124,
+    "anchor": 3,
+    "bounded": 8,
+    "edge": 21,
+    "edge_anchor": 3,
+    "face": 105,
+    "label_conflict": 6,
+    "loose": 16,
+    "sideless": 8,
+    "tag": 10,
+    "tag_conflict": 4,
+    "unknown_face": 10
+   },
+   "test": {
+    "absent": 344,
+    "anchor": 8,
+    "bounded": 35,
+    "edge": 29,
+    "edge_anchor": 7,
+    "face": 232,
+    "label_conflict": 8,
+    "loose": 7,
+    "sideless": 21,
+    "tag": 8,
+    "tag_conflict": 7,
+    "unknown_face": 30
+   }
+  },
+  "mly": {
+   "dev": {
+    "absent": 126,
+    "anchor": 2,
+    "bounded": 10,
+    "edge": 18,
+    "edge_anchor": 5,
+    "face": 104,
+    "label_conflict": 9,
+    "loose": 14,
+    "sideless": 4,
+    "tag": 11,
+    "tag_conflict": 5,
+    "unknown_face": 10
+   },
+   "test": {
+    "absent": 344,
+    "anchor": 9,
+    "bounded": 36,
+    "edge": 31,
+    "edge_anchor": 3,
+    "face": 222,
+    "label_conflict": 13,
+    "loose": 6,
+    "sideless": 23,
+    "tag": 15,
+    "tag_conflict": 10,
+    "unknown_face": 30
+   }
+  }
+ },
+ "faces_csv": "docs/data/nosidewalk_laurens/faces.csv",
+ "faces_with_both_classes": {
+  "gsv": {
+   "dev": {
+    "all": {
+     "faces": 8,
+     "pairs": 26,
+     "streets": 8
+    },
+    "strict": {
+     "faces": 3,
+     "pairs": 9,
+     "streets": 3
+    }
+   },
+   "test": {
+    "all": {
+     "faces": 15,
+     "pairs": 59,
+     "streets": 15
+    },
+    "strict": {
+     "faces": 12,
+     "pairs": 46,
+     "streets": 12
+    }
+   }
+  },
+  "mly": {
+   "dev": {
+    "all": {
+     "faces": 13,
+     "pairs": 38,
+     "streets": 11
+    },
+    "strict": {
+     "faces": 6,
+     "pairs": 17,
+     "streets": 6
+    }
+   },
+   "test": {
+    "all": {
+     "faces": 18,
+     "pairs": 61,
+     "streets": 16
+    },
+    "strict": {
+     "faces": 15,
+     "pairs": 51,
+     "streets": 13
+    }
+   }
+  }
+ },
+ "inputs_sha256": {
+  "docs/data/nosidewalk_laurens/faces.csv": "50539b878970446c3cb9b2bdc752eb8d4d01b763d756252ba7a99d763167c23d",
+  "docs/data/nosidewalk_laurens/fetched_gsv.csv": "045b286464ed4f49d8892a7c6776435118e933195fd8c98ba9e80fa8c1ffcc01",
+  "docs/data/nosidewalk_laurens/fetched_mly.csv": "473b9770f2bbe4f5050de2c50d4a3aad3b45f71209a57bea5ef06a40c1b3a0b0",
+  "docs/data/nosidewalk_laurens/snapshot_2026-12-09/raw_labels.csv.gz": "beabc2291e6180bac2daf52aa5ef4cfd4cba284065c423fc2ed68651c0a8f47d",
+  "docs/data/nosidewalk_laurens/snapshot_2026-12-09/streets.geojson": "3ee60e7e90495df5a4b50b03877f6846874dae9e3651be33897271fa86401cb3",
+  "docs/data/nosidewalk_laurens/views_gsv.csv": "b9cd35bca270bc4759bda43ef2403c5af1953ce008a407907887d4a6065ba05c",
+  "docs/data/nosidewalk_laurens/views_mly.csv": "8dc0e6a632a4024bd971082134db207dce84f1113a63af92887677a1a716006f"
+ },
+ "labels": {
+  "consecutive_gap_m": {
+   "median": 9.112328363659415,
+   "n": 964,
+   "q90": 16.85227719858559,
+   "q95": 20.371520660469844
+  },
+  "full_faces": 83,
+  "lateral_sd_m": {
+   "median": 1.2993708123593635,
+   "n_faces": 135,
+   "note": "SD (ddof=1) of signed cross-track of own label feet, faces with >= 2 sided labels"
+  }
+ },
+ "n_stretches": 2114,
+ "radii_m": {
+  "far": 20.0,
+  "near": 10.0,
+  "sensitivity": {
+   "truth_r15_30": [
+    15.0,
+    30.0
+   ],
+   "truth_r7_15": [
+    7.5,
+    15.0
+   ]
+  }
+ },
+ "reach": {
+  "by_source": {
+   "gsv": {
+    "faces": 214,
+    "median_gap_m": 10.374999999999998,
+    "median_share_within_reach": 0.5667
+   },
+   "mly": {
+    "faces": 220,
+    "median_gap_m": 16.584999999999994,
+    "median_share_within_reach": 0.60095
+   }
+  },
+  "lateral_m": [
+   3.0,
+   8.0
+  ],
+  "max_along_m": 7.75,
+  "median_along_m": 3.0
+ },
+ "snapshot": "snapshot_2026-12-09"
+}
