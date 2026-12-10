@@ -6,7 +6,28 @@ Issue #212. Code: `scripts/nosidewalk_profile.py`; small data: `docs/data/noside
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
 **Status: stage 1 (pre-registration and dev analysis).** No test split of any study has been read by this code. Stage
-2, the test read, waits for Jon's decision A (section 8).
+2, the test read, waits for Jon's decision A (section 7). The pre-registration (section 1), the complete scoring code,
+`stretches.csv`, `dev.json` and `prereg.json` were committed and pushed together as **`24b1279`**; nothing in them has
+changed since.
+
+> **Key takeaways (stage 1: geometry and dev streets only; no test number exists yet)**
+>
+> 1. **Geometry: the committed views sample a side, they do not profile it.** One view sees at most ±7.75 m along
+>    the street at sidewalk distance, and a side's views reach a median 60% (Mapillary) and 57% (GSV) of its length.
+>    Figure `view_reach`; `view_reach.csv`, column `share_within_reach`; `stretches_summary.json` `reach`.
+> 2. **Dev: on GSV, the second-lowest view (`min2`) ranks Laurens dev faces better than q75**, 0.893 vs 0.797, a
+>    paired gain of +0.096 [0.030, 0.181], and stays at or above q75 on Seattle's dev split (0.981 vs 0.953), so the
+>    selection rule picked it. `min` scores higher on Laurens dev (0.927) but falls below q75 on Seattle dev (0.914), so
+>    it was not eligible. Figure `dev_face_pooling`; `dev_face_pooling.csv`, column `auc`; `dev.json` `selection.gsv`.
+> 3. **Dev: on Mapillary, q75 stays the best face statistic** (0.869; `min2` 0.773, `min` 0.724): 20 of 103 views of
+>    dev present faces score at or below the Seattle tau, so a low-tail statistic calls present faces absent. Mapillary
+>    keeps q75 ("no change selected"). Figure `dev_face_pooling`; `dev_face_pooling.csv`, column `auc`; `dev.json`
+>    `laurens_dev.mly.present_face_views_at_or_below_seattle_tau`.
+> 4. **Dev: views beside expert labels do not visibly show less walkway than other views of the same side**, at this
+>    n. The pooled within-face rate is 0.58 [0.34, 0.78] on 13 Mapillary faces (permutation p = 0.23) and 0.48
+>    [0.31, 0.67] on 8 GSV faces (p = 0.60). On the test split 18 and 15 faces carry both classes, so T1 can detect
+>    only a rate near 0.70 or higher. Figure `dev_within_face`; `dev_within_face.csv`, rows `POOLED`, column
+>    `face_rate`; `stretches_summary.json` `faces_with_both_classes`.
 
 ## 1. Pre-registration (written 2026-12-09 UTC, before any test-split band score was read)
 
@@ -127,3 +148,159 @@ row before any band is loaded (`require_split`, `load_band_subset` parses only t
   `score --read-test <kind> --confirm <dir>` under `prereg.json` (`<dir>` holds that snapshot's `faces.csv` and its
   `stretches.csv`). Of the 49 eligible streets not yet in the study, the committed bands already cover all 49 on
   Mapillary and 46 on GSV.
+
+## 2. What was seen (dev reads, and what was known before the plan was fixed)
+
+Everything in this section is a dev or geometry number from `docs/data/nosidewalk_profile/dev.json` and
+`stretches_summary.json`. The plan recorded expectations from its scratch scripts; `dev` recomputes each under the
+final rule, and where they differ the code of record wins and both are listed.
+
+| | Mapillary: plan / code | GSV: plan / code |
+|---|---|---|
+| Laurens dev face AUC, q75 / min / min2 / run2 (64 Mapillary, 62 GSV faces, 33 streets) | 0.869 / 0.724 / 0.773 / 0.769, same | 0.797 / 0.927 / 0.893 / 0.873, same |
+| Seattle dev weighted face AUC, same order (24 and 89 faces) | 0.806 / 0.681 / 0.775 / 0.835, same | 0.953 / 0.914 / 0.981 / 0.956, same |
+| Selected | q75, same | min2, same |
+| Selected minus q75 on Laurens dev, paired street bootstrap | none | +0.096 [0.030, 0.181], same |
+| Present-face views at or below the Seattle GSV tau | 20 of 103, same | 3 of 104, same |
+| Mean per-face within-face rate (faces) | plan 0.577 (14), first-draft truth rule; code 0.545 (13), final rule | 0.484 (8), same |
+| Pooled within-face rate T1, all present classes [street-bootstrap CI], p | code 0.579 [0.343, 0.778], p = 0.23 | code 0.481 [0.308, 0.667], p = 0.60 |
+| T1, `anchor` + `bounded` only | code 0.588 (6 faces), p = 0.36 | code 0.444 (3 faces), p = 0.68 |
+| Within-face lateral SD of label feet, median | plan 1.31 m; code 1.30 m (ddof 1, 135 faces with ≥ 2 sided labels) | (one number for both) |
+
+Stretch truth counts on both splits match the plan's table exactly (section 1.3).
+
+**Also seen on dev (descriptive):**
+
+- **Full-face tier and partial faces on Laurens dev.** GSV `min2` vs `q75`: full-face tier AUC 0.927 vs 0.834,
+  partial-vs-present 0.857 vs 0.757. Mapillary `min2` vs `q75`: 0.822 vs 0.884, 0.717 vs 0.852
+  (`dev.json` `laurens_dev.<src>.point`, keys `full_auc|<stat>`, `partial_auc|<stat>`).
+- **The 5 dev discordant streets.** GSV q75 0.48, `min2` 0.84; Mapillary q75 0.64, `min2` 0.60
+  (`disc_auc|<stat>`). Five streets: no reading.
+- **At the Seattle tau on Laurens dev.** GSV `min2` recall 0.683, specificity 0.952; q75 0.341 and 1.000. Mapillary
+  `min2` 0.791 and 0.714; q75 0.488 and 0.952 (`recall@seattle|<stat>`, `specificity@seattle|<stat>`).
+- **Stretch-level AUC, view's own share beside its face's q75 and the street mean.** Mapillary 0.797 / 0.879 / 0.894
+  (254 stretches), GSV 0.858 / 0.880 / 0.910 (255) (`laurens_dev.<src>.stretch.stretch_auc`). On dev the face and
+  street pools rank stretches better than the view itself.
+- **Sensitivities on dev** (`laurens_dev.<src>.stretch.sensitivity`): every pooled rate lies between 0.38 and 0.70 on
+  6 to 18 faces; the distance-only truth on Mapillary reads 0.667 on 18 faces (p = 0.021). Dev only, no reading.
+
+**Consistency checks.** q75 recomputed here equals #208's committed face score on all 126 dev faces (max difference
+0; `check_q75_equals_209_face_score`). On Seattle's dev split it agrees with #201's committed score to within 5e-6
+(the committed file's rounding), and no dev view lacks a band record (`seattle_dev.<src>`).
+
+**Known before the face-level test was designed.** While planning, the test split was read for truth and geometry
+only, plus #208's already published face scores. Those show q75 putting the absent side lower on 7 (Mapillary) and 8
+(GSV) of the 13 test discordant streets, and the baseline of the registered comparison, 0.639 [0.414, 0.817], comes
+from them. Band shares were read only on Laurens dev streets and on Seattle's dev split.
+
+## 3. Figures (stage 1)
+
+Each figure is regenerated from committed files by `figures`, as PNG (200 dpi) and SVG, with the plotted data beside it
+as `<name>.csv`; `figures_manifest.json` holds their sha256 and the alt text below.
+
+![Two panels. Left: bar histogram of where the band samples fall along the street at 3 to 8 m from the camera; they span about plus or minus 7.75 m, most within 3 m. Right: cumulative share of study faces against the share of a face within that reach of one of its views; the median is about 0.6 for Mapillary and 0.57 for GSV.](figures/nosidewalk-profile/view_reach.png)
+
+**`view_reach`: how much of a side do the views see at sidewalk distance?** Geometry only.
+
+![Dot-and-interval chart, two panels: Laurens dev streets and Seattle dev split. For each face statistic (q75, min, min2, run2) and source, the face AUC with its 95% street-bootstrap interval. On Laurens dev, GSV min and min2 sit above q75 and Mapillary q75 is highest; on Seattle dev, GSV min falls below q75.](figures/nosidewalk-profile/dev_face_pooling.png)
+
+**`dev_face_pooling`: on dev, does an any-stretch-absent statistic rank faces better than q75?** Laurens dev (unweighted)
+and Seattle dev (#201's weights) side by side.
+
+![Per-face dots and pooled estimate, one panel per source and two tiers of present stretches. Each dot is a dev face; the pooled within-face rate with its street-bootstrap interval sits over a gray band showing the 95% range of the within-face permutation null; 0.5 is marked. Both sources overlap the null.](figures/nosidewalk-profile/dev_within_face.png)
+
+**`dev_within_face`: on dev, do views beside labels show less walkway than other views of the same side?**
+
+![Six small panels, one per seeded dev partial face that has both an absent and a present stretch on at least one source. Each plots the walkway share of every view against its station along the street, coloured by stretch truth (absent, present, excluded) with circles for Mapillary and squares for GSV; triangles along the bottom mark own expert label feet and opposite-side anchors.](figures/nosidewalk-profile/profile_examples.png)
+
+**`profile_examples`: what the five-view profile of a partial face looks like.** A seeded gallery (seed 20261208) of
+6 of the 8 dev partial faces that carry both stretch classes on at least one source.
+
+Stage 2 adds `face_reread`, and `within_face` if `all` is read.
+
+## 4. Caveats
+
+- **Label-foot error.** A stretch's truth rests on where an expert's label lands on the street. The random part is
+  bounded at about 2–3 m along the street: feet scatter laterally with a median SD of 1.30 m within a face. A
+  systematic range bias is unmeasured, and this repo documents one for far labels (#192: PS places far labels short).
+  The 10 m and 20 m radii absorb a few metres; a bias of 5 m or more would move stretches across them.
+- **Five views cannot locate an end.** A stretch is one view, a side has about five, and they reach about 60% of it
+  (takeaway 1). This study asks whether those views carry within-face signal; it cannot say where a sidewalk starts or
+  stops.
+- **Dev is small.** 33 streets, 5 of them discordant, so selection used all dev faces; every dev interval is wide.
+- **Seattle's test split is not fresh.** #201 already scored it with q75; its `min`/`min2` numbers are descriptive.
+- **Truth is provisional** (decision C): the radii and the `loose` class. The registered face-level test does not use
+  stretch truth, so decision C does not touch it.
+- **Observed views only.** `min`, `min2` and `run2` use a face's observed views; `run2`'s adjacency is between
+  consecutive observed views, so an unobserved view between two low ones does not break a run.
+
+## 5. Replication
+
+```bash
+# From a checkout of this branch; every input is committed, nothing touches the network.
+python scripts/nosidewalk_profile.py stretches   # ~1 s: stretches.csv, label_feet.csv, view_reach.csv,
+                                                 #       reach_footprint.csv, stretches_summary.json
+python scripts/nosidewalk_profile.py dev         # ~21 s: dev.json, dev_views.csv, dev_faces.csv, prereg.json
+python scripts/nosidewalk_profile.py figures     # ~4 s: docs/figures/nosidewalk-profile/
+pytest tests/test_nosidewalk_profile.py          # 17 tests, synthetic rows only
+# stage 2 only, after Jon's decision A; each refuses a second run:
+python scripts/nosidewalk_profile.py score --read-test face   # -> score_face.json
+python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.json (+ score_face.json if unread)
+```
+
+- **Environment.** Python 3.12.13, numpy 2.5.1, matplotlib 3.11.2 (the `sidewalk-auto-labeler` conda env, Windows).
+  Runtimes above are on the Windows desktop, one process.
+- **Seeds.** 20261208 for every bootstrap (2,000 street reps), permutation null (2,000) and run2 shuffle (200), and
+  for the figure gallery and jitter.
+- **Inputs.** `prereg.json` `inputs_sha256` holds the sha256 of all 23 inputs (LF-normalised for text, raw bytes for
+  `.gz`) and `script_sha256` that of this script (`ae713d195c64…`). The main ones: `faces.csv` `50539b878970…`,
+  `view_bands.jsonl.gz` (Laurens) `b2dfaa0825d5…`, `views_mly.csv` `8dc0e6a632a4…`, `views_gsv.csv` `b9cd35bca270…`,
+  `raw_labels.csv.gz` `beabc2291e61…`, `streets.geojson` `3ee60e7e9049…`, Seattle `face_scores.csv` `b559a7abc96e…`
+  and `view_bands.jsonl.gz` `5617eca73344…`, `nosidewalk_zeroshot.py` `493bc85cb2f8…` (#201's pin).
+- **Committed vs regenerated.** Committed: everything in `docs/data/nosidewalk_profile/` and
+  `docs/figures/nosidewalk-profile/`. All of it regenerates byte for byte from the commands above (the figures were run
+  twice and `figures_manifest.json` compared identical). Nothing is fetched or kept outside the repo.
+
+## 6. Where each number lives
+
+| Number | File | Key / column |
+|---|---|---|
+| Stretch truth per view | `docs/data/nosidewalk_profile/stretches.csv` | `truth`, `klass`, `truth_*` sensitivities, `d_own_m`, `nearest_label_uid` |
+| Class counts, faces with both classes | `stretches_summary.json` | `class_counts`, `faces_with_both_classes` |
+| Label spacing, lateral SD | `stretches_summary.json` | `labels.consecutive_gap_m`, `labels.lateral_sd_m` |
+| Reach of one view, of a side's views | `stretches_summary.json`, `view_reach.csv` | `reach`; `share_within_reach` |
+| Label feet and anchors (figure input) | `label_feet.csv` | `kind`, `s_m` |
+| Laurens dev face AUC, CIs, recall, specificity | `dev.json` | `laurens_dev.<src>.point` / `.ci95`, keys `auc|<stat>`, `disc_auc|<stat>`, `full_auc|<stat>`, `partial_auc|<stat>`, `recall@seattle|<stat>`, `auc_minus_q75|<stat>` |
+| Dev-refit taus (frozen for stage 2) | `dev.json`, `prereg.json` | `laurens_dev.<src>.refit_tau`; `refit_tau` |
+| Seattle dev weighted AUC | `dev.json` | `seattle_dev.<src>.weighted_auc` / `_ci95` |
+| Selection | `dev.json`, `prereg.json` | `selection.<src>`; `selected` |
+| Dev within-face T1, stretch AUC, sensitivities | `dev.json` | `laurens_dev.<src>.stretch.within_face.<tier>`, `.stretch_auc`, `.sensitivity` |
+| Per-view dev shares, per-face dev statistics | `dev_views.csv`, `dev_faces.csv` | `share`, `share_near`; `q75`, `min`, `min2`, `run2` |
+| Input and script hashes | `prereg.json` | `inputs_sha256`, `script_sha256` |
+| Figure data | `docs/figures/nosidewalk-profile/<name>.csv` | one per figure |
+| Stage 2 (not yet written) | `score_face.json`, `score_all.json` | `face.<src>.registered`, `stretch.<src>.within_face` |
+
+## 7. Decisions for Jon
+
+- **A. The test read (load-bearing; a read cannot be undone).**
+  - Options: hold everything; read `face` and hold `all`; read `all`.
+  - Recommended: read `face` and hold `all`. The face-level question gains nothing from waiting, and its answer informs
+    decision B. The cost is that a later face-level statistic from a finer profile would be designed knowing this
+    result.
+- **B. A finer profile.**
+  - (a) Along-street bins from the 3,006 archived label maps: CPU only, needs the archive copied from the lab share.
+  - (b) More panos per street plus bins: the run records hold a median 78 (Mapillary) and 41 (GSV) panos near each
+    study street, against 5 rendered. This needs a klone render and segmentation job.
+  - Recommended: (a) on dev first. With 13 and 8 dev faces carrying both stretch classes, it will be suggestive, not
+    decisive.
+- **C. Stretch truth (provisional).**
+  - Question: do `loose` reaches (no label within 20 m, no positive evidence) count as present, or only `anchor` and
+    `bounded`?
+  - Recommended: count them, with the stricter tier reported beside it. On test this moves 6 of 51 (Mapillary) and 7
+    of 50 (GSV) present stretches on absent faces.
+  - Changing it before an `all` read costs nothing. Also provisional: the 10 and 20 m radii.
+- **D. When to score the confirmation set.** Recommended: once, when Laurens is declared fully audited, as in #208.
+
+## 8. Amendments
+
+None.

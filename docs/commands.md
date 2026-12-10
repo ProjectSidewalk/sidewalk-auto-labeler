@@ -1184,6 +1184,24 @@ python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE,
 python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
 ```
 
+## NoSidewalk along the street on Laurens (stretches, low-tail face statistics)
+
+```bash
+# NOSIDEWALK PROFILE (#212) -- a pre-registered STUDY, not production; docs/nosidewalk-profile.md.
+# Reuses nosidewalk_laurens.py (#208) and #201's pinned arm unchanged. A stretch is one observed view
+# (pano x side) at its station; truth comes from expert label feet (rule table in the doc). Ids are
+# laurens:<view_id> / laurens:<label_id>. Everything runs locally from committed files, no network.
+python scripts/nosidewalk_profile.py stretches   # truth + geometry only -> docs/data/nosidewalk_profile/
+python scripts/nosidewalk_profile.py dev         # DEV ONLY (Laurens dev streets, Seattle dev split):
+                                                 #   dev.json + prereg.json (sha256 of every input + script)
+python scripts/nosidewalk_profile.py figures     # committed files only -> docs/figures/nosidewalk-profile/
+# STAGE 2 ONLY, after Jon's decision A. Refuses without --read-test, without a matching prereg.json,
+# with uncommitted changes to the script / prereg.json / stretches.csv, and on a second read:
+python scripts/nosidewalk_profile.py score --read-test face   # the registered face-level test
+python scripts/nosidewalk_profile.py score --read-test all    # + stretch level (T1, underpowered)
+python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>   # confirmation set, ONCE
+```
+
 ## Position check and reposition
 
 ```bash
