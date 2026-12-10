@@ -1,0 +1,296 @@
+# Range-aware clustering distance for point-type labels (#215)
+
+Issue [#215](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/215). Code:
+`uncertainty_distance.py` (repo root, numpy and stdlib only), `scripts/unc_distance_study.py`,
+`eval_ps_clustering.unc_partition`. Outputs: `runs/_pooled/unc_distance/`. Plan by Fable 5.2,
+two adversarial reviews by Opus 5.5, implementation by Claude Opus 5.5 (`claude-opus-5-5`).
+
+**Status: Phase 1a.** Section 2 is the pre-registration. It was committed and pushed before
+the fit ran and before any new arm was run on any real label. Section 3 (the fit) is filled
+in by the next commit; section 4 (scores and verdict) waits for Phase 1b, which starts only
+after Jon has checked this pre-registration and the frozen constants. Any change to section 2
+after the fit is a dated amendment, labelled post hoc.
+
+## 1. Question
+
+Project Sidewalk clusters CurbRamp labels with complete linkage over the haversine distance,
+cut at 7.5 m (SidewalkWebpage `scripts/label_clustering.py`). A label's stored position comes
+from a flat raycast along its pixel's bearing, so its error lies mostly **along** the ray and
+grows with range. Richmond's AI labels fragment: one ramp seen from several panos becomes
+several clusters (`docs/ps-clustering-eval.md`). Does a distance that stretches the tolerance
+along far labels' rays, fitted on other cities, cut that fragmentation by half without losing
+coverage, splitting dual ramps, or changing human-only cities' cluster counts?
+
+## 2. Pre-registration (written 2026-12-09, before the fit and before any score)
+
+### 2.1 The distance
+
+Per label, from what the server holds:
+
+- `bearing = (camera_heading − 180 + 360·pano_x/pano_width) mod 360`
+- `depression = 180·pano_y/pano_height − 90`
+- `r = h0 / tan(depression)`, the flat range, with `h0 = 2.341219672825709` m (the server's
+  camera height)
+- `J = (r² + h0²) / h0`, the exact sensitivity of the flat raycast to a pitch error
+- `Σ = σ_iso²·I + (J·σθ)²·u·uᵀ`, with `u = (sin bearing, cos bearing)` and
+  `σ_iso = T/(g·√2)` = 1.747 m for `T` = 7.5 m, `g = √9.21`
+
+For labels `i`, `j` at haversine distance `hav` (the `haversine` package's formula and its
+6371.0088 km radius) with unit offset direction `Δ̂` in a local east/north plane:
+
+`d_eq = hav · sqrt( 2σ_iso² · Δ̂ᵀ(Σi + Σj)⁻¹Δ̂ )`
+
+- `d_eq ≤ hav` always; `d_eq = hav` when `σθ = 0`, or when `Δ̂` is across both rays. No label
+  is moved. `linkage(method='complete')` and `fcluster(t=0.0075)` are unchanged.
+- **9.21 is only a unit conversion here.** `σ_iso` is the deployed tolerance, not a measured
+  sigma, so the cut has no 99% meaning.
+- **`σθ` is an effective growth coefficient on stored positions**, one per imagery source. It
+  absorbs pitch error, ground slope and the estimator tail's shortfall (up to 3.3 m at 20 m);
+  it is not a physical pitch error. Panoramax takes Mapillary's value; human GSV labels take
+  the GSV value; any other source (infra3d) keeps the deployed rule.
+- **The r² form is provisional.** In planning, `σθ` fitted by range band fell with range in
+  every fit city, so along-ray error grows more slowly than r². The form stays, with no term
+  linear in r; the fit uses the range band where the stretch decides merges (2.2).
+
+**Kept from the deployed rule.** Same (user, pano): `sys.float_info.max`. A pair more than
+15 m apart: `sys.float_info.max` (bounds cluster diameter, keeps blocking exact).
+
+**Fallback: `Σ = σ_iso²·I`** (the deployed rule for that label) when any of these holds:
+bearing or depression missing; the source has no fitted value; the label was not placed by the
+estimator (offline proxy: created before 2020-11-13); flat range over 20 m (depression under
+6.68°, including at or above the horizon). 20 m is where the fit data thin out.
+
+### 2.2 The fit (`scripts/unc_distance_study.py fit`)
+
+**Same-ramp pairs.** `fuse_sites.fuse` is re-run per fit city in the server frame: camera
+height `h0`, flat pose, rig mask on, `min_confidence` 0.55 (so lower-confidence detections do
+not shape the sites), association cap **12 m**, fusion's chi-square gate and residual check
+**off**. Membership then depends only on the cap, the same-pano cannot-link and the nearest
+site. One piece of circularity remains: "nearest site" is measured under fusion's own
+covariance.
+
+- Each member at or above 0.55 is placed where the server would place it (`ps_placement`, via
+  `eval_ps_clustering.synthesize_labels`: its integer pixel, the estimator, rig-masked). Its
+  ray is read from that pixel exactly as the module reads it at use time. So the fit and the
+  use share coordinates.
+- A **pair** is two members of one site (always different panos), both with flat range
+  ≤ 20 m. Each pair weighs `2/n` for a site of `n` such members (a site counts `n − 1`).
+- **Hold-out:** sites within 50 m of any pano in the city's RampNet benchmark bundle are
+  dropped.
+
+**Fit cities.** Richmond contributes nothing.
+
+| source | cities | not used |
+|---|---|---|
+| Mapillary | Clovis, Morgantown, Annapolis | Laurens: 0 of 150 sites are 50 m from a benchmark pano |
+| GSV | Paterson, Gainesville, São Paulo, Bend | Laurens-GSV: 0 of 120 sites |
+
+**Likelihood.** Per pair: `(1 − ε)·N(Δ; 0, Σi + Σj) + ε / (π·(2·cap)²)`, with
+`Σ = σ0²·I + (J·σθ)²·u·uᵀ`. `σ0` and `ε` are free per city; `σθ` is shared per source.
+Cities weigh equally (each city's NLL divided by its total pair weight). Bounded L-BFGS-B
+(`σθ` 0–10°, `σ0` 0.05–10 m, `ε` 1e-4–0.9), best of starts `σθ` = 0.5°, 1.5°, 3.0° (`σ0` 1 m,
+`ε` 0.05).
+
+**The frozen value uses far-band pairs only:** the longer of the two flat ranges is 12 m or
+more. That is where the along-ray term is large enough to change a merge. Only `σθ` is frozen,
+as `SIGMA_THETA_DEG`, rounded to 0.01°, committed in the module before any Richmond or
+human-city run. `σ0` and `ε` are reported.
+
+**Reported beside it (never frozen):**
+
+- the site-pooled value (cities weighted by their pairs);
+- each city alone; leave-one-city-out;
+- the all-range fit (every in-support pair);
+- the grid: caps 8, 12, 15 m × gate on (fusion's defaults: χ² 9.21, residual 3.0) and off ×
+  background radius `cap` and `2·cap`, each at the far band;
+- the plain Gaussian (`ε = 0`) at the primary settings;
+- per city and setting: sites used and held out, pairs (far, all), the share of members beyond
+  20 m, pair-distance percentiles, the share of pairs over 7.5 m.
+
+**`unc@lo` and `unc@hi`** are the lowest and highest per-source `σθ` over the sensitivity set:
+all 12 grid cells (background radius included), each city alone, each leave-one-out fit, and
+the all-range fit. The site-pooled and plain-Gaussian values are not in the set.
+
+**Known upward lean.** Wrong pairs are mostly neighbouring ramps 3–9 m away, not a uniform
+background, and that pushes the fitted `σθ` up. In the synthetic test
+(`tests/test_unc_distance_study.py`) the lean is about +5–7% at 15% wrong pairs (+10% at 25%)
+and is pinned between 0 and +15%. It errs toward extra merges, which is the clause 3 risk.
+
+**Phase 2 hold-out, fixed now:** each pooled-table city is scored with its
+leave-that-city-out value.
+
+### 2.3 Arms (Phase 1b; `scripts/eval_ps_clustering.py`, per region, same scorer, both frames)
+
+| arm | role | parameters |
+|---|---|---|
+| `unc` | **pre-registered, decides** | frozen `σθ` per source |
+| `unc@lo`, `unc@hi` | sensitivity; can only add a qualifier | 2.2 |
+| `unc_core` | descriptive (the issue's "tight up close" half) | the mixture's fitted floor in place of `σ_iso`; forecast: fragmentation and human counts rise. **Open:** the fit gives `σ0` per city, and how they combine into one floor per source is not settled; Jon decides before 1b (descriptive, so it cannot change the verdict) |
+| `unc_iso` | descriptive: does direction matter, or only range | each label's variance made isotropic (cut first) |
+
+- Label set: live, the labels the server clustered, baseline `deployed`; offline, the
+  synthesized labels, baseline `ps @ 7.5 m`.
+- The partition uses only server-held fields, so it is identical in both frame runs; the
+  report checks this.
+- **Sanity gate before any result is read:** `unc` with `σθ = 0` reproduces `ps @ 7.5 m`
+  cluster for cluster on the Richmond pull.
+- New report rows: the share of merged pairs where the 15 m cap binds; merges that involve a
+  label the raycast cannot place; the share of labels on the fallback, by reason.
+- Runs: Richmond from the cached 2026-09-21 pull, at 2.6 m and at 2.341219672825709 m.
+  Existing rows in both committed reports must not change (checked with `git diff`).
+
+### 2.4 Human-only check (Phase 1b; six GSV cities with zero AI CurbRamp labels)
+
+Seattle, Teaneck, Burnaby, Oradell, Columbus, Newberg.
+
+1. One GET each of `rawLabels` and `labelClusters` (`labelType=CurbRamp&filetype=csv`) per
+   city, at least 3 s apart, generic client name. Record url, fetch time, sha256, row count.
+2. Keep the labels the served clusters list. Build `city:label_id` and assert it unique; every
+   merge passes `validate=`.
+3. Re-run the deployed rule with `epc.ps_partition` at 7.5 m per region. A city enters
+   clause 4 only if at least 0.95 of served clusters are reproduced exactly.
+4. Run `unc` on the same labels.
+5. Report per city: count against the offline deployed-rule count (the clause), against the
+   served count, the share of deployed-rule clusters reproduced exactly (churn), merges,
+   splits, and the fallback share.
+
+Descriptive columns: **stress** (Mapillary `σθ` on the human GSV labels); **post-cutoff only**
+(labels created on or after 2020-11-13 re-clustered alone); **date-proxy error** (the share of
+pre-cutoff labels that sit on the estimator anyway; they get the fallback, which biases
+clause 4 toward passing). If `unc` changes fewer than 1% of clusters in every gated city,
+clause 4 reads **"passed, barely exercised"**.
+
+### 2.5 Adoption bar and verdict
+
+Verbatim from #215:
+
+> Adopt only if all of these hold. Otherwise report which one failed.
+> 1. Richmond CurbRamp fragmentation falls by at least 50% against the deployed rule.
+> 2. Dual-ramp separation does not fall.
+> 3. Coverage does not fall by more than 0.5 points.
+> 4. Cluster counts in human-only cities stay within 5% of the deployed rule.
+
+Readings, in exact integer arithmetic:
+
+| clause | test |
+|---|---|
+| 1 | Fragmentation is `frag5_with_extra / covered`. Pass if `2·extra_new·covered_dep ≤ extra_dep·covered_new`. **Plan addition, not in the issue's bar:** the 3 m figure must not rise. |
+| 2 | `dual_both_new ≥ dual_both_dep`. Every pair that changes is listed. |
+| 3 | `200·(covered_dep − covered_new) ≤ pool` |
+| 4 | Every city that passes the reproduction gate: `|count_new − count_dep| · 20 ≤ count_dep`, against the offline deployed-rule count on the same labels |
+| frames | Clauses 1–3 must pass in both frames. A split reads **NOT ESTABLISHED (frame-dependent)**. |
+| baseline | `deployed` as served (identical to `ps_repro` on Richmond) |
+
+Richmond baselines (2026-09-21 pull, scorer 106.4):
+
+| | server frame (2.341 m) | labeler frame (2.6 m) |
+|---|---|---|
+| `deployed` coverage | 242/260 | 232/253 |
+| clause 3 allows | 1 ramp lost | 1 ramp lost |
+| `deployed` fragmentation at 5 m | 115/242 | 109/232 |
+| clause 1 allows, at unchanged coverage | at most 57 | at most 54 |
+| `deployed` dual pairs kept | 25/32 | 23/30 |
+| `fusion`, for reference (coverage, fragmentation, dual) | 236/260, 39/236, 26 | 230/253, 36/230, 24 |
+| `ps @ 12.5 m`, for reference | 235/260, 59/235, 25 | 222/253, 65/222, 22 |
+
+**Verdict rule.**
+
+- Only `unc` decides. "Bar met" needs clauses 1–3 in both frames and clause 4 in every gated
+  city.
+- **Scope of a pass:** an adoption candidate for **Mapillary** labels only. Richmond tests the
+  Mapillary value on AI labels; the human cities test the GSV value on human labels. For GSV a
+  pass shows only that human-label counts are safe; GSV benefit waits for Phase 2.
+- If `unc@lo` or `unc@hi` gives a different outcome on any clause, the verdict adds
+  **"parameter-sensitive"** and names the clause. Descriptive arms never decide.
+- **If it fails,** the report gives each clause, frame and arm with its margin and which
+  failed; the ramps that lost their cluster and the dual pairs that changed; human-city churn
+  split into merges and splits; the `fusion`, `fusion_server` and `ps @ 12.5 m` rows beside it;
+  and the recommendation: no server change, and
+  [SidewalkWebpage#5887](https://github.com/ProjectSidewalk/SidewalkWebpage/issues/5887) stays
+  parked.
+
+**Forecasts (the planner's, written before any run):** `unc` most likely fails clause 1 or
+clause 3 on Richmond (the bar allows one lost ramp per frame, and neither `fusion` nor an
+isotropic 12.5 m cut meets it); clause 4 passes with a few percent fewer clusters.
+
+### 2.6 Limits, stated in advance
+
+- **"Same ramp" is borrowed from fusion's sites.** There is no distance-independent truth to
+  fit on. The mixture and the cap grid bound the damage; they do not remove it.
+- **The r² form over-predicts growth.** The far-band fit corrects it where it matters; under
+  12 m the model then stretches less than the data would allow.
+- **Human GSV labels use a value fitted on AI detections.** There is no same-object truth for
+  human labels.
+- **GSV cities disagree** (in planning about 1.2° for Bend and São Paulo against 1.5–2.0° for
+  Paterson and Gainesville, in the labeler frame). One GSV value is a compromise; `unc@lo` and
+  `unc@hi` span the city-to-city spread.
+- **Complete linkage is not monotone.** "Never tighter" does not guarantee "only merges".
+- **Labels beyond 20 m are untested either way.** They keep the deployed rule.
+- **What was seen before this was written:** planning fits on the seven fit cities in the
+  labeler frame (indicative `σθ`, mixture, cap 12, far band: Clovis 1.96°, Morgantown 1.74°,
+  Annapolis 2.09°, Paterson 1.61°, Bend 1.20°, Gainesville 1.96°, São Paulo 1.17°), and
+  Richmond's held-out residuals (no ground truth). They shaped the form. Nothing was scored
+  against ground truth, and the new distance was run on no real labels. The implementer ran
+  one plumbing check (pair counts only, no fit) on Clovis and Bend before this commit.
+
+### 2.7 Provisional decisions (the plan's recommendations, taken unless Jon says otherwise)
+
+1. Primary arm: the deployed tolerance plus the measured along-ray growth.
+2. The "stay apart up close" half is dropped as a decision arm; `unc_core` is descriptive.
+3. Labels beyond 20 m keep the deployed rule (not a clamp at the 20 m value).
+4. Verdict per source: a Phase 1 pass is a Mapillary candidate only.
+5. The bar readings in 2.5, including "the 3 m figure must not rise".
+6. The bar as written, knowing `fusion` fails clause 3 and a 12.5 m cut misses clause 1.
+7. Leave-Richmond-out now, leave-one-city-out in Phase 2.
+8. Human pulls: commit slim gzip snapshots (about 7 MB), since the servers re-cluster nightly.
+9. Jon checks this pre-registration and the frozen constants between Phase 1a and 1b.
+10. Phase 2: the 9-city pooled table, Vancouver count-only, NoCurbRamp counts.
+11. If it passes: a SidewalkWebpage issue for the payload fields, and a side-by-side run under
+    a clustering version
+    ([SidewalkWebpage#5055](https://github.com/ProjectSidewalk/SidewalkWebpage/issues/5055)).
+12. The r² form, fitted on the far band, with no term linear in r.
+
+Also provisional: cap 12 m, gate off, background radius `2·cap`; city-equal weighting; the
+20 m support limit; the date proxy for depth-placed rows.
+
+### 2.8 Deviation from the plan, made before the fit
+
+The plan's synthetic test said that with a 12 m cap and 15% uniform wrong pairs "the plain
+Gaussian estimate is off by more than 25%". On synthetic pairs from the model (server frame,
+ranges 4–20 m, 20,000 pairs, four seeds) the plain Gaussian's `σθ` is off by 6–10%, not 25%;
+what it gets wrong is the floor (`σ0` 3.2–3.3 m against a true 0.4 m). The planning finding
+that a plain Gaussian collapses `σθ` to 0 came from real pairs at a 15 m cap, where wrong pairs
+are neighbouring ramps, not a uniform background. The test therefore asserts that the plain
+Gaussian's `σ0` is off by more than 25% and that its `σθ` is further from the truth than the
+mixture's. The mixture assertions are as planned. No fitted value or rule depends on this.
+
+## 3. The fit (Phase 1a, commit 3)
+
+To be filled from `runs/_pooled/unc_distance/fit.json` by the commit that freezes the
+constants.
+
+## 4. Results and verdict (Phase 1b)
+
+Not run.
+
+## 5. Where each number lives
+
+| Number | File and key |
+|---|---|
+| Frozen `σθ` per source | `uncertainty_distance.SIGMA_THETA_DEG`; `runs/_pooled/unc_distance/fit.json` `frozen_sigma_theta_deg` (a test pins the two) |
+| `unc@lo`, `unc@hi` and which fit set each | `fit.json` `unc_lo_deg`, `unc_hi_deg`; `fits.<source>.unc_lo`, `.unc_hi` |
+| Primary fit (`σθ`, per-city `σ0` and `ε`, convergence) | `fit.json` `fits.<source>.primary` |
+| Site-pooled, city alone, leave-one-out, all-range, plain Gaussian | `fit.json` `fits.<source>.site_pooled`, `.city_alone.<city>`, `.leave_one_out.<city>`, `.all_range`, `.plain_gaussian` |
+| Cap × gate × background grid | `fit.json` `fits.<source>.grid.cap<c>_gate<on|off>_bg<1|2>` |
+| Sites, pairs, hold-out, share beyond 20 m, pair distances, per city and setting | `fit.json` `cities.<city>.settings.cap<c>_gate<on|off>` |
+| Inputs (results and benchmark sha256), fusion params, git HEAD | `fit.json` `cities.<city>`, `settings`, `git_head` |
+
+## 6. Replication
+
+```bash
+# Phase 1a: the fit (read-only on runs/ and the benchmark; about 2 minutes)
+python scripts/unc_distance_study.py fit --runs-root runs \
+    --benchmark-root ../RampNet/benchmark --out runs/_pooled/unc_distance
+pytest tests/test_uncertainty_distance.py tests/test_eval_ps_clustering_unc.py \
+    tests/test_unc_distance_study.py
+```
