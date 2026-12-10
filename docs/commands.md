@@ -1196,10 +1196,13 @@ python scripts/nosidewalk_profile.py dev         # DEV ONLY (Laurens dev streets
                                                  #   dev.json + prereg.json (sha256 of every input + script)
 python scripts/nosidewalk_profile.py figures     # committed files only -> docs/figures/nosidewalk-profile/
                                                  #   (code in nosidewalk_profile_figures.py, NOT hash-pinned)
-python scripts/nosidewalk_profile.py dev --amend "<reason>"   # required to re-stamp after any read; appended,
-                                                 #   dated, to prereg.json amendments
+python scripts/nosidewalk_profile.py dev --amend "<reason>"   # required whenever the re-stamp CHANGES
+                                                 #   prereg.json; appended, dated, to its amendments
+python scripts/nosidewalk_profile.py baseline    # 1.5's q75 baselines from #208's PUBLISHED test-split face
+                                                 #   scores (no band) -> baseline_208.json
 # STAGE 2 ONLY, after Jon's decision A. Refuses without --read-test, without a matching prereg.json,
-# if the script / prereg.json / stretches.csv are modified, untracked or git-ignored (so not from runs/),
+# if the script / prereg.json / stretches.csv are modified, untracked, git-ignored (so not from runs/) or
+# differ from HEAD's blob,
 # and on a second read. The read stamps the git HEAD:
 python scripts/nosidewalk_profile.py score --read-test face   # the registered face-level test
 python scripts/nosidewalk_profile.py score --read-test all    # + stretch level (T1, underpowered)

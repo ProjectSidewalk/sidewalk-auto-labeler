@@ -20,18 +20,24 @@ Subcommands, in order (all local, from committed files; no network):
 
     # truth and geometry only, no band score: one row per rendered study view
     python scripts/nosidewalk_profile.py stretches
-    # dev only (33 Laurens streets, Seattle's dev split): selection, dev.json, prereg.json
+    # dev split only (33 Laurens streets, Seattle's dev split): selection, dev.json, prereg.json;
+    # a re-stamp that changes prereg.json needs --amend "<reason>" (dated, kept in prereg.json)
     python scripts/nosidewalk_profile.py dev
+    # provenance of the pre-registration's q75 baselines: #208's PUBLISHED test-split face
+    # scores (face_scores.csv; no band read) -> baseline_208.json. Not an input of any read.
+    python scripts/nosidewalk_profile.py baseline
     # stage 2, Jon's decision A: reads the test split once (written and unit-tested, not run)
     python scripts/nosidewalk_profile.py score --read-test face
-    # every figure from committed files only
+    # every figure from committed files only (code: nosidewalk_profile_figures.py, not pinned)
     python scripts/nosidewalk_profile.py figures
 
 `score` refuses without --read-test, without a prereg.json whose input hashes and script
-hash match, with uncommitted changes to this script, prereg.json or stretches.csv, and on a
-second read of the same kind. Stdlib + numpy; matplotlib for figures.
+hash match, if this script, prereg.json or stretches.csv (and a --confirm dir's inputs) is
+modified, untracked, git-ignored or differs from HEAD's blob, and on a second read of the
+same kind. Stdlib + numpy; matplotlib for figures.
 """
 import argparse
+import hashlib
 import json
 import re
 import subprocess
@@ -580,11 +586,6 @@ def read_stretches(path):
     return rows
 
 
-def study_faces(laurens_data):
-    return {r['face_uid']: r for r in nz.read_csv(Path(laurens_data) / 'faces.csv')
-            if _bool(r['in_study'])}
-
-
 def id2label_of(data):
     meta = json.loads((Path(data) / 'bands_meta.json').read_text(encoding='utf-8'))
     return {int(k): v for k, v in meta['id2label'].items()}
@@ -620,8 +621,10 @@ def input_paths(args):
     return paths
 
 
-def input_hashes(args):
-    return {_rel(p): sha256_input(p) for p in input_paths(args)}
+def input_hashes(args, skip=None):
+    skip = Path(skip).resolve() if skip else None
+    return {_rel(p): sha256_input(p) for p in input_paths(args)
+            if skip is None or Path(p).resolve() != skip}
 
 
 def script_sha256():
@@ -631,13 +634,29 @@ def script_sha256():
 def git_dirty(paths, cwd=REPO_ROOT):
     """Paths among `paths` that are not committed as they stand: untracked or ignored (a file
     under a .gitignore'd directory such as runs/ is neither tracked nor listed by a plain
-    `git status`: review 1, S1), or modified. A git failure counts as dirty."""
+    `git status`: review 1, S1), modified, or whose bytes differ from HEAD's blob (which also
+    catches `update-index --assume-unchanged` / `--skip-worktree`). Paths are resolved against
+    the process cwd first, as the loaders resolve them (review 2, F1). A git failure counts as
+    dirty."""
+    paths = [Path(p).resolve() for p in paths]
     out = []
     for p in paths:
         r = subprocess.run(['git', 'ls-files', '--error-unmatch', '--', str(p)], cwd=cwd,
                            capture_output=True, text=True)
         if r.returncode != 0:
             out.append(f'{p} (not tracked)')
+            continue
+        try:
+            rel = p.relative_to(Path(cwd).resolve()).as_posix()
+        except ValueError:
+            out.append(f'{p} (outside the repo)')
+            continue
+        head = subprocess.run(['git', 'rev-parse', f'HEAD:{rel}'], cwd=cwd,
+                              capture_output=True, text=True)
+        work = subprocess.run(['git', 'hash-object', '--', str(p)], cwd=cwd,
+                              capture_output=True, text=True)
+        if head.returncode != 0 or work.returncode != 0 or head.stdout.strip() != work.stdout.strip():
+            out.append(f'{p} (differs from HEAD)')
     r = subprocess.run(['git', 'status', '--porcelain', '--ignored', '--',
                         *[str(p) for p in paths]], cwd=cwd, capture_output=True, text=True)
     if r.returncode != 0:
@@ -891,25 +910,38 @@ def baseline_208(laurens_data, n_boot=N_BOOT):
         k = f'score_{src}'
         disc = [r for r in rows if r['pattern'] == 'AP']
         streets = sorted({r['street_edge_id'] for r in disc})
-        lower = 0.0
+        lower, both = 0.0, 0
         for e in streets:
             a = [r[k] for r in disc if r['street_edge_id'] == e and r['truth'] == 'absent']
             p = [r[k] for r in disc if r['street_edge_id'] == e and r['truth'] == 'present']
             if a and p and a[0] is not None and p[0] is not None:
+                both += 1
                 lower += (a[0] < p[0]) + 0.5 * (a[0] == p[0])
         reps = nl.paired_bootstrap(disc, lambda smp: {'auc': nl.metric_block(smp, 'truth', k)
-                                                      .get('auc')}, n_boot)
+                                                      .get('auc')}, n_boot) \
+            if len(streets) >= DISC_CI_MIN_STREETS else []
         part = [r for r in rows if r['tier'] == 'partial' or r['truth'] == 'present']
         out[src] = {'test_disc_streets': len(streets),
                     'test_disc_q75_auc': nl.metric_block(disc, 'truth', k).get('auc'),
-                    'test_disc_q75_auc_ci95': nz.ci(reps, 'auc'),
+                    'test_disc_q75_auc_ci95': nz.ci(reps, 'auc') if reps else None,
+                    'test_disc_streets_both_scored': both,
                     'test_disc_streets_absent_side_lower': lower,
                     'test_q75_auc': nl.metric_block(rows, 'truth', k).get('auc'),
                     'test_q75_partial_vs_present_auc': nl.metric_block(part, 'truth', k).get('auc'),
                     'test_q75_full_tier_auc': nl.metric_block(rows, 'truth_full', k).get('auc')}
     return {'source': _rel(Path(laurens_data) / 'face_scores.csv'),
-            'note': "#208's published q75 face scores; score re-derives the discordant AUC and CI "
-                    'as face.<src>.registered.q75_disc_auc / q75_disc_auc_ci95', **out}
+            'note': "#208's published q75 face scores, test split; no band is read. score "
+                    're-derives the discordant AUC and CI as face.<src>.registered.q75_disc_auc / '
+                    'q75_disc_auc_ci95 when every discordant test face is scored in that source',
+            **out}
+
+
+def cmd_baseline(args):
+    """Writes baseline_208.json: the pre-registration's q75 baselines (section 1.5) from #208's
+    published face scores. Kept out of `dev`, which reads the dev split only (review 2, F3)."""
+    P = Path(args.data)
+    nz.write_json(P / 'baseline_208.json', baseline_208(args.laurens_data, args.n_boot))
+    print(f"baseline: {P / 'baseline_208.json'}")
 
 
 def dev_rows(rows):
@@ -917,26 +949,55 @@ def dev_rows(rows):
     return [r for r in rows if r['split'] == 'dev']
 
 
-def amendments_for(P, amend, today):
-    """The amendment list for prereg.json: the previous list, plus `amend` if given. Refuses
-    to re-stamp after a read (a score_*.json in P) without --amend (review 1, S3)."""
+def amendments_for(P, new, amend, today):
+    """The amendment list to write with `new` (a prereg dict without `amendments`). An
+    unchanged re-stamp keeps the old list and needs nothing; a change to an existing
+    prereg.json needs --amend "<reason>", before or after a read, and appends a dated entry
+    naming any read markers present (review 1 S3, review 2 F2)."""
     old = P / 'prereg.json'
-    prev = json.loads(old.read_text(encoding='utf-8')).get('amendments', []) if old.exists() \
-        else []
+    if not old.exists():
+        return [{'n': 1, 'date_utc': today, 'reason': amend, 'after_reads': []}] if amend else []
+    prev = json.loads(old.read_text(encoding='utf-8'))
+    amendments = prev.pop('amendments', [])
+    new = json.loads(json.dumps(new))                 # tuples -> lists, as written
+    if prev == new:
+        if amend:
+            print('dev: prereg.json unchanged; --amend not recorded')
+        return amendments
     reads = [m for m in READ_MARKERS if (P / m).exists()]
-    if reads and not amend:
-        raise SystemExit(f'dev: {reads} exist, so a test read has happened; re-stamping '
-                         'prereg.json now is an amendment: pass --amend "<reason>"')
-    if amend:
-        prev = prev + [{'n': len(prev) + 1, 'date_utc': today, 'reason': amend,
-                        'after_reads': reads}]
-    return prev
+    if not amend:
+        changed = sorted(k for k in set(prev) | set(new) if prev.get(k) != new.get(k))
+        raise SystemExit(f'dev: this re-stamp changes prereg.json ({changed}'
+                         + (f'; after the reads {reads}' if reads else '')
+                         + '); that is an amendment: pass --amend "<reason>"')
+    return amendments + [{'n': len(amendments) + 1, 'date_utc': today, 'reason': amend,
+                          'after_reads': reads}]
+
+
+def json_sha256(obj):
+    """sha256 of obj as nz.write_json writes it (LF), so a file can be hashed before writing."""
+    return hashlib.sha256((json.dumps(obj, indent=1, sort_keys=True) + '\n')
+                          .encode('utf-8')).hexdigest()
 
 
 def cmd_dev(args):
     nl.check_pin()
+    dev, views_out, faces_out, prereg = compute_dev(args)
+    P = Path(args.data)
+    prereg['amendments'] = amendments_for(P, prereg, args.amend,
+                                          datetime.now(timezone.utc).date().isoformat())
+    nz.write_json(P / 'dev.json', dev)
+    nz.write_csv(P / 'dev_views.csv', views_out)
+    nz.write_csv(P / 'dev_faces.csv', faces_out)
+    nz.write_json(P / 'prereg.json', prereg)
+    print(json.dumps({'selection': dev['selection'],
+                      'q75_check': dev['check_q75_equals_208_face_score']}, indent=1))
+
+
+def compute_dev(args):
+    """dev.json, the dev view and face rows, and prereg.json (without `amendments`), in memory.
+    Reads the dev split only."""
     L, S, P = Path(args.laurens_data), Path(args.seattle_data), Path(args.data)
-    amendments = amendments_for(P, args.amend, datetime.now(timezone.utc).date().isoformat())
     stretches = dev_rows(read_stretches(P / 'stretches.csv'))
     bands = load_band_subset(L / 'view_bands.jsonl.gz', {r['view_id'] for r in stretches})
     lau, views_out, faces_out, q75_raw = laurens_dev(stretches, bands, id2label_of(L),
@@ -961,12 +1022,8 @@ def cmd_dev(args):
                               lau[src]['ci95'].get(f'auc_minus_q75|{sel}') if d is not None else None}
     dev = {'laurens_dev': lau, 'seattle_dev': sea, 'selection': selection,
            'check_q75_equals_208_face_score': check_208_q75(q75_raw, L),
-           'baseline_208_published_scores': baseline_208(L, args.n_boot),
            'n_boot': args.n_boot, 'n_perm': args.n_perm, 'seed': SEED,
            'test_split_band_scores_read': False}
-    nz.write_json(P / 'dev.json', dev)
-    nz.write_csv(P / 'dev_views.csv', views_out)
-    nz.write_csv(P / 'dev_faces.csv', faces_out)
     prereg = {
         'issue': 212, 'city': CITY,
         'selected': {src: selection[src]['selected'] for src in SOURCES},
@@ -985,10 +1042,9 @@ def cmd_dev(args):
         'min_face_views': MIN_FACE_VIEWS, 'pin': {'commit': nl.PIN_COMMIT,
                                                   'nz_sha256_lf': nl.PIN_NZ_SHA256},
         'script': _rel(SCRIPT_PATH), 'script_sha256': script_sha256(),
-        'inputs_sha256': input_hashes(args), 'amendments': amendments}
-    nz.write_json(P / 'prereg.json', prereg)
-    print(json.dumps({'selection': selection,
-                      'q75_check': dev['check_q75_equals_208_face_score']}, indent=1))
+        'inputs_sha256': {**input_hashes(args, skip=P / 'dev.json'),
+                          _rel(P / 'dev.json'): json_sha256(dev)}}
+    return dev, views_out, faces_out, prereg
 
 
 # --- score (stage 2: NOT run in stage 1) ---------------------------------------------------------
@@ -1058,7 +1114,10 @@ def cmd_score(args):
     if args.read_test not in READS:
         raise SystemExit('score: pass --read-test face|all; reading the test split is a '
                          'decision (docs/nosidewalk-profile.md, decision A), not a default')
-    P = Path(args.data)
+    P = Path(args.data).resolve()               # one resolution for the guard and the read (F1)
+    if args.confirm:
+        args.confirm = str(Path(args.confirm).resolve())
+    args.data = str(P)
     guarded = [SCRIPT_PATH, P / 'prereg.json', P / 'stretches.csv']
     if args.confirm:
         guarded += [Path(args.confirm) / 'faces.csv', Path(args.confirm) / 'stretches.csv']
@@ -1121,8 +1180,12 @@ def main(argv=None):
     s.add_argument('--n-boot', type=int, default=N_BOOT)
     s.add_argument('--n-perm', type=int, default=N_PERM)
     s.add_argument('--amend', default=None,
-                   help='reason for re-stamping prereg.json (required after a test read); '
-                        'appended, dated, to prereg.json amendments')
+                   help='reason, required when the re-stamp changes prereg.json; appended, '
+                        'dated, to prereg.json amendments')
+    s = sub.add_parser('baseline')
+    s.add_argument('--data', default=str(DATA_DIR))
+    s.add_argument('--laurens-data', default=str(LAURENS_DATA))
+    s.add_argument('--n-boot', type=int, default=N_BOOT)
     s = sub.add_parser('score')
     common(s)
     s.add_argument('--read-test', choices=READS, default=None)
@@ -1131,7 +1194,7 @@ def main(argv=None):
     s.add_argument('--data', default=str(DATA_DIR))
     s.add_argument('--out', default=str(FIG_DIR))
     args = ap.parse_args(argv)
-    {'stretches': cmd_stretches, 'dev': cmd_dev, 'score': cmd_score,
+    {'stretches': cmd_stretches, 'dev': cmd_dev, 'baseline': cmd_baseline, 'score': cmd_score,
      'figures': cmd_figures}[args.cmd](args)
 
 

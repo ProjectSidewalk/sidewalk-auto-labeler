@@ -5,6 +5,12 @@
    "date_utc": "2026-12-10",
    "n": 1,
    "reason": "Amendment 1, before any test read, in response to review 1 of PR 216: guards also refuse untracked and git-ignored inputs, confirm inputs commit-checked and hashed, git HEAD stamped; figure code moved out of the pinned script; dev needs --amend after a read; discordant CI only at >= 10 streets; dev.json gains the q75 baselines from 208's published face scores. No rule, statistic, threshold or selection changed."
+  },
+  {
+   "after_reads": [],
+   "date_utc": "2026-12-10",
+   "n": 2,
+   "reason": "Amendment 2, before any test read, in response to review 2 of PR 216: git_dirty resolves paths and compares HEAD blobs; score resolves --data/--confirm once; dev needs --amend only when prereg.json would change; the q75 baselines from 208's published face scores moved out of dev.json to baseline_208.json (baseline subcommand, both-scored street count, CI only at >= 10 streets); unused study_faces removed. No rule, statistic, threshold or selection changed."
   }
  ],
  "candidates": [
@@ -28,7 +34,7 @@
   "docs/data/nosidewalk_laurens/view_bands.jsonl.gz": "b2dfaa0825d51a13682bc519f245941c9f5d7fb394ccc5331476e17f4f4f32c6",
   "docs/data/nosidewalk_laurens/views_gsv.csv": "b9cd35bca270bc4759bda43ef2403c5af1953ce008a407907887d4a6065ba05c",
   "docs/data/nosidewalk_laurens/views_mly.csv": "8dc0e6a632a4024bd971082134db207dce84f1113a63af92887677a1a716006f",
-  "docs/data/nosidewalk_profile/dev.json": "8b854a7e54ea7b4a6b5fb0041445b4d18c230ca753f6d40a09724b7fada8fbef",
+  "docs/data/nosidewalk_profile/dev.json": "203d9171fddfe8591a0b03d9a65e7050e78c7b48aa3c014dc571fef83cef6cae",
   "docs/data/nosidewalk_profile/stretches.csv": "12e954c79150dea2b58c351de31db5336040a2f36f2f9a39b26c4667ef00eaef",
   "docs/overnight/data/nosidewalk_zeroshot/bands_meta.json": "b09b590f4b7557d64bc7d4924937851d8fd9b3dd5b2be3349c77614e6c98893e",
   "docs/overnight/data/nosidewalk_zeroshot/face_scores.csv": "b559a7abc96ef0dedb7f7969f5a4cdd06bf72a1683b7fff53708d38bcb27369c",
@@ -83,7 +89,7 @@
   "statistic": "discordant-street AUC of min2 minus q75, test discordant streets"
  },
  "script": "scripts/nosidewalk_profile.py",
- "script_sha256": "46a6ffe6615a592e0b670812e7ff503ab0ebdf21d7aeb1af0b0620c57a0e45ed",
+ "script_sha256": "d6086cdbd69e973f22a9f374a3bb3f39e7f9f72708976777ec0a5aab22bf4301",
  "seattle_tau": 0.030465444287729196,
  "seed": 20261208,
  "selected": {

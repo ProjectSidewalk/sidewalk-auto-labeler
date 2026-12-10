@@ -584,23 +584,60 @@ def test_check_prereg_compares_both_ways(score_env, monkeypatch):
         npf.check_prereg(p, None)
 
 
-def test_all_after_face_leaves_the_face_read_untouched(score_env):
+def test_all_after_face_leaves_the_face_read_untouched(score_env, monkeypatch):
+    seen, real = [], npf.run_read
+    monkeypatch.setattr(npf, 'run_read', lambda b, pr, parts, confirm=False:
+                        seen.append(list(parts)) or real(b, pr, parts, confirm))
     _score(score_env, '--read-test', 'face')
     before = (score_env / 'score_face.json').read_bytes()
     _score(score_env, '--read-test', 'all')
+    assert seen == [['face'], ['stretch']]              # face is not re-read (review 2, F4)
     assert (score_env / 'score_face.json').read_bytes() == before
 
 
-def test_dev_restamp_after_a_read_needs_an_amendment(tmp_path):
-    assert npf.amendments_for(tmp_path, None, '2026-12-10') == []
-    (tmp_path / 'prereg.json').write_text(json.dumps({'amendments': [{'n': 1}]}), encoding='utf-8')
-    assert npf.amendments_for(tmp_path, None, '2026-12-10') == [{'n': 1}]
+def test_restamp_needs_an_amendment_only_when_prereg_changes(tmp_path, capsys):
+    day = '2026-12-10'
+    assert npf.amendments_for(tmp_path, {'a': 1}, None, day) == []       # first stamp
+    (tmp_path / 'prereg.json').write_text(json.dumps({'a': 1, 'amendments': [{'n': 1}]}),
+                                          encoding='utf-8')
     (tmp_path / 'score_face.json').write_text('{}', encoding='utf-8')
+    assert npf.amendments_for(tmp_path, {'a': 1}, None, day) == [{'n': 1}]   # unchanged: fine
+    assert npf.amendments_for(tmp_path, {'a': 1}, 'x', day) == [{'n': 1}]    # nothing to record
+    assert 'not recorded' in capsys.readouterr().out
+    (tmp_path / 'score_face.json').unlink()
+    with pytest.raises(SystemExit, match='--amend'):                     # a change, before a read
+        npf.amendments_for(tmp_path, {'a': 2}, None, day)
+    (tmp_path / 'score_all.json').write_text('{}', encoding='utf-8')
+    with pytest.raises(SystemExit, match='score_all.json'):
+        npf.amendments_for(tmp_path, {'a': 2}, None, day)
+    out = npf.amendments_for(tmp_path, {'a': 2}, 'add face_reread', day)
+    assert out == [{'n': 1}, {'n': 2, 'date_utc': day, 'reason': 'add face_reread',
+                              'after_reads': ['score_all.json']}]
+
+
+def test_dev_command_wires_the_amendment_guard(tmp_path, monkeypatch):
+    dev = {'selection': {}, 'check_q75_equals_208_face_score': {}}
+    monkeypatch.setattr(npf, 'compute_dev', lambda args: (dict(dev), [{'a': 1}], [{'b': 2}],
+                                                         {'x': 2}))
+    monkeypatch.setattr(npf.nl, 'check_pin', lambda: None)
+    (tmp_path / 'prereg.json').write_text(json.dumps({'x': 1, 'amendments': []}),
+                                          encoding='utf-8')
     with pytest.raises(SystemExit, match='--amend'):
-        npf.amendments_for(tmp_path, None, '2026-12-10')
-    out = npf.amendments_for(tmp_path, 'add face_reread', '2026-12-10')
-    assert out[-1] == {'n': 2, 'date_utc': '2026-12-10', 'reason': 'add face_reread',
-                       'after_reads': ['score_face.json']}
+        npf.main(['dev', '--data', str(tmp_path)])
+    assert json.loads((tmp_path / 'prereg.json').read_text(encoding='utf-8'))['x'] == 1
+    assert not (tmp_path / 'dev.json').exists()                          # nothing written
+    npf.main(['dev', '--data', str(tmp_path), '--amend', 'why'])
+    pr = json.loads((tmp_path / 'prereg.json').read_text(encoding='utf-8'))
+    assert pr['x'] == 2 and pr['amendments'][0]['reason'] == 'why'
+    npf.main(['dev', '--data', str(tmp_path)])                           # unchanged now
+    assert len(json.loads((tmp_path / 'prereg.json').read_text(encoding='utf-8'))
+               ['amendments']) == 1
+
+
+def test_json_sha256_matches_the_written_file(tmp_path):
+    obj = {'b': [1, 2.5], 'a': 'x'}
+    nz.write_json(tmp_path / 'o.json', obj)
+    assert npf.json_sha256(obj) == npf.sha256_input(tmp_path / 'o.json')
 
 
 def _git(repo, *a):
@@ -625,6 +662,24 @@ def test_git_dirty_real_repo_flags_ignored_untracked_and_modified(tmp_path):
     for name in ('mod.csv', 'new.csv', 'runs/prereg.json'):
         assert npf.git_dirty([repo / name], cwd=repo), name
     assert npf.git_dirty([repo / 'clean.csv'], cwd=tmp_path)       # not a repo: dirty
+    two = npf.git_dirty([repo / 'clean.csv', repo / 'mod.csv', repo / 'new.csv'], cwd=repo)
+    assert any('mod.csv' in d for d in two) and any('new.csv' in d for d in two)
+    assert not any('clean.csv' in d for d in two)
+    # hidden modifications: assume-unchanged and skip-worktree read clean to `git status`
+    _git(repo, 'update-index', '--assume-unchanged', 'mod.csv')
+    assert npf.git_dirty([repo / 'mod.csv'], cwd=repo)
+    # a relative path is resolved against the process cwd, not the repo (review 2, F1)
+    other = tmp_path / 'other'
+    other.mkdir()
+    (other / 'clean.csv').write_text('changed\n', encoding='utf-8')
+    import os
+    old = os.getcwd()
+    try:
+        os.chdir(other)
+        found = npf.git_dirty(['clean.csv'], cwd=repo)
+        assert found and str(other) in found[0]                     # the file the loaders read
+    finally:
+        os.chdir(old)
 
 
 def test_face_rows_drop_unknown_faces():
@@ -673,7 +728,7 @@ def test_score_passes_confirm_and_keeps_the_seattle_block(score_env, monkeypatch
     monkeypatch.setattr(npf, 'run_read', fake)
     _score(score_env, '--read-test', 'face')
     face = json.loads((score_env / 'score_face.json').read_text(encoding='utf-8'))
-    assert face['seattle_test_descriptive'] == {'x': 1} and face['git_head'] is not None
+    assert face['seattle_test_descriptive'] == {'x': 1} and 'git_head' in face
     cdir = tmp_path / 'c2'
     cdir.mkdir()
     for n in ('faces.csv', 'stretches.csv'):
@@ -692,4 +747,108 @@ def test_git_dirty_reports_a_git_status_failure(monkeypatch, tmp_path):
             return subprocess.CompletedProcess(cmd, 128, '', 'boom')
         return real(cmd, **kw)
     monkeypatch.setattr(npf.subprocess, 'run', fake)
-    assert any('git status failed' in d for d in npf.git_dirty([npf.SCRIPT_PATH]))
+    out = npf.git_dirty([npf.SCRIPT_PATH, tmp_path / 'untracked.csv'])
+    assert any('git status failed' in d for d in out)
+    assert any('untracked.csv' in d for d in out)                   # earlier findings kept
+
+
+# --- added after review 2 of PR 216 -------------------------------------------------------------
+
+def test_discordant_ci_from_ten_streets():
+    scored = [r for r in _registered_rows() if r['street_edge_id'] <= 10]
+    reg = npf.face_block(scored, 'min2', {c: 0.05 for c in npf.CANDIDATES}, n_boot=50)['registered']
+    assert reg['n_streets'] == 10 and reg['disc_minus_q75_ci95']['min2'] is not None
+
+
+def test_score_resolves_a_relative_data_dir_once(score_env, monkeypatch):
+    seen = []
+    monkeypatch.setattr(npf, 'git_dirty', lambda paths: seen.extend(paths) or [])
+    monkeypatch.chdir(score_env.parent)
+    _score(npf.Path(score_env.name), '--read-test', 'face')
+    assert score_env / 'prereg.json' in seen and all(p.is_absolute() for p in seen)
+
+
+def _face_scores(tmp_path):
+    rows = []
+    for e, (a, p, split) in enumerate([(0.1, 0.5, 'test'), (0.6, 0.2, 'test'), (0.3, 0.3, 'test'),
+                                       ('', 0.4, 'test'), (0.0, 0.9, 'dev'), (0.1, 0.8, 'test')], 1):
+        for side, truth, s, tier in (('left', 'absent', a, 'partial'), ('right', 'present', p, '')):
+            rows.append({'face_uid': f'laurens:{e}:{side}', 'street_edge_id': e, 'pattern': 'AP',
+                         'split': split, 'tier': tier, 'truth': truth,
+                         'truth_full': 'excluded' if truth == 'absent' else truth,
+                         'score_mly': s, 'score_gsv': s})
+    rows.append({'face_uid': 'laurens:9:left', 'street_edge_id': 9, 'pattern': 'AA', 'split': 'test',
+                 'tier': 'full', 'truth': 'absent', 'truth_full': 'absent', 'score_mly': 0.05,
+                 'score_gsv': 0.05})
+    nz.write_csv(tmp_path / 'face_scores.csv', rows)
+    return tmp_path
+
+
+def test_baseline_208_reads_published_test_scores(tmp_path):
+    b = npf.baseline_208(_face_scores(tmp_path), n_boot=20)['gsv']
+    assert b['test_disc_streets'] == 5 and b['test_disc_streets_both_scored'] == 4
+    assert b['test_disc_streets_absent_side_lower'] == 2.5          # win, loss, tie, win; dev ignored
+    assert b['test_disc_q75_auc'] == pytest.approx(14.5 / 20)        # every scored disc face
+    assert b['test_q75_full_tier_auc'] == pytest.approx(1.0)
+    assert b['test_disc_q75_auc_ci95'] is None                     # under 10 streets, as #208
+    assert npf.baseline_208(_face_scores(tmp_path), n_boot=20)['mly'] == b
+
+
+def test_check_208_q75_compares_unrounded(tmp_path):
+    d = _face_scores(tmp_path)
+    out = npf.check_208_q75({('gsv', 'laurens:1:left'): 0.1000004,
+                             ('mly', 'laurens:2:right'): 0.2}, d)
+    assert out['n'] == 2 and out['max_abs_diff'] == pytest.approx(4e-7)
+
+
+def test_figure_csv_keeps_every_column():
+    import nosidewalk_profile_figures as figs
+    assert figs.csv_fields([{'a': 1}, {'a': 2, 'b': 3}, {'c': 4, 'a': 5}]) == ['a', 'b', 'c']
+
+
+def test_git_head_in_a_repo_and_outside(tmp_path):
+    repo = tmp_path / 'r'
+    repo.mkdir()
+    _git(repo, 'init', '-q')
+    (repo / 'a').write_text('a\n', encoding='utf-8')
+    _git(repo, 'add', '.')
+    _git(repo, 'commit', '-q', '-m', 'x')
+    head = npf.git_head(repo)
+    assert head and len(head) == 40
+    assert npf.git_head(tmp_path) is None
+
+
+def test_each_read_marker_is_named_in_an_amendment(tmp_path):
+    (tmp_path / 'prereg.json').write_text(json.dumps({'a': 1}), encoding='utf-8')
+    for m in npf.READ_MARKERS:
+        (tmp_path / m).write_text('{}', encoding='utf-8')
+    out = npf.amendments_for(tmp_path, {'a': 2}, 'why', '2026-12-10')
+    assert out[-1]['after_reads'] == ['score_face.json', 'score_all.json']
+
+
+def test_baseline_ci_resamples_discordant_streets_only(tmp_path):
+    rows = []
+    for e in range(1, 13):
+        a, p = (0.1, 0.5) if e % 3 else (0.6, 0.2)
+        for side, truth, s, tier in (('left', 'absent', a, 'partial'), ('right', 'present', p, '')):
+            rows.append({'face_uid': f'laurens:{e}:{side}', 'street_edge_id': e, 'pattern': 'AP',
+                         'split': 'test', 'tier': tier, 'truth': truth, 'truth_full': 'excluded'
+                         if truth == 'absent' else truth, 'score_mly': s, 'score_gsv': s})
+    for e in range(20, 26):
+        for side in ('left', 'right'):
+            rows.append({'face_uid': f'laurens:{e}:{side}', 'street_edge_id': e, 'pattern': 'AA',
+                         'split': 'test', 'tier': 'full', 'truth': 'absent',
+                         'truth_full': 'absent', 'score_mly': 0.0, 'score_gsv': 0.0})
+    nz.write_csv(tmp_path / 'face_scores.csv', rows)
+    b = npf.baseline_208(tmp_path, n_boot=100)['gsv']
+    disc = [dict(r, street_edge_id=r['street_edge_id'], stratum='D') for r in rows if r['pattern'] == 'AP']
+    reps = nl.paired_bootstrap(disc, lambda smp: {'auc': nl.metric_block(smp, 'truth', 'score_gsv')
+                                                  .get('auc')}, 100)
+    assert b['test_disc_q75_auc_ci95'] == nz.ci(reps, 'auc')
+
+
+def test_check_208_q75_reads_each_source_column(tmp_path):
+    nz.write_csv(tmp_path / 'face_scores.csv',
+                 [{'face_uid': 'laurens:1:left', 'score_mly': 0.9, 'score_gsv': 0.1}])
+    out = npf.check_208_q75({('gsv', 'laurens:1:left'): 0.1}, tmp_path)
+    assert out['max_abs_diff'] == pytest.approx(0.0)
