@@ -1184,6 +1184,34 @@ python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE,
 python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
 ```
 
+## NoSidewalk along the street on Laurens (stretches, low-tail face statistics)
+
+```bash
+# NOSIDEWALK PROFILE (#212) -- a pre-registered STUDY, not production; docs/nosidewalk-profile.md.
+# Reuses nosidewalk_laurens.py (#208) and #201's pinned arm unchanged. A stretch is one observed view
+# (pano x side) at its station; truth comes from expert label feet (rule table in the doc). Ids are
+# laurens:<view_id> / laurens:<label_id>. Everything runs locally from committed files, no network.
+python scripts/nosidewalk_profile.py stretches   # truth + geometry only -> docs/data/nosidewalk_profile/
+python scripts/nosidewalk_profile.py dev         # DEV ONLY (Laurens dev streets, Seattle dev split):
+                                                 #   dev.json + prereg.json (sha256 of every input + script)
+python scripts/nosidewalk_profile.py figures     # committed files only -> docs/figures/nosidewalk-profile/
+                                                 #   (code in nosidewalk_profile_figures.py, NOT hash-pinned)
+python scripts/nosidewalk_profile.py dev --amend "<reason>"   # required whenever the re-stamp CHANGES
+                                                 #   prereg.json; appended, dated, to its amendments
+python scripts/nosidewalk_profile.py baseline    # 1.5's q75 baselines from #208's PUBLISHED test-split face
+                                                 #   scores (no band) -> baseline_208.json
+# STAGE 2 ONLY, after Jon's decision A. Refuses without --read-test, without a matching prereg.json,
+# if the script / prereg.json / stretches.csv are modified, untracked, git-ignored (so not from runs/) or
+# differ from HEAD's blob,
+# and on a second read. The read stamps the git HEAD:
+python scripts/nosidewalk_profile.py score --read-test face   # the registered face-level test
+python scripts/nosidewalk_profile.py score --read-test all    # + stretch level (T1, underpowered)
+# Confirmation set, ONCE: a later snapshot's faces.csv (nosidewalk_laurens.py faces --out <dir>), then its
+# stretches; <dir>'s faces.csv and stretches.csv must be committed, and their hashes go into the read:
+python scripts/nosidewalk_profile.py stretches --snapshot <later snapshot dir> --faces <dir>/faces.csv --out <dir>
+python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>
+```
+
 ## Position check and reposition
 
 ```bash

@@ -1,0 +1,30 @@
+{
+ "gsv": {
+  "test_disc_q75_auc": 0.6390532544378699,
+  "test_disc_q75_auc_ci95": [
+   0.41420118343195267,
+   0.8165680473372781
+  ],
+  "test_disc_streets": 13,
+  "test_disc_streets_absent_side_lower": 8.0,
+  "test_disc_streets_both_scored": 13,
+  "test_q75_auc": 0.8534766396139505,
+  "test_q75_full_tier_auc": 0.9184397163120568,
+  "test_q75_partial_vs_present_auc": 0.7481311098332375
+ },
+ "mly": {
+  "test_disc_q75_auc": 0.5739644970414202,
+  "test_disc_q75_auc_ci95": [
+   0.2838757396449704,
+   0.8461538461538461
+  ],
+  "test_disc_streets": 13,
+  "test_disc_streets_absent_side_lower": 7.0,
+  "test_disc_streets_both_scored": 13,
+  "test_q75_auc": 0.8013482199283758,
+  "test_q75_full_tier_auc": 0.874468085106383,
+  "test_q75_partial_vs_present_auc": 0.6943435391800726
+ },
+ "note": "#208's published q75 face scores, test split; no band is read. score re-derives the discordant AUC and CI as face.<src>.registered.q75_disc_auc / q75_disc_auc_ci95 when every discordant test face is scored in that source",
+ "source": "docs/data/nosidewalk_laurens/face_scores.csv"
+}
