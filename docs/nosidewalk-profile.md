@@ -1,14 +1,15 @@
 # NoSidewalk along the street on Laurens, IA: low-tail face statistics and within-face stretches
 
 Issue #212. Code: `scripts/nosidewalk_profile.py`; small data: `docs/data/nosidewalk_profile/`; figures:
-`docs/figures/nosidewalk-profile/`. Builds on the Laurens step-zero study (#208, `docs/nosidewalk-laurens.md`,
+`docs/figures/nosidewalk-profile/`. Builds on the Laurens step-zero study (issue #208, PR #209; `docs/nosidewalk-laurens.md`,
 `scripts/nosidewalk_laurens.py`), whose code and committed data are used unchanged. Written by Claude Opus 5.5
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
 **Status: stage 1 (pre-registration and dev analysis).** No test split of any study has been read by this code. Stage
 2, the test read, waits for Jon's decision A (section 7). The pre-registration (section 1), the complete scoring code,
-`stretches.csv`, `dev.json` and `prereg.json` were committed and pushed together as **`24b1279`**; nothing in them has
-changed since.
+`stretches.csv`, `dev.json` and `prereg.json` were first committed and pushed together as **`24b1279`**. Amendment 1
+(section 8, 2026-12-10, before any test read, in response to review 1) changed the guards and re-stamped `prereg.json`
+in **`ab71ab3`**; the analysis, the selection and every stage-1 number are unchanged.
 
 > **Key takeaways (stage 1: geometry and dev streets only; no test number exists yet)**
 >
@@ -29,7 +30,7 @@ changed since.
 >    only a rate near 0.70 or higher. Figure `dev_within_face`; `dev_within_face.csv`, rows `POOLED`, column
 >    `face_rate`; `stretches_summary.json` `faces_with_both_classes`.
 
-## 1. Pre-registration (written 2026-12-09 UTC, before any test-split band score was read)
+## 1. Pre-registration (written 2026-12-09 PT / 2026-12-10 UTC, before any test-split band score was read)
 
 This section, `scripts/nosidewalk_profile.py` (the complete scoring code, `score` included),
 `docs/data/nosidewalk_profile/stretches.csv`, `dev.json` and `prereg.json` are committed and pushed together, before
@@ -131,7 +132,8 @@ row before any band is loaded (`require_split`, `load_band_subset` parses only t
   - CI: street bootstrap (2,000 reps, seed 20261208).
   - Tiers: all present classes on absent faces (`anchor`, `bounded`, `loose`); `anchor` + `bounded` only.
   - Power: about ±0.19 (Mapillary, 18 faces) and ±0.15 (GSV, 15 faces), so only a rate near 0.70 or higher is
-    detectable.
+    detectable. (Amendment 1: review 1's class-size simulation gives ±0.17 / ±0.16 for all classes and ±0.19 / ±0.20
+    for the strict tier; 18 and 15 count rendered views, so they are upper bounds before the observed filter.)
 - **Descriptive, no reading:** stretch-level AUC of the view's own share beside its face's q75 and the street mean.
 - **Sensitivities:** the five truth columns of 1.3 and the `near` half-band as the score.
 - **If `all` is ever read at five views per side,** a later finer profile is confirmable only on the confirmation set.
@@ -140,6 +142,12 @@ row before any band is loaded (`require_split`, `load_band_subset` parses only t
 
 - `score` refuses without `--read-test`, without a matching `prereg.json`, with uncommitted changes to the script,
   `prereg.json` or `stretches.csv`, and on a second read of the same kind (`score_face.json`, `score_all.json`).
+  (Amendment 1: "uncommitted" now includes untracked and git-ignored files, so a read from a directory under `runs/`
+  refuses; a `--confirm` directory's `faces.csv` and `stretches.csv` must be committed too, and their hashes are
+  stamped into the read. `dev` refuses to re-stamp `prereg.json` once a `score_*.json` exists unless
+  `--amend "<reason>"` is given, which appends a dated entry to `prereg.json` `amendments`. Figure code lives in
+  `scripts/nosidewalk_profile_figures.py`, outside the hash-pinned script, so a stage-2 figure leaves the
+  pre-registration valid. A discordant CI is computed only with at least 10 streets, as in #208.)
   `--read-test face` writes no stretch-level test output; `--read-test all` writes the stretch level, plus the face
   level if it has not been read.
 - Amendments are dated and numbered. The affected number is marked exploratory wherever it is quoted, and work
@@ -157,7 +165,7 @@ final rule, and where they differ the code of record wins and both are listed.
 
 | | Mapillary: plan / code | GSV: plan / code |
 |---|---|---|
-| Laurens dev face AUC, q75 / min / min2 / run2 (64 Mapillary, 62 GSV faces, 33 streets) | 0.869 / 0.724 / 0.773 / 0.769, same | 0.797 / 0.927 / 0.893 / 0.873, same |
+| Laurens dev face AUC, q75 / min / min2 / run2 (64 Mapillary faces on 33 streets, 62 GSV faces on 32) | 0.869 / 0.724 / 0.773 / 0.769, same | 0.797 / 0.927 / 0.893 / 0.873, same |
 | Seattle dev weighted face AUC, same order (24 and 89 faces) | 0.806 / 0.681 / 0.775 / 0.835, same | 0.953 / 0.914 / 0.981 / 0.956, same |
 | Selected | q75, same | min2, same |
 | Selected minus q75 on Laurens dev, paired street bootstrap | none | +0.096 [0.030, 0.181], same |
@@ -184,8 +192,8 @@ Stretch truth counts on both splits match the plan's table exactly (section 1.3)
 - **Sensitivities on dev** (`laurens_dev.<src>.stretch.sensitivity`): every pooled rate lies between 0.38 and 0.70 on
   6 to 18 faces; the distance-only truth on Mapillary reads 0.667 on 18 faces (p = 0.021). Dev only, no reading.
 
-**Consistency checks.** q75 recomputed here equals #208's committed face score on all 126 dev faces (max difference
-0; `check_q75_equals_209_face_score`). On Seattle's dev split it agrees with #201's committed score to within 5e-6
+**Consistency checks.** q75 recomputed here equals #208's committed face score on all 126 dev faces within that
+file's 6-decimal rounding (largest unrounded difference 5e-7; `check_q75_equals_208_face_score`). On Seattle's dev split it agrees with #201's committed score to within 5e-6
 (the committed file's rounding), and no dev view lacks a band record (`seattle_dev.<src>`).
 
 **Known before the face-level test was designed.** While planning, the test split was read for truth and geometry
@@ -233,6 +241,8 @@ Stage 2 adds `face_reread`, and `within_face` if `all` is read.
   stretch truth, so decision C does not touch it.
 - **Observed views only.** `min`, `min2` and `run2` use a face's observed views; `run2`'s adjacency is between
   consecutive observed views, so an unobserved view between two low ones does not break a run.
+- **`min2` on a two-view face is its maximum.** A face with exactly 2 observed views gets `min2` = the larger share;
+  most study faces have 5 views (`stretches.csv` `n_face_views`).
 
 ## 5. Replication
 
@@ -240,12 +250,18 @@ Stage 2 adds `face_reread`, and `within_face` if `all` is read.
 # From a checkout of this branch; every input is committed, nothing touches the network.
 python scripts/nosidewalk_profile.py stretches   # ~1 s: stretches.csv, label_feet.csv, view_reach.csv,
                                                  #       reach_footprint.csv, stretches_summary.json
-python scripts/nosidewalk_profile.py dev         # ~21 s: dev.json, dev_views.csv, dev_faces.csv, prereg.json
-python scripts/nosidewalk_profile.py figures     # ~4 s: docs/figures/nosidewalk-profile/
-pytest tests/test_nosidewalk_profile.py          # 17 tests, synthetic rows only
+python scripts/nosidewalk_profile.py dev         # ~25 s: dev.json, dev_views.csv, dev_faces.csv, prereg.json
+python scripts/nosidewalk_profile.py figures     # ~4 s: docs/figures/nosidewalk-profile/ (code in
+                                                 #   scripts/nosidewalk_profile_figures.py)
+pytest tests/test_nosidewalk_profile.py          # 38 tests, synthetic rows and a throwaway git repo only
 # stage 2 only, after Jon's decision A; each refuses a second run:
 python scripts/nosidewalk_profile.py score --read-test face   # -> score_face.json
 python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.json (+ score_face.json if unread)
+# after a read, any re-stamp of prereg.json is an amendment:
+python scripts/nosidewalk_profile.py dev --amend "<reason>"
+# confirmation set, once (a later snapshot's faces.csv from nosidewalk_laurens.py faces --out $C, committed):
+python scripts/nosidewalk_profile.py stretches --snapshot <later snapshot dir> --faces $C/faces.csv --out $C
+python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> $C/score_confirm_face.json
 ```
 
 - **Environment.** Python 3.12.13, numpy 2.5.1, matplotlib 3.11.2 (the `sidewalk-auto-labeler` conda env, Windows).
@@ -253,7 +269,7 @@ python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.jso
 - **Seeds.** 20261208 for every bootstrap (2,000 street reps), permutation null (2,000) and run2 shuffle (200), and
   for the figure gallery and jitter.
 - **Inputs.** `prereg.json` `inputs_sha256` holds the sha256 of all 23 inputs (LF-normalised for text, raw bytes for
-  `.gz`) and `script_sha256` that of this script (`ae713d195c64…`). The main ones: `faces.csv` `50539b878970…`,
+  `.gz`) and `script_sha256` that of this script (`46a6ffe6615a…`, since amendment 1; `ae713d195c64…` at `24b1279`). The main ones: `faces.csv` `50539b878970…`,
   `view_bands.jsonl.gz` (Laurens) `b2dfaa0825d5…`, `views_mly.csv` `8dc0e6a632a4…`, `views_gsv.csv` `b9cd35bca270…`,
   `raw_labels.csv.gz` `beabc2291e61…`, `streets.geojson` `3ee60e7e9049…`, Seattle `face_scores.csv` `b559a7abc96e…`
   and `view_bands.jsonl.gz` `5617eca73344…`, `nosidewalk_zeroshot.py` `493bc85cb2f8…` (#201's pin).
@@ -278,6 +294,7 @@ python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.jso
 | Per-view dev shares, per-face dev statistics | `dev_views.csv`, `dev_faces.csv` | `share`, `share_near`; `q75`, `min`, `min2`, `run2` |
 | Input and script hashes | `prereg.json` | `inputs_sha256`, `script_sha256` |
 | Figure data | `docs/figures/nosidewalk-profile/<name>.csv` | one per figure |
+| Baselines of the registered comparison (q75 discordant AUC 0.639 [0.414, 0.817] on 13 test streets, absent side lower on 7 / 8 of 13, test overall 0.853, partial-vs-present 0.748, full tier 0.918) | `dev.json` | `baseline_208_published_scores.<src>`: from #208's published face scores (`docs/data/nosidewalk_laurens/face_scores.csv`), no band read; `score` re-derives the first two as `face.<src>.registered.q75_disc_auc` / `q75_disc_auc_ci95` |
 | Stage 2 (not yet written) | `score_face.json`, `score_all.json` | `face.<src>.registered`, `stretch.<src>.within_face` |
 
 ## 7. Decisions for Jon
@@ -303,4 +320,20 @@ python scripts/nosidewalk_profile.py score --read-test all    # -> score_all.jso
 
 ## 8. Amendments
 
-None.
+**Amendment 1 (2026-12-10 UTC, before any test read, in response to review 1 of PR #216).** Recorded in `prereg.json`
+`amendments`. No rule, statistic, threshold, selection or stage-1 number changed; the dev numbers regenerate
+identically. What changed:
+
+1. `git_dirty` also refuses untracked and git-ignored files (`git ls-files --error-unmatch`, `git status --ignored`):
+   review 1 showed a read from an ignored `--data` directory passed every guard. A `--confirm` directory's inputs are
+   commit-checked and hashed into the read; the read stamps the git HEAD.
+2. Figures moved to `scripts/nosidewalk_profile_figures.py`; `dev` needs `--amend` to re-stamp after a read.
+3. The registered discordant CI is computed only at 10 or more streets (#208's rule; the 13 test streets clear it).
+4. `dev.json` gains `baseline_208_published_scores` (the provenance of section 1.5's baselines) and reports the
+   unrounded q75 check (`check_q75_equals_208_face_score`).
+5. Figure data CSVs now carry every column (the pooled rows' CI, null and p; the reach footprint; label ids).
+6. Corrections to the text: the pre-registration date (2026-12-09 PT / 2026-12-10 UTC), GSV's 32 dev streets, the
+   power note in 1.6, and #208 / #209 naming (#208 is the issue, #209 its PR).
+
+Twenty-one tests were added to pin the registered quantities (`tests/test_nosidewalk_profile.py`, from
+`test_reading` on).
