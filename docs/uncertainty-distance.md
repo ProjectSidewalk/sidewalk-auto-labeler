@@ -7,8 +7,10 @@ two adversarial reviews by Opus 5.5, implementation by Claude Opus 5.5 (`claude-
 
 **Status: Phase 1a done (fit frozen 2026-12-09).** Section 2 is the pre-registration. It was
 committed and pushed as `88c606a` before the fit ran and before any new arm was run on any
-real label; it is unchanged since. Section 3 is the fit, run from `27ceb8e` (a crash fix
-in the script's bookkeeping, no procedure change). Section 4 (scores and verdict) waits for
+real label. Since then it has changed only by two dated additions after review 1 of PR 217
+(2026-12-09): a disclosure in 2.6 and a pointer in 2.3 to the open decisions in 3.1.
+Section 3 is the fit, run from `27ceb8e` (a crash fix in the script's bookkeeping, no
+procedure change). Section 4 (scores and verdict) waits for
 Phase 1b, which starts only after Jon has checked this pre-registration and the frozen
 constants. Any change to section 2 after the fit is a dated amendment, labelled post hoc.
 
@@ -126,7 +128,7 @@ leave-that-city-out value.
 |---|---|---|
 | `unc` | **pre-registered, decides** | frozen `σθ` per source |
 | `unc@lo`, `unc@hi` | sensitivity; can only add a qualifier | 2.2 |
-| `unc_core` | descriptive (the issue's "tight up close" half) | the mixture's fitted floor in place of `σ_iso`; forecast: fragmentation and human counts rise. **Open:** the fit gives `σ0` per city, and how they combine into one floor per source is not settled; Jon decides before 1b (descriptive, so it cannot change the verdict) |
+| `unc_core` | descriptive (the issue's "tight up close" half) | the mixture's fitted floor in place of `σ_iso`; forecast: fragmentation and human counts rise. **Open:** how the per-city `σ0` values combine into one floor per source is not settled; see section 3.1, pointer added 2026-12-09 (descriptive, so it cannot change the verdict) |
 | `unc_iso` | descriptive: does direction matter, or only range | each label's variance made isotropic (cut first) |
 
 - Label set: live, the labels the server clustered, baseline `deployed`; offline, the
@@ -233,6 +235,12 @@ isotropic 12.5 m cut meets it); clause 4 passes with a few percent fewer cluster
   Richmond's held-out residuals (no ground truth). They shaped the form. Nothing was scored
   against ground truth, and the new distance was run on no real labels. The implementer ran
   one plumbing check (pair counts only, no fit) on Clovis and Bend before this commit.
+- **Added 2026-12-09, after review 1 of PR 217 (disclosure, nothing changed):** after this
+  section was pushed (`88c606a`), the fit crashed on its first city, before any fusion. With
+  the one-line fix applied but not yet committed, one complete fit was run into a scratch
+  directory (`git_head` `88c606a`, `git_clean: false`). The fix was then committed as
+  `27ceb8e` and the fit re-run from the clean checkout; that run is `fit.json`. The two outputs
+  are equal in every fitted value, and the only code difference is that bookkeeping line.
 
 ### 2.7 Provisional decisions (the plan's recommendations, taken unless Jon says otherwise)
 
@@ -267,8 +275,11 @@ mixture's. The mixture assertions are as planned. No fitted value or rule depend
 
 ## 3. The fit (Phase 1a, commit 3)
 
-Run 2026-12-09 from `27ceb8e` (clean checkout), exactly as pre-registered. Every fit
-converged. Numbers from `runs/_pooled/unc_distance/fit.json`.
+Run 2026-12-09 from `27ceb8e` (clean checkout), exactly as pre-registered (an earlier,
+identical run is disclosed in 2.6). Every fit converged, but in four gate-on GSV cells
+(cap 8 and 12 at background `2·cap`, cap 15 at both) Paterson's or São Paulo's `ε` sits on its
+lower bound (1e-4); one of them, cap 15 / gate on / `2·cap`, sets GSV's `unc@lo`. Numbers
+from `runs/_pooled/unc_distance/fit.json`.
 
 > **Frozen:** `SIGMA_THETA_DEG = {'gsv': 1.44, 'mapillary': 1.74}` (Panoramax takes 1.74).
 > **`unc@lo` / `unc@hi`:** Mapillary 1.50° (grid: cap 8, gate off, background `cap`) /
@@ -308,22 +319,63 @@ fit):
   against 1.53° on GSV), as the planning range-band check predicted: along-ray error grows
   more slowly than r².
 - **Fusion's gate binds on GSV, not Mapillary.** With the gate on, GSV reads 1.24° at every
-  cap (the sites do not change with the cap); Mapillary moves by under 0.01°. This
-  reproduces the planning finding.
-- **The narrower background (`cap`) reads 0.08–0.14° lower** than `2·cap`.
+  cap (the sites do not change with the cap). Mapillary moves by under 0.01° at background
+  `2·cap`, and by up to 0.05° at background `cap` (cap 15: 1.635° to 1.681°). This reproduces
+  the planning finding.
+- **The narrower background (`cap`) reads 0.06–0.16° lower** than `2·cap` in the gate-off
+  cells (and the same on Mapillary with the gate on; GSV gate-on cells barely move).
 - **The server frame reorders the GSV cities.** In planning (labeler frame, pure raycast)
   Bend and São Paulo were near 1.2° and Paterson and Gainesville 1.6–2.0°. Here São Paulo is
   highest (1.68°) and Paterson lowest (1.31°). The GSV spread is now 1.31–1.68° alone. The
   Mapillary cities all read lower than in planning (1.53–1.91° against 1.74–2.09°).
-- **São Paulo's fitted floor is 1.63 m**, against 0.40–0.63 m elsewhere. Its wrong-pair share
-  is ordinary (0.09) and 22% of its pairs are over 7.5 m apart (9–16% elsewhere). Not
-  investigated; it does not enter `unc`, whose floor is the deployed tolerance, but it would
-  drive a per-source `unc_core` floor (2.3, open).
+- **São Paulo's fitted floor is 1.63 m**, against 0.40–0.63 m elsewhere. Review 1 of PR 217
+  showed it is a real optimum (45 starts agree) but not a floor: São Paulo has a heavier
+  shoulder of pairs 4–12 m apart (48% of its far-band weight against 30–38% elsewhere), and
+  the mixture puts that shoulder in the Gaussian at background `2·cap` (`σ0` 1.24–3.10 m,
+  `ε` 0.01–0.09) and in the background at `cap` (`σ0` 0.52–0.79 m, `ε` 0.34–0.41). Its
+  "ordinary" `ε` of 0.09 is the same effect. The gate-on cells give 0.69–0.75 m, the best
+  reading of its real floor. It does not enter `unc`, whose floor is the deployed tolerance;
+  the frozen GSV value is 1.41° without São Paulo against 1.44° with it. It does matter for
+  `unc_core` (3.1).
 - **Members beyond 20 m:** 0.00–0.05% of in-tier members of fit sites, except Annapolis
-  (4.8%). The detector's coarse rows put almost nothing between 20 and 24 m, so the support
-  limit mostly bites at the far rows.
+  (4.8%). That 4.8% is one detector row: AI labels sit on the detector's rows, and the
+  outermost row lands at 19.97–20.05 m depending on pano height, so the 20.000 m limit splits
+  it by city (3.1).
 - **The plain Gaussian reads 0.3° lower on both sources**, the direction the planning
   real-data fits showed (wrong pairs pull it into the floor), though far from collapsing.
+
+### 3.1 Open decisions before Phase 1b (added 2026-12-09, after review 1 of PR 217)
+
+Both are Jon's. Nothing is scored until he picks; the frozen constants and the pre-registered
+20 m limit stand unchanged until then. Either change would be a dated amendment to section 2
+and a refit, made before any score.
+
+**1. The 20 m support limit cuts through the outermost detector row.** AI labels sit on the
+detector's rows, so their depressions take a few fixed values. The outermost row lands at
+19.967 m (Clovis, 3.2% of in-tier members), 19.991 m (Morgantown and the four GSV cities,
+4.0–9.0%) or 20.051 m (Annapolis, 4.7%) of flat range, depending on pano height. In
+Richmond (input fields only, no clustering), 393 AI labels (4.1%, pano height 5500) sit at
+20.001 m and fall back by 1 mm, while 181 (1.9%) sit at 19.967–19.991 m and get the longest
+stretch. The fit data do not thin out at 20 m, as 2.1 says; they end at this row (no fit site
+has an in-tier member past 22.4 m). The far band itself is four rows (13.5, 14.0, 19.0 and
+20.0 m).
+
+| option | Mapillary `σθ` | GSV `σθ` | note |
+|---|---|---|---|
+| (a) keep 20 m, state the split | 1.74° (frozen) | 1.44° (frozen) | the row is in for six fit cities, out for Annapolis and for most Richmond labels on it |
+| (b) 20.5 m: the row in everywhere | 1.707° (Annapolis alone 1.83°, which sets `unc@hi` today at 1.91°) | unchanged, inferred: the row is already in for every GSV city | review 1's recommendation |
+| (c) 19.5 m: the row out everywhere | 1.772° | 1.396° | drops the far band's outermost cluster |
+
+Numbers for (b) and (c) are the reviewer's (limits 20.1 m and 19.9 m), not re-run here.
+
+**2. The `unc_core` floor** (2.3). The fit gives `σ0` per city; the arm needs one per source.
+
+| option | Mapillary | GSV | note |
+|---|---|---|---|
+| (a) median of the per-city floors at the primary cell | 0.43 m | 0.63 m | review 1's recommendation |
+| (b) mean of the same | 0.48 m | 0.84 m | GSV set by São Paulo's 1.63 m, which is not a floor (section 3) |
+
+`unc_core` is descriptive, so this cannot change the verdict.
 
 **Indicative reach of `unc`** along the far label's ray, near label at 5 m on the same ray
 (across the ray it stays 7.5 m):
@@ -352,7 +404,8 @@ Not run.
 ## 6. Replication
 
 ```bash
-# Phase 1a: the fit (read-only on runs/ and the benchmark; about 7 minutes on 8 cores)
+# Phase 1a: the fit (read-only on runs/ and the benchmark; about 7 minutes on 8 cores).
+# fit.json records input paths relative to --runs-root / --benchmark-root, plus each sha256.
 python scripts/unc_distance_study.py fit --runs-root runs \
     --benchmark-root ../RampNet/benchmark --out runs/_pooled/unc_distance
 pytest tests/test_uncertainty_distance.py tests/test_eval_ps_clustering_unc.py \

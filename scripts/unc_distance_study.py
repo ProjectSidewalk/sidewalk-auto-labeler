@@ -280,7 +280,7 @@ def server_placements(results_path):
     for k, lid in enumerate(labels['label_id'].tolist()):
         out[det_of[lid]] = (float(labels['lat'].iat[k]), float(labels['lng'].iat[k]),
                             float(brg[k]), float(dep[k]),
-                            epc.ps_pano_source(labels['pano_source'].iat[k]))
+                            epc.ps_pano_source(labels['pano_source'].iat[k], streetlevel=True))
     return out
 
 
@@ -371,9 +371,9 @@ def collect(runs_root, benchmark_root, log=print):
             placed = server_placements(results)
             bench, bench_path = benchmark_panos(benchmark_root, city)
             holdout = HoldOut(bench)
-            cities[city] = {'source': src, 'results': str(results),
+            cities[city] = {'source': src, 'results': f'{city}/results.jsonl',
                             'results_sha256': file_sha256(results),
-                            'benchmark_records': str(bench_path),
+                            'benchmark_records': f'{city}/records.jsonl',
                             'benchmark_records_sha256': file_sha256(bench_path),
                             'n_benchmark_panos': int(len(bench)),
                             'n_panos': len(panos), 'n_skipped_records': int(skipped),
@@ -456,7 +456,10 @@ def cmd_fit(args):
         'settings': {
             'camera_height_m': H0, 'pose': 'flat', 'mask_rig': True, 'min_confidence': TIER,
             'support_range_m': ud.SUPPORT_RANGE_M, 'far_band_m': FAR_BAND_M,
-            'holdout_m': HOLDOUT_M, 'primary': PRIMARY, 'caps_m': CAPS_M, 'gates': GATES,
+            'holdout_m': HOLDOUT_M,
+            'paths_relative_to': {'results': '--runs-root',
+                                  'benchmark_records': '--benchmark-root'},
+            'primary': PRIMARY, 'caps_m': CAPS_M, 'gates': GATES,
             'bg_factors': BG_FACTORS, 'starts_deg': STARTS_DEG,
             'bounds': {'sigma_theta_deg': BOUNDS_ST_DEG, 'sigma0_m': BOUNDS_S0_M,
                        'eps': BOUNDS_EPS},

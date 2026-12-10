@@ -687,18 +687,33 @@ UNC_REQUIRED_COLUMNS = ('lat', 'lng', 'user_id', 'pano_id', 'pano_x', 'pano_y', 
                         'pano_height', 'camera_heading', 'pano_source', 'estimator_placed')
 
 
-def ps_pano_source(raw):
-    """The PS pano_source a label's pano carries: a value of the server's enum as is, a raw
-    streetlevel string ('launch', 'scout', ...) as 'gsv' (send_to_ps.transform_pano's rule),
-    and a missing one as None (no fitted value, so the deployed rule)."""
+def ps_pano_source(raw, streetlevel=False):
+    """The PS pano_source a label's pano carries. A value of the server's enum is kept as is
+    and a missing one is None (no fitted value, so the deployed rule).
+
+    Any other string depends on where the label came from. streetlevel=True is for labels
+    synthesized from results.jsonl, whose GSV blocks hold streetlevel's raw source
+    ('launch', 'scout', ...): those read as 'gsv', send_to_ps.transform_pano's rule.
+    streetlevel=False (the default) is for labels pulled from a server, which only ever
+    serves the enum: anything else ('Mapillary', a new source) is refused rather than
+    silently read as GSV.
+
+    Example:
+        >>> ps_pano_source('launch', streetlevel=True), ps_pano_source('mapillary')
+        ('gsv', 'mapillary')
+    """
     from send_to_ps import PS_PANO_SOURCES
     if raw is None or (isinstance(raw, float) and math.isnan(raw)):
         return None
+    if not streetlevel and raw not in PS_PANO_SOURCES:
+        raise SystemExit(f'pano_source {raw!r} is not in the server enum '
+                         f'{sorted(PS_PANO_SOURCES)}; pass streetlevel=True only for labels '
+                         'synthesized from results.jsonl')
     return raw if raw in PS_PANO_SOURCES else 'gsv'
 
 
 def unc_partition(labels, threshold_km=PS_THRESHOLD_KM, sigma_theta_deg=None, sigma0_m=None,
-                  per_region=True, blocked=True, stats=None):
+                  per_region=True, blocked=True, stats=None, streetlevel_sources=False):
     """Cluster-id array aligned with labels rows: the PS algorithm (complete linkage,
     same-(user, pano) cannot-link, fcluster at threshold_km, per region) over
     uncertainty_distance's range-aware distance instead of the haversine (#215,
@@ -711,12 +726,17 @@ def unc_partition(labels, threshold_km=PS_THRESHOLD_KM, sigma_theta_deg=None, si
     sigma0_m=None is the `unc` arm. blocked=True runs the linkage per component at
     UNC_BLOCK_RADIUS_M (exact, see the constant); False is the dense path for the test.
     `stats`, if given, receives n_labels, the largest block and the fallback counts by
-    reason (uncertainty_distance.fallback_reason).
+    reason (uncertainty_distance.fallback_reason). `estimator_placed` must be a plain bool
+    column: a null or a non-bool dtype is refused, never coerced (NaN would read as True).
+    streetlevel_sources is passed to ps_pano_source: True only for synthesized labels.
     """
     missing = [c for c in UNC_REQUIRED_COLUMNS if c not in labels.columns]
     if missing:
         raise SystemExit(f'unc_partition needs label columns {missing}; estimator_placed '
                          'in particular must be set by the caller, never defaulted')
+    if labels['estimator_placed'].dtype != bool:
+        raise SystemExit(f"estimator_placed must be a bool column without nulls, got dtype "
+                         f"{labels['estimator_placed'].dtype}; a NaN would be coerced to True")
     if threshold_km * 1000.0 > ud.MAX_PAIR_M:
         raise ValueError(f'a cut of {threshold_km * 1000:.1f} m is beyond the '
                          f'{ud.MAX_PAIR_M} m pair cap, where every pair is float max')
@@ -725,7 +745,8 @@ def unc_partition(labels, threshold_km=PS_THRESHOLD_KM, sigma_theta_deg=None, si
                                             labels['pano_width'].to_numpy(dtype=float),
                                             labels['pano_height'].to_numpy(dtype=float),
                                             labels['camera_heading'].to_numpy(dtype=float))
-    source = np.array([ps_pano_source(s) for s in labels['pano_source']], dtype=object)
+    source = np.array([ps_pano_source(s, streetlevel_sources) for s in labels['pano_source']],
+                      dtype=object)
     est = labels['estimator_placed'].to_numpy(dtype=bool)
     lat_all = labels['lat'].to_numpy(dtype=float)
     lng_all = labels['lng'].to_numpy(dtype=float)

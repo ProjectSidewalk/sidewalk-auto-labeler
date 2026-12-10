@@ -23,6 +23,7 @@ for _p in (REPO_ROOT, REPO_ROOT / 'scripts'):
 
 import eval_ps_clustering as epc  # noqa: E402
 import ps_placement  # noqa: E402
+import uncertainty_distance as ud  # noqa: E402
 
 ILLUSTRATIVE = {'gsv': 2.0, 'mapillary': 2.0}   # not a fitted value
 
@@ -106,12 +107,94 @@ def test_stats_count_fallback_reasons():
     assert stats['n_labels'] == len(lab)
 
 
-def test_raw_streetlevel_source_reads_as_gsv():
-    assert epc.ps_pano_source('launch') == 'gsv'
+def test_raw_streetlevel_source_reads_as_gsv_only_on_the_synthesized_path():
+    assert epc.ps_pano_source('launch', streetlevel=True) == 'gsv'
     assert epc.ps_pano_source('mapillary') == 'mapillary'
     assert epc.ps_pano_source('panoramax') == 'panoramax'
     assert epc.ps_pano_source(None) is None
     assert epc.ps_pano_source(float('nan')) is None
+    for raw in ('launch', 'Mapillary'):      # a live pull never serves these
+        with pytest.raises(SystemExit):
+            epc.ps_pano_source(raw)
+
+
+def test_unknown_live_source_is_refused_and_streetlevel_is_opt_in():
+    lab = synthetic_labels(source='launch')
+    with pytest.raises(SystemExit):
+        epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
+    as_gsv = epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE, streetlevel_sources=True)
+    lab['pano_source'] = 'gsv'
+    assert same_partition(as_gsv, epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE))
+
+
+@pytest.mark.parametrize('bad', [np.nan, None, 'False'])
+def test_estimator_placed_is_never_coerced(bad):
+    lab = synthetic_labels()
+    col = lab['estimator_placed'].astype(object)
+    col.iloc[:5] = bad
+    lab['estimator_placed'] = col
+    with pytest.raises(SystemExit):
+        epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
+
+
+def ray_labels(offset_east_m, offset_north_m, heading=90.0, users=('u', 'u')):
+    """Two labels from two panos whose rays both point along `heading` (pano_x at the
+    centre column): A seen at 5 m, B at 13.5 m, B placed (offset_east, offset_north) from A.
+    Positions are given directly; only the pixels carry the rays."""
+    w, h = 4096, 2048
+
+    def py(r):
+        return int(round((math.degrees(math.atan(ud.CAMERA_HEIGHT_M / r)) + 90.0) * h / 180.0))
+
+    m = 111195.08
+    rows = []
+    for k, (e, n, r) in enumerate(((0.0, 0.0, 5.0), (offset_east_m, offset_north_m, 13.5))):
+        rows.append({'label_id': k + 1, 'user_id': users[k], 'pano_id': f'p{k}', 'region_id': 0,
+                     'lat': 47.0 + n / m, 'lng': -122.0 + e / (m * math.cos(math.radians(47.0))),
+                     'pano_x': w // 2, 'pano_y': py(r), 'pano_width': w, 'pano_height': h,
+                     'camera_heading': heading, 'pano_source': 'mapillary',
+                     'estimator_placed': True})
+    return pd.DataFrame(rows)
+
+
+def test_merge_follows_the_ray_direction_from_the_pixels():
+    # Rays point east (heading 90, centre column). 9 m apart ALONG them: the far label's
+    # range error lets the pair merge. 9 m ACROSS them: it does not. Pins the wiring from
+    # camera_heading, pano_x and pano_y to the ray (review 1 of PR 217, finding 3).
+    along = ray_labels(9.0, 0.0)
+    across = ray_labels(0.0, 9.0)
+    unc_along = epc.unc_partition(along, sigma_theta_deg=ILLUSTRATIVE)
+    unc_across = epc.unc_partition(across, sigma_theta_deg=ILLUSTRATIVE)
+    assert unc_along[0] == unc_along[1]
+    assert unc_across[0] != unc_across[1]
+    ps = epc.ps_partition(along, [epc.PS_THRESHOLD_KM])[epc.PS_THRESHOLD_KM]
+    assert ps[0] != ps[1]
+
+
+def test_two_users_on_one_pano_may_share_a_cluster():
+    lab = ray_labels(3.0, 0.0, users=('u', 'v'))
+    lab['pano_id'] = 'same'
+    cl = epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
+    assert cl[0] == cl[1]
+    lab['user_id'] = 'u'
+    cl = epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
+    assert cl[0] != cl[1]
+
+
+def test_sigma0_is_passed_through():
+    # unc_core with a floor far under sigma_iso splits what unc keeps together.
+    lab = synthetic_labels(seed=6)
+    unc = epc.unc_partition(lab, sigma_theta_deg={'gsv': 0.0, 'mapillary': 0.0})
+    core = epc.unc_partition(lab, sigma_theta_deg={'gsv': 0.0, 'mapillary': 0.0},
+                             sigma0_m=0.3)
+    assert len(set(core.tolist())) > len(set(unc.tolist()))
+
+
+def test_stats_use_the_sigma_theta_passed_in():
+    lab = synthetic_labels(seed=7, source='gsv')
+    stats = {}
+    epc.unc_partition(lab, sigma_theta_deg={'gsv': None, 'mapillary': 1.0}, stats=stats)
+    assert stats['fallback']['source'] == len(lab)
 
 
 def test_missing_estimator_column_is_refused():

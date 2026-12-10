@@ -122,12 +122,15 @@ def sigma_iso_m(threshold_km, gate_chi2=GATE_CHI2):
 
 
 def haversine_km(lat1, lng1, lat2, lng2):
-    """Great-circle distance (km), the `haversine` package's formula and radius."""
+    """Great-circle distance (km), the `haversine` package's formula and radius, in its
+    order of operations (radians first, then differences; radius times 2 asin). numpy's
+    transcendental functions may still differ from `math`'s in the last bit."""
     p1 = np.radians(np.asarray(lat1, dtype=float))
+    l1 = np.radians(np.asarray(lng1, dtype=float))
     p2 = np.radians(np.asarray(lat2, dtype=float))
-    dlng = np.radians(np.asarray(lng2, dtype=float) - np.asarray(lng1, dtype=float))
-    d = np.sin((p2 - p1) * 0.5) ** 2 + np.cos(p1) * np.cos(p2) * np.sin(dlng * 0.5) ** 2
-    return 2.0 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(d))
+    l2 = np.radians(np.asarray(lng2, dtype=float))
+    d = np.sin((p2 - p1) * 0.5) ** 2 + np.cos(p1) * np.cos(p2) * np.sin((l2 - l1) * 0.5) ** 2
+    return EARTH_RADIUS_KM * (2.0 * np.arcsin(np.sqrt(d)))
 
 
 def _parameter(source, sigma_theta_deg):
@@ -234,7 +237,10 @@ def condensed_km(lat, lng, user_id, pano_id, bearing_deg, depression_deg, source
         # <= 1 by construction when the floor is sigma_iso; the clip removes rounding so
         # d_eq never exceeds hav. (A smaller floor, unc_core, can legitimately exceed 1.)
         factor = np.minimum(factor, 1.0)
-    # Pairs with no along-ray term on either side are the deployed rule, bit for bit.
+    # Pairs with no along-ray term on either side take the haversine itself (no factor).
+    # haversine_km follows the package's order of operations, and was bit-identical to it
+    # on 20,000 random pairs here, but numpy's sin/cos are not guaranteed to equal math's
+    # in the last bit on every platform.
     plain = (axx == ayy) & (axy == 0.0) & (axx == 2.0 * iso * iso)
     d = np.where(plain | (norm == 0), hav, hav * factor)
 

@@ -2,7 +2,7 @@
 
 Numpy and stdlib only, so these run in CI. Geometry cases pass an explicit sigma_theta and
 say so: the values are illustrative, chosen to make the geometry legible, not the fitted
-constants (those are pinned against fit.json in tests/test_unc_distance_study.py).
+constants (those are pinned against fit.json at the end of this file).
 """
 import ast
 import math
@@ -90,6 +90,10 @@ def test_far_label_short_along_its_ray_merges_and_across_does_not():
     d_across = dist([near, across])[0] * 1000
     assert d_along < 7.5
     assert d_across == pytest.approx(8.5, abs=1e-6)
+    # The size of the stretch, pinned (review 1 of PR 217: a squared term or a degree/radian
+    # slip kept every inequality above true). Hand check: alpha = J * 1.5 deg is 0.34 m at
+    # 5 m and 2.10 m at 13.5 m; d = 8.5 * sqrt(2 * 1.747^2 / (2 * 1.747^2 + 0.34^2 + 2.10^2)).
+    assert d_along == pytest.approx(6.44278, abs=1e-4)
 
 
 def test_never_tighter_than_haversine():
@@ -309,3 +313,53 @@ def test_frozen_constants_equal_the_committed_fit():
         assert st == round(fit['fits'][src]['primary']['sigma_theta_deg'], 2)
         assert fit['unc_lo_deg'][src] <= st <= fit['unc_hi_deg'][src]
     assert fit['git_clean']
+
+
+def test_doctests_run():
+    import doctest
+    assert doctest.testmod(ud).failed == 0
+
+
+def test_panoramax_takes_the_mapillary_value():
+    a = (0.0, 0.0, 'u', 'a', 0.0, depression_for_range(5.0), 'panoramax', True)
+    b = (0.0, -8.5, 'u', 'b', 0.0, depression_for_range(13.5), 'panoramax', True)
+    as_mly = dist([a, b], sigma_theta_deg={'gsv': 0.0, 'mapillary': 1.5})[0]
+    assert as_mly * 1000 == pytest.approx(6.44278, abs=1e-4)
+    assert ud.SOURCE_PARAMETER == {'gsv': 'gsv', 'mapillary': 'mapillary',
+                                   'panoramax': 'mapillary'}
+
+
+def test_support_limit_is_20_m():
+    brg = np.zeros(3)
+    dep = np.array([depression_for_range(19.5), depression_for_range(19.99),
+                    depression_for_range(20.01)])
+    src = np.array(['gsv'] * 3, dtype=object)
+    reasons = ud.fallback_reason(brg, dep, src, np.ones(3, bool), {'gsv': 1.0})
+    assert reasons.tolist() == ['', '', 'range']
+    assert ud.SUPPORT_RANGE_M == 20.0
+
+
+def test_fallback_reason_order():
+    # Several reasons at once: pose, then source, then not_estimator, then range.
+    r = ud.fallback_reason(np.array([0.0, 0.0]), np.array([20.0, 3.0]),
+                           np.array(['infra3d', 'gsv'], dtype=object),
+                           np.array([False, False]), {'gsv': 1.0})
+    assert r.tolist() == ['source', 'not_estimator']
+
+
+def test_antimeridian_pair_reads_as_the_same_pair_elsewhere():
+    def pair(lng1, lng2):
+        return ud.condensed_km(np.array([10.0, 10.00005]), np.array([lng1, lng2]),
+                               np.array(['u', 'u'], dtype=object),
+                               np.array(['a', 'b'], dtype=object), np.array([45.0, 45.0]),
+                               np.array([10.0, 12.0]), np.array(['gsv', 'gsv'], dtype=object),
+                               np.array([True, True]), 0.0075, {'gsv': 2.0})[0]
+    assert pair(179.99997, -179.99998) == pytest.approx(pair(-0.00003, 0.00002), rel=1e-6)
+
+
+def test_sigma0_never_applies_to_fallback_labels():
+    a = (0.0, 0.0, 'u', 'a', 0.0, 20.0, 'gsv', False)
+    b = (3.0, 0.0, 'u', 'b', 0.0, 20.0, 'gsv', False)
+    iso = ud.sigma_iso_m(0.0075)
+    d = dist([a, b], sigma_theta_deg={'gsv': 0.0, 'mapillary': 0.0}, sigma0_m=iso / 2)[0]
+    assert d * 1000 == pytest.approx(3.0, rel=1e-9)
