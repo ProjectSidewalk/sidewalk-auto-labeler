@@ -1,0 +1,1342 @@
+{
+ "aerial": {
+  "px": 640,
+  "source": "Esri World Imagery",
+  "url_template": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  "zoom": 20
+ },
+ "cards": [
+  {
+   "arterial": true,
+   "card_id": "x83a5b7d3",
+   "dots_px": [
+    [
+     261.6,
+     370.0
+    ],
+    [
+     168.6,
+     216.7
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.45,
+     "lat": 38.7128938,
+     "lng": -90.2433111,
+     "n_labels": 1
+    },
+    {
+     "dist_m": 20.11,
+     "lat": 38.7130445,
+     "lng": -90.2434285,
+     "n_labels": 2
+    }
+   ],
+   "lat": 38.712943,
+   "lng": -90.243237,
+   "n_frozen": 2,
+   "n_today": 2,
+   "order": 1,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "primary",
+    "primary",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66927192,
+    "x1": 66927794,
+    "y0": 102865009,
+    "y1": 102865610
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x01ae117a",
+   "dots_px": [
+    [
+     368.3,
+     234.6
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 10.76,
+     "lat": 38.5562943,
+     "lng": -90.2723061,
+     "n_labels": 5
+    }
+   ],
+   "lat": 38.55621,
+   "lng": -90.272367,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 2,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.0,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66905472,
+    "x1": 66906073,
+    "y0": 103014621,
+    "y1": 103015222
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb53d1061",
+   "dots_px": [
+    [
+     361.5,
+     449.1
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 14.88,
+     "lat": 38.7102746,
+     "lng": -90.2303186,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.710402,
+   "lng": -90.230371,
+   "n_frozen": 1,
+   "n_today": 2,
+   "order": 3,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.1,
+   "way_types": [
+    "residential",
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936786,
+    "x1": 66937388,
+    "y0": 102867437,
+    "y1": 102868039
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xbe4f2c9b",
+   "dots_px": [
+    [
+     145.2,
+     245.3
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 20.83,
+     "lat": 38.7121453,
+     "lng": -90.2443257,
+     "n_labels": 6
+    }
+   ],
+   "lat": 38.712072,
+   "lng": -90.244105,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 4,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "primary",
+    "primary",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66926545,
+    "x1": 66927147,
+    "y0": 102865841,
+    "y1": 102866443
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xbc9bf498",
+   "dots_px": [
+    [
+     372.9,
+     340.3
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 6.2,
+     "lat": 38.71236,
+     "lng": -90.2437313,
+     "n_labels": 5
+    }
+   ],
+   "lat": 38.71238,
+   "lng": -90.243798,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 5,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "primary",
+    "primary",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66926774,
+    "x1": 66927376,
+    "y0": 102865547,
+    "y1": 102866148
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x607e884e",
+   "dots_px": [
+    [
+     137.9,
+     252.7
+    ],
+    [
+     223.9,
+     247.7
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 21.24,
+     "lat": 38.711213,
+     "lng": -90.2452535,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 13.14,
+     "lat": 38.7112179,
+     "lng": -90.245145,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.711147,
+   "lng": -90.245024,
+   "n_frozen": 2,
+   "n_today": 2,
+   "order": 6,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "primary",
+    "primary",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66925860,
+    "x1": 66926462,
+    "y0": 102866725,
+    "y1": 102867327
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": false,
+   "card_id": "x66667adb",
+   "dots_px": [
+    [
+     289.3,
+     390.5
+    ],
+    [
+     232.3,
+     329.4
+    ],
+    [
+     376.1,
+     317.8
+    ],
+    [
+     316.0,
+     258.6
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.38,
+     "lat": 38.593135,
+     "lng": -90.2395458,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 9.66,
+     "lat": 38.5931952,
+     "lng": -90.2396176,
+     "n_labels": 5
+    },
+    {
+     "dist_m": 6.13,
+     "lat": 38.5932066,
+     "lng": -90.2394365,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 6.78,
+     "lat": 38.5932649,
+     "lng": -90.2395122,
+     "n_labels": 5
+    }
+   ],
+   "lat": 38.593204,
+   "lng": -90.239507,
+   "n_frozen": 4,
+   "n_today": 9,
+   "order": 7,
+   "osm_units_within_ring": [
+    "osm:way/1416016138",
+    "osm:way/1416016139",
+    "osm:way/1497569298",
+    "osm:way/1497569299"
+   ],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "residential",
+    "residential",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66929974,
+    "x1": 66930575,
+    "y0": 102979337,
+    "y1": 102979938
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xd44acd67",
+   "dots_px": [
+    [
+     450.8,
+     209.2
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 18.74,
+     "lat": 38.7111982,
+     "lng": -90.2302596,
+     "n_labels": 2
+    }
+   ],
+   "lat": 38.711089,
+   "lng": -90.230424,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 8,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936746,
+    "x1": 66937348,
+    "y0": 102866780,
+    "y1": 102867382
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb306c9ac",
+   "dots_px": [
+    [
+     396.6,
+     235.7
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 12.46,
+     "lat": 38.7120815,
+     "lng": -90.2303199,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.711999,
+   "lng": -90.230417,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 9,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "secondary",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936752,
+    "x1": 66937354,
+    "y0": 102865911,
+    "y1": 102866513
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x90dff568",
+   "dots_px": [
+    [
+     231.6,
+     315.7
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 9.65,
+     "lat": 38.5929204,
+     "lng": -90.237352,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.592916,
+   "lng": -90.237241,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 10,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "residential",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66931664,
+    "x1": 66932265,
+    "y0": 102979612,
+    "y1": 102980213
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb9c59ecc",
+   "dots_px": [
+    [
+     379.6,
+     320.9
+    ],
+    [
+     231.0,
+     303.1
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 6.47,
+     "lat": 38.5911323,
+     "lng": -90.2375305,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 9.96,
+     "lat": 38.5911498,
+     "lng": -90.2377176,
+     "n_labels": 5
+    }
+   ],
+   "lat": 38.591133,
+   "lng": -90.237605,
+   "n_frozen": 2,
+   "n_today": 4,
+   "order": 11,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.1,
+   "way_types": [
+    "residential",
+    "residential",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66931392,
+    "x1": 66931993,
+    "y0": 102981313,
+    "y1": 102981914
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x82f1575a",
+   "dots_px": [
+    [
+     374.3,
+     523.5
+    ],
+    [
+     352.6,
+     510.7
+    ],
+    [
+     299.6,
+     455.2
+    ],
+    [
+     143.4,
+     373.4
+    ],
+    [
+     452.3,
+     369.6
+    ],
+    [
+     530.3,
+     286.2
+    ],
+    [
+     150.8,
+     234.5
+    ],
+    [
+     292.4,
+     225.0
+    ],
+    [
+     344.9,
+     196.8
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 23.08,
+     "lat": 38.6702844,
+     "lng": -90.2897879,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 21.21,
+     "lat": 38.670297,
+     "lng": -90.2898152,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 14.99,
+     "lat": 38.6703517,
+     "lng": -90.2898819,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 20.22,
+     "lat": 38.6704322,
+     "lng": -90.2900787,
+     "n_labels": 1
+    },
+    {
+     "dist_m": 15.44,
+     "lat": 38.670436,
+     "lng": -90.2896897,
+     "n_labels": 7
+    },
+    {
+     "dist_m": 23.27,
+     "lat": 38.6705181,
+     "lng": -90.2895914,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 20.75,
+     "lat": 38.670569,
+     "lng": -90.2900693,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 10.82,
+     "lat": 38.6705784,
+     "lng": -90.289891,
+     "n_labels": 1
+    },
+    {
+     "dist_m": 13.75,
+     "lat": 38.6706062,
+     "lng": -90.2898249,
+     "n_labels": 7
+    }
+   ],
+   "lat": 38.670485,
+   "lng": -90.289856,
+   "n_frozen": 9,
+   "n_today": 17,
+   "order": 12,
+   "osm_units_within_ring": [
+    "osm:way/1436581875",
+    "osm:way/1436581877",
+    "osm:way/1436581879",
+    "osm:way/1436581881",
+    "osm:way/1436581883",
+    "osm:way/1436581886"
+   ],
+   "px": 640,
+   "ring_px": 228.4,
+   "way_types": [
+    "primary",
+    "primary",
+    "primary"
+   ],
+   "window_world_px": {
+    "x0": 66892431,
+    "x1": 66893032,
+    "y0": 102905570,
+    "y1": 102906172
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x82fdb21c",
+   "dots_px": [
+    [
+     256.4,
+     294.4
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 7.49,
+     "lat": 38.712434,
+     "lng": -90.244054,
+     "n_labels": 2
+    }
+   ],
+   "lat": 38.712409,
+   "lng": -90.243974,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 13,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "primary",
+    "primary",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66926643,
+    "x1": 66927245,
+    "y0": 102865519,
+    "y1": 102866121
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": false,
+   "card_id": "x1f71fe52",
+   "dots_px": [
+    [
+     327.8,
+     398.3
+    ],
+    [
+     390.1,
+     331.9
+    ],
+    [
+     243.6,
+     318.6
+    ],
+    [
+     322.8,
+     282.4
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.59,
+     "lat": 38.5913391,
+     "lng": -90.2398863,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 7.77,
+     "lat": 38.5914045,
+     "lng": -90.2398078,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 8.37,
+     "lat": 38.5914176,
+     "lng": -90.2399923,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 4.15,
+     "lat": 38.5914532,
+     "lng": -90.2398926,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.591416,
+   "lng": -90.239896,
+   "n_frozen": 4,
+   "n_today": 7,
+   "order": 14,
+   "osm_units_within_ring": [
+    "osm:way/1416016136",
+    "osm:way/1416016137"
+   ],
+   "px": 640,
+   "ring_px": 228.1,
+   "way_types": [
+    "residential",
+    "residential",
+    "residential",
+    "residential"
+   ],
+   "window_world_px": {
+    "x0": 66929684,
+    "x1": 66930285,
+    "y0": 102981043,
+    "y1": 102981644
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb0a12fc5",
+   "dots_px": [
+    [
+     334.4,
+     253.6
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 7.43,
+     "lat": 38.7125683,
+     "lng": -90.230287,
+     "n_labels": 3
+    }
+   ],
+   "lat": 38.712503,
+   "lng": -90.230305,
+   "n_frozen": 1,
+   "n_today": 3,
+   "order": 15,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936835,
+    "x1": 66937437,
+    "y0": 102865429,
+    "y1": 102866031
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x052c6f19",
+   "dots_px": [
+    [
+     325.4,
+     386.2
+    ],
+    [
+     402.2,
+     324.1
+    ],
+    [
+     248.8,
+     288.4
+    ],
+    [
+     333.1,
+     222.4
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 7.31,
+     "lat": 38.5943604,
+     "lng": -90.2346215,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 8.99,
+     "lat": 38.5944215,
+     "lng": -90.2345247,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 8.53,
+     "lat": 38.5944567,
+     "lng": -90.2347179,
+     "n_labels": 3
+    },
+    {
+     "dist_m": 10.73,
+     "lat": 38.5945217,
+     "lng": -90.2346117,
+     "n_labels": 5
+    }
+   ],
+   "lat": 38.594426,
+   "lng": -90.234628,
+   "n_frozen": 4,
+   "n_today": 5,
+   "order": 16,
+   "osm_units_within_ring": [
+    "osm:node/2502034669",
+    "osm:node/10773533974"
+   ],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "residential",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66933612,
+    "x1": 66934213,
+    "y0": 102978172,
+    "y1": 102978773
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x5346b778",
+   "dots_px": [
+    [
+     292.4,
+     384.5
+    ],
+    [
+     393.2,
+     333.6
+    ],
+    [
+     248.3,
+     310.0
+    ],
+    [
+     311.0,
+     238.2
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 7.66,
+     "lat": 38.5945015,
+     "lng": -90.2357654,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 8.17,
+     "lat": 38.5945516,
+     "lng": -90.2356385,
+     "n_labels": 1
+    },
+    {
+     "dist_m": 7.89,
+     "lat": 38.5945748,
+     "lng": -90.2358209,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 9.0,
+     "lat": 38.5946455,
+     "lng": -90.235742,
+     "n_labels": 4
+    }
+   ],
+   "lat": 38.594565,
+   "lng": -90.235731,
+   "n_frozen": 4,
+   "n_today": 7,
+   "order": 17,
+   "osm_units_within_ring": [
+    "osm:node/10773533946",
+    "osm:node/10773533975",
+    "osm:node/12057215508"
+   ],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "residential",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66932790,
+    "x1": 66933391,
+    "y0": 102978039,
+    "y1": 102978640
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xa22955d9",
+   "dots_px": [
+    [
+     379.5,
+     270.2
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.48,
+     "lat": 38.5548791,
+     "lng": -90.2706532,
+     "n_labels": 4
+    }
+   ],
+   "lat": 38.55483,
+   "lng": -90.270728,
+   "n_frozen": 1,
+   "n_today": 2,
+   "order": 18,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.0,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66906694,
+    "x1": 66907295,
+    "y0": 103015937,
+    "y1": 103016538
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": false,
+   "card_id": "xf0027854",
+   "dots_px": [
+    [
+     314.2,
+     392.8
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.0,
+     "lat": 38.6361353,
+     "lng": -90.2768871,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.636207,
+   "lng": -90.27688,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 19,
+   "osm_units_within_ring": [
+    "osm:way/1348327025"
+   ],
+   "px": 640,
+   "ring_px": 228.3,
+   "way_types": [
+    "unclassified",
+    "unclassified",
+    "unclassified"
+   ],
+   "window_world_px": {
+    "x0": 66902107,
+    "x1": 66902708,
+    "y0": 102938299,
+    "y1": 102938901
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x8ce14dd2",
+   "dots_px": [
+    [
+     376.4,
+     338.4
+    ],
+    [
+     225.3,
+     304.0
+    ],
+    [
+     324.3,
+     231.9
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 6.54,
+     "lat": 38.5946947,
+     "lng": -90.2367995,
+     "n_labels": 1
+    },
+    {
+     "dist_m": 10.46,
+     "lat": 38.5947285,
+     "lng": -90.2369898,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 9.64,
+     "lat": 38.5947995,
+     "lng": -90.2368651,
+     "n_labels": 6
+    }
+   ],
+   "lat": 38.594713,
+   "lng": -90.236871,
+   "n_frozen": 3,
+   "n_today": 7,
+   "order": 20,
+   "osm_units_within_ring": [
+    "osm:way/1235207127",
+    "osm:way/1235207129",
+    "osm:way/1235207130",
+    "osm:way/1235207132"
+   ],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "tertiary",
+    "tertiary",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66931940,
+    "x1": 66932541,
+    "y0": 102977898,
+    "y1": 102978499
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb70d8336",
+   "dots_px": [
+    [
+     214.2,
+     359.1
+    ],
+    [
+     336.9,
+     258.1
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 12.32,
+     "lat": 38.7114379,
+     "lng": -90.2305732,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 7.06,
+     "lat": 38.7115373,
+     "lng": -90.2304187,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.711476,
+   "lng": -90.23044,
+   "n_frozen": 2,
+   "n_today": 3,
+   "order": 21,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.5,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936735,
+    "x1": 66937336,
+    "y0": 102866410,
+    "y1": 102867012
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x3b9e33dc",
+   "dots_px": [
+    [
+     338.5,
+     222.0
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 10.9,
+     "lat": 38.7086584,
+     "lng": -90.2302631,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.708562,
+   "lng": -90.230286,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 22,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.1,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936849,
+    "x1": 66937451,
+    "y0": 102869195,
+    "y1": 102869797
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "xb0c077d5",
+   "dots_px": [
+    [
+     251.9,
+     417.6
+    ],
+    [
+     375.4,
+     372.8
+    ],
+    [
+     258.0,
+     279.9
+    ],
+    [
+     390.8,
+     188.6
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 13.05,
+     "lat": 38.6683678,
+     "lng": -90.286195,
+     "n_labels": 5
+    },
+    {
+     "dist_m": 8.37,
+     "lat": 38.6684119,
+     "lng": -90.2860395,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 8.1,
+     "lat": 38.6685034,
+     "lng": -90.2861873,
+     "n_labels": 4
+    },
+    {
+     "dist_m": 16.33,
+     "lat": 38.6685934,
+     "lng": -90.2860201,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.668464,
+   "lng": -90.286109,
+   "n_frozen": 4,
+   "n_today": 10,
+   "order": 23,
+   "osm_units_within_ring": [
+    "osm:way/1482013836",
+    "osm:way/1482013860",
+    "osm:way/1482013862",
+    "osm:way/1482013864"
+   ],
+   "px": 640,
+   "ring_px": 228.4,
+   "way_types": [
+    "primary",
+    "primary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66895225,
+    "x1": 66895826,
+    "y0": 102907500,
+    "y1": 102908102
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x4ca5c3c7",
+   "dots_px": [
+    [
+     236.7,
+     237.3
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 12.84,
+     "lat": 38.7125341,
+     "lng": -90.2306543,
+     "n_labels": 1
+    }
+   ],
+   "lat": 38.712453,
+   "lng": -90.230549,
+   "n_frozen": 1,
+   "n_today": 1,
+   "order": 24,
+   "osm_units_within_ring": [],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "secondary",
+    "secondary"
+   ],
+   "window_world_px": {
+    "x0": 66936653,
+    "x1": 66937255,
+    "y0": 102865477,
+    "y1": 102866079
+   },
+   "zoom": 20
+  },
+  {
+   "arterial": true,
+   "card_id": "x0179f46b",
+   "dots_px": [
+    [
+     302.3,
+     394.1
+    ],
+    [
+     368.7,
+     344.5
+    ],
+    [
+     257.7,
+     305.7
+    ],
+    [
+     323.7,
+     214.3
+    ]
+   ],
+   "frozen_clusters": [
+    {
+     "dist_m": 8.35,
+     "lat": 38.5949239,
+     "lng": -90.2391714,
+     "n_labels": 5
+    },
+    {
+     "dist_m": 5.96,
+     "lat": 38.5949727,
+     "lng": -90.2390878,
+     "n_labels": 5
+    },
+    {
+     "dist_m": 7.0,
+     "lat": 38.5950109,
+     "lng": -90.2392276,
+     "n_labels": 2
+    },
+    {
+     "dist_m": 11.56,
+     "lat": 38.5951009,
+     "lng": -90.2391444,
+     "n_labels": 6
+    }
+   ],
+   "lat": 38.594997,
+   "lng": -90.239149,
+   "n_frozen": 4,
+   "n_today": 8,
+   "order": 25,
+   "osm_units_within_ring": [
+    "osm:way/1341383514",
+    "osm:way/1341383515",
+    "osm:way/1341383516",
+    "osm:way/1341383517"
+   ],
+   "px": 640,
+   "ring_px": 228.2,
+   "way_types": [
+    "residential",
+    "residential",
+    "tertiary",
+    "tertiary"
+   ],
+   "window_world_px": {
+    "x0": 66930241,
+    "x1": 66930842,
+    "y0": 102977627,
+    "y1": 102978228
+   },
+   "zoom": 20
+  }
+ ],
+ "city": "st-louis-mo",
+ "frozen_config": "single gap2 +absorb3 fixed cap10 (heldout/FROZEN.md), send_anchored, offline server rule",
+ "half_m": 35.0,
+ "page_id": "count_page_stlouis_6117_step4",
+ "ring_m": 25.0,
+ "seed": 20261209,
+ "totals": {
+  "arterial": 22,
+  "cards": 25,
+  "frozen_clusters": 67,
+  "frozen_clusters_on_cards": 57,
+  "today_clusters": 117,
+  "today_clusters_on_cards": 98
+ }
+}

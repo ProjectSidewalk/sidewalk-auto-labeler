@@ -1,0 +1,23 @@
+repo adcf2b2; host g3092; 2026-12-10T14:09:35Z
+NVIDIA L40, 46068 MiB
+f97b60b3a79174e4d3d1b7086bbc2b069b808d2d4296eb6d9c808bc6bb093529  /gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_anchor_20261209/frozen_stlouis_paint/results.jsonl
+06:09:48 /gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_anchor_20261209/frozen_stlouis_paint/results.jsonl: 134 panos with Crosswalk candidates at >= 0.23; 0 cached, 134 to measure
+Loading weights:   0%|          | 0/758 [00:00<?, ?it/s]Loading weights:   1%|          | 5/758 [00:00<00:19, 38.48it/s]Loading weights:   6%|▌         | 43/758 [00:00<00:07, 100.11it/s]Loading weights:   7%|▋         | 52/758 [00:00<00:13, 50.72it/s] Loading weights:  11%|█▏        | 86/758 [00:01<00:09, 69.46it/s]Loading weights:  14%|█▎        | 104/758 [00:01<00:09, 66.29it/s]Loading weights:  19%|█▊        | 142/758 [00:01<00:06, 93.75it/s]Loading weights:  22%|██▏       | 165/758 [00:02<00:06, 88.42it/s]Loading weights:  26%|██▋       | 200/758 [00:02<00:05, 104.76it/s]Loading weights:  40%|███▉      | 303/758 [00:02<00:02, 195.82it/s]Loading weights:  43%|████▎     | 324/758 [00:02<00:02, 185.26it/s]Loading weights:  45%|████▌     | 343/758 [00:03<00:02, 139.99it/s]Loading weights:  48%|████▊     | 364/758 [00:03<00:03, 112.84it/s]Loading weights:  54%|█████▍    | 409/758 [00:03<00:02, 141.78it/s]Loading weights:  59%|█████▉    | 447/758 [00:03<00:01, 176.20it/s]Loading weights:  62%|██████▏   | 470/758 [00:04<00:02, 101.41it/s]Loading weights:  64%|██████▍   | 487/758 [00:04<00:02, 99.87it/s] Loading weights:  66%|██████▌   | 502/758 [00:04<00:02, 99.92it/s]Loading weights:  71%|███████▏  | 541/758 [00:04<00:01, 144.20it/s]Loading weights:  78%|███████▊  | 594/758 [00:04<00:00, 207.99it/s]Loading weights:  83%|████████▎ | 631/758 [00:05<00:00, 145.47it/s]Loading weights: 100%|██████████| 758/758 [00:05<00:00, 145.82it/s]
+[transformers] [1mMask2FormerForUniversalSegmentation LOAD REPORT[0m from: /gscratch/scrubbed/jfroehli/hf/hub/models--facebook--mask2former-swin-large-mapillary-vistas-semantic/snapshots/4772b6bf101d91f2534c106dc524d906aeb3c68a
+Key                                                                                                                      | Status     | 
+-------------------------------------------------------------------------------------------------------------------------+------------+-
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+06:15:24 [25/134] 8kklHeSMhHHsQ85RtshrUw 1.35 s; {'measured': 25}
+06:15:54 [50/134] LrxHktw9i9h6ARk9H9B2bg 1.20 s; {'measured': 50}
+06:16:23 [75/134] YLkZr5yUcMOffHOz09tDaA 1.28 s; {'measured': 75}
+06:16:54 [100/134] hwz0f6noJQcCxJ0n79uyJA 1.18 s; {'measured': 100}
+06:17:23 [125/134] ubQp0-RMzKWxtxiBeFRe3Q 1.09 s; {'measured': 125}
+06:17:34 [134/134] NwdehrQB7BD2SWpqG_58fg 1.24 s; {'measured': 134}
+06:17:34 wrote /gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_anchor_20261209/frozen_stlouis_paint/crosswalk_gate.json: {"candidates": 211, "keep": 207, "sendable": 211, "sendable_keep": 207, "sendable_no_pixels": 0, "panos": 134, "no_pixels_panos": 0}
+=== DONE 2026-12-10T14:18:15Z

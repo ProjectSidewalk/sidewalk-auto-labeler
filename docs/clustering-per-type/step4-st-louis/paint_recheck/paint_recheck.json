@@ -1,0 +1,56 @@
+{
+ "labels": 211,
+ "kept": 207,
+ "keep_rate": 0.981,
+ "6/4": {
+  "all": {
+   "labels": 211,
+   "split": "3/31",
+   "split_n": 3,
+   "split_rate": 0.097,
+   "merge": "0/33",
+   "lost": 1,
+   "seen": 36
+  },
+  "kept": {
+   "labels": 207,
+   "split": "3/31",
+   "split_n": 3,
+   "split_rate": 0.097,
+   "merge": "0/33",
+   "lost": 1,
+   "seen": 36
+  }
+ },
+ "10/8": {
+  "all": {
+   "labels": 211,
+   "split": "7/32",
+   "split_n": 7,
+   "split_rate": 0.219,
+   "merge": "0/37",
+   "lost": 1,
+   "seen": 37
+  },
+  "kept": {
+   "labels": 207,
+   "split": "7/32",
+   "split_n": 7,
+   "split_rate": 0.219,
+   "merge": "0/37",
+   "lost": 1,
+   "seen": 37
+  }
+ },
+ "objects": 92,
+ "objects_losing_all": 0,
+ "objects_losing_all_share": 0.0,
+ "objects_losing_all_by_sending_panos": {},
+ "checks": {
+  "keep_ge_0.90": true,
+  "lost_up_le_1": true,
+  "split_up_le_2": true,
+  "objects_losing_all_le_3pct": true
+ },
+ "verdict": "PASS"
+}

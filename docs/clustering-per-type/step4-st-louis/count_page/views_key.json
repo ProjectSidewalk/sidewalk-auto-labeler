@@ -1,0 +1,2765 @@
+{
+ "camera_height_m": 2.5,
+ "cards": [
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x83a5b7d3",
+   "lat": 38.712943,
+   "lng": -90.243237,
+   "n_candidates": 7,
+   "order": 1,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.536732,
+      "y": 0.596181
+     },
+     "dist_m": 8.0,
+     "dots": [
+      {
+       "dist_m": 0.46,
+       "x": 0.975117,
+       "y": 0.941655
+      },
+      {
+       "dist_m": 19.4,
+       "x": 0.305428,
+       "y": 0.540786
+      }
+     ],
+     "heading": 37.56766510009766,
+     "pano_id": "70X06WBVA6DL8YWCSuUw6Q",
+     "ticks": {
+      "E": 0.645645,
+      "N": 0.395645,
+      "S": 0.895645,
+      "W": 0.145645
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.129758,
+      "y": 0.539529
+     },
+     "dist_m": 20.0,
+     "dots": [
+      {
+       "dist_m": 13.67,
+       "x": 0.183552,
+       "y": 0.557586
+      },
+      {
+       "dist_m": 14.43,
+       "x": 0.937469,
+       "y": 0.554593
+      }
+     ],
+     "heading": 215.322509765625,
+     "pano_id": "dm-LhTW20481gwU_-tsYQw",
+     "ticks": {
+      "E": 0.151882,
+      "N": 0.901882,
+      "S": 0.401882,
+      "W": 0.651882
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.513515,
+      "y": 0.53756
+     },
+     "dist_m": 21.1,
+     "dots": [
+      {
+       "dist_m": 12.74,
+       "x": 0.500589,
+       "y": 0.561667
+      },
+      {
+       "dist_m": 26.93,
+       "x": 0.381243,
+       "y": 0.529464
+      }
+     ],
+     "heading": 37.71309661865234,
+     "pano_id": "H1avvQ6Bt0wZ_naIDreP-A",
+     "ticks": {
+      "E": 0.645241,
+      "N": 0.395241,
+      "S": 0.895241,
+      "W": 0.145241
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x01ae117a",
+   "lat": 38.55621,
+   "lng": -90.272367,
+   "n_candidates": 12,
+   "order": 2,
+   "views": [
+    {
+     "capture_date": "2026-10",
+     "centre": {
+      "x": 0.314126,
+      "y": 0.58776
+     },
+     "dist_m": 8.8,
+     "dots": [
+      {
+       "dist_m": 4.57,
+       "x": 0.030061,
+       "y": 0.659242
+      }
+     ],
+     "heading": 251.88258361816406,
+     "pano_id": "647-3ldRKmCRf5sgP-1OZA",
+     "ticks": {
+      "E": 0.050326,
+      "N": 0.800326,
+      "S": 0.300326,
+      "W": 0.550326
+     }
+    },
+    {
+     "capture_date": "2026-10",
+     "centre": {
+      "x": 0.209925,
+      "y": 0.584994
+     },
+     "dist_m": 9.1,
+     "dots": [
+      {
+       "dist_m": 7.09,
+       "x": 0.981595,
+       "y": 0.607945
+      }
+     ],
+     "heading": 273.2380065917969,
+     "pano_id": "XBP6NNAVB_JR4fE1A-W1tw",
+     "ticks": {
+      "E": 0.991006,
+      "N": 0.741006,
+      "S": 0.241006,
+      "W": 0.491006
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.396064,
+      "y": 0.584998
+     },
+     "dist_m": 9.1,
+     "dots": [
+      {
+       "dist_m": 9.47,
+       "x": 0.592605,
+       "y": 0.58214
+      }
+     ],
+     "heading": 302.9480895996094,
+     "pano_id": "ubQp0-RMzKWxtxiBeFRe3Q",
+     "ticks": {
+      "E": 0.908478,
+      "N": 0.658478,
+      "S": 0.158478,
+      "W": 0.408478
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb53d1061",
+   "lat": 38.710402,
+   "lng": -90.230371,
+   "n_candidates": 14,
+   "order": 3,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.093835,
+      "y": 0.637891
+     },
+     "dist_m": 5.4,
+     "dots": [
+      {
+       "dist_m": 18.87,
+       "x": 0.991686,
+       "y": 0.54193
+      }
+     ],
+     "heading": 357.7470092773438,
+     "pano_id": "MSRApnDEK4zDgYuA_1bVaQ",
+     "ticks": {
+      "E": 0.756258,
+      "N": 0.506258,
+      "S": 0.006258,
+      "W": 0.256258
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.425175,
+      "y": 0.61438
+     },
+     "dist_m": 6.7,
+     "dots": [
+      {
+       "dist_m": 8.46,
+       "x": 0.980026,
+       "y": 0.591459
+      }
+     ],
+     "heading": 358.0794067382812,
+     "pano_id": "3rhXJl_FYaEtPH0uySv5cg",
+     "ticks": {
+      "E": 0.755335,
+      "N": 0.505335,
+      "S": 0.005335,
+      "W": 0.255335
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.121181,
+      "y": 0.576024
+     },
+     "dist_m": 10.3,
+     "dots": [
+      {
+       "dist_m": 12.06,
+       "x": 0.889921,
+       "y": 0.565044
+      }
+     ],
+     "heading": 65.03654479980469,
+     "pano_id": "ZdhdrK8CbUQ-r9g6G7vBpA",
+     "ticks": {
+      "E": 0.569343,
+      "N": 0.319343,
+      "S": 0.819343,
+      "W": 0.069343
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xbe4f2c9b",
+   "lat": 38.712072,
+   "lng": -90.244105,
+   "n_candidates": 18,
+   "order": 4,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.523703,
+      "y": 0.581075
+     },
+     "dist_m": 9.6,
+     "dots": [
+      {
+       "dist_m": 19.27,
+       "x": 0.2863,
+       "y": 0.541077
+      }
+     ],
+     "heading": 37.33813858032227,
+     "pano_id": "TO-n1vxYVX5lAr3mEi-4lQ",
+     "ticks": {
+      "E": 0.646283,
+      "N": 0.396283,
+      "S": 0.896283,
+      "W": 0.146283
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.976717,
+      "y": 0.577756
+     },
+     "dist_m": 10.0,
+     "dots": [
+      {
+       "dist_m": 24.05,
+       "x": 0.14193,
+       "y": 0.532966
+      }
+     ],
+     "heading": 37.462158203125,
+     "pano_id": "N4bOlpcQN07w6hFMNPkURA",
+     "ticks": {
+      "E": 0.645938,
+      "N": 0.395938,
+      "S": 0.895938,
+      "W": 0.145938
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.267448,
+      "y": 0.561231
+     },
+     "dist_m": 12.8,
+     "dots": [
+      {
+       "dist_m": 9.7,
+       "x": 0.641799,
+       "y": 0.580313
+      }
+     ],
+     "heading": 216.07133483886722,
+     "pano_id": "SJU1efngWk1YZVGt5F70jw",
+     "ticks": {
+      "E": 0.149802,
+      "N": 0.899802,
+      "S": 0.399802,
+      "W": 0.649802
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xbc9bf498",
+   "lat": 38.71238,
+   "lng": -90.243798,
+   "n_candidates": 20,
+   "order": 5,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.967418,
+      "y": 0.59161
+     },
+     "dist_m": 8.4,
+     "dots": [
+      {
+       "dist_m": 9.99,
+       "x": 0.861312,
+       "y": 0.578046
+      }
+     ],
+     "heading": 38.23794174194336,
+     "pano_id": "ZQBr5WwH3jwk1UvS7KwNpw",
+     "ticks": {
+      "E": 0.643783,
+      "N": 0.393783,
+      "S": 0.893783,
+      "W": 0.143783
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.018304,
+      "y": 0.570296
+     },
+     "dist_m": 11.1,
+     "dots": [
+      {
+       "dist_m": 4.95,
+       "x": 0.029673,
+       "y": 0.648825
+      }
+     ],
+     "heading": 107.69508361816412,
+     "pano_id": "kGJUlBjwG65jo9sPqetdYw",
+     "ticks": {
+      "E": 0.450847,
+      "N": 0.200847,
+      "S": 0.700847,
+      "W": 0.950847
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.522206,
+      "y": 0.561388
+     },
+     "dist_m": 12.8,
+     "dots": [
+      {
+       "dist_m": 16.39,
+       "x": 0.578167,
+       "y": 0.548189
+      }
+     ],
+     "heading": 37.61564254760742,
+     "pano_id": "K6QZPCZ1cZ0kuZ-6J155Og",
+     "ticks": {
+      "E": 0.645512,
+      "N": 0.395512,
+      "S": 0.895512,
+      "W": 0.145512
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x607e884e",
+   "lat": 38.711147,
+   "lng": -90.245024,
+   "n_candidates": 17,
+   "order": 6,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.516403,
+      "y": 0.576291
+     },
+     "dist_m": 10.2,
+     "dots": [
+      {
+       "dist_m": 19.56,
+       "x": 0.280723,
+       "y": 0.540459
+      },
+      {
+       "dist_m": 15.67,
+       "x": 0.359706,
+       "y": 0.550369
+      }
+     ],
+     "heading": 37.82803726196289,
+     "pano_id": "XQcERSjEzXqt00yuDR9H0Q",
+     "ticks": {
+      "E": 0.644922,
+      "N": 0.394922,
+      "S": 0.894922,
+      "W": 0.144922
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.984237,
+      "y": 0.569143
+     },
+     "dist_m": 11.3,
+     "dots": [
+      {
+       "dist_m": 26.13,
+       "x": 0.13024,
+       "y": 0.530357
+      },
+      {
+       "dist_m": 16.7,
+       "x": 0.127883,
+       "y": 0.547302
+      }
+     ],
+     "heading": 38.29985427856445,
+     "pano_id": "SYRfklfirexftHzkReTrzg",
+     "ticks": {
+      "E": 0.643612,
+      "N": 0.393612,
+      "S": 0.893612,
+      "W": 0.143612
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.185689,
+      "y": 0.54816
+     },
+     "dist_m": 16.4,
+     "dots": [
+      {
+       "dist_m": 9.29,
+       "x": 0.4869,
+       "y": 0.583715
+      },
+      {
+       "dist_m": 3.82,
+       "x": 0.263254,
+       "y": 0.684443
+      }
+     ],
+     "heading": 247.8784790039062,
+     "pano_id": "IGiz6a-6zaQUYHGKPeVaCA",
+     "ticks": {
+      "E": 0.061449,
+      "N": 0.811449,
+      "S": 0.311449,
+      "W": 0.561449
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x66667adb",
+   "lat": 38.593204,
+   "lng": -90.239507,
+   "n_candidates": 15,
+   "order": 7,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.011797,
+      "y": 0.581371
+     },
+     "dist_m": 9.6,
+     "dots": [
+      {
+       "dist_m": 11.11,
+       "x": 0.142806,
+       "y": 0.570469
+      },
+      {
+       "dist_m": 2.62,
+       "x": 0.2465,
+       "y": 0.74243
+      },
+      {
+       "dist_m": 15.62,
+       "x": 0.998191,
+       "y": 0.550527
+      },
+      {
+       "dist_m": 10.34,
+       "x": 0.901604,
+       "y": 0.575492
+      }
+     ],
+     "heading": 275.5931091308594,
+     "pano_id": "Cn9z94grUL3E8B5eBKOm_g",
+     "ticks": {
+      "E": 0.984464,
+      "N": 0.734464,
+      "S": 0.234464,
+      "W": 0.484464
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.063337,
+      "y": 0.570685
+     },
+     "dist_m": 11.1,
+     "dots": [
+      {
+       "dist_m": 2.99,
+       "x": 0.125773,
+       "y": 0.721809
+      },
+      {
+       "dist_m": 9.28,
+       "x": 0.908021,
+       "y": 0.583738
+      },
+      {
+       "dist_m": 15.39,
+       "x": 0.116831,
+       "y": 0.55126
+      },
+      {
+       "dist_m": 17.07,
+       "x": 0.026342,
+       "y": 0.546283
+      }
+     ],
+     "heading": 188.7478790283203,
+     "pano_id": "TVBwrNU-WtH-L0vGjZfToQ",
+     "ticks": {
+      "E": 0.2257,
+      "N": 0.9757,
+      "S": 0.4757,
+      "W": 0.7257
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.989643,
+      "y": 0.549227
+     },
+     "dist_m": 16.0,
+     "dots": [
+      {
+       "dist_m": 24.16,
+       "x": 0.00663,
+       "y": 0.532821
+      },
+      {
+       "dist_m": 20.33,
+       "x": 0.066765,
+       "y": 0.538938
+      },
+      {
+       "dist_m": 16.3,
+       "x": 0.92887,
+       "y": 0.548456
+      },
+      {
+       "dist_m": 9.41,
+       "x": 0.009016,
+       "y": 0.582672
+      }
+     ],
+     "heading": 9.590176582336426,
+     "pano_id": "_zKS7B8tFqulr2ZFBkJZww",
+     "ticks": {
+      "E": 0.723361,
+      "N": 0.473361,
+      "S": 0.973361,
+      "W": 0.223361
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xd44acd67",
+   "lat": 38.711089,
+   "lng": -90.230424,
+   "n_candidates": 11,
+   "order": 8,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.247311,
+      "y": 0.655018
+     },
+     "dist_m": 4.7,
+     "dots": [
+      {
+       "dist_m": 15.26,
+       "x": 0.614211,
+       "y": 0.551691
+      }
+     ],
+     "heading": 357.7101440429688,
+     "pano_id": "sRS08qZiO9cd2aULRaqN-w",
+     "ticks": {
+      "E": 0.756361,
+      "N": 0.506361,
+      "S": 0.006361,
+      "W": 0.256361
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.067572,
+      "y": 0.568681
+     },
+     "dist_m": 11.4,
+     "dots": [
+      {
+       "dist_m": 10.08,
+       "x": 0.730217,
+       "y": 0.577379
+      }
+     ],
+     "heading": 357.9727783203125,
+     "pano_id": "5BR_3BTyhNIiKFCy2IipJg",
+     "ticks": {
+      "E": 0.755631,
+      "N": 0.505631,
+      "S": 0.005631,
+      "W": 0.255631
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.433359,
+      "y": 0.567381
+     },
+     "dist_m": 11.6,
+     "dots": [
+      {
+       "dist_m": 24.37,
+       "x": 0.567409,
+       "y": 0.532541
+      }
+     ],
+     "heading": 357.756103515625,
+     "pano_id": "g4A0zyyaj7sR5EusZAjXpg",
+     "ticks": {
+      "E": 0.756233,
+      "N": 0.506233,
+      "S": 0.006233,
+      "W": 0.256233
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb306c9ac",
+   "lat": 38.711999,
+   "lng": -90.230417,
+   "n_candidates": 8,
+   "order": 9,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.503162,
+      "y": 0.591162
+     },
+     "dist_m": 8.5,
+     "dots": [
+      {
+       "dist_m": 19.89,
+       "x": 0.565267,
+       "y": 0.53979
+      }
+     ],
+     "heading": 4.05863094329834,
+     "pano_id": "5o9mj4CevTrFAmMWNSkmgQ",
+     "ticks": {
+      "E": 0.738726,
+      "N": 0.488726,
+      "S": 0.988726,
+      "W": 0.238726
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.009846,
+      "y": 0.562271
+     },
+     "dist_m": 12.6,
+     "dots": [
+      {
+       "dist_m": 7.1,
+       "x": 0.808661,
+       "y": 0.607754
+      }
+     ],
+     "heading": 6.13895606994629,
+     "pano_id": "L3cRU37QFdhs7T8gKtxnxg",
+     "ticks": {
+      "E": 0.732947,
+      "N": 0.482947,
+      "S": 0.982947,
+      "W": 0.232947
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.509483,
+      "y": 0.541384
+     },
+     "dist_m": 19.1,
+     "dots": [
+      {
+       "dist_m": 29.84,
+       "x": 0.552053,
+       "y": 0.526606
+      }
+     ],
+     "heading": 359.9170532226562,
+     "pano_id": "U_8EYtugEK3u0LMS3pkAYA",
+     "ticks": {
+      "E": 0.75023,
+      "N": 0.50023,
+      "S": 0.00023,
+      "W": 0.25023
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x90dff568",
+   "lat": 38.592916,
+   "lng": -90.237241,
+   "n_candidates": 14,
+   "order": 10,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.452004,
+      "y": 0.584513
+     },
+     "dist_m": 9.2,
+     "dots": [
+      {
+       "dist_m": 18.81,
+       "x": 0.464605,
+       "y": 0.542064
+      }
+     ],
+     "heading": 281.3335571289062,
+     "pano_id": "I1XSX9kBl3DLVbG68T7mvA",
+     "ticks": {
+      "E": 0.968518,
+      "N": 0.718518,
+      "S": 0.218518,
+      "W": 0.468518
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.006582,
+      "y": 0.57665
+     },
+     "dist_m": 10.2,
+     "dots": [
+      {
+       "dist_m": 15.12,
+       "x": 0.115352,
+       "y": 0.552165
+      }
+     ],
+     "heading": 9.711874008178711,
+     "pano_id": "GnWAAIacyykNtizdTqjpPQ",
+     "ticks": {
+      "E": 0.723023,
+      "N": 0.473023,
+      "S": 0.973023,
+      "W": 0.223023
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.49477,
+      "y": 0.575347
+     },
+     "dist_m": 10.4,
+     "dots": [
+      {
+       "dist_m": 13.67,
+       "x": 0.370122,
+       "y": 0.557566
+      }
+     ],
+     "heading": 8.782940864562988,
+     "pano_id": "WBAe9H_1x4JF3zRMD6mgyA",
+     "ticks": {
+      "E": 0.725603,
+      "N": 0.475603,
+      "S": 0.975603,
+      "W": 0.225603
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb9c59ecc",
+   "lat": 38.591133,
+   "lng": -90.237605,
+   "n_candidates": 15,
+   "order": 11,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.46334,
+      "y": 0.683782
+     },
+     "dist_m": 3.8,
+     "dots": [
+      {
+       "dist_m": 10.28,
+       "x": 0.480606,
+       "y": 0.575903
+      },
+      {
+       "dist_m": 6.5,
+       "x": 0.051287,
+       "y": 0.616842
+      }
+     ],
+     "heading": 93.99562072753906,
+     "pano_id": "q4fDyDXGjZXh9ffh2P3J0w",
+     "ticks": {
+      "E": 0.488901,
+      "N": 0.238901,
+      "S": 0.738901,
+      "W": 0.988901
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.010805,
+      "y": 0.613362
+     },
+     "dist_m": 6.7,
+     "dots": [
+      {
+       "dist_m": 1.12,
+       "x": 0.213719,
+       "y": 0.865635
+      },
+      {
+       "dist_m": 16.69,
+       "x": 0.011771,
+       "y": 0.547315
+      }
+     ],
+     "heading": 96.33537292480469,
+     "pano_id": "5_kDYrVsQWgKRJxfoMOcUw",
+     "ticks": {
+      "E": 0.482402,
+      "N": 0.232402,
+      "S": 0.732402,
+      "W": 0.982402
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.994419,
+      "y": 0.586136
+     },
+     "dist_m": 9.0,
+     "dots": [
+      {
+       "dist_m": 12.35,
+       "x": 0.079222,
+       "y": 0.563563
+      },
+      {
+       "dist_m": 12.92,
+       "x": 0.854562,
+       "y": 0.56086
+      }
+     ],
+     "heading": 197.2448120117188,
+     "pano_id": "4TiKmxpq02KjDApYqA97UQ",
+     "ticks": {
+      "E": 0.202098,
+      "N": 0.952098,
+      "S": 0.452098,
+      "W": 0.702098
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x82f1575a",
+   "lat": 38.670485,
+   "lng": -90.289856,
+   "n_candidates": 25,
+   "order": 12,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.173295,
+      "y": 0.604594
+     },
+     "dist_m": 7.3,
+     "dots": [
+      {
+       "dist_m": 30.05,
+       "x": 0.128029,
+       "y": 0.526423
+      },
+      {
+       "dist_m": 28.34,
+       "x": 0.13984,
+       "y": 0.528005
+      },
+      {
+       "dist_m": 22.34,
+       "x": 0.17715,
+       "y": 0.535477
+      },
+      {
+       "dist_m": 24.1,
+       "x": 0.313138,
+       "y": 0.532896
+      },
+      {
+       "dist_m": 18.65,
+       "x": 0.024779,
+       "y": 0.542425
+      },
+      {
+       "dist_m": 22.45,
+       "x": 0.930702,
+       "y": 0.535301
+      },
+      {
+       "dist_m": 19.49,
+       "x": 0.421982,
+       "y": 0.540616
+      },
+      {
+       "dist_m": 4.97,
+       "x": 0.51269,
+       "y": 0.648246
+      },
+      {
+       "dist_m": 6.48,
+       "x": 0.70153,
+       "y": 0.617175
+      }
+     ],
+     "heading": 304.1739501953125,
+     "pano_id": "JvJ_9qsl8fHHgkafHCB4Rw",
+     "ticks": {
+      "E": 0.905072,
+      "N": 0.655072,
+      "S": 0.155072,
+      "W": 0.405072
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.372281,
+      "y": 0.585642
+     },
+     "dist_m": 9.1,
+     "dots": [
+      {
+       "dist_m": 24.34,
+       "x": 0.173963,
+       "y": 0.532584
+      },
+      {
+       "dist_m": 23.37,
+       "x": 0.191197,
+       "y": 0.533921
+      },
+      {
+       "dist_m": 20.04,
+       "x": 0.248275,
+       "y": 0.539504
+      },
+      {
+       "dist_m": 29.27,
+       "x": 0.362156,
+       "y": 0.527123
+      },
+      {
+       "dist_m": 9.17,
+       "x": 0.050561,
+       "y": 0.584738
+      },
+      {
+       "dist_m": 14.24,
+       "x": 0.883699,
+       "y": 0.555326
+      },
+      {
+       "dist_m": 28.43,
+       "x": 0.447175,
+       "y": 0.527915
+      },
+      {
+       "dist_m": 14.68,
+       "x": 0.503749,
+       "y": 0.553677
+      },
+      {
+       "dist_m": 13.2,
+       "x": 0.577034,
+       "y": 0.559574
+      }
+     ],
+     "heading": 304.3645324707031,
+     "pano_id": "NH3DtHknqVfUOXK640QKgg",
+     "ticks": {
+      "E": 0.904543,
+      "N": 0.654543,
+      "S": 0.154543,
+      "W": 0.404543
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.381237,
+      "y": 0.571057
+     },
+     "dist_m": 11.0,
+     "dots": [
+      {
+       "dist_m": 34.11,
+       "x": 0.376637,
+       "y": 0.52329
+      },
+      {
+       "dist_m": 32.23,
+       "x": 0.386327,
+       "y": 0.524641
+      },
+      {
+       "dist_m": 25.59,
+       "x": 0.414974,
+       "y": 0.530993
+      },
+      {
+       "dist_m": 23.78,
+       "x": 0.542373,
+       "y": 0.533345
+      },
+      {
+       "dist_m": 23.36,
+       "x": 0.28775,
+       "y": 0.533938
+      },
+      {
+       "dist_m": 26.33,
+       "x": 0.208953,
+       "y": 0.530134
+      },
+      {
+       "dist_m": 16.23,
+       "x": 0.651893,
+       "y": 0.548635
+      },
+      {
+       "dist_m": 0.77,
+       "x": 0.588253,
+       "y": 0.905339
+      },
+      {
+       "dist_m": 5.76,
+       "x": 0.086879,
+       "y": 0.630359
+      }
+     ],
+     "heading": 210.35511779785162,
+     "pano_id": "gJ0QSea53Vcwc0CzTqk2oA",
+     "ticks": {
+      "E": 0.16568,
+      "N": 0.91568,
+      "S": 0.41568,
+      "W": 0.66568
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x82fdb21c",
+   "lat": 38.712409,
+   "lng": -90.243974,
+   "n_candidates": 21,
+   "order": 13,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.975272,
+      "y": 0.640011
+     },
+     "dist_m": 5.3,
+     "dots": [
+      {
+       "dist_m": 8.62,
+       "x": 0.809935,
+       "y": 0.589884
+      }
+     ],
+     "heading": 217.9548187255859,
+     "pano_id": "YHG_dNUTOmR_VAqP_VRmVg",
+     "ticks": {
+      "E": 0.14457,
+      "N": 0.89457,
+      "S": 0.39457,
+      "W": 0.64457
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.521842,
+      "y": 0.624534
+     },
+     "dist_m": 6.1,
+     "dots": [
+      {
+       "dist_m": 11.35,
+       "x": 0.625398,
+       "y": 0.569034
+      }
+     ],
+     "heading": 217.31513977050784,
+     "pano_id": "QSH426YUWm0xyuzw_GnBuQ",
+     "ticks": {
+      "E": 0.146347,
+      "N": 0.896347,
+      "S": 0.396347,
+      "W": 0.646347
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.499049,
+      "y": 0.572746
+     },
+     "dist_m": 10.8,
+     "dots": [
+      {
+       "dist_m": 3.28,
+       "x": 0.510752,
+       "y": 0.707533
+      }
+     ],
+     "heading": 114.0101699829102,
+     "pano_id": "E_KHQJUdhfp860MZVNa0Bg",
+     "ticks": {
+      "E": 0.433305,
+      "N": 0.183305,
+      "S": 0.683305,
+      "W": 0.933305
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x1f71fe52",
+   "lat": 38.591416,
+   "lng": -90.239896,
+   "n_candidates": 10,
+   "order": 14,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.459131,
+      "y": 0.554263
+     },
+     "dist_m": 14.5,
+     "dots": [
+      {
+       "dist_m": 23.11,
+       "x": 0.45424,
+       "y": 0.534306
+      },
+      {
+       "dist_m": 17.67,
+       "x": 0.387822,
+       "y": 0.544747
+      },
+      {
+       "dist_m": 16.5,
+       "x": 0.543876,
+       "y": 0.547872
+      },
+      {
+       "dist_m": 10.39,
+       "x": 0.453608,
+       "y": 0.575141
+      }
+     ],
+     "heading": 193.8163146972656,
+     "pano_id": "DiiPdI8Uk79By9KGCiZ_GA",
+     "ticks": {
+      "E": 0.211621,
+      "N": 0.961621,
+      "S": 0.461621,
+      "W": 0.711621
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.999524,
+      "y": 0.537457
+     },
+     "dist_m": 21.1,
+     "dots": [
+      {
+       "dist_m": 13.19,
+       "x": 0.030788,
+       "y": 0.559612
+      },
+      {
+       "dist_m": 22.83,
+       "x": 0.054835,
+       "y": 0.534725
+      },
+      {
+       "dist_m": 21.27,
+       "x": 0.936221,
+       "y": 0.537242
+      },
+      {
+       "dist_m": 25.27,
+       "x": 0.99602,
+       "y": 0.531392
+      }
+     ],
+     "heading": 191.9585418701172,
+     "pano_id": "XQaItGqzi9o-O1czQvE0Dw",
+     "ticks": {
+      "E": 0.216782,
+      "N": 0.966782,
+      "S": 0.466782,
+      "W": 0.716782
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.47892,
+      "y": 0.530407
+     },
+     "dist_m": 26.1,
+     "dots": [
+      {
+       "dist_m": 34.57,
+       "x": 0.471319,
+       "y": 0.522978
+      },
+      {
+       "dist_m": 27.75,
+       "x": 0.433801,
+       "y": 0.528603
+      },
+      {
+       "dist_m": 27.98,
+       "x": 0.527193,
+       "y": 0.528361
+      },
+      {
+       "dist_m": 21.94,
+       "x": 0.479628,
+       "y": 0.536114
+      }
+     ],
+     "heading": 193.0208282470703,
+     "pano_id": "fT8w4C36qjwfiep3AHHpzQ",
+     "ticks": {
+      "E": 0.213831,
+      "N": 0.963831,
+      "S": 0.463831,
+      "W": 0.713831
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb0a12fc5",
+   "lat": 38.712503,
+   "lng": -90.230305,
+   "n_candidates": 13,
+   "order": 15,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.12207,
+      "y": 0.629202
+     },
+     "dist_m": 5.8,
+     "dots": [
+      {
+       "dist_m": 12.44,
+       "x": 0.058367,
+       "y": 0.563134
+      }
+     ],
+     "heading": 188.8756408691406,
+     "pano_id": "Gw8KovIi4ISVNXv3zlAAiA",
+     "ticks": {
+      "E": 0.225345,
+      "N": 0.975345,
+      "S": 0.475345,
+      "W": 0.725345
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.399367,
+      "y": 0.612147
+     },
+     "dist_m": 6.8,
+     "dots": [
+      {
+       "dist_m": 4.87,
+       "x": 0.184967,
+       "y": 0.650872
+      }
+     ],
+     "heading": 188.6411590576172,
+     "pano_id": "gdK1vRhr8GwrnJtbbWQhUA",
+     "ticks": {
+      "E": 0.225997,
+      "N": 0.975997,
+      "S": 0.475997,
+      "W": 0.725997
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.459294,
+      "y": 0.549428
+     },
+     "dist_m": 16.0,
+     "dots": [
+      {
+       "dist_m": 9.21,
+       "x": 0.418647,
+       "y": 0.584401
+      }
+     ],
+     "heading": 188.5649261474609,
+     "pano_id": "aMkBnVSB1qAzUEVvvBq3PQ",
+     "ticks": {
+      "E": 0.226209,
+      "N": 0.976209,
+      "S": 0.476209,
+      "W": 0.726209
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x052c6f19",
+   "lat": 38.594426,
+   "lng": -90.234628,
+   "n_candidates": 13,
+   "order": 16,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.059098,
+      "y": 0.646935
+     },
+     "dist_m": 5.0,
+     "dots": [
+      {
+       "dist_m": 10.99,
+       "x": 0.151427,
+       "y": 0.571197
+      },
+      {
+       "dist_m": 13.67,
+       "x": 0.010691,
+       "y": 0.557578
+      },
+      {
+       "dist_m": 3.59,
+       "x": 0.514785,
+       "y": 0.693572
+      },
+      {
+       "dist_m": 9.96,
+       "x": 0.823266,
+       "y": 0.578301
+      }
+     ],
+     "heading": 278.9665222167969,
+     "pano_id": "XKVkHR50vqip7N75H6DxrQ",
+     "ticks": {
+      "E": 0.975093,
+      "N": 0.725093,
+      "S": 0.225093,
+      "W": 0.475093
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.447809,
+      "y": 0.631716
+     },
+     "dist_m": 5.7,
+     "dots": [
+      {
+       "dist_m": 9.65,
+       "x": 0.311427,
+       "y": 0.580651
+      },
+      {
+       "dist_m": 3.66,
+       "x": 0.037506,
+       "y": 0.690752
+      },
+      {
+       "dist_m": 13.67,
+       "x": 0.502978,
+       "y": 0.557585
+      },
+      {
+       "dist_m": 10.6,
+       "x": 0.658944,
+       "y": 0.573756
+      }
+     ],
+     "heading": 279.4337158203125,
+     "pano_id": "ETtRl85XlVjggmU0HE0cCQ",
+     "ticks": {
+      "E": 0.973795,
+      "N": 0.723795,
+      "S": 0.223795,
+      "W": 0.473795
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.444629,
+      "y": 0.58477
+     },
+     "dist_m": 9.2,
+     "dots": [
+      {
+       "dist_m": 2.1,
+       "x": 0.373473,
+       "y": 0.777352
+      },
+      {
+       "dist_m": 11.09,
+       "x": 0.588265,
+       "y": 0.570571
+      },
+      {
+       "dist_m": 15.71,
+       "x": 0.371398,
+       "y": 0.550218
+      },
+      {
+       "dist_m": 19.64,
+       "x": 0.47335,
+       "y": 0.540309
+      }
+     ],
+     "heading": 8.372915267944336,
+     "pano_id": "oJRwz9d0zFkROaGQ7GzCmQ",
+     "ticks": {
+      "E": 0.726742,
+      "N": 0.476742,
+      "S": 0.976742,
+      "W": 0.226742
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x5346b778",
+   "lat": 38.594565,
+   "lng": -90.235731,
+   "n_candidates": 14,
+   "order": 17,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.462481,
+      "y": 0.581143
+     },
+     "dist_m": 9.6,
+     "dots": [
+      {
+       "dist_m": 14.72,
+       "x": 0.385129,
+       "y": 0.553567
+      },
+      {
+       "dist_m": 2.58,
+       "x": 0.323174,
+       "y": 0.745161
+      },
+      {
+       "dist_m": 17.41,
+       "x": 0.476809,
+       "y": 0.54541
+      },
+      {
+       "dist_m": 13.46,
+       "x": 0.579108,
+       "y": 0.558462
+      }
+     ],
+     "heading": 280.0186462402344,
+     "pano_id": "GOk9NR6VonkiJ5aU9N-vJA",
+     "ticks": {
+      "E": 0.97217,
+      "N": 0.72217,
+      "S": 0.22217,
+      "W": 0.47217
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.038503,
+      "y": 0.570537
+     },
+     "dist_m": 11.1,
+     "dots": [
+      {
+       "dist_m": 3.42,
+       "x": 0.033911,
+       "y": 0.700835
+      },
+      {
+       "dist_m": 15.07,
+       "x": 0.127776,
+       "y": 0.552341
+      },
+      {
+       "dist_m": 11.93,
+       "x": 0.927633,
+       "y": 0.565759
+      },
+      {
+       "dist_m": 19.5,
+       "x": 0.003346,
+       "y": 0.540578
+      }
+     ],
+     "heading": 188.3500366210938,
+     "pano_id": "jmLlqbkKyUUnVw3jIIMHYQ",
+     "ticks": {
+      "E": 0.226805,
+      "N": 0.976805,
+      "S": 0.476805,
+      "W": 0.726805
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.46021,
+      "y": 0.569207
+     },
+     "dist_m": 11.3,
+     "dots": [
+      {
+       "dist_m": 18.49,
+       "x": 0.490325,
+       "y": 0.542779
+      },
+      {
+       "dist_m": 15.54,
+       "x": 0.375029,
+       "y": 0.55078
+      },
+      {
+       "dist_m": 12.39,
+       "x": 0.567395,
+       "y": 0.563382
+      },
+      {
+       "dist_m": 2.33,
+       "x": 0.48285,
+       "y": 0.760917
+      }
+     ],
+     "heading": 190.33239746093753,
+     "pano_id": "vZU_KGuIx9v2iiz52f0dnw",
+     "ticks": {
+      "E": 0.221299,
+      "N": 0.971299,
+      "S": 0.471299,
+      "W": 0.721299
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xa22955d9",
+   "lat": 38.55483,
+   "lng": -90.270728,
+   "n_candidates": 10,
+   "order": 18,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.466451,
+      "y": 0.591632
+     },
+     "dist_m": 8.4,
+     "dots": [
+      {
+       "dist_m": 1.35,
+       "x": 0.222265,
+       "y": 0.842466
+      }
+     ],
+     "heading": 232.9418334960938,
+     "pano_id": "NzjSz_Iyca_VwoQeer_Pyw",
+     "ticks": {
+      "E": 0.102939,
+      "N": 0.852939,
+      "S": 0.352939,
+      "W": 0.602939
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.467584,
+      "y": 0.581456
+     },
+     "dist_m": 9.6,
+     "dots": [
+      {
+       "dist_m": 12.91,
+       "x": 0.581923,
+       "y": 0.560868
+      }
+     ],
+     "heading": 332.78634643554693,
+     "pano_id": "jlGKeGFh1NcWFwK9DsLbvQ",
+     "ticks": {
+      "E": 0.825593,
+      "N": 0.575593,
+      "S": 0.075593,
+      "W": 0.325593
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.026349,
+      "y": 0.563987
+     },
+     "dist_m": 12.3,
+     "dots": [
+      {
+       "dist_m": 12.42,
+       "x": 0.914462,
+       "y": 0.563229
+      }
+     ],
+     "heading": 329.6875305175781,
+     "pano_id": "SUM2MjkvEQ-rc0rZjqnDcw",
+     "ticks": {
+      "E": 0.834201,
+      "N": 0.584201,
+      "S": 0.084201,
+      "W": 0.334201
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xf0027854",
+   "lat": 38.636207,
+   "lng": -90.27688,
+   "n_candidates": 2,
+   "order": 19,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.984655,
+      "y": 0.533519
+     },
+     "dist_m": 23.6,
+     "dots": [
+      {
+       "dist_m": 16.32,
+       "x": 0.010732,
+       "y": 0.548378
+      }
+     ],
+     "heading": 209.37174987792972,
+     "pano_id": "E56Sf3QIBXFm7Rd4mP71Dg",
+     "ticks": {
+      "E": 0.168412,
+      "N": 0.918412,
+      "S": 0.418412,
+      "W": 0.668412
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.973823,
+      "y": 0.524005
+     },
+     "dist_m": 33.1,
+     "dots": [
+      {
+       "dist_m": 25.86,
+       "x": 0.992543,
+       "y": 0.530679
+      }
+     ],
+     "heading": 216.1217651367188,
+     "pano_id": "0Zdy4omaorBFt0Dp_pcH1w",
+     "ticks": {
+      "E": 0.149662,
+      "N": 0.899662,
+      "S": 0.399662,
+      "W": 0.649662
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x8ce14dd2",
+   "lat": 38.594713,
+   "lng": -90.236871,
+   "n_candidates": 15,
+   "order": 20,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.412547,
+      "y": 0.702059
+     },
+     "dist_m": 3.4,
+     "dots": [
+      {
+       "dist_m": 4.54,
+       "x": 0.106256,
+       "y": 0.660121
+      },
+      {
+       "dist_m": 13.48,
+       "x": 0.48007,
+       "y": 0.558374
+      },
+      {
+       "dist_m": 8.73,
+       "x": 0.676482,
+       "y": 0.588743
+      }
+     ],
+     "heading": 278.9891357421875,
+     "pano_id": "xHprTA19T0k7PMsJKlFnnQ",
+     "ticks": {
+      "E": 0.97503,
+      "N": 0.72503,
+      "S": 0.22503,
+      "W": 0.47503
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.495178,
+      "y": 0.610163
+     },
+     "dist_m": 6.9,
+     "dots": [
+      {
+       "dist_m": 8.59,
+       "x": 0.629698,
+       "y": 0.590109
+      },
+      {
+       "dist_m": 12.78,
+       "x": 0.342384,
+       "y": 0.561478
+      },
+      {
+       "dist_m": 16.56,
+       "x": 0.488311,
+       "y": 0.547681
+      }
+     ],
+     "heading": 9.036800384521484,
+     "pano_id": "qVn8l4UK5zLcZwfqTwgPjg",
+     "ticks": {
+      "E": 0.724898,
+      "N": 0.474898,
+      "S": 0.974898,
+      "W": 0.224898
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.134043,
+      "y": 0.593984
+     },
+     "dist_m": 8.2,
+     "dots": [
+      {
+       "dist_m": 14.7,
+       "x": 0.121132,
+       "y": 0.553605
+      },
+      {
+       "dist_m": 3.83,
+       "x": 0.456419,
+       "y": 0.684262
+      },
+      {
+       "dist_m": 9.6,
+       "x": 0.953512,
+       "y": 0.581105
+      }
+     ],
+     "heading": 250.3646392822266,
+     "pano_id": "4LjXlWJsCiAnzfgUsqkrtg",
+     "ticks": {
+      "E": 0.054543,
+      "N": 0.804543,
+      "S": 0.304543,
+      "W": 0.554543
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb70d8336",
+   "lat": 38.711476,
+   "lng": -90.23044,
+   "n_candidates": 17,
+   "order": 21,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.362556,
+      "y": 0.654928
+     },
+     "dist_m": 4.7,
+     "dots": [
+      {
+       "dist_m": 15.57,
+       "x": 0.251934,
+       "y": 0.550664
+      },
+      {
+       "dist_m": 9.68,
+       "x": 0.484075,
+       "y": 0.580425
+      }
+     ],
+     "heading": 353.3851318359375,
+     "pano_id": "FX8df-0nMz7n42un2sbDcQ",
+     "ticks": {
+      "E": 0.768375,
+      "N": 0.518375,
+      "S": 0.018375,
+      "W": 0.268375
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.073063,
+      "y": 0.596579
+     },
+     "dist_m": 8.0,
+     "dots": [
+      {
+       "dist_m": 18.49,
+       "x": 0.158462,
+       "y": 0.542778
+      },
+      {
+       "dist_m": 1.1,
+       "x": 0.159776,
+       "y": 0.868424
+      }
+     ],
+     "heading": 353.4778137207031,
+     "pano_id": "HMBW5Ub4wXuf7btmFjipQg",
+     "ticks": {
+      "E": 0.768117,
+      "N": 0.518117,
+      "S": 0.018117,
+      "W": 0.268117
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.420218,
+      "y": 0.586279
+     },
+     "dist_m": 9.0,
+     "dots": [
+      {
+       "dist_m": 3.79,
+       "x": 0.014865,
+       "y": 0.68548
+      },
+      {
+       "dist_m": 14.87,
+       "x": 0.365892,
+       "y": 0.553005
+      }
+     ],
+     "heading": 88.65921020507814,
+     "pano_id": "NwdehrQB7BD2SWpqG_58fg",
+     "ticks": {
+      "E": 0.503724,
+      "N": 0.253724,
+      "S": 0.753724,
+      "W": 0.003724
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x3b9e33dc",
+   "lat": 38.708562,
+   "lng": -90.230286,
+   "n_candidates": 9,
+   "order": 22,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.127736,
+      "y": 0.627508
+     },
+     "dist_m": 5.9,
+     "dots": [
+      {
+       "dist_m": 6.65,
+       "x": 0.463125,
+       "y": 0.614537
+      }
+     ],
+     "heading": 356.0722351074219,
+     "pano_id": "Z7yI_XAULYBaqBgCqwxVOA",
+     "ticks": {
+      "E": 0.76091,
+      "N": 0.51091,
+      "S": 0.01091,
+      "W": 0.26091
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.426898,
+      "y": 0.579186
+     },
+     "dist_m": 9.8,
+     "dots": [
+      {
+       "dist_m": 19.62,
+       "x": 0.482641,
+       "y": 0.540337
+      }
+     ],
+     "heading": 358.7279968261719,
+     "pano_id": "iaOGdyZQACuyQpA9ZOi2Tw",
+     "ticks": {
+      "E": 0.753533,
+      "N": 0.503533,
+      "S": 0.003533,
+      "W": 0.253533
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.474093,
+      "y": 0.563258
+     },
+     "dist_m": 12.4,
+     "dots": [
+      {
+       "dist_m": 13.29,
+       "x": 0.613263,
+       "y": 0.559171
+      }
+     ],
+     "heading": 268.9646301269531,
+     "pano_id": "0gjTBc0k1xsJwOi-d9bNbg",
+     "ticks": {
+      "E": 0.002876,
+      "N": 0.752876,
+      "S": 0.252876,
+      "W": 0.502876
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "xb0c077d5",
+   "lat": 38.668464,
+   "lng": -90.286109,
+   "n_candidates": 8,
+   "order": 23,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.089773,
+      "y": 0.677384
+     },
+     "dist_m": 4.0,
+     "dots": [
+      {
+       "dist_m": 16.73,
+       "x": 0.031883,
+       "y": 0.547214
+      },
+      {
+       "dist_m": 8.08,
+       "x": 0.86744,
+       "y": 0.595544
+      },
+      {
+       "dist_m": 10.65,
+       "x": 0.205258,
+       "y": 0.573409
+      },
+      {
+       "dist_m": 13.2,
+       "x": 0.468783,
+       "y": 0.559565
+      }
+     ],
+     "heading": 29.71103858947754,
+     "pano_id": "ZqJLFzid8VzD78eBf3eK_A",
+     "ticks": {
+      "E": 0.667469,
+      "N": 0.417469,
+      "S": 0.917469,
+      "W": 0.167469
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.248961,
+      "y": 0.589765
+     },
+     "dist_m": 8.6,
+     "dots": [
+      {
+       "dist_m": 7.1,
+       "x": 0.55985,
+       "y": 0.607804
+      },
+      {
+       "dist_m": 14.04,
+       "x": 0.342672,
+       "y": 0.556079
+      },
+      {
+       "dist_m": 8.07,
+       "x": 0.088179,
+       "y": 0.595599
+      },
+      {
+       "dist_m": 23.81,
+       "x": 0.18121,
+       "y": 0.533297
+      }
+     ],
+     "heading": 155.5646667480469,
+     "pano_id": "8O_DC0bnG5Yq24nuke0uXQ",
+     "ticks": {
+      "E": 0.317876,
+      "N": 0.067876,
+      "S": 0.567876,
+      "W": 0.817876
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.419949,
+      "y": 0.566003
+     },
+     "dist_m": 11.9,
+     "dots": [
+      {
+       "dist_m": 13.03,
+       "x": 0.595013,
+       "y": 0.560327
+      },
+      {
+       "dist_m": 19.29,
+       "x": 0.461145,
+       "y": 0.541025
+      },
+      {
+       "dist_m": 5.7,
+       "x": 0.317076,
+       "y": 0.631541
+      },
+      {
+       "dist_m": 23.33,
+       "x": 0.306041,
+       "y": 0.533974
+      }
+     ],
+     "heading": 126.5242462158203,
+     "pano_id": "ezGUk7P48o1RiloN1_IKVA",
+     "ticks": {
+      "E": 0.398544,
+      "N": 0.148544,
+      "S": 0.648544,
+      "W": 0.898544
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x4ca5c3c7",
+   "lat": 38.712453,
+   "lng": -90.230549,
+   "n_candidates": 12,
+   "order": 24,
+   "views": [
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.025862,
+      "y": 0.57903
+     },
+     "dist_m": 9.9,
+     "dots": [
+      {
+       "dist_m": 7.04,
+       "x": 0.296901,
+       "y": 0.60857
+      }
+     ],
+     "heading": 338.22119140625,
+     "pano_id": "saV-aUofyKNYw4LMJdCl0A",
+     "ticks": {
+      "E": 0.810497,
+      "N": 0.560497,
+      "S": 0.060497,
+      "W": 0.310497
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.478867,
+      "y": 0.568219
+     },
+     "dist_m": 11.5,
+     "dots": [
+      {
+       "dist_m": 24.11,
+       "x": 0.455828,
+       "y": 0.532888
+      }
+     ],
+     "heading": 337.9357604980469,
+     "pano_id": "ax1DUORErSxmsteOqQWIMw",
+     "ticks": {
+      "E": 0.81129,
+      "N": 0.56129,
+      "S": 0.06129,
+      "W": 0.31129
+     }
+    },
+    {
+     "capture_date": "2026-09",
+     "centre": {
+      "x": 0.705736,
+      "y": 0.547339
+     },
+     "dist_m": 16.7,
+     "dots": [
+      {
+       "dist_m": 26.64,
+       "x": 0.767528,
+       "y": 0.529788
+      }
+     ],
+     "heading": 188.8756408691406,
+     "pano_id": "Gw8KovIi4ISVNXv3zlAAiA",
+     "ticks": {
+      "E": 0.225345,
+      "N": 0.975345,
+      "S": 0.475345,
+      "W": 0.725345
+     }
+    }
+   ]
+  },
+  {
+   "aerial_dates": {
+    "19": {
+     "date": "2026-03-25",
+     "layer": "30cm Resolution Metadata",
+     "release": "Raster Basemaps 2026.R09",
+     "source": "GE01"
+    },
+    "20": {
+     "date": "2022-03-09",
+     "layer": "15cm Resolution Metadata",
+     "release": "Raster Basemaps 2025.R02",
+     "source": "2022 STL Imagery"
+    }
+   },
+   "card_id": "x0179f46b",
+   "lat": 38.594997,
+   "lng": -90.239149,
+   "n_candidates": 15,
+   "order": 25,
+   "views": [
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.129742,
+      "y": 0.614444
+     },
+     "dist_m": 6.7,
+     "dots": [
+      {
+       "dist_m": 3.88,
+       "x": 0.413043,
+       "y": 0.68218
+      },
+      {
+       "dist_m": 9.92,
+       "x": 0.229233,
+       "y": 0.578558
+      },
+      {
+       "dist_m": 7.07,
+       "x": 0.959337,
+       "y": 0.608124
+      },
+      {
+       "dist_m": 17.28,
+       "x": 0.06137,
+       "y": 0.545725
+      }
+     ],
+     "heading": 173.7378692626953,
+     "pano_id": "11wj3bPgPD53eov9mdqIPA",
+     "ticks": {
+      "E": 0.267395,
+      "N": 0.017395,
+      "S": 0.517395,
+      "W": 0.767395
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.316037,
+      "y": 0.601956
+     },
+     "dist_m": 7.5,
+     "dots": [
+      {
+       "dist_m": 14.91,
+       "x": 0.375733,
+       "y": 0.552875
+      },
+      {
+       "dist_m": 12.86,
+       "x": 0.272287,
+       "y": 0.561096
+      },
+      {
+       "dist_m": 6.16,
+       "x": 0.484344,
+       "y": 0.622679
+      },
+      {
+       "dist_m": 6.21,
+       "x": 0.998436,
+       "y": 0.621823
+      }
+     ],
+     "heading": 218.9386901855469,
+     "pano_id": "wK6d5tndTyWNOp0SDXA0hw",
+     "ticks": {
+      "E": 0.141837,
+      "N": 0.891837,
+      "S": 0.391837,
+      "W": 0.641837
+     }
+    },
+    {
+     "capture_date": "2026-08",
+     "centre": {
+      "x": 0.43355,
+      "y": 0.590236
+     },
+     "dist_m": 8.6,
+     "dots": [
+      {
+       "dist_m": 13.98,
+       "x": 0.339317,
+       "y": 0.556319
+      },
+      {
+       "dist_m": 5.0,
+       "x": 0.314703,
+       "y": 0.647684
+      },
+      {
+       "dist_m": 15.35,
+       "x": 0.459055,
+       "y": 0.551398
+      },
+      {
+       "dist_m": 13.2,
+       "x": 0.599699,
+       "y": 0.559588
+      }
+     ],
+     "heading": 286.228271484375,
+     "pano_id": "-yOWuOrsnYV_XyC7kPzBSQ",
+     "ticks": {
+      "E": 0.954921,
+      "N": 0.704921,
+      "S": 0.204921,
+      "W": 0.454921
+     }
+    }
+   ]
+  }
+ ],
+ "cards_key_sha256": "74efc3f9c393d71668cb7135a0b6ef4c20cff5fc7d7db660b4e6889643ca0cfd",
+ "page_id": "count_page_stlouis_6117_step4_sv",
+ "rule": "<= 3 panos within 40.0 m, captured >= 2026 first, nearest first (>= 3.0 m before nearer)"
+}

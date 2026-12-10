@@ -1,0 +1,192 @@
+{
+ "page_id": "count_page_stlouis_6117_step4",
+ "key_sha256": "74efc3f9c393d71668cb7135a0b6ef4c20cff5fc7d7db660b4e6889643ca0cfd",
+ "placeholder": false,
+ "exported_at": "2026-12-10T12:58:24.627Z",
+ "n_cards": 25,
+ "n_complete": 25,
+ "verdicts": {
+  "x83a5b7d3": {
+   "comment": "There are two painted bike lanes (white outlined versions) and on the upper-left part of the image, there is a crossable area (with a curb ramp at each end) and a darkened strip that could be a crosswalk",
+   "count": "cant_tell",
+   "t_count_ms": 65914,
+   "at": "2026-12-10T12:48:27.238Z"
+  },
+  "x01ae117a": {
+   "count": "1",
+   "t_count_ms": 3139,
+   "at": "2026-12-10T12:50:24.814Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3589
+  },
+  "xb53d1061": {
+   "count": "4",
+   "t_count_ms": 5870,
+   "at": "2026-12-10T12:50:33.700Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3015
+  },
+  "xbe4f2c9b": {
+   "comment": "There are two painted bike lanes (white outlined versions) and on the upper-left part of the image, there is a crossable area (with a curb ramp at each end) and a blemished, strangely colored pavement between them. I lean towards 0 marked crosswalks",
+   "count": "cant_tell",
+   "t_count_ms": 28103,
+   "at": "2026-12-10T12:52:09.677Z"
+  },
+  "xbc9bf498": {
+   "comment": "There are two painted bike lanes (white outlined versions) but I don't see any marked crosswalks.\n\nThere is also tree coverage here that prevents me from fully examining the crossable areas",
+   "count": "0",
+   "t_count_ms": 25972,
+   "at": "2026-12-10T12:53:04.382Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 28732
+  },
+  "x607e884e": {
+   "comment": "There are two painted bike lanes (white outlined versions)--one on each side of the road",
+   "count": "0",
+   "t_count_ms": 23843,
+   "at": "2026-12-10T12:53:33.150Z",
+   "no_crosswalk_dots": "2",
+   "t_dots_ms": 4924
+  },
+  "x66667adb": {
+   "count": "0",
+   "t_count_ms": 4395,
+   "at": "2026-12-10T12:53:44.088Z",
+   "no_crosswalk_dots": "3+",
+   "t_dots_ms": 6543
+  },
+  "xd44acd67": {
+   "count": "2",
+   "t_count_ms": 5808,
+   "at": "2026-12-10T12:53:52.679Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 2783
+  },
+  "xb306c9ac": {
+   "count": "0",
+   "t_count_ms": 6095,
+   "at": "2026-12-10T12:54:01.042Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 2268
+  },
+  "x90dff568": {
+   "count": "0",
+   "t_count_ms": 2923,
+   "at": "2026-12-10T12:54:06.787Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 2820
+  },
+  "xb9c59ecc": {
+   "count": "0",
+   "t_count_ms": 2801,
+   "at": "2026-12-10T12:54:11.428Z",
+   "no_crosswalk_dots": "2",
+   "t_dots_ms": 1839
+  },
+  "x82f1575a": {
+   "count": "5+",
+   "t_count_ms": 18737,
+   "at": "2026-12-10T12:54:43.155Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 12988,
+   "comment": "This is a complicated 4-way intersection with extra lil crosswalks to get across turn lanes"
+  },
+  "x82fdb21c": {
+   "comment": "There are two painted bike lanes (white outlined versions)--one on each side of the road",
+   "count": "0",
+   "t_count_ms": 18451,
+   "at": "2026-12-10T12:55:30.488Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3447
+  },
+  "x1f71fe52": {
+   "count": "0",
+   "t_count_ms": 8111,
+   "at": "2026-12-10T12:55:41.549Z",
+   "no_crosswalk_dots": "3+",
+   "t_dots_ms": 2948,
+   "comment": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be"
+  },
+  "xb0a12fc5": {
+   "count": "2",
+   "t_count_ms": 9099,
+   "at": "2026-12-10T12:55:52.108Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 1460
+  },
+  "x052c6f19": {
+   "count": "0",
+   "t_count_ms": 2224,
+   "at": "2026-12-10T12:56:00.460Z",
+   "no_crosswalk_dots": "3+",
+   "t_dots_ms": 6127,
+   "comment": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be"
+  },
+  "x5346b778": {
+   "count": "1",
+   "t_count_ms": 3042,
+   "at": "2026-12-10T12:56:12.289Z",
+   "no_crosswalk_dots": "3+",
+   "t_dots_ms": 2713
+  },
+  "xa22955d9": {
+   "count": "1",
+   "t_count_ms": 5075,
+   "at": "2026-12-10T12:56:52.430Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 1414
+  },
+  "xf0027854": {
+   "count": "1",
+   "t_count_ms": 1562,
+   "at": "2026-12-10T12:56:55.220Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 1228
+  },
+  "x8ce14dd2": {
+   "count": "3",
+   "t_count_ms": 5194,
+   "at": "2026-12-10T12:57:36.228Z",
+   "comment": "The crosswalk that was missed was the bottom one in the intersection.\n\nThe dot at the top, I don't think, has an intersection",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 35813
+  },
+  "xb70d8336": {
+   "count": "2",
+   "t_count_ms": 3851,
+   "at": "2026-12-10T12:57:43.497Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3417
+  },
+  "x3b9e33dc": {
+   "count": "0",
+   "t_count_ms": 3833,
+   "at": "2026-12-10T12:57:49.449Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 2117
+  },
+  "xb0c077d5": {
+   "count": "4",
+   "t_count_ms": 3979,
+   "at": "2026-12-10T12:57:55.622Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 2192
+  },
+  "x4ca5c3c7": {
+   "count": "2",
+   "t_count_ms": 4336,
+   "at": "2026-12-10T12:58:12.366Z",
+   "comment": "The dot is on the stop line rather than directly on the crosswalk",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 12406
+  },
+  "x0179f46b": {
+   "count": "0",
+   "t_count_ms": 3050,
+   "at": "2026-12-10T12:58:21.043Z",
+   "comment": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be",
+   "no_crosswalk_dots": "3+",
+   "t_dots_ms": 5625
+  }
+ }
+}

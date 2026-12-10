@@ -1,0 +1,349 @@
+{
+ "aerial_differs": null,
+ "all": {
+  "cards": 23,
+  "crosswalks": 28,
+  "dots_on_no_crosswalk": 25,
+  "frozen_clusters": 54,
+  "frozen_extra_per_crosswalk_clean": 0.2857142857142857,
+  "frozen_extra_per_crosswalk_raw": 1.1428571428571428,
+  "frozen_over_clean": 8,
+  "frozen_over_raw": 32,
+  "frozen_under_clean": 7,
+  "frozen_under_raw": 6,
+  "today_clusters": 95,
+  "today_extra_per_crosswalk_raw": 2.5357142857142856,
+  "today_over_raw": 71,
+  "today_under_raw": 4
+ },
+ "arterial": {
+  "cards": 20,
+  "crosswalks": 27,
+  "dots_on_no_crosswalk": 19,
+  "frozen_clusters": 45,
+  "frozen_extra_per_crosswalk_clean": 0.2222222222222222,
+  "frozen_extra_per_crosswalk_raw": 0.8888888888888888,
+  "frozen_over_clean": 6,
+  "frozen_over_raw": 24,
+  "frozen_under_clean": 7,
+  "frozen_under_raw": 6,
+  "today_clusters": 78,
+  "today_extra_per_crosswalk_raw": 2.037037037037037,
+  "today_over_raw": 55,
+  "today_under_raw": 4
+ },
+ "bar": {
+  "extra_per_crosswalk_clean_max": 0.25,
+  "frozen_over_raw_below_today": true
+ },
+ "cant_tell": [
+  "x83a5b7d3",
+  "xbe4f2c9b"
+ ],
+ "checks": {
+  "extra_per_crosswalk_clean_ok": false,
+  "frozen_over_raw_below_today_ok": true
+ },
+ "comments": {
+  "x0179f46b": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be",
+  "x052c6f19": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be",
+  "x1f71fe52": "I mean, I don't see any crosswalks in this image... but the dots all appear at where crosswalks could/should be",
+  "x4ca5c3c7": "The dot is on the stop line rather than directly on the crosswalk",
+  "x607e884e": "There are two painted bike lanes (white outlined versions)--one on each side of the road",
+  "x82f1575a": "This is a complicated 4-way intersection with extra lil crosswalks to get across turn lanes",
+  "x82fdb21c": "There are two painted bike lanes (white outlined versions)--one on each side of the road",
+  "x83a5b7d3": "There are two painted bike lanes (white outlined versions) and on the upper-left part of the image, there is a crossable area (with a curb ramp at each end) and a darkened strip that could be a crosswalk",
+  "x8ce14dd2": "The crosswalk that was missed was the bottom one in the intersection.\n\nThe dot at the top, I don't think, has an intersection",
+  "xbc9bf498": "There are two painted bike lanes (white outlined versions) but I don't see any marked crosswalks.\n\nThere is also tree coverage here that prevents me from fully examining the crossable areas",
+  "xbe4f2c9b": "There are two painted bike lanes (white outlined versions) and on the upper-left part of the image, there is a crossable area (with a curb ramp at each end) and a blemished, strangely colored pavement between them. I lean towards 0 marked crosswalks"
+ },
+ "ground_truth": "Esri z20 aerial (2022-03-09)",
+ "inputs": {
+  "key": "cards_key.json",
+  "key_sha256": "74efc3f9c393d71668cb7135a0b6ef4c20cff5fc7d7db660b4e6889643ca0cfd",
+  "verdicts": "count_verdicts_stlouis.json",
+  "verdicts_sha256": "3a5da578094c3e13c8b179471d5b3c9546388eafbd823effd3f82513f495e536"
+ },
+ "osm_vs_jon": {
+  "cards": 23,
+  "cards_osm_above_jon": 7,
+  "cards_osm_below_jon": 7,
+  "cards_osm_equal_jon": 9,
+  "note": "'5+' counted as 5; OSM units are the camera-filtered 6/4 units, nearest intersection <= 25 m",
+  "sum_jon_count": 28,
+  "sum_osm_units": 30
+ },
+ "other": {
+  "cards": 3,
+  "crosswalks": 1,
+  "dots_on_no_crosswalk": 6,
+  "frozen_clusters": 9,
+  "frozen_extra_per_crosswalk_clean": 2.0,
+  "frozen_extra_per_crosswalk_raw": 8.0,
+  "frozen_over_clean": 2,
+  "frozen_over_raw": 8,
+  "frozen_under_clean": 0,
+  "frozen_under_raw": 0,
+  "today_clusters": 17,
+  "today_extra_per_crosswalk_raw": 16.0,
+  "today_over_raw": 16,
+  "today_under_raw": 0
+ },
+ "per_card": [
+  {
+   "C": 1,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x01ae117a",
+   "count_label": "1",
+   "k": 0,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 4,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb53d1061",
+   "count_label": "4",
+   "k": 0,
+   "nF": 1,
+   "nT": 2,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xbc9bf498",
+   "count_label": "0",
+   "k": 1,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x607e884e",
+   "count_label": "0",
+   "k": 2,
+   "nF": 2,
+   "nT": 2,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": false,
+   "card_id": "x66667adb",
+   "count_label": "0",
+   "k": 3,
+   "nF": 4,
+   "nT": 9,
+   "osm_units": 4
+  },
+  {
+   "C": 2,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xd44acd67",
+   "count_label": "2",
+   "k": 0,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb306c9ac",
+   "count_label": "0",
+   "k": 1,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x90dff568",
+   "count_label": "0",
+   "k": 1,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb9c59ecc",
+   "count_label": "0",
+   "k": 2,
+   "nF": 2,
+   "nT": 4,
+   "osm_units": 0
+  },
+  {
+   "C": 5,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x82f1575a",
+   "count_label": "5+",
+   "k": 1,
+   "nF": 9,
+   "nT": 17,
+   "osm_units": 6
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x82fdb21c",
+   "count_label": "0",
+   "k": 0,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": false,
+   "card_id": "x1f71fe52",
+   "count_label": "0",
+   "k": 3,
+   "nF": 4,
+   "nT": 7,
+   "osm_units": 2
+  },
+  {
+   "C": 2,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb0a12fc5",
+   "count_label": "2",
+   "k": 0,
+   "nF": 1,
+   "nT": 3,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x052c6f19",
+   "count_label": "0",
+   "k": 3,
+   "nF": 4,
+   "nT": 5,
+   "osm_units": 2
+  },
+  {
+   "C": 1,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x5346b778",
+   "count_label": "1",
+   "k": 3,
+   "nF": 4,
+   "nT": 7,
+   "osm_units": 3
+  },
+  {
+   "C": 1,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xa22955d9",
+   "count_label": "1",
+   "k": 0,
+   "nF": 1,
+   "nT": 2,
+   "osm_units": 0
+  },
+  {
+   "C": 1,
+   "aerial_differs": null,
+   "arterial": false,
+   "card_id": "xf0027854",
+   "count_label": "1",
+   "k": 0,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 1
+  },
+  {
+   "C": 3,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x8ce14dd2",
+   "count_label": "3",
+   "k": 1,
+   "nF": 3,
+   "nT": 7,
+   "osm_units": 4
+  },
+  {
+   "C": 2,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb70d8336",
+   "count_label": "2",
+   "k": 0,
+   "nF": 2,
+   "nT": 3,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x3b9e33dc",
+   "count_label": "0",
+   "k": 1,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 4,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "xb0c077d5",
+   "count_label": "4",
+   "k": 0,
+   "nF": 4,
+   "nT": 10,
+   "osm_units": 4
+  },
+  {
+   "C": 2,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x4ca5c3c7",
+   "count_label": "2",
+   "k": 0,
+   "nF": 1,
+   "nT": 1,
+   "osm_units": 0
+  },
+  {
+   "C": 0,
+   "aerial_differs": null,
+   "arterial": true,
+   "card_id": "x0179f46b",
+   "count_label": "0",
+   "k": 3,
+   "nF": 4,
+   "nT": 8,
+   "osm_units": 4
+  }
+ ],
+ "problems": [],
+ "verdict": "FAIL"
+}

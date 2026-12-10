@@ -1,0 +1,217 @@
+{
+ "page_id": "count_page_stlouis_6117_step4_sv",
+ "key_sha256": "74efc3f9c393d71668cb7135a0b6ef4c20cff5fc7d7db660b4e6889643ca0cfd",
+ "placeholder": false,
+ "exported_at": "2026-12-10T13:57:21.197Z",
+ "ground_truth": "street view 2026",
+ "n_cards": 25,
+ "n_complete": 25,
+ "verdicts": {
+  "x83a5b7d3": {
+   "count": "3",
+   "t_count_ms": 40078,
+   "at": "2026-12-10T13:41:20.624Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 6008,
+   "aerial_differs": "yes",
+   "comment": "Dot #1 is not on a crosswalk, it's on a stop line. We've also missed marking the two other crosswalks on the upper side of the image."
+  },
+  "x01ae117a": {
+   "count": "1",
+   "t_count_ms": 637,
+   "at": "2026-12-10T13:42:36.084Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 28220,
+   "aerial_differs": "no"
+  },
+  "xb53d1061": {
+   "count": "4",
+   "t_count_ms": 61645,
+   "at": "2026-12-10T13:50:31.201Z",
+   "t_dots_ms": 5098,
+   "aerial_differs": "yes",
+   "comment": "The 2022 aerial image shows four very clear crosswalks, the 2026 shows paint that has significantly worn away. Both the 2026 streetview and aerial show four worn away crosswalks (barely visible and likely would have missed them if it weren't for the 2022 image)",
+   "no_crosswalk_dots": "0"
+  },
+  "xbe4f2c9b": {
+   "count": "1",
+   "t_count_ms": 34626,
+   "at": "2026-12-10T13:45:07.462Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3261,
+   "aerial_differs": "yes"
+  },
+  "xbc9bf498": {
+   "count": "2",
+   "t_count_ms": 14159,
+   "at": "2026-12-10T13:45:28.968Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 5286,
+   "aerial_differs": "yes"
+  },
+  "x607e884e": {
+   "count": "1",
+   "t_count_ms": 26876,
+   "at": "2026-12-10T13:46:04.172Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 5958,
+   "aerial_differs": "yes"
+  },
+  "x66667adb": {
+   "count": "4",
+   "t_count_ms": 10029,
+   "at": "2026-12-10T13:46:18.778Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3802,
+   "aerial_differs": "yes"
+  },
+  "xd44acd67": {
+   "count": "2",
+   "t_count_ms": 10466,
+   "at": "2026-12-10T13:46:50.330Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 7122,
+   "comment": "You can see the painted crosswalks in 2022, you cannot see them in 2026",
+   "aerial_differs": "yes"
+  },
+  "xb306c9ac": {
+   "count": "0",
+   "t_count_ms": 9868,
+   "at": "2026-12-10T13:47:16.202Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 1502,
+   "aerial_differs": "yes"
+  },
+  "x90dff568": {
+   "count": "0",
+   "t_count_ms": 7172,
+   "at": "2026-12-10T13:48:05.512Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 3371,
+   "aerial_differs": "no"
+  },
+  "xb9c59ecc": {
+   "count": "2",
+   "t_count_ms": 7075,
+   "at": "2026-12-10T13:48:21.801Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 5225,
+   "aerial_differs": "yes"
+  },
+  "x82f1575a": {
+   "comment": "Pretty salient crosswalks in 2022; very faded ni 2026.\n\nI think dots 8 and maybe 4 sit outside the crosswalk",
+   "count": "5+",
+   "t_count_ms": 17463,
+   "at": "2026-12-10T13:50:38.610Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 30111,
+   "aerial_differs": "yes"
+  },
+  "x82fdb21c": {
+   "aerial_differs": "yes",
+   "at": "2026-12-10T13:50:52.559Z",
+   "count": "2",
+   "t_count_ms": 5158,
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3626
+  },
+  "x1f71fe52": {
+   "count": "4",
+   "t_count_ms": 7386,
+   "at": "2026-12-10T13:51:43.239Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 12719,
+   "comment": "Dot #1 in the 2026 streetview doesn't fit exactly on the crosswalk. On the aerial imagery, dot #4 doesn't fit exactly",
+   "aerial_differs": "yes"
+  },
+  "xb0a12fc5": {
+   "count": "2",
+   "t_count_ms": 60869,
+   "at": "2026-12-10T13:55:07.184Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 13653,
+   "aerial_differs": "yes"
+  },
+  "x052c6f19": {
+   "count": "4",
+   "t_count_ms": 5966,
+   "at": "2026-12-10T13:55:18.553Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 4112,
+   "aerial_differs": "yes"
+  },
+  "x5346b778": {
+   "count": "4",
+   "t_count_ms": 2532,
+   "at": "2026-12-10T13:55:27.245Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 5278,
+   "aerial_differs": "yes"
+  },
+  "xa22955d9": {
+   "count": "1",
+   "t_count_ms": 4245,
+   "at": "2026-12-10T13:55:42.940Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 1360,
+   "aerial_differs": "yes"
+  },
+  "xf0027854": {
+   "count": "1",
+   "t_count_ms": 3037,
+   "at": "2026-12-10T13:55:51.702Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 1843,
+   "aerial_differs": "no"
+  },
+  "x8ce14dd2": {
+   "count": "3",
+   "t_count_ms": 8821,
+   "at": "2026-12-10T13:56:04.299Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 2707,
+   "aerial_differs": "yes"
+  },
+  "xb70d8336": {
+   "count": "2",
+   "t_count_ms": 8791,
+   "at": "2026-12-10T13:56:23.836Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3426,
+   "comment": "Extremely faded in 2026",
+   "aerial_differs": "yes"
+  },
+  "x3b9e33dc": {
+   "count": "0",
+   "t_count_ms": 9924,
+   "at": "2026-12-10T13:56:41.012Z",
+   "no_crosswalk_dots": "1",
+   "t_dots_ms": 2634,
+   "aerial_differs": "no"
+  },
+  "xb0c077d5": {
+   "count": "4",
+   "t_count_ms": 2398,
+   "at": "2026-12-10T13:56:49.171Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 3240,
+   "aerial_differs": "no"
+  },
+  "x4ca5c3c7": {
+   "count": "2",
+   "t_count_ms": 6436,
+   "at": "2026-12-10T13:57:04.046Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 5243,
+   "aerial_differs": "yes"
+  },
+  "x0179f46b": {
+   "count": "4",
+   "t_count_ms": 2089,
+   "at": "2026-12-10T13:57:11.471Z",
+   "no_crosswalk_dots": "0",
+   "t_dots_ms": 4156,
+   "aerial_differs": "yes"
+  }
+ }
+}
