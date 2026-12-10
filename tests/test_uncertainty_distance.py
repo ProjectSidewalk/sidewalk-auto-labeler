@@ -284,11 +284,13 @@ def test_sensitivity_is_the_raycast_derivative():
 def test_haversine_matches_the_package():
     haversine = pytest.importorskip('haversine')
     rnd = random.Random(7)
-    for _ in range(50):
+    for _ in range(500):
         lat1, lng1 = rnd.uniform(-60, 60), rnd.uniform(-170, 170)
         lat2, lng2 = lat1 + rnd.uniform(-1e-3, 1e-3), lng1 + rnd.uniform(-1e-3, 1e-3)
         ours = float(ud.haversine_km(lat1, lng1, lat2, lng2))
-        assert ours == pytest.approx(haversine.haversine((lat1, lng1), (lat2, lng2)), abs=1e-9)
+        # Exact, not approximate: the same order of operations as the package, so a
+        # distance on a cut boundary reads the same on both sides of the swap.
+        assert ours == haversine.haversine((lat1, lng1), (lat2, lng2))
 
 
 def test_imports_only_math_sys_numpy():
@@ -341,10 +343,20 @@ def test_support_limit_is_20_m():
 
 def test_fallback_reason_order():
     # Several reasons at once: pose, then source, then not_estimator, then range.
-    r = ud.fallback_reason(np.array([0.0, 0.0]), np.array([20.0, 3.0]),
-                           np.array(['infra3d', 'gsv'], dtype=object),
-                           np.array([False, False]), {'gsv': 1.0})
-    assert r.tolist() == ['source', 'not_estimator']
+    # Each row has the named reason and every later one, so a reordered check misreads it.
+    nan = float('nan')
+    r = ud.fallback_reason(np.array([nan, 0.0, 0.0, 0.0]), np.array([3.0, 3.0, 3.0, 3.0]),
+                           np.array(['infra3d', 'infra3d', 'gsv', 'gsv'], dtype=object),
+                           np.array([False, False, False, True]), {'gsv': 1.0})
+    assert r.tolist() == ['pose', 'source', 'not_estimator', 'range']
+
+
+def test_support_limit_is_inclusive():
+    dep = np.array([10.0])
+    at = float(ud.flat_range_m(dep)[0])
+    args = (np.array([0.0]), dep, np.array(['gsv'], dtype=object), np.array([True]))
+    assert ud.fallback_reason(*args, support_range_m=at).tolist() == ['']
+    assert ud.fallback_reason(*args, support_range_m=np.nextafter(at, 0)).tolist() == ['range']
 
 
 def test_antimeridian_pair_reads_as_the_same_pair_elsewhere():

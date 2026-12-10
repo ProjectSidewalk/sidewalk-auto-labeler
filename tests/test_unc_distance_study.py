@@ -3,6 +3,7 @@
 Synthetic pairs only (the real fit reads runs/ and the RampNet benchmark, which CI has not
 got). Needs scipy; CI has it (scikit-image pulls it in), so these run there.
 """
+import argparse
 import json
 import math
 import sys
@@ -194,6 +195,9 @@ def test_holdout_radius():
     north = 1.0 / uds.M_PER_RAD * 180 / math.pi      # degrees of latitude per metre
     assert h.near(47.0 + 45 * north, -122.0)
     assert not h.near(47.0 + 55 * north, -122.0)
+    d = float(h.tree.query(h._xy(np.array([47.0 + 50 * north]), np.array([-122.0])))[0][0])
+    assert not h.near(47.0 + 50 * north, -122.0, radius_m=d)     # strictly within
+    assert h.near(47.0 + 50 * north, -122.0, radius_m=np.nextafter(d, 100.0))
     assert uds.HOLDOUT_M == 50.0
 
 
@@ -224,10 +228,11 @@ def test_fit_model_equals_the_module_distance(lat0):
 
 def _grid():
     """A small synthetic grid where every pre-registered choice moves the answer: each
-    (cap, gate) cell has its own true sigma_theta, the primary cell has near-band pairs
+    (cap, gate) cell has its own true sigma_theta per city, every cell has near-band pairs
     from a very different one, 10% uniform wrong pairs (so the background radius matters),
-    and city 'b' is large and steep (so city-equal != site-pooled, and 'b' alone is the
-    highest value in the sensitivity set)."""
+    and three cities, so leave-one-out is neither a city alone nor the joint fit. City 'b' is
+    large and steep (so city-equal != site-pooled, and 'b' alone is the highest value in the
+    sensitivity set)."""
     grid = {}
     for ci, cap in enumerate(uds.CAPS_M):
         for gate in uds.GATES:
@@ -235,38 +240,102 @@ def _grid():
             cell = {}
             for src_k, src in enumerate(uds.SOURCES):
                 seed = 100 * ci + 10 * (gate == 'on') + src_k
-                a = synthetic_pairs(500, eps=0.1, mode='uniform', seed=seed, st=base,
-                                    r_lo=12.0, r_hi=20.0)
                 steep = 2.5 if (cap, gate) == (12.0, 'off') else 1.2
-                b = synthetic_pairs(1500, eps=0.1, mode='uniform', seed=seed + 5,
-                                    st=base + steep, r_lo=12.0, r_hi=20.0)
-                if (cap, gate) == (12.0, 'off'):
-                    near = synthetic_pairs(500, seed=seed + 7, st=5.0, r_lo=4.0, r_hi=11.5)
-                    a = uds.concat_pairs([a, near])
-                cell[src] = {'a': a, 'b': b}
+                sizes = {'a': (300, base), 'b': (900, base + steep), 'c': (250, base + 0.7)}
+                cell[src] = {}
+                for k, (city, (n, st)) in enumerate(sizes.items()):
+                    far = synthetic_pairs(n, eps=0.1, mode='uniform', seed=seed + 1000 * k,
+                                          st=st, r_lo=12.0, r_hi=20.0)
+                    near = synthetic_pairs(n // 3, seed=seed + 1000 * k + 7, st=5.0,
+                                           r_lo=4.0, r_hi=11.5)
+                    cell[src][city] = uds.concat_pairs([far, near])
             grid[(cap, gate)] = cell
     return grid
 
 
 def test_fit_everything_follows_the_pre_registration():
+    # Each fit is checked against an independent fit_joint call on the pairs the
+    # pre-registration names (review 2 of PR 217, S1), not against fit_everything's own output.
     grid = _grid()
     out = uds.fit_everything(grid, log=lambda *_: None)
+
+    def far(cap, gate, src):
+        return {c: uds.band(v, 'far') for c, v in grid[(cap, gate)][src].items()}
+
+    def same(got, expect):
+        assert got['sigma_theta_deg'] == pytest.approx(expect['sigma_theta_deg'], abs=1e-9)
+
     for src in uds.SOURCES:
         res = out[src]
-        prim = {c: uds.band(v, 'far') for c, v in grid[(12.0, 'off')][src].items()}
-        expect = uds.fit_joint(prim, uds.bg_area(12.0, 2.0))
-        assert res['primary']['sigma_theta_deg'] == pytest.approx(expect['sigma_theta_deg'],
-                                                                  abs=1e-9)
+        prim = far(12.0, 'off', src)
+        area = uds.bg_area(12.0, 2.0)
+        expect = uds.fit_joint(prim, area)
+        same(res['primary'], expect)
         assert res['frozen_sigma_theta_deg'] == round(expect['sigma_theta_deg'], 2)
         assert res['frozen_sigma_theta_deg'] != round(res['site_pooled']['sigma_theta_deg'], 2)
-        sens = ([v['sigma_theta_deg'] for v in res['grid'].values()]
-                + [v['sigma_theta_deg'] for v in res['city_alone'].values()]
-                + [v['sigma_theta_deg'] for v in res['leave_one_out'].values()]
-                + [res['all_range']['sigma_theta_deg']])
+        same(res['plain_gaussian'], uds.fit_joint(prim, area, mixture=False))
+        same(res['all_range'], uds.fit_joint(
+            {c: uds.band(v, 'all') for c, v in grid[(12.0, 'off')][src].items()}, area))
+        assert set(res['leave_one_out']) == {'a', 'b', 'c'}
+        for c in 'abc':
+            same(res['leave_one_out'][c],
+                 uds.fit_joint({k: v for k, v in prim.items() if k != c}, area))
+        # A gate-on cell, an off-primary cap, and a background of `cap` (not 2 cap).
+        for cap, gate, f in ((12.0, 'on', 2.0), (8.0, 'off', 2.0), (15.0, 'off', 1.0)):
+            same(res['grid'][f'cap{cap:g}_gate{gate}_bg{f:g}'],
+                 uds.fit_joint(far(cap, gate, src), uds.bg_area(cap, f)))
         assert len(res['grid']) == 12
-        assert res['unc_lo']['sigma_theta_deg'] == round(min(sens), 2)
-        assert res['unc_hi']['sigma_theta_deg'] == round(max(sens), 2)
+        assert res['all_converged']
+
+        sens = uds.sensitivity_set(res)
+        assert sorted((kind, key) for kind, key, _ in sens) == sorted(
+            [('grid', k) for k in res['grid']] + [('city_alone', c) for c in 'abc']
+            + [('leave_one_out', c) for c in 'abc'] + [('all_range', 'primary settings')])
+        values = [v for *_, v in sens]
+        assert res['unc_lo']['sigma_theta_deg'] == round(min(values), 2)
+        assert res['unc_hi']['sigma_theta_deg'] == round(max(values), 2)
         assert res['unc_hi']['from'] == 'city_alone:b'
+
+
+def test_all_converged_needs_every_fit(monkeypatch):
+    real = uds.fit_joint
+
+    def site_fails(*args, **kw):
+        r = real(*args, **kw)
+        return {**r, 'converged': r['converged'] and kw.get('weighting') != 'site'}
+
+    monkeypatch.setattr(uds, 'fit_joint', site_fails)
+    grid = {(cap, gate): {s: {c: synthetic_pairs(80, seed=k, r_lo=12.0)
+                              for k, c in enumerate('ab')} for s in uds.SOURCES}
+            for cap in uds.CAPS_M for gate in uds.GATES}
+    out = uds.fit_everything(grid, log=lambda *_: None)
+    assert not any(out[s]['all_converged'] for s in uds.SOURCES)
+
+
+def test_fit_joint_keeps_the_best_start(monkeypatch):
+    # The objective each start reaches is faked: the last start is the best, so a fit that
+    # tried only the first, or kept the worst, reads a different start.
+    class Res:
+        def __init__(self, x0):
+            self.x, self.fun, self.success, self.message = list(x0), -x0[0], True, 'ok'
+
+    monkeypatch.setattr(uds, 'minimize', lambda f, x0, **kw: Res(x0))
+    r = uds.fit_joint({'a': synthetic_pairs(20, seed=1)}, uds.bg_area(12.0, 2.0))
+    assert r['best_start_deg'] == max(uds.STARTS_DEG) and r['sigma_theta_deg'] == 3.0
+
+
+def test_cmd_fit_writes_each_value_from_its_own_fit(monkeypatch, tmp_path):
+    fits = {s: {'frozen_sigma_theta_deg': 1.11 + k, 'unc_lo': {'sigma_theta_deg': 0.5 + k},
+                'unc_hi': {'sigma_theta_deg': 2.5 + k}} for k, s in enumerate(uds.SOURCES)}
+    monkeypatch.setattr(uds, 'git_state', lambda: ('abc', True))
+    monkeypatch.setattr(uds, 'collect', lambda *a, **kw: ({}, {}))
+    monkeypatch.setattr(uds, 'fit_everything', lambda grid: fits)
+    uds.cmd_fit(argparse.Namespace(runs_root='r', benchmark_root='b', out=str(tmp_path)))
+    doc = json.loads((tmp_path / uds.FIT_FILE).read_text(encoding='utf-8'))
+    for s in uds.SOURCES:
+        assert doc['frozen_sigma_theta_deg'][s] == fits[s]['frozen_sigma_theta_deg']
+        assert doc['unc_lo_deg'][s] == fits[s]['unc_lo']['sigma_theta_deg']
+        assert doc['unc_hi_deg'][s] == fits[s]['unc_hi']['sigma_theta_deg']
 
 
 def test_procedure_constants_match_the_committed_fit():
@@ -291,5 +360,5 @@ def test_procedure_constants_match_the_committed_fit():
 
 def test_collect_refuses_a_never_fit_city(monkeypatch):
     monkeypatch.setitem(uds.FIT_CITIES, 'mapillary', ('richmond',))
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match='must never contribute'):
         uds.collect('/nonexistent', '/nonexistent', log=lambda *_: None)

@@ -371,9 +371,12 @@ def collect(runs_root, benchmark_root, log=print):
             placed = server_placements(results)
             bench, bench_path = benchmark_panos(benchmark_root, city)
             holdout = HoldOut(bench)
-            cities[city] = {'source': src, 'results': f'{city}/results.jsonl',
+            # Recorded relative to the roots passed in, from the paths actually opened.
+            cities[city] = {'source': src,
+                            'results': results.relative_to(runs_root).as_posix(),
                             'results_sha256': file_sha256(results),
-                            'benchmark_records': f'{city}/records.jsonl',
+                            'benchmark_records': bench_path.relative_to(benchmark_root)
+                            .as_posix(),
                             'benchmark_records_sha256': file_sha256(bench_path),
                             'n_benchmark_panos': int(len(bench)),
                             'n_panos': len(panos), 'n_skipped_records': int(skipped),
@@ -393,6 +396,18 @@ def collect(runs_root, benchmark_root, log=print):
                         f'{diag["pairs_far"]} far / {diag["pairs_all"]} pairs, '
                         f'{diag["sites_held_out"]} held out')
     return grid, cities
+
+
+def sensitivity_set(res):
+    """[(kind, key, sigma_theta_deg)] over which unc@lo / unc@hi are taken, as section 2.2
+    of docs/uncertainty-distance.md fixes it: every grid cell, each city alone, each
+    leave-one-city-out fit, and the all-range fit. The site-pooled and plain-Gaussian fits
+    are not in it."""
+    return ([('grid', k, v['sigma_theta_deg']) for k, v in res['grid'].items()]
+            + [('city_alone', k, v['sigma_theta_deg']) for k, v in res['city_alone'].items()]
+            + [('leave_one_out', k, v['sigma_theta_deg'])
+               for k, v in res['leave_one_out'].items()]
+            + [('all_range', 'primary settings', res['all_range']['sigma_theta_deg'])])
 
 
 def fit_everything(grid, log=print):
@@ -424,12 +439,7 @@ def fit_everything(grid, log=print):
                 for f in BG_FACTORS:
                     res['grid'][f'cap{cap:g}_gate{gate}_bg{f:g}'] = fit_joint(
                         pairs, bg_area(cap, f))
-        sens = ([('grid', k, v['sigma_theta_deg']) for k, v in res['grid'].items()]
-                + [('city_alone', k, v['sigma_theta_deg'])
-                   for k, v in res['city_alone'].items()]
-                + [('leave_one_out', k, v['sigma_theta_deg'])
-                   for k, v in res['leave_one_out'].items()]
-                + [('all_range', 'primary settings', res['all_range']['sigma_theta_deg'])])
+        sens = sensitivity_set(res)
         lo = min(sens, key=lambda t: t[2])
         hi = max(sens, key=lambda t: t[2])
         res['unc_lo'] = {'sigma_theta_deg': round(lo[2], 2), 'from': f'{lo[0]}:{lo[1]}'}

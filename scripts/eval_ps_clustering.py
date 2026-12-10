@@ -703,7 +703,9 @@ def ps_pano_source(raw, streetlevel=False):
         ('gsv', 'mapillary')
     """
     from send_to_ps import PS_PANO_SOURCES
-    if raw is None or (isinstance(raw, float) and math.isnan(raw)):
+    import pandas as pd
+    # pd.isna covers None, float NaN, np.float32 NaN and pd.NA alike.
+    if not isinstance(raw, str) and pd.isna(raw):
         return None
     if not streetlevel and raw not in PS_PANO_SOURCES:
         raise SystemExit(f'pano_source {raw!r} is not in the server enum '
@@ -735,8 +737,10 @@ def unc_partition(labels, threshold_km=PS_THRESHOLD_KM, sigma_theta_deg=None, si
         raise SystemExit(f'unc_partition needs label columns {missing}; estimator_placed '
                          'in particular must be set by the caller, never defaulted')
     if labels['estimator_placed'].dtype != bool:
-        raise SystemExit(f"estimator_placed must be a bool column without nulls, got dtype "
-                         f"{labels['estimator_placed'].dtype}; a NaN would be coerced to True")
+        raise SystemExit(f"estimator_placed must be a numpy bool column, got dtype "
+                         f"{labels['estimator_placed'].dtype}; a NaN would be coerced to True. "
+                         "A nullable 'boolean' column without nulls is refused too: convert "
+                         "it with .astype(bool) once you have checked it has none")
     if threshold_km * 1000.0 > ud.MAX_PAIR_M:
         raise ValueError(f'a cut of {threshold_km * 1000:.1f} m is beyond the '
                          f'{ud.MAX_PAIR_M} m pair cap, where every pair is float max')

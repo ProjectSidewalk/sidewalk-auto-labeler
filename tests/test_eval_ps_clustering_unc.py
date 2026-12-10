@@ -112,10 +112,34 @@ def test_raw_streetlevel_source_reads_as_gsv_only_on_the_synthesized_path():
     assert epc.ps_pano_source('mapillary') == 'mapillary'
     assert epc.ps_pano_source('panoramax') == 'panoramax'
     assert epc.ps_pano_source(None) is None
-    assert epc.ps_pano_source(float('nan')) is None
+    for missing in (float('nan'), np.float32('nan'), pd.NA):
+        assert epc.ps_pano_source(missing) is None
+        assert epc.ps_pano_source(missing, streetlevel=True) is None
     for raw in ('launch', 'Mapillary'):      # a live pull never serves these
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit, match='not in the server enum'):
             epc.ps_pano_source(raw)
+
+
+def test_ps_pano_source_doctest():
+    import doctest
+    finder = doctest.DocTestFinder()
+    runner = doctest.DocTestRunner()
+    for t in finder.find(epc.ps_pano_source, 'ps_pano_source', globs={'ps_pano_source':
+                                                                      epc.ps_pano_source}):
+        runner.run(t)
+    assert runner.failures == 0 and runner.tries > 0
+
+
+def test_server_placements_reads_streetlevel_sources(monkeypatch):
+    # Synthesized labels carry streetlevel's raw GSV sources ('launch'), which read as gsv;
+    # a Mapillary label keeps its own source (review 2 of PR 217, N5).
+    import unc_distance_study as uds
+    lab = synthetic_labels(n_panos=2, per_pano=1, regions=1)
+    lab['pano_source'] = ['launch', 'mapillary']
+    det_of = {lid: ('p', k) for k, lid in enumerate(lab['label_id'])}
+    monkeypatch.setattr(epc, 'synthesize_labels', lambda path, tier: (lab, det_of))
+    placed = uds.server_placements('unused')
+    assert [placed[('p', k)][4] for k in range(2)] == ['gsv', 'mapillary']
 
 
 def test_unknown_live_source_is_refused_and_streetlevel_is_opt_in():
@@ -133,7 +157,15 @@ def test_estimator_placed_is_never_coerced(bad):
     col = lab['estimator_placed'].astype(object)
     col.iloc[:5] = bad
     lab['estimator_placed'] = col
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit, match='estimator_placed must be'):
+        epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
+
+
+def test_nullable_boolean_estimator_column_is_refused():
+    # By design: the guard asks for numpy bool, and its message says how to convert.
+    lab = synthetic_labels()
+    lab['estimator_placed'] = lab['estimator_placed'].astype('boolean')
+    with pytest.raises(SystemExit, match=r"astype\(bool\)"):
         epc.unc_partition(lab, sigma_theta_deg=ILLUSTRATIVE)
 
 
@@ -169,6 +201,45 @@ def test_merge_follows_the_ray_direction_from_the_pixels():
     assert unc_across[0] != unc_across[1]
     ps = epc.ps_partition(along, [epc.PS_THRESHOLD_KM])[epc.PS_THRESHOLD_KM]
     assert ps[0] != ps[1]
+
+
+def skew_ray_labels(sep_m, offset_bearing_deg):
+    """Two labels whose rays both lie along bearing 60, reached through different headings,
+    columns and pano sizes, so no swap or mirror of the pixel wiring leaves the rays where
+    they were: A (3600x1800, heading 120, column 1200) seen at 5 m; B (7200x3600, heading
+    10, column 4600) at 13.5 m, placed sep_m from A along offset_bearing_deg.
+
+    Example: bearing = heading - 180 + 360 * x / width, so A is 120 - 180 + 120 = 60 and
+    B is 10 - 180 + 230 = 60. Mirroring the column gives 180 and 320; reading the height as
+    the width gives 180 and 290; negating the heading gives 300 and 40.
+    """
+    m = 111195.08
+    e = sep_m * math.sin(math.radians(offset_bearing_deg))
+    n = sep_m * math.cos(math.radians(offset_bearing_deg))
+    rows = []
+    for k, (w, h, heading, x, r, de, dn) in enumerate(((3600, 1800, 120.0, 1200, 5.0, 0.0, 0.0),
+                                                        (7200, 3600, 10.0, 4600, 13.5, e, n))):
+        y = int(round((math.degrees(math.atan(ud.CAMERA_HEIGHT_M / r)) + 90.0) * h / 180.0))
+        rows.append({'label_id': k + 1, 'user_id': 'u', 'pano_id': f'p{k}', 'region_id': 0,
+                     'lat': 47.0 + dn / m, 'lng': -122.0 + de / (m * math.cos(math.radians(47.0))),
+                     'pano_x': x, 'pano_y': y, 'pano_width': w, 'pano_height': h,
+                     'camera_heading': heading, 'pano_source': 'mapillary',
+                     'estimator_placed': True})
+    return pd.DataFrame(rows)
+
+
+def test_merge_follows_rays_from_asymmetric_pixels():
+    # 11 m along bearing 60 sits just inside the merge (d_eq 7.2 m of 7.5); a wiring error
+    # that turns either ray (by 30 degrees or more) pushes it out. 11 m across does not merge
+    # (review 2 of PR 217, N1).
+    along = epc.unc_partition(skew_ray_labels(11.0, 60.0), sigma_theta_deg=ILLUSTRATIVE)
+    across = epc.unc_partition(skew_ray_labels(11.0, 150.0), sigma_theta_deg=ILLUSTRATIVE)
+    assert along[0] == along[1]
+    assert across[0] != across[1]
+    brg, _ = ud.ray_from_pixel(np.array([1200.0, 4600.0]), np.array([900.0, 1800.0]),
+                               np.array([3600.0, 7200.0]), np.array([1800.0, 3600.0]),
+                               np.array([120.0, 10.0]))
+    assert brg.tolist() == pytest.approx([60.0, 60.0])
 
 
 def test_two_users_on_one_pano_may_share_a_cluster():
