@@ -65,10 +65,12 @@ GATE_CHI2 = 9.21
 MAX_PAIR_M = 15.0
 # Labels whose flat range exceeds this keep the deployed rule: the fit has no data there.
 SUPPORT_RANGE_M = 20.0
-# Along-ray growth per imagery source, degrees. Frozen from runs/_pooled/unc_distance/
-# fit.json at commit 3 of #215 (tests/test_unc_distance_study.py pins the two).
-# TODO(#215 commit 3): fill in from the fit. None = no fitted value, so the deployed rule.
-SIGMA_THETA_DEG = {'gsv': None, 'mapillary': None}
+# Along-ray growth per imagery source, degrees, frozen 2026-12-09 from
+# runs/_pooled/unc_distance/fit.json `frozen_sigma_theta_deg` (the far-band mixture fit on
+# seven non-Richmond cities, docs/uncertainty-distance.md section 3), before any Richmond or
+# human-city score. tests/test_uncertainty_distance.py pins the two together. A source
+# mapped to None would mean no fitted value, so the deployed rule.
+SIGMA_THETA_DEG = {'gsv': 1.44, 'mapillary': 1.74}
 # Which fitted value each pano_source uses. Panoramax takes Mapillary's (no fit city); a
 # source not listed (infra3d) keeps the deployed rule.
 SOURCE_PARAMETER = {'gsv': 'gsv', 'mapillary': 'mapillary', 'panoramax': 'mapillary'}

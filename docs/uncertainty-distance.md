@@ -5,11 +5,12 @@ Issue [#215](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/215
 `eval_ps_clustering.unc_partition`. Outputs: `runs/_pooled/unc_distance/`. Plan by Fable 5.2,
 two adversarial reviews by Opus 5.5, implementation by Claude Opus 5.5 (`claude-opus-5-5`).
 
-**Status: Phase 1a.** Section 2 is the pre-registration. It was committed and pushed before
-the fit ran and before any new arm was run on any real label. Section 3 (the fit) is filled
-in by the next commit; section 4 (scores and verdict) waits for Phase 1b, which starts only
-after Jon has checked this pre-registration and the frozen constants. Any change to section 2
-after the fit is a dated amendment, labelled post hoc.
+**Status: Phase 1a done (fit frozen 2026-12-09).** Section 2 is the pre-registration. It was
+committed and pushed as `88c606a` before the fit ran and before any new arm was run on any
+real label; it is unchanged since. Section 3 is the fit, run from `27ceb8e` (a crash fix
+in the script's bookkeeping, no procedure change). Section 4 (scores and verdict) waits for
+Phase 1b, which starts only after Jon has checked this pre-registration and the frozen
+constants. Any change to section 2 after the fit is a dated amendment, labelled post hoc.
 
 ## 1. Question
 
@@ -266,8 +267,71 @@ mixture's. The mixture assertions are as planned. No fitted value or rule depend
 
 ## 3. The fit (Phase 1a, commit 3)
 
-To be filled from `runs/_pooled/unc_distance/fit.json` by the commit that freezes the
-constants.
+Run 2026-12-09 from `27ceb8e` (clean checkout), exactly as pre-registered. Every fit
+converged. Numbers from `runs/_pooled/unc_distance/fit.json`.
+
+> **Frozen:** `SIGMA_THETA_DEG = {'gsv': 1.44, 'mapillary': 1.74}` (Panoramax takes 1.74).
+> **`unc@lo` / `unc@hi`:** Mapillary 1.50° (grid: cap 8, gate off, background `cap`) /
+> 1.91° (Annapolis alone); GSV 1.24° (grid: cap 15, gate on, background `2·cap`) / 1.68°
+> (São Paulo alone).
+
+**Per city, primary settings** (cap 12 m, gate off, far band; `σ0` and `ε` from the joint
+fit):
+
+| source | city | sites used | sites held out | far pairs | `σ0` (m) | `ε` | `σθ` alone | `σθ` leave-out |
+|---|---|---|---|---|---|---|---|---|
+| Mapillary | Clovis | 1,229 | 295 | 11,284 | 0.62 | 0.08 | 1.72° | 1.76° |
+| Mapillary | Morgantown | 849 | 447 | 14,505 | 0.40 | 0.16 | 1.53° | 1.84° |
+| Mapillary | Annapolis | 2,309 | 607 | 57,364 | 0.43 | 0.11 | 1.91° | 1.61° |
+| GSV | Paterson | 5,354 | 581 | 33,201 | 0.63 | 0.08 | 1.31° | 1.51° |
+| GSV | Gainesville | 2,858 | 434 | 18,130 | 0.62 | 0.13 | 1.46° | 1.43° |
+| GSV | São Paulo | 2,457 | 568 | 21,223 | 1.63 | 0.09 | 1.68° | 1.41° |
+| GSV | Bend | 10,997 | 561 | 60,740 | 0.48 | 0.20 | 1.48° | 1.42° |
+
+"Leave-out" is the source's joint fit without that city (the Phase 2 hold-out value).
+
+**Beside the frozen value** (per source, Mapillary / GSV):
+
+| fit | Mapillary | GSV |
+|---|---|---|
+| **primary (frozen)** | **1.745°** | **1.441°** |
+| site-pooled | 1.83° | 1.43° |
+| all ranges (not the far band) | 1.89° | 1.53° |
+| plain Gaussian (`ε = 0`) | 1.40° | 1.12° |
+| grid, gate off, background `2·cap`: cap 8 / 12 / 15 | 1.63° / 1.75° / 1.79° | 1.37° / 1.44° / 1.46° |
+| grid, gate on, background `2·cap`: cap 8 / 12 / 15 | 1.63° / 1.75° / 1.80° | 1.25° / 1.24° / 1.24° |
+| grid, background `cap` (gate off): cap 8 / 12 / 15 | 1.50° / 1.61° / 1.64° | 1.29° / 1.37° / 1.40° |
+
+**Reading the fit** (descriptive; nothing here changes a frozen value):
+
+- **The far band reads lower than all ranges** (1.74° against 1.89° on Mapillary, 1.44°
+  against 1.53° on GSV), as the planning range-band check predicted: along-ray error grows
+  more slowly than r².
+- **Fusion's gate binds on GSV, not Mapillary.** With the gate on, GSV reads 1.24° at every
+  cap (the sites do not change with the cap); Mapillary moves by under 0.01°. This
+  reproduces the planning finding.
+- **The narrower background (`cap`) reads 0.08–0.14° lower** than `2·cap`.
+- **The server frame reorders the GSV cities.** In planning (labeler frame, pure raycast)
+  Bend and São Paulo were near 1.2° and Paterson and Gainesville 1.6–2.0°. Here São Paulo is
+  highest (1.68°) and Paterson lowest (1.31°). The GSV spread is now 1.31–1.68° alone. The
+  Mapillary cities all read lower than in planning (1.53–1.91° against 1.74–2.09°).
+- **São Paulo's fitted floor is 1.63 m**, against 0.40–0.63 m elsewhere. Its wrong-pair share
+  is ordinary (0.09) and 22% of its pairs are over 7.5 m apart (9–16% elsewhere). Not
+  investigated; it does not enter `unc`, whose floor is the deployed tolerance, but it would
+  drive a per-source `unc_core` floor (2.3, open).
+- **Members beyond 20 m:** 0.00–0.05% of in-tier members of fit sites, except Annapolis
+  (4.8%). The detector's coarse rows put almost nothing between 20 and 24 m, so the support
+  limit mostly bites at the far rows.
+- **The plain Gaussian reads 0.3° lower on both sources**, the direction the planning
+  real-data fits showed (wrong pairs pull it into the floor), though far from collapsing.
+
+**Indicative reach of `unc`** along the far label's ray, near label at 5 m on the same ray
+(across the ray it stays 7.5 m):
+
+| far label's flat range | 5 m | 10 m | 15 m | 20 m |
+|---|---|---|---|---|
+| Mapillary, 1.74° | 7.7 m | 8.7 m | 11.8 m | 15 m (capped from 17.7 m) |
+| GSV, 1.44° | 7.6 m | 8.3 m | 10.7 m | 15 m (capped from 15.2 m) |
 
 ## 4. Results and verdict (Phase 1b)
 
@@ -288,7 +352,7 @@ Not run.
 ## 6. Replication
 
 ```bash
-# Phase 1a: the fit (read-only on runs/ and the benchmark; about 2 minutes)
+# Phase 1a: the fit (read-only on runs/ and the benchmark; about 7 minutes on 8 cores)
 python scripts/unc_distance_study.py fit --runs-root runs \
     --benchmark-root ../RampNet/benchmark --out runs/_pooled/unc_distance
 pytest tests/test_uncertainty_distance.py tests/test_eval_ps_clustering_unc.py \

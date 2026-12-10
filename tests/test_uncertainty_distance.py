@@ -296,3 +296,16 @@ def test_imports_only_math_sys_numpy():
         elif isinstance(node, ast.ImportFrom):
             mods.add((node.module or '').split('.')[0])
     assert mods <= {'math', 'sys', 'numpy'}
+
+
+def test_frozen_constants_equal_the_committed_fit():
+    # #215 commit 3: SIGMA_THETA_DEG is frozen from runs/_pooled/unc_distance/fit.json,
+    # rounded to 0.01 degrees. A change to either without the other is caught here.
+    import json
+    fit = json.loads((REPO_ROOT / 'runs' / '_pooled' / 'unc_distance' / 'fit.json')
+                     .read_text(encoding='utf-8'))
+    assert ud.SIGMA_THETA_DEG == fit['frozen_sigma_theta_deg']
+    for src, st in ud.SIGMA_THETA_DEG.items():
+        assert st == round(fit['fits'][src]['primary']['sigma_theta_deg'], 2)
+        assert fit['unc_lo_deg'][src] <= st <= fit['unc_hi_deg'][src]
+    assert fit['git_clean']
