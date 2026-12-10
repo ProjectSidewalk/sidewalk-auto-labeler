@@ -935,6 +935,65 @@ def read_sample(path):
         return [corner_key(r['unit'], int(r['corner'])) for r in csv.DictReader(f)]
 
 
+def tag_counts(proposals, verdicts, sample_keys=None):
+    """Descriptive tag tallies by stratum (#184); None for a file without a tag set. Tags never
+    enter precision or the verdict.
+
+    Counts every corner score() tallies (a proposal, in the sample when sample_keys is given,
+    with a blind verdict), so `corners` is the denominator per stratum. `blind` counts the tags
+    frozen with the blind read; `final` the corner's current tags (a reopened unit's are a
+    draft). A tag outside the file's own set stops the run (review S4): with --bundle the
+    validator has refused it already; without, it would otherwise go uncounted.
+
+        >>> v = {'tag_set_version': 1, 'tag_set': [{'id': 'unsafe_crossing'}], 'units': {'u': {
+        ...     'blind': {'0': {'verdict': 'absent', 'tags': ['unsafe_crossing']}},
+        ...     'corners': {'0': {'verdict': 'absent'}}}}}
+        >>> tag_counts([{'key': 'u#0', 'unit': 'u', 'corner': 0, 'stratum': 'arterial'}], v)['blind']
+        {'all': {'unsafe_crossing': 1}, 'arterial': {'unsafe_crossing': 1}}
+    """
+    units = verdicts.get('units') or {}
+    if verdicts.get('tag_set_version') is None:
+        # without --bundle no validator runs first: tags with no set would go uncounted silently
+        if any('tags' in (e if isinstance(e, dict) else {})
+               for u in units.values() if isinstance(u, dict)
+               for m in (u.get('corners'), u.get('blind')) if isinstance(m, dict)
+               for e in m.values()):
+            raise SystemExit('the verdicts file carries corner tags but no tag_set_version')
+        return None
+    ids = [t['id'] for t in verdicts.get('tag_set') or []]
+    keys = None if sample_keys is None else set(sample_keys)
+    corners = {'all': 0}
+    counts = {'blind': {'all': dict.fromkeys(ids, 0)}, 'final': {'all': dict.fromkeys(ids, 0)}}
+    for p in proposals:
+        if keys is not None and p['key'] not in keys:
+            continue
+        u = units.get(p['unit']) or {}
+        e = ((u.get('blind') or {}).get(str(p['corner']))) or {}
+        if e.get('verdict') not in ('present', 'absent', 'cant_tell'):
+            continue
+        st = p['stratum']
+        if st == 'all':
+            raise SystemExit(f"{p['key']}: a stratum named 'all' collides with the total")
+        corners['all'] += 1
+        corners[st] = corners.get(st, 0) + 1
+        for which, entry in (('blind', e), ('final', (u.get('corners') or {}).get(str(p['corner'])))):
+            tl = (entry or {}).get('tags', [])    # a falsy non-list (False, '', {}) stops too
+            if not isinstance(tl, list) or not all(isinstance(x, str) for x in tl):
+                raise SystemExit(f"{p['key']}: {which} tags {tl!r} is not a list of strings")
+            for t in sorted(set(tl)):              # a duplicate counts once, as the page writes
+                if t not in ids:
+                    raise SystemExit(f"{p['key']}: tag {t!r} is not in the file's tag set "
+                                     f"v{verdicts['tag_set_version']}")
+                for sk in ('all', st):
+                    counts[which].setdefault(sk, dict.fromkeys(ids, 0))[t] += 1
+    strata = ['all'] + sorted(k for k in corners if k != 'all')
+    return {'note': 'descriptive only; never enters precision or the verdict',
+            'tag_set_version': verdicts['tag_set_version'], 'tag_ids': ids,
+            'corners': {s: corners[s] for s in strata},
+            **{w: {s: counts[w].get(s, dict.fromkeys(ids, 0)) for s in strata}
+               for w in ('blind', 'final')}}
+
+
 def check_bundle(bundle, verdicts, sample_path, proposals_path):
     """Every reason a precision-gallery export cannot be scored against this sample (empty =
     ok). The bundle is one `corner_gallery.py build --items-from` wrote: its snapshot must
@@ -959,8 +1018,16 @@ def check_bundle(bundle, verdicts, sample_path, proposals_path):
     if items_sha != snap.get('items_sha256'):
         problems.append('items.jsonl is not the one snapshot.json recorded')
     items = ci.read_jsonl(bundle / 'items.jsonl')
+    tv, tags = snap.get('tag_set_version'), snap.get('tag_set')
+    try:                                 # the registry's set, never a hand-edited snapshot's
+        tv, tags = cg.tag_set_for(snap)
+    except SystemExit as e:
+        problems.append(str(e))
+        # still check the file against what that version should be, never the edited set
+        if isinstance(tv, int) and not isinstance(tv, bool) and tv in cg.TAG_SETS:
+            tags = cg.TAG_SETS[tv]
     problems += cgs.validate(verdicts, items, items_sha, snap.get('rubric'),
-                             snap.get('rubric_version', 1))
+                             snap.get('rubric_version', 1), tags, tv)
     have = {corner_key(i['unit'], c['corner']) for i in items for c in i['corners']}
     lost = [k for k in read_sample(sample_path) if k not in have]
     if lost:
@@ -989,6 +1056,7 @@ def cmd_score(args):
     res = score(proposals, verdicts, sample)
     if sj:
         res.update(design_score(sj, sample, verdicts))  # replaces rule, sample and verdict
+    tags = tag_counts(proposals, verdicts, sample)
     rec = {'schema': 'sidewalk-auto-labeler.corner_labels.score/1', 'issue': 'sidewalk-auto-labeler#169',
            'rule': {'precision_min': RULE_PRECISION, 'wilson_lower_min': RULE_WILSON_LO,
                     'min_n': RULE_MIN_N, 'cant_tell': 'excluded from the denominator',
@@ -1001,7 +1069,7 @@ def cmd_score(args):
            'sample': None if not args.sample else {'path': Path(args.sample).name,
                                                    'sha256': ci.sha256_file(args.sample)},
            'bundle': bundle_rec,
-           **res}
+           **res, **({} if tags is None else {'tags': tags})}
     text = json.dumps(rec, indent=1) + '\n'
     if args.out:
         ci.write_text_lf(args.out, text)
@@ -1014,6 +1082,10 @@ def cmd_score(args):
     print(f"{res['n_rated']} rated corners: {res['absent']} absent, {res['present']} present, "
           f"{res['cant_tell']} can't tell; precision {res['precision']} {res['wilson95']}; "
           f"{res['verdict']}")
+    if tags is not None:
+        print(f"tags (descriptive; blind, final in brackets, of {tags['corners']['all']} rated "
+              f"corners): " + ', '.join(f"{t} {tags['blind']['all'][t]} ({tags['final']['all'][t]})"
+                                        for t in tags['tag_ids']))
 
 
 # -------------------------------------------------------------------------- sample

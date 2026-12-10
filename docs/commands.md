@@ -730,6 +730,9 @@ python send_to_ps.py $D/results.jsonl --dry-run
 # --crop-fov-deg wide x half that tall, --crop-px wide), --rubric-version (default: the
 # bundle's snapshot, else 2). An unset flag keeps the bundle's recorded value, so re-running a
 # build to cut crops never changes it. Phantom legs are dashed on the aerial.
+# A new sample bundle also records tag set v1 (#184; one-click per-corner tags, keys u x d w o r);
+# an existing bundle keeps what its snapshot.json says, so the committed bundles stay tag-less.
+# score then adds a descriptive `tags` block (blind / final counts by stratum), never in precision.
 D=runs/vancouver/corner_labels169_split/na_discount_sw; B=runs/vancouver/corner_gallery169_split
 python scripts/corner_labels.py build --na-read discount --na-read-settled     --corners runs/vancouver/corner_inventory169_split/corners_full.jsonl     --run-dir ../../sal-vancouver/runs/vancouver     --extra-run ../posdetect241/runs/vancouver_posdetect241     --extra-run ../posdetect241/runs/vancouver_posdetect241_gsv --out $D     --sidewalk-presence runs/vancouver/corner_labels169/sidewalks/cov_sidewalks.geojson     --sidewalk-keep STATUS=Available,Pathway,Private
 python scripts/corner_labels.py sample --proposals $D/proposals.jsonl --out $D/sample.csv   # seed 169
@@ -739,6 +742,33 @@ python scripts/corner_labels.py score --proposals $D/proposals.jsonl --sample $D
 # A SEQUENTIAL SAMPLE (#183) for the next rated test: a new dir, a reserve, looks; same build and score
 D2=runs/<city>/corner_labels<issue>/<build>   # a build dir with proposals.jsonl and no sample yet
 python scripts/corner_labels.py sample --proposals $D2/proposals.jsonl --out $D2/sample.csv     --reserve 15 --looks 40,60,80,100   # prints the boundaries and P(PASS) / expected n
+```
+
+## Corner pre-rater and the inventory stand-in (#185)
+
+Write-up: [corner-prerater-185.md](corner-prerater-185.md). Plan
+`corner-prerater-absence-2026-11-15.md`; Stages 0 and 1 are approved and done: Stage 0 PASS, Stage 1
+KILL (2026-11-16; Stage 1b and Stage 2 do not run). `gate` asks
+whether the #169 rule still clears 0.90 without the inventory: P_free = (3,070 p + 283 (1 - v))
+/ 3,353, worst case p at its Wilson lower bound and v at its Wilson upper bound. It recomputes
+the 283 from the split table (and checks it against `unlabeled.csv`), p from gallery 169's blind
+reads, v from gallery 243's (read by path with a sha256 pin, because the copy on this branch is
+the partial 50-unit export), applies the over-merge filter, and writes
+`runs/vancouver/corner_prerater185/gate.json`. Every input is sha256-pinned. The sidewalk
+reading needs shapely >= 2 (use the conda env); `--sidewalks none` skips it. `export` and
+`score` are Stage 1: `export` writes the 381 requests
+(prompt frozen, sha256 in `stage1/requests.json`), `scripts/corner_vlm.py run` makes the paid
+Gemini calls with RampNet's venv and harness (tagged ledger rows in RampNet's ledger and
+`stage1/usage_log.jsonl`, `--budget-usd` per leg, resumable), and `score` applies the kill
+rule and writes the per-gallery and per-stratum tables ($0, committed files only). The leg list
+is in the write-up.
+
+```bash
+P=/c/Users/jonf/anaconda3/envs/sidewalk-auto-labeler/python.exe
+$P scripts/corner_prerater.py gate            # defaults point at the sibling worktrees
+$P scripts/corner_prerater.py gate --check    # recompute, compare with the committed gate.json
+$P scripts/corner_prerater.py figures         # docs/figures/corner-prerater-185/
+$P scripts/corner_prerater.py score           # stage1/score.json from the committed answers; no call
 ```
 
 ## Runs rebuilt from the pano store; provenance gate
