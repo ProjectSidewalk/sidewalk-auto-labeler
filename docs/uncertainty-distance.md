@@ -276,7 +276,10 @@ mixture's. The mixture assertions are as planned. No fitted value or rule depend
 ## 3. The fit (Phase 1a, commit 3)
 
 Run 2026-12-09 from `27ceb8e` (clean checkout), exactly as pre-registered (an earlier,
-identical run is disclosed in 2.6). Every fit converged, but in four gate-on GSV cells
+identical run is disclosed in 2.6). Re-run the same day from `8aa2d98`, after review 1, only
+so that `fit.json` records input paths relative to `--runs-root` / `--benchmark-root`
+instead of local absolute paths; every fitted value, setting and input sha256 is identical
+(only `git_head`, the timestamp and those paths differ). Every fit converged, but in four gate-on GSV cells
 (cap 8 and 12 at background `2·cap`, cap 15 at both) Paterson's or São Paulo's `ε` sits on its
 lower bound (1e-4); one of them, cap 15 / gate on / `2·cap`, sets GSV's `unc@lo`. Numbers
 from `runs/_pooled/unc_distance/fit.json`.

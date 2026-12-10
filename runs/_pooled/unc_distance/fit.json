@@ -1,7 +1,7 @@
 {
   "issue": 215,
-  "generated_utc": "2026-12-10T01:25:20+00:00",
-  "git_head": "27ceb8ee6174085476752033ab4db55cb40e4776",
+  "generated_utc": "2026-12-10T02:12:06+00:00",
+  "git_head": "8aa2d98b1b37100bd7a839b0ce94fc58d923ea8a",
   "git_clean": true,
   "frozen_sigma_theta_deg": {
     "mapillary": 1.74,
@@ -23,6 +23,10 @@
     "support_range_m": 20.0,
     "far_band_m": 12.0,
     "holdout_m": 50.0,
+    "paths_relative_to": {
+      "results": "--runs-root",
+      "benchmark_records": "--benchmark-root"
+    },
     "primary": {
       "cap_m": 12.0,
       "gate": "off",
@@ -182,9 +186,9 @@
   "cities": {
     "clovis": {
       "source": "mapillary",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/clovis/results.jsonl",
+      "results": "clovis/results.jsonl",
       "results_sha256": "f6a896f19f4c7036186b201bbd2a1bfa4d6a20f34c14f5586a72da936475c15d",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/clovis/records.jsonl",
+      "benchmark_records": "clovis/records.jsonl",
       "benchmark_records_sha256": "20e528afd08b40aa0e6c07a946b64b5c91e939aa73f94140871d548a0588289a",
       "n_benchmark_panos": 125,
       "n_panos": 72776,
@@ -303,9 +307,9 @@
     },
     "morgantown": {
       "source": "mapillary",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/morgantown/results.jsonl",
+      "results": "morgantown/results.jsonl",
       "results_sha256": "7dbf24e03574c31b0a3011490177a5d51dc20e30badf7fdd35da443e870b98bc",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/morgantown/records.jsonl",
+      "benchmark_records": "morgantown/records.jsonl",
       "benchmark_records_sha256": "99f950fca2c88bf110d8a6ad621fd7c431afd2327cabd2d3acb4a6d304f775ea",
       "n_benchmark_panos": 125,
       "n_panos": 51692,
@@ -424,9 +428,9 @@
     },
     "annapolis": {
       "source": "mapillary",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/annapolis/results.jsonl",
+      "results": "annapolis/results.jsonl",
       "results_sha256": "f1b228f742dc95909067cc3ba9b045f1acf76617747b6e21eb9e7df58335b9dd",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/annapolis/records.jsonl",
+      "benchmark_records": "annapolis/records.jsonl",
       "benchmark_records_sha256": "4ba644a42d0baebf5a9f446650832b38bb0a7dfbbd864b1724dbf24191019cb7",
       "n_benchmark_panos": 125,
       "n_panos": 53232,
@@ -545,9 +549,9 @@
     },
     "paterson": {
       "source": "gsv",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/paterson/results.jsonl",
+      "results": "paterson/results.jsonl",
       "results_sha256": "651226f9f1e66d60fc8504423e7400730aad649e20a4a448d25bd4e5c620a2a8",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/paterson/records.jsonl",
+      "benchmark_records": "paterson/records.jsonl",
       "benchmark_records_sha256": "363dba08d49d60ce9d9322115c89b27f450b35cd74598f127b261ab321979096",
       "n_benchmark_panos": 125,
       "n_panos": 34687,
@@ -666,9 +670,9 @@
     },
     "gainesville": {
       "source": "gsv",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/gainesville/results.jsonl",
+      "results": "gainesville/results.jsonl",
       "results_sha256": "9f4a57f35d24715856d4464dbc0950febbf20de810ec9653432f339a5ab857e8",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/gainesville/records.jsonl",
+      "benchmark_records": "gainesville/records.jsonl",
       "benchmark_records_sha256": "f59e73db5c95017b30d8687eb4e14bccfc10f516bf98fbcb13e502185607c8fc",
       "n_benchmark_panos": 125,
       "n_panos": 37435,
@@ -787,9 +791,9 @@
     },
     "sao_paulo": {
       "source": "gsv",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/sao_paulo/results.jsonl",
+      "results": "sao_paulo/results.jsonl",
       "results_sha256": "54348f367dfa3ecb9cde587d106d493d729fb5e5744687e3f38d1c9f1549bf7f",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/sao_paulo/records.jsonl",
+      "benchmark_records": "sao_paulo/records.jsonl",
       "benchmark_records_sha256": "c483538442d84a6e29b765d9e897253e833839f240d36af84dc82c69ed1c6b90",
       "n_benchmark_panos": 125,
       "n_panos": 30034,
@@ -908,9 +912,9 @@
     },
     "bend": {
       "source": "gsv",
-      "results": "/mnt/d/Git/sidewalk-auto-labeler/runs/bend/results.jsonl",
+      "results": "bend/results.jsonl",
       "results_sha256": "1307faa8041acbbf4cba78fd53979e2215511b8371c018f427c356f6b0e26153",
-      "benchmark_records": "/mnt/d/Git/RampNet/benchmark/bend/records.jsonl",
+      "benchmark_records": "bend/records.jsonl",
       "benchmark_records_sha256": "c17c2503b22cf78f8c38ebefa445f2709845550bacd84dff75fa5e9e1616b29a",
       "n_benchmark_panos": 110,
       "n_panos": 78560,
