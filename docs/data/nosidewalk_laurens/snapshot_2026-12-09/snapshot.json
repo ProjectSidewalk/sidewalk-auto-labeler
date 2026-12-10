@@ -1,0 +1,52 @@
+{
+ "city": "laurens",
+ "cutoff": "2026-12-09T04:20:00+00:00",
+ "db_meta": {
+  "db_now": "2026-12-09 04:20:34.74131+00",
+  "timezone": "UTC",
+  "transaction_read_only": "on",
+  "version": "PostgreSQL 18.7 on x86_64-pc-linux-gnu, compiled by gcc (GCC) 11.5.0 20240719 (Red Hat 11.5.0-17), 64-bit"
+ },
+ "files_sha256": {
+  "audit_tasks.csv": "661fb377723847afc41448094167a04b77f46a1c81a1f1b4e71764f482f3fc2c",
+  "label_counts.json": "007466ddc94bc3fe25ff5926e96bb0dd64b8a89fa5ea35509bffb6771c36fb4d",
+  "ps_panos.csv.gz": "765bb9e6d0c820c9a8d3a1725c892dfbd9a7c0eadf96a9c7bf60bdb699d334d5",
+  "raw_labels.csv.gz": "beabc2291e6180bac2daf52aa5ef4cfd4cba284065c423fc2ed68651c0a8f47d",
+  "streets.geojson": "3ee60e7e90495df5a4b50b03877f6846874dae9e3651be33897271fa86401cb3"
+ },
+ "pg_typeof": [
+  {
+   "col": "audit_task.task_end",
+   "type": "timestamp with time zone"
+  },
+  {
+   "col": "label.time_created",
+   "type": "timestamp with time zone"
+  }
+ ],
+ "pulls": {
+  "cutoff": "2026-12-09T04:20:00Z",
+  "cutoff_fixed_at": "2026-12-09T04:20:19Z",
+  "db_finished": "2026-12-09T04:20:35Z",
+  "db_host": "makelab1 (production Postgres, port 5434, read-only session)",
+  "db_started": "2026-12-09T04:20:31Z",
+  "raw_labels_finished": "2026-12-09T04:20:42Z",
+  "raw_labels_started": "2026-12-09T04:20:41Z",
+  "raw_labels_url": "https://sidewalk-laurens.cs.washington.edu/v3/api/rawLabels?filetype=csv",
+  "streets_finished": "2026-12-09T04:20:43Z",
+  "streets_started": "2026-12-09T04:20:42Z",
+  "streets_url": "https://sidewalk-laurens.cs.washington.edu/v3/api/streets?filetype=geojson"
+ },
+ "queries": "#!/bin/bash\n# Read-only pull for scripts/nosidewalk_laurens.py snapshot (issue #208). Run on the\n# production database host; one call, every query read-only, timestamps in UTC.\nexport PGOPTIONS='-c default_transaction_read_only=on -c timezone=UTC'\nS=sidewalk_laurens_ia\nEXP=\"'549187e0-82c9-4014-a48d-31f18083d575','18b26a38-24ab-402d-a64e-158fc0bb8a8a'\"\nq() { psql -X -d sidewalk_prod -p 5434 --csv -c \"$1\" 2>&1; }\nqa() { psql -X -d sidewalk_prod -p 5434 -At -c \"$1\" 2>&1; }\necho '### meta'\nq \"SELECT now() AS db_now, current_setting('TimeZone') AS timezone, current_setting('transaction_read_only') AS transaction_read_only, version() AS version\"\necho '### columns'\nq \"SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema='$S' AND table_name IN ('label','audit_task','pano_data','label_type') ORDER BY table_name, ordinal_position\"\necho '### pg_typeof'\nq \"SELECT 'audit_task.task_end' AS col, pg_typeof(task_end)::text AS type FROM $S.audit_task LIMIT 1\"\nq \"SELECT 'label.time_created' AS col, pg_typeof(time_created)::text AS type FROM $S.label LIMIT 1\" | tail -n +2\necho '### audit_task'\nq \"SELECT audit_task_id, street_edge_id, user_id, completed, task_start, task_end FROM $S.audit_task ORDER BY audit_task_id\"\nHAS_LT=$(qa \"SELECT count(*) FROM information_schema.columns WHERE table_schema='$S' AND table_name='label' AND column_name='label_type'\")\nHAS_UID=$(qa \"SELECT count(*) FROM information_schema.columns WHERE table_schema='$S' AND table_name='label' AND column_name='user_id'\")\nif [ \"$HAS_LT\" = 1 ]; then LT=\"l.label_type::text\"; LTJ=\"\"; else LT=\"lt.label_type\"; LTJ=\"JOIN $S.label_type lt ON lt.label_type_id = l.label_type_id\"; fi\nif [ \"$HAS_UID\" = 1 ]; then UID_=\"l.user_id::text\"; UJ=\"\"; else UID_=\"at.user_id::text\"; UJ=\"JOIN $S.audit_task at ON at.audit_task_id = l.audit_task_id\"; fi\necho '### expert_ns_labels'\nq \"SELECT l.label_id, $UID_ AS user_id, to_jsonb(l)->>'street_edge_id' AS street_edge_id, to_jsonb(l)->>'deleted' AS deleted, to_jsonb(l)->>'tutorial' AS tutorial, l.time_created FROM $S.label l $LTJ $UJ WHERE $LT = 'NoSidewalk' AND $UID_ IN ($EXP) ORDER BY l.label_id\"\necho '### pano_data'\nq \"SELECT p.pano_id, to_jsonb(p)->>'lat' AS lat, to_jsonb(p)->>'lng' AS lng, to_jsonb(p)->>'source' AS source, to_jsonb(p)->>'capture_date' AS capture_date FROM $S.pano_data p ORDER BY p.pano_id\"\necho '### end'\n",
+ "raw_sha256": {
+  "raw_labels.csv": "1160cbf088f7a563ca3353eba1df8a179033f341dd2cbdabcc5503f50e46bc25",
+  "streets.geojson": "3ee60e7e90495df5a4b50b03877f6846874dae9e3651be33897271fa86401cb3"
+ },
+ "row_counts": {
+  "audit_tasks": 359,
+  "ps_panos": 4718,
+  "raw_labels": 5268,
+  "streets": 164
+ },
+ "schema": "sidewalk_laurens_ia"
+}

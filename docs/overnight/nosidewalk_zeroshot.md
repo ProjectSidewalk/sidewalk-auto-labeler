@@ -6,6 +6,9 @@ Written by Claude Opus 5.5 (`claude-opus-5-5`).
 
 ## 1. Pre-registration (written 2026-11-27, after drawing the sample and before any pano was segmented or any score computed against SDOT)
 
+Git cannot date this section: it was committed in the same commit as the code, the data and the results (`61d7478`),
+so the commit history is no evidence that it came first. The order stated here rests on this document's own account.
+
 **Question.** Can a zero-training, segmentation-based method decide sidewalk presence per block face from
 street-level panoramas well enough to be worth pursuing as automatic NoSidewalk labeling?
 
@@ -109,13 +112,19 @@ rater is involved yet.
 | `sample` | Mac | 600 faces on 504 streets (table above); `face_sample.csv`, `edges.geojson`, `population.json` |
 | `gsv-views` | klone CPU job, 11 min | 1,087 z17 coverage tiles (0 failed), 5,757 mid-block candidates, **2,358 panos selected on all 504 streets** (0 download failures), 4,716 views. All `launch` (Google car) panos; newest capture 2025 for 1,847 of them (78%) |
 | `mly-views` | Mac (token stays local) | 3.24 M 360 images in the 87 z14 tiles; 1,263 pre-selected; **530 panos on 125 of 504 streets**; 1,060 views |
-| `segment` | klone GPU (`ckpt-all`, RTX 2080 Ti), `footway_segmentation.py segment --fp16 --batch-size 4` | 5,776 label maps, 5.6 img/s; model revision `4772b6bf…` |
+| `segment` | klone GPU (`ckpt-all`), `footway_segmentation.py segment --fp16 --batch-size 4` | 5,776 label maps; model revision `4772b6bf…`. The 4,716 GSV views ran on an **RTX 2080 Ti** (job 43578022, 5.6 img/s), the 1,060 Mapillary views on an **A40** (job 43578297, 7.0 img/s) |
 | `bands` | klone (in the GPU job) | 3,545 band samples per view → `view_bands.jsonl.gz` |
 | `osm-tags` | Mac, Overpass | 492 OSM ways, 736 of 1,008 faces tagged |
-| `score` | Mac | `metrics.json`, `face_scores.csv`, `gallery.csv`; re-running from the committed files reproduces `metrics.json` byte for byte |
+| `score` | Mac | `metrics.json`, `face_scores.csv`, `gallery.csv`; re-running from the committed files reproduces all three byte for byte |
+| `figures` | anywhere | `docs/figures/nosidewalk-zeroshot/score_by_verdict.png`, from `face_scores.csv` and `metrics.json` alone |
 
 GPU time: 24 min wall on one GPU (17 + 4 min, plus a 3 min run that failed on macOS `._*` files), **0.40 GPU-hours**,
-free `ckpt` partition.
+free `ckpt` partition. Which GPU ran which views comes from the three jobs' klone logs (`nvidia-smi` line and the
+segment progress lines): job 43578022 on node g3004 (RTX 2080 Ti) segmented every GSV view; job 43578147 on g3065 (A40)
+stopped at its first input, a macOS `._*` file, and wrote no label map; job 43578297 on g3065 (A40) segmented the
+1,060 Mapillary views it left. `bands_meta.json` records only the last job's device (`segment_device: "NVIDIA A40"`),
+so read it as the Mapillary arm's GPU. The primary result therefore rests on 2080 Ti label maps alone; the GSV vs
+Mapillary comparison crosses two GPU models under `--fp16`, and whether that changes any label was not measured.
 
 ## 3. Results (test set; the threshold was fixed on dev first)
 
@@ -140,6 +149,15 @@ share is <= 3%. 497 of 509 test faces observed; most observed faces have all 5 p
 
 Test-optimal precision at recall >= 0.67 (an oracle, not the rule): 0.927 at tau 0.021, i.e. the dev threshold lost
 nothing.
+
+The weighted precision rests on few, heavy errors. Of the 11 false `absent` calls, 10 are in stratum D (weight 15.3
+each) and 1 is in stratum P (weight 119.3; 1 of P's 178 test faces). Each further P-stratum false `absent` would cost
+about 3 points of precision (0.924 to about 0.894). The bootstrap CI (0.854-0.973) carries this.
+
+![Pooled walkway share of observed test faces, by SDOT verdict, with the dev threshold](../figures/nosidewalk-zeroshot/score_by_verdict.png)
+
+*Figure: observed test faces (497), unweighted counts of the pooled walkway share (q75), SDOT-absent vs SDOT-present,
+with tau from dev. Regenerate with `python scripts/nosidewalk_zeroshot.py figures`.*
 
 ### Verdict: **CONTINUE**
 
@@ -189,9 +207,9 @@ reported, not adopted, since q75 was pre-registered. Curb alone carries little s
 
 Mapillary 360 imagery reached 149 of the 600 sampled faces (125 streets), and 136 faces (22.7%) were observed. On the
 135 faces observed by both sources (all splits; 45 on discordant streets): GSV AUC 0.930 vs Mapillary 0.797,
-discordant AUC 0.870 vs 0.828; at the GSV tau, Mapillary's weighted precision is 0.19 (recall 0.79). Mapillary is
-much weaker here; plausible causes, not tested: mixed rigs and heights (some captured from bikes or on foot, so the
-camera may stand on the sidewalk and the 3-15 m band misses it), un-rectified tilt, and an untuned tau.
+discordant AUC 0.870 vs 0.828; at the GSV tau, weighted precision 0.79 (GSV) vs 0.19 (Mapillary), recall 0.74 vs
+0.79. Mapillary is much weaker here; plausible causes, not tested: mixed rigs and heights (some captured from bikes or
+on foot, so the camera may stand on the sidewalk and the 3-15 m band misses it), un-rectified tilt, and an untuned tau.
 
 ### Exploratory slices (test, observed; small cells are noisy)
 
@@ -205,16 +223,20 @@ camera may stand on the sidewalk and the 3-15 m band misses it), un-rectified ti
 - **Capture year:** 418 of 497 observed faces have a 2025 newest pano (AUC 0.948); older years are too small to read.
 - **Occlusion:** 432 faces < 20% occluded (AUC 0.95); only 7 test faces had mean occlusion >= 40% (4 unobserved).
 
-### Failure modes (four gallery views inspected by eye; `gallery.csv` lists all 80 test errors' panos)
+### Failure modes (four gallery views inspected by eye)
 
-- **False `absent` (SDOT built, share ~ 0), 11 test faces:** asphalt walkways. One is an asphalt path behind a grass
-  planting strip, another an asphalt strip at the curb behind wheel stops; Mask2Former labels both Road or leaves them
-  out of Sidewalk. Seattle's inventory counts such surfaces as built.
-- **False `present` (SDOT absent, share > tau), 69 test faces:** driveways and paved aprons, which Vistas labels Sidewalk;
-  and the band's far ends: it reaches +-15 m along the street while panos need only be 12 m from an end, so a
-  cross street's sidewalk or a corner plaza can enter the band near an intersection. Both are fixable without training
-  (a narrower along-street window or a larger end buffer; a minimum along-street extent of walkway pixels to tell a
-  sidewalk from a driveway crossing).
+The test set has 80 errors at tau: 11 false `absent` and 69 false `present`. `gallery.csv` lists the panos of all 11
+false-absent faces and of the 20 highest-scoring false-present faces (31 faces, 141 pano rows). Only four of those views
+were looked at, so the causes below are what those four showed, not a count of causes over the 80.
+
+- **False `absent` (SDOT built, share ~ 0), 11 test faces.** In the views inspected: asphalt walkways. One is an asphalt
+  path behind a grass planting strip, another an asphalt strip at the curb behind wheel stops; Mask2Former labels both
+  Road or leaves them out of Sidewalk. Seattle's inventory counts such surfaces as built.
+- **False `present` (SDOT absent, share > tau), 69 test faces.** In the views inspected: driveways and paved aprons,
+  which Vistas labels Sidewalk; and the band's far ends: it reaches +-15 m along the street while panos need only be
+  12 m from an end, so a cross street's sidewalk or a corner plaza can enter the band near an intersection. Both are
+  fixable without training (a narrower along-street window or a larger end buffer; a minimum along-street extent of
+  walkway pixels to tell a sidewalk from a driveway crossing).
 - Vegetation is 32% of all band samples (A1). Treating it as occluded loses 21% coverage and does not help.
 
 ## 4. Caveats
@@ -225,7 +247,8 @@ camera may stand on the sidewalk and the 3-15 m band misses it), un-rectified ti
   sidewalks, when present, are mostly concrete and visible from the road. Cities with asphalt or gravel walkways, sparse
   or old coverage, or only Mapillary imagery will do worse (the Mapillary arm already does).
 - **The precision is the eligible population's** (17% absent): weighted by stratum, residential through primary, edges
-  >= 40 m, audited faces. Short edges, trunks, alleys and unaudited streets are outside it.
+  >= 40 m, audited faces. Short edges, trunks, alleys and unaudited streets are outside it. So are faces without a
+  binary SDOT verdict (#5222's `in_scope`, `truth2` in `none`/`present`): the ambiguous faces were never sampled.
 - **The discordant AUC passes on its point estimate;** its 95% CI (0.78-0.90) straddles 0.80. Side resolution is real
   (the swap null inverts to 0.16) but not yet shown to be >= 0.80 with confidence.
 - The band assumes flat ground and a 2.5 m camera; GSV equirects are not gravity-rectified (#113).
@@ -250,10 +273,45 @@ python scripts/footway_segmentation.py segment --in $WORK/views --out $WORK/labe
 python scripts/nosidewalk_zeroshot.py bands --work $WORK
 python scripts/nosidewalk_zeroshot.py manifest --out $WORK/input_manifest.json $WORK/views $WORK/labels
 
-# scoring, from the committed files alone (reproduces metrics.json exactly)
+# scoring, from the committed files alone (reproduces metrics.json, face_scores.csv, gallery.csv exactly)
 python scripts/nosidewalk_zeroshot.py osm-tags                         # optional; Overpass drifts
 python scripts/nosidewalk_zeroshot.py score --sp-face sp_face.csv.gz
+# the figure above, from face_scores.csv + metrics.json alone (needs matplotlib; no sp_face)
+python scripts/nosidewalk_zeroshot.py figures
 ```
+
+Any change to `scripts/nosidewalk_zeroshot.py` must re-run `score` on a copy of this data dir and diff `metrics.json`,
+`face_scores.csv` and `gallery.csv` against the committed files. `cmd_score`'s wiring has no unit test, and CI cannot
+run `score` (it needs `sp_face.csv.gz` from the Planning repo).
+
+### Where each number lives
+
+`metrics.json` keys are paths into the object; `ci95.<key>` holds the bootstrap interval of `primary.<key>`.
+
+| number in this doc | file | key or column |
+|---|---|---|
+| tau 0.0305; dev observed 89 | `metrics.json` | `tau_dev`; `n_dev_observed` |
+| 509 test, 497 observed, 145 observed on discordant streets | `metrics.json` | `n_test`, `n_test_observed`, `n_test_disc_observed` |
+| coverage 0.976 | `metrics.json` | `coverage` (and `primary.coverage`) |
+| AUC 0.947 / 0.923 | `metrics.json` | `primary.auc_w` / `primary.auc_u` |
+| precision 0.924, recall 0.721 (weighted); 0.941 / 0.720 (balanced) | `metrics.json` | `primary.precision_w`, `primary.recall_w`; `primary.precision_u`, `primary.recall_u` |
+| discordant AUC 0.844; swap null 0.158; difference 0.685 | `metrics.json` | `primary.disc_auc`; `primary.swap_disc_auc`; `primary.disc_minus_swap` |
+| street-mean 0.500; swap all faces 0.860 | `metrics.json` | `primary.street_mean_disc_auc`; `primary.swap_auc_w` |
+| prior AUC 0.591; method minus prior 0.356 | `metrics.json` | `primary.prior_auc_w`; `primary.auc_minus_prior` |
+| every 95% CI | `metrics.json` | `ci95.<same key>` |
+| verdict and each clause | `metrics.json` | `verdict`, `clauses`, `beats_prior` |
+| oracle 0.927 at tau 0.021 | `metrics.json` | `oracle_precision_w`, `oracle_test_tau` |
+| 11 false absent, 69 false present | `metrics.json` | `gallery_faces` |
+| crowd `m1`, `m2_k2`; OSM | `metrics.json` | `context.ps_m1_on_observed_test`, `context.ps_m2_k2_on_observed_test`, `context.osm_on_all_test` |
+| secondary variants table | `metrics.json` | `variants["gsv/<pool>/<band>/<share>"]` (`tau_dev` per variant) |
+| Mapillary arm | `metrics.json` | `mapillary` (`gsv_on_same_faces`, `mly_on_same_faces`) |
+| slices | `metrics.json` | `slices.<way_type, truth3, stratum, sdot_unit_offset_from_centerline, capture_year, occlusion, arterial>` |
+| per-face score, views, strata, weights | `face_scores.csv` | `score`, `n_views`, `n_observed`, `stratum`, `weight`, `split`, `truth2` |
+| 5 / 4 observed pano-sides per face (378 / 65) | `face_scores.csv` | `n_observed`, test rows with a `score` |
+| 31,974 eligible faces; strata and weights | `population.json` | `n_eligible_faces`, `population_by_stratum`, `sample_by_stratum` |
+| GSV pano counts (5,757 candidates, 2,358 panos, 4,716 views) | `gsv_views_summary.json` | `candidates`, `selected_panos`, `views` |
+| Mapillary counts (3.24 M images, 530 panos on 125 streets) | `mly_views_summary.json` | `images_360_in_tiles`, `selected_panos`, `edges_with_panos` |
+| figure | `docs/figures/nosidewalk-zeroshot/score_by_verdict.png` | from `face_scores.csv` (`score`, `truth2`, `split`) and `metrics.json` (`tau_dev`) |
 
 Coverage and imagery drift: the selected pano ids and capture dates are in `gsv_panos.csv` / `mly_panos.csv`, and
 `input_manifest.json.gz` holds the sha256 of every rendered view and label map used.

@@ -19,6 +19,8 @@
 #SBATCH --requeue
 set -euo pipefail
 : "${W:?set W}" "${STEP:?set STEP=gsv|segment}"
+# The defaults below are the environments of the 2026-11-27 run (one user's klone paths), kept
+# as a record of what ran. Anyone else: set PY_GPU, PY_NET, HF_HOME and PROJ_DATA to your own.
 PY_GPU=${PY_GPU:-/gscratch/makelab/jonf/envs/sidewalkcv2/bin/python}
 PY_NET=${PY_NET:-/gscratch/scrubbed/jfroehli/envs/nosidewalk-zs/bin/python}
 export HF_HOME=${HF_HOME:-/gscratch/scrubbed/$USER/hf}

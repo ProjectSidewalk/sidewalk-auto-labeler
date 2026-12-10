@@ -1,0 +1,31 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/758 [00:00<?, ?it/s]Loading weights:  23%|██▎       | 172/758 [00:00<00:00, 1647.87it/s]Loading weights:  44%|████▍     | 337/758 [00:01<00:02, 181.52it/s] Loading weights:  54%|█████▍    | 412/758 [00:02<00:02, 143.35it/s]Loading weights:  60%|██████    | 457/758 [00:02<00:02, 143.77it/s]Loading weights:  65%|██████▍   | 490/758 [00:02<00:01, 145.39it/s]Loading weights:  68%|██████▊   | 517/758 [00:03<00:02, 84.53it/s] Loading weights:  71%|███████   | 536/758 [00:04<00:03, 72.81it/s]Loading weights:  74%|███████▎  | 559/758 [00:04<00:02, 83.36it/s]Loading weights:  76%|███████▌  | 575/758 [00:04<00:02, 90.06it/s]Loading weights:  90%|█████████ | 685/758 [00:04<00:00, 206.26it/s]Loading weights:  96%|█████████▋| 730/758 [00:04<00:00, 236.39it/s]Loading weights: 100%|██████████| 758/758 [00:04<00:00, 155.55it/s]
+[transformers] [1mMask2FormerForUniversalSegmentation LOAD REPORT[0m from: facebook/mask2former-swin-large-mapillary-vistas-semantic
+Key                                                                                                                      | Status     | 
+-------------------------------------------------------------------------------------------------------------------------+------------+-
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+
+Notes:
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+segment: 3006 images, 3006 to do, device cuda, torch.float16, revision 4772b6bf101d91f2534c106dc524d906aeb3c68a
+  200/3006 (4.82 img/s, peak 3.1 GiB)
+  400/3006 (5.48 img/s, peak 3.1 GiB)
+  600/3006 (5.76 img/s, peak 3.1 GiB)
+  800/3006 (5.87 img/s, peak 3.1 GiB)
+  1000/3006 (5.95 img/s, peak 3.1 GiB)
+  1200/3006 (5.99 img/s, peak 3.1 GiB)
+  1400/3006 (6.04 img/s, peak 3.1 GiB)
+  1600/3006 (6.05 img/s, peak 3.1 GiB)
+  1800/3006 (6.05 img/s, peak 3.1 GiB)
+  2000/3006 (6.08 img/s, peak 3.1 GiB)
+  2200/3006 (6.09 img/s, peak 3.1 GiB)
+  2400/3006 (6.12 img/s, peak 3.1 GiB)
+  2600/3006 (6.14 img/s, peak 3.1 GiB)
+  2800/3006 (6.15 img/s, peak 3.1 GiB)
+  3000/3006 (6.16 img/s, peak 3.1 GiB)
+  3006/3006 (6.16 img/s, peak 3.1 GiB)
+segment: 3006 label maps -> /gscratch/scrubbed/jfroehli/nosidewalk-laurens-2026-12/work/labels
+bands: 3006 views, 3545 band samples per view -> /gscratch/scrubbed/jfroehli/nosidewalk-laurens-2026-12/work/view_bands.jsonl

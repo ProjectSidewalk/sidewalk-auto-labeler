@@ -11,3 +11,6 @@ runs/*/validation/validator_r3_* -text
 # checkout must not rewrite them. The figure PNG is binary.
 docs/overnight/data/nosidewalk_gemini/** text eol=lf
 docs/overnight/data/nosidewalk_gemini/**/*.png binary
+# Verbatim copies of the makelab2 archive drivers; SHA256SUMS records the host's bytes.
+scripts/makelab_archive/*.sh -text
+scripts/makelab_archive/SHA256SUMS -text

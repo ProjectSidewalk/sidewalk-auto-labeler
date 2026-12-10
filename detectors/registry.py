@@ -78,7 +78,10 @@ DetectorSpec = namedtuple('DetectorSpec', [
                                # on the curb line need not fit them. A tuple, not a mapping,
                                # so the spec pickles, deep-copies and serialises (#194).
                                # Empty for CurbRamp, so its fusion is unchanged.
-], defaults=(BORDER_EXCLUDE, None, ()))
+    'send_gate',               # the send-path gate rule a campaign of this type must be sent
+                               # under (send_to_ps.py; crosswalk_gate.RULE for Crosswalk), or
+                               # None: no gate, as for CurbRamp
+], defaults=(BORDER_EXCLUDE, None, (), None))
 
 # The FuseParams fields a DetectorSpec.fuse_overrides may set (#194; fuse_params_for refuses
 # any other key). The rule: an association knob that no other spec field owns and whose
@@ -110,8 +113,12 @@ SPECS = {
     # shallower detections land far short of their target. The cut sits on a 2.8125-deg cell
     # edge (row 272/512). Juneau: 4,400 -> 3,525 labels downtown, 60 -> 54 in the expansion.
     # CurbRamp stays ungated (None) for now.
+    # Send gate (crosswalk_gate.py): a Crosswalk label is sent only where the Vistas segmenter
+    # also sees crosswalk paint (docs/crosswalk-send-gate.md). The string is crosswalk_gate.RULE,
+    # written out because that module imports this one; a test pins the two together.
     CROSSWALK: DetectorSpec(CROSSWALK, 'detectors.crosswalk', 'CrosswalkDetector',
-                            0.05, 0.23, 0.23, True, BORDER_KEEP, 5.625),
+                            0.05, 0.23, 0.23, True, BORDER_KEEP, 5.625,
+                            send_gate='crosswalk_gate_v1'),
 }
 
 
