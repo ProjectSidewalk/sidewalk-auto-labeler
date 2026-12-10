@@ -4,7 +4,8 @@
 
 Added by Claude Opus 5.5 (`claude-opus-5-5`) after review 1 of PR 214, which is how this file reaches main (the
 overnight branch never had its own PR). Everything below the preface is the hand-off note as written on 12-08,
-except six small edits, each marked "corrected 2026-12-09" or "trimmed to the decision, 2026-12-09". Its "Nothing was sent; no PR" and "a copy of
+except six small edits, each marked "corrected 2026-12-09" or "trimmed to the decision, 2026-12-09", and one dated
+addendum ("Petersburg addendum, 2026-12-09", under Task 3's CurbRamp follow-up). Its "Nothing was sent; no PR" and "a copy of
 this file" lines describe the night itself.
 
 **Scratch names in the body, and what they are in the repo.** Files committed here sit in
@@ -116,11 +117,11 @@ labels as sent (0.722 as sent).
    Evansdale Hopen111) versus suppress-and-send.
 4. **Our Vistas gate (E1) in the send path.** (Trimmed to the decision, 2026-12-09.)
 5. **Mapillary detections** as a gate or training signal: unchanged from the plan. (Trimmed to the decision, 2026-12-09.)
-6. **Whether to commit Mapillary-derived caches/outputs** to the public repo: I committed aggregate JSONs (rates
-   and shares) plus two per-item files, the 190-card freeze (`e1_freeze_rating_pages_2026-12-08.json`: card ids,
-   E1 distances and keep flags) and `e3_predictions_r3.csv` (186 candidate label uids with the validator's
-   scores); no polygons and no Graph API caches (corrected 2026-12-09: it said "no per-label lists"). The rest stays
-   in the scratchpad and on klone.
+6. **What is committed:** aggregate JSONs (rates and shares) plus two per-item files, the 190-card freeze
+   (`e1_freeze_rating_pages_2026-12-08.json`: card ids, E1 distances and keep flags) and `e3_predictions_r3.csv`
+   (186 candidate label uids with the validator's scores). No polygons and no Graph API caches; the rest stays in
+   the scratchpad and on klone. (Trimmed to the decision, 2026-12-09; it was worded as a question and said "no
+   per-label lists".)
 7. **Neon as a recall teacher** for near crosswalks (E4): plan step 6 input; any new paid call is yours.
 8. **Rating anything new**: E3's 79 validator-verified additions (or a seeded sample of the 186 proposals),
    and whether Honolulu or Delavan becomes a blind prospective test. Your time, your call.

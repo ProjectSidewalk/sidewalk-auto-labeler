@@ -34,6 +34,8 @@ segmenter then looks at the same pano:
 
 The label is kept only if a pixel the segmenter calls crosswalk lies within 0.02 of it (x/W, y/H). The rule was
 frozen on Juneau: precision 0.958, keeping 0.967 of real crosswalks. It was not tuned on either city here.
+Juneau's panos are Mapillary, so this is the gate's first test on GSV imagery, a new source as well as two new cities
+(the pre-registration said otherwise; see its erratum of 2026-12-09).
 
 - **Freeze.** Each city's 80 cards were drawn at random from its sendable labels (confidence ≥ 0.23, rig mask,
   range gate). Their E1 verdicts were frozen and pushed (commit aa1718d) before any rating page existed.
@@ -45,7 +47,7 @@ frozen on Juneau: precision 0.958, keeping 0.967 of real crosswalks. It was not 
 
 | | Precision as sent | **Precision after E1** | **Real crosswalks E1 keeps** | FPs E1 removes | Unsure |
 |---|---|---|---|---|---|
-| Teaneck | 68/79 = 0.861 [0.77, 0.92] | **66/66 = 1.000 [0.95, 1.00]** | **66/68 = 0.971 [0.90, 0.99]** | 11/11 | 1 |
+| Teaneck | 68/79 = 0.861 [0.77, 0.92] | **66/66 = 1.000 [0.94, 1.00]** | **66/68 = 0.971 [0.90, 0.99]** | 11/11 | 1 |
 | St. Louis | 28/78 = 0.359 [0.26, 0.47] | **27/27 = 1.000 [0.88, 1.00]** | **27/28 = 0.964 [0.82, 0.99]** | 50/50 | 2 |
 | Pooled (secondary) | 96/157 = 0.611 [0.53, 0.68] | **93/93 = 1.000 [0.96, 1.00]** | **93/96 = 0.969 [0.91, 0.99]** | 61/61 | 3 |
 | Juneau (reference) | | 0.958 | 0.967 | | |

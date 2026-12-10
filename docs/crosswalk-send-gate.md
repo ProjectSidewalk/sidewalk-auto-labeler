@@ -241,11 +241,13 @@ Numbered as in the PR description. Decided by Jon, 2026-12-08:
 3. **The Mapillary-detection probe file stays out of the repo** (archived on the lab share); the
    reference rows reproduce only with `--probe`.
 4. **The gate is required for Crosswalk on every source.** The segmenter step is
-   source-agnostic, but all the evidence is Mapillary.
+   source-agnostic, but all the evidence is Mapillary. (Superseded 2026-12-09: the gate has
+   since been tested on GSV, in Teaneck and St. Louis; see "Prospective on GSV" above.)
 
 Still provisional:
 
-5. **Adopt the gate** on the strength of the two prospective pages above.
+5. **Adopt the gate** on the strength of the two prospective pages above (Rio Linda and
+   Richmond; since 2026-12-09 also the two GSV cities, Teaneck and St. Louis).
 6. **Radius 0.02**, as frozen on Juneau and applied unchanged to the prospective pages.
 7. **The breaker** (a sequence-level quarantine flag from the overnight E2) is not built: as
    frozen on Juneau it trips 12–35% of sequences elsewhere.

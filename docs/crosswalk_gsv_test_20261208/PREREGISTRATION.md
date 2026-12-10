@@ -120,3 +120,11 @@ a human match, and share of in-area human labels with an s4 match, each before a
 - **Sections 7 and 8** read the same gate files (`gsv_test.py table|human --gate <city>=<file>`).
 - **Unchanged:** areas, detection, sample (section 3), rating pages (section 5) and scoring (section 6). The panos
   saved for the rating pages are for display only and play no part in any verdict.
+
+### Erratum, 2026-12-09: Juneau is Mapillary, not GSV
+
+- **Section "Question"** says the gate "was frozen on Juneau (GSV pixels from the PS pano store)". That is wrong:
+  Juneau's panos are Mapillary (`imagery_source` in `runs/juneau/manifest.json` and
+  `runs/juneau_crosswalk/manifest.json`), as are those of the Rio Linda and Richmond rating pages. This test is
+  therefore the gate's first on GSV imagery, a new source as well as two new cities. Found in the closing check of
+  PR 214. No rule, sample, verdict or number changes.
