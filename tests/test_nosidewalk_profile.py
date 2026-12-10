@@ -7,7 +7,6 @@ selection rule and the guards on the test read. Everything runs on synthetic row
 committed band score is read here.
 """
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -149,6 +148,7 @@ def test_one_stretch_per_rendered_study_view_with_unique_city_ids():
     assert by['mly_a_7_left']['klass'] == 'absent' and by['mly_b_7_left']['klass'] == 'loose'
     assert by['mly_a_7_right']['klass'] == 'face'
     assert by['mly_b_7_left']['nearest_label_uid'] == 'laurens:1'
+    assert by['mly_a_7_left']['station_rank'] == 1 and by['mly_b_7_left']['station_rank'] == 2
     with pytest.raises(ValueError):
         npf.build_stretches(views[:2] + views[:1], _faces(), idx)
 
@@ -390,8 +390,306 @@ def test_face_read_writes_no_stretch_output_and_reads_once(score_env):
 def test_confirm_runs_once(score_env, tmp_path):
     cdir = tmp_path / 'confirm'
     cdir.mkdir()
+    for n in ('faces.csv', 'stretches.csv'):          # load_confirm_inputs is mocked; hashed only
+        (cdir / n).write_text('x\n', encoding='utf-8')
     _score(score_env, '--read-test', 'face', '--confirm', str(cdir))
     assert (cdir / 'score_confirm_face.json').exists()
     assert not (score_env / 'score_face.json').exists()     # the study's own read is untouched
     with pytest.raises(SystemExit, match='once'):
         _score(score_env, '--read-test', 'face', '--confirm', str(cdir))
+
+
+# --- added after review 1 of PR 216 (S1, S3, S4): pin the registered quantities -------------------
+
+import gzip  # noqa: E402
+import subprocess  # noqa: E402
+
+import nosidewalk_laurens as nl  # noqa: E402
+
+
+def test_reading():
+    assert npf.reading([0.01, 0.3], 13) == 'beats the baseline'
+    assert npf.reading([0.0, 0.3], 13) == 'undetermined at 13 streets'      # 0 is not above 0
+    assert npf.reading([-0.3, -0.01], 13) == 'below the baseline'
+    assert npf.reading([-0.1, 0.2], 13) == 'undetermined at 13 streets'
+    assert npf.reading(None, 4) == 'undetermined at 4 streets'
+
+
+def _scored_face(e, side, pattern, truth, tier, shares, split='test'):
+    full = 'absent' if (truth == 'absent' and tier == 'full') else (
+        'excluded' if truth == 'absent' else truth)
+    return [{'stretch_uid': f'laurens:v{e}{side}{i}', 'view_id': f'v{e}{side}{i}',
+             'face_uid': f'laurens:{e}:{side}', 'street_edge_id': e, 'pattern': pattern,
+             'face_truth': truth, 'face_truth_full': full, 'face_tier': tier, 'split': split,
+             's_m': 10.0 * (i + 1), 'observed': True, 'share': sh}
+            for i, sh in enumerate(shares)]
+
+
+def _registered_rows():
+    """12 discordant streets: q75 right on half, min tied everywhere (all zeros), min2 right on
+    all; plus 8 non-discordant streets so an all-streets bootstrap would differ."""
+    rows = []
+    for e in range(1, 13):
+        hi = 0.9 if e <= 6 else 0.1
+        rows += _scored_face(e, 'left', 'AP', 'absent', 'partial', [0.0, 0.05, hi, hi])
+        rows += _scored_face(e, 'right', 'AP', 'present', '',
+                             [0.0, 0.4 + e / 1000, 0.5 + e / 1000, 0.6 + e / 1000])
+    rng = np.random.default_rng(1)
+    for e in range(13, 21):
+        t = 'absent' if e < 17 else 'present'
+        for side in ('left', 'right'):
+            rows += _scored_face(e, side, 'AA' if t == 'absent' else 'PP', t,
+                                 'full' if t == 'absent' else '',
+                                 list(np.round(rng.uniform(0, 0.6, 4), 3)))
+    return rows
+
+
+def test_registered_comparison_sign_statistic_and_ci_source():
+    scored = _registered_rows()
+    refit = {c: 0.05 for c in npf.CANDIDATES}
+    blk = npf.face_block(scored, 'min2', refit, n_boot=200)
+    reg = blk['registered']
+    assert reg['n_streets'] == 12
+    assert reg['q75_disc_auc'] == pytest.approx(0.5)
+    assert reg['disc_auc']['min'] == pytest.approx(0.5)
+    assert reg['disc_minus_q75']['min2'] == pytest.approx(0.5)        # selected minus q75, not q75 minus
+    assert reg['reading'] == 'beats the baseline'                     # from min2's CI, not min's
+    assert npf.reading(reg['disc_minus_q75_ci95']['min'], 12) != 'beats the baseline'
+    # the CI is a street bootstrap over the discordant streets alone
+    rows = [r for r in npf.face_rows(scored, npf.face_table(scored)) if r['pattern'] == 'AP']
+    reps = nl.paired_bootstrap(rows, lambda smp: {'d': nl.metric_block(smp, 'truth', 'min2')['auc']
+                                                  - nl.metric_block(smp, 'truth', 'q75')['auc']},
+                               200)
+    assert reg['disc_minus_q75_ci95']['min2'] == nz.ci(reps, 'd')
+    assert npf.face_block(scored, 'q75', refit, n_boot=50)['registered']['reading'] == \
+        'no change selected'
+    few = [r for r in scored if r['street_edge_id'] in (1, 2, 7, 8)]
+    reg4 = npf.face_block(few, 'min2', refit, n_boot=50)['registered']
+    assert reg4['disc_minus_q75_ci95']['min2'] is None                # below 10 streets: no CI
+    assert reg4['reading'] == 'undetermined at 4 streets'
+
+
+def test_pooled_rate_weights_pairs_not_faces():
+    g = {'f1': ([0.0, 0.1], [0.5]),                 # 2 pairs, rate 1
+         'f2': ([0.4], [0.4, 0.2, 0.3])}            # 3 pairs: tie, loss, loss -> 1/6
+    r = npf.within_face_rate(g)
+    assert r['pooled'] == pytest.approx(2.5 / 5)
+    assert r['mean_face'] == pytest.approx((1 + 0.5 / 3) / 2)
+
+
+def test_p_value_is_upper_tail_with_add_one():
+    g = {k: ([0.0], [1.0]) for k in 'abc'}           # observed 1.0; null hits 1.0 w.p. 1/8
+    res = npf.within_face_null(g, n_perm=400, seed=7)
+    null = res['null']
+    assert res['observed'] == 1.0
+    assert 0 < sum(x == 1.0 for x in null) < len(null)
+    assert res['p_one_sided'] == pytest.approx((1 + sum(x >= 1.0 for x in null)) / 401)
+    assert res['p_one_sided'] < 0.5
+
+
+def test_within_face_ci_resamples_streets():
+    g = {'a1': ([0.0], [1.0]), 'a2': ([0.0], [1.0]), 'a3': ([0.0], [1.0]), 'b1': ([1.0], [0.0])}
+    street = {'a1': 'A', 'a2': 'A', 'a3': 'A', 'b1': 'B'}
+    ci = npf.within_face_ci(g, street, n_boot=400, seed=3)
+    assert ci[0] == 0.0 and ci[1] == 1.0          # both-B reps (p = 1/4) give 0; faces would not
+
+
+def test_one_class_faces_are_dropped():
+    rows = [dict(face_uid='h', face_truth='absent', klass='absent', truth='absent', share=0.1,
+                 observed=True)]
+    assert npf.groups_from_rows(rows, npf.TIERS['all']) == {}
+
+
+def test_run2_follows_station_order():
+    pts = [(10.0, 0.0), (30.0, 0.0), (20.0, 0.9), (40.0, 0.9)]   # stations 10, 20, 30, 40
+    assert npf.face_stats(pts)['run2'] == pytest.approx(0.9)     # 0, .9, 0, .9 -> no low pair
+
+
+def test_rule_order_and_radii_edges():
+    st = npf.stretch_truth
+    own = [_foot(50, 1)]
+    assert st('absent', 75.0, [_foot(50, 1, [npf.TAG_NS])], [], [90.0]) == ('excluded', 'sideless')
+    assert st('absent', 65.0, own, [], [65.0]) == ('excluded', 'edge')     # edge before sideless
+    assert st('absent', 52.0, own, [62.0], []) == ('excluded', 'label_conflict')  # anchor at 10 m
+    assert st('absent', 75.0, own, [], [95.0]) == ('excluded', 'sideless')        # sideless at 20 m
+    assert st('absent', 75.0, own, [], [95.01]) == ('present', 'loose')
+    assert st('absent', 75.0, own, [], [115.0]) == ('present', 'loose')
+    assert st('absent', 75.0, [_foot(50, 1), _foot(10, 2, [npf.TAG_NS])], [], []) == \
+        ('excluded', 'tag')                                                       # any own label
+    tc = npf.truth_columns
+    assert tc('absent', 60.0, own, [], [])['truth_dist'] == 'absent'
+    assert tc('absent', 70.0, own, [], [])['truth_dist'] == 'excluded'
+    assert tc('absent', 70.01, own, [], [])['truth_dist'] == 'present'
+    assert tc('absent', 75.0, [_foot(50, 1, [npf.TAG_NS])], [80.0], [])['truth_tag_absent'] == \
+        'excluded'                                                                # tag_conflict stays
+    assert tc('absent', 65.0, own, [], [])['truth_edge_anchor_present'] == 'excluded'
+    assert tc('absent', 57.5, own, [], [])['truth_r7_15'] == 'absent'
+    assert tc('absent', 57.6, own, [], [])['truth_r7_15'] == 'excluded'
+    assert tc('absent', 80.0, own, [], [])['truth_r15_30'] == 'excluded'
+    assert tc('absent', 80.01, own, [], [])['truth_r15_30'] == 'present'
+
+
+def test_split_filters(score_env):
+    rows = [{'split': 'dev', 'v': 1}, {'split': 'test', 'v': 2}]
+    assert npf.dev_rows(rows) == [rows[0]]
+    with pytest.raises(ValueError):
+        npf.laurens_dev([{'split': 'test', 'stretch_uid': 'laurens:x', 'source': 'mly'}], {},
+                        ID2LABEL)
+    prereg = json.loads((score_env / 'prereg.json').read_text(encoding='utf-8'))
+    b = _synthetic_bundle()
+    base = npf.run_read(b, prereg, ['face'])
+    extra = [dict(r, split='dev', stretch_uid=r['stretch_uid'] + 'd', view_id=r['view_id'] + 'd',
+                  face_uid=r['face_uid'].replace('laurens:', 'laurens:9'),
+                  street_edge_id='9' + str(r['street_edge_id'])) for r in b['stretches']]
+    for r in extra:
+        b['bands'][r['view_id']] = _band(r['view_id'], 0.99)
+    b['stretches'] = b['stretches'] + extra
+    assert npf.run_read(b, prereg, ['face']) == base               # dev rows never enter a read
+
+
+def test_load_band_subset_parses_only_wanted(tmp_path):
+    p = tmp_path / 'b.jsonl.gz'
+    with gzip.open(p, 'wt', encoding='utf-8') as f:
+        f.write(json.dumps({'view_id': 'keep', 'all': [1]}) + '\n')
+        f.write('{"view_id": "test_view", "all": [NOT JSON\n')
+    assert npf.load_band_subset(p, {'keep'}) == {'keep': {'view_id': 'keep', 'all': [1]}}
+    with gzip.open(p, 'wt', encoding='utf-8') as f:
+        f.write('{"other": 1}\n')
+    with pytest.raises(ValueError):
+        npf.load_band_subset(p, {'keep'})
+
+
+def test_score_guards_every_pinned_path(score_env, monkeypatch, tmp_path):
+    seen = []
+    monkeypatch.setattr(npf, 'git_dirty', lambda paths: seen.extend(paths) or [])
+    _score(score_env, '--read-test', 'face')
+    assert {npf.SCRIPT_PATH, score_env / 'prereg.json', score_env / 'stretches.csv'} <= set(seen)
+    cdir = tmp_path / 'c'
+    cdir.mkdir()
+    for n in ('faces.csv', 'stretches.csv'):
+        (cdir / n).write_text('x\n', encoding='utf-8')
+    seen.clear()
+    _score(score_env, '--read-test', 'face', '--confirm', str(cdir))
+    assert {cdir / 'faces.csv', cdir / 'stretches.csv'} <= set(seen)
+
+
+def test_check_prereg_compares_both_ways(score_env, monkeypatch):
+    p = score_env / 'prereg.json'
+    base = {'stretches.csv': 'a' * 64, 'faces.csv': 'b' * 64}
+    monkeypatch.setattr(npf, 'input_hashes', lambda args: dict(base, extra='f' * 64))
+    with pytest.raises(SystemExit, match='inputs differ'):
+        npf.check_prereg(p, None)
+    monkeypatch.setattr(npf, 'input_hashes', lambda args: {'faces.csv': 'b' * 64})
+    with pytest.raises(SystemExit, match='inputs differ'):
+        npf.check_prereg(p, None)
+
+
+def test_all_after_face_leaves_the_face_read_untouched(score_env):
+    _score(score_env, '--read-test', 'face')
+    before = (score_env / 'score_face.json').read_bytes()
+    _score(score_env, '--read-test', 'all')
+    assert (score_env / 'score_face.json').read_bytes() == before
+
+
+def test_dev_restamp_after_a_read_needs_an_amendment(tmp_path):
+    assert npf.amendments_for(tmp_path, None, '2026-12-10') == []
+    (tmp_path / 'prereg.json').write_text(json.dumps({'amendments': [{'n': 1}]}), encoding='utf-8')
+    assert npf.amendments_for(tmp_path, None, '2026-12-10') == [{'n': 1}]
+    (tmp_path / 'score_face.json').write_text('{}', encoding='utf-8')
+    with pytest.raises(SystemExit, match='--amend'):
+        npf.amendments_for(tmp_path, None, '2026-12-10')
+    out = npf.amendments_for(tmp_path, 'add face_reread', '2026-12-10')
+    assert out[-1] == {'n': 2, 'date_utc': '2026-12-10', 'reason': 'add face_reread',
+                       'after_reads': ['score_face.json']}
+
+
+def _git(repo, *a):
+    subprocess.run(['git', '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', *a],
+                   cwd=repo, check=True, capture_output=True)
+
+
+def test_git_dirty_real_repo_flags_ignored_untracked_and_modified(tmp_path):
+    repo = tmp_path / 'repo'
+    repo.mkdir()
+    _git(repo, 'init', '-q')
+    (repo / '.gitignore').write_text('runs/\n', encoding='utf-8')
+    (repo / 'clean.csv').write_text('a\n', encoding='utf-8')
+    (repo / 'mod.csv').write_text('a\n', encoding='utf-8')
+    _git(repo, 'add', '.')
+    _git(repo, 'commit', '-q', '-m', 'x')
+    (repo / 'mod.csv').write_text('b\n', encoding='utf-8')
+    (repo / 'new.csv').write_text('a\n', encoding='utf-8')
+    (repo / 'runs').mkdir()
+    (repo / 'runs' / 'prereg.json').write_text('{}', encoding='utf-8')
+    assert npf.git_dirty([repo / 'clean.csv'], cwd=repo) == []
+    for name in ('mod.csv', 'new.csv', 'runs/prereg.json'):
+        assert npf.git_dirty([repo / name], cwd=repo), name
+    assert npf.git_dirty([repo / 'clean.csv'], cwd=tmp_path)       # not a repo: dirty
+
+
+def test_face_rows_drop_unknown_faces():
+    scored = (_scored_face(1, 'left', 'AP', 'absent', 'partial', [0.0, 0.1])
+              + _scored_face(1, 'right', 'AP', 'unknown', '', [0.5, 0.6]))
+    rows = npf.face_rows(scored, npf.face_table(scored))
+    assert [r['face_uid'] for r in rows] == ['laurens:1:left']
+
+
+def test_q75_is_eligible_without_a_seattle_number():
+    sel, elig = npf.select_candidate({'q75': 0.8, 'min': 0.7}, {})
+    assert sel == 'q75' and elig == ['q75']
+
+
+def test_face_point_full_tier_and_both_taus():
+    scored = []
+    for e, (truth, tier, sh) in enumerate([('absent', 'partial', [0.04, 0.04]),
+                                           ('absent', 'full', [0.2, 0.2]),
+                                           ('present', '', [0.1, 0.1]),
+                                           ('present', '', [0.5, 0.5])], 1):
+        scored += _scored_face(e, 'left', 'AP', truth, tier, sh)
+    rows = npf.face_rows(scored, npf.face_table(scored))
+    pt = npf.face_point(rows, {c: 0.3 for c in npf.CANDIDATES})
+    assert pt['auc|q75'] == pytest.approx(0.75)
+    assert pt['full_auc|q75'] == pytest.approx(0.5)        # partial face excluded from full tier
+    assert pt['recall@refit|q75'] == pytest.approx(1.0)    # both absent faces under 0.3
+    assert pt['recall@seattle|q75'] != pt['recall@refit|q75']   # SEATTLE_TAU, not the refit
+
+
+def test_run_read_takes_selection_tau_and_reps_per_source(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(npf, 'face_block', lambda scored, sel, tau, n_boot:
+                        seen.setdefault(scored[0]['source'], (sel, tau, n_boot)) and {})
+    prereg = {'selected': {'gsv': 'min2', 'mly': 'q75'},
+              'refit_tau': {'gsv': {'q75': 0.1}, 'mly': {'q75': 0.2}}, 'n_boot': 37, 'n_perm': 5}
+    npf.run_read(_synthetic_bundle(), prereg, ['face'])
+    assert seen == {'gsv': ('min2', {'q75': 0.1}, 37), 'mly': ('q75', {'q75': 0.2}, 37)}
+
+
+def test_score_passes_confirm_and_keeps_the_seattle_block(score_env, monkeypatch, tmp_path):
+    calls = []
+
+    def fake(bundle, prereg, parts, confirm=False):
+        calls.append(confirm)
+        return {'face': {}, 'seattle_test_descriptive': {'x': 1}}
+    monkeypatch.setattr(npf, 'run_read', fake)
+    _score(score_env, '--read-test', 'face')
+    face = json.loads((score_env / 'score_face.json').read_text(encoding='utf-8'))
+    assert face['seattle_test_descriptive'] == {'x': 1} and face['git_head'] is not None
+    cdir = tmp_path / 'c2'
+    cdir.mkdir()
+    for n in ('faces.csv', 'stretches.csv'):
+        (cdir / n).write_text('x\n', encoding='utf-8')
+    _score(score_env, '--read-test', 'face', '--confirm', str(cdir))
+    assert calls == [False, True]
+    stamp = json.loads((cdir / 'score_confirm_face.json').read_text(encoding='utf-8'))
+    assert len(stamp['confirm_inputs_sha256']) == 2
+
+
+def test_git_dirty_reports_a_git_status_failure(monkeypatch, tmp_path):
+    real = subprocess.run
+
+    def fake(cmd, **kw):
+        if cmd[:2] == ['git', 'status']:
+            return subprocess.CompletedProcess(cmd, 128, '', 'boom')
+        return real(cmd, **kw)
+    monkeypatch.setattr(npf.subprocess, 'run', fake)
+    assert any('git status failed' in d for d in npf.git_dirty([npf.SCRIPT_PATH]))

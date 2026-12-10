@@ -1195,11 +1195,18 @@ python scripts/nosidewalk_profile.py stretches   # truth + geometry only -> docs
 python scripts/nosidewalk_profile.py dev         # DEV ONLY (Laurens dev streets, Seattle dev split):
                                                  #   dev.json + prereg.json (sha256 of every input + script)
 python scripts/nosidewalk_profile.py figures     # committed files only -> docs/figures/nosidewalk-profile/
+                                                 #   (code in nosidewalk_profile_figures.py, NOT hash-pinned)
+python scripts/nosidewalk_profile.py dev --amend "<reason>"   # required to re-stamp after any read; appended,
+                                                 #   dated, to prereg.json amendments
 # STAGE 2 ONLY, after Jon's decision A. Refuses without --read-test, without a matching prereg.json,
-# with uncommitted changes to the script / prereg.json / stretches.csv, and on a second read:
+# if the script / prereg.json / stretches.csv are modified, untracked or git-ignored (so not from runs/),
+# and on a second read. The read stamps the git HEAD:
 python scripts/nosidewalk_profile.py score --read-test face   # the registered face-level test
 python scripts/nosidewalk_profile.py score --read-test all    # + stretch level (T1, underpowered)
-python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>   # confirmation set, ONCE
+# Confirmation set, ONCE: a later snapshot's faces.csv (nosidewalk_laurens.py faces --out <dir>), then its
+# stretches; <dir>'s faces.csv and stretches.csv must be committed, and their hashes go into the read:
+python scripts/nosidewalk_profile.py stretches --snapshot <later snapshot dir> --faces <dir>/faces.csv --out <dir>
+python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>
 ```
 
 ## Position check and reposition

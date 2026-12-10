@@ -1,6 +1,35 @@
 {
- "check_q75_equals_209_face_score": {
-  "max_abs_diff": 0.0,
+ "baseline_208_published_scores": {
+  "gsv": {
+   "test_disc_q75_auc": 0.6390532544378699,
+   "test_disc_q75_auc_ci95": [
+    0.41420118343195267,
+    0.8165680473372781
+   ],
+   "test_disc_streets": 13,
+   "test_disc_streets_absent_side_lower": 8.0,
+   "test_q75_auc": 0.8534766396139505,
+   "test_q75_full_tier_auc": 0.9184397163120568,
+   "test_q75_partial_vs_present_auc": 0.7481311098332375
+  },
+  "mly": {
+   "test_disc_q75_auc": 0.5739644970414202,
+   "test_disc_q75_auc_ci95": [
+    0.2838757396449704,
+    0.8461538461538461
+   ],
+   "test_disc_streets": 13,
+   "test_disc_streets_absent_side_lower": 7.0,
+   "test_q75_auc": 0.8013482199283758,
+   "test_q75_full_tier_auc": 0.874468085106383,
+   "test_q75_partial_vs_present_auc": 0.6943435391800726
+  },
+  "note": "#208's published q75 face scores; score re-derives the discordant AUC and CI as face.<src>.registered.q75_disc_auc / q75_disc_auc_ci95",
+  "source": "docs/data/nosidewalk_laurens/face_scores.csv"
+ },
+ "check_q75_equals_208_face_score": {
+  "committed_decimals": 6,
+  "max_abs_diff": 4.986868981649017e-07,
   "n": 126
  },
  "laurens_dev": {

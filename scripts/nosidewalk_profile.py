@@ -33,7 +33,6 @@ second read of the same kind. Stdlib + numpy; matplotlib for figures.
 """
 import argparse
 import json
-import math
 import re
 import subprocess
 import sys
@@ -61,7 +60,7 @@ SCRIPT_PATH = Path(__file__).resolve()
 
 # --- pre-registered constants (docs/nosidewalk-profile.md, "Pre-registration") ---------------
 CITY = nl.CITY
-SEED = nl.SEED                       # 20261208, #209's seed
+SEED = nl.SEED                       # 20261208, #208's seed
 N_BOOT = 2000
 N_PERM = 2000
 N_SHUFFLE = 200                      # run2 with station order shuffled (attribution)
@@ -76,8 +75,10 @@ CANDIDATES = ('q75', 'min', 'min2', 'run2')          # also the tie-break order
 TIERS = {'all': ('anchor', 'bounded', 'loose'), 'strict': ('anchor', 'bounded')}
 MIN_FACE_VIEWS = nz.MIN_OBSERVED_PANOS               # 2
 REACH_LATERAL_M = (3.0, 8.0)                         # sidewalk distance from the camera
-SEATTLE_TAU = nl.SEATTLE_TAU_GSV                     # used for both sources, as in #209
+SEATTLE_TAU = nl.SEATTLE_TAU_GSV                     # used for both sources, as in #208
 READS = ('face', 'all')
+DISC_CI_MIN_STREETS = nl.DISC_CI_MIN_STREETS     # 10: no discordant CI below this (#208)
+READ_MARKERS = ('score_face.json', 'score_all.json')
 
 
 # --- STRETCH RULES: label feet and stretch truth ------------------------------------------------
@@ -345,7 +346,7 @@ def select_candidate(laurens_auc, seattle_auc, candidates=CANDIDATES):
 
 
 def refit_taus(rows):
-    """Per statistic: nz.threshold_for_recall on these face rows (unweighted, as #209)."""
+    """Per statistic: nz.threshold_for_recall on these face rows (unweighted, as #208)."""
     out = {}
     for c in CANDIDATES:
         rr = [r for r in rows if r[c] is not None]
@@ -408,7 +409,8 @@ def shuffled_run2_auc(rows, n_shuffle=N_SHUFFLE, seed=SEED):
 
 def face_block(scored, selected, refit, n_boot=N_BOOT):
     """Face-level numbers for one source: the registered comparison (selected minus q75 on the
-    discordant streets, a street bootstrap over those streets alone, as #209's discordant CI)
+    discordant streets, a street bootstrap over those streets alone, as #208's discordant CI;
+    null below DISC_CI_MIN_STREETS streets, as #208)
     and everything reported beside it on the same faces."""
     table = face_table(scored)
     rows = face_rows(scored, table)
@@ -423,7 +425,7 @@ def face_block(scored, selected, refit, n_boot=N_BOOT):
         for c in CANDIDATES[1:]:
             out[f'{c}-q75'] = None if out[c] is None or out['q75'] is None else out[c] - out['q75']
         return out
-    dreps = nl.paired_bootstrap(disc, disc_fn, n_boot) if disc else []
+    dreps = nl.paired_bootstrap(disc, disc_fn, n_boot) if n_disc >= DISC_CI_MIN_STREETS else []
     dpoint = disc_fn(disc)
     reg = {'selected': selected, 'n_streets': n_disc, 'n_faces': len(disc),
            'q75_disc_auc': dpoint['q75'], 'q75_disc_auc_ci95': nz.ci(dreps, 'q75'),
@@ -626,13 +628,26 @@ def script_sha256():
     return nl.lf_sha256(SCRIPT_PATH)
 
 
-def git_dirty(paths):
-    """Paths among `paths` with uncommitted changes (or untracked), per `git status`."""
-    r = subprocess.run(['git', 'status', '--porcelain', '--', *[str(p) for p in paths]],
-                       cwd=REPO_ROOT, capture_output=True, text=True)
+def git_dirty(paths, cwd=REPO_ROOT):
+    """Paths among `paths` that are not committed as they stand: untracked or ignored (a file
+    under a .gitignore'd directory such as runs/ is neither tracked nor listed by a plain
+    `git status`: review 1, S1), or modified. A git failure counts as dirty."""
+    out = []
+    for p in paths:
+        r = subprocess.run(['git', 'ls-files', '--error-unmatch', '--', str(p)], cwd=cwd,
+                           capture_output=True, text=True)
+        if r.returncode != 0:
+            out.append(f'{p} (not tracked)')
+    r = subprocess.run(['git', 'status', '--porcelain', '--ignored', '--',
+                        *[str(p) for p in paths]], cwd=cwd, capture_output=True, text=True)
     if r.returncode != 0:
-        return [f'(git status failed: {r.stderr.strip()})']
-    return [ln[3:] for ln in r.stdout.splitlines() if ln.strip()]
+        return out + [f'(git status failed: {r.stderr.strip()})']
+    return out + [ln[3:] for ln in r.stdout.splitlines() if ln.strip()]
+
+
+def git_head(cwd=REPO_ROOT):
+    r = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=cwd, capture_output=True, text=True)
+    return r.stdout.strip() if r.returncode == 0 else None
 
 
 # --- stretches ---------------------------------------------------------------------------------
@@ -807,7 +822,7 @@ def seattle_block(faces, views_by_src, bands, id2label, n_boot=N_BOOT):
 def laurens_dev(stretches, bands, id2label, n_boot=N_BOOT, n_perm=N_PERM):
     """Every Laurens dev number for both sources. Refuses a test-split row."""
     require_split(stretches, 'dev')
-    out, views_out, faces_out = {}, [], []
+    out, views_out, faces_out, q75_raw = {}, [], [], {}
     for src in SOURCES:
         rr = [r for r in stretches if r['source'] == src]
         scored = score_views(rr, bands, id2label)
@@ -834,35 +849,97 @@ def laurens_dev(stretches, bands, id2label, n_boot=N_BOOT, n_perm=N_PERM):
                               'share': _r6(r['share']),
                               'share_near': _r6(nshare[r['stretch_uid']])})
         for r in rows:
+            q75_raw[(src, r['face_uid'])] = r['q75']
             faces_out.append({'source': src, 'face_uid': r['face_uid'], 'pattern': r['pattern'],
                               'truth': r['truth'], 'tier': r['tier'],
                               'n_observed': r['n_observed'],
                               **{c: _r6(r[c]) for c in CANDIDATES}})
-    return out, views_out, faces_out
+    return out, views_out, faces_out, q75_raw
 
 
 def _r6(v):
     return '' if v is None else round(float(v), 6)
 
 
-def check_209_q75(faces_out, laurens_data):
-    """q75 recomputed here must equal #209's committed face score (the arm is unchanged)."""
+def check_208_q75(q75_raw, laurens_data):
+    """Unrounded q75 recomputed here against #208's committed face score (6 decimals): the arm is
+    unchanged when every difference is within that rounding."""
     fs = {r['face_uid']: r for r in nz.read_csv(Path(laurens_data) / 'face_scores.csv')}
     diffs = []
-    for r in faces_out:
-        c = fs.get(r['face_uid'], {}).get(f"score_{r['source']}")
+    for (src, uid), q in sorted(q75_raw.items()):
+        c = fs.get(uid, {}).get(f'score_{src}')
         if c not in (None, ''):
-            diffs.append(abs(float(r['q75']) - float(c)))
-    return {'n': len(diffs), 'max_abs_diff': max(diffs) if diffs else None}
+            diffs.append(abs(q - float(c)))
+    return {'n': len(diffs), 'max_abs_diff': max(diffs) if diffs else None,
+            'committed_decimals': 6}
+
+
+def baseline_208(laurens_data, n_boot=N_BOOT):
+    """The registered comparison's baselines from #208's committed, already published face
+    scores (face_scores.csv, q75 per source): no band is read. On the test split: discordant AUC
+    with a street bootstrap over those streets, the streets where the absent side scores lower
+    (ties 1/2), overall, partial-vs-present and full-tier AUC (review 1, S5)."""
+    rows = []
+    for r in nz.read_csv(Path(laurens_data) / 'face_scores.csv'):
+        if r['split'] != 'test':
+            continue
+        rows.append(dict(r, street_edge_id=int(r['street_edge_id']),
+                         stratum='D' if r['pattern'] == 'AP' else 'O',
+                         **{f'score_{s}': nl._f(r[f'score_{s}']) for s in SOURCES}))
+    out = {}
+    for src in SOURCES:
+        k = f'score_{src}'
+        disc = [r for r in rows if r['pattern'] == 'AP']
+        streets = sorted({r['street_edge_id'] for r in disc})
+        lower = 0.0
+        for e in streets:
+            a = [r[k] for r in disc if r['street_edge_id'] == e and r['truth'] == 'absent']
+            p = [r[k] for r in disc if r['street_edge_id'] == e and r['truth'] == 'present']
+            if a and p and a[0] is not None and p[0] is not None:
+                lower += (a[0] < p[0]) + 0.5 * (a[0] == p[0])
+        reps = nl.paired_bootstrap(disc, lambda smp: {'auc': nl.metric_block(smp, 'truth', k)
+                                                      .get('auc')}, n_boot)
+        part = [r for r in rows if r['tier'] == 'partial' or r['truth'] == 'present']
+        out[src] = {'test_disc_streets': len(streets),
+                    'test_disc_q75_auc': nl.metric_block(disc, 'truth', k).get('auc'),
+                    'test_disc_q75_auc_ci95': nz.ci(reps, 'auc'),
+                    'test_disc_streets_absent_side_lower': lower,
+                    'test_q75_auc': nl.metric_block(rows, 'truth', k).get('auc'),
+                    'test_q75_partial_vs_present_auc': nl.metric_block(part, 'truth', k).get('auc'),
+                    'test_q75_full_tier_auc': nl.metric_block(rows, 'truth_full', k).get('auc')}
+    return {'source': _rel(Path(laurens_data) / 'face_scores.csv'),
+            'note': "#208's published q75 face scores; score re-derives the discordant AUC and CI "
+                    'as face.<src>.registered.q75_disc_auc / q75_disc_auc_ci95', **out}
+
+
+def dev_rows(rows):
+    """The dev-split stretches; `laurens_dev` refuses anything else."""
+    return [r for r in rows if r['split'] == 'dev']
+
+
+def amendments_for(P, amend, today):
+    """The amendment list for prereg.json: the previous list, plus `amend` if given. Refuses
+    to re-stamp after a read (a score_*.json in P) without --amend (review 1, S3)."""
+    old = P / 'prereg.json'
+    prev = json.loads(old.read_text(encoding='utf-8')).get('amendments', []) if old.exists() \
+        else []
+    reads = [m for m in READ_MARKERS if (P / m).exists()]
+    if reads and not amend:
+        raise SystemExit(f'dev: {reads} exist, so a test read has happened; re-stamping '
+                         'prereg.json now is an amendment: pass --amend "<reason>"')
+    if amend:
+        prev = prev + [{'n': len(prev) + 1, 'date_utc': today, 'reason': amend,
+                        'after_reads': reads}]
+    return prev
 
 
 def cmd_dev(args):
     nl.check_pin()
     L, S, P = Path(args.laurens_data), Path(args.seattle_data), Path(args.data)
-    stretches = [r for r in read_stretches(P / 'stretches.csv') if r['split'] == 'dev']
-    require_split(stretches, 'dev')
+    amendments = amendments_for(P, args.amend, datetime.now(timezone.utc).date().isoformat())
+    stretches = dev_rows(read_stretches(P / 'stretches.csv'))
     bands = load_band_subset(L / 'view_bands.jsonl.gz', {r['view_id'] for r in stretches})
-    lau, views_out, faces_out = laurens_dev(stretches, bands, id2label_of(L),
+    lau, views_out, faces_out, q75_raw = laurens_dev(stretches, bands, id2label_of(L),
                                             args.n_boot, args.n_perm)
     sea_faces = seattle_rows([r for r in nz.read_csv(S / 'face_scores.csv')
                               if r['split'] == 'dev'], 'dev')
@@ -883,7 +960,8 @@ def cmd_dev(args):
                           'selected_minus_q75_laurens_dev_ci95':
                               lau[src]['ci95'].get(f'auc_minus_q75|{sel}') if d is not None else None}
     dev = {'laurens_dev': lau, 'seattle_dev': sea, 'selection': selection,
-           'check_q75_equals_209_face_score': check_209_q75(faces_out, L),
+           'check_q75_equals_208_face_score': check_208_q75(q75_raw, L),
+           'baseline_208_published_scores': baseline_208(L, args.n_boot),
            'n_boot': args.n_boot, 'n_perm': args.n_perm, 'seed': SEED,
            'test_split_band_scores_read': False}
     nz.write_json(P / 'dev.json', dev)
@@ -907,10 +985,10 @@ def cmd_dev(args):
         'min_face_views': MIN_FACE_VIEWS, 'pin': {'commit': nl.PIN_COMMIT,
                                                   'nz_sha256_lf': nl.PIN_NZ_SHA256},
         'script': _rel(SCRIPT_PATH), 'script_sha256': script_sha256(),
-        'inputs_sha256': input_hashes(args)}
+        'inputs_sha256': input_hashes(args), 'amendments': amendments}
     nz.write_json(P / 'prereg.json', prereg)
     print(json.dumps({'selection': selection,
-                      'q75_check': dev['check_q75_equals_209_face_score']}, indent=1))
+                      'q75_check': dev['check_q75_equals_208_face_score']}, indent=1))
 
 
 # --- score (stage 2: NOT run in stage 1) ---------------------------------------------------------
@@ -981,7 +1059,10 @@ def cmd_score(args):
         raise SystemExit('score: pass --read-test face|all; reading the test split is a '
                          'decision (docs/nosidewalk-profile.md, decision A), not a default')
     P = Path(args.data)
-    dirty = git_dirty([SCRIPT_PATH, P / 'prereg.json', P / 'stretches.csv'])
+    guarded = [SCRIPT_PATH, P / 'prereg.json', P / 'stretches.csv']
+    if args.confirm:
+        guarded += [Path(args.confirm) / 'faces.csv', Path(args.confirm) / 'stretches.csv']
+    dirty = git_dirty(guarded)
     if dirty:
         raise SystemExit(f'score: uncommitted changes to {dirty}; commit before a test read')
     prereg = check_prereg(P / 'prereg.json', args)
@@ -995,7 +1076,12 @@ def cmd_score(args):
     res = run_read(bundle, prereg, parts, confirm=bool(args.confirm))
     stamp = {'read_at_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
              'prereg_sha256': nl.lf_sha256(P / 'prereg.json'),
-             'script_sha256': script_sha256(), 'confirm': bool(args.confirm)}
+             'script_sha256': script_sha256(), 'git_head': git_head(),
+             'confirm': bool(args.confirm)}
+    if args.confirm:
+        stamp['confirm_inputs_sha256'] = {
+            _rel(Path(args.confirm) / n): sha256_input(Path(args.confirm) / n)
+            for n in ('faces.csv', 'stretches.csv')}
     if 'face' in parts:
         face = {'read': 'face', **stamp, 'face': res['face']}
         if 'seattle_test_descriptive' in res:
@@ -1008,276 +1094,11 @@ def cmd_score(args):
 
 # --- figures --------------------------------------------------------------------------------------
 
-C_ABSENT, C_PRESENT, C_EXCL = nl.FIG_ABSENT, nl.FIG_PRESENT, '#9c9c9c'
-INK, INK2, GRID = nl.FIG_INK, nl.FIG_INK2, nl.FIG_GRID
-SRC_LABEL = {'mly': 'Mapillary', 'gsv': 'GSV'}
-SRC_MARK = {'mly': 'o', 'gsv': 's'}
-N_EXAMPLES = 6
-
-ALT = {
-    'view_reach': 'Two panels. Left: bar histogram of where the band samples fall along the '
-                  'street at 3 to 8 m from the camera; they span about plus or minus 7.75 m, '
-                  'most within 3 m. Right: cumulative share of study faces against the share '
-                  'of a face within that reach of one of its views; the median is about 0.6 for '
-                  'Mapillary and 0.57 for GSV.',
-    'dev_face_pooling': 'Dot-and-interval chart, two panels: Laurens dev streets and Seattle '
-                        'dev split. For each face statistic (q75, min, min2, run2) and source, '
-                        'the face AUC with its 95% street-bootstrap interval. On Laurens dev, '
-                        'GSV min and min2 sit above q75 and Mapillary q75 is highest; on '
-                        'Seattle dev, GSV min falls below q75.',
-    'dev_within_face': 'Per-face dots and pooled estimate, one panel per source and two tiers '
-                       'of present stretches. Each dot is a dev face; the pooled within-face '
-                       'rate with its street-bootstrap interval sits over a gray band showing '
-                       'the 95% range of the within-face permutation null; 0.5 is marked. '
-                       'Both sources overlap the null.',
-    'profile_examples': 'Six small panels, one per seeded dev partial face that has both an '
-                        'absent and a present stretch on at least one source. Each plots the '
-                        'walkway share of every view against its station along the street, '
-                        'coloured by stretch truth (absent, present, excluded) with circles for '
-                        'Mapillary and squares for GSV; triangles along the bottom mark own '
-                        'expert label feet and opposite-side anchors.'}
-
-
-def _fig_setup():
-    import matplotlib
-    matplotlib.use('Agg')
-    import matplotlib.pyplot as plt
-    nl._fig_style(plt)
-    plt.rcParams['svg.hashsalt'] = 'nosidewalk-profile'
-    return matplotlib, plt
-
-
-def _fig_save(fig, out, stem, data_rows):
-    paths = nl._save(fig, out, stem)
-    nz.write_csv(out / f'{stem}.csv', data_rows)
-    return paths + [out / f'{stem}.csv']
-
-
-def _fig_view_reach(plt, data, out):
-    foot = nz.read_csv(data / 'reach_footprint.csv')
-    reach = nz.read_csv(data / 'view_reach.csv')
-    summ = json.loads((data / 'stretches_summary.json').read_text(encoding='utf-8'))['reach']
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(9, 3.6))
-    lo = np.array([float(r['along_lo_m']) for r in foot])
-    n = np.array([int(r['n_samples']) for r in foot])
-    a1.bar(lo + 0.125, n / n.sum(), width=0.21, color=INK2)
-    a1.axvline(-summ['max_along_m'], color=INK, lw=1, ls='--')
-    a1.axvline(summ['max_along_m'], color=INK, lw=1, ls='--')
-    a1.text(summ['max_along_m'] + 0.2, (n / n.sum()).max() * 0.95,
-            f"±{summ['max_along_m']:.2f} m", fontsize=8, color=INK)
-    a1.set_xlabel('along-street offset from the view station (m)')
-    a1.set_ylabel('share of band samples')
-    a1.set_title('Where one view sees, 3–8 m from the camera', loc='left', fontsize=9.5)
-    a1.set_xlim(-9.5, 9.5)
-    rows = []
-    for src, ls in (('mly', '-'), ('gsv', '--')):
-        v = np.sort([float(r['share_within_reach']) for r in reach if r['source'] == src])
-        a2.step(np.concatenate([[0], v]), np.concatenate([[0], np.arange(1, len(v) + 1) / len(v)]),
-                where='post', color=INK, lw=2, ls=ls,
-                label=f"{SRC_LABEL[src]} (n={len(v)} faces, median {np.median(v):.2f})")
-    for r in reach:
-        rows.append({'panel': 'per_face', **r})
-    for r in foot:
-        rows.append({'panel': 'footprint', **r})
-    a2.set_xlabel(f"share of the face within ±{summ['max_along_m']:.2f} m of one of its views")
-    a2.set_ylabel('share of study faces at or below')
-    a2.set_title('How much of a side the views reach', loc='left', fontsize=9.5)
-    a2.set_xlim(0, 1)
-    a2.set_ylim(0, 1.02)
-    a2.legend(frameon=False, fontsize=7.5, loc='upper left')
-    for ax in (a1, a2):
-        ax.grid(color=GRID, lw=0.8)
-        ax.set_axisbelow(True)
-    fig.suptitle('Reach of one view along the street, and of all views of a side (study faces)',
-                 x=0.01, ha='left', fontsize=10.5)
-    fig.tight_layout()
-    paths = _fig_save(fig, out, 'view_reach', rows)
-    plt.close(fig)
-    return paths
-
-
-def _fig_dev_face_pooling(plt, data, out):
-    dev = json.loads((data / 'dev.json').read_text(encoding='utf-8'))
-    fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharey=True)
-    rows = []
-    for ax, (pop, title) in zip(axes, (('laurens', 'Laurens dev streets (unweighted AUC)'),
-                                        ('seattle', "Seattle dev split (#201's weights)"))):
-        for j, c in enumerate(CANDIDATES):
-            for src, dy in (('mly', -0.15), ('gsv', 0.15)):
-                if pop == 'laurens':
-                    L = dev['laurens_dev'][src]
-                    v, ci = L['point'][f'auc|{c}'], L['ci95'].get(f'auc|{c}')
-                    n = L['n_faces']
-                else:
-                    S = dev['seattle_dev'][src]
-                    v, ci = S['weighted_auc'][c], S['weighted_auc_ci95'][c]
-                    n = S['n_faces']
-                sel = dev['selection'][src]['selected'] == c
-                rows.append({'population': pop, 'source': src, 'statistic': c, 'auc': v,
-                             'ci_lo': ci[0] if ci else '', 'ci_hi': ci[1] if ci else '',
-                             'n_faces': n, 'selected': sel})
-                if ci:
-                    ax.plot(ci, [j + dy] * 2, color=INK, lw=2, solid_capstyle='round')
-                ax.plot([v], [j + dy], marker=SRC_MARK[src], ms=7, color=INK,
-                        mfc=INK if src == 'mly' else 'white', mew=1.5, ls='none',
-                        label=(f"{SRC_LABEL[src]}" if j == 0 else None))
-                if sel and pop == 'laurens':
-                    ax.text(v, j + dy - 0.12, ' selected', fontsize=7.5, color=INK,
-                            va='bottom')
-        ax.set_yticks(range(len(CANDIDATES)), CANDIDATES)
-        ax.set_ylim(len(CANDIDATES) - 0.5, -0.6)
-        ax.set_xlim(0.45, 1.02)
-        ax.axvline(0.5, color=INK2, lw=1, ls=':')
-        ax.set_xlabel('face AUC, absent vs present (95% street-bootstrap CI)')
-        ax.set_title(title, loc='left', fontsize=9.5)
-        ax.grid(axis='x', color=GRID, lw=0.8)
-        ax.set_axisbelow(True)
-    axes[0].legend(frameon=False, fontsize=7.5, loc='lower left')
-    fig.suptitle('Dev only: does an any-stretch-absent face statistic rank faces better than q75?',
-                 x=0.01, ha='left', fontsize=10.5)
-    fig.tight_layout()
-    paths = _fig_save(fig, out, 'dev_face_pooling', rows)
-    plt.close(fig)
-    return paths
-
-
-def _dev_groups(views, src, tier):
-    rows = [dict(r, observed=_bool(r['observed']), share=nl._f(r['share']))
-            for r in views if r['source'] == src]
-    return groups_from_rows(rows, TIERS[tier])
-
-
-def _fig_dev_within_face(plt, data, out):
-    dev = json.loads((data / 'dev.json').read_text(encoding='utf-8'))
-    views = nz.read_csv(data / 'dev_views.csv')
-    rng = np.random.default_rng(SEED)
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8), sharey=True)
-    rows = []
-    for ax, src in zip(axes, SOURCES):
-        for j, tier in enumerate(TIERS):
-            g = _dev_groups(views, src, tier)
-            per = {k: within_face_rate({k: v})['pooled'] for k, v in g.items()}
-            t = dev['laurens_dev'][src]['stretch']['within_face'][tier]
-            if t['null_q025'] is not None:
-                ax.fill_betweenx([j - 0.3, j + 0.3], t['null_q025'], t['null_q975'],
-                                 color=GRID, lw=0)
-            xs = [per[k] for k in sorted(per)]
-            ax.scatter(xs, j + 0.18 + rng.uniform(-0.08, 0.08, len(xs)), s=16, color=C_ABSENT,
-                       edgecolors='white', linewidths=0.5, zorder=3,
-                       label='one dev face' if j == 0 else None)
-            if t['ci95']:
-                ax.plot(t['ci95'], [j - 0.12] * 2, color=INK, lw=2)
-            if t['pooled'] is not None:
-                ax.plot([t['pooled']], [j - 0.12], marker='D', ms=7, color=INK, ls='none',
-                        label='pooled rate, 95% CI' if j == 0 else None)
-                ax.text(0.02, j - 0.38, f"pooled {t['pooled']:.2f}, {t['n_faces']} faces, "
-                        f"one-sided p = {t['p_one_sided']:.2f}", fontsize=7.5, va='center',
-                        color=INK, bbox={'facecolor': 'white', 'edgecolor': 'none', 'pad': 1})
-            for k in sorted(per):
-                rows.append({'source': src, 'tier': tier, 'face_uid': k, 'face_rate': per[k],
-                             'n_absent': len(g[k][0]), 'n_present': len(g[k][1])})
-            rows.append({'source': src, 'tier': tier, 'face_uid': 'POOLED',
-                         'face_rate': t['pooled'], 'ci_lo': (t['ci95'] or ['', ''])[0],
-                         'ci_hi': (t['ci95'] or ['', ''])[1], 'null_q025': t['null_q025'],
-                         'null_q975': t['null_q975'], 'p_one_sided': t['p_one_sided']})
-        ax.axvline(0.5, color=INK, lw=1, ls='--')
-        ax.set_yticks(range(len(TIERS)), ['anchor + bounded + loose', 'anchor + bounded'])
-        ax.set_ylim(len(TIERS) - 0.5, -0.55)
-        ax.set_xlim(-0.03, 1.03)
-        ax.set_title(f'{SRC_LABEL[src]} (gray: 95% of the permutation null)', loc='left',
-                     fontsize=9.5)
-        ax.grid(axis='x', color=GRID, lw=0.8)
-        ax.set_axisbelow(True)
-    fig.supxlabel('within-face rate: an absent stretch scores below a present one on the same '
-                  'face (ties count ½)', fontsize=9)
-    axes[1].legend(frameon=False, fontsize=7.5, loc='lower right')
-    fig.suptitle('Dev only: do views beside labels show less walkway than other views of the '
-                 'same side?', x=0.01, ha='left', fontsize=10.5)
-    fig.tight_layout()
-    paths = _fig_save(fig, out, 'dev_within_face', rows)
-    plt.close(fig)
-    return paths
-
-
-def _fig_profile_examples(plt, data, out):
-    import random as _random
-    views = nz.read_csv(data / 'dev_views.csv')
-    feet = nz.read_csv(data / 'label_feet.csv')
-    lens = {r['face_uid']: float(r['len_m']) for r in nz.read_csv(data / 'view_reach.csv')}
-    both = set()
-    for src in SOURCES:
-        both |= set(_dev_groups(views, src, 'all'))
-    partial = sorted({r['face_uid'] for r in views if r['face_tier'] == 'partial'} & both)
-    pick = sorted(_random.Random(SEED).sample(partial, min(N_EXAMPLES, len(partial))),
-                  key=lambda u: (int(u.split(':')[1]), u))
-    fig, axes = plt.subplots(2, 3, figsize=(10, 5.4), sharey=True)
-    color = {'absent': C_ABSENT, 'present': C_PRESENT, 'excluded': C_EXCL}
-    rows = []
-    for ax, uid in zip(axes.ravel(), pick):
-        for r in views:
-            if r['face_uid'] != uid:
-                continue
-            obs = _bool(r['observed'])
-            y = nl._f(r['share']) if obs else -0.06
-            c = color[r['truth']]
-            ax.plot([float(r['s_m'])], [y], marker=SRC_MARK[r['source']], ms=7, ls='none',
-                    color=c if obs else 'white', mec=c if obs else INK2, mew=1.2)
-            rows.append({'face_uid': uid, 'kind': 'view', 'source': r['source'],
-                         's_m': r['s_m'], 'share': r['share'], 'observed': obs,
-                         'truth': r['truth'], 'klass': r['klass']})
-        for f in feet:
-            if f['face_uid'] != uid:
-                continue
-            own = f['kind'] == 'own'
-            ax.plot([float(f['s_m'])], [-0.13], marker='v' if own else '^', ms=6, ls='none',
-                    color=C_ABSENT if own else C_PRESENT)
-            rows.append({'face_uid': uid, 'kind': f['kind'], 's_m': f['s_m'],
-                         'label_uid': f['label_uid'], 'ends_abruptly': f['ends_abruptly']})
-        ax.axhline(0, color=GRID, lw=0.8)
-        ax.set_xlim(0, lens.get(uid, ax.get_xlim()[1]))
-        ax.set_ylim(-0.18, 1.0)
-        ax.set_title(uid, loc='left', fontsize=9)
-        ax.grid(color=GRID, lw=0.6)
-        ax.set_axisbelow(True)
-    for ax in axes[1]:
-        ax.set_xlabel('station along the street (m)')
-    for ax in axes[:, 0]:
-        ax.set_ylabel('walkway share of the view')
-    from matplotlib.lines import Line2D
-    handles = [Line2D([], [], marker='o', ls='none', color=C_ABSENT, label='absent stretch'),
-               Line2D([], [], marker='o', ls='none', color=C_PRESENT, label='present stretch'),
-               Line2D([], [], marker='o', ls='none', color=C_EXCL, label='excluded stretch'),
-               Line2D([], [], marker='o', ls='none', color=INK, mfc='white',
-                      label='Mapillary (circle)'),
-               Line2D([], [], marker='s', ls='none', color=INK, mfc='white', label='GSV (square)'),
-               Line2D([], [], marker='o', ls='none', mfc='white', mec=INK2,
-                      label='unobserved view (below 0)'),
-               Line2D([], [], marker='v', ls='none', color=C_ABSENT, label='own expert label'),
-               Line2D([], [], marker='^', ls='none', color=C_PRESENT,
-                      label='anchor (opposite label: this side has one)')]
-    fig.legend(handles=handles, frameon=False, fontsize=7.5, loc='lower left', ncol=4,
-               bbox_to_anchor=(0.01, 0.0))
-    fig.suptitle(f'Dev partial faces with both stretch classes ({len(pick)} of {len(partial)}, '
-                 f'seed {SEED}): walkway share by station', x=0.01, ha='left', fontsize=10.5)
-    fig.tight_layout(rect=(0, 0.09, 1, 1))
-    paths = _fig_save(fig, out, 'profile_examples', rows)
-    plt.close(fig)
-    return paths
-
-
 def cmd_figures(args):
-    """Stage-1 figures, one question each, from committed files in --data only (no bands)."""
-    matplotlib, plt = _fig_setup()
-    data, out = Path(args.data), Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    written = []
-    for fn in (_fig_view_reach, _fig_dev_face_pooling, _fig_dev_within_face,
-               _fig_profile_examples):
-        written += fn(plt, data, out)
-    nz.write_json(out / 'figures_manifest.json', {
-        'files_sha256': {p.name: nz.sha256_file(p) for p in written},
-        'alt_text': ALT, 'matplotlib': matplotlib.__version__, 'numpy': np.__version__})
-    print(f'figures: {len(written)} files -> {out}')
+    """Figures live in scripts/nosidewalk_profile_figures.py, outside the hash-pinned analysis,
+    so a stage-2 figure never changes this file (review 1, S3)."""
+    import nosidewalk_profile_figures as figs
+    figs.cmd_figures(args)
 
 
 # --- main -----------------------------------------------------------------------------------------
@@ -1299,6 +1120,9 @@ def main(argv=None):
     common(s)
     s.add_argument('--n-boot', type=int, default=N_BOOT)
     s.add_argument('--n-perm', type=int, default=N_PERM)
+    s.add_argument('--amend', default=None,
+                   help='reason for re-stamping prereg.json (required after a test read); '
+                        'appended, dated, to prereg.json amendments')
     s = sub.add_parser('score')
     common(s)
     s.add_argument('--read-test', choices=READS, default=None)

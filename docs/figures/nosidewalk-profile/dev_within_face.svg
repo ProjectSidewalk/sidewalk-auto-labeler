@@ -520,30 +520,30 @@ z
    <g id="text_20">
     <text style="font-size: 9.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="432.39" y="37.86" transform="rotate(-0 432.39 37.86)">GSV (gray: 95% of the permutation null)</text>
    </g>
-   <g id="legend_1">
-    <g id="PathCollection_5">
-     <g>
-      <use xlink:href="#m89850e9e95" x="615.720888" y="206.306797" style="fill: #f47230; stroke: #ffffff; stroke-width: 0.5"/>
-     </g>
-    </g>
-    <g id="text_21">
-     <text style="font-size: 7.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="629.220888" y="208.275547" transform="rotate(-0 629.220888 208.275547)">one dev face</text>
-    </g>
-    <g id="line2d_39">
-     <g>
-      <use xlink:href="#ma33678f7f6" x="615.720888" y="216.901133" style="fill: #191919; stroke: #191919; stroke-linejoin: miter"/>
-     </g>
-    </g>
-    <g id="text_22">
-     <text style="font-size: 7.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="629.220888" y="219.526133" transform="rotate(-0 629.220888 219.526133)">pooled rate, 95% CI</text>
-    </g>
-   </g>
   </g>
-  <g id="text_23">
+  <g id="text_21">
    <text style="font-size: 9px; font-family: 'DejaVu Sans'; text-anchor: middle; fill: #191919" x="360" y="268.701891" transform="rotate(-0 360 268.701891)">within-face rate: an absent stretch scores below a present one on the same face (ties count ½)</text>
   </g>
-  <g id="text_24">
+  <g id="text_22">
    <text style="font-size: 10.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="7.2" y="13.450359" transform="rotate(-0 7.2 13.450359)">Dev only: do views beside labels show less walkway than other views of the same side?</text>
+  </g>
+  <g id="legend_1">
+   <g id="PathCollection_5">
+    <g>
+     <use xlink:href="#m89850e9e95" x="537.348047" y="11.848078" style="fill: #f47230; stroke: #ffffff; stroke-width: 0.5"/>
+    </g>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 7.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="550.848047" y="13.816828" transform="rotate(-0 550.848047 13.816828)">one dev face</text>
+   </g>
+   <g id="line2d_39">
+    <g>
+     <use xlink:href="#ma33678f7f6" x="621.8625" y="11.191828" style="fill: #191919; stroke: #191919; stroke-linejoin: miter"/>
+    </g>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 7.5px; font-family: 'DejaVu Sans'; text-anchor: start; fill: #191919" x="635.3625" y="13.816828" transform="rotate(-0 635.3625 13.816828)">pooled rate, 95% CI</text>
+   </g>
   </g>
  </g>
  <defs>
