@@ -7,10 +7,11 @@ two adversarial reviews by Opus 5.5, implementation by Claude Opus 5.5 (`claude-
 
 **Status: Phase 1a done (fit frozen 2026-12-09).** Section 2 is the pre-registration. It was
 committed and pushed as `88c606a` before the fit ran and before any new arm was run on any
-real label. Since then it has changed only by two dated additions after review 1 of PR 217
-(2026-12-09): a disclosure in 2.6 and a pointer in 2.3 to the open decisions in 3.1.
-Section 3 is the fit, run from `27ceb8e` (a crash fix in the script's bookkeeping, no
-procedure change). Section 4 (scores and verdict) waits for
+real label. Since then it has changed only by dated additions after reviews 1 and 2 of PR
+217 (2026-12-09): a disclosure in 2.6 (its last clause updated after review 2) and a pointer
+in 2.3 to the open decisions in 3.1. Every original sentence still stands. Section 3 is the
+fit, run from `27ceb8e` (a crash fix in the script's bookkeeping, no procedure change) and
+re-run unchanged from `8aa2d98`. Section 4 (scores and verdict) waits for
 Phase 1b, which starts only after Jon has checked this pre-registration and the frozen
 constants. Any change to section 2 after the fit is a dated amendment, labelled post hoc.
 
@@ -128,7 +129,7 @@ leave-that-city-out value.
 |---|---|---|
 | `unc` | **pre-registered, decides** | frozen `σθ` per source |
 | `unc@lo`, `unc@hi` | sensitivity; can only add a qualifier | 2.2 |
-| `unc_core` | descriptive (the issue's "tight up close" half) | the mixture's fitted floor in place of `σ_iso`; forecast: fragmentation and human counts rise. **Open:** how the per-city `σ0` values combine into one floor per source is not settled; see section 3.1, pointer added 2026-12-09 (descriptive, so it cannot change the verdict) |
+| `unc_core` | descriptive (the issue's "tight up close" half) | the mixture's fitted floor in place of `σ_iso`; forecast: fragmentation and human counts rise. **Open:** the fit gives `σ0` per city, and how they combine into one floor per source is not settled; Jon decides before 1b (descriptive, so it cannot change the verdict). *Added 2026-12-09: the options are in section 3.1.* |
 | `unc_iso` | descriptive: does direction matter, or only range | each label's variance made isotropic (cut first) |
 
 - Label set: live, the labels the server clustered, baseline `deployed`; offline, the
@@ -239,8 +240,11 @@ isotropic 12.5 m cut meets it); clause 4 passes with a few percent fewer cluster
   section was pushed (`88c606a`), the fit crashed on its first city, before any fusion. With
   the one-line fix applied but not yet committed, one complete fit was run into a scratch
   directory (`git_head` `88c606a`, `git_clean: false`). The fix was then committed as
-  `27ceb8e` and the fit re-run from the clean checkout; that run is `fit.json`. The two outputs
+  `27ceb8e` and the fit re-run from the clean checkout. The two outputs
   are equal in every fitted value, and the only code difference is that bookkeeping line.
+  *Updated 2026-12-09, after review 2:* the committed `fit.json` is a third run, from
+  `8aa2d98`, made only to record relative input paths; its fitted values are identical again
+  (section 3).
 
 ### 2.7 Provisional decisions (the plan's recommendations, taken unless Jon says otherwise)
 
@@ -278,8 +282,9 @@ mixture's. The mixture assertions are as planned. No fitted value or rule depend
 Run 2026-12-09 from `27ceb8e` (clean checkout), exactly as pre-registered (an earlier,
 identical run is disclosed in 2.6). Re-run the same day from `8aa2d98`, after review 1, only
 so that `fit.json` records input paths relative to `--runs-root` / `--benchmark-root`
-instead of local absolute paths; every fitted value, setting and input sha256 is identical
-(only `git_head`, the timestamp and those paths differ). Every fit converged, but in four gate-on GSV cells
+instead of local absolute paths. Every fitted value, every input sha256 and every earlier
+setting is identical; only `git_head`, the timestamp and those paths differ, and `settings`
+gained one key (`paths_relative_to`). Every fit converged, but in four gate-on GSV cells
 (cap 8 and 12 at background `2·cap`, cap 15 at both) Paterson's or São Paulo's `ε` sits on its
 lower bound (1e-4); one of them, cap 15 / gate on / `2·cap`, sets GSV's `unc@lo`. Numbers
 from `runs/_pooled/unc_distance/fit.json`.
@@ -347,11 +352,20 @@ fit):
 - **The plain Gaussian reads 0.3° lower on both sources**, the direction the planning
   real-data fits showed (wrong pairs pull it into the floor), though far from collapsing.
 
+**Indicative reach of `unc`** along the far label's ray, near label at 5 m on the same ray
+(across the ray it stays 7.5 m):
+
+| far label's flat range | 5 m | 10 m | 15 m | 20 m |
+|---|---|---|---|---|
+| Mapillary, 1.74° | 7.7 m | 8.7 m | 11.8 m | 15 m (capped from 17.7 m) |
+| GSV, 1.44° | 7.6 m | 8.3 m | 10.7 m | 15 m (capped from 15.2 m) |
+
 ### 3.1 Open decisions before Phase 1b (added 2026-12-09, after review 1 of PR 217)
 
 Both are Jon's. Nothing is scored until he picks; the frozen constants and the pre-registered
-20 m limit stand unchanged until then. Either change would be a dated amendment to section 2
-and a refit, made before any score.
+20 m limit stand unchanged until then. Moving the support limit would be a dated amendment to
+section 2 and a refit; the `unc_core` floor needs no refit (it reads the fitted `σ0` values),
+only a dated note in 2.3. Either is made before any score.
 
 **1. The 20 m support limit cuts through the outermost detector row.** AI labels sit on the
 detector's rows, so their depressions take a few fixed values. The outermost row lands at
@@ -359,17 +373,20 @@ detector's rows, so their depressions take a few fixed values. The outermost row
 4.0–9.0%) or 20.051 m (Annapolis, 4.7%) of flat range, depending on pano height. In
 Richmond (input fields only, no clustering), 393 AI labels (4.1%, pano height 5500) sit at
 20.001 m and fall back by 1 mm, while 181 (1.9%) sit at 19.967–19.991 m and get the longest
-stretch. The fit data do not thin out at 20 m, as 2.1 says; they end at this row (no fit site
+stretch. 2.1 says the fit data thin out at 20 m; in fact they stop there, at this row (no fit site
 has an in-tier member past 22.4 m). The far band itself is four rows (13.5, 14.0, 19.0 and
 20.0 m).
 
 | option | Mapillary `σθ` | GSV `σθ` | note |
 |---|---|---|---|
 | (a) keep 20 m, state the split | 1.74° (frozen) | 1.44° (frozen) | the row is in for six fit cities, out for Annapolis and for most Richmond labels on it |
-| (b) 20.5 m: the row in everywhere | 1.707° (Annapolis alone 1.83°, which sets `unc@hi` today at 1.91°) | unchanged, inferred: the row is already in for every GSV city | review 1's recommendation |
+| (b) 20.5 m: the row in everywhere | 1.707° (Annapolis alone 1.83°, which sets `unc@hi` today at 1.91°) | 1.441° (unchanged: the row is already in for every GSV city) | review 1's recommendation |
 | (c) 19.5 m: the row out everywhere | 1.772° | 1.396° | drops the far band's outermost cluster |
 
-Numbers for (b) and (c) are the reviewer's (limits 20.1 m and 19.9 m), not re-run here.
+Numbers for (b) and (c) are the primary fit at that limit. Review 1 ran them at 20.1 m and
+19.9 m, and review 2 re-ran them at 20.5 m and 19.5 m with identical results (no fit member
+lies between 19.5 and 19.9 m or between 20.1 and 20.5 m). `unc@lo` and `unc@hi` under (b) or
+(c) need the full refit.
 
 **2. The `unc_core` floor** (2.3). The fit gives `σ0` per city; the arm needs one per source.
 
@@ -379,14 +396,6 @@ Numbers for (b) and (c) are the reviewer's (limits 20.1 m and 19.9 m), not re-ru
 | (b) mean of the same | 0.48 m | 0.84 m | GSV set by São Paulo's 1.63 m, which is not a floor (section 3) |
 
 `unc_core` is descriptive, so this cannot change the verdict.
-
-**Indicative reach of `unc`** along the far label's ray, near label at 5 m on the same ray
-(across the ray it stays 7.5 m):
-
-| far label's flat range | 5 m | 10 m | 15 m | 20 m |
-|---|---|---|---|---|
-| Mapillary, 1.74° | 7.7 m | 8.7 m | 11.8 m | 15 m (capped from 17.7 m) |
-| GSV, 1.44° | 7.6 m | 8.3 m | 10.7 m | 15 m (capped from 15.2 m) |
 
 ## 4. Results and verdict (Phase 1b)
 
