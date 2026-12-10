@@ -376,7 +376,7 @@ def collect(runs_root, benchmark_root, log=print):
                             'benchmark_records': str(bench_path),
                             'benchmark_records_sha256': file_sha256(bench_path),
                             'n_benchmark_panos': int(len(bench)),
-                            'n_panos': len(panos), 'n_skipped_records': len(skipped),
+                            'n_panos': len(panos), 'n_skipped_records': int(skipped),
                             'n_server_labels_at_tier': len(placed), 'settings': {}}
             for cap in CAPS_M:
                 for gate in GATES:
