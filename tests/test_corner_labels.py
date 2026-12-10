@@ -397,6 +397,266 @@ def test_score_wilson_on_a_drawn_100_corner_sample():
     assert res['precision'] == 0.85 and res['verdict'].startswith('FAIL')
 
 
+# ------------------------------------------- reserve and sequential stop rule (#183)
+
+def _rate(keys, reads):
+    """A verdicts file whose blind reads are `reads`, in sample order (None = unrated)."""
+    return _verdicts([(k.rsplit('#', 1)[0], int(k.rsplit('#', 1)[1]), v, None)
+                      for k, v in zip(keys, reads) if v])
+
+
+def test_sample_records_the_reserve_and_the_look_design(tmp_path):
+    (tmp_path / 'p.jsonl').write_text(''.join(json.dumps({'key': f'u{i:03d}#0'}) + '\n'
+                                              for i in range(300)), encoding='utf-8')
+
+    def sample(name, *flags):
+        with redirect_stdout(io.StringIO()):
+            cl.main(['sample', '--proposals', str(tmp_path / 'p.jsonl'), '--out',
+                     str(tmp_path / name / 'sample.csv'), *flags])
+        return json.loads((tmp_path / name / 'sample.json').read_text(encoding='utf-8'))
+    legacy = sample('a')                            # no new flag: the #169 record, unchanged
+    assert legacy['schema'].endswith('/1') and set(legacy) == {
+        'schema', 'drawn_at', 'seed', 'n', 'population', 'proposals', 'rule', 'sample'}
+    seq = sample('b', '--looks', '40,60,80,100', '--reserve', '15')
+    assert seq['schema'].endswith('/2') and (seq['n'], seq['reserve'], seq['drawn']) == (100, 15, 115)
+    drawn = cl.read_sample(tmp_path / 'b' / 'sample.csv')
+    # 115 distinct corners, and the first 100 are the reserve-free draw at the same seed
+    assert len(set(drawn)) == 115 and drawn[:100] == cl.read_sample(tmp_path / 'a' / 'sample.csv')
+    d = seq['design']
+    assert [(b['n'], b['pass_min_absent'], b['fail_max_absent']) for b in d['looks']] == [
+        (40, 39, 32), (60, 58, 52), (80, 76, 72), (100, 93, 92)]
+    assert d['z'] == 2.192
+    assert d['operating_characteristics'][0] == {'p': 0.85, 'p_pass': 0.0234, 'expected_n': 52.6}
+    # the issue's 0.912 / 0.871 are z = 1.96; at the calibrated z 39 of 40 still passes
+    assert ci.wilson(40, 40)[0] == pytest.approx(0.9124, abs=1e-4)
+    assert ci.wilson(39, 40)[0] == pytest.approx(0.8712, abs=1e-4)
+    assert cl.rule_passes(39, 40, d['z']) and not cl.rule_passes(38, 40, d['z'])
+    assert cl.check_design(seq, tmp_path / 'b' / 'sample.csv') == []
+    seq['design']['looks'][0]['pass_min_absent'] = 38             # edited after the draw
+    assert any('looks' in p for p in cl.check_design(seq, tmp_path / 'b' / 'sample.csv'))
+    with pytest.raises(SystemExit, match='exists'):               # a sample is drawn once
+        sample('b', '--looks', '40,60,80,100', '--reserve', '15')
+    (tmp_path / 'b' / 'sample.csv').unlink()                       # either file alone refuses
+    with pytest.raises(SystemExit, match='sample.json exists'):
+        sample('b', '--looks', '40,60,80,100', '--reserve', '15')
+    (tmp_path / 'a' / 'sample.json').unlink()
+    with pytest.raises(SystemExit, match='sample.csv exists'):
+        sample('a')
+    with pytest.raises(SystemExit, match='only 300 proposals; cannot draw 315'):
+        sample('c', '--looks', '100,200,300', '--reserve', '15')
+    with pytest.raises(SystemExit, match='final look'):           # no design lowers n below 100
+        sample('c', '--looks', '40,60,80', '--reserve', '15')
+    with pytest.raises(SystemExit, match='final look'):
+        sample('c', '--n', '40', '--reserve', '3')
+    for flags, match in [(('--looks', '40,100', '--n', '100'), 'do not pass --n'),
+                         (('--reserve', '-1'), 'reserve must be >= 0'),
+                         (('--looks', '40,40,100'), 'strictly increasing'),
+                         (('--n', '0', '--reserve', '15'), 'n must be >= 1'),
+                         (('--n', '0'), 'n must be >= 1')]:
+        with pytest.raises(SystemExit, match=match):
+            sample('c', *flags)
+    assert not (tmp_path / 'c').exists()
+
+
+def test_a_sequential_sample_json_is_checked_before_scoring(tmp_path):
+    """score's sample_design -> check_design on a real 40/60/80/100 draw: every field a hand
+    edit could change is caught, as a refusal and not a traceback."""
+    (tmp_path / 'p.jsonl').write_text(''.join(json.dumps({'key': f'u{i:03d}#0'}) + '\n'
+                                              for i in range(300)), encoding='utf-8')
+    csv_path, sj_path = tmp_path / 'sample.csv', tmp_path / 'sample.json'
+    with redirect_stdout(io.StringIO()):
+        cl.main(['sample', '--proposals', str(tmp_path / 'p.jsonl'), '--out', str(csv_path),
+                 '--looks', '40,60,80,100', '--reserve', '15'])
+    good, good_csv = sj_path.read_bytes(), csv_path.read_bytes()
+
+    def design(edit=None, bundle='b'):
+        sj = json.loads(good)
+        if edit:
+            edit(sj)
+        sj_path.write_text(json.dumps(sj), encoding='utf-8')
+        return cl.sample_design(SimpleNamespace(sample=str(csv_path), bundle=bundle))
+
+    assert design()['json_sha256'] == ci.sha256_file(sj_path)
+    assert design(lambda sj: sj['design'].update(correction='reworded'))   # prose, not the rule
+    assert design(lambda sj: sj.update(design=None)) is None                 # read as legacy
+    for edit, match in [
+            (lambda sj: sj['design'].update(z=2.191), 'design z'),
+            (lambda sj: sj['design']['rule'].update(precision_min=0.8), 'design rule'),
+            (lambda sj: sj['design']['looks'][1].update(fail_max_absent=51), 'design looks'),
+            (lambda sj: sj.update(drawn=114), '115 sample rows'),
+            (lambda sj: sj.update(reserve=14), '115 sample rows'),        # n + reserve alone
+            (lambda sj: sj.pop('n'), 'n must be'),
+            (lambda sj: sj.update(n=None), 'n must be'),
+            (lambda sj: sj.update(n='100'), 'n must be'),
+            (lambda sj: sj.update(n=80, drawn=95), 'final look'),
+            (lambda sj: sj.update(reserve=-50, n=165), 'reserve must be'),
+            (lambda sj: sj.pop('reserve'), 'reserve must be'),
+            (lambda sj: sj.update(reserve=None), 'reserve must be')]:
+        with pytest.raises(SystemExit, match=match):
+            design(edit)
+    with pytest.raises(SystemExit, match='only with --bundle'):
+        design(bundle=None)
+    rows = good_csv.split(b'\n')
+    csv_path.write_bytes(b'\n'.join(rows[:1] + rows[2:3] + rows[1:2] + rows[3:]))  # 2 rows swapped
+    with pytest.raises(SystemExit, match='not the sample its sample.json recorded'):
+        design()
+    csv_path.write_bytes(good_csv)
+    sj_path.unlink()
+    with pytest.raises(SystemExit, match='does not exist'):
+        cl.sample_design(SimpleNamespace(sample=str(csv_path), bundle='b'))
+
+
+def test_a_bundle_must_serve_a_sequential_sample_in_sample_order(tmp_path):
+    csv_path = tmp_path / 'sample.csv'
+    csv_path.write_text('unit,corner\nu2,0\nu1,0\nu2,1\n', encoding='utf-8')
+    sj_path = csv_path.with_suffix('.json')
+    sj_path.write_text(json.dumps({'design': {'z': 1.96}}), encoding='utf-8')
+    snap = {'sample': {'json_sha256': ci.sha256_file(sj_path)}}
+    in_order = [{'unit': 'u2'}, {'unit': 'u1'}]
+    assert cl.design_bundle_problems(snap, in_order, csv_path) == []
+    assert any('sample order' in p for p in
+               cl.design_bundle_problems(snap, in_order[::-1], csv_path))
+    for bad in ({}, {'sample': None}):                  # a problem, not a KeyError
+        assert any('not the one the bundle was built from' in p
+                   for p in cl.design_bundle_problems(bad, in_order, csv_path))
+
+
+def test_cant_tell_is_absorbed_by_the_reserve():
+    design = cl.make_design([100])                  # one look at 100: the #169 rule, z = 1.96
+    keys = [f'u{i:03d}#0' for i in range(103)]      # reserve 3
+    reads = ['absent'] * 103
+    reads[10] = reads[50] = 'cant_tell'
+    seq = cl.sequential_read(keys, _rate(keys, reads[:102]), design)   # last reserve unrated
+    assert (seq['decision'], seq['n'], seq['absent']) == ('PASS', 100, 100)
+    assert seq['last_sample_position'] == 102 and seq['cant_tell_keys'] == [keys[10], keys[50]]
+    assert seq['worst_case']['n'] == 102 and seq['worst_case']['binding'] is False
+    assert seq['worst_case']['absent'] == 100 and seq['worst_case']['rule_holds'] is True
+    assert seq['worst_case']['precision'] == round(100 / 102, 4)
+    # 92 of 100 passes at z = 1.96 by a hair; its two can't-tells counted present do not, and a
+    # can't-tell after the stop is outside the window
+    edge = ['absent'] * 50 + ['cant_tell'] + ['present'] * 8 + ['absent'] * 42 + ['cant_tell'] * 2
+    seq = cl.sequential_read(keys, _rate(keys, edge), design)
+    assert (seq['decision'], seq['absent'], seq['last_sample_position']) == ('PASS', 92, 101)
+    assert seq['cant_tell_in_window'] == 1 and seq['rated_beyond_stop'] == 2
+    assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (101, False)
+    reads[70] = reads[102] = 'cant_tell'            # four can't-tells, the last one at the end
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    # ...but 99 absent of 99 decided passes whatever the 100th would have been (review 1)
+    assert (seq['decision'], seq['stop'], seq['n'], seq['look_n']) == (
+        'PASS', 'reserve exhausted', 99, 100)
+    assert seq['precision'] == 0.99 and seq['last_sample_position'] == 103
+    # worst case: the 4 can't-tells counted present make 103 decided, and the 1 missing corner
+    # is not counted again on top (review 2, H1)
+    assert seq['cant_tell_in_window'] == 4 and seq['worst_case']['n'] == 103
+    k100 = keys[:100]                               # no reserve: 95 absent, 5 can't-tell
+    seq = cl.sequential_read(k100, _rate(k100, ['absent'] * 95 + ['cant_tell'] * 5), design)
+    assert (seq['decision'], seq['stop'], seq['precision']) == ('PASS', 'reserve exhausted', 0.95)
+    assert (seq['worst_case']['n'], seq['worst_case']['rule_holds']) == (100, True)
+    reads[:8] = ['present'] * 8                     # 91 of 99: the 100th decides, so no verdict
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert seq['decision'] is None
+    assert seq['verdict'].startswith('NOT SCORED (reserve exhausted: 99 decided')
+
+
+def test_a_skipped_ahead_rating_is_refused():
+    design = cl.make_design([40, 60, 80, 100])
+    keys = [f'u{i:03d}#0' for i in range(115)]
+    reads = ['absent'] * 5 + [None] * 110
+    reads[3] = None
+    with pytest.raises(SystemExit, match=r'rate the 1 unit\(s\) before them'):
+        cl.sequential_read(keys, _rate(keys, reads), design)
+    # u0's second corner (position 6) is served with its first (position 1): rating both is no
+    # skip, but position 6 counts only once positions 2-5 are rated
+    keys = ['u0#0', 'u1#0', 'u2#0', 'u3#0', 'u4#0', 'u0#1'] + [f'v{i}#0' for i in range(109)]
+    reads = ['absent'] + [None] * 4 + ['absent'] + [None] * 109
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert seq['decided_in_prefix'] == 1 and seq['verdict'].startswith('CONTINUE: look 1 of 4')
+    # u0 half rated: CONTINUE names u0 (the next unit to rate), not u1
+    keys = ['u0#0', 'u1#0', 'u0#1'] + [f'v{i}#0' for i in range(112)]
+    seq = cl.sequential_read(keys, _rate(keys, ['absent']), design)
+    assert seq['verdict'].endswith('from unit u0')
+    # draft verdicts (the unit's `corners` map, before the blind pass is saved) never count
+    draft = {'units': {'u0': {'corners': {'0': {'verdict': 'absent'}, '1': {'verdict': 'absent'}}},
+                       'u1': {'corners': {'0': {'verdict': 'absent'}}}}}
+    seq = cl.sequential_read(keys, draft, design)
+    assert (seq['rated'], seq['decided_in_prefix']) == (0, 0)
+
+
+def test_stop_at_an_early_look():
+    design = cl.make_design([40, 60, 80, 100])
+    keys = [f'u{i:03d}#0' for i in range(115)]
+    reads = ['absent'] * 40 + ['present'] * 5 + ['absent'] * 15 + [None] * 55
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['n'], seq['rated_beyond_stop']) == ('PASS', 1, 40, 20)
+    reads[:40] = ['absent'] * 32 + ['present'] * 8      # 32 of 40: no later look can pass
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['n'], seq['stop']) == ('FAIL', 1, 40, 'look')
+    # neither boundary at look 1 (38 of 40), then 58 of 60: PASS at look 2
+    reads[:60] = ['absent'] * 38 + ['present'] * 2 + ['absent'] * 20
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert (seq['decision'], seq['look'], seq['n'], seq['absent']) == ('PASS', 2, 60, 58)
+    # 36 of 40 continues; four more presents by sample position 48 settle FAIL at look 2
+    reads[:60] = ['absent'] * 36 + ['present'] * 4 + ['absent'] * 4 + ['present'] * 4 + \
+        ['absent'] * 12
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    # ...at the 8th present (sample position 48), not at 60: no look can pass from there
+    assert (seq['decision'], seq['look'], seq['present']) == ('FAIL', 2, 8)
+    assert (seq['stop'], seq['n'], seq['last_sample_position']) == ('curtailed', 48, 48)
+    assert seq['verdict'].startswith('FAIL before look 2 of 4: 8 present in the first 48')
+    # curtailed inside look 1 too, and the stop does not move when rating goes on
+    reads[:60] = ['present'] * 8 + ['absent'] * 52
+    for cut in (8, 60):
+        seq = cl.sequential_read(keys, _rate(keys, reads[:cut]), design)
+        assert (seq['decision'], seq['look'], seq['n'], seq['stop']) == ('FAIL', 1, 8, 'curtailed')
+    assert seq['rated_beyond_stop'] == 52
+    # one present short of curtailment: no verdict until the look
+    reads[:60] = ['present'] * 7 + ['absent'] * 25 + [None] * 28
+    assert cl.sequential_read(keys, _rate(keys, reads), design)['decision'] is None
+    # 39 of 39 decided with corners still unrated: CONTINUE, not a reserve-exhausted PASS
+    reads[:60] = ['absent'] * 39 + [None] * 21
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert seq['decision'] is None and seq['verdict'].startswith('CONTINUE: look 1 of 4')
+    reads[:60] = ['absent'] * 60
+    reads[:40] = ['absent'] * 36 + ['present'] * 4      # neither boundary at look 1
+    reads[40:] = [None] * 75
+    seq = cl.sequential_read(keys, _rate(keys, reads), design)
+    assert seq['decision'] is None and 'look 2 of 4 needs 60' in seq['verdict']
+
+
+def test_a_look_no_count_can_settle_is_printed_as_such():
+    text = cl.design_text(cl.make_design([10, 20, 100]))
+    assert 'look 1: n = 10, no count passes, FAIL at <= 2' in text and 'None' not in text
+    # ...and in a verdict (review 2, H2): 8 presents first settle FAIL before look 1
+    keys = [f'u{i:03d}#0' for i in range(100)]
+    seq = cl.sequential_read(keys, _rate(keys, ['present'] * 8), cl.make_design([10, 20, 100]))
+    assert seq['stop'] == 'curtailed' and 'no count passes, FAIL <= 2' in seq['verdict']
+    assert 'None' not in seq['verdict']
+    assert 'look 1: n = 40, no count passes, no count fails yet' in cl.design_text(
+        {'z': 2.0, 'correction': '-', 'operating_characteristics': [],
+         'looks': [{'look': 1, 'n': 40, 'pass_min_absent': None, 'fail_max_absent': -1}]})
+    # a large look step does not overflow (no binomial coefficient in design_oc)
+    p_pass, e_n = cl.design_oc(cl.look_boundaries([1050], cl.Z_FIXED), 0.85)
+    assert p_pass < 1e-5 and e_n > 0
+
+
+def test_legacy_169_score_is_unchanged():
+    """The committed #169 score through score() (proposals.jsonl is git-ignored, so the
+    strata come from the bundle's items). A named subset of keys, so #184's tags block can be
+    added without touching this pin."""
+    root = cl.REPO_ROOT / 'runs' / 'vancouver'
+    b, d = root / 'corner_gallery169_split', root / 'corner_labels169_split' / 'na_discount_sw'
+    props = [{'key': c['proposal']['key'], 'unit': i['unit'], 'corner': c['corner'],
+              'stratum': i['type']} for i in ci.read_jsonl(b / 'items.jsonl') for c in i['corners']]
+    verdicts = json.loads((b / 'verdicts__jonf.json').read_text(encoding='utf-8'))
+    res = cl.score(props, verdicts, cl.read_sample(d / 'sample.csv'))
+    want = json.loads((d / 'score_gallery169.json').read_text(encoding='utf-8'))
+    for k in ('n_rated', 'n', 'present', 'absent', 'cant_tell', 'cant_tell_share', 'precision',
+              'wilson95', 'absent_kinds', 'label_precision', 'label_wilson95', 'by_stratum',
+              'verdict', 'rated_keys'):
+        assert res[k] == want[k], k
+    assert json.loads((d / 'sample.json').read_text(encoding='utf-8'))['schema'].endswith('/1')
+
+
 # ------------------------------------------------------------------ end to end (tmp)
 
 def _write_jsonl(path, rows):
