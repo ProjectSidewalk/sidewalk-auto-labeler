@@ -139,8 +139,16 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
 - **D4, 2026-12-06, bookkeeping (written after scoring).** The pre-registration commit (55f92ca) says the usage ledger
   is committed, but `*.jsonl` is git-ignored in this repo, so the file was not in it. It is added
   (forced) with the results; its rows are timestamped and match the per-leg files outside the repo.
-- **D5, 2026-12-06, scope (written after scoring).** The 1,635 other-side test views were not run (see the frozen choice
-  above); the optional leg needed a second pull that was not part of the approved one.
+- **D5, 2026-12-06, scope (written after scoring; reworded the same evening, see D7).** As first
+  written: "The 1,635 other-side test views were not run (see the frozen choice above); the
+  optional leg needed a second pull that was not part of the approved one." Jon then chose to run
+  them (D7). One correction to the frozen-choice bullet above, which says these views were needed
+  for "the all-faces swap null and street-mean score": the per-face street-mean *scores* of the
+  345 A/P faces with an other-side view do need them, but the street-mean **discordant AUC**, the
+  only street-mean number PR 201 reports, never did. Every test D street is one `none` face and
+  one `present` face, both sampled; the street mean is the same number on both, so the absent and
+  present scores are the same multiset in every resample and the AUC is exactly 0.5 (PR 201:
+  0.5 [0.5, 0.5]). The all-faces side-swap AUC is the one new number. No number moves.
 
 - **D6, 2026-12-06, after review 1 (no number changes).** (a) Whether a Gemini face exactly at
   tau counts as `absent` no longer depends on the float path: `score` now compares the face
@@ -150,6 +158,47 @@ has 0.986 and 0.880. Dev is small (28 discordant faces), so this says little abo
   now checks that. (b) `choose` and `score` refuse an answers file that does not cover its
   split's views. (c) The pre-registration's "22 distinct values on 89 faces" was a typo for
   90 faces.
+
+- **D7, 2026-12-06 evening, the other-side leg (pre-registered before any of its calls).** Jon
+  chose (16:20 PST) to run the 1,635 GSV views of the unsampled faces on test streets
+  (`view_list('test-other')`, sorted-list sha256 `6e5637f7b9a6c30f…`; 345 faces on 345 streets,
+  partners of 178 P and 167 A test faces; 12 A test faces have no other-side GSV view, and
+  `seattle:5908:right` has one view and cannot pool). The views are pulled from PR 201's klone
+  work dir in one `tar` stream and must all match `input_manifest.json.gz` before any call.
+  - *Configuration:* the frozen primary, `gemini-4-neon` / P1, config sha256 unchanged; two
+    shards at concurrency 4, $18 each. **No call starts after 2026-12-07 05:00 PST**
+    (`--stop-after`; the pre-registered limit stays 06:00 and this only brings it forward).
+    A partial leg is not scored and is reported as partial.
+  - *Computed* (`scripts/nosidewalk_gemini_otherside.py score`; one paired cluster bootstrap,
+    seed 20261127, 2,000 reps, the 509 test faces, PR 203's row order): the all-faces
+    side-swap AUC (population-weighted) of each arm on the faces it observes, and of both arms
+    on the faces where both arms observe the face and its partner, with their difference on that
+    common set only; the street-mean discordant AUC of each arm (0.5 by construction, a pin).
+  - *Gate:* the segmentation arm in this bootstrap must reproduce PR 201's `swap_auc_w`,
+    `swap_disc_auc` and `street_mean_disc_auc`, point and CI, to 6 decimals; otherwise no Gemini
+    number is reported. (Checked before this addendum from the committed CSV: `swap_auc_w`
+    0.860321 [0.831885, 0.888107] reproduces.)
+  - *No verdict:* no threshold, no BETTER/WORSE label, no clause of PR 201's rule. The swap AUC of
+    an arm rises with its overall AUC (0.990 vs 0.947 here), so no conclusion is drawn from a gap
+    between the arms' swap AUCs.
+  - *Unchanged:* CONTINUE, BETTER and every CI above; the discordant swap null 0.088; precision,
+    recall, coverage, ties, the second model, slices; dev choice and tau 0.0575. Every PR 203
+    file except this doc keeps its bytes (a test pins their sha256); the leg writes
+    `answers_neon_p1_test-other.csv`, `metrics_otherside.json`, `face_scores_otherside.csv` and
+    `usage_ledger_otherside.jsonl` only.
+  - *Not run:* Flash or P2 on these views, the 288 dev other-side views, Mapillary, a figure.
+- **D7 note, 2026-12-06, after scoring (D7 itself is unedited).** (a) D7's "12 A test faces have
+  no other-side GSV view" is wrong; see D8 at the end of the other-side results subsection.
+  (b) Provenance: the other-side plan was drafted by Claude Sonnet 5.5 (standing in for Fable
+  5.2) and reviewed and amended by Claude Opus 5.5, which also implemented and ran it (plan
+  comment on PR 203). (c) Three plan defaults are **provisional until Jon confirms them**: no
+  Flash run on these views, D5 and the section 4 caveat reworded, no figure. (d) Timing: the
+  D7 commit (ada7560) was on the remote by 2026-12-07 05:21:22 UTC, when PR 205's CI run
+  47755667277 started on it; the first other-side call began about 2026-12-07 05:21:32 UTC
+  (2026-12-06 21:21:32 PST). (e) D7's
+  "the swap AUC of an arm rises with its overall AUC" cited no data. The only evidence here
+  is two arms (own AUC 0.990 and 0.947, swap AUC 0.874 and 0.860), consistent with it but not
+  a test of it.
 
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
@@ -309,6 +358,39 @@ the views named below.
   it and no visible walkway; SDOT counts the face as built, so this may be an overgrown or very
   narrow sidewalk, or a join error.
 
+### All-faces side swap and street mean (the other-side leg, D7; reported, not decisive)
+
+Written 2026-12-06 after the leg, under D7. The 1,635 other-side views (pulled 21:13-21:19 PST, 727,179,772 bytes,
+1,635 of 1,635 sha256 match `input_manifest.json.gz`) ran on `gemini-4-neon` / P1 from 21:21 to
+22:07 PST: 8 canary calls, then two shards (814 and 813 calls, 38 and 43 minutes in parallel);
+0 failures, 0 rate limits, 5 MAX_TOKENS and 9 `cannot_tell` answers (unobserved), about $20.76.
+356 of the 357 A/P test faces now have a scored partner (`seattle:5908:right` has one view).
+
+The gate passed: in this bootstrap the segmentation arm reproduces PR 201's swap and street-mean
+rows to 6 decimals (`metrics_otherside.json` `reproduces_pr_201`).
+
+| all-faces side-swap AUC (weighted) | faces | Gemini | segmentation | Gemini minus segmentation |
+|---|---|---|---|---|
+| each arm on the faces it observes | 501 / 496 | 0.874 [0.854, 0.895] | 0.860 [0.832, 0.888] (PR 201's value) | not paired |
+| both arms, faces where both observe the face and its partner | 495 | 0.874 [0.853, 0.896] | 0.860 [0.831, 0.888] | +0.014 [-0.013, +0.043] |
+| for scale: each arm's own weighted AUC on those 495 faces | 495 | 0.990 [0.984, 0.995] | 0.947 [0.923, 0.967] | |
+
+The street-mean discordant AUC is 0.500 [0.500, 0.500] in both arms (146 and 144 discordant faces),
+as it must be by construction (D5). The discordant swap null is unchanged at 0.088 (Gemini) and
+0.158 (segmentation).
+
+What this says: on the 495 common faces, the difference (Gemini minus segmentation) in swap
+AUC is +0.014 [-0.013, +0.043]. The interval includes 0 and runs from about 1 point in the
+segmentation arm's favour to about 4 points in Gemini's, so it shows neither a difference nor
+equivalence. In both arms the swap AUC is below the arm's own AUC on the same faces (0.874 vs
+0.990; 0.860 vs 0.947). As D7 pre-registered, no conclusion is drawn from the gap between the
+arms' swap AUCs.
+
+D8, after scoring (a description error in D7, no number affected): D7 said 12 A test faces have
+no other-side GSV view. They do: they are the 12 faces of 6 A streets on which both faces were
+sampled, so their partners were already among the 2,367 test views and their swaps already in
+PR 203's `face_scores.csv` (a test checks all 164 such swaps are unchanged).
+
 ## 4. Caveats
 
 - **SDOT is silver ground truth** (see PR 201), and no human rater has looked at Gemini's
@@ -320,8 +402,9 @@ the views named below.
 - **Seattle only, recent Google car imagery, one view geometry.** The same views were used for
   both arms, so the comparison is fair, but neither arm has been tried on Mapillary or Panoramax
   imagery here.
-- The all-faces side-swap null and the street-mean score need the other-side views, which were
-  not run, so they stay segmentation-only.
+- The all-faces side-swap AUC needs the other-side views. They were run after the results above
+  (D7) and are reported in their own subsection; they change no number above. The street-mean
+  discordant AUC never needed them: it is 0.5 by construction (D5).
 - A model or prompt update on the provider side can change answers; `model_version` is stored with
   every cached response, and the answers CSVs keep each response text and its token counts.
 
@@ -346,7 +429,17 @@ python scripts/nosidewalk_gemini.py ledger                       # copies the pe
 # 3. Scoring and the figure, from the committed files alone (no network):
 python scripts/nosidewalk_gemini.py score                        # reproduces metrics.json, face_scores.csv
 python scripts/nosidewalk_gemini.py figures                      # reproduces figures/ byte for byte
+# 4. The other-side leg (D7). verify-views, export, ledger and score need no network; the run calls do.
+python scripts/nosidewalk_gemini_otherside.py verify-views       # 1,635 of 1,635 vs input_manifest.json.gz
+python scripts/nosidewalk_gemini_otherside.py run --leg test-other-neon-p1-canary --limit 8 --budget 2 --stop-after 2026-12-07T05:00:00-08:00
+python scripts/nosidewalk_gemini_otherside.py run --leg test-other-neon-p1-s0 --shard 0/2 --budget 18 --stop-after 2026-12-07T05:00:00-08:00
+python scripts/nosidewalk_gemini_otherside.py run --leg test-other-neon-p1-s1 --shard 1/2 --budget 18 --stop-after 2026-12-07T05:00:00-08:00
+python scripts/nosidewalk_gemini.py export --model neon --prompt p1 --split test-other
+python scripts/nosidewalk_gemini_otherside.py ledger             # -> usage_ledger_otherside.jsonl
+python scripts/nosidewalk_gemini_otherside.py score              # reproduces metrics_otherside.json, face_scores_otherside.csv
 ```
+
+PR 203's `ledger` (step 2) skips the other-side legs' `test-other-*.jsonl` files (since 000d8c3), so it can run in any order; their rows live in `usage_ledger_otherside.jsonl`.
 
 Run on Windows 11 with google-genai 2.14.0 (calls) and Python 3.12 / numpy / matplotlib 3.11.2
 (scoring). Raw responses are cached one file per (model, config sha, view) under
@@ -371,3 +464,6 @@ the answers are committed.
 | per-view answers | `data/nosidewalk_gemini/answers_<model>_<prompt>_<split>.csv` | `answer`, `confidence`, `p_present`, `finish_reason` |
 | tokens, cost, wall time per leg | `data/nosidewalk_gemini/usage_ledger.jsonl` | `kind: leg_summary` rows (sum `kind: chunk` rows for spend) |
 | the figure and its data | `data/nosidewalk_gemini/figures/` | `auc_comparison.{png,svg,csv}` |
+| all-faces swap AUC, both arms, common set, difference; street-mean discordant AUC (D7) | `data/nosidewalk_gemini/metrics_otherside.json` | `point.*`, `ci95.*`, `reproduces_pr_201`, `partner_faces` |
+| per-face swap and street-mean scores, both arms (D7) | `data/nosidewalk_gemini/face_scores_otherside.csv` | `gem_swap`, `gem_street_mean`, `seg_swap`, `seg_street_mean` |
+| other-side answers, tokens, cost (D7) | `answers_neon_p1_test-other.csv`, `usage_ledger_otherside.jsonl` | as above |
