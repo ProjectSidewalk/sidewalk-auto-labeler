@@ -100,12 +100,16 @@ RADII_M = (5.0, 7.5, 10.0)
 HEADLINE_RADIUS_M = 7.5
 MISS_RADIUS_M = 10.0
 CHANCE_RANGE_SEEDS = range(1, 21)    # the floor's spread; the table itself uses CHANCE_SEED
+# utm_source=team makes PS's admin API Analytics page count these pulls as ours (#218,
+# SidewalkWebpage#5533); PS logs each call's User-Agent, and ours names the script.
 API = {
-    'CurbRamp': '/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson',
-    'NoCurbRamp': '/v3/api/rawLabels?labelType=NoCurbRamp&filetype=geojson',
-    'clusters': '/v3/api/labelClusters?labelType=CurbRamp&filetype=geojson',
-    'streets': '/v3/api/streets?filetype=geojson',
+    'CurbRamp': '/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson&utm_source=team',
+    'NoCurbRamp': '/v3/api/rawLabels?labelType=NoCurbRamp&filetype=geojson&utm_source=team',
+    'clusters': '/v3/api/labelClusters?labelType=CurbRamp&filetype=geojson&utm_source=team',
+    'streets': '/v3/api/streets?filetype=geojson&utm_source=team',
 }
+USER_AGENT = ('sidewalk-auto-labeler server_agree_check '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 FILES = {
     'CurbRamp': 'raw_labels_CurbRamp.geojson',
     'NoCurbRamp': 'raw_labels_NoCurbRamp.geojson',
@@ -307,7 +311,7 @@ def materialize(out, key, url, ai_user, refresh=False):
     dest = out / FILES[key]
     if refresh or not dest.exists():
         raw = out / AS_SERVED / FILES[key]
-        fetch(url, raw, refresh=refresh)
+        fetch(url, raw, refresh=refresh, user_agent=USER_AGENT)
         publish_redacted(raw, dest, ai_user)
     check_redacted(dest, ai_user)
     return dest

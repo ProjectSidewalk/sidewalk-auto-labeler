@@ -118,6 +118,10 @@ named here. Verdicts are summarised only where they set a production default.
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
 
+Every PS `/v3/api/` pull a script builds carries `utm_source=team` (PS's API Analytics page
+counts it as ours) and a `sidewalk-auto-labeler <script> (+<repo url>)` User-Agent, which PS
+logs per call (#218). The shared `fetch` helpers take `user_agent=` as a required keyword.
+
 ## Architecture (digest)
 
 Full text: [docs/architecture.md](docs/architecture.md). The bold lead-ins below match

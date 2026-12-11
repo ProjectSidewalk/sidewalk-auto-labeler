@@ -265,7 +265,7 @@ def _server_payloads(backed, pitch=None):
         "/adminapi/panos": [{"pano_id": p, "has_labels": True} for p in backed],
         "/labels/all": {"type": "FeatureCollection", "features": [
             _feature(ids[p], backup=b) for p, b in backed.items()]},
-        "/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson": {
+        cc.API_RAW_LABELS.format(label_type="CurbRamp"): {
             "type": "FeatureCollection", "features": [
                 _feature(ids[p], p, pitch=(pitch or {}).get(p)) for p in backed]}}
 
@@ -291,7 +291,7 @@ def test_main_end_to_end_exit_codes_and_report(run_dir, monkeypatch):
     assert "(cached)" in (run_dir / "coverage" / "report.md").read_text(encoding="utf-8")
     assert not (run_dir / "coverage" / "missing.csv").exists()
 
-    payloads["/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson"]["features"][-1][
+    payloads[cc.API_RAW_LABELS.format(label_type="CurbRamp")]["features"][-1][
         "properties"]["camera_pitch"] = None               # C3 now has no pose on the server
     status["C3"] = 404
     assert cc.main(argv) == cc.EXIT_OK                     # a fresh pull: unconfirmed only

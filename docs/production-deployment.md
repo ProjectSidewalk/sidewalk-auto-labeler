@@ -517,7 +517,7 @@ added area's cells line up with the old run's.
 
 ```bash
 # 1. Pull the current boundary from the server (prod and -test should agree; diff them)
-curl -s https://<server>/v3/api/regions -o example_geojson/<city>_<yyyy-mm>.ps_regions.geojson
+curl -s 'https://<server>/v3/api/regions?utm_source=team' -o example_geojson/<city>_<yyyy-mm>.ps_regions.geojson
 # 2. New minus old (drops the float slivers along the shared edges; warns if the boundary also shrank)
 python scripts/area_difference.py example_geojson/<city>_<yyyy-mm>.ps_regions.geojson runs/<city>/area.geojson \
     --union-out example_geojson/<city>_<yyyy-mm>.geojson \

@@ -146,7 +146,11 @@ HEATMAP_HEIGHT = 512    # ...and rows
 SKIP_NO_JPEG = 'jpg_missing'
 SKIP_METADATA_UNSERVED = 'metadata_404_null_field_or_no_file'
 
-API_LABELS = '/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson'
+# utm_source=team makes PS's admin API Analytics page count these pulls as ours (#218,
+# SidewalkWebpage#5533); PS logs each call's User-Agent, and ours names the script.
+API_LABELS = '/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson&utm_source=team'
+USER_AGENT = ('sidewalk-auto-labeler provenance_gate '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 CONTROL_IDS_FILE = 'control_ids.txt'
 # Distances in native px or in heatmap cells ('cell' = W/1024 px); first bucket that fits.
 DISTANCE_BUCKETS = ((2, '<= 2 px'), (4, '<= 4 px'), ('cell', '<= 1 heatmap cell'),
@@ -835,7 +839,8 @@ def main(argv=None):
     labels_path = args.labels or out / 'raw_labels.geojson'
     if args.server:
         from eval_ps_clustering import fetch   # analysis deps; only for the pull
-        fetch(args.server.rstrip('/') + API_LABELS, labels_path, args.refresh)
+        fetch(args.server.rstrip('/') + API_LABELS, labels_path, args.refresh,
+              user_agent=USER_AGENT)
     elif args.refresh:
         raise SystemExit('--refresh needs --server')
     if not labels_path.exists():
