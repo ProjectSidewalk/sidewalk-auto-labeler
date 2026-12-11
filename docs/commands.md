@@ -697,6 +697,22 @@ python scripts/eval_ps_clustering.py vancouver --offline --no-gt --min-confidenc
 python scripts/inventory_clustering.py score vancouver                # descriptive, no verdict
 ```
 
+## Range-aware clustering distance (#215)
+
+```bash
+# RANGE-AWARE DISTANCE (#215) -- a pre-registered STUDY, not production; docs/uncertainty-distance.md.
+# uncertainty_distance.py (repo root, numpy + stdlib) keeps PS's 7.5 m tolerance in every direction and
+# adds an along-ray term that grows with flat range; eval_ps_clustering.unc_partition runs the PS
+# algorithm over it. `fit` re-fuses the seven non-Richmond fit cities in the server frame (2.341 m,
+# flat, cap 12 m, gate off, tier 0.55), places every member with ps_placement, drops sites within 50 m
+# of a benchmark pano, and fits sigma_theta per source (far band, Gaussian + uniform mixture) plus the
+# pre-registered grid. Read-only on runs/ and the benchmark; no network; never touches Richmond.
+# Needs pandas scipy haversine (analysis-only). Writes runs/_pooled/unc_distance/fit.json (tracked).
+python scripts/unc_distance_study.py fit --runs-root runs --benchmark-root ../RampNet/benchmark \
+    --out runs/_pooled/unc_distance
+# Phase 1b (scoring: the unc arms on Richmond, the human-only check, the verdict) is not built yet.
+```
+
 ## Runs rebuilt from the pano store; provenance gate
 
 ```bash
