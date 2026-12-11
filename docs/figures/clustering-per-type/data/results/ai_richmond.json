@@ -1,0 +1,99 @@
+{
+ "arms": {
+  "control_camera_all_panos": {
+   "clusters": 4090,
+   "clusters_per_leg_median": 1.67,
+   "intersections_with_crosswalk": 232,
+   "labels": 9723,
+   "more_clusters_than_legs": 190,
+   "share": 0.819,
+   "simple_nodes_share": 0.859
+  },
+  "control_camera_panos_with_detection": {
+   "clusters": 2813,
+   "clusters_per_leg_median": 1.5,
+   "intersections_with_crosswalk": 226,
+   "labels": 6236,
+   "more_clusters_than_legs": 157,
+   "share": 0.695,
+   "simple_nodes_share": 0.709
+  },
+  "no_cannot_link": {
+   "clusters": 4355,
+   "clusters_per_leg_median": 2.75,
+   "intersections_with_crosswalk": 225,
+   "labels": 34944,
+   "more_clusters_than_legs": 196,
+   "share": 0.871,
+   "simple_nodes_share": 0.865
+  },
+  "one_per_pano": {
+   "clusters": 2263,
+   "clusters_per_leg_median": 1.25,
+   "intersections_with_crosswalk": 223,
+   "labels": 6236,
+   "more_clusters_than_legs": 115,
+   "share": 0.516,
+   "simple_nodes_share": 0.526
+  },
+  "per_pano_10m": {
+   "clusters": 3797,
+   "clusters_per_leg_median": 2.25,
+   "intersections_with_crosswalk": 225,
+   "labels": 15123,
+   "more_clusters_than_legs": 190,
+   "share": 0.844,
+   "simple_nodes_share": 0.836
+  },
+  "per_pano_5m": {
+   "clusters": 5274,
+   "clusters_per_leg_median": 3.33,
+   "intersections_with_crosswalk": 225,
+   "labels": 21079,
+   "more_clusters_than_legs": 198,
+   "share": 0.88,
+   "simple_nodes_share": 0.865
+  },
+  "server_rule": {
+   "clusters": 9986,
+   "clusters_per_leg_median": 6.0,
+   "intersections_with_crosswalk": 225,
+   "labels": 34944,
+   "more_clusters_than_legs": 208,
+   "share": 0.924,
+   "simple_nodes_share": 0.918
+  }
+ },
+ "detections_per_pano": {
+  "1": 1220,
+  "2": 901,
+  "3": 692,
+  "4": 580,
+  "5": 470,
+  "6": 2373
+ },
+ "kept_detections": 34947,
+ "nodes": 237,
+ "other_panos_within_5m": {
+  "none": 0.069,
+  "two_or_more": 0.851
+ },
+ "panos": 9723,
+ "panos_with_detection": 6236,
+ "placed": 34944,
+ "placement": "labeler",
+ "same_pano_pair_dist_quantiles": {
+  "10": 2.3,
+  "25": 4.9,
+  "50": 8.4,
+  "75": 14.2,
+  "90": 20.2
+ },
+ "same_pano_pairs": 162680,
+ "same_pano_pairs_within_10m": 0.583,
+ "same_pano_pairs_within_5m": 0.261,
+ "seam_pairs": 2158,
+ "simple_nodes": 180,
+ "static_dropped": 0,
+ "static_filter": false
+}

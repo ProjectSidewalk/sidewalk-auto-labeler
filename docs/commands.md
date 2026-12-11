@@ -837,6 +837,36 @@ python scripts/label_frame_beta.py pool --pool <tilt-jm-pool.csv.gz> --pose <til
     --detections runs/_pooled/label_frame_beta/pool_detections.jsonl   # -> runs/_pooled/label_frame_beta/
 ```
 
+## Per-type clustering (Crosswalk, NoSidewalk)
+
+`scripts/clustering_per_type.py` measures how Project Sidewalk's server clustering treats Crosswalk
+and NoSidewalk, offline, on a committed snapshot of public `/v3/api` pulls
+(`docs/figures/clustering-per-type/data/`, gzipped). Findings and the replication table:
+[docs/clustering-per-type.md](clustering-per-type.md) (SidewalkWebpage#6117, #210).
+
+```bash
+pip install pandas scipy haversine matplotlib   # analysis extras
+python scripts/clustering_per_type.py all       # every published number, ~4 min, no network
+python scripts/clustering_per_type.py figures   # the two figures + CSVs, byte-identical
+# On your own pulls or another AI run:
+python scripts/clustering_per_type.py step1 <pulls_dir> out.json [city ...]
+python scripts/clustering_per_type.py step2 <pulls_dir>/<city> {sdot,osm} <gt_file> out.json
+python scripts/clustering_per_type.py ai runs/<name>/results.jsonl <pulls_dir>/<city> out.json [--static-filter]
+```
+
+Notes:
+- `label_id` is per city. Every subcommand reads one city's files at a time, so ids never meet
+  across cities; `step1` still builds `<city>:<label_id>` and asserts it unique.
+- The offline rule is rebuilt on exactly the labels the server clustered (the clusters API lists
+  them); it reproduces 98-100% of served clusters, which is what makes the arms comparable.
+- `ai` applies what `send_to_ps.py` would (the type's operational tier, rig mask and range gate)
+  and treats every AI label as one user. `--static-filter` is off by default: in Richmond it drops
+  real crosswalks. `--placement ps` places labels with the server's own toLatLng
+  (`ps_placement.label_latlng`) instead of the labeler's flat raycast.
+- `ai` also runs two detector-free controls (one point at each camera position). They score 70-82%
+  on "more clusters than legs", so that share saturates with label density and cannot rank AI
+  rules; quote it only beside the controls, and prefer clusters per leg or an inventory.
+
 ## Mined-positive precision
 
 ```bash
