@@ -5,7 +5,11 @@ Issue #212. Code: `scripts/nosidewalk_profile.py`; small data: `docs/data/noside
 `scripts/nosidewalk_laurens.py`), whose code and committed data are used unchanged. Written by Claude Opus 5.5
 (`claude-opus-5-5`) from the plan agreed on the issue (plan by Fable 5.2, adversarial review by Opus 5.5).
 
-**Status: stage 1 (pre-registration and dev analysis).** No test-split band score of any study has been read by this
+**Status, 2026-12-11: the face-level test has been read (`score --read-test face`, decision A: read `face`, hold
+`all`); section 2a.** The stretch-level read (`all`) is held for a finer profile (decision B). What follows in this
+paragraph is the stage-1 status as written before that read.
+
+**Stage-1 status (pre-registration and dev analysis).** No test-split band score of any study has been read by this
 code, and no new test number exists. The one test-split read is `baseline`, which recomputes section 1.5's q75
 baselines from #208's already published face scores (no band; `baseline_208.json`). Stage
 2, the test read, waits for Jon's decision A (section 7). The pre-registration (section 1), the complete scoring code,
@@ -15,7 +19,22 @@ in **`ab71ab3`**. Amendment 2 (2026-12-10, before any test read, in response to 
 that baseline out of `dev`, and re-stamped `prereg.json` in **`dfae2e2`**. Through both, the analysis, the selection and
 every stage-1 dev number are unchanged.
 
-> **Key takeaways (stage 1: geometry and dev streets only; no new test number exists yet)**
+> **Key takeaways from the face read (test split, 2026-12-11; section 2a)**
+>
+> 1. **Registered test: undetermined at 13 streets.** On GSV's 13 test discordant streets, `min2` minus `q75` is
+>    +0.059 [-0.113, +0.213] (`min2` 0.698 vs `q75` 0.639). As registered, only a gain of about +0.2 was detectable.
+>    `score_face.json` `face.gsv.registered`.
+> 2. **Reported beside it, not registered: the low-tail pool fixes most of the partial-side miss on both sources.**
+>    GSV overall AUC 0.853 to 0.933 (paired +0.080 [+0.034, +0.132]), partial-vs-present 0.748 to 0.869, recall at
+>    the Seattle tau 0.49 to 0.75 at unchanged specificity 0.979. Mapillary `min2` (not selected; dev chose q75)
+>    goes 0.801 to 0.896 overall (+0.094 [+0.039, +0.152]) and recall 0.43 to 0.85, but specificity falls from 1.000
+>    to 0.894, as dev warned. `score_face.json` `face.<src>.point` / `ci95`.
+> 3. **Attribution: the gain is pooling, not order.** GSV `run2` (0.917) sits inside its station-shuffled range
+>    (0.871 to 0.916), so neighbouring-view order adds nothing detectable. `face.gsv.run2_shuffled`.
+> 4. **Seattle test (descriptive, not fresh):** GSV `min2` 0.967 [0.949, 0.981] vs `q75` 0.947; Mapillary `min2`
+>    0.774 vs `q75` 0.788. `seattle_test_descriptive`.
+
+> **Key takeaways (stage 1: geometry and dev streets only; written before the test read)**
 >
 > 1. **Geometry: the committed views sample a side, they do not profile it.** One view sees at most ±7.75 m along
 >    the street at sidewalk distance, and a side's views reach a median 60% (Mapillary) and 57% (GSV) of its length.
@@ -208,6 +227,45 @@ only, plus #208's already published face scores. Those show q75 putting the abse
 (GSV) of the 13 test discordant streets, and the baseline of the registered comparison, 0.639 [0.414, 0.817], comes
 from them. Band shares were read only on Laurens dev streets and on Seattle's dev split.
 
+## 2a. Stage 2: the face read (2026-12-11)
+
+Run once, by Claude Opus 5.5 (`claude-opus-5-5`), on Jon's decision A ("read `face`, hold `all`"), as
+`python scripts/nosidewalk_profile.py score --read-test face` at `426169c`, 2026-12-11T18:08:32Z
+(`score_face.json`: `git_head`, `read_at_utc`, `prereg_sha256` `d4b1dc34...`, `script_sha256` `d6086cdb...`). No
+code, truth, threshold or selection changed between the pre-registration and this read.
+
+**Registered comparison (section 1.5), GSV, 13 test discordant streets (26 faces):** `min2` 0.698 [0.467, 0.876]
+vs `q75` 0.639 [0.414, 0.817]; difference +0.059 [-0.113, +0.213]. **Reading: "undetermined at 13 streets."**
+The q75 baseline reproduces `baseline_208.json` (0.639). Mapillary: "no change selected" (q75 kept); its `min2`
+minus `q75` there is +0.157 [-0.036, +0.355], descriptive.
+
+**Reported beside it on the same 144 GSV / Mapillary test faces** (60 full absent, 37 partial absent, 47 present
+on GSV; point [95% street-bootstrap CI]):
+
+| | GSV `q75` | GSV `min2` (selected) | Mapillary `q75` (selected) | Mapillary `min2` |
+|---|---|---|---|---|
+| overall AUC | 0.853 [0.789, 0.909] | **0.933** [0.893, 0.965] | 0.801 [0.725, 0.875] | 0.896 [0.842, 0.940] |
+| paired gain over q75 | | +0.080 [+0.034, +0.132] | | +0.094 [+0.039, +0.152] |
+| partial-vs-present AUC | 0.748 | 0.869 | 0.694 | 0.809 |
+| full-tier AUC | 0.918 | 0.973 | 0.874 | 0.955 |
+| recall at Seattle tau | 0.495 | 0.753 | 0.426 | 0.851 |
+| specificity at Seattle tau | 0.979 | 0.979 | 1.000 | 0.894 |
+
+The registered comparison asked whether a low-tail pool resolves *sides* on one-sided streets, and at 13 streets it
+cannot say. The beside-it rows answer a different question, whether it finds partial absent sides without calling
+present ones absent, and there it helps on both sources: on GSV at no specificity cost, on Mapillary at about 10
+points of specificity. None of these rows is a registered test; they are what section 1.5 required be reported so
+that nothing regresses silently, and nothing did on GSV.
+
+**Attribution.** GSV `run2` 0.917, against 0.895 [0.871, 0.916] for `run2` with station order shuffled within each
+face (200 shuffles): at the edge of the shuffled range, so adjacency adds little or nothing beyond pooling. `min` and
+`min2` ignore position.
+
+**Seattle test split (descriptive; #201 already scored it with q75):** weighted AUC GSV `q75` 0.947, `min2` 0.967
+[0.949, 0.981]; Mapillary `q75` 0.788, `min2` 0.774.
+
+**Not read:** the stretch level (`score --read-test all`, T1) stays held for decision B's finer profile.
+
 ## 3. Figures (stage 1)
 
 Each figure is regenerated from committed files by `figures`, as PNG (200 dpi) and SVG, with the plotted data beside it
@@ -304,14 +362,16 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> 
 | Input and script hashes | `prereg.json` | `inputs_sha256`, `script_sha256` |
 | Figure data | `docs/figures/nosidewalk-profile/<name>.csv` | one per figure |
 | Baselines of the registered comparison (q75 discordant AUC 0.639 [0.414, 0.817] on 13 test streets, absent side lower on 7 / 8 of 13, test overall 0.853, partial-vs-present 0.748, full tier 0.918) | `baseline_208.json` (from `baseline`) | `<src>`: from #208's published test-split face scores (`docs/data/nosidewalk_laurens/face_scores.csv`), no band read; `test_disc_streets_both_scored` is the denominator of "absent side lower". `score` re-derives the first two as `face.<src>.registered.q75_disc_auc` / `q75_disc_auc_ci95` when every discordant test face has at least 2 observed views in that source, which can be known only at the read |
-| Stage 2 (not yet written) | `score_face.json`, `score_all.json` | `face.<src>.registered`, `stretch.<src>.within_face` |
+| Stage 2 face read (section 2a) | `score_face.json` | `face.<src>.registered`, `.point`, `.ci95`, `.run2_shuffled`; `seattle_test_descriptive` |
+| Stage 2 stretch read (held) | `score_all.json` (not written) | `stretch.<src>.within_face` |
 
 ## 7. Decisions for Jon
 
 - **A. The test read (load-bearing; a read cannot be undone).**
   - Options: hold everything; read `face` and hold `all`; read `all`.
   - Recommended: read `face` and hold `all`. The face-level question gains nothing from waiting, and its answer informs
-    decision B. The cost is that a later face-level statistic from a finer profile would be designed knowing this
+    decision B.
+  - **Decided 2026-12-11 (Jon): read `face`, hold `all`.** Read the same day; section 2a. The cost is that a later face-level statistic from a finer profile would be designed knowing this
     result.
 - **B. A finer profile.**
   - (a) Along-street bins from the 3,006 archived label maps: CPU only, needs the archive copied from the lab share.
