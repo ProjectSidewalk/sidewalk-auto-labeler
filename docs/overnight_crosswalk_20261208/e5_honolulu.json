@@ -1,0 +1,60 @@
+{
+ "city_run": "honolulu_core_crosswalk.results.jsonl.gz",
+ "params": {
+  "r": 0.01,
+  "S": 0.1,
+  "Q": 0.3
+ },
+ "panos": 11497,
+ "labels": 18480,
+ "per100": 160.7,
+ "static": 2773,
+ "by_rig": {
+  "none | hmhtb": {
+   "panos": 11333,
+   "labels": 18284,
+   "per100": 161.3,
+   "static": 2773,
+   "static_share": 0.152,
+   "sequences": 49,
+   "seq_breaker_eligible": 46,
+   "seq_tripped": 16,
+   "labels_in_tripped": 4318,
+   "held_either": 5674,
+   "remaining": 12610,
+   "remaining_per100": 111.3,
+   "years": {
+    "2025": 11333
+   },
+   "panos_with_label_share": 0.579,
+   "conf_quartiles": [
+    0.309,
+    0.418,
+    0.582
+   ]
+  },
+  "RICOH THETA S | pinpiointmapping": {
+   "panos": 164,
+   "labels": 196,
+   "per100": 119.5,
+   "static": 0,
+   "static_share": 0.0,
+   "sequences": 4,
+   "seq_breaker_eligible": 3,
+   "seq_tripped": 0,
+   "labels_in_tripped": 0,
+   "held_either": 0,
+   "remaining": 196,
+   "remaining_per100": 119.5,
+   "years": {
+    "2017": 164
+   },
+   "panos_with_label_share": 0.366,
+   "conf_quartiles": [
+    0.314,
+    0.445,
+    0.631
+   ]
+  }
+ }
+}

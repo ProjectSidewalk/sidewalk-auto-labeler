@@ -1,0 +1,42 @@
+{
+ "honolulu": {
+  "static": {
+   "pool": 2773,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 2,
+   "share": 0.02,
+   "wilson95": [
+    0.006,
+    0.07
+   ],
+   "by_rig": {
+    "none | hmhtb": [
+     2,
+     100
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 15707,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 42,
+   "share": 0.42,
+   "wilson95": [
+    0.328,
+    0.518
+   ],
+   "by_rig": {
+    "none | hmhtb": [
+     42,
+     99
+    ],
+    "RICOH THETA S | pinpiointmapping": [
+     0,
+     1
+    ]
+   }
+  }
+ }
+}

@@ -46,6 +46,8 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
+- [Crosswalk gate on GSV: prospective test (Teaneck, St. Louis)](#crosswalk-gate-on-gsv-prospective-test-teaneck-st-louis)
+- [Overnight Crosswalk study (E1 to E5, 2026-12-08)](#overnight-crosswalk-study-e1-to-e5-2026-12-08)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -1574,6 +1576,44 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 # SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
+```
+
+## Crosswalk gate on GSV: prospective test (Teaneck, St. Louis)
+
+Pre-registration, result and full replication (with the lab-share archive's path and sha256):
+[crosswalk_gsv_test_20261208/RESULTS.md](crosswalk_gsv_test_20261208/RESULTS.md).
+
+```bash
+# GSV E1 TEST (2026-12-08/09). draw_areas.py drew the areas (seed 20261208; --citywide-cells = St.
+# Louis's Amendment 1); gsv_test.py `sample` drew 80 + 10 cards per city, `fetch` built the
+# candidates CSV for RampNet's score_274.py cards page, `freeze` read the merged gate files
+# (Amendment 2), `table`/`human` give the city-wide and exploratory human-label numbers. The
+# gate files came from scripts/build_crosswalk_gate.py at adcf2b21 (klone/gsv_gate.sbatch).
+# NOT USED for any reported number (pre-Amendment-2 path): klone/gsv_e1.sbatch, `gsv_test.py
+# points`, the --e1 options, and overnight vistas_pano_gate.py --fetch-gsv.
+# Offline from committed files: score.py reproduces score.json byte for byte (its
+# precision_e1_unsure_as_no is a not-pre-registered worst case); figures.py draws fig_precision.
+D=docs/crosswalk_gsv_test_20261208
+python scripts/crosswalk_gsv_test_20261208/score.py --freeze $D/e1_freeze_gsv_2026-12-08.json \
+    --ratings teaneck=$D/ratings_teaneck.csv --ratings st-louis=$D/ratings_st-louis.csv --out $D/score.json
+python scripts/crosswalk_gsv_test_20261208/figures.py --dir $D
+```
+
+## Overnight Crosswalk study (E1 to E5, 2026-12-08)
+
+Results, the map from the hand-off's scratch names to the committed files, and what was not
+committed: [overnight_crosswalk_20261208/RESULTS.md](overnight_crosswalk_20261208/RESULTS.md)
+(preface). Inputs (Jon's Juneau votes, run files, marks, Graph API caches) are not in the repo,
+so these scripts document how each committed JSON was made; they do not rerun offline.
+
+```bash
+# E1 vistas_pano_gate.py (GPU; the segmenter gate, superseded in the send path by
+#    scripts/build_crosswalk_gate.py) + e1_score.py.  E2 static_breaker.py, e2_juneau.py,
+#    e2_report.py, e2_corroboration_sample.py.  E3 e3_recall.py.  E4 e4_gemini_marks.py,
+#    e4_placebo.py.  E5 rig_scout.py, densest_core.py, e5_aggregate.py.  Day 2 day2_freeze.py,
+#    day2_city_table.py.  Shared Juneau weighting: juneau_scoring.py.  klone/: the sbatch files.
+# Each script's docstring gives its exact usage, e.g.:
+python scripts/overnight_20261208/e1_score.py <e1 out dir> <votes csv> <juneau_probe.json> <out.json>
 ```
 
 ## Tests

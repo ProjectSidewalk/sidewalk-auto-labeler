@@ -1,0 +1,76 @@
+{
+ "city_run": "petersburg_core_crosswalk.results.jsonl.gz",
+ "params": {
+  "r": 0.01,
+  "S": 0.1,
+  "Q": 0.3
+ },
+ "panos": 12077,
+ "labels": 5149,
+ "per100": 42.6,
+ "static": 502,
+ "by_rig": {
+  "none | TimmonsPavement": {
+   "panos": 12035,
+   "labels": 5147,
+   "per100": 42.8,
+   "static": 502,
+   "static_share": 0.098,
+   "sequences": 279,
+   "seq_breaker_eligible": 177,
+   "seq_tripped": 45,
+   "labels_in_tripped": 2870,
+   "held_either": 2973,
+   "remaining": 2174,
+   "remaining_per100": 18.1,
+   "years": {
+    "2025": 12035
+   },
+   "panos_with_label_share": 0.15,
+   "conf_quartiles": [
+    0.347,
+    0.488,
+    0.639
+   ]
+  },
+  "none | vukmercd23": {
+   "panos": 42,
+   "labels": 2,
+   "per100": 4.8,
+   "static": 0,
+   "static_share": 0.0,
+   "sequences": 5,
+   "seq_breaker_eligible": 1,
+   "seq_tripped": 0,
+   "labels_in_tripped": 0,
+   "held_either": 0,
+   "remaining": 2,
+   "remaining_per100": 4.8,
+   "years": {
+    "2025": 42
+   },
+   "panos_with_label_share": 0.024,
+   "conf_quartiles": null
+  }
+ },
+ "curbramp": {
+  "none | TimmonsPavement": {
+   "panos": 12035,
+   "labels": 9061,
+   "per100": 75.3,
+   "rig_masked": 0
+  },
+  "none | vukmercd23": {
+   "panos": 42,
+   "labels": 35,
+   "per100": 83.3,
+   "rig_masked": 0
+  }
+ },
+ "curbramp_total": {
+  "panos": 12077,
+  "labels": 9096,
+  "per100": 75.3,
+  "rig_masked": 0
+ }
+}

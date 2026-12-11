@@ -1,0 +1,34 @@
+{
+ "type": "Feature",
+ "properties": {
+  "name": "honolulu_core_2026-12",
+  "note": "E5 vault: densest 2 km square of hmhtb 360 coverage (streetscape-tracker street walk 2026-12-07)"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     -157.83738,
+     21.28742
+    ],
+    [
+     -157.81809,
+     21.28742
+    ],
+    [
+     -157.81809,
+     21.30551
+    ],
+    [
+     -157.83738,
+     21.30551
+    ],
+    [
+     -157.83738,
+     21.28742
+    ]
+   ]
+  ]
+ }
+}

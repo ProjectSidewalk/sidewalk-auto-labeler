@@ -1,0 +1,38 @@
+{
+ "delavan": {
+  "static": {
+   "pool": 47,
+   "sampled": 47,
+   "errors": 0,
+   "corroborated": 0,
+   "share": 0.0,
+   "wilson95": [
+    0.0,
+    0.076
+   ],
+   "by_rig": {
+    "Ladybug | GIS_ISG": [
+     0,
+     47
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 1256,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 56,
+   "share": 0.56,
+   "wilson95": [
+    0.462,
+    0.653
+   ],
+   "by_rig": {
+    "Ladybug | GIS_ISG": [
+     56,
+     100
+    ]
+   }
+  }
+ }
+}

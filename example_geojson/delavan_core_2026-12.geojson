@@ -1,0 +1,34 @@
+{
+ "type": "Feature",
+ "properties": {
+  "name": "delavan_core_2026-12",
+  "note": "E5 vault: densest 2 km square of GIS_ISG (FLIR Ladybug) 360 coverage (streetscape-tracker street walk 2026-12-07)"
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     -88.64775,
+     42.62458
+    ],
+    [
+     -88.62333,
+     42.62458
+    ],
+    [
+     -88.62333,
+     42.64267
+    ],
+    [
+     -88.64775,
+     42.64267
+    ],
+    [
+     -88.64775,
+     42.62458
+    ]
+   ]
+  ]
+ }
+}
