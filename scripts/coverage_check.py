@@ -191,7 +191,10 @@ def _cached(url, dest):
         meta = json.loads(side.read_text(encoding='utf-8'))
     except ValueError:
         return None
-    if not isinstance(meta, dict) or meta.get('url') != url:
+    # A pull cached before #218 recorded its URL without utm_source=team, which does not
+    # change what the server sends: still the same pull.
+    if not isinstance(meta, dict) or meta.get('url') not in (
+            url, url.replace('&utm_source=team', '')):
         return None
     body = dest.read_bytes()
     if hashlib.sha256(body).hexdigest() != meta.get('sha256'):
