@@ -18,7 +18,7 @@ two boundaries' shared edges (floating-point residue, ~0 m^2) are dropped below
 
 Usage (Juneau, 2026-11-07; reproduces the committed files byte for byte):
 
-    curl -s https://sidewalk-juneau.cs.washington.edu/v3/api/regions \
+    curl -s 'https://sidewalk-juneau.cs.washington.edu/v3/api/regions?utm_source=team' \
         -o example_geojson/juneau_2026-11.ps_regions.geojson
     python scripts/area_difference.py example_geojson/juneau_2026-11.ps_regions.geojson \
         runs/juneau/area.geojson \

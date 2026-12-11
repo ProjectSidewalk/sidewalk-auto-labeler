@@ -53,6 +53,9 @@ SERVERS = {
     'laurens': 'https://sidewalk-laurens.cs.washington.edu',
     'richmond': 'https://sidewalk-richmond.cs.washington.edu',
 }
+# Named in the /v3/api/ pulls' User-Agent, which PS logs per call (#218).
+USER_AGENT = ('sidewalk-auto-labeler clustering_eval_pooled '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 
 # (name, benchmark split, run dir under runs/, results file, server key or None, source)
 CITIES = [
@@ -124,7 +127,7 @@ def streets_for(run_dir, server_key, refresh=False):
     if server_key is None:
         return None
     path = run_dir / 'ps_streets.geojson'
-    epc.fetch(SERVERS[server_key] + epc.API_STREETS, path, refresh)
+    epc.fetch(SERVERS[server_key] + epc.API_STREETS, path, refresh, user_agent=USER_AGENT)
     return path
 
 

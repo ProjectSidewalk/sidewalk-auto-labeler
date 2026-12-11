@@ -136,15 +136,21 @@ from clustering_metrics import (  # noqa: E402,F401
 PS_THRESHOLD_KM = 0.0075   # label_clustering.py THRESHOLDS['CurbRamp']
 
 
+# utm_source=team makes PS's admin API Analytics page count these pulls as ours (#218,
+# SidewalkWebpage#5533); PS logs each call's User-Agent, and ours names the script.
+USER_AGENT = ('sidewalk-auto-labeler eval_ps_clustering '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
+
+
 def api_labels(label_type=registry.CURB_RAMP):
     """The rawLabels pull for one label type (#168)."""
-    return f'/v3/api/rawLabels?labelType={label_type}&filetype=geojson'
+    return f'/v3/api/rawLabels?labelType={label_type}&filetype=geojson&utm_source=team'
 
 
 def api_clusters(label_type=registry.CURB_RAMP):
     """The labelClusters pull for one label type (#168)."""
     return (f'/v3/api/labelClusters?labelType={label_type}&includeRawLabels=true'
-            '&filetype=geojson')
+            '&filetype=geojson&utm_source=team')
 
 
 API_LABELS = api_labels()          # CurbRamp's; kept for existing callers
@@ -153,8 +159,9 @@ API_CLUSTERS = api_clusters()
 
 # ----------------------------------------------------------------------------- inputs
 
-def fetch(url, dest, refresh=False):
+def fetch(url, dest, refresh=False, *, user_agent):
     """Download url to dest unless it is already there, and record its provenance.
+    `user_agent` names the calling script (#218).
 
     The deployed partition is regenerated whenever the server re-clusters, so a
     cached pull has to say *when* it was taken, and reusing one has to be visible:
@@ -171,7 +178,8 @@ def fetch(url, dest, refresh=False):
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + '.part')
-    with urllib.request.urlopen(url, timeout=300) as r:  # noqa: S310 (https, fixed host)
+    req = urllib.request.Request(url, headers={'User-Agent': user_agent})
+    with urllib.request.urlopen(req, timeout=300) as r:  # noqa: S310 (https, fixed host)
         tmp.write_bytes(r.read())
     try:
         n = len(json.loads(tmp.read_text(encoding='utf-8'))['features'])
@@ -794,7 +802,7 @@ def deployed_diagnostics(server_clusters, labels, repro, ps_script=None, on_serv
 
 # --------------------------------------------------------- offline mode (issue #106)
 
-API_STREETS = '/v3/api/streets?filetype=geojson'
+API_STREETS = '/v3/api/streets?filetype=geojson&utm_source=team'
 # The label account offline-synthesized labels are attributed to. One account, so the
 # same-(user, pano) cannot-link is exactly "same pano", as it is for the live AI user.
 OFFLINE_USER = 'ai'
@@ -1330,7 +1338,7 @@ def run(args):
     streets_path = args.streets
     if streets_path is None and server and (args.offline or args.offline_check):
         streets_path = out / 'streets.geojson'
-        fetch(server + API_STREETS, streets_path, args.refresh)
+        fetch(server + API_STREETS, streets_path, args.refresh, user_agent=USER_AGENT)
     if args.offline_check and streets_path is None:
         raise SystemExit('--offline-check needs the street network: --streets, or --server '
                          'to pull it')
@@ -1364,8 +1372,10 @@ def run(args):
         labels_path = args.labels or out / 'raw_labels.geojson'
         clusters_path = args.clusters or out / 'clusters.geojson'
         if server:
-            fetch(server + api_labels(label_type), labels_path, args.refresh)
-            fetch(server + api_clusters(label_type), clusters_path, args.refresh)
+            fetch(server + api_labels(label_type), labels_path, args.refresh,
+                  user_agent=USER_AGENT)
+            fetch(server + api_clusters(label_type), clusters_path, args.refresh,
+                  user_agent=USER_AGENT)
         labels, n_bad_lng = load_labels(labels_path)
         labels = labels[labels.label_type == label_type].reset_index(drop=True)
         server_clusters = load_server_clusters(clusters_path)
