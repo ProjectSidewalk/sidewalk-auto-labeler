@@ -414,10 +414,19 @@ where the sidewalk ends partway, which a single answer per side turns into "pres
   (or one strong one), form 4-connected bands. A band spanning two road legs is split by nearest segment. Each
   band becomes one crossing: an evidence-weighted centroid, principal axis and length, and a PS hand-off pixel in
   the nearest supporting pano (`geo.ground_point_to_pano`). PS's own 10 m server clustering is not changed.
+- **NoSidewalk readout** (`side_intervals.py`, #220). The teacher checks (PR #230, PR #231) found per-view
+  answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
+  `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
+  absent; an observed bin is absent when its `sidewalk_present` ratio is under `tau` (0.28, the Sonnet 5.5 per-view
+  dev tau, provisional). Absent runs merge across gaps of up to 5 m of anything and are kept from 10 m. Each
+  interval gets `s0`/`s1`, ground endpoints on the strip and a PS hand-off pixel from the **newest** capture that
+  sees its midpoint within 15 m (a sidewalk may have been built since). Each side gets a verdict: `unobserved`
+  (under half its profile observed), `absent` (absent is at least 80% of observed length, #221's rule),
+  `partial` or `present`. Defaults are untuned; changing one needs a pre-registered test.
 
 Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
 road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
-scoring. Tests: `tests/test_ground_grid.py`.
+scoring. Tests: `tests/test_ground_grid.py`, `tests/test_side_intervals.py`.
 
 **GSV depth (`depth.py`, `scripts/harvest_depth.py`)** — issues #40/#41. `depth.py` (repo
 root, stdlib-only like `geo.py`) parses GSV's depth payload, which is **not a raster**: it
