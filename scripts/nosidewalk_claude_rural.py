@@ -88,7 +88,14 @@ RUNS = {
     'full': {'views_csv': 'views_full.csv', 'cache': 'full209-batch',
              'answers': 'answers_sonnet_p1_laurens_full.csv', 'state': 'rural-sonnet-full.json',
              'tag': 'laurens209', 'abort': FULL_ABORT_AT_USD},
+    # Amendment A2 (2026-12-12): Columbus, OH (scripts/nosidewalk_claude_columbus.py builds,
+    # renders and scores it; this file only sends it, through the same batch path)
+    'columbus': {'views_csv': 'columbus/views_columbus.csv', 'cache': 'columbus-batch',
+                 'answers': 'columbus/answers_sonnet_p1_columbus.csv',
+                 'state': 'rural-sonnet-columbus.json', 'tag': 'columbus',
+                 'abort': 7.0},             # Jon: cap $8 on the claude20 credit, abort at $7
 }
+VIEWS_COLUMBUS = WORK / 'views' / 'columbus'
 RUN = 'pilot'                                   # set by --run
 
 
@@ -100,6 +107,8 @@ def view_path(v):
     """The JPEG a view row points at: the pilot's re-render, or #209's own file."""
     if v.get('arm') == 'full209':
         return VIEWS_209 / 'views' / v['source'] / f"{v['view_id']}.jpg"
+    if v.get('arm') == 'columbus':
+        return VIEWS_COLUMBUS / 'views' / f"{v['view_id']}.jpg"
     return VIEWS_DIR / f"{v['view_id']}.jpg"
 
 
@@ -169,7 +178,7 @@ def cmd_render(args):
           f'{dict(Counter(r["arm"] for r in rows))} -> {DATA_DIR / "views.csv"}')
 
 
-def load_views(arms=('native', 'lowres', 'full209')):
+def load_views(arms=('native', 'lowres', 'full209', 'columbus')):
     return [v for v in nsz.read_csv(DATA_DIR / run_cfg()['views_csv']) if v['arm'] in arms]
 
 
@@ -227,8 +236,9 @@ def spent(run=None):
 
 def estimate(n):
     """Pilot run: PR 230's chunk estimate, n x Sonnet's pilot mean synchronous USD x 0.5 x 2.
-    Full run (A1): n x this study's pilot-run batch USD per view x FULL_EST_SAFETY."""
-    if RUN == 'full':
+    Full run (A1) and Columbus (A2): n x this study's pilot-run batch USD per view x
+    FULL_EST_SAFETY."""
+    if RUN != 'pilot':
         rows = [r for r in nc.read_ledger(LEDGER_PATH)
                 if r.get('kind') == 'call' and r.get('split') == RUNS['pilot']['tag']]
         return n * (sum(r['usd'] for r in rows) / len(rows)) * FULL_EST_SAFETY

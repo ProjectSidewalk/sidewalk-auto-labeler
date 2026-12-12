@@ -165,6 +165,118 @@ $7** (this run's own spend). #209's rendered views were copied from klone's #209
   their estimates, and the check is made again. If it still fails, the run stops. Projected total: about $5.55.
 - Outputs: `metrics_full.json`, `face_scores_full.csv`, `answers_sonnet_p1_laurens_full.csv`.
 
+## Amendment A2 (2026-12-12, after the Laurens full run, before any Columbus call): Columbus, OH
+
+Jon approved Sonnet on **Columbus, OH**, paid from the claude20 subscription's API credit, **cap $8, abort
+at $7** (this run's own spend, ledger rows tagged `columbus`). Code: `scripts/nosidewalk_claude_columbus.py`
+(build, register, score) and `scripts/nosidewalk_columbus_render.py` (render); the request goes through this
+file's batch path as run `columbus`. Small data: `docs/overnight/data/nosidewalk_claude_rural/columbus/`.
+
+**Why Columbus.** Its truth is not expert labels but the Central Ohio Sidewalks inventory (MORPC / TranSystems,
+`Schemas/RegionalLayers/MapServer/3`), which records where along a side a sidewalk stops. #221 matched it to PS
+Columbus's sides and found kappa 0.75 against expert truth. So Columbus can separate full from partial sides
+from the inventory, and it can give **each view its own truth**, which tests the Laurens reading (per-face q75
+turns "partial" into "present").
+
+### Imagery and views
+
+- **Panoramas:** the GSV panoramas of PS deployment `sidewalk-columbus.cs.washington.edu` in the lab store
+  (`/projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh/`, 21,225 files), read on `recycle`, which
+  automounts it. Positions and headings come from that deployment's public `/adminapi/panos` (21,969 GSV panos
+  listed, fetched 2026-12-12; `camera_heading` is Google's compass heading of the centre column). A pano is used
+  if it is in the store, has a heading and is at least 4,096 px wide (never upsampled): 21,170 panos.
+- **Selection:** `nosidewalk_zeroshot.select_panos` unchanged (mid-block, more than 12 m from either end,
+  within 10 m of the centreline, at least 8 m apart) with **max 3 panos per street** (Seattle 5; more streets
+  for the same number of views) and at least 2 (q75 needs 2 views of a face). The API carries no capture date,
+  so every candidate's date is blank and `select_panos`'s order falls back to pano id, descending.
+- **View geometry: the same as #203 / #209 / A1.** `nosidewalk_zeroshot.view_rows_for_pano` gives each pano's
+  two views along each side's outward normal; 1024 px, 90 deg FOV, pitch -30 deg, JPEG quality 95. The image
+  prep is `panorama.normalize_image` (crop to 2:1 from the right, BILINEAR to 4,096 x 2,048), the path
+  `detect_from_store.py` uses for store panos. #209's GSV views were fetched at Google's zoom 3 instead.
+- **Renderer:** recycle has only numpy and Pillow, so `nosidewalk_columbus_render.py` **vendors** the geometry
+  (`footway_segmentation.tile_rotation`, `tile_pixel_dirs`, `dirs_to_equirect`, `sample_bilinear`,
+  `nosidewalk_zeroshot.render_views`) and `normalize_image`. `selftest` (run before rendering) gives identical
+  arrays and identical JPEG bytes against the repo's own functions, on a synthetic 16,384 px pano and on a real
+  16,384 px GSV pano. Recycle's Pillow (11.0) may encode a JPEG differently from this machine's, so the sha256 of
+  each view is taken from the file actually sent (`views_columbus.csv`).
+- **Exclusions (fixed before rendering):** a pano whose render fails, or whose normalized image has more than 5%
+  exact black in its bottom or right 5% band (a stitch band, as the pano downloader's `edge-band` check), loses
+  its views.
+- **Rendered (before this commit, no answer exists):** on recycle, 8 workers under `nice`, 2026-12-12. All 1,477
+  panos rendered `ok` (1,074 at 16,384 x 8,192, 403 at 13,312 x 6,656); the largest edge black share was 0.5%,
+  so **no view is excluded: 2,980 views** registered in `views_columbus.csv` with their sha256. The views are on
+  this machine under `D:/data/nosidewalk_zeroshot/views/columbus/` (not committed).
+
+### Faces, truth and strata
+
+- **Faces:** PS Columbus open streets of #209's eligible way types (residential, tertiary, secondary, primary),
+  at least 40 m long, **both sides called by the inventory** in #221's `faces.csv` (commit 5598bab), and at
+  least 2 selected panos. Face uid `columbus-oh:<street_edge_id>:<side>` (PS ids are per city).
+- **Face truth (`truth`):** #221's call: a side is absent when X (none) and WP (worn path) samples are the
+  majority of its inventory hits, present otherwise. **Worn path counts as NoSidewalk** (#220 decision).
+- **Tiers:** absent faces with an absent share of hits >= 0.8 are **full**, the rest **partial**; present faces
+  with an absent share above 0.2 are **present_mixed**, else **present_clean**. `truth3` = WP when a face is
+  absent and its WP hits outnumber its X hits.
+- **Per-view local truth (new):** #221's join rule (nearest present/absent inventory line within 25 m, within
+  30 deg of the street, at least 2 m to that side) applied at the pano's foot and 5 m either way along the
+  street. With at least 2 hits that all agree, the view is `absent` or `present`; disagreeing hits are `mixed`,
+  fewer hits `nohit`; both are dropped from view-local metrics. `local_wp` when most hits are WP.
+- **Check of the join:** this file's implementation, run at #221's 10 m samples, reproduces #221's call on 1,028
+  of the 1,032 sampled faces.
+- **Street strata, in this order:** D = one side absent, one present (discordant); W = any worn-path hit; M =
+  any mixed side (absent share strictly between 0.2 and 0.8); A = both absent; P = both present. Eligible:
+  D 102, W 13, M 111, A 275, P 759. **Sampled: every D, W and M street, and 145 A and 145 P streets drawn with
+  `random.Random(20261208)`** (516 streets, 1,032 faces, 1,477 panos, 2,980 views before exclusions).
+- **Split:** #209's `split_streets` unchanged (per stratum, seed 20261208, 30% of streets dev): **156 dev and
+  360 test streets**.
+
+**Counts (from the build, before any call):** faces dev 149 absent / 163 present, test **345 absent / 375
+present**; test tiers: 275 full, 70 partial, 85 present_mixed, 290 present_clean; 71 discordant test streets.
+Views by local truth: 1,450 present, 1,368 absent, 150 mixed, 12 nohit. **Worn path is too rare for a test
+number:** 5 WP faces (3 test) and 14 local-WP views; WP is reported descriptively over both splits.
+
+### Request, budget and run rules
+
+- Unchanged from section 1 and A1: `nosidewalk_claude.request_params('sonnet', ...)`, P1 byte for byte
+  (`check_prompt`), structured output, effort low, `max_tokens` 16,384; Message Batches API in chunks under
+  150 MB; records, USD and ledger rows from `nosidewalk_claude`; the parser, `p_present`, q75 pooling and
+  `absent()` from `nosidewalk_gemini`; AUC, threshold, P/R and the bootstrap (2,000 reps, seed 20261127) from
+  `nosidewalk_zeroshot`; the analysis blocks, `choose_tau`, `tau_transfer` and `verdict` from this study's
+  script. Cache: `claude_cache_rural/<model>/columbus-batch-*`.
+- **Budget:** a chunk's estimate is n x the pilot's measured batch USD per view ($0.001847) x 1.25 (about $6.88
+  for all views); before each chunk, this run's spend + pending estimates + its estimate must stay under $7,
+  collecting in-flight batches first when it would not, and stopping if it still would not. Expected spend
+  about $5.50.
+- The views are sent once; no prompt, effort, view or truth change after any answer is seen.
+
+### Metrics and decision rule (test split, read once)
+
+- **The same metrics, margins and verdict rule as Laurens** (section 1): face AUC (q75, at least 2 views) and
+  view AUC (each view against its face's truth) with the stratified street bootstrap (strata D/W/M/A/P);
+  one-sided streets AUC (D streets; 71 test streets, so a reported number); precision and recall of `absent` at
+  Seattle's 0.28; the **Columbus dev tau** (`threshold_for_recall` at 0.67 on dev faces), chosen once and read
+  once on test; non-inferiority to Seattle at -0.05 (faces and views); tau transfer at precision >= 0.90 and
+  recall >= 0.52; UNFIT / FIT / INCONCLUSIVE as registered.
+- **Primary:** all sampled faces, `truth`, unit weights (as Laurens). The stratified sample over-represents
+  discordant and mixed streets, so the primary numbers describe this sample, not all of PS Columbus.
+- **Secondary** (same blocks and labels, no effect on the verdict): `truth_full` (full absent vs present),
+  `truth_partial` (partial absent vs present), `no_wp` (WP faces dropped), residential only, arterials only,
+  `weighted` (each street weighs its stratum's eligible / sampled count: A 1.90, P 5.23, others 1.0, an estimate
+  for all eligible PS Columbus streets), and two cross-check truths on the same faces: `expert_truth` and
+  `ps_presence` (#221's columns).
+- **Per view against local truth** (the test of the Laurens reading): view AUC and P/R at 0.28 and at the
+  Columbus tau, with CIs and the difference to Seattle's view AUC, (a) on all test views with a local truth,
+  (b) within partial and present_mixed faces, (c) within full and present_clean faces.
+- **Descriptive:** per tier, the median face score and the share called absent at 0.28 and at the Columbus tau;
+  per face tier x local truth, the median view score; worn path (both splits).
+- Outputs: `metrics_columbus.json`, `face_scores_columbus.csv`, `answers_sonnet_p1_columbus.csv`,
+  `views_columbus.csv`, `faces_columbus.csv`, `views_spec_columbus.csv`, `build_summary.json`, `render_log.csv`.
+
+**Caveats known before the run:** the inventory is not field verified and has no per-feature survey date, while
+PS Columbus's imagery is 2022 on, so some disagreements will be imagery age; #221's join gives no call within
+25 m of nothing, so sides without an inventory line are not in the sample; Columbus faces have at most 3 views
+(Laurens about 10), so q75 here is close to the upper of 2-3 views.
+
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
 ## 2. Pilot results (326 re-rendered views, Laurens test split)
