@@ -393,7 +393,7 @@ def test_placeholder_pose_survives_acos_rounding():
     # The helper's half-turn branch on an axis with no x component (review 2 G9).
     n = [0.0, 0.6, -0.8]
     R = [[2 * n[i] * n[j] - (i == j) for j in range(3)] for i in range(3)]
-    assert max(abs(a - b) for ra, rb in zip(geo.rotation_matrix(_rvec_from_matrix(R)), R) for a, b in zip(ra, rb)) < 1e-9
+    assert max(abs(a - b) for ra, rb in zip(geo.rotation_matrix(_rvec_from_matrix(R)), R) for a, b in zip(ra, rb)) < 1e-6   # acos at -1
 
 
 def _rvec_from_matrix(R):
