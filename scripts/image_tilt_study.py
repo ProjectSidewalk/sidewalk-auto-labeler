@@ -584,8 +584,19 @@ def cmd_synthetic(args):
     files = pano_files(args.panos)
     poses = sfm_rotations(args.results, set(files))
     ests = make_estimators(args.estimators.split(','))
-    rows = []
-    for pid in sorted(files):
+    out = Path(args.out)
+    done = set()
+    if out.exists():          # resume: (pano, estimator) pairs already written are skipped
+        with open(out, encoding='utf-8') as fh:
+            done = {(r['pano_id'], r['estimator']) for r in csv.DictReader(fh)}
+    else:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with open(out, 'w', newline='', encoding='utf-8') as fh:
+            csv.DictWriter(fh, fieldnames=FIELDS).writeheader()
+    k, n = (int(x) for x in args.shard.split('/'))
+    for idx, pid in enumerate(sorted(files)):
+        if idx % n != k:
+            continue
         R, status, heading = poses.get(pid, (None, 'missing', None))
         if R is None or status != 'ok':
             print(f'{pid}: pose {status}, not used for synthetic', file=sys.stderr)
@@ -593,6 +604,9 @@ def cmd_synthetic(args):
         base = PanoSource(load_equirect(files[pid]), leveling_matrix(R, heading))
         variants = synthetic_variants(np.random.default_rng(SEED + int(pid) % 100000))
         for est in ests:
+            if (pid, est.name) in done:
+                continue
+            rows = []
             zero_up = None
             for vname, Q in variants:
                 true_up = Q.T @ LEVEL_UP
@@ -609,8 +623,12 @@ def cmd_synthetic(args):
                     if zero_up is not None:
                         row['rel_err_deg'] = float(angle_deg(r['up'], Q.T @ zero_up))
                 rows.append(row)
+            with open(out, 'a', newline='', encoding='utf-8') as fh:   # one pano at a time
+                w = csv.DictWriter(fh, fieldnames=FIELDS)
+                for r in rows:
+                    w.writerow({key: _fmt(r.get(key)) for key in FIELDS})
             print(f'{pid} {est.name}: {len(variants)} variants', file=sys.stderr)
-    write_rows(args.out, rows)
+    print(f'done: {out}', file=sys.stderr)
 
 
 def cmd_laurens(args):
@@ -767,6 +785,9 @@ def main(argv=None):
         p.add_argument('--passes', type=int, default=2, choices=(1, 2))
         if name != 'estimate':
             p.add_argument('--results', required=True, help='results.jsonl holding the SfM poses')
+        if name == 'synthetic':
+            p.add_argument('--shard', default='0/1', help='k/n: only every n-th pano from the k-th, '
+                           'to run several processes in parallel; concatenate the CSVs for report')
     p = sub.add_parser('report')
     p.add_argument('csv', nargs='+')
     args = ap.parse_args(argv)
