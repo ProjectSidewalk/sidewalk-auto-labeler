@@ -432,3 +432,77 @@ def test_rendered_page(tmp_path):
     f.write_text('\n;\n'.join(p.scripts), encoding='utf-8')
     r = subprocess.run([NODE, '--check', str(f)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_page_steps_are_pure_and_pinned(tmp_path):
+    """Review 2 R5 (+R3, R4, R6, G6): the page's own commit step, storage-event step, key
+    target and close focus run here, not re-enacted by hand."""
+    run_node(tmp_path, r'''
+const K = rs.rsStateKey('tilt', 'aaaa');
+const lvl = (id) => ({type: 'rate', id, verdict: 'level', toggle: true, adjust: null});
+// rsCommit: failing writes keep every change, recovery lands them and says so
+const st = fakeStorage({[K]: JSON.stringify({cards: {a: {verdict: 'level', note: '', looked_around: false}}})});
+let m = {state: rs.rsBootstrap(st, K, 'T').state, pending: [], writable: true, saveFailed: false};
+st.failSet = true;
+m = rs.rsCommit(m, lvl('b'), st, K, 'T'); assert.equal(m.failedNow, true); assert.equal(m.pending.length, 1);
+m = rs.rsCommit(m, lvl('c'), st, K, 'T'); assert.equal(m.failedNow, false); assert.equal(m.pending.length, 2);
+assert.deepEqual(Object.keys(m.state.cards).sort(), ['a', 'b', 'c']);
+// another tab's write meanwhile: unsaved b and c stay on top
+const inc = JSON.stringify({cards: {z: {verdict: 'cant_tell', note: '', looked_around: false}}});
+m.state = rs.rsOnStorage(inc, m.pending);
+assert.deepEqual(Object.keys(m.state.cards).sort(), ['b', 'c', 'z']);
+assert.equal(rs.rsOnStorage('{bad', m.pending), null); assert.equal(rs.rsOnStorage(null, m.pending), null);
+st.failSet = false;
+m = rs.rsCommit(m, lvl('d'), st, K, 'T');
+assert.equal(m.recovered, true); assert.deepEqual(m.pending, []);
+assert.deepEqual(Object.keys(JSON.parse(st.dump()[K]).cards).sort(), ['a', 'b', 'c', 'd']);
+// not writable: nothing stored, the queue kept for storage events
+let nw = {state: rs.rsEmptyState(), pending: [], writable: false, saveFailed: true};
+nw = rs.rsCommit(nw, lvl('p'), st, K, 'T'); nw = rs.rsCommit(nw, lvl('q'), st, K, 'T');
+assert.equal(nw.pending.length, 2);
+assert.deepEqual(Object.keys(rs.rsOnStorage(inc, nw.pending).cards).sort(), ['p', 'q', 'z']);
+// a click on the chosen verdict clears; a digit (toggle false) never does; the stamp follows
+assert.equal(rs.rsCommit(m, lvl('d'), st, K, 'T').state.cards.d.verdict, null);
+const digit = {type: 'rate', id: 'd', verdict: 'level', toggle: false, adjust: {shadows: 40, brightness: 100, contrast: 100}};
+assert.deepEqual(rs.rsResolve(m.state, digit), {type: 'rate', id: 'd', verdict: 'level', adjust: digit.adjust});
+assert.equal(rs.rsCommit(m, digit, st, K, 'T').state.cards.d.adjust.shadows, 40);
+// key target: zoom card, else the focused shown card, else none
+assert.equal(rs.rsKeyTarget({zoomOpen: true, zoomId: 'z', focusCardId: 'a', focusCardHidden: false}), 'z');
+assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: 'a', focusCardHidden: false}), 'a');
+assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: 'a', focusCardHidden: true}), null);
+assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: null, focusCardHidden: false}), null);
+// close focus (R3): Export only after the last rating, not on closing a re-opened card
+const all = rs.rsApply(rs.rsApply(rs.rsEmptyState(), lvl('a')), lvl('b'));
+assert.equal(rs.rsCloseFocus('a', false, all, ['a', 'b'], new Set()), 'open-a');
+assert.equal(rs.rsCloseFocus('b', true, all, ['a', 'b'], new Set()), 'rs-export');
+const one = rs.rsApply(rs.rsEmptyState(), lvl('a'));
+assert.equal(rs.rsCloseFocus('a', false, one, ['a', 'b'], new Set(['a'])), 'open-b');
+assert.equal(rs.rsCloseFocus('a', false, all, ['a', 'b'], new Set(['a', 'b'])), 'rs-next');
+// looked-around keys (R4)
+for (const k of ['ArrowLeft', '+', '-', 'w']) assert.equal(rs.rsIsLookKey(k), true, k);
+for (const k of ['Tab', 'Shift', '1', 'Escape', 'Enter']) assert.equal(rs.rsIsLookKey(k), false, k);
+// rsBackup (R6, G6): a different value gets a new key, even in the same millisecond
+const sb = fakeStorage();
+assert.equal(rs.rsBackup(sb, K, '{one', 'T1'), K + ':corrupt-T1');
+assert.equal(rs.rsBackup(sb, K, '{one', 'T2'), K + ':corrupt-T1');
+assert.equal(rs.rsBackup(sb, K, '{two', 'T1'), K + ':corrupt-T1-2');
+assert.equal(sb.dump()[K + ':corrupt-T1'], '{one');
+''')
+
+
+def test_reference_section_and_template_attributes():
+    """Jon's reference examples (an optional, collapsible, open section that does not touch
+    the item list or key), review 2 R6's template attributes and build_card_sheet guards."""
+    plain = sheet()
+    ref = sheet(reference_html='<p>ROLL <img src="r.jpg" alt="rolled 5 degrees"></p>', reference_title='What tilt <looks>')
+    assert '<details class="rs-panel rs-reference" open>' in ref and '<summary>What tilt &lt;looks&gt;</summary>' in ref
+    assert '<details class="rs-panel rs-reference"' not in plain
+    cfg = lambda h: h.split('rsMount(')[-1]                                     # noqa: E731
+    assert cfg(plain) == cfg(ref)                                              # same items, same key
+    assert plain.count('aria-live="off"') == 6 and 'id="rs-zoom-status" class="rs-status" role="status"' in plain
+    assert '<button type="button" id="rs-zoom-close" style="margin-left:auto">Close (Esc)</button>' in plain
+    ok = {'id': 'a', 'label': 'A', 'img': 'i.jpg', 'alt': 'alt'}
+    for kw in (dict(cards=(c for c in [])), dict(cards=[dict(ok, id=None)]), dict(cards=[dict(ok, pano_id='a:b')]),
+               dict(cards=[dict(ok, id='toString')])):
+        with pytest.raises(ValueError):
+            sheet(**kw)

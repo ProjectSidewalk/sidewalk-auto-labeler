@@ -7,7 +7,8 @@
  * no top-level side effects: the page calls rsMount(config) once.
  *
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
- * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans.
+ * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans, and
+ * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -94,8 +95,10 @@ function rsBackup(storage, key, raw, now) {
     const k = storage.key(i);
     if (k && k.startsWith(prefix) && storage.getItem(k) === raw) return k;
   }
-  storage.setItem(prefix + now, raw);
-  return prefix + now;
+  let k = prefix + now;
+  for (let n = 2; storage.getItem(k) !== null; n++) k = `${prefix}${now}-${n}`;   // same millisecond (G6)
+  storage.setItem(k, raw);
+  return k;
 }
 
 /**
@@ -398,6 +401,74 @@ function rsOrphans(storage, sheet, currentKey) {
   return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+/**
+ * One change, as the page commits it: resolve and queue the action, then save the queue
+ * (replayed on the stored state) when storage is writable. The queue clears only when a
+ * write succeeds; when storage is not writable it is kept, so a storage event can replay it.
+ * @param {{state: object, pending: object[], writable: boolean, saveFailed: boolean}} model
+ * @param {object} action
+ * @param {Storage|null} storage
+ * @param {string} key
+ * @param {string} now
+ * @returns {{state: object, pending: object[], writable: boolean, saveFailed: boolean,
+ *            failedNow: boolean, recovered: boolean}}
+ */
+function rsCommit(model, action, storage, key, now) {
+  const pending = rsQueue(model.pending, rsResolve(model.state, action));
+  if (!model.writable) {
+    return Object.assign({}, model, {state: rsReplay(model.state, pending), pending, failedNow: false, recovered: false});
+  }
+  const r = rsUpdate(storage, key, pending, model.state, now);
+  return Object.assign({}, model, {
+    state: r.state, pending: r.ok ? [] : pending, saveFailed: !r.ok,
+    failedNow: !r.ok && !model.saveFailed, recovered: r.ok && model.saveFailed});
+}
+
+/**
+ * The state after another tab's write: the incoming value with this tab's unsaved actions on
+ * top, or null when the value cannot be read (then the page keeps what it has).
+ * @param {string|null} newValue
+ * @param {object[]} pending
+ * @returns {object|null}
+ */
+function rsOnStorage(newValue, pending) {
+  const s = newValue == null ? null : rsParse(newValue);
+  return s ? rsReplay(s, pending) : null;
+}
+
+/**
+ * The card a key acts on: the zoom view's card while it is open, else the card holding focus
+ * if it is shown, else none. Never a remembered card, so a key cannot change a hidden card.
+ * @param {{zoomOpen: boolean, zoomId: string|null, focusCardId: string|null, focusCardHidden: boolean}} f
+ * @returns {string|null}
+ */
+function rsKeyTarget(f) {
+  if (f.zoomOpen) return f.zoomId;
+  return f.focusCardId != null && !f.focusCardHidden ? f.focusCardId : null;
+}
+
+/**
+ * Where focus goes when the zoom view closes: Export only when the close came from deciding
+ * the last card; otherwise the card that was open, or if it is hidden the next undecided card
+ * that is shown, or Next undecided.
+ * @returns {string} An element id.
+ */
+function rsCloseFocus(closedId, toExport, state, order, hidden) {
+  if (toExport) return 'rs-export';
+  if (!hidden.has(closedId)) return 'open-' + closedId;
+  const nx = rsNextUndecided(order, state, closedId);
+  return nx != null && !hidden.has(nx) ? 'open-' + nx : 'rs-next';
+}
+
+/** Keys that move Pannellum's view; only these (or a drag or wheel) count as looking around. */
+const RS_LOOK_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', '_',
+                      'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'];
+
+/** @param {string} key @returns {boolean} */
+function rsIsLookKey(key) {
+  return RS_LOOK_KEYS.includes(key);
+}
+
 // ---------------------------------------------------------------------------------------
 // DOM glue. Elements are found by getElementById and read through dataset only; no
 // selector is ever built from a card id (ids may hold ':' and '.').
@@ -508,8 +579,18 @@ function rsMount(cfg) {
     if (rsIsObject(p) && typeof p.shortcuts === 'boolean') prefs = p;
   } catch (e) { /* defaults */ }
 
+  // Messages in the same tick are joined, so a rating and the next card are both spoken (R9).
+  let announceQueue = null;
   function announce(msg) {
-    $(dialog.open ? 'rs-zoom-live' : 'rs-live').textContent = msg;
+    if (announceQueue) {
+      announceQueue.push(msg);
+      return;
+    }
+    announceQueue = [msg];
+    queueMicrotask(() => {
+      $(dialog.open ? 'rs-zoom-live' : 'rs-live').textContent = announceQueue.join(' ');
+      announceQueue = null;
+    });
   }
 
   function banner(msg, isError) {
@@ -551,17 +632,12 @@ function rsMount(cfg) {
   const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
 
   function commit(action, msg) {
-    pending = rsQueue(pending, rsResolve(state, action));
-    if (boot.writable) {
-      const r = rsUpdate(ls, key, pending, state, now());
-      state = r.state;
-      if (r.ok) {
-        pending = [];
-        saveRecovered();
-      } else failSave();
-    } else {
-      state = rsReplay(state, pending);   // never stored: pending keeps every change for storage events
-    }
+    const m = rsCommit({state, pending, writable: boot.writable, saveFailed: saveFailed && boot.writable},
+                       action, ls, key, now());
+    state = m.state;
+    pending = m.pending;
+    if (m.failedNow) failSave();
+    if (m.recovered) saveRecovered();
     dirty = true;
     if (action.id) paintCard(action.id);
     paintZoom();
@@ -648,6 +724,7 @@ function rsMount(cfg) {
     if (dialog.open) {
       if (nx != null) openZoom(nx);
       else {
+        closeToExport = true;
         dialog.close();
         allDone();
       }
@@ -668,7 +745,7 @@ function rsMount(cfg) {
     // A click that leaves focus outside the card (its heading, or Safari, which does not focus a
     // clicked button) focuses the card itself, so number keys act on the card that was clicked.
     el.addEventListener('click', () => {
-      if (!el.contains(document.activeElement)) el.focus({preventScroll: true});
+      if (!dialog.open && !el.contains(document.activeElement)) el.focus({preventScroll: true});
     });
     $('open-' + id).addEventListener('click', () => openZoom(id));
     for (const b of el.querySelectorAll('button[data-verdict]')) {
@@ -744,7 +821,11 @@ function rsMount(cfg) {
     $('rs-zoom-status').textContent = msg;
   }
 
+  let lookedOff = null;     // removes the current card's looked-around listeners (G2)
+  let closeToExport = false;
+
   function destroyViewer() {
+    if (lookedOff) lookedOff();
     if (viewer) {
       try { viewer.destroy(); } catch (e) { /* already gone */ }
       viewer = null;
@@ -765,12 +846,12 @@ function rsMount(cfg) {
     paintZoom();
     if (!dialog.open) dialog.showModal();
     viewerEl.focus();
+    if (switching) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
     if (!card.pano_id) {
       status('No look-around for this card; the image is all there is.');
       return;
     }
     status('Loading look-around…');
-    if (switching) announce(`${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}`);
     Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, card.pano_id)]).then(([, src]) => {
       if (g !== gen || !dialog.open) return;
       viewer = window.pannellum.viewer(viewerEl, {
@@ -781,10 +862,16 @@ function rsMount(cfg) {
         zimg.hidden = true;
         status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.');
         // looked_around means the rater moved the view, not that it loaded (review N6).
+        // Tab, Shift or a digit does not count (R4).
         const evs = ['pointerdown', 'keydown', 'wheel'];
-        const looked = () => {
-          evs.forEach((t) => viewerEl.removeEventListener(t, looked, true));
+        const looked = (e) => {
+          if (e.type === 'keydown' && !rsIsLookKey(e.key)) return;
+          lookedOff();
           if (g === gen) commit({type: 'looked', id});
+        };
+        lookedOff = () => {
+          evs.forEach((t) => viewerEl.removeEventListener(t, looked, true));
+          lookedOff = null;
         };
         evs.forEach((t) => viewerEl.addEventListener(t, looked, true));
       });
@@ -807,22 +894,20 @@ function rsMount(cfg) {
     destroyViewer();
     const id = zoomId;
     zoomId = null;
+    const toExport = closeToExport;
+    closeToExport = false;
     if (id == null) return;
-    if (rsNextUndecided(order, state, null) == null) $('rs-export').focus();   // all decided: Export
-    else if (!hidden.has(id)) $('open-' + id).focus();
-    else {
-      const nx = rsNextUndecided(order, state, id);
-      if (nx != null && !hidden.has(nx)) focusCard(nx);
-      else $('rs-next').focus();
-    }
+    const target = rsCloseFocus(id, toExport, state, order, hidden);
+    if (target.startsWith('open-') && target !== 'open-' + id) focusCard(target.slice(5));
+    else $(target).focus();
   });
 
   // ---- keys: capture phase, so Esc closes even though Pannellum swallows it ----
   window.addEventListener('keydown', (e) => {
     const t = e.target || {};
     const cardEl = t.closest ? t.closest('.rs-card') : null;
-    // Only the card holding focus, or the zoom view's: never a remembered card (review B3).
-    const current = dialog.open ? zoomId : (cardEl && !cardEl.hidden ? cardEl.dataset.id : null);
+    const current = rsKeyTarget({zoomOpen: dialog.open, zoomId, focusCardId: cardEl ? cardEl.dataset.id : null,
+                                 focusCardHidden: cardEl ? cardEl.hidden : false});
     const a = rsKeyAction({key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
                           {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts});
@@ -842,10 +927,10 @@ function rsMount(cfg) {
 
   // ---- other tabs, earlier work, close warning ----
   window.addEventListener('storage', (e) => {
-    if (e.key !== key || e.newValue == null) return;
-    const s = rsParse(e.newValue);
+    if (e.key !== key) return;
+    const s = rsOnStorage(e.newValue, pending);   // this tab's unsaved changes stay on top
     if (s) {
-      state = rsReplay(s, pending);      // keep this tab's unsaved changes on top
+      state = s;
       paintAll();
     }
   });
@@ -879,5 +964,6 @@ function rsMount(cfg) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
-                    rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans};
+                    rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
+                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey};
 }

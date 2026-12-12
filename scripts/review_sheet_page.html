@@ -23,7 +23,7 @@
     legend { font-size: 13px; padding: 0; margin-bottom: .2rem; }
     button { font-size: .95rem; padding: .3rem .7rem; }
     button[aria-pressed="true"] { background: #1d6b46; color: #fff; border: 2px solid #0e3d27; font-weight: 600; }
-    button[aria-pressed="true"]::before { content: "✓ " / ""; }
+    button[aria-pressed="true"]::before { content: "✓ "; content: "✓ " / ""; }   /* first line: fallback */
     button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }
     .rs-key { font: 12px ui-monospace, monospace; opacity: .8; }
     .rs-state { font-size: 13px; margin: .3rem 0; }
@@ -34,7 +34,10 @@
     :focus-visible { outline: 3px solid #2456b3; outline-offset: 2px; }
     details.rs-panel { border: 1px solid #9db8e8; background: #eef4ff; border-radius: 8px; padding: .3rem .7rem; }
     details.rs-panel summary { cursor: pointer; font-weight: 600; }
-    .rs-adj-row { display: grid; grid-template-columns: 6.5rem 3.5rem 12rem; align-items: center; gap: .4rem; }
+    .rs-adj-row { display: grid; grid-template-columns: 6.5rem 3.5rem minmax(0, 12rem); align-items: center; gap: .4rem; }
+    .rs-adj-row input[type="range"] { width: 100%; min-width: 0; margin: 0; }
+    details.rs-panel { max-width: 100%; box-sizing: border-box; }
+    .rs-reference img { max-width: 100%; height: auto; }
     .rs-adj-state { font-size: 13px; margin: .2rem 0; }
     dialog.rs-zoom { width: 94vw; max-width: 1500px; padding: .6rem; border: 1px solid #888; border-radius: 8px; }
     dialog.rs-zoom::backdrop { background: rgba(0, 0, 0, .6); }
@@ -50,6 +53,7 @@
   <h1>__RS_TITLE__</h1>
   <div class="rs-intro">__RS_INTRO__</div>
   <p class="rs-keys-help">__RS_KEYS_HELP__</p>
+__RS_REFERENCE__
 
   <p id="rs-banner" class="rs-banner" hidden></p>
   <section id="rs-orphans" class="rs-banner" hidden aria-label="Earlier work for this sheet">

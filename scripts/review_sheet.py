@@ -108,7 +108,8 @@ def _card_html(c, question, verdicts):
     </article>'''
 
 
-def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name):
+def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name, reference_html=None,
+                     reference_title='Reference examples'):
     """One self-contained review page, as a string.
 
     Args:
@@ -122,6 +123,10 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             notice, pano_id (enables look-around from pano/<pano_id>.js), yaw and pitch
             (degrees, where look-around opens).
         export_name: file name of the exported JSON.
+        reference_html: optional trusted HTML (like intro_html, not escaped) shown under the intro in a
+            collapsible section, open by default: calibration examples, say. It is not part of the item
+            list, so it never changes the storage key or the export.
+        reference_title: that section's summary text (escaped).
 
     Raises:
         ValueError: bad slug, too few or too many verdicts, a bad or repeated verdict value,
@@ -168,6 +173,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
                       '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.'),
+        'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
+                      f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
         'N': str(len(norm)),
         'CARDS_HTML': '\n'.join(_card_html(c, question, verdicts) for c in norm),
         'ZOOM_VERDICTS': _verdict_buttons(verdicts),
