@@ -158,8 +158,12 @@ def test_page_refuses_until_every_image_is_fetched_and_shuffles(tmp_path):
 
 def test_reference_panorama_is_not_a_card():
     """Jon must not see a card's scene, unrotated and labelled, before rating it."""
-    ids = {r['pano_id'] for r in trs.read_selection(trs.OUT)}
+    rows = trs.read_selection(trs.OUT)
+    ids = {r['pano_id'] for r in rows}
     assert len(ids) == 100 and trs.REFERENCE_PANO not in ids
+    # Same rig, same drive: the reference strip shows that rig level, a prior for those cards.
+    # Two cards share its sequence (closing check 2; recorded in docs, flagged in analysis).
+    assert sum(r['sequence'] == trs.REFERENCE_SEQUENCE for r in rows) == 2
 
 
 def _jpeg_bytes(img):
@@ -246,6 +250,17 @@ def test_exclusions_seed_and_golden_picks(monkeypatch):
     undrawn = next(p['pano_id'] for p in ps if p['kind'] == 'ok' and p['run'] == 'A'
                    and p['pano_id'] not in {r['pano_id'] for r in rows})
     assert trs.draw(ps, {undrawn}) == rows
+    # Closing check 5: a whole undrawn small sequence gone shrinks its run's eligible count, so the
+    # between-sequence factor of that run's drawn small sequences becomes 8 / drawn, not 9 / drawn.
+    drawn_seqs = {r['sequence'] for r in rows if r['stratum'] == 'placeholder' and r['run'] == 'A'}
+    lost = next(f's{j}' for j in range(9) if f's{j}' not in drawn_seqs)
+    after = trs.draw(ps, {p['pano_id'] for p in ps if p['run'] == 'A' and p['sequence'] == lost})
+    a_small = [r for r in after if r['stratum'] == 'placeholder' and r['run'] == 'A' and r['sequence'] != 'big']
+    n_drawn = len({r['sequence'] for r in a_small})
+    assert a_small and n_drawn < 8
+    for r in a_small:
+        factor = float(r['weight']) / (int(r['seq_count']) / int(r['seq_drawn']))
+        assert abs(factor - 8 / n_drawn) < 1e-3, (r, factor)
 
 
 def test_allocate_refuses_too_few():

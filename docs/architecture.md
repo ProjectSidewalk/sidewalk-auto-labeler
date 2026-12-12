@@ -675,7 +675,8 @@ CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the
 look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
 wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
 not checked against stored ones: if a sheet renames a verdict, stored cards keep the old value,
-show as undecided and export it unchanged (review N7). Not modelled: prefill from
+still count as decided (counted, hidden by a hide pass, skipped by Next undecided) with no
+button pressed, and export it unchanged (review N7). Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
 **Tilt sheet (#223).** `scripts/tilt_review_sheet.py`: over-tilt census, placeholder panos
@@ -686,7 +687,10 @@ tests whether SfM tilt shows in the image at all), and
 `selection.json` recording the run records drawn from; every pick is a seeded sha256
 ranking per run, sequence and pano, so excluding a pano changes only its own sequence's pick.
 Cards show four level views with plumb lines (`level_grid_strip`), and a reference strip rolls
-one non-card panorama by known angles in the same rendering. Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
+one non-card panorama by known angles in the same rendering; its degree mapping is the rubric.
+The reference panorama is not a card, but two cards come from its Mapillary sequence
+(`REFERENCE_SEQUENCE`; the same rig on the same drive, both over 250 m away): the analysis
+flags them, since the strip shows that rig level. Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
 
 ## Output format notes
 

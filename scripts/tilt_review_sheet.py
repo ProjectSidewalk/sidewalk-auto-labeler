@@ -14,7 +14,7 @@ Strata, drawn from the local run records of the nine Mapillary runs in RUNS:
                  (run's eligible small sequences / run's drawn) x (seq_count / seq_drawn),
                where the first factor is 1 for an always-included sequence.
   control      15 ordinary-pose panos under 15 degrees of SfM tilt, spread over the runs, at
-               most one per sequence: they keep the sheet blind and give a false-alarm rate.
+               most one per sequence: they keep the sheet blind.
   control_tilted  5 ordinary-pose panos with SfM tilt 15 to 40 degrees, spread the same way.
                They test whether a high SfM tilt shows in the image at all (#223's premise); a
                high SfM tilt on an ordinary pose does not prove a tilted image, so a 'level'
@@ -81,6 +81,7 @@ GRID_VIEW_PX = 320                 # each of the four level-grid views, square, 
 GRID_VIEWS = ((0, 'front'), (90, 'right'), (180, 'back'), (270, 'left'))   # heading from the centre column
 GRID_SPACING_PX = 50               # cyan plumb lines
 REFERENCE_PANO = '605609095941616'   # laurens, ordinary pose, SfM tilt 1.26 deg; never a card
+REFERENCE_SEQUENCE = 'vngsVZuQaY9U4lF7zJ6dro'   # its Mapillary sequence: two cards share it (flag them in analysis)
 REFERENCE_ROLLS = (0, 2, 5, 10, 20, 45, 90)
 UA = {'User-Agent': 'sidewalk-auto-labeler-review-sheet/1.0'}
 SHEET = 'tilt_check_223'
@@ -394,7 +395,8 @@ def reference_html(out=OUT):
     for deg in REFERENCE_ROLLS:
         name = f'roll-{deg}.jpg'
         _write_atomic(out / 'reference' / name, _jpeg(level_grid_strip(img, roll_deg=deg)))
-        cat = 'level' if deg < 2 else 'slight tilt' if deg <= 15 else 'strong tilt'
+        cat = ('level' if deg == 0 else 'level (within a couple of degrees)' if deg <= 2
+               else 'slight tilt' if deg <= 15 else 'strong tilt')
         rows.append(f'    <figure class="rs-ref-fig"><img src="reference/{name}" width="{GRID_VIEW_PX * 4}" '
                     f'height="{GRID_VIEW_PX}" loading="lazy" alt="Reference: the same panorama rolled {deg} degrees '
                     f'about the front-back axis, in the four level views. Suggested answer: {cat}.">'
@@ -403,7 +405,8 @@ def reference_html(out=OUT):
             'cards, rolled by known angles about its front-back axis and drawn exactly the way the cards are. A roll '
             'shows in the front and back views as a lean (opposite ways) and in the right and left views as the horizon '
             'moving up or down. Suggested mapping: <b>level</b> under about 2&deg;, <b>slight tilt</b> about '
-            '3&ndash;15&deg;, <b>strong tilt</b> beyond about 15&deg; or sideways. A real fallen rig tilts about some '
+            '3&ndash;15&deg;, <b>strong tilt</b> beyond about 15&deg;, or sideways or upside down. This mapping is the '
+            'rubric (see the list above). A real fallen rig tilts about some '
             'other axis too, so judge the worst direction.</p>\n' + '\n'.join(rows))
 
 
@@ -516,13 +519,14 @@ INTRO = '''<p>Each card is one Mapillary panorama, shown as four level views: fr
 horizon. On a level panorama poles and building edges run parallel to the cyan lines and the horizon sits on the red
 line; on a tilted one they lean, or the horizon rides up on one side and down on the other. Decide whether the panorama
 is <b>level</b>. If the views leave you unsure, open the zoom view (click the image or press <kbd>Enter</kbd>): its
-look-around opens level, the way Project Sidewalk shows it, with the same guide lines (switch them off there). Nothing about the panorama's pose or
-why it is here is shown, and the order is shuffled.</p>
+look-around opens level, the way Project Sidewalk shows it, with the same guide lines. While the lines are on, the
+view turns left and right but stays level (it cannot tilt up or down, since the lines are true only then); switch them
+off to look up or down. Nothing about the panorama's pose or why it is here is shown, and the order is shuffled.</p>
+<p>The answer is decided by the tilt in degrees, as in the reference examples below; judge the worst direction:</p>
 <ul>
-  <li><b>level</b>: the horizon is level and vertical edges are upright in look-around.</li>
-  <li><b>slight tilt</b>: the horizon is visibly off level, but the scene reads upright without turning your head.</li>
-  <li><b>strong tilt</b>: the image is sideways, upside down, or rotated so far that ground and sky are not where they
-    belong.</li>
+  <li><b>level</b>: within about 2&deg; of level.</li>
+  <li><b>slight tilt</b>: about 3&ndash;15&deg; off level.</li>
+  <li><b>strong tilt</b>: beyond about 15&deg;, or sideways or upside down.</li>
   <li><b>can't tell</b>: say why in the note.</li>
 </ul>
 <p>Ratings save in this browser as you go. When you are done, press <b>Export JSON</b> and keep the file.</p>'''
