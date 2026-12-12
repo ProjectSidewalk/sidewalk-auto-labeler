@@ -642,10 +642,13 @@ JS finds elements only by `getElementById` and `dataset`, never by a selector bu
 **Storage.** `reviewsheet:<sheet>:<items_sha>` holds `{cards: {id: {verdict, note,
 looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
 `items_sha` is sha256 over the sorted ids in compact JSON, 16 hex, and cannot be supplied by
-the caller. Every change is a read-modify-write of the stored value, so two tabs keep each
-other's cards. A stored value that cannot be read is copied to
-`<key>:corrupt-<time>` before anything is written, and if that copy fails nothing is written
-and a banner says so. Work stored under another item list (and backups) is offered for
+the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
+a clear, against what the rater sees) and queued; every save replays the queue on the stored
+value, so two tabs keep each other's cards, and the queue clears only when a write succeeds.
+After a failed save nothing unsaved is lost: the next change, another tab's storage event and a
+write that works again all keep it. A stored value that cannot be read is copied to
+`<key>:corrupt-<time>` (once per distinct value) before anything is written, and if that copy
+fails nothing is written and a banner says so. Work stored under another item list (and backups) is offered for
 download on load; nothing is ever deleted. Slider values are per sheet
 (`reviewsheet-adjust:<sheet>`, through the vendored class's storage argument), and the
 number-key preference is shared (`reviewsheet-prefs`).
@@ -660,15 +663,19 @@ migrated.
 **Behaviour.** Verdicts are toggle buttons (`aria-pressed`): arrow keys never change one,
 clicking the chosen one again clears it, and rating by click never moves focus. A digit sets a
 verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
-the zoom view and Esc closes it; keys are ignored in text entry, with modifiers, on repeat and
-when shortcuts are off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
+the zoom view and Esc closes it. A digit acts only on the card holding focus or the zoom view's
+card, never a remembered one, so it cannot change a hidden card; clicking anywhere in a card
+focuses it. Keys are ignored in text entry, with modifiers, on repeat and when shortcuts are
+off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
 digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
 and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
 siblings of the viewer element, so their keys never reach Pannellum. Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
 **Tilt sheet (#223).** `scripts/tilt_review_sheet.py`: over-tilt census, placeholder panos
-drawn by sequence with inclusion weights, ordinary-pose controls; every pick is a seeded sha256
+(`geo.is_placeholder_pose`, which avoids acos's rounding floor near level) drawn by sequence
+with inclusion weights, level and tilted (15-40 deg) ordinary-pose controls, and
+`selection.json` recording the run records drawn from; every pick is a seeded sha256
 ranking per run, sequence and pano, so excluding a pano changes only its own sequence's pick.
 Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
 

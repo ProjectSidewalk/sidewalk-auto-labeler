@@ -1343,10 +1343,13 @@ python scripts/review_order.py runs/richmond \
 # TILT SHEET (#223), the first sheet: are Mapillary panos with a placeholder (exactly level) or
 # over-tilt pose actually tilted in the image? select reads the nine Mapillary runs' local
 # results.jsonl (refuses if any is missing) and writes docs/data/tilt_check_223/selection.csv
-# (committed): 30 over_tilt (census), 50 placeholder (12 large sequences always + 18 of 94 small
-# ones, <= 2 panos each, inclusion weight per row), 20 controls (ordinary pose, SfM tilt
-# recorded). fetch downloads each card's whole equirect (img/, 1024x512) and look-around file
+# plus selection.json (seed, rule, per-run line count and sha256 of the records; a re-select
+# from changed records is refused without --accept-changed-records), both committed: 30
+# over_tilt (census), 50 placeholder (geo.is_placeholder_pose; 13 large sequences always + 18 of
+# 99 small ones, <= 2 panos each, inclusion weight per row), 15 control (ordinary pose under 15
+# deg) and 5 control_tilted (ordinary pose 15-40 deg, for a miss rate). fetch downloads each card's whole equirect (img/, 1024x512) and look-around file
 # (pano/, 2048 wide); needs MAPILLARY_ACCESS_TOKEN (env or the checkout's .env, never printed).
+# Only a Graph API 400/404 marks a pano unavailable (an image 404 is an expired signed URL: retry).
 # A pano Mapillary no longer serves goes into unavailable.txt (committed): re-run select, which
 # replaces it within its own sequence or stratum, then fetch. page refuses until every selected
 # pano is fetched. Score per run and with the weights (later, under #223): not a simple sample.
