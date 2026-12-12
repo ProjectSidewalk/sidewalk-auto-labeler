@@ -376,13 +376,17 @@ def cmd_batch(args):
     todo = [v for v in ng.view_list(split) if not cache_path(mk, 'batch', v['view_id']).exists()]
     if args.limit:
         todo = todo[:args.limit]
+    # Submit every chunk first (they run in parallel on the server), then collect. Each
+    # submission is guarded by spent + the estimates of chunks submitted but not yet collected.
+    pending_est = 0.0
     for chunk in chunk_by_bytes(todo):
         guard_time()
         est = chunk_estimate(mk, len(chunk))
         now = spent()
-        if now + est > ABORT_AT_USD:
-            print(f'STOP: spent ${now:.2f} + chunk estimate ${est:.2f} > ${ABORT_AT_USD}')
-            sys.exit(5)
+        if now + pending_est + est > ABORT_AT_USD:
+            print(f'STOP: spent ${now:.2f} + pending ${pending_est:.2f} + chunk estimate '
+                  f'${est:.2f} > ${ABORT_AT_USD}')
+            break
         reqs = [Request(custom_id=v['view_id'],
                         params=MessageCreateParamsNonStreaming(
                             **request_params(mk, image_b64(v['view_id']))))
@@ -396,11 +400,14 @@ def cmd_batch(args):
         write_json_atomic(state_path, state)
         append_ledger({'kind': 'batch_submitted', 'batch_id': batch.id, 'model_key': mk,
                        'split': split, 'n': len(chunk), 'estimate_usd': est, 'usd': 0.0})
-        wait_batch(client, batch.id)
-        state['batches'][-1]['counts'] = collect_batch(client, batch.id, mk, split)
-        state['batches'][-1]['collected'] = True
-        write_json_atomic(state_path, state)
-        print(f'  collected: {state["batches"][-1]["counts"]}; spent ${spent():.2f}', flush=True)
+        pending_est += est
+    for b in state['batches']:
+        if not b.get('collected'):
+            wait_batch(client, b['id'])
+            b['counts'] = collect_batch(client, b['id'], mk, split)
+            b['collected'] = True
+            write_json_atomic(state_path, state)
+            print(f'  {b["id"]} collected: {b["counts"]}; spent ${spent():.2f}', flush=True)
     recs = [read_json(cache_path(mk, 'batch', v['view_id'])) for v in ng.view_list(split)]
     s = summarize([r for r in recs if r], mk, 'batch')
     s['missing'] = sum(r is None for r in recs)
