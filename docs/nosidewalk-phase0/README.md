@@ -9,6 +9,7 @@ delegated agents. Each part has its own write-up below, with caveats and a "wher
 | 1-2. Truth census (49 public PS servers) and OSM sidewalk-tag coverage | [census.md](census.md) | `scripts/nosidewalk_census.py` |
 | 3. Expectation layer pilot, Laurens dev | [expectation-pilot.md](expectation-pilot.md) | `scripts/nosidewalk_expectation.py` |
 | 4. Literature, policy and public inventories | [literature-and-inventories.md](literature-and-inventories.md) | none |
+| Follow-up 1. PEDSAFE Table 1 and FHWA's three exceptions, verbatim (2026-12-12) | [fhwa-pedsafe-verification.md](fhwa-pedsafe-verification.md) | none |
 | Extra: are low-walkway "present" views a rig/sequence artifact? (Laurens dev) | `rig_check/rig_check.json` | `scripts/nosidewalk_rig_check.py` |
 | Extra: blind sheet for Jon, "is there a sidewalk on this side?" (58 cards) | `review_sheet/selection.csv` (page and crops gitignored: Mapillary imagery) | `scripts/nosidewalk_review_sheet.py` |
 
@@ -22,8 +23,10 @@ delegated agents. Each part has its own write-up below, with caveats and a "wher
    not that one is absent. Seattle's OSM may come from a city import, so its 0.80 kappa with SDOT may not be independent. (census.md, literature §C)
 3. **The policy rule for "should there be a sidewalk" should be FHWA's**: the PEDSAFE table (road class, land use,
    dwelling units per acre, traffic) plus FHWA's three exceptions (walking prohibited, excessive cost, sparse
-   population). PROWAG cannot be cited for where a sidewalk belongs. The table wording was read through a summary and
-   needs checking on the page before it is quoted. (literature §B)
+   population). PROWAG cannot be cited for where a sidewalk belongs. The table and the exceptions were checked verbatim
+   on the FHWA pages on 2026-12-12: the summary was right in substance, but the table is written for **new**
+   installation, the 20% cost test is FHWA's own, and the archived "same" table is a different one (ITE 1998).
+   (literature §B, fhwa-pedsafe-verification.md)
 4. **On Laurens the expectation layer adds nothing**, as rule, learned model or gate. The town has no motorway, trunk or
    pedestrian-prohibited street, experts labelled 10 of the 12 dev streets the rule called "not expected", and the
    learned model learned presence (edge of town), not need. Test it where the network includes rural and arterial roads
