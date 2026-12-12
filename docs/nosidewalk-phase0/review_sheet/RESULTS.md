@@ -29,7 +29,7 @@ So the low tail is **mixed**: about 55% model misses, about 35% real gaps the ex
 - **Model misses, three kinds.**
   1. Tilted panoramas: street 18's four low views all come from 625051887284481 and 812899098230806. Mapillary
      gives these two a placeholder, exactly level orientation, but the images are tilted steeply, so the
-     segmenter saw a sideways image. 14 of the 762 Laurens study panos carry such a placeholder.
+     segmenter saw a sideways image. 15 of the 762 Laurens study panos carry such a placeholder (14 under the first, rounding-sensitive rule; corrected after PR 224 review 1).
   2. Downtown storefront sidewalks: streets 30 and 82, where pavement runs from building face to curb. Jon's
      notes flag "sidewalk next to storefronts/buildings" repeatedly.
   3. Large driveway and apron areas (82:right, "massive driveways, a gravel area, and railroad tracks").

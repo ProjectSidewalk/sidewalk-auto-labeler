@@ -28,6 +28,7 @@ import hashlib
 import html
 import io
 import json
+import math
 import os
 import random
 import sys
@@ -137,9 +138,13 @@ def b64(view_id):
 
 
 def placeholder_pose_panos(pano_ids):
-    """Panos whose Mapillary computed_rotation is EXACTLY level (tilt < 1e-6 deg). That is not a
-    measurement but a placeholder from a failed reconstruction: Laurens 625051887284481 and
-    812899098230806 carry it and are tilted steeply in the image. 14 of the 762 Laurens study panos."""
+    """Panos whose Mapillary computed_rotation is EXACTLY level: a placeholder from a failed
+    reconstruction, not a measurement. Laurens 625051887284481 and 812899098230806 carry it and are
+    tilted steeply in the image. 15 of the 762 Laurens study panos.
+
+    Tested on the horizontal part of the camera's down axis, not on opensfm_pose's tilt_deg: that
+    is acos(up), which cannot resolve below about 1.2e-6 deg, so float rounding pushed some
+    exactly-level poses above a 1e-6 threshold (PR 224 review 1, B1)."""
     sys.path.insert(0, str(ROOT))
     import geo
     out = set()
@@ -147,7 +152,7 @@ def placeholder_pose_panos(pano_ids):
         p = json.loads(line)['pano']
         if p['panorama_id'] in pano_ids:
             rv = (p.get('source_metadata') or {}).get('computed_rotation')
-            if rv and geo.opensfm_pose(rv)['tilt_deg'] < 1e-6:
+            if rv and geo.mapillary_pose_status(rv) == geo.POSE_OK and math.hypot(*geo.rotation_matrix(rv)[1][:2]) < math.radians(1e-6):
                 out.add(p['panorama_id'])
     return out
 
