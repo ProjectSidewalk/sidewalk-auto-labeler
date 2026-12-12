@@ -132,3 +132,161 @@ per-location truth for Laurens (expert labels are points on absent stretches onl
 sidewalk is present).
 
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
+
+## 2. Results
+
+**What ran** (2026-12-12). The pre-registration above was committed and pushed in
+[c06fd37](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/commit/c06fd374e90324bba11e43826c6c8e6ecb76460a)
+at 20:55:49Z, before the script existed. The geometry gates were then run alone (`--gates-only`, no score read),
+then the scoring, once. No parameter was changed between them. Spend: $0.
+
+**Gates: all pass in both cities.**
+
+| gate | Laurens | Columbus |
+|---|---|---|
+| 1. heading (`pano + view = face_bearing`) | 0 of 3,006 off | 0 of 2,980 off |
+| 2. side share, median (10th percentile) | 1.00 (1.00), 2,111 views | 1.00 (1.00), 2,948 views |
+| 3. s within 1 m of `s_m` | 100% (median 0.003 m) | 100% (median 0.003 m) |
+| 4. vendored inventory join reproduces `local_hits` | n/a | 100% of 2,980 views |
+
+Gate 2 counts only views with footprint samples in their own street's 3-10 m strip. In Laurens 2,111 views
+qualify. The rest point at strips that a nearer street claims, or come from panos far off their street. Every
+view still adds its footprint to the grid.
+
+### Primary: partial-absent vs present faces (test)
+
+| | Laurens (41 partial / 47 present) | Columbus (70 partial / 375 present) |
+|---|---|---|
+| AUC, Q (q75) | 0.804 [0.722, 0.880] | 0.848 [0.777, 0.906] |
+| AUC, R (readout, absent fraction) | 0.874 [0.808, 0.933] | 0.858 [0.807, 0.903] |
+| **AUC, R - Q** | **+0.070 [-0.011, +0.160]** | **+0.011 [-0.061, +0.084]** |
+| recall on partial, Q / R | 0.317 / 0.659 | 0.257 / 0.800 |
+| **recall, R - Q** | **+0.341 [+0.206, +0.476]** | **+0.543 [+0.429, +0.661]** |
+| false alarms on present, Q / R | 0.000 / 0.064 | 0.016 / 0.155 |
+| **precision on this set, R** (bar 0.90) | **0.900** [0.793, 1.0] | **0.491** [0.393, 0.585] |
+| precision, Q | 1.000 | 0.750 |
+| Q's recall at R's precision (test-tuned, descriptive) | 0.439 (q75 <= 0.84) | 0.643 (q75 <= 0.875) |
+
+### Guard: full-absent vs present faces (test)
+
+| | Laurens (60 / 47) | Columbus (275 / 375) |
+|---|---|---|
+| AUC, Q / R | 0.977 / 0.989 | 0.975 / 0.956 |
+| **AUC, R - Q** (guard: lower bound > -0.03) | +0.012 [+0.000, +0.028], passes | **-0.018 [-0.030, -0.006], fails** (lower bound -0.0301) |
+| recall Q / R | 0.783 / 0.950 | 0.720 / 0.935 |
+| precision Q / R | 1.000 / 0.950 | 0.971 / 0.816 |
+
+All absent vs present (test): Laurens AUC Q 0.907, R 0.942 (R - Q +0.035 [-0.001, +0.077]); Columbus Q 0.949, R
+0.936 (-0.012 [-0.030, +0.006]).
+
+### Verdict (pre-registered rule)
+
+- **Laurens: INCONCLUSIVE.** Recall rises by 0.34 (CI wholly above 0) and precision is exactly at the bar
+  (0.900). But the AUC gain (+0.070) has a CI that crosses 0, so the AUC clause fails.
+- **Columbus: INCONCLUSIVE.** Recall rises by 0.54, but the AUC gain is +0.011 [-0.061, +0.084] and precision
+  on the partial set is 0.49, far under 0.90. The full-side guard also fails by 0.0001: the readout's AUC on whole
+  sides is 0.018 below q75.
+- **Overall: NOT SHOWN.** On real Sonnet answers, the readout at default params is not shown to beat q75 at
+  ranking partial sides. It is a different operating point: it finds 2-3 times as many partial sides, and pays
+  for them with false alarms.
+
+### Secondary arm M (min view <= 0.28; no effect on the verdict)
+
+| test, partial vs present | Laurens | Columbus |
+|---|---|---|
+| AUC, M | 0.901 [0.823, 0.962] | 0.895 [0.861, 0.924] |
+| AUC, R - M | -0.027 [-0.078, +0.029] | **-0.037 [-0.071, -0.007]** |
+| recall / false alarms, M | 0.902 / 0.255 | 0.857 / 0.181 |
+
+The simplest per-view rule ranks partial sides at least as well as the ground readout. In Columbus it ranks them
+measurably better. On whole sides the order flips: Columbus R - M +0.014 [-0.000, +0.029], Laurens +0.023
+[+0.000, +0.063]. The readout's 10 m minimum interval and 5 m gap merge drop some short absent stretches that
+the min rule keeps, so it calls fewer false alarms than M (0.155 against 0.181 in Columbus, 0.064 against 0.255
+in Laurens).
+
+### Where the Columbus false alarms come from (descriptive)
+
+Share of test faces called absent, by tier:
+
+| tier | n | Q | R | M |
+|---|---|---|---|---|
+| full | 275 | 0.72 | 0.93 | 0.97 |
+| partial | 70 | 0.26 | 0.80 | 0.86 |
+| present_mixed (inventory 20-50% absent) | 85 | 0.07 | **0.56** | 0.66 |
+| present_clean | 290 | 0.00 | 0.03 | 0.04 |
+
+**48 of the readout's 58 false alarms are `present_mixed` sides.** These sides are "present" only by #221's
+majority rule, and the inventory itself puts 20-50% of their length as missing sidewalk. The interval check
+below shows that the readout's intervals on them fall where the inventory says absent (per-bin specificity 0.94).
+Against `present_clean` alone the readout's false alarm rate is 3.4% (10 of 290), and its precision on partial vs
+present_clean would be about 0.85 (descriptive, not registered). The precision bar was registered against all
+present faces, so it stands. But on Columbus it measures the face truth's majority rule as much as the readout.
+
+### Interval agreement with the inventory (Columbus test, descriptive)
+
+Bins both observed by the readout and hit by the inventory:
+
+| faces | bins | IoU (interval vs inventory absent) | sensitivity | specificity |
+|---|---|---|---|---|
+| all test | 38,437 | **0.743** | 0.758 | **0.981** |
+| full | 14,259 | 0.800 | 0.802 | 0.884 (216 present bins) |
+| partial | 3,851 | 0.653 | 0.672 | 0.944 |
+| present_mixed | 4,919 | 0.517 | 0.571 | 0.937 |
+| present_clean | 15,408 | 0.243 | 0.393 (150 absent bins) | 0.994 |
+
+Where the readout reports an interval, it is almost always on a stretch the inventory marks absent (387 false
+bins of 38,437). It misses about a quarter of inventory-absent bins, mostly through the 10 m minimum and gaps.
+
+### Coverage
+
+| test tier | Laurens: observed share of profile, median | Laurens: `unobserved` sides | Columbus: observed share, median | Columbus: `unobserved` sides |
+|---|---|---|---|---|
+| full | 0.82 | 6 / 60 | 0.45 | 157 / 275 |
+| partial | 0.85 | 2 / 41 | **0.28** | **59 / 70** |
+| present (Laurens) / present_clean | 0.87 | 1 / 47 | 0.38 | 207 / 290 |
+| present_mixed | | | 0.29 | 68 / 85 |
+
+As expected, with 2-3 views per face **the readout's verdict is `unobserved` for 491 of 720 Columbus test
+sides** (68%), and for 59 of 70 partial sides. R still calls a side absent from the intervals that the readout
+reports before applying the coverage rule. So on Columbus, R mostly means "some view saw at least 10 m of absent
+strip", and the readout's own verdict means little at this view density. Laurens, with about 10 views per face,
+sees 82-87% of each profile.
+
+Dev (reported, decides nothing): partial vs present AUC Q / R / M = Laurens 0.725 / 0.857 / 0.884, Columbus 0.761 /
+0.860 / 0.870; the same pattern as test.
+
+### What this means for #220
+
+- **The readout at default params is not shown to beat q75 at ranking partial sides on real teacher answers.**
+  Its AUC gain is +0.07 in Laurens and +0.01 in Columbus, and neither CI excludes 0. As a classifier it trades
+  precision for recall: partial recall goes from about 0.3 to 0.66-0.80, and false alarms rise to 6-16%.
+- **Its intervals are in the right place.** Against the Columbus inventory, per-bin specificity is 0.98 and IoU
+  0.74. Most of its "false alarms" are sides that are partly missing sidewalk by the inventory's own account.
+  For PS, which places NoSidewalk labels along stretches rather than per face, the interval output is the useful
+  one, and face-level truth undersells it.
+- **At 2-3 views per side the readout cannot cover a side.** Columbus profiles are 28-45% observed, and two thirds
+  of sides fall under `min_observed_fraction`. A fair test of the readout's verdict needs denser views (Laurens
+  density or more), not a re-tune here.
+- **Min-view is a strong, simple baseline** for "does this side lack sidewalk anywhere". Any future readout
+  claim should beat it as well as q75.
+
+### Caveats
+
+- Truth is face-level for the verdict (Laurens: expert labels, where a face with no label counts as present;
+  Columbus: the inventory's majority rule per side). Columbus per-bin truth samples the inventory join at bin
+  centres. That is #221's rule, not a field survey, and the inventory has no survey date.
+- Footprints use flat ground, a fixed 2.6 m camera height and no pose. A view's footprint is its full frustum out
+  to 25 m, whether or not parked cars or vegetation block the ground.
+- Columbus's sample over-represents discordant and mixed streets (PR 231's design). The numbers are unweighted.
+- Laurens test has 41 partial and 47 present faces, so its CIs are wide.
+- The readout's `unobserved` sides can still carry intervals: `side_intervals` computes intervals before the
+  coverage verdict. This is by design, and arm R counts them as registered. A production consumer should decide
+  whether an `unobserved` side's intervals are acted on.
+
+### Files
+
+`docs/overnight/data/nosidewalk_side_intervals_eval/metrics.json` (`cities.<city>.gates`, `.test.<set>.point`,
+`.ci95`, `.coverage`, `.interval_agreement`, `.verdict`, `overall`) and `face_readout.csv` (one row per face:
+truth, tier, q75, min view, readout verdict, interval count, observed / absent metres). The CSV has no per-view or
+per-label rows and no imagery. Replicate with the usage line in the script's docstring (about 10 min on this
+machine).
