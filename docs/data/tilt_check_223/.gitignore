@@ -1,0 +1,5 @@
+# Imagery and the built page are local only (tilt_review_sheet.py fetch / page); selection.csv
+# and unavailable.txt are the committed record of the draw.
+img/
+pano/
+index.html
