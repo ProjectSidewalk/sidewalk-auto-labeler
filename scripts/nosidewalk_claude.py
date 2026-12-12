@@ -82,9 +82,9 @@ ANSWER_SCHEMA = {
 }
 
 # --- guards -----------------------------------------------------------------------------------
-CAP_USD = 50.0                                  # approved by Jon, claude20 API credit
+CAP_USD = 50.0                                  # approved by Jon Froehlich, 2026-12-12
 ABORT_AT_USD = 45.0                             # no new call or batch once spend could pass this
-DEADLINE_UTC = datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc)   # 12:00 PST, before expiry
+DEADLINE_UTC = datetime(2026, 12, 17, 20, 0, tzinfo=timezone.utc)   # 12:00 PST
 PILOT_N = 30
 PILOT_CONCURRENCY = 4
 BATCH_MAX_BYTES = 150 * 1024 * 1024             # under the 256 MB request limit, base64 included
