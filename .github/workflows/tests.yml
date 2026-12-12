@@ -18,6 +18,10 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      # The review-sheet tests run its JS under node and fail, not skip, under CI without it.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
       # Tests need only the light deps (no torch).
       - run: pip install -r requirements-test.txt
       - run: pytest
