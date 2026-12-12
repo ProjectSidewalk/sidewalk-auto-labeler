@@ -8,7 +8,7 @@
  *
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
  * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans, and
- * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey.
+ * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -469,6 +469,19 @@ function rsIsLookKey(key) {
   return RS_LOOK_KEYS.includes(key);
 }
 
+/**
+ * The pitch the look-around must be put back to, or null to leave it. The level grid's lines are
+ * true only at zero pitch, so while they are shown the view is held level (closing check 1);
+ * turning them off frees pitch.
+ * @param {boolean} levelGrid  the sheet has the level grid at all
+ * @param {boolean} gridOn     the rater's toggle
+ * @param {number} pitch       the viewer's current pitch, degrees
+ * @returns {number|null}
+ */
+function rsHeldPitch(levelGrid, gridOn, pitch) {
+  return levelGrid && gridOn && pitch !== 0 ? 0 : null;
+}
+
 // ---------------------------------------------------------------------------------------
 // DOM glue. Elements are found by getElementById and read through dataset only; no
 // selector is ever built from a card id (ids may hold ':' and '.').
@@ -772,7 +785,8 @@ function rsMount(cfg) {
       $('rs-levelgrid').hidden = !gridBox.checked;
       prefs = Object.assign({}, prefs, {levelGrid: gridBox.checked});
       try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
-      announce(`Level grid lines ${gridBox.checked ? 'on' : 'off'}.`);
+      announce(gridBox.checked ? 'Level grid lines on: the view is held level.'
+                               : 'Level grid lines off: the view can tilt up and down.');
     });
   }
   keysBox.checked = prefs.shortcuts;
@@ -868,12 +882,23 @@ function rsMount(cfg) {
     Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, card.pano_id)]).then(([, src]) => {
       if (g !== gen || !dialog.open) return;
       viewer = window.pannellum.viewer(viewerEl, {
-        type: 'equirectangular', panorama: src, autoLoad: true, yaw: card.yaw || 0, pitch: card.pitch || 0,
+        type: 'equirectangular', panorama: src, autoLoad: true, yaw: card.yaw || 0,
+        pitch: rsHeldPitch(cfg.levelGrid, gridBox.checked, card.pitch || 0) ?? (card.pitch || 0),
         hfov: 100, minHfov: 20, showZoomCtrl: true, showFullscreenCtrl: false, compass: false});
       viewer.on('load', () => {
         if (g !== gen) return;
         zimg.hidden = true;
-        status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.');
+        status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.' +
+               (cfg.levelGrid ? ' While the grid lines are on, the view stays level: it turns left and right but ' +
+                                'not up or down. Switch the lines off to look up or down.' : ''));
+        // Hold the pitch at 0 while the grid is shown: every frame, until this card's view goes.
+        const hold = () => {
+          if (g !== gen || !viewer) return;
+          const t = rsHeldPitch(cfg.levelGrid, gridBox.checked, viewer.getPitch());
+          if (t !== null) viewer.setPitch(t, false);
+          requestAnimationFrame(hold);
+        };
+        if (cfg.levelGrid) requestAnimationFrame(hold);
         // looked_around means the rater moved the view, not that it loaded (review N6).
         // Tab, Shift or a digit does not count (R4).
         const evs = ['pointerdown', 'keydown', 'wheel'];
@@ -978,5 +1003,5 @@ function rsMount(cfg) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
                     rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
-                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey};
+                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch};
 }

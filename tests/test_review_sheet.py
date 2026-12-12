@@ -482,6 +482,10 @@ assert.equal(rs.rsCloseFocus('a', false, all, ['a', 'b'], new Set(['a', 'b'])), 
 // looked-around keys (R4)
 for (const k of ['ArrowLeft', '+', '-', 'w']) assert.equal(rs.rsIsLookKey(k), true, k);
 for (const k of ['Tab', 'Shift', '1', 'Escape', 'Enter']) assert.equal(rs.rsIsLookKey(k), false, k);
+// level grid holds pitch at 0 only while shown (closing check 1)
+assert.equal(rs.rsHeldPitch(true, true, 4.2), 0); assert.equal(rs.rsHeldPitch(true, true, -0.1), 0);
+assert.equal(rs.rsHeldPitch(true, true, 0), null); assert.equal(rs.rsHeldPitch(true, false, 4.2), null);
+assert.equal(rs.rsHeldPitch(false, true, 4.2), null);
 // rsBackup (R6, G6): a different value gets a new key, even in the same millisecond
 const sb = fakeStorage();
 assert.equal(rs.rsBackup(sb, K, '{one', 'T1'), K + ':corrupt-T1');
