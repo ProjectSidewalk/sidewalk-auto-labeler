@@ -1,0 +1,782 @@
+/**
+ * Shared review-sheet logic (#222): verdict state, browser storage, keyboard rules, export,
+ * and the DOM glue for pages built by scripts/review_sheet.py.
+ *
+ * The file is inlined into each built page (pages open from disk, where module imports do
+ * not load), and the same file is required by tests/test_review_sheet.py under node. It has
+ * no top-level side effects: the page calls rsMount(config) once.
+ *
+ * Pure functions (no DOM, tested under node): rsBootstrap, rsUpdate, rsApply, rsView,
+ * rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans.
+ *
+ * Storage (all localStorage):
+ *   reviewsheet:<sheet>:<items_sha>                  state for one item list
+ *   reviewsheet:<sheet>:<items_sha>:corrupt-<time>   a stored value that could not be read
+ *   reviewsheet-adjust:<sheet>                       slider values for this sheet
+ *   reviewsheet-prefs                                {shortcuts: bool}, for all sheets
+ *
+ * State: {cards: {id: {verdict, note, looked_around, adjust?}}, review_notes: {summary}}.
+ * Later versions may only add fields.
+ *
+ * Usage (node):
+ *   const rs = require('./review_sheet.js');
+ *   let s = rs.rsApply({cards: {}, review_notes: {summary: ''}},
+ *                      {type: 'rate', id: 'p1', verdict: 'level', toggle: true});
+ *   s.cards.p1.verdict;   // 'level'
+ */
+
+/** Pannellum 2.5.7, the version SidewalkWebpage pins; loaded on first zoom. */
+const RS_PANNELLUM = 'https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum';
+
+/** Card defaults; every stored card is read over these. */
+const RS_CARD = Object.freeze({verdict: null, note: '', looked_around: false});
+
+/**
+ * @param {string} sheet - The sheet slug.
+ * @param {string} itemsSha - items_sha of the sheet's item list.
+ * @returns {string} The state key.
+ */
+function rsStateKey(sheet, itemsSha) {
+  return `reviewsheet:${sheet}:${itemsSha}`;
+}
+
+/** @returns {object} A fresh, empty state. */
+function rsEmptyState() {
+  return {cards: {}, review_notes: {summary: ''}};
+}
+
+function rsIsObject(v) {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+/**
+ * Reads a stored string as state. Unknown fields are kept (later versions may add them).
+ * @param {string} raw
+ * @returns {object|null} The state, or null when the value cannot be read as state.
+ */
+function rsParse(raw) {
+  let v;
+  try {
+    v = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!rsIsObject(v)) return null;
+  if (v.cards !== undefined && !rsIsObject(v.cards)) return null;
+  if (v.review_notes !== undefined && !rsIsObject(v.review_notes)) return null;
+  const cards = v.cards || {};
+  for (const id of Object.keys(cards)) if (!rsIsObject(cards[id])) return null;
+  return Object.assign({}, v, {cards: Object.assign({}, cards),
+                               review_notes: Object.assign({summary: ''}, v.review_notes || {})});
+}
+
+/**
+ * Opens a sheet's stored state. A value that cannot be read is copied to a backup key
+ * before anything is written; if that copy fails, nothing is written and writable is false.
+ * @param {Storage|null} storage
+ * @param {string} key - rsStateKey(...).
+ * @param {string} now - Timestamp for a backup key's suffix.
+ * @returns {{state: object, writable: boolean, backupKey: string|null, error: string|null}}
+ *   error is null, 'unavailable' (storage blocked), 'backup-failed' or 'save-failed'.
+ */
+function rsBootstrap(storage, key, now) {
+  const empty = rsEmptyState();
+  if (!storage) return {state: empty, writable: false, backupKey: null, error: 'unavailable'};
+  let raw;
+  try {
+    raw = storage.getItem(key);
+  } catch (e) {
+    return {state: empty, writable: false, backupKey: null, error: 'unavailable'};
+  }
+  if (raw === null) return {state: empty, writable: true, backupKey: null, error: null};
+  const parsed = rsParse(raw);
+  if (parsed) return {state: parsed, writable: true, backupKey: null, error: null};
+  const backupKey = `${key}:corrupt-${now}`;
+  try {
+    storage.setItem(backupKey, raw);
+  } catch (e) {
+    return {state: empty, writable: false, backupKey: null, error: 'backup-failed'};
+  }
+  try {
+    storage.setItem(key, JSON.stringify(empty));
+  } catch (e) {
+    return {state: empty, writable: false, backupKey, error: 'save-failed'};
+  }
+  return {state: empty, writable: true, backupKey, error: null};
+}
+
+/**
+ * Read-modify-write: applies fn to the state as stored now (so two tabs keep each other's
+ * cards), falling back to the in-memory state when nothing is stored. An unreadable stored
+ * value is backed up first; when that or the write fails, ok is false and the state
+ * returned is fn applied to the fallback, for the page to keep showing.
+ * @param {Storage} storage
+ * @param {string} key
+ * @param {(state: object) => object} fn - Pure; usually s => rsApply(s, action).
+ * @param {object} fallback - The page's in-memory state.
+ * @param {string} now - Timestamp for a backup key's suffix.
+ * @returns {{ok: boolean, state: object}}
+ */
+function rsUpdate(storage, key, fn, fallback, now) {
+  let next;
+  try {
+    const raw = storage.getItem(key);
+    let base = fallback;
+    if (raw !== null) {
+      const parsed = rsParse(raw);
+      if (parsed) base = parsed;
+      else storage.setItem(`${key}:corrupt-${now}`, raw);
+    }
+    next = fn(base);
+    storage.setItem(key, JSON.stringify(next));
+    return {ok: true, state: next};
+  } catch (e) {
+    return {ok: false, state: next || fn(fallback)};
+  }
+}
+
+/**
+ * Applies one change to a state and returns a new state (the input is not modified).
+ * Actions:
+ *   {type: 'rate', id, verdict, toggle, adjust} - toggle (a click) clears a verdict already
+ *     set; adjust is the slider values when any is off default, else null. The values are
+ *     stamped on the card, and removed when the verdict is made at defaults or cleared.
+ *   {type: 'clear', id}, {type: 'note', id, text}, {type: 'looked', id},
+ *   {type: 'summary', text}
+ * @param {object} state
+ * @param {object} action
+ * @returns {object}
+ */
+function rsApply(state, action) {
+  const s = Object.assign({}, state, {cards: Object.assign({}, state.cards),
+                                      review_notes: Object.assign({summary: ''}, state.review_notes)});
+  if (action.type === 'summary') {
+    s.review_notes.summary = String(action.text);
+    return s;
+  }
+  const c = Object.assign({}, RS_CARD, s.cards[action.id]);
+  if (action.type === 'rate') {
+    if (action.toggle && c.verdict === action.verdict) {
+      c.verdict = null;
+      delete c.adjust;
+    } else {
+      c.verdict = action.verdict;
+      if (action.adjust) c.adjust = Object.assign({}, action.adjust);
+      else delete c.adjust;
+    }
+  } else if (action.type === 'clear') {
+    c.verdict = null;
+    delete c.adjust;
+  } else if (action.type === 'note') {
+    c.note = String(action.text);
+  } else if (action.type === 'looked') {
+    c.looked_around = true;
+  } else {
+    throw new Error(`rsApply: unknown action "${action.type}"`);
+  }
+  s.cards[action.id] = c;
+  return s;
+}
+
+function rsDecided(state, id) {
+  const c = state.cards[id];
+  return !!(c && c.verdict);
+}
+
+/**
+ * What a card shows, as the grid card (mode 'card') or in the zoom view (mode 'zoom').
+ * Both views paint from this, so verdict, note, notice and state text always agree.
+ * @param {object} state
+ * @param {{id: string, label: string, notice?: string}} card
+ * @param {'card'|'zoom'} mode
+ * @param {{question: string, verdicts: Array<[string, string]>}} config
+ * @returns {object}
+ */
+function rsView(state, card, mode, config) {
+  const c = Object.assign({}, RS_CARD, state.cards[card.id]);
+  const labels = Object.fromEntries(config.verdicts);
+  const words = [c.verdict ? `decided: ${labels[c.verdict] || c.verdict}` : 'undecided'];
+  if (c.looked_around) words.push('looked around');
+  if (c.verdict && c.adjust) words.push('rated with image adjustments on');
+  const view = {
+    mode,
+    verdict: c.verdict,
+    pressed: Object.fromEntries(config.verdicts.map(([v]) => [v, v === c.verdict])),
+    note: c.note,
+    notice: card.notice || '',
+    stateText: words.join(' · '),
+  };
+  if (mode === 'zoom') {
+    view.title = `${card.label}: zoom view`;
+    view.legend = `${card.label}: ${config.question}`;
+  } else {
+    view.done = !!c.verdict;
+  }
+  return view;
+}
+
+/**
+ * The cards a hide pass hides: every decided card when Hide decided is on. The page runs a
+ * pass when the box is ticked, on Next undecided and on a digit-key advance, never on a
+ * mouse rating, so a card rated by click stays in view until the next pass.
+ * @param {object} state
+ * @param {string[]} order - Card ids in page order.
+ * @param {boolean} hideOn
+ * @returns {string[]}
+ */
+function rsHidePass(state, order, hideOn) {
+  return hideOn ? order.filter((id) => rsDecided(state, id)) : [];
+}
+
+/**
+ * The next undecided card after fromId, wrapping around; fromId itself comes last.
+ * @param {string[]} order
+ * @param {object} state
+ * @param {string|null} fromId - null starts at the first card.
+ * @returns {string|null} null when every card is decided.
+ */
+function rsNextUndecided(order, state, fromId) {
+  const n = order.length;
+  const i0 = fromId == null ? -1 : order.indexOf(fromId);
+  for (let k = 1; k <= n; k++) {
+    const id = order[(i0 + k + n) % n];
+    if (!rsDecided(state, id)) return id;
+  }
+  return null;
+}
+
+const RS_NOT_TEXT = ['checkbox', 'radio', 'button', 'submit', 'reset', 'range', 'color', 'file', 'image'];
+const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
+
+/**
+ * What a key press does. A digit sets a verdict (1 = first) and asks to advance; 0 clears;
+ * Enter opens the zoom view; Esc closes it. A digit never toggles. Keys are ignored in text
+ * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted).
+ * @param {{key: string, repeat?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean,
+ *          targetTag?: string, targetType?: string, targetEditable?: boolean}} ev
+ * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
+ *          verdicts: Array<[string, string]>}} ctx
+ * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
+ *   {type: 'open', id}, {type: 'close'} or null.
+ */
+function rsKeyAction(ev, ctx) {
+  if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
+  if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !ctx.shortcuts) return null;
+  const tag = (ev.targetTag || '').toUpperCase();
+  const type = (ev.targetType || '').toLowerCase();
+  const textEntry = ev.targetEditable || tag === 'TEXTAREA' || tag === 'SELECT' ||
+                    (tag === 'INPUT' && !RS_NOT_TEXT.includes(type));
+  if (textEntry || ctx.current == null) return null;
+  if (/^[0-9]$/.test(ev.key)) {
+    const d = Number(ev.key);
+    if (d === 0) return {type: 'clear', id: ctx.current};
+    if (d > ctx.verdicts.length) return null;
+    return {type: 'rate', id: ctx.current, verdict: ctx.verdicts[d - 1][0], advance: true};
+  }
+  if (ev.key === 'Enter' && !ctx.zoomOpen && !RS_CONTROLS.includes(tag)) return {type: 'open', id: ctx.current};
+  return null;
+}
+
+/**
+ * The export: the seven keys of the NoSidewalk export on #221, in its order. A card has
+ * verdict, note and looked_around, plus adjust when it was rated with a slider off default.
+ * @param {object} state
+ * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string}} meta
+ * @returns {object}
+ */
+function rsExport(state, meta) {
+  const cards = {};
+  const verdicts = {};
+  for (const id of meta.order) {
+    const c = state.cards[id];
+    if (!c) continue;
+    const out = {verdict: c.verdict || null, note: c.note || '', looked_around: !!c.looked_around};
+    if (out.verdict && rsIsObject(c.adjust)) out.adjust = Object.assign({}, c.adjust);
+    cards[id] = out;
+    verdicts[id] = out.verdict;
+  }
+  return {
+    sheet: meta.sheet,
+    items_sha256_16: meta.itemsSha,
+    exported_at: meta.now,
+    image_adjustments: Object.assign({}, meta.adjustments),
+    review_notes: {summary: (state.review_notes && state.review_notes.summary) || ''},
+    verdicts,
+    cards,
+  };
+}
+
+/**
+ * Other stored work for this sheet: states under another item list, and backups. Nothing
+ * is deleted; the page offers them for download.
+ * @param {Storage} storage
+ * @param {string} sheet
+ * @param {string} currentKey - This item list's state key, which is skipped.
+ * @returns {Array<{key: string, backup: boolean, decided: number|null, raw: string}>}
+ *   decided is null for a backup or a value that cannot be read.
+ */
+function rsOrphans(storage, sheet, currentKey) {
+  const prefix = `reviewsheet:${sheet}:`;
+  const out = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (!key || !key.startsWith(prefix) || key === currentKey) continue;
+    const raw = storage.getItem(key);
+    const backup = key.includes(':corrupt-');
+    const parsed = backup ? null : rsParse(raw);
+    const decided = parsed ? Object.values(parsed.cards).filter((c) => c.verdict).length : null;
+    out.push({key, backup, decided, raw});
+  }
+  return out.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+// ---------------------------------------------------------------------------------------
+// DOM glue. Elements are found by getElementById and read through dataset only; no
+// selector is ever built from a card id (ids may hold ':' and '.').
+// ---------------------------------------------------------------------------------------
+
+/** @returns {Storage|null} localStorage when the browser allows it. */
+function rsLocalStorage() {
+  try {
+    const s = window.localStorage;
+    s.getItem('reviewsheet-prefs');
+    return s;
+  } catch (e) {
+    return null;
+  }
+}
+
+let rsPannellumPromise = null;
+
+/** Loads Pannellum's CSS and script once. @returns {Promise<void>} */
+function rsLoadPannellum() {
+  if (window.pannellum) return Promise.resolve();
+  if (!rsPannellumPromise) {
+    rsPannellumPromise = new Promise((resolve, reject) => {
+      const css = document.createElement('link');
+      css.rel = 'stylesheet';
+      css.href = RS_PANNELLUM + '.css';
+      document.head.appendChild(css);
+      const sc = document.createElement('script');
+      sc.src = RS_PANNELLUM + '.js';
+      sc.onload = () => (window.pannellum ? resolve() : reject(new Error('the look-around library did not start')));
+      sc.onerror = () => {
+        rsPannellumPromise = null;
+        reject(new Error('the look-around library could not load (offline?)'));
+      };
+      document.head.appendChild(sc);
+    });
+  }
+  return rsPannellumPromise;
+}
+
+/**
+ * Loads pano/<id>.js, which sets window.PANO[id] to a data: URI (a page opened from disk
+ * cannot hand a file: image to WebGL). @returns {Promise<string>}
+ */
+function rsLoadPano(dir, id) {
+  return new Promise((resolve, reject) => {
+    const take = () => {
+      const src = window.PANO && window.PANO[id];
+      if (!src) return false;
+      delete window.PANO[id];   // the viewer keeps its own copy; don't hold every pano in memory
+      resolve(src);
+      return true;
+    };
+    if (take()) return;
+    const sc = document.createElement('script');
+    sc.src = `${dir}/${encodeURIComponent(id)}.js`;
+    sc.onload = () => {
+      sc.remove();
+      if (!take()) reject(new Error(`the panorama file for ${id} is empty`));
+    };
+    sc.onerror = () => {
+      sc.remove();
+      reject(new Error(`the panorama file ${dir}/${id}.js is missing (run fetch)`));
+    };
+    document.head.appendChild(sc);
+  });
+}
+
+/**
+ * Wires a built page. Called once, from the page.
+ * @param {{sheet: string, itemsSha: string, exportName: string, question: string,
+ *          verdicts: Array<[string, string]>, panoDir: string,
+ *          cards: Array<{id: string, label: string, img: string, alt: string, notice?: string,
+ *                        pano_id?: string, yaw?: number, pitch?: number}>}} cfg
+ */
+function rsMount(cfg) {
+  const $ = (id) => document.getElementById(id);
+  const order = cfg.cards.map((c) => c.id);
+  const byId = new Map(cfg.cards.map((c) => [c.id, c]));
+  const labels = Object.fromEntries(cfg.verdicts);
+  const key = rsStateKey(cfg.sheet, cfg.itemsSha);
+  const ls = rsLocalStorage();
+  const now = () => new Date().toISOString();
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const dialog = $('rs-zoom');
+  const viewerEl = $('rs-viewer');
+  const zimg = $('rs-zoom-img');
+
+  const boot = rsBootstrap(ls, key, now());
+  let state = boot.state;
+  let saveFailed = !boot.writable;
+  let dirty = false;
+  let active = null;
+  let zoomId = null;
+  let hideOn = false;
+  let hidden = new Set();
+  let viewer = null;
+  let gen = 0;
+
+  let prefs = {shortcuts: true};
+  try {
+    const p = JSON.parse(ls && ls.getItem('reviewsheet-prefs'));
+    if (rsIsObject(p) && typeof p.shortcuts === 'boolean') prefs = p;
+  } catch (e) { /* defaults */ }
+
+  function announce(msg) {
+    $(dialog.open ? 'rs-zoom-live' : 'rs-live').textContent = msg;
+  }
+
+  function banner(msg, isError) {
+    const b = $('rs-banner');
+    b.textContent = msg;
+    b.hidden = false;
+    b.classList.toggle('rs-error', !!isError);
+    b.setAttribute('role', isError ? 'alert' : 'status');
+  }
+
+  const BLOCKED = 'Ratings in this tab are not saved in this browser: export before you close it.';
+  if (boot.error === 'unavailable') banner('This browser is not letting the page store anything. ' + BLOCKED, true);
+  else if (boot.error === 'backup-failed') {
+    banner('Stored work for this sheet could not be read, and no backup copy could be made, so the page ' +
+           'will not write over it. ' + BLOCKED, true);
+  } else if (boot.error === 'save-failed') banner(`Unreadable stored work was kept as ${boot.backupKey}, but saving failed. ` + BLOCKED, true);
+  else if (boot.backupKey) {
+    banner(`Stored work for this sheet could not be read. It was kept unchanged as ${boot.backupKey} ` +
+           '(download it below), and this sheet started empty.', false);
+  }
+
+  function failSave() {
+    if (!saveFailed) {
+      saveFailed = true;
+      banner('Saving failed (storage full or blocked). ' + BLOCKED, true);
+    }
+  }
+
+  const adjKey = `reviewsheet-adjust:${cfg.sheet}`;
+  const adjStore = ls && {getItem: () => ls.getItem(adjKey), setItem: (k, v) => ls.setItem(adjKey, v)};
+  const adjust = new PanoImageAdjustments([viewerEl, zimg, ...order.map((id) => $('img-' + id))], adjStore);
+  const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
+
+  function commit(action, msg) {
+    if (boot.writable) {
+      const r = rsUpdate(ls, key, (s) => rsApply(s, action), state, now());
+      state = r.state;
+      if (!r.ok) failSave();
+    } else {
+      state = rsApply(state, action);
+    }
+    dirty = true;
+    if (action.id) paintCard(action.id);
+    paintZoom();
+    paintHeader();
+    if (msg) announce(msg);
+  }
+
+  function setValue(el, v) {
+    if (document.activeElement !== el && el.value !== v) el.value = v;   // never repaint a focused field
+  }
+
+  function paintButtons(container, view) {
+    for (const b of container.querySelectorAll('button[data-verdict]')) {
+      b.setAttribute('aria-pressed', String(view.pressed[b.dataset.verdict]));
+    }
+  }
+
+  function paintCard(id) {
+    const card = byId.get(id);
+    const v = rsView(state, card, 'card', cfg);
+    const el = $('card-' + id);
+    el.classList.toggle('rs-done', v.done);
+    el.hidden = hidden.has(id);
+    paintButtons(el, v);
+    $('state-' + id).textContent = v.stateText;
+    setValue($('note-' + id), v.note);
+  }
+
+  function paintZoom() {
+    if (zoomId == null) return;
+    const v = rsView(state, byId.get(zoomId), 'zoom', cfg);
+    $('rs-zoom-title').textContent = v.title;
+    $('rs-zoom-legend').textContent = v.legend;
+    $('rs-zoom-notice').textContent = v.notice;
+    $('rs-zoom-notice').hidden = !v.notice;
+    $('rs-zoom-state').textContent = v.stateText;
+    paintButtons($('rs-zoom-verdicts'), v);
+    setValue($('rs-zoom-note'), v.note);
+  }
+
+  function paintHeader() {
+    const n = order.filter((id) => rsDecided(state, id)).length;
+    $('rs-count').textContent = String(n);
+    $('rs-dirty').hidden = !dirty;
+    $('rs-alldone').hidden = n < order.length;
+    setValue($('rs-summary'), state.review_notes.summary || '');
+  }
+
+  function paintAll() {
+    order.forEach(paintCard);
+    paintZoom();
+    paintHeader();
+  }
+
+  function setActive(id) {
+    if (active != null) $('card-' + active).classList.remove('rs-active');
+    active = id;
+    if (id != null) $('card-' + id).classList.add('rs-active');
+  }
+
+  function hidePass() {
+    hidden = new Set(rsHidePass(state, order, hideOn));
+    order.forEach((id) => { $('card-' + id).hidden = hidden.has(id); });
+  }
+
+  function focusCard(id) {
+    setActive(id);
+    const btn = $('open-' + id);
+    btn.focus({preventScroll: true});
+    btn.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'});
+  }
+
+  function allDone() {
+    paintHeader();
+    announce(`All ${order.length} cards are decided. Export your verdicts.`);
+    $('rs-export').focus();
+  }
+
+  /** Next undecided, as a pass boundary: hide pass first, then move. */
+  function advance(fromId) {
+    const nx = rsNextUndecided(order, state, fromId);
+    hidePass();
+    if (dialog.open) {
+      if (nx != null) openZoom(nx);
+      else {
+        dialog.close();
+        allDone();
+      }
+    } else if (nx != null) focusCard(nx);
+    else allDone();
+  }
+
+  function rate(id, verdict, toggle) {
+    commit({type: 'rate', id, verdict, toggle, adjust: adjStamp()});
+    const v = state.cards[id].verdict;
+    announce(`${byId.get(id).label}: ${v ? labels[v] : 'verdict cleared'}`);
+  }
+
+  // ---- cards ----
+  for (const id of order) {
+    const el = $('card-' + id);
+    el.addEventListener('focusin', () => setActive(id));
+    $('open-' + id).addEventListener('click', () => openZoom(id));
+    for (const b of el.querySelectorAll('button[data-verdict]')) {
+      b.addEventListener('click', () => rate(id, b.dataset.verdict, true));   // focus stays on the button
+    }
+    $('note-' + id).addEventListener('input', (e) => commit({type: 'note', id, text: e.target.value}));
+  }
+
+  // ---- header ----
+  $('rs-hide').addEventListener('change', (e) => {
+    hideOn = e.target.checked;
+    hidePass();
+    announce(hideOn ? `${hidden.size} decided cards hidden.` : 'All cards shown.');
+  });
+  $('rs-next').addEventListener('click', () => advance(active));
+  const keysBox = $('rs-keys');
+  keysBox.checked = prefs.shortcuts;
+  keysBox.addEventListener('change', () => {
+    prefs = {shortcuts: keysBox.checked};
+    try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
+    announce(`Number-key shortcuts ${prefs.shortcuts ? 'on' : 'off'}.`);
+  });
+  $('rs-summary').addEventListener('input', (e) => commit({type: 'summary', text: e.target.value}));
+
+  function download(obj, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj, null, 1)], {type: 'application/json'}));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  $('rs-export').addEventListener('click', () => {
+    const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
+                                 adjustments: adjust.values(), now: now()});
+    download(out, cfg.exportName);
+    dirty = false;
+    paintHeader();
+    announce(`Exported ${Object.values(out.verdicts).filter(Boolean).length} decided cards as ${cfg.exportName}.`);
+  });
+
+  // ---- image adjustments: one model, two slider panels ----
+  function paintAdjust() {
+    const parts = [];
+    for (const k of PanoImageAdjustments.KEYS) {
+      const v = adjust.get(k);
+      const text = k === 'shadows' ? String(v) : `${v}%`;
+      for (const p of ['rs-adj-', 'rs-zadj-']) {
+        setValue($(p + k), String(v));
+        $(p + k + '-out').textContent = text;
+      }
+      if (v !== PanoImageAdjustments.SPECS[k].default) parts.push(`${k} ${text}`);
+    }
+    const words = parts.length ? `Adjusted: ${parts.join(', ')}.` : 'All at defaults.';
+    $('rs-adj-state').textContent = words;
+    $('rs-zadj-state').textContent = words;
+  }
+  for (const p of ['rs-adj-', 'rs-zadj-']) {
+    for (const k of PanoImageAdjustments.KEYS) {
+      const inp = $(p + k);
+      const sp = PanoImageAdjustments.SPECS[k];
+      Object.assign(inp, {min: sp.min, max: sp.max, step: sp.step});
+      inp.addEventListener('input', () => adjust.set(k, Number(inp.value)));
+    }
+    $(p + 'reset').addEventListener('click', () => adjust.reset());
+  }
+  adjust.onChange(paintAdjust);
+
+  // ---- zoom view ----
+  function status(msg) {
+    $('rs-zoom-status').textContent = msg;
+  }
+
+  function destroyViewer() {
+    if (viewer) {
+      try { viewer.destroy(); } catch (e) { /* already gone */ }
+      viewer = null;
+    }
+  }
+
+  function openZoom(id) {
+    const card = byId.get(id);
+    gen += 1;
+    const g = gen;
+    destroyViewer();
+    zoomId = id;
+    setActive(id);
+    zimg.src = card.img;
+    zimg.alt = card.alt;
+    zimg.hidden = false;
+    paintZoom();
+    if (!dialog.open) dialog.showModal();
+    viewerEl.focus();
+    if (!card.pano_id) {
+      status('No look-around for this card; the image is all there is.');
+      return;
+    }
+    status('Loading look-around…');
+    Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, card.pano_id)]).then(([, src]) => {
+      if (g !== gen || !dialog.open) return;
+      viewer = window.pannellum.viewer(viewerEl, {
+        type: 'equirectangular', panorama: src, autoLoad: true, yaw: card.yaw || 0, pitch: card.pitch || 0,
+        hfov: 100, minHfov: 20, showZoomCtrl: true, showFullscreenCtrl: false, compass: false});
+      viewer.on('load', () => {
+        if (g !== gen) return;
+        zimg.hidden = true;
+        status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.');
+        commit({type: 'looked', id});
+      });
+      viewer.on('error', (m) => {
+        if (g === gen) status(`Look-around failed (${m}); the image stays.`);
+      });
+    }).catch((err) => {
+      if (g === gen) status(`Look-around unavailable: ${err.message}. The image stays.`);
+    });
+  }
+
+  for (const b of $('rs-zoom-verdicts').querySelectorAll('button[data-verdict]')) {
+    b.addEventListener('click', () => rate(zoomId, b.dataset.verdict, true));
+  }
+  $('rs-zoom-note').addEventListener('input', (e) => commit({type: 'note', id: zoomId, text: e.target.value}));
+  $('rs-zoom-next').addEventListener('click', () => advance(zoomId));
+  $('rs-zoom-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => {
+    gen += 1;
+    destroyViewer();
+    const id = zoomId;
+    zoomId = null;
+    if (id == null) return;
+    if (!hidden.has(id)) $('open-' + id).focus();
+    else {
+      const nx = rsNextUndecided(order, state, id);
+      if (nx != null && !hidden.has(nx)) focusCard(nx);
+      else $('rs-next').focus();
+    }
+  });
+
+  // ---- keys: capture phase, so Esc closes even though Pannellum swallows it ----
+  window.addEventListener('keydown', (e) => {
+    const t = e.target || {};
+    const cardEl = t.closest ? t.closest('.rs-card') : null;
+    const current = dialog.open ? zoomId : (cardEl ? cardEl.dataset.id : active);
+    const a = rsKeyAction({key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
+                           targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
+                          {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts});
+    if (!a) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (a.type === 'close') dialog.close();
+    else if (a.type === 'open') openZoom(a.id);
+    else if (a.type === 'clear') {
+      commit({type: 'clear', id: a.id});
+      announce(`${byId.get(a.id).label}: verdict cleared`);
+    } else if (a.type === 'rate') {
+      rate(a.id, a.verdict, false);
+      advance(a.id);
+    }
+  }, true);
+
+  // ---- other tabs, earlier work, close warning ----
+  window.addEventListener('storage', (e) => {
+    if (e.key !== key || e.newValue == null) return;
+    const s = rsParse(e.newValue);
+    if (s) {
+      state = s;
+      paintAll();
+    }
+  });
+  window.addEventListener('beforeunload', (e) => {
+    if (saveFailed && dirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
+  const orphans = ls ? rsOrphans(ls, cfg.sheet, key) : [];
+  if (orphans.length) {
+    const decided = orphans.reduce((n, o) => n + (o.decided || 0), 0);
+    const lists = orphans.filter((o) => !o.backup).length;
+    const backups = orphans.length - lists;
+    $('rs-orphans-text').textContent =
+      (lists ? `Earlier work for this sheet with another item list: ${decided} decided.` : '') +
+      (backups ? ` ${backups} backup${backups > 1 ? 's' : ''} of unreadable stored work.` : '') +
+      ' Nothing is deleted; download a copy to keep it.';
+    $('rs-orphans').hidden = false;
+    $('rs-orphans-dl').addEventListener('click', () => download(
+      {sheet: cfg.sheet, exported_at: now(), entries: orphans}, `${cfg.sheet}_earlier_work.json`));
+  }
+
+  paintAll();
+  paintAdjust();
+  setActive(rsNextUndecided(order, state, null));
+  const restored = order.filter((id) => rsDecided(state, id)).length;
+  $('rs-restore').textContent = `${restored} of ${order.length} restored from this browser.`;
+  announce($('rs-restore').textContent);
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {rsStateKey, rsEmptyState, rsParse, rsBootstrap, rsUpdate, rsApply, rsView, rsHidePass,
+                    rsNextUndecided, rsKeyAction, rsExport, rsOrphans};
+}

@@ -1,0 +1,171 @@
+"""Shared review-sheet module (#222): one self-contained HTML page of image cards to rate.
+
+A sheet script picks its items and writes their images; this module turns them into a page
+with the behaviour every sheet shares: verdict toggle buttons, a note per card, a zoom view
+with a Pannellum look-around, Project Sidewalk's own image adjustments, browser storage with
+read-modify-write saves, number-key shortcuts, hide-decided passes and a JSON export whose
+shape matches the NoSidewalk export on #221. The behaviour lives in scripts/review_sheet.js
+and the layout in scripts/review_sheet_page.html; both are inlined at build time, because a
+page opened from disk cannot load module imports.
+
+Usage:
+    from review_sheet import build_card_sheet, pano_script
+    html = build_card_sheet(
+        sheet='tilt_check_223', title='Is this panorama level?', intro_html='<p>...</p>',
+        question='is the panorama level?',
+        verdicts=[('level', 'level'), ('slight_tilt', 'slight tilt'), ('cant_tell', "can't tell")],
+        cards=[{'id': '1234', 'label': 'Card 1', 'img': 'img/1234.jpg',
+                'alt': 'Card 1: the whole panorama, flattened', 'pano_id': '1234'}],
+        export_name='tilt_check_223_verdicts.json')
+    (out / 'index.html').write_text(html, encoding='utf-8', newline='\\n')
+    (out / 'pano' / '1234.js').write_text(pano_script('1234', jpeg_bytes), encoding='ascii')
+
+The export's items_sha256_16 is items_sha() of the card ids. (In the frozen NoSidewalk
+export on #221 the same key hashes card numbers 1 to 58 instead.)
+"""
+import base64
+import hashlib
+import html
+import json
+import re
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+TEMPLATE = HERE / 'review_sheet_page.html'
+MODULE_JS = HERE / 'review_sheet.js'
+VENDOR_JS = HERE / 'vendor' / 'PanoImageAdjustments.js'
+
+SHEET_RE = re.compile(r'[a-z0-9_-]+\Z')
+ID_RE = re.compile(r'[A-Za-z0-9_.:-]+\Z')
+VERDICT_RE = re.compile(r'[a-z0-9_]+\Z')
+MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
+PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
+
+
+def items_sha(ids):
+    """sha256 over the sorted ids (as strings) in compact JSON, first 16 hex characters.
+
+    Order-insensitive, and 1 and '1' agree:
+        >>> items_sha(['b', 'a']) == items_sha(['a', 'b']) and items_sha([1]) == items_sha(['1'])
+        True
+    """
+    text = json.dumps(sorted(str(i) for i in ids), separators=(',', ':'))
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
+
+
+def _check_id(value, what):
+    s = str(value)
+    if not ID_RE.match(s):
+        raise ValueError(f'{what} {value!r} must match {ID_RE.pattern}')
+    return s
+
+
+def pano_script(pano_id, jpeg_bytes):
+    """The pano/<pano_id>.js file the zoom view loads: it sets window.PANO[pano_id] to a
+    data: URI, because a page opened from disk cannot hand a file: image to WebGL."""
+    pid = _check_id(pano_id, 'pano_id')
+    data = base64.b64encode(jpeg_bytes).decode('ascii')
+    return f'window.PANO = window.PANO || {{}}; window.PANO[{json.dumps(pid)}] = "data:image/jpeg;base64,{data}";\n'
+
+
+def _json_for_script(obj):
+    """JSON safe inside <script>: '<' is escaped, so no '</script>' or '<!--' can appear."""
+    return json.dumps(obj, ensure_ascii=True).replace('<', '\\u003c')
+
+
+def _verdict_buttons(verdicts, card_id=None):
+    e = html.escape
+    data_id = f' data-id="{e(card_id)}"' if card_id is not None else ''
+    return '\n'.join(
+        f'        <button type="button" data-verdict="{e(v)}"{data_id} aria-pressed="false">'
+        f'<span class="rs-key" aria-hidden="true">{i}</span> {e(t)}</button>'
+        for i, (v, t) in enumerate(verdicts, 1))
+
+
+def _card_html(c, question, verdicts):
+    e = html.escape
+    cid, label = c['id'], c['label']
+    notice = (f'\n      <p class="rs-notice" id="notice-{e(cid)}">{e(c["notice"])}</p>'
+              if c.get('notice') else '')
+    return f'''    <article class="rs-card" id="card-{e(cid)}" data-id="{e(cid)}" aria-labelledby="label-{e(cid)}">
+      <h2 id="label-{e(cid)}">{e(label)}</h2>
+      <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}">
+        <img id="img-{e(cid)}" src="{e(c['img'])}" alt="{e(c['alt'])}" loading="lazy"><span class="rs-sr">: open the zoom view</span>
+      </button>{notice}
+      <fieldset><legend>{e(label)}: {e(question)}</legend>
+{_verdict_buttons(verdicts, cid)}
+      </fieldset>
+      <p class="rs-state" id="state-{e(cid)}">undecided</p>
+      <label class="rs-note-label" for="note-{e(cid)}">Note on {e(label)} (optional)</label>
+      <textarea id="note-{e(cid)}" data-id="{e(cid)}" rows="1"></textarea>
+    </article>'''
+
+
+def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name):
+    """One self-contained review page, as a string.
+
+    Args:
+        sheet: short slug, [a-z0-9_-]+; names the storage keys and the export.
+        title: page title (escaped).
+        intro_html: trusted HTML for the intro (the only unescaped string).
+        question: the question each card answers (escaped).
+        verdicts: 2 to 9 (value, label) pairs; values are [a-z0-9_]+.
+        cards: dicts with id (the item's identity, e.g. a pano id; [A-Za-z0-9_.:-]+), label
+            (display text, e.g. 'Card 12'), img (URL of the card image), alt, and optional
+            notice, pano_id (enables look-around from pano/<pano_id>.js), yaw and pitch
+            (degrees, where look-around opens).
+        export_name: file name of the exported JSON.
+
+    Raises:
+        ValueError: bad slug, too few or too many verdicts, a bad or repeated verdict value,
+            a bad or duplicate card id (1 and '1' collide), a missing alt or label, a bad pano_id.
+    """
+    if not SHEET_RE.match(str(sheet)):
+        raise ValueError(f'sheet {sheet!r} must match {SHEET_RE.pattern}')
+    verdicts = [(str(v), str(t)) for v, t in verdicts]
+    if not MIN_VERDICTS <= len(verdicts) <= MAX_VERDICTS:
+        raise ValueError(f'{len(verdicts)} verdicts: a sheet needs {MIN_VERDICTS} to {MAX_VERDICTS}')
+    values = [v for v, _ in verdicts]
+    if len(set(values)) != len(values) or not all(VERDICT_RE.match(v) for v in values):
+        raise ValueError(f'verdict values must be distinct and match {VERDICT_RE.pattern}: {values}')
+    if not cards:
+        raise ValueError('a sheet needs at least one card')
+    norm, seen = [], set()
+    for c in cards:
+        cid = _check_id(c.get('id', ''), 'card id')
+        if cid in seen:
+            raise ValueError(f'duplicate card id {cid!r}')
+        seen.add(cid)
+        for k in ('label', 'img', 'alt'):
+            if not str(c.get(k) or '').strip():
+                raise ValueError(f'card {cid!r} has no {k}')
+        n = {'id': cid, 'label': str(c['label']), 'img': str(c['img']), 'alt': str(c['alt'])}
+        if c.get('notice'):
+            n['notice'] = str(c['notice'])
+        if c.get('pano_id') is not None:
+            n['pano_id'] = _check_id(c['pano_id'], 'pano_id')
+        for k in ('yaw', 'pitch'):
+            if c.get(k) is not None:
+                n[k] = float(c[k])
+        norm.append(n)
+
+    keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
+    config = {'sheet': sheet, 'itemsSha': items_sha(seen), 'exportName': str(export_name),
+              'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'cards': norm}
+    vendor = VENDOR_JS.read_text(encoding='utf-8').replace('export class PanoImageAdjustments',
+                                                           'class PanoImageAdjustments', 1)
+    fill = {
+        'TITLE': html.escape(str(title)),
+        'INTRO': intro_html,
+        'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
+                      'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
+                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.'),
+        'N': str(len(norm)),
+        'CARDS_HTML': '\n'.join(_card_html(c, question, verdicts) for c in norm),
+        'ZOOM_VERDICTS': _verdict_buttons(verdicts),
+        'VENDOR_JS': vendor,
+        'MODULE_JS': MODULE_JS.read_text(encoding='utf-8'),
+        'CONFIG': _json_for_script(config),
+    }
+    tpl = TEMPLATE.read_text(encoding='utf-8')
+    return re.sub(r'__RS_([A-Z_]+)__', lambda m: fill[m.group(1)], tpl)

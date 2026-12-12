@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!-- Template for scripts/review_sheet.py build_card_sheet (#222). Every RS_ placeholder (two underscores each side) is
+     filled in one pass. Vanilla JS; the only network fetch is Pannellum from jsDelivr, on first zoom. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__RS_TITLE__</title>
+  <style>
+    body { font: 15px/1.45 system-ui, sans-serif; margin: 1rem 1.5rem; color: #1a1a1a; }
+    .rs-bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ccc;
+              padding: .5rem 0; display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; }
+    .rs-banner { padding: .4rem .7rem; border: 2px solid #d9a400; background: #fff6dd; border-radius: 4px; }
+    .rs-banner.rs-error { border-color: #b00020; background: #fdecee; font-weight: 600; }
+    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .rs-card { border: 2px dashed #888; border-radius: 6px; padding: .5rem; }
+    .rs-card.rs-done { border: 2px solid #1d6b46; background: #f3fbf6; }
+    .rs-card.rs-active { outline: 3px solid #2456b3; outline-offset: 2px; }
+    .rs-card h2 { font-size: 1rem; margin: 0 0 .3rem; }
+    .rs-imgbtn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+    .rs-imgbtn img { width: 100%; display: block; }
+    fieldset { border: 0; padding: 0; margin: .4rem 0 0; display: flex; gap: .4rem; flex-wrap: wrap; }
+    legend { font-size: 13px; padding: 0; margin-bottom: .2rem; }
+    button { font-size: .95rem; padding: .3rem .7rem; }
+    button[aria-pressed="true"] { background: #1d6b46; color: #fff; border: 2px solid #0e3d27; font-weight: 600; }
+    button[aria-pressed="true"]::before { content: "✓ "; }
+    button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }
+    .rs-key { font: 12px ui-monospace, monospace; opacity: .8; }
+    .rs-state { font-size: 13px; margin: .3rem 0; }
+    .rs-notice { font-size: 13px; padding: .2rem .5rem; border-left: 4px solid #8a5a00; background: #fff6dd; }
+    textarea { width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; }
+    label.rs-note-label { display: block; font-size: 13px; margin-top: .3rem; }
+    .rs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :focus-visible { outline: 3px solid #2456b3; outline-offset: 2px; }
+    details.rs-panel { border: 1px solid #9db8e8; background: #eef4ff; border-radius: 8px; padding: .3rem .7rem; }
+    details.rs-panel summary { cursor: pointer; font-weight: 600; }
+    .rs-adj-row { display: grid; grid-template-columns: 6.5rem 3.5rem 12rem; align-items: center; gap: .4rem; }
+    .rs-adj-state { font-size: 13px; margin: .2rem 0; }
+    dialog.rs-zoom { width: 94vw; max-width: 1500px; padding: .6rem; border: 1px solid #888; border-radius: 8px; }
+    dialog.rs-zoom::backdrop { background: rgba(0, 0, 0, .6); }
+    .rs-stage { position: relative; height: 68vh; background: #222; }
+    #rs-viewer { position: absolute; inset: 0; }
+    #rs-zoom-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 2; pointer-events: none; }
+    .rs-zoom-bar { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
+    .rs-status { font-size: 13px; margin: .3rem 0; }
+    @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }
+  </style>
+</head>
+<body>
+  <h1>__RS_TITLE__</h1>
+  <div class="rs-intro">__RS_INTRO__</div>
+  <p class="rs-keys-help">__RS_KEYS_HELP__</p>
+
+  <p id="rs-banner" class="rs-banner" hidden></p>
+  <section id="rs-orphans" class="rs-banner" hidden aria-label="Earlier work for this sheet">
+    <span id="rs-orphans-text"></span>
+    <button type="button" id="rs-orphans-dl">Download earlier work</button>
+  </section>
+
+  <header class="rs-bar">
+    <span><b id="rs-count">0</b> of __RS_N__ decided</span>
+    <label><input type="checkbox" id="rs-hide"> Hide decided</label>
+    <button type="button" id="rs-next">Next undecided</button>
+    <details class="rs-panel">
+      <summary>Image adjustments</summary>
+      <p class="rs-adj-state" id="rs-adj-state"></p>
+      <div class="rs-adj-row"><label for="rs-adj-shadows">Shadows</label><output id="rs-adj-shadows-out" for="rs-adj-shadows"></output><input type="range" id="rs-adj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-adj-brightness">Brightness</label><output id="rs-adj-brightness-out" for="rs-adj-brightness"></output><input type="range" id="rs-adj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-adj-contrast">Contrast</label><output id="rs-adj-contrast-out" for="rs-adj-contrast"></output><input type="range" id="rs-adj-contrast"></div>
+      <button type="button" id="rs-adj-reset">Reset to defaults</button>
+    </details>
+    <label><input type="checkbox" id="rs-keys" checked> Number-key shortcuts</label>
+    <button type="button" id="rs-export">Export JSON</button>
+    <span id="rs-dirty" hidden>Not exported since the last change.</span>
+    <span id="rs-restore"></span>
+    <span id="rs-live" class="rs-sr" aria-live="polite"></span>
+  </header>
+  <p id="rs-alldone" hidden><b>Every card is decided.</b> Export your verdicts.</p>
+
+  <details class="rs-panel" style="margin-top:.6rem">
+    <summary>Review notes (exported)</summary>
+    <label for="rs-summary" class="rs-note-label">Anything about this sheet as a whole</label>
+    <textarea id="rs-summary" rows="3"></textarea>
+  </details>
+
+  <main class="rs-grid">
+__RS_CARDS_HTML__
+  </main>
+
+  <dialog id="rs-zoom" class="rs-zoom" aria-labelledby="rs-zoom-title">
+    <div class="rs-zoom-bar">
+      <h2 id="rs-zoom-title" style="font-size:1.05rem;margin:0">Zoom view</h2>
+      <button type="button" id="rs-zoom-close" aria-label="Close the zoom view (Esc)" style="margin-left:auto">Close (Esc)</button>
+    </div>
+    <p id="rs-zoom-notice" class="rs-notice" hidden></p>
+    <div class="rs-stage">
+      <img id="rs-zoom-img" alt="">
+      <div id="rs-viewer" tabindex="0" role="application"
+           aria-label="Look-around view: arrows and plus/minus work once the view has focus; drag to look around"></div>
+    </div>
+    <p id="rs-zoom-status" class="rs-status"></p>
+    <div class="rs-zoom-bar">
+      <fieldset id="rs-zoom-verdicts"><legend id="rs-zoom-legend">Verdict</legend>
+__RS_ZOOM_VERDICTS__
+      </fieldset>
+      <button type="button" id="rs-zoom-next">Next undecided</button>
+    </div>
+    <p id="rs-zoom-state" class="rs-state"></p>
+    <label for="rs-zoom-note" class="rs-note-label">Note on this card (optional; say why for can't tell)</label>
+    <textarea id="rs-zoom-note" rows="2"></textarea>
+    <details class="rs-panel" style="margin-top:.4rem">
+      <summary>Image adjustments</summary>
+      <p class="rs-adj-state" id="rs-zadj-state"></p>
+      <div class="rs-adj-row"><label for="rs-zadj-shadows">Shadows</label><output id="rs-zadj-shadows-out" for="rs-zadj-shadows"></output><input type="range" id="rs-zadj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-brightness">Brightness</label><output id="rs-zadj-brightness-out" for="rs-zadj-brightness"></output><input type="range" id="rs-zadj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-contrast">Contrast</label><output id="rs-zadj-contrast-out" for="rs-zadj-contrast"></output><input type="range" id="rs-zadj-contrast"></div>
+      <button type="button" id="rs-zadj-reset">Reset to defaults</button>
+    </details>
+    <span id="rs-zoom-live" class="rs-sr" aria-live="polite"></span>
+  </dialog>
+
+<script>
+__RS_VENDOR_JS__
+</script>
+<script>
+__RS_MODULE_JS__
+</script>
+<script>
+rsMount(__RS_CONFIG__);
+</script>
+</body>
+</html>

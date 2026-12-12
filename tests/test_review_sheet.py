@@ -32,3 +32,333 @@ def test_vendored_adjustments_are_ps_bytes():
         'frontend/js/common/PanoImageAdjustments.js unchanged under the header, and check line endings: '
         'the file must be LF (.gitattributes: scripts/vendor/** text eol=lf); a CRLF checkout changes the hash.')
     assert b'\r' not in raw
+
+
+import review_sheet as rs  # noqa: E402  (conftest puts scripts/ on the path)
+
+NODE = shutil.which('node')
+
+
+def run_node(tmp_path, body):
+    """Runs body under node with the module as `rs` and node's strict assert as `assert`.
+    Without node: skip locally, fail under CI (the node tests are the module's only check)."""
+    if NODE is None:
+        if os.environ.get('CI'):
+            pytest.fail('node is required under CI for the review-sheet tests')
+        pytest.skip('node not installed')
+    p = tmp_path / 't.js'
+    p.write_text(f"const rs = require({str(MODULE_JS)!r});\nconst assert = require('assert').strict;\n"
+                 + FAKE_STORAGE + body, encoding='utf-8')
+    r = subprocess.run([NODE, str(p)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout
+
+
+# A Map-backed Storage; `failSet` / `failGet` make writes / reads throw (quota, blocked).
+FAKE_STORAGE = r'''
+function fakeStorage(init) {
+  const m = new Map(Object.entries(init || {}));
+  return {failSet: false, failGet: false, failSetKey: null,
+    getItem(k) { if (this.failGet) throw new Error('blocked'); return m.has(k) ? m.get(k) : null; },
+    setItem(k, v) { if (this.failSet || (this.failSetKey && k.includes(this.failSetKey))) throw new Error('quota'); m.set(k, String(v)); },
+    removeItem(k) { m.delete(k); }, key(i) { return [...m.keys()][i] ?? null; }, get length() { return m.size; },
+    dump() { return Object.fromEntries(m); }};
+}
+const CFG = {question: 'is it level?', verdicts: [['level', 'level'], ['slight_tilt', 'slight tilt'],
+             ['strong_tilt', 'strong tilt'], ['cant_tell', "can't tell"]]};
+'''
+
+
+def test_items_sha_and_pano_script():
+    """2. items_sha is order-insensitive and numeric and string ids agree; pano_script
+    refuses an id that could break out of its JS string or path."""
+    assert rs.items_sha(['b', 'a', 'c']) == rs.items_sha(['c', 'b', 'a'])
+    assert rs.items_sha([1, 2]) == rs.items_sha(['2', '1'])
+    assert rs.items_sha(['a']) != rs.items_sha(['a', 'b'])
+    assert re.fullmatch(r'[0-9a-f]{16}', rs.items_sha(['x']))
+    js = rs.pano_script('abc:1.2', b'\xff\xd8')
+    assert js.startswith('window.PANO = window.PANO || {}; window.PANO["abc:1.2"] = "data:image/jpeg;base64,/9g=";')
+    for bad in ('a"b', '../x', 'a b', '', 'a</script>'):
+        with pytest.raises(ValueError):
+            rs.pano_script(bad, b'')
+
+
+def test_bootstrap_and_update(tmp_path):
+    """3. Unreadable state is backed up before any write, and nothing is written when the
+    backup fails; two writers keep both cards; a throwing storage reports failure; the
+    orphan scan lists other item lists and backups."""
+    run_node(tmp_path, r'''
+const K = rs.rsStateKey('tilt', 'aaaa');
+for (const bad of ['{not json', '[1,2]', '"str"', 'null', '{"cards": [1]}', '{"cards": {"p": 3}}']) {
+  const st = fakeStorage({[K]: bad});
+  const b = rs.rsBootstrap(st, K, 'T1');
+  assert.equal(b.writable, true);
+  assert.equal(b.backupKey, K + ':corrupt-T1');
+  assert.equal(st.dump()[K + ':corrupt-T1'], bad);                 // the original, byte for byte
+  assert.deepEqual(JSON.parse(st.dump()[K]), {cards: {}, review_notes: {summary: ''}});
+  const st2 = fakeStorage({[K]: bad}); st2.failSetKey = ':corrupt-';
+  const b2 = rs.rsBootstrap(st2, K, 'T1');
+  assert.equal(b2.writable, false); assert.equal(b2.error, 'backup-failed');
+  assert.deepEqual(st2.dump(), {[K]: bad});                         // nothing written
+}
+// unreadable value met by an update (another tab wrote it): backed up before the write
+const st3 = fakeStorage({[K]: '{oops'});
+const r3 = rs.rsUpdate(st3, K, s => rs.rsApply(s, {type: 'note', id: 'p', text: 'n'}), rs.rsEmptyState(), 'T2');
+assert.equal(r3.ok, true); assert.equal(st3.dump()[K + ':corrupt-T2'], '{oops');
+const st3b = fakeStorage({[K]: '{oops'}); st3b.failSetKey = ':corrupt-';
+assert.equal(rs.rsUpdate(st3b, K, s => s, rs.rsEmptyState(), 'T2').ok, false);
+assert.deepEqual(st3b.dump(), {[K]: '{oops'});
+// a readable value, later-version fields kept
+const st4 = fakeStorage({[K]: JSON.stringify({cards: {p: {verdict: 'level', note: '', looked_around: true}}, extra: 1})});
+const b4 = rs.rsBootstrap(st4, K, 'T');
+assert.equal(b4.state.cards.p.verdict, 'level'); assert.equal(b4.state.extra, 1); assert.equal(b4.backupKey, null);
+// two tabs on one storage, each holding a stale in-memory state: both cards survive
+const st5 = fakeStorage();
+const tabA = rs.rsBootstrap(st5, K, 'T').state, tabB = rs.rsBootstrap(st5, K, 'T').state;
+rs.rsUpdate(st5, K, s => rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level'}), tabA, 'T');
+rs.rsUpdate(st5, K, s => rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'strong_tilt'}), tabB, 'T');
+assert.deepEqual(Object.keys(JSON.parse(st5.dump()[K]).cards).sort(), ['a', 'b']);
+// a throwing storage: failure reported, the change still returned for the page to show
+for (const mode of ['failSet', 'failGet']) {
+  const st6 = fakeStorage(); st6[mode] = true;
+  const r6 = rs.rsUpdate(st6, K, s => rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level'}), rs.rsEmptyState(), 'T');
+  assert.equal(r6.ok, false); assert.equal(r6.state.cards.a.verdict, 'level');
+}
+const st7 = fakeStorage(); st7.failGet = true;
+assert.equal(rs.rsBootstrap(st7, K, 'T').error, 'unavailable');
+assert.equal(rs.rsBootstrap(null, K, 'T').writable, false);
+// orphans: another item list (2 decided), a backup, other sheets and the adjust key ignored
+const st8 = fakeStorage({[K]: '{}',
+  'reviewsheet:tilt:bbbb': JSON.stringify({cards: {x: {verdict: 'level'}, y: {verdict: null}, z: {verdict: 'cant_tell'}}}),
+  ['reviewsheet:tilt:aaaa:corrupt-2026-12-11T10:00:00.000Z']: '{bad',
+  'reviewsheet:tilt_other:cccc': '{}', 'reviewsheet-adjust:tilt': '{}', 'ns220-review-sheet': '{}'});
+const o = rs.rsOrphans(st8, 'tilt', K);
+assert.deepEqual(o.map(x => [x.key, x.backup, x.decided]),
+  [['reviewsheet:tilt:aaaa:corrupt-2026-12-11T10:00:00.000Z', true, null], ['reviewsheet:tilt:bbbb', false, 2]]);
+assert.equal(o[0].raw, '{bad');
+''')
+
+
+def test_apply_and_view(tmp_path):
+    """4. Rate, click-again clears, a digit re-rate does not, notes, the adjust stamp only
+    off default, the hide passes, and one rsView painting both views."""
+    run_node(tmp_path, r'''
+let s = rs.rsEmptyState();
+const ADJ = {shadows: 40, brightness: 100, contrast: 100};
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'level', toggle: true, adjust: null});
+assert.deepEqual(s.cards['p:1.x'], {verdict: 'level', note: '', looked_around: false});
+const s0 = s;
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'level', toggle: true, adjust: null});
+assert.equal(s.cards['p:1.x'].verdict, null);                      // click again clears
+assert.equal(s0.cards['p:1.x'].verdict, 'level');                   // input not modified
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'slight_tilt', toggle: false, adjust: ADJ});
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'slight_tilt', toggle: false, adjust: ADJ});
+assert.equal(s.cards['p:1.x'].verdict, 'slight_tilt');              // a digit never toggles
+assert.deepEqual(s.cards['p:1.x'].adjust, ADJ);                     // stamped off default
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'level', toggle: true, adjust: null});
+assert.equal('adjust' in s.cards['p:1.x'], false);                  // re-rated at defaults: gone
+s = rs.rsApply(s, {type: 'rate', id: 'p:1.x', verdict: 'level', toggle: false, adjust: ADJ});
+s = rs.rsApply(s, {type: 'clear', id: 'p:1.x'});
+assert.deepEqual(s.cards['p:1.x'], {verdict: null, note: '', looked_around: false});   // cleared: gone
+s = rs.rsApply(s, {type: 'note', id: 'q', text: 'horizon off'});
+s = rs.rsApply(s, {type: 'looked', id: 'q'});
+s = rs.rsApply(s, {type: 'rate', id: 'q', verdict: 'strong_tilt', toggle: true, adjust: ADJ});
+s = rs.rsApply(s, {type: 'summary', text: 'fine'});
+assert.deepEqual(s.cards.q, {verdict: 'strong_tilt', note: 'horizon off', looked_around: true, adjust: ADJ});
+assert.equal(s.review_notes.summary, 'fine');
+assert.throws(() => rs.rsApply(s, {type: 'bogus', id: 'q'}));
+// hide passes: decided cards when on, none when off
+const order = ['p:1.x', 'q', 'r'];
+assert.deepEqual(rs.rsHidePass(s, order, true), ['q']);
+assert.deepEqual(rs.rsHidePass(s, order, false), []);
+// one view, two modes: shared parts agree, view-specific parts differ
+const card = {id: 'q', label: 'Card 2', notice: 'heads up'};
+const a = rs.rsView(s, card, 'card', CFG), z = rs.rsView(s, card, 'zoom', CFG);
+for (const k of ['verdict', 'pressed', 'note', 'notice', 'stateText']) assert.deepEqual(a[k], z[k], k);
+assert.equal(a.verdict, 'strong_tilt'); assert.equal(a.note, 'horizon off'); assert.equal(a.notice, 'heads up');
+assert.deepEqual(a.pressed, {level: false, slight_tilt: false, strong_tilt: true, cant_tell: false});
+assert.equal(a.stateText, 'decided: strong tilt · looked around · rated with image adjustments on');
+assert.equal(a.done, true); assert.equal(z.done, undefined);
+assert.equal(z.title, 'Card 2: zoom view'); assert.equal(z.legend, 'Card 2: is it level?'); assert.equal(a.title, undefined);
+const u = rs.rsView(s, {id: 'r', label: 'Card 3'}, 'card', CFG);
+assert.equal(u.stateText, 'undecided'); assert.equal(u.done, false); assert.equal(u.notice, '');
+''')
+
+
+def test_keys_and_next(tmp_path):
+    """5. Every key guard: text entry, modifiers, repeat, shortcuts off; a digit never
+    clears (only 0 does); Enter only off controls; Esc only with zoom open; next-undecided
+    wraps and returns null when all are decided."""
+    run_node(tmp_path, r'''
+const ctx = {shortcuts: true, zoomOpen: false, current: 'b', verdicts: CFG.verdicts};
+const K = (key, extra, c) => rs.rsKeyAction(Object.assign({key, targetTag: 'BUTTON'}, extra), Object.assign({}, ctx, c));
+assert.deepEqual(K('1'), {type: 'rate', id: 'b', verdict: 'level', advance: true});
+assert.deepEqual(K('4'), {type: 'rate', id: 'b', verdict: 'cant_tell', advance: true});
+assert.equal(K('5'), null);                                           // beyond the verdicts
+assert.deepEqual(K('0'), {type: 'clear', id: 'b'});
+for (const extra of [{ctrlKey: true}, {altKey: true}, {metaKey: true}, {repeat: true},
+                     {targetTag: 'TEXTAREA'}, {targetTag: 'INPUT', targetType: 'text'}, {targetTag: 'INPUT', targetType: 'search'},
+                     {targetTag: 'SELECT'}, {targetTag: 'DIV', targetEditable: true}]) {
+  assert.equal(K('2', extra), null, JSON.stringify(extra));
+  assert.equal(K('0', extra), null, JSON.stringify(extra));
+}
+assert.equal(K('2', {}, {shortcuts: false}), null);
+assert.equal(K('Enter', {targetTag: 'DIV'}, {shortcuts: false}), null);
+assert.equal(K('2', {}, {current: null}), null);
+assert.deepEqual(K('2', {targetTag: 'INPUT', targetType: 'checkbox'}), {type: 'rate', id: 'b', verdict: 'slight_tilt', advance: true});
+assert.deepEqual(K('Enter', {targetTag: 'DIV'}), {type: 'open', id: 'b'});
+assert.equal(K('Enter', {targetTag: 'BUTTON'}), null);                // the button's own Enter
+assert.equal(K('Enter', {targetTag: 'DIV'}, {zoomOpen: true}), null);
+assert.deepEqual(K('Escape', {}, {zoomOpen: true}), {type: 'close'});
+assert.deepEqual(K('Escape', {targetTag: 'TEXTAREA'}, {zoomOpen: true, shortcuts: false}), {type: 'close'});
+assert.equal(K('Escape'), null);
+assert.equal(K('ArrowLeft', {}, {zoomOpen: true}), null);             // never a verdict
+assert.equal(K('ArrowRight'), null);
+// next undecided
+let s = rs.rsEmptyState();
+const order = ['a', 'b', 'c'];
+assert.equal(rs.rsNextUndecided(order, s, null), 'a');
+assert.equal(rs.rsNextUndecided(order, s, 'c'), 'a');                // wraps
+s = rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level'});
+s = rs.rsApply(s, {type: 'rate', id: 'c', verdict: 'level'});
+assert.equal(rs.rsNextUndecided(order, s, 'b'), 'b');                // itself last
+assert.equal(rs.rsNextUndecided(order, s, 'c'), 'b');
+s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'level'});
+assert.equal(rs.rsNextUndecided(order, s, 'a'), null);               // all decided
+''')
+
+
+# The NoSidewalk export committed on #221 (docs/nosidewalk-phase0/review_sheet/
+# verdicts_jonf_2026-12-11.json), reduced to its shape: top-level keys in order, and the
+# keys of image_adjustments, review_notes and a card.
+PINNED_EXPORT_KEYS = ['sheet', 'items_sha256_16', 'exported_at', 'image_adjustments', 'review_notes',
+                      'verdicts', 'cards']
+PINNED_ADJUSTMENT_KEYS = ['shadows', 'brightness', 'contrast']
+PINNED_CARD_KEYS = ['verdict', 'note', 'looked_around']
+
+
+def test_export_matches_the_pinned_nosidewalk_shape(tmp_path):
+    """6. The exact seven keys and card shape of the #221 export; adjust is the only extra."""
+    out = run_node(tmp_path, r'''
+let s = rs.rsEmptyState();
+s = rs.rsApply(s, {type: 'rate', id: 'p1', verdict: 'level', adjust: null});
+s = rs.rsApply(s, {type: 'rate', id: 'p2', verdict: 'cant_tell', adjust: {shadows: 40, brightness: 100, contrast: 100}});
+s = rs.rsApply(s, {type: 'note', id: 'p3', text: 'later'});
+s.cards.stale = {verdict: 'level'};
+console.log(JSON.stringify(rs.rsExport(s, {sheet: 'tilt', itemsSha: 'abcd', order: ['p3', 'p2', 'p1', 'p4'],
+  adjustments: {shadows: 40, brightness: 100, contrast: 100}, now: '2026-12-11T00:00:00.000Z'})));
+''')
+    import json
+    e = json.loads(out)
+    assert list(e) == PINNED_EXPORT_KEYS
+    assert list(e['image_adjustments']) == PINNED_ADJUSTMENT_KEYS
+    assert e['review_notes'] == {'summary': ''}
+    assert list(e['cards']) == ['p3', 'p2', 'p1']          # page order; untouched and stale cards absent
+    assert e['verdicts'] == {'p3': None, 'p2': 'cant_tell', 'p1': 'level'}
+    for cid, c in e['cards'].items():
+        assert list(c)[:3] == PINNED_CARD_KEYS and set(c) - set(PINNED_CARD_KEYS) <= {'adjust'}, cid
+    assert 'adjust' in e['cards']['p2'] and 'adjust' not in e['cards']['p1']
+    assert (e['sheet'], e['items_sha256_16'], e['exported_at']) == ('tilt', 'abcd', '2026-12-11T00:00:00.000Z')
+
+
+VERDICTS = [('level', 'level'), ('slight_tilt', 'slight tilt'), ('strong_tilt', 'strong tilt'),
+            ('cant_tell', "can't tell")]
+
+
+def sheet(cards=None, **kw):
+    args = dict(sheet='tilt_check', title='Tilt <check>', intro_html='<p>Rubric</p>', question='is it level?',
+                verdicts=VERDICTS, export_name='v.json',
+                cards=cards if cards is not None else [{'id': 'p:1.x', 'label': 'Card 1', 'img': 'img/p.jpg', 'alt': 'a pano', 'pano_id': 'p:1.x',
+                                 'notice': 'note this'},
+                                {'id': 7, 'label': 'Card </ScRiPt><!--', 'img': 'img/7.jpg', 'alt': 'x"y'}])
+    args.update(kw)
+    return rs.build_card_sheet(**args)
+
+
+def test_rendered_page(tmp_path):
+    """7. Unique ids (one with ':' and '.'), every label[for] and every id the JS asks for
+    present once, the viewer empty with the controls outside it, escaping, the error paths,
+    and node --check on the inline scripts."""
+    from html.parser import HTMLParser
+
+    page = sheet()
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids, self.fors, self.stack, self.in_viewer, self.viewer_children = [], [], [], 0, 0
+            self.scripts, self.script = [], None
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if self.in_viewer:
+                self.viewer_children += 1
+            if 'id' in a:
+                self.ids.append(a['id'])
+            if tag == 'label' and 'for' in a:
+                self.fors.append(a['for'])
+            if a.get('id') == 'rs-viewer':
+                self.in_viewer = 1
+            if tag == 'script':
+                self.script = ''
+
+        def handle_endtag(self, tag):
+            if tag == 'div' and self.in_viewer:
+                self.in_viewer = 0
+            if tag == 'script' and self.script is not None:
+                self.scripts.append(self.script)
+                self.script = None
+
+        def handle_data(self, data):
+            if self.script is not None:
+                self.script += data
+            elif self.in_viewer and data.strip():
+                self.viewer_children += 1
+
+    p = P()
+    p.feed(page)
+    assert len(p.ids) == len(set(p.ids)), sorted(i for i in p.ids if p.ids.count(i) > 1)
+    assert 'card-p:1.x' in p.ids and 'note-p:1.x' in p.ids and 'card-7' in p.ids
+    assert all(f in p.ids for f in p.fors) and 'note-p:1.x' in p.fors
+    js = MODULE_JS.read_text(encoding='utf-8')
+    static = set(re.findall(r"\$\('([a-z][\w-]*)'\)", js))
+    for p_ in ('rs-adj-', 'rs-zadj-'):
+        static |= {p_ + k for k in PINNED_ADJUSTMENT_KEYS} | {p_ + k + '-out' for k in PINNED_ADJUSTMENT_KEYS}
+        static.add(p_ + 'reset')
+    assert len(static) > 30
+    for i in static:
+        assert p.ids.count(i) == 1, i
+    prefixes = set(re.findall(r"\$\('([a-z]+-)' \+ \w+\)", js))
+    assert prefixes == {'card-', 'img-', 'note-', 'open-', 'state-'}
+    for prefix in prefixes:
+        for cid in ('p:1.x', '7'):
+            assert p.ids.count(prefix + cid) == 1, prefix + cid
+    assert p.viewer_children == 0
+    stage = page[page.index('class="rs-stage"'):page.index('id="rs-zoom-status"')]
+    assert 'id="rs-viewer"' in stage and 'id="rs-zoom-img"' in stage
+    assert 'rs-zoom-verdicts' not in stage and 'rs-zoom-note' not in stage
+    # escaping: the hostile label never closes a tag or opens a comment, as HTML or inside the config
+    assert '</ScRiPt>' not in page and '<!--' not in page.split('<html')[1]
+    assert 'Card &lt;/ScRiPt&gt;&lt;!--' in page and 'alt="x&quot;y"' in page
+    assert '<title>Tilt &lt;check&gt;</title>' in page and '<p>Rubric</p>' in page
+    assert '__RS_' not in page
+    # error paths
+    ok = {'id': 'a', 'label': 'A', 'img': 'i.jpg', 'alt': 'alt'}
+    bad_calls = [dict(cards=[dict(ok, alt='')]), dict(cards=[ok, dict(ok, id='a')]),
+                 dict(cards=[dict(ok, id=1), dict(ok, id='1')]), dict(cards=[dict(ok, id='a b')]),
+                 dict(cards=[dict(ok, pano_id='x"y')]), dict(verdicts=VERDICTS[:1]),
+                 dict(verdicts=[(f'v{i}', 'x') for i in range(10)]), dict(verdicts=[('Level', 'x'), ('b', 'y')]),
+                 dict(verdicts=[('a', 'x'), ('a', 'y')]), dict(sheet='Tilt Check'), dict(cards=[])]
+    for kw in bad_calls:
+        with pytest.raises(ValueError):
+            sheet(**kw)
+    # the inline scripts parse
+    if NODE is None:
+        if os.environ.get('CI'):
+            pytest.fail('node is required under CI')
+        pytest.skip('node not installed')
+    assert len(p.scripts) == 3
+    f = tmp_path / 'inline.js'
+    f.write_text('\n;\n'.join(p.scripts), encoding='utf-8')
+    r = subprocess.run([NODE, '--check', str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
