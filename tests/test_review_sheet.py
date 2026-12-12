@@ -5,6 +5,7 @@ The JS tests run the module's pure functions under node; there is no DOM stub an
 browser harness. Without node they skip locally and fail under CI.
 """
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -499,6 +500,11 @@ def test_reference_section_and_template_attributes():
     assert '<details class="rs-panel rs-reference"' not in plain
     cfg = lambda h: h.split('rsMount(')[-1]                                     # noqa: E731
     assert cfg(plain) == cfg(ref)                                              # same items, same key
+    grid = sheet(level_grid=True, card_min_px=1280)
+    assert '"levelGrid": false' in plain and '"levelGrid": true' in grid
+    assert 'minmax(min(460px, 100%), 1fr)' in plain and 'minmax(min(1280px, 100%), 1fr)' in grid
+    assert '<div id="rs-levelgrid" class="rs-levelgrid" aria-hidden="true" hidden></div>' in grid
+    assert json.loads(cfg(grid).rsplit(');', 1)[0])['itemsSha'] == json.loads(cfg(plain).rsplit(');', 1)[0])['itemsSha']
     assert plain.count('aria-live="off"') == 6 and 'id="rs-zoom-status" class="rs-status" role="status"' in plain
     assert '<button type="button" id="rs-zoom-close" style="margin-left:auto">Close (Esc)</button>' in plain
     ok = {'id': 'a', 'label': 'A', 'img': 'i.jpg', 'alt': 'alt'}

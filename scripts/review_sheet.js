@@ -14,7 +14,7 @@
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
  *   reviewsheet:<sheet>:<items_sha>:corrupt-<time>   a stored value that could not be read
  *   reviewsheet-adjust:<sheet>                       slider values for this sheet
- *   reviewsheet-prefs                                {shortcuts: bool}, for all sheets
+ *   reviewsheet-prefs                                {shortcuts: bool, levelGrid?: bool}, for all sheets
  *
  * State: {cards: {id: {verdict, note, looked_around, adjust?}}, review_notes: {summary}}.
  * Later versions may only add fields.
@@ -762,10 +762,23 @@ function rsMount(cfg) {
   });
   $('rs-next').addEventListener('click', () => advance(active));
   const keysBox = $('rs-keys');
+  // Level grid over the look-around (cfg.levelGrid): on by default, remembered for all sheets.
+  const gridBox = $('rs-levelgrid-toggle');
+  if (cfg.levelGrid) {
+    $('rs-levelgrid-wrap').hidden = false;
+    gridBox.checked = prefs.levelGrid !== false;
+    $('rs-levelgrid').hidden = !gridBox.checked;
+    gridBox.addEventListener('change', () => {
+      $('rs-levelgrid').hidden = !gridBox.checked;
+      prefs = Object.assign({}, prefs, {levelGrid: gridBox.checked});
+      try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
+      announce(`Level grid lines ${gridBox.checked ? 'on' : 'off'}.`);
+    });
+  }
   keysBox.checked = prefs.shortcuts;
   $('rs-hide').checked = false;   // a browser may restore the box on reload; hideOn starts false (N15)
   keysBox.addEventListener('change', () => {
-    prefs = {shortcuts: keysBox.checked};
+    prefs = Object.assign({}, prefs, {shortcuts: keysBox.checked});
     try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
     announce(`Number-key shortcuts ${prefs.shortcuts ? 'on' : 'off'}.`);
   });

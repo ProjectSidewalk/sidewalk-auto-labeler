@@ -12,7 +12,7 @@
               padding: .5rem 0; display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; }
     .rs-banner { padding: .4rem .7rem; border: 2px solid #d9a400; background: #fff6dd; border-radius: 4px; }
     .rs-banner.rs-error { border-color: #b00020; background: #fdecee; font-weight: 600; }
-    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
+    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(__RS_CARD_MIN__px, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
     .rs-card { border: 2px dashed #888; border-radius: 6px; padding: .5rem; }
     .rs-card.rs-done { border: 2px solid #1d6b46; background: #f3fbf6; }
     .rs-card.rs-active { outline: 3px solid #2456b3; outline-offset: 2px; }
@@ -43,6 +43,12 @@
     dialog.rs-zoom::backdrop { background: rgba(0, 0, 0, .6); }
     .rs-stage { position: relative; height: 68vh; background: #222; }
     #rs-viewer { position: absolute; inset: 0; }
+    /* Level grid over the look-around (level_grid=True): true verticals every 50 px, horizon at mid-height. */
+    .rs-levelgrid { position: absolute; inset: 0; z-index: 3; pointer-events: none;
+      background: linear-gradient(to bottom, transparent calc(50% - 1px), rgba(255, 40, 40, .9) calc(50% - 1px),
+                  rgba(255, 40, 40, .9) calc(50% + 1px), transparent calc(50% + 1px)),
+                  repeating-linear-gradient(to right, transparent 0 49px, rgba(0, 230, 255, .75) 49px 50px);
+      background-position: center; }
     #rs-zoom-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; z-index: 2; pointer-events: none; }
     .rs-zoom-bar { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin: .4rem 0; }
     .rs-status { font-size: 13px; margin: .3rem 0; }
@@ -101,6 +107,7 @@ __RS_CARDS_HTML__
       <img id="rs-zoom-img" alt="">
       <div id="rs-viewer" tabindex="0" role="application"
            aria-label="Look-around view: arrows and plus/minus work once the view has focus; drag to look around"></div>
+      <div id="rs-levelgrid" class="rs-levelgrid" aria-hidden="true" hidden></div>
     </div>
     <p id="rs-zoom-status" class="rs-status" role="status"></p>
     <div class="rs-zoom-bar">
@@ -108,6 +115,7 @@ __RS_CARDS_HTML__
 __RS_ZOOM_VERDICTS__
       </fieldset>
       <button type="button" id="rs-zoom-next">Next undecided</button>
+      <label id="rs-levelgrid-wrap" hidden><input type="checkbox" id="rs-levelgrid-toggle" checked> Level grid lines</label>
     </div>
     <p id="rs-zoom-state" class="rs-state"></p>
     <label for="rs-zoom-note" class="rs-note-label">Note on this card (optional)</label>

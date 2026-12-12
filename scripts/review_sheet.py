@@ -109,7 +109,7 @@ def _card_html(c, question, verdicts):
 
 
 def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name, reference_html=None,
-                     reference_title='Reference examples'):
+                     reference_title='Reference examples', level_grid=False, card_min_px=460):
     """One self-contained review page, as a string.
 
     Args:
@@ -127,6 +127,10 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             collapsible section, open by default: calibration examples, say. It is not part of the item
             list, so it never changes the storage key or the export.
         reference_title: that section's summary text (escaped).
+        level_grid: draw cyan vertical lines and a red mid-height horizon over the zoom view's
+            look-around, with a toggle (on by default) beside Next undecided. Off by default.
+        card_min_px: the narrowest a card column may be; wider card images want a larger value
+            (the tilt sheet passes its strip width, which gives one card per row on a desktop).
 
     Raises:
         ValueError: bad slug, too few or too many verdicts, a bad or repeated verdict value,
@@ -164,7 +168,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
 
     keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
     config = {'sheet': sheet, 'itemsSha': items_sha(seen), 'exportName': str(export_name),
-              'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'cards': norm}
+              'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
+              'cards': norm}
     vendor = VENDOR_JS.read_text(encoding='utf-8').replace('export class PanoImageAdjustments',
                                                            'class PanoImageAdjustments', 1)
     fill = {
@@ -175,6 +180,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
                       '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.'),
         'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
                       f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
+        'CARD_MIN': str(int(card_min_px)),
         'N': str(len(norm)),
         'CARDS_HTML': '\n'.join(_card_html(c, question, verdicts) for c in norm),
         'ZOOM_VERDICTS': _verdict_buttons(verdicts),
