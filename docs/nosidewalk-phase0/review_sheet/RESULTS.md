@@ -73,3 +73,34 @@ where a sidewalk exists. The low tail is therefore mostly model error, not missi
 
 Only the 82:left fire-station aprons stay genuinely unclear. So the earlier "about 35% real gaps" overstates it.
 Gaps the expert labels do not record are at most 2 views (card 3 and card 12).
+
+### Correction: matched to each card's field of view (same day)
+
+The addendum above matched labels on the same street edge within 25 m of the pano. That is looser than what a
+card shows. Re-matched here to labels within the card's field of view: within ±50° of the face bearing and
+within 20 m, using the label's estimated position, so labels placed from neighbouring panos count. Every Laurens
+PS label is on Mapillary imagery captured 2025-11, the same capture as the sheet.
+
+| card | face | sheet | PS labels in view |
+|---|---|---|---|
+| 15 | 67:left | partial | none |
+| 17 | 67:left | partial | SurfaceProblem sand/gravel (8 m), cracks, height difference |
+| 34 | 128:left | partial | SurfaceProblem debris + sand/gravel (4 m), grass |
+| 4 | 46:left | none | SurfaceProblem grass + bumpy + narrow sidewalk (3 m), grass |
+| 52, 28, 48 | 46:left | none, partial, partial | **none** |
+| 3 | 82:left | none | SurfaceProblem cracks (10 m), height difference, rail track |
+| 12 | 82:left | can't tell | SurfaceProblem cracks (9 m) |
+
+What still holds:
+
+- Gravel gaps are labelled in PS as SurfaceProblem "sand/gravel" (cards 17 and 34).
+- Card 4's "none" sits on a side PS records as an overgrown, narrow sidewalk.
+- At card 3 and card 12, PS puts surface problems on the surface in view. That surface could be the fire
+  station's concrete apron rather than a sidewalk, so these two stay unclear.
+
+What does not hold: **cards 52, 28 and 48 (46:left) have no PS label in view at all.** PS is silent there, so
+those three are not evidence of a sidewalk. The face counts as "present" only because nobody placed a NoSidewalk
+there. Unlabelled gaps on the sheet are therefore **up to 5 views** (52, 28, 48, plus 3 and 12), not "at most 2".
+
+The direction of the conclusion is unchanged but weaker: the low tail is mostly model error (tilt, storefronts,
+gravel), plus a residue of about 5 views where the face truth may miss a real gap, concentrated on 46:left.
