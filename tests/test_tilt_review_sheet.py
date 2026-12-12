@@ -26,6 +26,8 @@ def synthetic():
     ps += [pano('C-only', 'C', 'u0', 'placeholder')]
     ps += [pano('A-up', 'A', 'x', 'over_tilt'), pano('C-up', 'C', 'y', 'over_tilt')]
     ps += [pano(f'{r}-ok{j}-{i}', r, f'ok{j}', 'ok') for r in 'ABC' for j in range(12) for i in range(3)]
+    ps += [pano(f'{r}-tk{j}-{i}', r, f'tk{j}', 'ok', 20.0) for r in 'ABC' for j in range(4) for i in range(2)]
+    ps += [pano(f'{r}-steep', r, 'steep', 'ok', 42.0) for r in 'ABC']        # in neither control band
     return ps
 
 
@@ -42,7 +44,8 @@ def test_draw_strata_allocation_weights_and_stability(monkeypatch, tmp_path):
     """8. The three strata and the always-included sequence; the allocation and the weights;
     no pano drawn twice; a stable seed; an excluded pano changes only its own sequence."""
     monkeypatch.setattr(trs, 'N_SMALL_SEQS', 5)
-    monkeypatch.setattr(trs, 'N_CONTROLS', 7)
+    monkeypatch.setattr(trs, 'N_CONTROLS', 9)
+    monkeypatch.setattr(trs, 'N_TILTED_CONTROLS', 2)
     ps = synthetic()
     rows = trs.draw(ps)
     by = {s: [r for r in rows if r['stratum'] == s] for s in trs.STRATA}
@@ -66,6 +69,8 @@ def test_draw_strata_allocation_weights_and_stability(monkeypatch, tmp_path):
     assert len(ctrl) == 7 and len({(r['run'], r['sequence']) for r in ctrl}) == 7       # one per sequence
     assert sorted(r['run'] for r in ctrl).count('A') == 3                     # remainder to the largest runs
     assert all(r['sfm_tilt_deg'] == '5.0000' and r['weight'] == '' for r in ctrl)
+    tilted = by['control_tilted']                                             # review S4
+    assert sorted(r['run'] for r in tilted) == ['A', 'B'] and all(r['sfm_tilt_deg'] == '20.0000' for r in tilted)
     ids = [r['pano_id'] for r in rows]
     assert len(ids) == len(set(ids))
     assert trs.draw(ps) == rows                                              # a stable seed
@@ -100,23 +105,135 @@ def test_load_panos_reports_missing_runs_and_keeps_a_pano_once(tmp_path):
     assert dup == [('1', 'r1', 'r2')]
 
 
-def test_page_refuses_until_every_image_is_fetched(tmp_path):
+def test_page_refuses_until_every_image_is_fetched_and_shuffles(tmp_path):
+    """page refuses while a file is missing or empty (N21), and the card order is the seeded
+    shuffle, not selection.csv's stratum-grouped order (review S5)."""
+    ids = [str(100 + i) for i in range(8)]
     with open(tmp_path / 'selection.csv', 'w', encoding='utf-8', newline='') as f:
         w = csv.DictWriter(f, fieldnames=trs.COLS)
         w.writeheader()
-        for pid in ('111', '222'):
+        for pid in ids:
             w.writerow({'pano_id': pid, 'run': 'r', 'sequence': 's', 'stratum': 'control'})
     for d in ('img', 'pano'):
         (tmp_path / d).mkdir()
-    (tmp_path / 'img' / '111.jpg').write_bytes(b'x')
-    (tmp_path / 'pano' / '111.js').write_text('', encoding='ascii')
-    (tmp_path / 'img' / '222.jpg').write_bytes(b'x')          # its pano file is missing
+    for pid in ids:
+        (tmp_path / 'img' / f'{pid}.jpg').write_bytes(b'x')
+        (tmp_path / 'pano' / f'{pid}.js').write_text('x', encoding='ascii')
+    (tmp_path / 'pano' / '103.js').unlink()                   # missing
+    with pytest.raises(SystemExit, match='Run fetch first'):
+        trs.page(tmp_path)
+    (tmp_path / 'pano' / '103.js').write_text('', encoding='ascii')   # zero bytes: an interrupted write
     with pytest.raises(SystemExit, match='Run fetch first'):
         trs.page(tmp_path)
     assert not (tmp_path / 'index.html').exists()
-    (tmp_path / 'pano' / '222.js').write_text('', encoding='ascii')
+    (tmp_path / 'pano' / '103.js').write_text('x', encoding='ascii')
     html = trs.page(tmp_path).read_text(encoding='utf-8')
-    assert 'id="card-111"' in html and 'id="card-222"' in html
+    shown_order = [m for m in __import__('re').findall(r'<article class="rs-card" id="card-(\d+)"', html)]
+    assert shown_order == sorted(ids, key=lambda pid: trs._rank('card', pid)) and shown_order != ids
     shown = html.split('<body>')[1].split('<script>')[0] + html.split('rsMount(')[1]   # body and card config
     for word in ('over_tilt', 'placeholder', 'stratum', 'sfm_tilt', 'control'):      # blind: nothing about pose
         assert word not in shown
+
+
+# The draw of synthetic() under SEED (N_SMALL_SEQS 5, N_CONTROLS 9 with 2 tilted), recorded
+# 2026-12-11: any change to the seed or the ranking moves it.
+GOLDEN_PICKS = ['A-big-8', 'A-big-9', 'A-ok1-2', 'A-ok3-1', 'A-ok6-0', 'A-s0-0', 'A-s1-0', 'A-s1-1', 'A-s7-0',
+                'A-s7-1', 'A-tk3-0', 'B-ok6-2', 'B-ok9-0', 'B-s0-0', 'B-s0-2', 'B-tk3-0', 'C-ok5-1', 'C-ok9-2',
+                'C-only']
+
+
+def test_exclusions_seed_and_golden_picks(monkeypatch):
+    """Review S5: the seeded picks are pinned (an alphabetical ranking or another SEED fails);
+    the large/small split and control allocation come from all panos; over-tilt and controls
+    honour exclusions; weights follow the available panos."""
+    monkeypatch.setattr(trs, 'N_SMALL_SEQS', 5)
+    monkeypatch.setattr(trs, 'N_CONTROLS', 9)
+    monkeypatch.setattr(trs, 'N_TILTED_CONTROLS', 2)
+    assert trs.SEED == 'tilt_check_223:20261211'
+    ps = synthetic()
+    rows = trs.draw(ps)
+    picks = sorted(r['pano_id'] for r in rows if r['stratum'] != 'over_tilt')
+    assert picks == GOLDEN_PICKS
+    # three of the 12-pano sequence gone: 9 left, still always-included (sizes from all panos)
+    gone = {'A-big-0', 'A-big-1', 'A-big-2', 'A-up'}
+    after = trs.draw(ps, gone)
+    big = [r for r in after if r['sequence'] == 'big']
+    assert len(big) == 2 and all(r['seq_count'] == '9' and r['weight'] == '4.5000' for r in big)
+    assert not gone & {r['pano_id'] for r in after}
+    assert [r['pano_id'] for r in after if r['stratum'] == 'over_tilt'] == ['C-up']
+    # a drawn control gone: replaced within its run, every other control unchanged
+    ctrl = [r for r in rows if r['stratum'] == 'control']
+    victim = ctrl[0]
+    after = [r for r in trs.draw(ps, {victim['pano_id']}) if r['stratum'] == 'control']
+    assert victim['pano_id'] not in {r['pano_id'] for r in after}
+    assert sorted(r['run'] for r in after) == sorted(r['run'] for r in ctrl)
+    assert len({r['pano_id'] for r in after} ^ {r['pano_id'] for r in ctrl}) == 2
+    # N18: an UNDRAWN ordinary pano gone moves nothing (allocation counted before exclusions)
+    undrawn = next(p['pano_id'] for p in ps if p['kind'] == 'ok' and p['run'] == 'A'
+                   and p['pano_id'] not in {r['pano_id'] for r in rows})
+    assert trs.draw(ps, {undrawn}) == rows
+
+
+def test_allocate_refuses_too_few():
+    with pytest.raises(ValueError):
+        trs.allocate({'a': 5, 'b': 5, 'c': 5}, 2)                          # N9: not a bare StopIteration
+
+
+def test_fetch_one_marks_only_a_graph_400_or_404_gone(monkeypatch, tmp_path):
+    """Review S3: an image 404 (an expired signed URL) is a retryable failure, never 'gone',
+    and the status does not leak between attempts (G14)."""
+    import requests
+
+    class R:
+        def __init__(self, code, body=None):
+            self.status_code, self._body, self.content = code, body or {}, b''
+
+        def json(self):
+            return self._body
+
+    def run(script):
+        it = iter(script)
+
+        def get(url, **kw):
+            r = next(it)
+            if isinstance(r, Exception):
+                raise r
+            return r
+        monkeypatch.setattr(requests, 'get', get)
+        monkeypatch.setattr(trs.time, 'sleep', lambda s: None)
+        return trs.fetch_one('123', 'tok', tmp_path / 'i.jpg', tmp_path / 'p.js')
+
+    meta = R(200, {'thumb_2048_url': 'https://img'})
+    assert run([meta, R(404)] * 3) == ('failed', 'image 404')
+    assert run([meta, R(404), requests.Timeout(), requests.Timeout()]) == ('failed', 'Graph API: Timeout')
+    assert run([R(404)]) == ('gone', 'Graph API 404')
+    assert run([R(400)]) == ('gone', 'Graph API 400')
+    assert run([R(500)] * 3) == ('failed', 'Graph API 500')
+    assert run([meta, requests.Timeout()] * 3) == ('failed', 'image: Timeout')     # N20: not "200"
+    assert not (tmp_path / 'i.jpg').exists()
+
+
+def test_select_records_and_checks_its_frame(tmp_path, monkeypatch):
+    """Review S6: select writes the run records' fingerprint and refuses a changed frame."""
+    def rec(pid, seq, rv):
+        return json.dumps({'pano': {'panorama_id': pid, 'sequence_id': seq,
+                                    'source_metadata': {'computed_rotation': rv}}}) + '\n'
+    runs = tmp_path / 'runs'
+    for run in trs.RUNS:
+        (runs / run).mkdir(parents=True)
+        (runs / run / 'results.jsonl').write_text(rec(run + '1', 's', LEVEL) + rec(run + '2', 't', TILTED),
+                                                  encoding='utf-8')
+    monkeypatch.setattr(trs, 'N_SMALL_SEQS', 9)
+    out = tmp_path / 'out'
+    trs.select(runs, out)
+    side = json.loads((out / 'selection.json').read_text(encoding='utf-8'))
+    assert side['records']['laurens']['lines'] == 2 and len(side['records']['laurens']['sha256']) == 64
+    trs.select(runs, out)                                                     # same frame: fine
+    with open(runs / 'laurens' / 'results.jsonl', 'a', encoding='utf-8') as f:
+        f.write(rec('new', 'u', TILTED))
+    with pytest.raises(SystemExit, match='laurens'):
+        trs.select(runs, out)
+    trs.select(runs, out, accept_changed_records=True)
+    (runs / 'clovis' / 'results.jsonl').unlink()
+    with pytest.raises(SystemExit, match='clovis'):
+        trs.select(runs, out)
