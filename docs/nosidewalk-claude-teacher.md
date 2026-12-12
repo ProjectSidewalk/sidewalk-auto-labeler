@@ -102,4 +102,10 @@ refusals are counted instead).
 
 ## Amendments (dated)
 
-(none yet)
+- **A1, 2026-12-12, after the pilot, before dev.** 90 synchronous pilot calls, all `end_turn`,
+  all parsed (30 of 30 observed per model), $0.343 in all. Mean input 1,749 tokens per view for
+  every model; mean output 22 (Haiku), 20 (Sonnet), 28 (Opus, max 175) tokens, so at effort low
+  the models barely think. Synchronous cost per view: Haiku $0.00019, Sonnet $0.0037, Opus
+  $0.0076. Extrapolated to dev + test at batch prices: Haiku ~$0.26, Sonnet ~$5.2, Opus ~$10.5,
+  about $16 in all, well under the $45 abort line. So: **no effort change, and all three models
+  run on dev and test.**
