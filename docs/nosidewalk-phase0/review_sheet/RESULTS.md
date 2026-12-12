@@ -44,3 +44,32 @@ So the low tail is **mixed**: about 55% model misses, about 35% real gaps the ex
   partial sides that the face-level truth calls present. Part is fixable input error: placeholder-pose panos.
 - **Not yet measured:** how much the dev numbers move if placeholder-pose views are dropped. That needs a dated
   amendment first (Jon's decision).
+
+## Addendum: what the PS labels say at the same spots (snapshot 2026-12-09)
+
+Labels within 25 m of each pano on the same street edge, from `snapshot_2026-12-09/raw_labels.csv.gz`. Every one
+is Jon's, as an expert labeller in PS. Side tags agree with the geometry: left-side labels lie toward the view's
+face bearing, right-side labels opposite.
+
+- **Gravel gaps** (cards 15 and 17 on 67:left, card 34 on 128:left): in PS these are **SurfaceProblem
+  "sand/gravel"** (with "debris" on 128:left), not NoSidewalk. By the expert's own PS practice, a gravel
+  interruption is a surface problem on a sidewalk that is present. Under that rubric these 3 "partial" views
+  are model misses.
+- **46:left** (cards 4 and 52 "none", 28 "partial", 48 "partial"):
+  - In PS the left side carries SurfaceProblem "narrow sidewalk, grass, bumpy" right beside the pano (0.7 to
+    7 m). That is an overgrown, narrow sidewalk.
+  - The NoSidewalk labels on street 46 ("ends abruptly") are all on the **right** side.
+  - So in PS the left side is present but overgrown. On the sheet's crop it read as absent. This is a
+    disagreement between the same rater's two reads, and it comes from overgrowth.
+- **82:left** (card 3 "none", card 12 "can't tell"): PS has only SurfaceProblems there (cracks, rail track). No
+  NoSidewalk.
+
+**Revised reading of the low tail.** Taking PS's labels as the rubric, almost every low view is on a side
+where a sidewalk exists. The low tail is therefore mostly model error, not missing truth. Causes:
+
+1. tilted panoramas (4 views);
+2. storefront pavement (streets 30 and 82);
+3. surfaces that do not look like concrete sidewalk: gravel gaps (3 views) and grass overgrowth (46:left).
+
+Only the 82:left fire-station aprons stay genuinely unclear. So the earlier "about 35% real gaps" overstates it.
+Gaps the expert labels do not record are at most 2 views (card 3 and card 12).
