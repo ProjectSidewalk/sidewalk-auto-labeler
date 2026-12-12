@@ -244,3 +244,17 @@ A re-run reads the cache. `--refresh` re-queries MassDOT, whose current rows can
 3. If 0 holds up on named, city-accepted streets, use MassDOT as auto-labels there. Treat unaccepted
    or unnamed ways and limited access as not collected or not applicable.
 4. Repeat for Worcester (Road Inventory City code to look up).
+
+## Crosswalk coverage fill (for the shared pilot)
+
+The crosswalk track asked that every MassDOT crosswalk polygon in the town have at least one listed pano within 15 m of its centroid. `scripts/ma_pilot_crosswalk_cover.py` checks this against MassDOT `Assets/Crosswalk_Poly` (`TOWN='CAMBRIDGE'`, queried 2026-12-12). Where a centroid falls short, it adds the nearest official-Google pano from the same tracker snapshot, provided that pano is within 15 m.
+
+| | Count |
+|---|---|
+| Polygons | 2,709 |
+| Covered by the thinned list | 2,527 |
+| Short | 182 (98 Intersection, 74 "Internal, etc.", 6 Midblock, 3 Driveway, 1 TBD) |
+| Filled from the snapshot | 122, adding 118 panos (list now 11,717) |
+| Uncovered: no snapshot pano within 15 m | 60 (29 "Internal, etc.", i.e. parking lots and campuses; 24 Intersection; 4 Midblock; 2 Driveway; 1 TBD) |
+
+The 60 uncovered centroids are listed in `cambridge_crosswalk_shortfall.csv` (`filled = False`). The snapshot is a 20 m grid sample, so some may have a Google pano that the snapshot did not keep. The added panos are in `cambridge_panos_crosswalk_fill.csv` and have also been appended to `cambridge_panos_dl.csv`. Re-running the script adds nothing new, but it overwrites the fill file with an empty list, so keep the committed one.
