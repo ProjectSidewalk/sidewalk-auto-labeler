@@ -100,6 +100,25 @@ ledger outside the repo (copied in at the end).
 the other-side views (#205's D7), server-side refusal fallbacks (the Batches API rejects them;
 refusals are counted instead).
 
+### Dev result and the frozen taus (committed before any test request)
+
+Dev: 91 faces, 426 views per model, Message Batches API, 2026-12-12. Every request ended
+`end_turn`; `cannot_tell` answers: Haiku 8, Sonnet 2, Opus 1 (unobserved). Weighted and
+discordant AUC on the 89 dev faces that all five arms observe (`dev_choice.json`):
+
+| arm | weighted AUC | discordant AUC | coverage | dev tau (recall 0.67) |
+|---|---|---|---|---|
+| claude-opus-5-5 | 0.995 | 0.952 | 0.989 | **0.20** |
+| claude-sonnet-5-5 | 0.991 | 0.929 | 0.989 | **0.28** |
+| claude-haiku-5-5 | 0.981 | 0.901 | 0.978 | **0.365** |
+| gemini-4-neon / P1 (#203) | 0.985 | 0.880 | 0.989 | 0.0575 |
+| gemini-3.8-flash / P1 (#203) | 0.975 | 0.862 | 0.989 | 0.020 |
+
+The Gemini taus recomputed here equal #203's frozen values, a check that the reused code
+reads the same data. Dev is small (28 discordant faces), so this says little about test.
+**Frozen for test:** tau 0.20 (Opus), 0.28 (Sonnet), 0.365 (Haiku); Gemini at #203's taus.
+Dev spend: $2.43 (all three models), $2.77 cumulative with the pilot.
+
 ## Amendments (dated)
 
 - **A1, 2026-12-12, after the pilot, before dev.** 90 synchronous pilot calls, all `end_turn`,
