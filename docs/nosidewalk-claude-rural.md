@@ -1,12 +1,20 @@
-# NoSidewalk: does the Sonnet 5.5 teacher hold up off Seattle? (Laurens, IA)
+# NoSidewalk: does the Sonnet 5.5 teacher hold up off Seattle? (Laurens, IA, and Columbus, OH)
 
 Part of #220; stacks on PR 230 (the Claude teacher pilot), which picked `claude-sonnet-5-5`, effort low,
 Message Batches API, with a Seattle dev tau of 0.28. Code: `scripts/nosidewalk_claude_rural.py`; small data:
 `docs/overnight/data/nosidewalk_claude_rural/`. Written by Claude Opus 5.5 (`claude-opus-5-5`). Approved by
-Jon Froehlich (2026-12-12): a cap of $10, paid from a Claude subscription's monthly API credit.
+Jon Froehlich (2026-12-12): a cap of $10, paid from a Claude subscription's monthly API credit (A1: $8; A2,
+Columbus: $8 on the claude20 credit).
 
-**Result in brief** (full run, A1 and section 3; the 326-view pilot is section 2). Laurens only; Columbus has
-no imagery yet. On all of #209's 3,006 views (148 test faces, 1,417 test views), Sonnet's AUC is **0.907**
+**Columbus in brief** (amendment A2, section 5; truth = the Central Ohio sidewalk inventory per side). On 720 test
+faces and 2,073 test views, face AUC **0.949** [0.929, 0.965], view AUC 0.912 [0.894, 0.927]; verdict
+**INCONCLUSIVE** (0.001 under the 0.95 bar, non-inferiority to Seattle not shown: -0.040 [-0.061, -0.022]).
+Seattle's tau 0.28 **transfers** (precision 0.973, recall 0.626) and is also Columbus's own dev tau. Against the
+inventory **at each view's own location**, view AUC is **0.978** [0.968, 0.985], above Seattle's, and 0.961 inside
+partial sides: the views are read correctly, and per-face q75 pooling is what turns partial sides into "present"
+(full vs present FIT at 0.975; partial vs present UNFIT at 0.848). Worn path: 5 faces, descriptive only. Spend $5.50.
+
+**Laurens in brief** (full run, A1 and section 3; the 326-view pilot is section 2). On all of #209's 3,006 views (148 test faces, 1,417 test views), Sonnet's AUC is **0.907**
 [0.865, 0.943] on faces and **0.882** [0.847, 0.913] on views, against Seattle's 0.989 and 0.947. Laurens is
 measurably below Seattle (face difference -0.082 [-0.125, -0.045]), and non-inferiority at -0.05 is not shown,
 so the pre-registered verdict is **INCONCLUSIVE** (not unfit, not fit). **Seattle's tau 0.28 transfers by the
@@ -461,6 +469,104 @@ and Seattle's tau transfers by the bar on each.
 Full-run files: `metrics_full.json` (`analyses.<name>`, `mly_vs_gsv`, `tier_descriptive`, `jon_review_sheet`,
 `failures`, `cost`), `face_scores_full.csv`, `answers_sonnet_p1_laurens_full.csv`, `views_full.csv`. Replicate
 with `--run full register-full`, `--run full batch` and `--run full score`.
+
+## 5. Columbus results (amendment A2)
+
+**What ran** (2026-12-12). A2 was committed and pushed in 264c7f4 at 18:34:58Z. Ten Message Batches API batches
+(154-331 views each, $6.87 of estimates against the $7 line) were submitted after that, and all were collected.
+2,980 of 2,980 requests `succeeded`, all `end_turn`: 0 refusals, 0 `max_tokens`, 0 unparsed, 1 `cannot_tell`.
+**Spend $5.504** from `usage` ($1.85 per 1,000 views), under the $8 cap. With the pilot and A1, the whole study
+has spent **$11.66** (each run within its own approval).
+
+### Primary (inventory truth per side, WP = NoSidewalk, unit weights)
+
+720 test faces (345 absent, 375 present), 2,073 test views, 71 one-sided test streets; dev 312 faces (149 / 163).
+
+| number | Columbus | Seattle (PR 230) | Columbus minus Seattle | non-inferior (lower bound > -0.05)? |
+|---|---|---|---|---|
+| face AUC | **0.949** [0.929, 0.965] | 0.989 [0.982, 0.994] | **-0.040** [-0.061, -0.022] | **no** |
+| view AUC (view vs its face's truth) | **0.912** [0.894, 0.927] | 0.947 [0.934, 0.959] | -0.035 [-0.056, -0.015] | **no** |
+| one-sided streets AUC (faces / views) | 0.865 [0.810, 0.917] / 0.819 [0.773, 0.863] | 0.895 / 0.857 | | |
+| precision / recall at Seattle tau 0.28 (faces) | **0.973** [0.952, 0.991] / **0.626** [0.571, 0.679] | 0.965 / 0.903 | | |
+| Columbus dev tau (recall 0.67 on dev) | **0.28** | 0.28 | | |
+| precision / recall at 0.28 (views) | 0.896 / 0.800 | 0.880 / 0.906 | | |
+
+The Columbus dev tau came out at exactly 0.28, the same as Seattle's (the scores are discrete: confidences come in
+steps of 5), so the "Columbus tau" numbers are the 0.28 numbers.
+
+**Verdict (pre-registered rule): INCONCLUSIVE.** Not UNFIT (both AUC upper bounds above 0.90, precision 0.973).
+Not FIT: face AUC 0.949 is a hair under the 0.95 bar, and non-inferiority is not shown (face lower bound -0.061).
+Both difference intervals lie wholly below zero, so per face, Columbus ranks measurably below Seattle, as Laurens did,
+but by less (-0.040 against Laurens's -0.082). **Tau: TRANSFERS** (precision 0.973 >= 0.90, recall 0.626 >= 0.52).
+
+### Full vs partial sides, and per-view truth
+
+| analysis (test) | faces / views | face AUC | view AUC | face difference vs Seattle | label |
+|---|---|---|---|---|---|
+| full absent vs present (`truth_full`) | 650 / 1,871 | **0.975** [0.960, 0.987] | 0.943 [0.927, 0.956] | -0.014 [-0.031, -0.000], non-inferior | **FIT**, tau transfers (P 0.971, R 0.720) |
+| partial absent vs present (`truth_partial`) | 445 / 1,289 | **0.848** [0.776, 0.910] | 0.791 [0.743, 0.840] | -0.141 [-0.212, -0.078] | **UNFIT**, neither tau meets the bars |
+| **views vs local inventory truth**, all test views | 1,974 views | | **0.978** [0.968, 0.985] | view: **+0.031** [+0.016, +0.046] | P 0.977, R 0.874 at 0.28 |
+| views vs local truth, within partial and present_mixed faces | 385 views | | **0.961** [0.941, 0.979] | view: +0.014 [-0.010, +0.037] | P 0.942, R 0.834 at 0.28 |
+| views vs local truth, within full and present_clean faces | 1,589 views | | 0.981 [0.970, 0.990] | view: +0.034 [+0.018, +0.049] | P 0.985, R 0.885 at 0.28 |
+
+Descriptive, test faces: median face score 0.18 for full absent faces (275), **0.62 for partial** (70), 0.94 for
+present_mixed (85), 0.97 for present_clean (290); called absent at 0.28: 72%, **26%**, 7%, 0%. Per view, inside
+partial faces: views whose local inventory says absent have median score 0.18 and 87% are called absent (117
+views); views whose local inventory says present have median 0.97 and 4% are called absent (53 views).
+
+**This settles the Laurens reading.** Sonnet's view answers are right about what is in the view: against the
+inventory at the view's own location, view AUC is 0.978, **above Seattle's view AUC**, and 0.961 even inside
+partial and mixed sides. What fails on partial sides is the face label: q75 over a side's 2-3 views follows its
+sidewalk views, so a partial side pools to "present" (median 0.62; only 26% called absent). Teacher labels should be
+per view (or along the side, #212), not per face.
+
+### Other secondary analyses
+
+| analysis | test faces / views | face AUC | view AUC | tau | label |
+|---|---|---|---|---|---|
+| no WP faces | 717 / 2,066 | 0.949 | 0.912 | 0.28 | INCONCLUSIVE, transfers |
+| residential | 556 / 1,597 | 0.949 [0.927, 0.967] | 0.906 | 0.28 | INCONCLUSIVE, transfers |
+| arterials (primary, secondary, tertiary) | 164 / 476 | 0.925 [0.869, 0.970] | 0.895 | 0.59 (8 absent dev faces) | INCONCLUSIVE, needs per-domain tau (R 0.47 at 0.28) |
+| weighted to all eligible streets | 720 / 2,073 | **0.972** [0.957, 0.983] | 0.950 | 0.26 | FIT, transfers (estimate for PS Columbus as a whole) |
+| expert truth (cross-check) | 252 / 728 | 0.851 [0.797, 0.900] | 0.839 | 0.54 | UNFIT |
+| PS whole-side verdict (cross-check) | 699 / 2,012 | 0.871 [0.844, 0.896] | 0.849 | 0.845 | UNFIT, needs per-domain tau |
+
+The two cross-check truths score lower, as #221 predicts: PS's verdict turns a whole side absent from one label
+(partial sides), and the expert "present" class includes sides the expert did not audit end to end. They describe
+those truths' noise as much as Sonnet. Weighting by stratum (A 1.90, P 5.23) restores the concordant streets the
+sample under-represents and lifts face AUC to 0.972; this is the better estimate for PS Columbus as a whole, but the
+registered primary is the unweighted one.
+
+**Worn path (descriptive, both splits):** 5 WP faces and 14 local-WP views only. WP views score low: view AUC 0.98
+against locally present views, 10 of 14 called absent at 0.28. The 5 WP faces score 0.28, 0.54, 0.705, 0.80 and
+0.945 (1 called absent at 0.28). On views, Sonnet treats a worn path as no sidewalk; per face, too few to say.
+
+### What A2 changes for #220
+
+- **Per-view Sonnet labels are teacher-grade off Seattle.** Against a per-location truth, view AUC 0.978 with
+  precision 0.977 at Seattle's 0.28; that is Seattle-grade or better, and it holds inside partial sides.
+- **Per-face labels are teacher-grade on whole sides only** (full absent vs present: AUC 0.975, non-inferior,
+  FIT). Partial sides fail per face (0.848, UNFIT), in Columbus as in Laurens, because of q75 pooling, not
+  because the views are misread.
+- **Seattle's tau 0.28 transfers** to Columbus (and was Columbus's own dev tau). Arterials are the exception (recall
+  0.47 at 0.28; few absent arterial faces).
+
+### Caveats (Columbus)
+
+- The inventory is not field verified and has no per-feature date; PS imagery is 2022 on. Some disagreements will
+  be imagery age, and a few local truths will be wrong (6 views of present_clean faces have a locally absent
+  inventory line and median score 0.45).
+- Local truth samples 3 points (the pano's foot and 5 m either way); a 90 deg view sees more of the side than that.
+  Over both splits, 150 views were `mixed` and 12 `nohit`; they are not in the view-local numbers.
+- The sample over-represents discordant and mixed streets (primary = unweighted, as registered).
+- At most 3 views per face, so q75 here is near the max of 2-3 views; Laurens faces had about 10.
+- Columbus views are GSV only, from the PS store's native panoramas resized to 4,096 px, not Google zoom-3 fetches.
+
+Files: `columbus/metrics_columbus.json` (`analyses.<name>`, `view_local*`, `tier_descriptive`, `worn_path`,
+`failures`, `cost`), `columbus/face_scores_columbus.csv`, `columbus/answers_sonnet_p1_columbus.csv`,
+`columbus/views_columbus.csv` (sha256 per view, local truth), `columbus/views_spec_columbus.csv`,
+`columbus/faces_columbus.csv`, `columbus/build_summary.json`, `columbus/render_log.csv`. Replicate with
+`nosidewalk_claude_columbus.py selftest`, `build`, the recycle render, `register`, `batch`, `score`.
 
 ## 4. Replication
 
