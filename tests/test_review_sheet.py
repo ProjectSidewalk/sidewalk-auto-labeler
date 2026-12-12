@@ -516,3 +516,48 @@ def test_reference_section_and_template_attributes():
                dict(cards=[dict(ok, id='toString')])):
         with pytest.raises(ValueError):
             sheet(**kw)
+
+
+def test_verdict_aliases_restore_and_export(tmp_path):
+    """A sheet whose verdicts changed after rating began (#223, Jon's binary task): stored work
+    reads through the aliases, keeps verdict_was until re-rated, saves and exports new values
+    only, and the export records the map. Without aliases nothing changes."""
+    run_node(tmp_path, r'''
+const K = rs.rsStateKey('tilt', 'aaaa');
+const A = {level: 'fine', slight_tilt: 'fine', strong_tilt: 'tilted', cant_tell: 'cant_tell'};
+const old = {cards: {a: {verdict: 'level', note: 'n', looked_around: true}, b: {verdict: 'slight_tilt', note: '', looked_around: false},
+                     c: {verdict: 'strong_tilt', note: '', looked_around: true}, d: {verdict: 'cant_tell', note: 'dark', looked_around: false},
+                     e: {verdict: null, note: 'x', looked_around: false}}, review_notes: {summary: ''}};
+const st = fakeStorage({[K]: JSON.stringify(old)});
+const boot = rs.rsBootstrap(st, K, 'T', A);
+const v = (s) => Object.fromEntries(Object.entries(s.cards).map(([k, c]) => [k, [c.verdict, c.verdict_was]]));
+assert.deepEqual(v(boot.state), {a: ['fine', 'level'], b: ['fine', 'slight_tilt'], c: ['tilted', 'strong_tilt'],
+                                 d: ['cant_tell', undefined], e: [null, undefined]});
+assert.equal(boot.backupKey, null);
+assert.deepEqual(rs.rsParse(JSON.stringify(old)).cards.a.verdict, 'level');            // no aliases: unchanged
+// a save writes new values; re-rating a card drops its verdict_was; storage events alias too
+let m = {state: boot.state, pending: [], writable: true, saveFailed: false, aliases: A};
+m = rs.rsCommit(m, {type: 'rate', id: 'b', verdict: 'tilted', toggle: false, adjust: null}, st, K, 'T');
+const saved = JSON.parse(st.dump()[K]).cards;
+assert.equal(saved.a.verdict, 'fine'); assert.equal(saved.a.verdict_was, 'level');
+assert.equal(saved.b.verdict, 'tilted'); assert.equal(saved.b.verdict_was, undefined);
+assert.equal(rs.rsOnStorage(JSON.stringify(old), [], A).cards.c.verdict, 'tilted');
+assert.equal(rs.rsUpdate(fakeStorage({[K]: JSON.stringify(old)}), K, [], rs.rsEmptyState(), 'T', A).state.cards.a.verdict, 'fine');
+// export: new values only, the map recorded, verdict_was on the aliased cards
+const out = rs.rsExport(m.state, {sheet: 'tilt', itemsSha: 'aaaa', order: ['a', 'b', 'c', 'd', 'e'], adjustments: {},
+                                  now: 'T', verdictAliases: A});
+assert.deepEqual(out.verdicts, {a: 'fine', b: 'tilted', c: 'tilted', d: 'cant_tell', e: null});
+assert.deepEqual(out.verdict_aliases, A);
+assert.equal(out.cards.a.verdict_was, 'level'); assert.equal(out.cards.b.verdict_was, undefined);
+assert.equal(out.cards.d.verdict_was, undefined);
+for (const c of Object.values(out.cards)) assert.ok(!Object.keys(A).includes(c.verdict) || c.verdict === 'cant_tell');
+assert.equal('verdict_aliases' in rs.rsExport(m.state, {sheet: 't', itemsSha: 'a', order: [], adjustments: {}, now: 'T'}), false);
+// earlier work under another key is counted through the aliases too
+const so = fakeStorage({[rs.rsStateKey('tilt', 'old1')]: JSON.stringify(old)});
+assert.equal(rs.rsOrphans(so, 'tilt', K, A)[0].decided, 4);
+''')
+    with pytest.raises(ValueError):
+        sheet(verdict_aliases={'level': 'nonexistent'})
+    page = sheet(verdicts=[('fine', 'Looks fine', 'upright <b>'), ('tilted', 'Tilted')], verdict_aliases={'level': 'fine'})
+    assert '<span class="rs-hint"><span class="rs-sr">: </span>upright &lt;b&gt;</span>' in page
+    assert '"verdictAliases": {"level": "fine"}' in page and '"verdicts": [["fine", "Looks fine"], ["tilted", "Tilted"]]' in page

@@ -60,10 +60,18 @@ function rsIsObject(v) {
 
 /**
  * Reads a stored string as state. Unknown fields are kept (later versions may add them).
+ * With verdict aliases (old value -> new value), a stored verdict that a sheet has since
+ * renamed is read as its new value, and the card keeps the old one in `verdict_was` until it
+ * is rated again, so the export can tell which answers were made under the earlier verdicts.
  * @param {string} raw
+ * @param {Object<string, string>} [aliases]
  * @returns {object|null} The state, or null when the value cannot be read as state.
+ *
+ * @example
+ * rsParse('{"cards":{"a":{"verdict":"level"}}}', {level: 'fine'}).cards.a
+ * // -> {verdict: 'fine', verdict_was: 'level'}
  */
-function rsParse(raw) {
+function rsParse(raw, aliases) {
   let v;
   try {
     v = JSON.parse(raw);
@@ -73,9 +81,16 @@ function rsParse(raw) {
   if (!rsIsObject(v)) return null;
   if (v.cards !== undefined && !rsIsObject(v.cards)) return null;
   if (v.review_notes !== undefined && !rsIsObject(v.review_notes)) return null;
-  const cards = v.cards || {};
-  for (const id of Object.keys(cards)) if (!rsIsObject(cards[id])) return null;
-  return Object.assign({}, v, {cards: Object.assign({}, cards),
+  const cards = Object.assign({}, v.cards || {});
+  for (const id of Object.keys(cards)) {
+    if (!rsIsObject(cards[id])) return null;
+    const was = cards[id].verdict;
+    if (aliases && typeof was === 'string' && Object.prototype.hasOwnProperty.call(aliases, was) &&
+        aliases[was] !== was) {
+      cards[id] = Object.assign({}, cards[id], {verdict: aliases[was], verdict_was: was});
+    }
+  }
+  return Object.assign({}, v, {cards,
                                review_notes: Object.assign({summary: ''}, v.review_notes || {})});
 }
 
@@ -110,7 +125,7 @@ function rsBackup(storage, key, raw, now) {
  * @returns {{state: object, writable: boolean, backupKey: string|null, error: string|null}}
  *   error is null, 'unavailable' (storage blocked), 'backup-failed' or 'save-failed'.
  */
-function rsBootstrap(storage, key, now) {
+function rsBootstrap(storage, key, now, aliases) {
   const empty = rsEmptyState();
   if (!storage) return {state: empty, writable: false, backupKey: null, error: 'unavailable'};
   let raw;
@@ -120,7 +135,7 @@ function rsBootstrap(storage, key, now) {
     return {state: empty, writable: false, backupKey: null, error: 'unavailable'};
   }
   if (raw === null) return {state: empty, writable: true, backupKey: null, error: null};
-  const parsed = rsParse(raw);
+  const parsed = rsParse(raw, aliases);
   if (parsed) return {state: parsed, writable: true, backupKey: null, error: null};
   let backupKey;
   try {
@@ -187,12 +202,12 @@ function rsReplay(base, pending) {
  * @param {string} now - Timestamp for a backup key's suffix.
  * @returns {{ok: boolean, state: object}}
  */
-function rsUpdate(storage, key, pending, fallback, now) {
+function rsUpdate(storage, key, pending, fallback, now, aliases) {
   try {
     const raw = storage.getItem(key);
     let base = fallback;
     if (raw !== null) {
-      const parsed = rsParse(raw);
+      const parsed = rsParse(raw, aliases);
       if (parsed) base = parsed;
       else rsBackup(storage, key, raw, now);
     }
@@ -224,6 +239,7 @@ function rsApply(state, action) {
     return s;
   }
   const c = Object.assign({}, RS_CARD, s.cards[action.id]);
+  if (action.type === 'rate' || action.type === 'clear') delete c.verdict_was;   // now a current answer
   if (action.type === 'rate') {
     if (action.toggle && c.verdict === action.verdict) {
       c.verdict = null;
@@ -352,7 +368,9 @@ function rsKeyAction(ev, ctx) {
  * The export: the seven keys of the NoSidewalk export on #221, in its order. A card has
  * verdict, note and looked_around, plus adjust when it was rated with a slider off default.
  * @param {object} state
- * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string}} meta
+ * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string,
+ *          verdictAliases?: object}} meta  With aliases, the export adds `verdict_aliases` (the map),
+ *          and a card read under an old value carries `verdict_was`.
  * @returns {object}
  */
 function rsExport(state, meta) {
@@ -363,10 +381,11 @@ function rsExport(state, meta) {
     if (!c) continue;
     const out = {verdict: c.verdict || null, note: c.note || '', looked_around: !!c.looked_around};
     if (out.verdict && rsIsObject(c.adjust)) out.adjust = Object.assign({}, c.adjust);
+    if (out.verdict && typeof c.verdict_was === 'string') out.verdict_was = c.verdict_was;
     cards[id] = out;
     verdicts[id] = out.verdict;
   }
-  return {
+  return Object.assign({
     sheet: meta.sheet,
     items_sha256_16: meta.itemsSha,
     exported_at: meta.now,
@@ -374,7 +393,8 @@ function rsExport(state, meta) {
     review_notes: {summary: (state.review_notes && state.review_notes.summary) || ''},
     verdicts,
     cards,
-  };
+  }, meta.verdictAliases && Object.keys(meta.verdictAliases).length
+    ? {verdict_aliases: Object.assign({}, meta.verdictAliases)} : {});
 }
 
 /**
@@ -386,7 +406,7 @@ function rsExport(state, meta) {
  * @returns {Array<{key: string, backup: boolean, decided: number|null, raw: string}>}
  *   decided is null for a backup or a value that cannot be read.
  */
-function rsOrphans(storage, sheet, currentKey) {
+function rsOrphans(storage, sheet, currentKey, aliases) {
   const prefix = `reviewsheet:${sheet}:`;
   const out = [];
   for (let i = 0; i < storage.length; i++) {
@@ -394,7 +414,7 @@ function rsOrphans(storage, sheet, currentKey) {
     if (!key || !key.startsWith(prefix) || key === currentKey) continue;
     const raw = storage.getItem(key);
     const backup = key.includes(':corrupt-');
-    const parsed = backup ? null : rsParse(raw);
+    const parsed = backup ? null : rsParse(raw, aliases);
     const decided = parsed ? Object.values(parsed.cards).filter((c) => c.verdict).length : null;
     out.push({key, backup, decided, raw});
   }
@@ -418,7 +438,7 @@ function rsCommit(model, action, storage, key, now) {
   if (!model.writable) {
     return Object.assign({}, model, {state: rsReplay(model.state, pending), pending, failedNow: false, recovered: false});
   }
-  const r = rsUpdate(storage, key, pending, model.state, now);
+  const r = rsUpdate(storage, key, pending, model.state, now, model.aliases);
   return Object.assign({}, model, {
     state: r.state, pending: r.ok ? [] : pending, saveFailed: !r.ok,
     failedNow: !r.ok && !model.saveFailed, recovered: r.ok && model.saveFailed});
@@ -431,8 +451,8 @@ function rsCommit(model, action, storage, key, now) {
  * @param {object[]} pending
  * @returns {object|null}
  */
-function rsOnStorage(newValue, pending) {
-  const s = newValue == null ? null : rsParse(newValue);
+function rsOnStorage(newValue, pending, aliases) {
+  const s = newValue == null ? null : rsParse(newValue, aliases);
   return s ? rsReplay(s, pending) : null;
 }
 
@@ -574,7 +594,8 @@ function rsMount(cfg) {
   const viewerEl = $('rs-viewer');
   const zimg = $('rs-zoom-img');
 
-  const boot = rsBootstrap(ls, key, now());
+  const aliases = cfg.verdictAliases || {};
+  const boot = rsBootstrap(ls, key, now(), aliases);
   let state = boot.state;
   let saveFailed = !boot.writable;
   let pending = [];      // absolute actions not yet in storage (rsResolve, rsQueue)
@@ -585,6 +606,11 @@ function rsMount(cfg) {
   let hidden = new Set();
   let viewer = null;
   let gen = 0;
+
+  // The reference section starts open, but folded away once there is saved work: the rater has
+  // seen it, and the cards should come first.
+  const refBox = document.querySelector('details.rs-reference');
+  if (refBox && Object.values(state.cards).some((c) => c.verdict)) refBox.open = false;
 
   let prefs = {shortcuts: true};
   try {
@@ -645,7 +671,7 @@ function rsMount(cfg) {
   const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
 
   function commit(action, msg) {
-    const m = rsCommit({state, pending, writable: boot.writable, saveFailed: saveFailed && boot.writable},
+    const m = rsCommit({state, pending, writable: boot.writable, saveFailed: saveFailed && boot.writable, aliases},
                        action, ls, key, now());
     state = m.state;
     pending = m.pending;
@@ -809,7 +835,7 @@ function rsMount(cfg) {
 
   $('rs-export').addEventListener('click', () => {
     const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
-                                 adjustments: adjust.values(), now: now()});
+                                 adjustments: adjust.values(), now: now(), verdictAliases: aliases});
     download(out, cfg.exportName);
     dirty = false;
     paintHeader();
@@ -966,7 +992,7 @@ function rsMount(cfg) {
   // ---- other tabs, earlier work, close warning ----
   window.addEventListener('storage', (e) => {
     if (e.key !== key) return;
-    const s = rsOnStorage(e.newValue, pending);   // this tab's unsaved changes stay on top
+    const s = rsOnStorage(e.newValue, pending, aliases);   // this tab's unsaved changes stay on top
     if (s) {
       state = s;
       paintAll();
@@ -978,7 +1004,7 @@ function rsMount(cfg) {
       e.returnValue = '';
     }
   });
-  const orphans = ls ? rsOrphans(ls, cfg.sheet, key) : [];
+  const orphans = ls ? rsOrphans(ls, cfg.sheet, key, aliases) : [];
   if (orphans.length) {
     const decided = orphans.reduce((n, o) => n + (o.decided || 0), 0);
     const lists = orphans.filter((o) => !o.backup).length;

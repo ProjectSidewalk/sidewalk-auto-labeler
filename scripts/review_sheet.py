@@ -80,16 +80,19 @@ def _json_for_script(obj):
     return json.dumps(obj, ensure_ascii=True).replace('<', '\\u003c')
 
 
-def _verdict_buttons(verdicts, card_id=None):
+def _verdict_buttons(verdicts, card_id=None, hints=None):
+    hints = hints or {}
     e = html.escape
     data_id = f' data-id="{e(card_id)}"' if card_id is not None else ''
     return '\n'.join(
         f'        <button type="button" data-verdict="{e(v)}"{data_id} aria-pressed="false">'
-        f'<span class="rs-key" aria-hidden="true">{i}</span> {e(t)}</button>'
+        f'<span class="rs-key" aria-hidden="true">{i}</span> {e(t)}'
+        + (f'<span class="rs-hint"><span class="rs-sr">: </span>{e(hints[v])}</span>' if hints.get(v) else '')
+        + '</button>'
         for i, (v, t) in enumerate(verdicts, 1))
 
 
-def _card_html(c, question, verdicts):
+def _card_html(c, question, verdicts, hints=None):
     e = html.escape
     cid, label = c['id'], c['label']
     notice = (f'\n      <p class="rs-notice" id="notice-{e(cid)}">{e(c["notice"])}</p>'
@@ -100,7 +103,7 @@ def _card_html(c, question, verdicts):
         <img id="img-{e(cid)}" src="{e(c['img'])}" alt="{e(c['alt'])}" loading="lazy"><span class="rs-sr">: open the zoom view</span>
       </button>{notice}
       <fieldset><legend>{e(label)}: {e(question)}</legend>
-{_verdict_buttons(verdicts, cid)}
+{_verdict_buttons(verdicts, cid, hints)}
       </fieldset>
       <p class="rs-state" id="state-{e(cid)}">undecided</p>
       <label class="rs-note-label" for="note-{e(cid)}">Note on {e(label)} (optional)</label>
@@ -109,7 +112,8 @@ def _card_html(c, question, verdicts):
 
 
 def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name, reference_html=None,
-                     reference_title='Reference examples', level_grid=False, card_min_px=460):
+                     reference_title='Reference examples', level_grid=False, card_min_px=460,
+                     verdict_aliases=None):
     """One self-contained review page, as a string.
 
     Args:
@@ -117,7 +121,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         title: page title (escaped).
         intro_html: trusted HTML for the intro (the only unescaped string).
         question: the question each card answers (escaped).
-        verdicts: 2 to 9 (value, label) pairs; values are [a-z0-9_]+.
+        verdicts: 2 to 9 (value, label) pairs, or (value, label, hint) triples; values are
+            [a-z0-9_]+. A hint is a short line shown under the label inside the button.
         cards: dicts with id (the item's identity, e.g. a pano id; [A-Za-z0-9_.:-]+), label
             (display text, e.g. 'Card 12'), img (URL of the card image), alt, and optional
             notice, pano_id (enables look-around from pano/<pano_id>.js), yaw and pitch
@@ -129,6 +134,10 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         reference_title: that section's summary text (escaped).
         level_grid: draw cyan vertical lines and a red mid-height horizon over the zoom view's
             look-around, with a toggle (on by default) beside Next undecided. Off by default.
+        verdict_aliases: optional {old value: new value} for a sheet whose verdicts changed after
+            rating began. Stored and earlier work is read through it (the card keeps `verdict_was`
+            until rated again), and the export records the map as `verdict_aliases`. Old values
+            match [a-z0-9_]+; new values must be among the verdicts.
         card_min_px: the narrowest a card column may be; wider card images want a larger value
             (the tilt sheet passes its strip width, which gives one card per row on a desktop).
 
@@ -138,12 +147,21 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     """
     if not SHEET_RE.match(str(sheet)):
         raise ValueError(f'sheet {sheet!r} must match {SHEET_RE.pattern}')
-    verdicts = [(str(v), str(t)) for v, t in verdicts]
+    verdicts = [tuple(v) for v in verdicts]
+    if any(len(v) not in (2, 3) for v in verdicts):
+        raise ValueError('each verdict is (value, label) or (value, label, hint)')
+    hints = {str(v[0]): str(v[2]) for v in verdicts if len(v) == 3 and v[2]}
+    verdicts = [(str(v[0]), str(v[1])) for v in verdicts]
     if not MIN_VERDICTS <= len(verdicts) <= MAX_VERDICTS:
         raise ValueError(f'{len(verdicts)} verdicts: a sheet needs {MIN_VERDICTS} to {MAX_VERDICTS}')
     values = [v for v, _ in verdicts]
     if len(set(values)) != len(values) or not all(VERDICT_RE.match(v) for v in values):
         raise ValueError(f'verdict values must be distinct and match {VERDICT_RE.pattern}: {values}')
+    aliases = {str(k): str(v) for k, v in (verdict_aliases or {}).items()}
+    for old_v, new_v in aliases.items():
+        if not VERDICT_RE.match(old_v) or new_v not in values:
+            raise ValueError(f'verdict alias {old_v!r} -> {new_v!r}: the old value must match '
+                             f'{VERDICT_RE.pattern} and the new one must be a verdict')
     cards = list(cards)
     if not cards:
         raise ValueError('a sheet needs at least one card')
@@ -169,6 +187,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
     config = {'sheet': sheet, 'itemsSha': items_sha(seen), 'exportName': str(export_name),
               'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
+              'verdictAliases': aliases,
               'cards': norm}
     vendor = VENDOR_JS.read_text(encoding='utf-8').replace('export class PanoImageAdjustments',
                                                            'class PanoImageAdjustments', 1)
@@ -182,8 +201,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
                       f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
         'CARD_MIN': str(int(card_min_px)),
         'N': str(len(norm)),
-        'CARDS_HTML': '\n'.join(_card_html(c, question, verdicts) for c in norm),
-        'ZOOM_VERDICTS': _verdict_buttons(verdicts),
+        'CARDS_HTML': '\n'.join(_card_html(c, question, verdicts, hints) for c in norm),
+        'ZOOM_VERDICTS': _verdict_buttons(verdicts, hints=hints),
         'VENDOR_JS': vendor,
         'MODULE_JS': MODULE_JS.read_text(encoding='utf-8'),
         'CONFIG': _json_for_script(config),
