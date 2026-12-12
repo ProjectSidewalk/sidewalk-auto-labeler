@@ -910,6 +910,118 @@ def cmd_pair_sheet(args):
           f'answer key {PAIR_MAPPING} beside it (keep it away from the rater)')
 
 
+# ----------------------------------------------------------------------------- scoring vs a rater
+
+def best_threshold(tilts_pos, tilts_neg):
+    """The tilt threshold t (call 'tilted' when tilt > t) that maximises balanced accuracy
+    between positives (rater said tilted) and negatives (rater said fine); a missing estimate
+    (None) is never called tilted. Ties go to the larger t. Returns (t, balanced accuracy).
+
+    Example:
+        >>> best_threshold([20.0, 40.0], [1.0, 2.0, 30.0])  # doctest: +ELLIPSIS
+        (2.0, 0.833...)
+    """
+    cands = sorted({0.0} | {float(t) for t in list(tilts_pos) + list(tilts_neg) if t is not None})
+    best = None
+    for t in cands:
+        tpr = sum(1 for v in tilts_pos if v is not None and v > t) / max(len(tilts_pos), 1)
+        tnr = sum(1 for v in tilts_neg if v is None or v <= t) / max(len(tilts_neg), 1)
+        ba = (tpr + tnr) / 2
+        if best is None or ba >= best[1] - 1e-12:
+            if best is None or ba > best[1] + 1e-12 or t > best[0]:
+                best = (t, ba)
+    return best
+
+
+def cmd_score_sheet(args):
+    """Estimates vs a rater's binary verdicts (fine / tilted / cant_tell) on the tilt sheet."""
+    with open(args.verdicts, encoding='utf-8') as fh:
+        export = json.load(fh)
+    verdict = {k: (v['verdict'] if isinstance(v, dict) else v) for k, v in export['verdicts'].items()}
+    was = {k: v.get('verdict_was') for k, v in export.get('cards', {}).items() if isinstance(v, dict)}
+    with open(args.selection, encoding='utf-8') as fh:
+        sel = {r['pano_id']: r for r in csv.DictReader(fh)}
+    est = {}
+    with open(args.estimates, encoding='utf-8') as fh:
+        for r in csv.DictReader(fh):
+            est.setdefault(r['estimator'], {})[r['pano_id']] = _f(r['tilt_deg'])
+    flags = {}
+    for pid in args.flag or []:
+        flags[pid] = 'exposed before rating'
+    for pid, r in sel.items():
+        if args.reference_sequence and r.get('sequence') == args.reference_sequence:
+            flags[pid] = 'shares the reference pano\'s sequence'
+    ids = sorted(verdict)
+    print(f'Cards: {len(ids)}; verdicts ' + ', '.join(f'{v} {sum(1 for p in ids if verdict[p] == v)}'
+                                                     for v in ('fine', 'tilted', 'cant_tell'))
+          + f'; {sum(1 for p in ids if was.get(p))} carry verdict_was from the earlier rubric.\n')
+    strata = sorted({sel[p]['stratum'] for p in ids})
+    print('| stratum | fine | tilted | cant_tell |\n|---|---|---|---|')
+    for s in strata:
+        c = [verdict[p] for p in ids if sel[p]['stratum'] == s]
+        print(f'| {s} | {c.count("fine")} | {c.count("tilted")} | {c.count("cant_tell")} |')
+    for name in sorted(est):
+        e = est[name]
+        print(f'\n#### {name}\n')
+        print('| verdict | n | no estimate | p10 | median | p90 | max |\n|---|---|---|---|---|---|---|')
+        for v in ('fine', 'tilted', 'cant_tell'):
+            t = [e.get(p) for p in ids if verdict[p] == v]
+            ok = [x for x in t if x is not None]
+            q = (lambda k: f'{_pct(ok, k):.1f}' if ok else '-')
+            print(f'| {v} | {len(t)} | {len(t) - len(ok)} | {q(10)} | {q(50)} | {q(90)} | '
+                  + (f'{max(ok):.1f}' if ok else '-') + ' |')
+        pos = [e.get(p) for p in ids if verdict[p] == 'tilted']
+        neg = [e.get(p) for p in ids if verdict[p] == 'fine']
+        t, ba = best_threshold(pos, neg)
+        print(f'\nBest threshold (balanced accuracy, cant_tell left out): tilted when tilt > {t:.1f} deg, '
+              f'balanced accuracy {ba:.2f}.\n')
+        print('| threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted '
+              '| rater fine, called fine |\n|---|---|---|---|---|')
+        for th in sorted({round(t, 1), 3.0, 10.0, 15.0, 30.0}):
+            tp = sum(1 for x in pos if x is not None and x > th)
+            fp = sum(1 for x in neg if x is not None and x > th)
+            print(f'| > {th:.1f} | {tp} | {len(pos) - tp} | {fp} | {len(neg) - fp} |')
+    names = sorted(est)
+    print('\n#### Cards the rater called tilted\n')
+    print('| pano | stratum | SfM tilt | ' + ' | '.join(names) + ' | flag |\n|---|---|---|'
+          + '---|' * len(names) + '---|')
+    for p in ids:
+        if verdict[p] == 'tilted':
+            print(f'| {p} | {sel[p]["stratum"]} | {float(sel[p]["sfm_tilt_deg"]):.1f} | '
+                  + ' | '.join('-' if est[n].get(p) is None else f'{est[n][p]:.1f}' for n in names)
+                  + f' | {flags.get(p, "")} |')
+    ot = [p for p in ids if sel[p]['stratum'] == 'over_tilt' and verdict[p] == 'fine']
+    print(f'\n#### over_tilt cards the rater called fine ({len(ot)})\n')
+    print('| estimator | median est tilt | p90 | max | called > 10 deg | called > 30 deg |\n|---|---|---|---|---|---|')
+    for n in names:
+        t = [est[n].get(p) for p in ot]
+        ok = [x for x in t if x is not None]
+        print(f'| {n} | {_pct(ok, 50):.1f} | {_pct(ok, 90):.1f} | {max(ok):.1f} | '
+              f'{sum(1 for x in ok if x > 10)} | {sum(1 for x in ok if x > 30)} |')
+    if flags:
+        print('\n#### Flagged cards\n')
+        print('| pano | stratum | verdict | ' + ' | '.join(names) + ' | flag |\n|---|---|---|'
+              + '---|' * len(names) + '---|')
+        for p in sorted(flags):
+            if p in verdict:
+                print(f'| {p} | {sel[p]["stratum"]} | {verdict[p]} | '
+                      + ' | '.join('-' if est[n].get(p) is None else f'{est[n][p]:.1f}' for n in names)
+                      + f' | {flags[p]} |')
+    if args.disagreements:
+        print('\n#### Disagreements at each estimator\'s best threshold\n')
+        print('| estimator | pano | stratum | SfM tilt | verdict | est tilt |\n|---|---|---|---|---|---|')
+        for n in names:
+            pos = [est[n].get(p) for p in ids if verdict[p] == 'tilted']
+            neg = [est[n].get(p) for p in ids if verdict[p] == 'fine']
+            t, _ = best_threshold(pos, neg)
+            for p in ids:
+                x = est[n].get(p)
+                called = x is not None and x > t
+                if (verdict[p] == 'tilted' and not called) or (verdict[p] == 'fine' and called):
+                    print(f'| {n} | {p} | {sel[p]["stratum"]} | {float(sel[p]["sfm_tilt_deg"]):.1f} | '
+                          f'{verdict[p]} | ' + ('-' if x is None else f'{x:.1f}') + ' |')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -934,9 +1046,16 @@ def main(argv=None):
     p.add_argument('--out', required=True, help='output directory (page, img/, hidden pair_mapping.csv)')
     p.add_argument('--sheet-modules', help='directory holding review_sheet.py and tilt_review_sheet.py '
                    '(default: scripts/ here, once PR 224 is merged)')
+    p = sub.add_parser('score-sheet', help='estimates vs a rater\'s fine/tilted verdicts on the tilt sheet')
+    p.add_argument('--estimates', required=True, help='an `estimate` CSV')
+    p.add_argument('--verdicts', required=True, help='the sheet\'s exported verdicts JSON')
+    p.add_argument('--selection', required=True, help='the sheet\'s selection.csv (strata, SfM tilt)')
+    p.add_argument('--flag', action='append', help='a pano id to flag (e.g. exposed before rating); repeatable')
+    p.add_argument('--reference-sequence', help='flag every card in this Mapillary sequence')
+    p.add_argument('--disagreements', action='store_true', help='also list each disagreement per card')
     args = ap.parse_args(argv)
     {'synthetic': cmd_synthetic, 'laurens': cmd_laurens, 'estimate': cmd_estimate,
-     'report': cmd_report, 'pair-sheet': cmd_pair_sheet}[args.cmd](args)
+     'report': cmd_report, 'pair-sheet': cmd_pair_sheet, 'score-sheet': cmd_score_sheet}[args.cmd](args)
 
 
 if __name__ == '__main__':

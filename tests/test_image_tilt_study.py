@@ -123,3 +123,8 @@ def test_pair_sheet_page_hides_the_answer_key(tmp_path):
         assert word not in page
     key = (tmp_path / 'out' / its.PAIR_MAPPING).read_text(encoding='utf-8')
     assert 'pair-111' in key and 'skipped' in key
+
+
+def test_best_threshold_counts_a_missing_estimate_as_not_tilted():
+    t, ba = its.best_threshold([20.0, None], [1.0, 2.0])
+    assert t == 2.0 and ba == 0.75
