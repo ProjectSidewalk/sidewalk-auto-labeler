@@ -372,6 +372,11 @@ def test_placeholder_pose_survives_acos_rounding():
     assert geo.is_placeholder_pose(rv)
     assert geo.is_placeholder_pose([math.pi / 2, 0.0, 0.0])
     assert not geo.is_placeholder_pose([math.pi / 2, 1e-4, 0.0])         # 0.0057 deg: a measurement
+    # The threshold itself (review 2 R2): 5e-7 deg is a placeholder, 2e-6 deg is not.
+    tilt = lambda rv: math.degrees(math.hypot(*geo.rotation_matrix(rv)[1][:2]))  # noqa: E731
+    lo, hi = ([math.pi / 2, math.radians(d) * math.pi / 2, 0.0] for d in (5e-7, 2e-6))   # pi/2 axis scale
+    assert 4e-7 < tilt(lo) < 6e-7 and 1.5e-6 < tilt(hi) < 2.5e-6
+    assert geo.is_placeholder_pose(lo) and not geo.is_placeholder_pose(hi)
     assert not geo.is_placeholder_pose([math.pi, 0.0, 0.0])              # over-tilt
     assert not geo.is_placeholder_pose(None) and not geo.is_placeholder_pose([1, 2])
     # Every level rotation about a vertical axis, at many headings: some hit the rounding edge.
@@ -383,7 +388,12 @@ def test_placeholder_pose_survives_acos_rounding():
         rv = _rvec_from_matrix(R)
         edge += geo.opensfm_pose(rv)['tilt_deg'] >= 1e-6
         assert geo.is_placeholder_pose(rv), i
+        assert max(abs(a - b) for ra, rb in zip(geo.rotation_matrix(rv), R) for a, b in zip(ra, rb)) < 1e-9, i
     assert edge > 0, 'no heading hit the acos rounding edge; the test no longer pins B1'
+    # The helper's half-turn branch on an axis with no x component (review 2 G9).
+    n = [0.0, 0.6, -0.8]
+    R = [[2 * n[i] * n[j] - (i == j) for j in range(3)] for i in range(3)]
+    assert max(abs(a - b) for ra, rb in zip(geo.rotation_matrix(_rvec_from_matrix(R)), R) for a, b in zip(ra, rb)) < 1e-9
 
 
 def _rvec_from_matrix(R):
@@ -393,9 +403,14 @@ def _rvec_from_matrix(R):
     if th < 1e-12:
         return [0.0, 0.0, 0.0]
     if math.pi - th < 1e-6:
-        x = math.sqrt(max(0.0, (R[0][0] + 1) / 2))
-        y = math.sqrt(max(0.0, (R[1][1] + 1) / 2)) * (1 if R[0][1] >= 0 else -1)
-        z = math.sqrt(max(0.0, (R[2][2] + 1) / 2)) * (1 if R[0][2] >= 0 else -1)
-        return [th * x, th * y, th * z]
+        # Near a half turn R = 2nn^T - I: take the largest axis component as positive and read
+        # the others' signs from the off-diagonals (review 2 G9; the old branch keyed on x only).
+        k = max(range(3), key=lambda i: R[i][i])
+        n = [0.0, 0.0, 0.0]
+        n[k] = math.sqrt(max(0.0, (R[k][k] + 1) / 2))
+        for j in range(3):
+            if j != k:
+                n[j] = (R[k][j] + R[j][k]) / (4 * n[k])
+        return [th * v for v in n]
     s = 2 * math.sin(th)
     return [th * (R[2][1] - R[1][2]) / s, th * (R[0][2] - R[2][0]) / s, th * (R[1][0] - R[0][1]) / s]

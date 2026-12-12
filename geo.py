@@ -377,9 +377,13 @@ def mapillary_pose_status(rvec):
     return POSE_OK
 
 
-# Mapillary's placeholder pose: a computed_rotation that is EXACTLY level, which is what a
-# failed reconstruction leaves (heading from the compass, level by assumption; #223). It is
-# not a measurement: panos carrying it are often tilted in the image.
+# Mapillary's placeholder pose: a computed_rotation that is level to within 1e-6 deg, which is
+# what a failed reconstruction leaves (heading from the compass, level by assumption; #223). It
+# is not a measurement: panos carrying it are often tilted in the image. In the nine Mapillary
+# runs 469 panos are exactly level (below 1e-9 deg) and six more sit between 1.6e-8 and 6.6e-7
+# deg; the cut is not at a gap (eight panos lie between 2.1e-6 and 4.7e-5 deg), so moving it a
+# decade or two changes the frame by under 2% (#222 review 2, R2). It is kept at 1e-6 because
+# the tilt sheet's draw (#223) rests on it.
 PLACEHOLDER_POSE_TILT_DEG = 1e-6
 
 
