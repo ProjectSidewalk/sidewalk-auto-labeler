@@ -1330,6 +1330,57 @@ python scripts/review_order.py runs/richmond \
     --endpoint https://sidewalk-richmond.cs.washington.edu/ai/submitLabelsOnPano --check
 ```
 
+## Review sheets (shared module) and the tilt sheet
+
+```bash
+# REVIEW SHEETS (#222). scripts/review_sheet.py build_card_sheet() turns a sheet script's cards
+# into one self-contained page: aria-pressed verdict buttons, a note per card, a zoom view with a
+# Pannellum look-around (jsDelivr, integrity-hashed, loaded on first zoom), PS's image
+# adjustments, number-key shortcuts, hide-decided passes, browser storage and Export JSON. Design:
+# docs/architecture.md "Review sheets". Pages open from disk; imagery and built pages are never
+# committed, only the selection.
+#
+# Optional per sheet: reference_html (a collapsible section under the intro, open until there is
+# saved work, then folded), a hint line per verdict ((value, label, hint) triples),
+# verdict_aliases (old -> new values, applied whenever stored or earlier work is read; a card
+# keeps verdict_was until re-rated, and the export records the map as verdict_aliases),
+# level_grid (cyan verticals and a red horizon over the look-around, with a toggle; while the
+# lines are on, the view's pitch is held at 0, since they are true only then) and
+# card_min_px (wider card columns). None of them touches the item list or the storage key.
+#
+# TILT SHEET (#223), the first sheet, a binary fallen-rig check: are Mapillary panos with a
+# placeholder (level to 1e-6 deg) or over-tilt pose clearly tilted or broken in the image? Verdicts
+# fine ("Looks fine"), tilted ("Clearly tilted or broken"), cant_tell; slight tilts are #225's
+# (automatic estimator). At Jon's request this replaced a three-level rating (level, slight_tilt,
+# strong_tilt, cant_tell); answers made under it are aliased (level and slight_tilt -> fine,
+# strong_tilt -> tilted), with the same storage key. select reads the nine Mapillary runs' local
+# results.jsonl (refuses if any is missing) and writes docs/data/tilt_check_223/selection.csv
+# plus selection.json (seed, rule, per-run line count and sha256 of the records; a re-select
+# from changed records is refused without --accept-changed-records), both committed: 30
+# over_tilt (census), 50 placeholder (geo.is_placeholder_pose; 13 large sequences always + 18 of
+# 99 small ones, <= 2 panos each, inclusion weight per row), 15 control (ordinary pose under 15
+# deg) and 5 control_tilted (ordinary poses with a high SfM tilt, 15-40 deg: they test whether SfM
+# tilt shows in the image, not a miss rate, since a high SfM tilt does not prove a tilted image).
+# Neither control stratum has a known answer: score both by their recorded SfM tilt band
+# (sfm_tilt_deg), not as "level expected". fetch downloads each card's whole equirect (img/,
+# 1024x512), its look-around file (pano/, 2048 wide) and the reference panorama (reference/;
+# laurens 605609095941616, never a card, though two cards share its sequence: flag them in the
+# analysis); needs MAPILLARY_ACCESS_TOKEN (env or the checkout's
+# .env, never printed).
+# Only a Graph API 400/404 marks a pano unavailable (an image 404 is an expired signed URL: retry).
+# A pano Mapillary no longer serves goes into unavailable.txt (committed): re-run select, which
+# replaces it within its own sequence or stratum, then fetch. page refuses until every selected
+# pano is fetched, then renders from the local pano files (no network) each card's image: four
+# 90-degree level views (front/right/back/left, 4 x 320 px) with cyan plumb lines every 50 px and
+# a red mid-height horizon (grid/), plus the reference strip: the reference panorama rolled 0, 2,
+# 5, 10, 20, 45 and 90 deg, drawn the same way: up to 10 deg captioned "looks fine", from 20 deg
+# "clearly tilted". The decision rule: if you have to study it, it looks fine. The zoom view has the same grid over
+# the look-around. Score per run and with the weights (later, under #223): not a simple sample.
+python scripts/tilt_review_sheet.py select --runs-root /path/to/main/checkout/runs
+python scripts/tilt_review_sheet.py fetch
+python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/index.html (open in a browser)
+```
+
 ## Crosswalk detector (second label type)
 
 ```bash
@@ -1540,7 +1591,9 @@ python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/va
 # on the raw Laurens panos against SfM. Own venv (numpy, pillow, opencv-python-headless, torch,
 # geocalib from github.com/cvg/GeoCalib); none of it is in requirements.txt. GeoCalib: ~13 s/pano on an
 # RTX 3070, line lean ~0.5 s on CPU. `estimate` prints only a row count and refuses a path in the repo
-# (for blind sheets). Doc: docs/image-tilt-study.md.
+# (for blind sheets). `pair-sheet` builds a 2AFC page (as captured vs levelled, shuffled; answer key in
+# pair_mapping.csv beside it) and `score-sheet` scores estimates against an exported verdicts JSON.
+# Doc: docs/image-tilt-study.md.
 python scripts/image_tilt_study.py synthetic --panos <dir of pano/<id>.js> \
     --results runs/laurens/results.jsonl --out <scratch>/syn.csv   # --estimators, --shard k/n
 python scripts/image_tilt_study.py laurens --panos <dir> --results runs/laurens/results.jsonl --out <scratch>/laurens.csv

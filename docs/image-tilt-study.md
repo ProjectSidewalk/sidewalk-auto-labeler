@@ -223,10 +223,10 @@ python scripts/image_tilt_study.py report <scratch>/syn*.csv <scratch>/laurens.c
 python scripts/image_tilt_study.py estimate --panos <sheet>/pano --out <outside the repo>/estimates.csv
 # 2AFC sheet: per card, the pano as captured and as levelled by one estimator, A on top and B below in a
 # seeded per-card order; "Which looks more upright?" A / B / same / can't tell. Built on PR 224's
-# review_sheet + tilt_review_sheet (imported, not copied; --sheet-modules until PR 224 is merged). The answer
+# review_sheet + tilt_review_sheet in scripts/ (imported, not copied; --sheet-modules for another copy). The answer
 # key, pair_mapping.csv, sits beside the page and is never referenced by it. Prints only counts.
 python scripts/image_tilt_study.py pair-sheet --panos <sheet>/pano --estimates <estimates.csv> \
-    --estimator geocalib --out <outside the repo>/pair_sheet [--sheet-modules <PR 224 checkout>/scripts]
+    --estimator geocalib --out <outside the repo>/pair_sheet
 ```
 
 The pair sheet was built and checked on the 37 Laurens panos only (no page text names a version; the card
@@ -252,7 +252,7 @@ cards only after Jon's ratings were exported (section 8), from the sealed estima
 
 ## 8. Against Jon's verdicts on the 100-card sheet
 
-Jon's export (2026-12-12, all 100 cards) uses a binary rubric: `fine`, `tilted` or `cant_tell`. The rubric
+Jon's export (2026-12-12, all 100 cards; committed as `docs/data/tilt_check_223/verdicts_jonf_2026-12-12.json`) uses a binary rubric: `fine`, `tilted` or `cant_tell`. The rubric
 changed mid-rating; 8 cards carry `verdict_was` from the earlier three-level one (level / slight tilt / strong
 tilt, which the export maps to fine / fine / tilted). The estimates are the sealed ones, made before the join and
 unchanged since. Reproduce with `score-sheet` (section 6). Counts are unweighted: the sheet's draw is not a simple

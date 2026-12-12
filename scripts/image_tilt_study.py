@@ -838,12 +838,11 @@ def levelled_equirect(eq, up):
 
 
 def _sheet_modules(module_dir):
-    """review_sheet and tilt_review_sheet (PR 224), imported from module_dir (default: this
-    repo's scripts/, where they live once PR 224 is merged). Reused, not copied."""
+    """review_sheet and tilt_review_sheet (#222, #223), imported from module_dir (default:
+    this repo's scripts/). Reused, not copied."""
     d = Path(module_dir) if module_dir else ROOT / 'scripts'
     if not (d / 'review_sheet.py').exists() or not (d / 'tilt_review_sheet.py').exists():
-        sys.exit(f'review_sheet.py / tilt_review_sheet.py not found in {d}: merge PR 224, or pass '
-                 '--sheet-modules <checkout of PR 224>/scripts')
+        sys.exit(f'review_sheet.py / tilt_review_sheet.py not found in {d}; pass --sheet-modules <dir>')
     sys.path.insert(0, str(d))
     import review_sheet
     import tilt_review_sheet
@@ -1045,7 +1044,7 @@ def main(argv=None):
     p.add_argument('--estimator', default='geocalib')
     p.add_argument('--out', required=True, help='output directory (page, img/, hidden pair_mapping.csv)')
     p.add_argument('--sheet-modules', help='directory holding review_sheet.py and tilt_review_sheet.py '
-                   '(default: scripts/ here, once PR 224 is merged)')
+                   '(default: scripts/ here)')
     p = sub.add_parser('score-sheet', help='estimates vs a rater\'s fine/tilted verdicts on the tilt sheet')
     p.add_argument('--estimates', required=True, help='an `estimate` CSV')
     p.add_argument('--verdicts', required=True, help='the sheet\'s exported verdicts JSON')
