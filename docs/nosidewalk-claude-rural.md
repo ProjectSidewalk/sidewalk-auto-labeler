@@ -5,11 +5,16 @@ Message Batches API, with a Seattle dev tau of 0.28. Code: `scripts/nosidewalk_c
 `docs/overnight/data/nosidewalk_claude_rural/`. Written by Claude Opus 5.5 (`claude-opus-5-5`). Approved by
 Jon Froehlich (2026-12-12): a cap of $10, paid from a Claude subscription's monthly API credit.
 
-**Result in brief** (section 2): Laurens only; Columbus has no imagery on this machine and needs a fetch.
-On 31 test faces / 132 views, Sonnet's AUC is 0.933 [0.848, 0.995] (faces) and 0.905 [0.850, 0.956] (views),
-against Seattle's 0.989 and 0.947: non-inferiority is **not shown**, so the pre-registered verdict is
-**INCONCLUSIVE** (not unfit). **Seattle's tau 0.28 does not transfer** (recall 0.33); a Laurens dev tau of
-0.7575 gives recall 0.81 at precision 1.0. Spend $0.60.
+**Result in brief** (full run, A1 and section 3; the 326-view pilot is section 2). Laurens only; Columbus has
+no imagery yet. On all of #209's 3,006 views (148 test faces, 1,417 test views), Sonnet's AUC is **0.907**
+[0.865, 0.943] on faces and **0.882** [0.847, 0.913] on views, against Seattle's 0.989 and 0.947. Laurens is
+measurably below Seattle (face difference -0.082 [-0.125, -0.045]), and non-inferiority at -0.05 is not shown,
+so the pre-registered verdict is **INCONCLUSIVE** (not unfit, not fit). **Seattle's tau 0.28 transfers by the
+registered bar**, but only just: precision 1.000, recall 0.594 (the bar is 0.52). A Laurens dev tau of 0.88
+gives precision 0.962 at recall 0.752. The gap is **partial sides**: on full absent faces vs present faces Sonnet
+is Seattle-grade (face AUC 0.977, non-inferior, FIT on that tier); on partial absent faces vs present it is not
+(0.804, UNFIT on that tier). Mapillary and GSV do not differ (paired -0.015 [-0.068, +0.035]). Spend $5.56 for
+the full run, $6.16 for the whole check.
 
 ## 1. Pre-registration (committed and pushed before any API call)
 
@@ -222,7 +227,7 @@ reverse of #209's segmentation arm, but on 55 and 77 views the difference is not
 0.922 against Jon's verdict (`none` or `partial` = absent). At 0.28 Sonnet called 7 of Jon's 8 absent views
 absent and 5 of his 49 sidewalk views absent.
 
-## 3. What it means for #220
+### What the pilot meant (superseded by section 3)
 
 - **Sonnet still ranks rural sides well, but less well than in Seattle, and this sample cannot say by how
   much.** Face AUC 0.93, view AUC 0.91: usable for ranking, not shown to be Seattle-grade.
@@ -236,7 +241,7 @@ absent and 5 of his 49 sidewalk views absent.
   prices) once they are back on disk (the lab-share archive, or a re-fetch), and Columbus GSV views per
   inventory segment.
 
-## 4. Caveats
+### Pilot caveats
 
 - **Small sample from leftovers.** 131 of #209's 1,502 panoramas happened to be on disk; they are not a random
   sample of Laurens (they come from RampNet benchmark and crosswalk-track selections). 31 test faces.
@@ -248,7 +253,104 @@ absent and 5 of his 49 sidewalk views absent.
   (the review sheet found up to 5 such views on dev).
 - Spend is estimated from `usage` at list prices, not reconciled with the Console.
 
-## 5. Replication
+## 3. Full run (amendment A1: #209's own 3,006 views)
+
+**What ran** (2026-12-12). A1 was committed and pushed in f806f67 at 17:42:48Z. Ten Message Batches API
+batches (232-351 views each) were submitted from that time on, with $6.94 of estimates pending against the $7
+line, and all were collected. 3,006 of 3,006 requests `succeeded`, all `end_turn`: 0 refusals, 0 `max_tokens`,
+0 unparsed, 3 `cannot_tell`. **Spend $5.558** from `usage` ($1.85 per 1,000 views). With the pilot, the whole
+check spent **$6.16**.
+
+### Primary (both sources, gravel relabel applied)
+
+148 test faces (101 absent, 47 present), 1,417 test views, 13 one-sided test streets; dev 64 faces (45 / 19).
+
+| number | Laurens (full) | Seattle (PR 230) | Laurens minus Seattle | non-inferior (lower bound > -0.05)? |
+|---|---|---|---|---|
+| face AUC | **0.907** [0.865, 0.943] | 0.989 [0.982, 0.994] | **-0.082** [-0.125, -0.045] | **no** |
+| view AUC | **0.882** [0.847, 0.913] | 0.947 [0.934, 0.959] | **-0.065** [-0.102, -0.032] | **no** |
+| one-sided streets AUC (faces, 13 streets) | 0.621 [0.426, 0.805] | 0.895 [0.846, 0.939] | | |
+| one-sided streets AUC (views) | 0.676 [0.597, 0.746] | 0.857 | | |
+| precision / recall at Seattle tau 0.28 (faces) | 1.000 [1.0, 1.0] / **0.594** [0.495, 0.683] | 0.965 / 0.903 | | |
+| Laurens dev tau (recall 0.67 on dev) | **0.88** | 0.28 | | |
+| precision / recall at Laurens tau (faces) | 0.962 [0.922, 1.0] / **0.752** [0.663, 0.832] | | | |
+| precision / recall at 0.28 (views) | 0.961 / 0.699 | 0.880 / 0.906 | | |
+| precision / recall at Laurens tau (views) | 0.863 / 0.845 | | | |
+
+**Verdict (pre-registered rule): INCONCLUSIVE.**
+- **Not UNFIT:** the face AUC CI's upper bound (0.943) and the view AUC CI's upper bound (0.913) are both
+  above 0.90, and precision at the Laurens tau is 0.962.
+- **Not FIT:** face AUC 0.907 is under the 0.95 bar, and non-inferiority is not shown.
+- **Not a tie with Seattle either:** both difference intervals lie wholly below zero, so Sonnet ranks Laurens
+  faces measurably worse than Seattle's. The rule cannot rule out a drop smaller than the 0.05 margin (the face
+  interval's upper end is -0.045).
+
+**Tau: TRANSFERS (registered bar), but barely.** At 0.28 no present test face is called absent (precision 1.0
+over 47 present faces), and recall is 0.594 against the 0.52 bar, down from 0.903 in Seattle. The Laurens dev
+tau, 0.88, trades a little precision (0.962) for recall 0.752. The pilot's 31 faces had read NEEDS PER-DOMAIN
+TAU (recall 0.33); on the full sample, Seattle's tau clears the bar. A rural teacher label still gains about
+0.16 recall from a per-domain tau.
+
+### Full absent vs partial faces
+
+| truth (test) | faces / views | face AUC | view AUC | face difference vs Seattle | tier label |
+|---|---|---|---|---|---|
+| full absent vs present (`truth_full`) | 107 / 1,031 | **0.977** [0.940, 1.0] | **0.950** [0.918, 0.975] | -0.012 [-0.048, +0.012], non-inferior | **FIT**, tau transfers (P 1.0, R 0.783 at 0.28) |
+| partial absent vs present (`truth_partial`) | 88 / 839 | **0.804** [0.721, 0.878] | 0.779 [0.728, 0.828] | -0.185 [-0.270, -0.111] | **UNFIT**, neither tau meets the bars |
+
+Descriptive, primary test faces: median face score 0.20 for full absent faces (60), 0.895 for partial absent
+faces (41), 0.96 for present faces (47). At 0.28, 78% of full absent faces are called absent, 32% of partial
+ones, 0% of present ones; at the Laurens tau 0.88: 95%, 46% and 6%.
+
+So the whole shortfall against Seattle is on **partial sides**, where the sidewalk "ends abruptly" or the
+other side "has a sidewalk". Per view, Sonnet answers whether a sidewalk is in view. A partial face has some
+views that truly show one, and q75 pools the face up to those views. On whole sides with no sidewalk, Sonnet
+is as good on Laurens as on Seattle. On the one-sided streets whose absent face is full, the one-sided AUC is
+1.0 (descriptive: a few streets).
+
+### Mapillary vs GSV
+
+| | test faces / views | face AUC | view AUC | Laurens tau (own dev) | P / R at 0.28 (faces) |
+|---|---|---|---|---|---|
+| Mapillary only | 148 / 712 | 0.888 [0.837, 0.931] | 0.864 [0.823, 0.901] | 0.88 | 1.000 / 0.574 |
+| GSV only | 144 / 705 | 0.906 [0.859, 0.947] | 0.899 [0.865, 0.930] | 0.88 | 1.000 / 0.649 |
+| **paired, Mapillary minus GSV** (144 faces scored by both) | | **-0.015** [-0.068, +0.035] | | | |
+
+No detectable source gap at this n, as for #209's segmentation arm. Both per-source analyses read INCONCLUSIVE,
+and Seattle's tau transfers by the bar on each.
+
+### Other secondary analyses and the review sheet
+
+- **No gravel relabel:** the same test numbers (the relabel touches dev only); dev tau 0.88. INCONCLUSIVE.
+- **Jon's review sheet (exploratory, dev, #209's own views):** view AUC 0.939 on 57 cards. At 0.28 Sonnet called
+  7 of Jon's 8 absent views absent and 5 of his 49 sidewalk views absent.
+
+### What the full run changes for #220
+
+- **Sonnet is a usable rural teacher for whole-side absence, not for partial sides.** On full absent vs
+  present faces it matches Seattle (AUC 0.977, precision 1.0 at Seattle's tau). Partial sides are where it, and
+  any per-face yes/no label pooled by q75, fails.
+- **Teacher labels for rural training should be per view** (each view's own yes/no), or along the side (#212),
+  not per face. A per-face label turns "ends abruptly" into "present".
+- **Seattle's tau is acceptable for high-precision rural labels** (no false absent in 47 present faces), at
+  recall about 0.6. A per-domain tau (0.88 here) buys recall 0.75 at precision 0.96.
+- Columbus (an inventory that resolves partial sides per segment) is the natural next check once its views
+  are on disk.
+
+### Caveats (full run)
+
+- Expert labels are the truth: a face without a NoSidewalk label counts as present, even where nobody labelled a
+  real gap.
+- Laurens faces weigh 1, while Seattle faces carry population weights.
+- Mapillary and GSV views pool per face in the primary analysis.
+- The full run was registered after the pilot's result was known. Its rules and split are the pilot's,
+  unchanged, and only the tau was re-chosen on dev, as registered.
+
+Full-run files: `metrics_full.json` (`analyses.<name>`, `mly_vs_gsv`, `tier_descriptive`, `jon_review_sheet`,
+`failures`, `cost`), `face_scores_full.csv`, `answers_sonnet_p1_laurens_full.csv`, `views_full.csv`. Replicate
+with `--run full register-full`, `--run full batch` and `--run full score`.
+
+## 4. Replication
 
 ```bash
 # Inventory of local panoramas (paths + sizes) -> laurens_local_panos.json, then:
