@@ -73,6 +73,9 @@
       <span style="font-size:13px">Opens facing the side being asked about. Drag to look around; scroll to zoom.</span>
       <button type="button" id="lookClose" style="margin-left:auto">Close (Esc)</button>
     </div>
+    <p id="lookWarn" role="note" hidden style="margin:.4rem 0;padding:.3rem .6rem;background:#fff4d6;border:1px solid #d9a400;border-radius:4px;font-size:13px">
+      <b>Tilted panorama:</b> Mapillary has no real orientation for this image, so it can look rotated or sideways.
+      Drag to find the street. If you still can't judge the side, answer "can't tell" and say so in the note.</p>
     <div id="viewer"></div>
     <div class="look-bar">
       <fieldset id="lookVerdict"><legend class="sr">Verdict for this card</legend></fieldset>
@@ -112,7 +115,7 @@ for (const c of CARDS) {
   fig.innerHTML =
     `<button type="button" class="crop-btn" aria-label="Card ${c.card}: look around the full panorama">
        <img class="crop" src="data:image/jpeg;base64,${c.crop}" alt="Card ${c.card}: street-level view of one side of a Laurens street, ground band"></button>
-     <figcaption><span class="num">#${c.card}</span><span class="state"></span>
+     <figcaption><span class="num">#${c.card}</span>${c.placeholder_pose ? ' <span style="color:#8a5a00;font-size:13px">⚠ tilted panorama (no orientation); look around</span>' : ''}<span class="state"></span>
        <fieldset><legend class="sr">Card ${c.card}: is there a sidewalk on this side?</legend>
        ${VERDICTS.map(([v, t]) => `<label><input type="radio" name="v${c.card}" value="${v}"> ${t}</label>`).join('')}
        </fieldset>
@@ -196,6 +199,7 @@ function syncLookVerdict() {
 async function openLook(n) {
   const c = CARDS.find(x => x.card === n);
   lookCard = n; setActive(n);
+  document.getElementById('lookWarn').hidden = !c.placeholder_pose;
   document.getElementById('lookTitle').textContent = `Card #${n}`;
   syncLookVerdict();
   if (!look.open) look.showModal();

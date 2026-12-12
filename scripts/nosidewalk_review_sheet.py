@@ -45,6 +45,7 @@ N_CONTROL = 14
 SEED = 20261211
 HALF_FOV_DEG = 50          # horizontal half-width of the crop
 DIP_DEG = (-5, 45)         # rows from 5 deg above the horizon to 45 deg below (band is 9.5-40 deg)
+RESULTS = Path('D:/Git/sidewalk-auto-labeler/runs/laurens/results.raw.jsonl')  # the Laurens run (main checkout)
 UA = {'User-Agent': 'sidewalk-auto-labeler-review-sheet/1.0'}
 
 
@@ -135,16 +136,34 @@ def b64(view_id):
     return base64.b64encode((OUT / 'img' / f'{view_id}.jpg').read_bytes()).decode('ascii')
 
 
+def placeholder_pose_panos(pano_ids):
+    """Panos whose Mapillary computed_rotation is EXACTLY level (tilt < 1e-6 deg). That is not a
+    measurement but a placeholder from a failed reconstruction: Laurens 625051887284481 and
+    812899098230806 carry it and are tilted steeply in the image. 14 of the 762 Laurens study panos."""
+    sys.path.insert(0, str(ROOT))
+    import geo
+    out = set()
+    for line in open(RESULTS, encoding='utf-8'):
+        p = json.loads(line)['pano']
+        if p['panorama_id'] in pano_ids:
+            rv = (p.get('source_metadata') or {}).get('computed_rotation')
+            if rv and geo.opensfm_pose(rv)['tilt_deg'] < 1e-6:
+                out.add(p['panorama_id'])
+    return out
+
+
 def page():
     """Write index.html from page_template.html: PS's own image adjustments, Pannellum look-around,
     per-card notes, hide-answered. Card data are embedded; panoramas load from pano/ on demand."""
     sel = list(csv.DictReader(open(OUT / 'selection.csv', encoding='utf-8')))
     views = {r['view_id']: r for r in csv.DictReader(open(VIEWS, encoding='utf-8'))}
+    placeholder = placeholder_pose_panos({r['pano_id'] for r in sel})
     cards = []
     for r in sel:
         vh = float(views[r['view_id']]['view_heading_deg'])
         cards.append({'card': int(r['card']), 'pano_id': r['pano_id'],
-                      'yaw': round((vh + 180) % 360 - 180, 2), 'crop': b64(r['view_id'])})
+                      'yaw': round((vh + 180) % 360 - 180, 2), 'crop': b64(r['view_id']),
+                      'placeholder_pose': r['pano_id'] in placeholder})
     items = json.dumps([c['card'] for c in cards])
     adj = (ROOT / 'scripts/vendor/PanoImageAdjustments.js').read_text(encoding='utf-8')
     adj = adj.replace('export class PanoImageAdjustments', 'class PanoImageAdjustments')
