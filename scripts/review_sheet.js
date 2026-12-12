@@ -25,8 +25,16 @@
  *   s.cards.p1.verdict;   // 'level'
  */
 
-/** Pannellum 2.5.7, the version SidewalkWebpage pins; loaded on first zoom. */
+/**
+ * Pannellum 2.5.7, the version SidewalkWebpage pins, loaded from jsDelivr on first zoom, with
+ * subresource-integrity hashes (sha384 of build/pannellum.js and .css, checked 2026-12-11; a
+ * headless run showed both load, verified, from a page opened from disk).
+ */
 const RS_PANNELLUM = 'https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum';
+const RS_PANNELLUM_SRI = {
+  js: 'sha384-ynERiwwVeRMDw4sOcewUSlt3GqiEr7HYphSk4Hh0iDivZBoXpRf7nC6ULoJ9mSxc',
+  css: 'sha384-r9OnhfpOsYbUcBsiA2HDe+U8gpr4hjc6k0a3ClCY7/U6QYh+MugK4+LiX0fHWFpH',
+};
 
 /** Card defaults; every stored card is read over these. */
 const RS_CARD = Object.freeze({verdict: null, note: '', looked_around: false});
@@ -356,13 +364,17 @@ function rsLoadPannellum() {
       const css = document.createElement('link');
       css.rel = 'stylesheet';
       css.href = RS_PANNELLUM + '.css';
+      css.integrity = RS_PANNELLUM_SRI.css;
+      css.crossOrigin = 'anonymous';
       document.head.appendChild(css);
       const sc = document.createElement('script');
       sc.src = RS_PANNELLUM + '.js';
+      sc.integrity = RS_PANNELLUM_SRI.js;
+      sc.crossOrigin = 'anonymous';
       sc.onload = () => (window.pannellum ? resolve() : reject(new Error('the look-around library did not start')));
       sc.onerror = () => {
         rsPannellumPromise = null;
-        reject(new Error('the look-around library could not load (offline?)'));
+        reject(new Error('the look-around library could not load (offline, or it failed its integrity check)'));
       };
       document.head.appendChild(sc);
     });
