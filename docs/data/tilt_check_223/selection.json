@@ -1,0 +1,44 @@
+{
+ "seed": "tilt_check_223:20261211",
+ "placeholder_rule": "geo.is_placeholder_pose",
+ "unavailable": 0,
+ "cards": 100,
+ "records": {
+  "annapolis": {
+   "lines": 53232,
+   "sha256": "f1b228f742dc95909067cc3ba9b045f1acf76617747b6e21eb9e7df58335b9dd"
+  },
+  "budapest_district5": {
+   "lines": 300,
+   "sha256": "cf98f9afc9efed277017e822a291fef48d2533dcd1b857167b0dce6b1b2d73a6"
+  },
+  "clovis": {
+   "lines": 72776,
+   "sha256": "f6a896f19f4c7036186b201bbd2a1bfa4d6a20f34c14f5586a72da936475c15d"
+  },
+  "desmoines_crosswalk": {
+   "lines": 1130,
+   "sha256": "88fc313efe8e01f88e40bad2d897bb681d440e10e29c4e6886479b8080b0ca70"
+  },
+  "juneau_expansion": {
+   "lines": 334,
+   "sha256": "92e8d532f71b8d0dddc86632867622c6dd5c34e24934d26d1675f07d2d3783f8"
+  },
+  "laurens": {
+   "lines": 4495,
+   "sha256": "16c5a348b739274bf8e7623b63551da5245547d0ca4e5a52956fd2413b4fe213"
+  },
+  "morgantown": {
+   "lines": 51692,
+   "sha256": "7dbf24e03574c31b0a3011490177a5d51dc20e30badf7fdd35da443e870b98bc"
+  },
+  "richmond": {
+   "lines": 9091,
+   "sha256": "109e7645ebf5ab982d2cc1388b50e837f6d622a4ff14752c1895b194a5c0d88c"
+  },
+  "rio_linda": {
+   "lines": 16462,
+   "sha256": "bfb226f2b162a1e1034fa4f787c0ea36b4de0f3932966995e62fe3e1c91d96cf"
+  }
+ }
+}
