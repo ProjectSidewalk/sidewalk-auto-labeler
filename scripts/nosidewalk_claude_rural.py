@@ -75,6 +75,33 @@ TRANSFER_RECALL = 0.52                          # 0.67 target recall minus 0.15
 MIN_DEV_EACH = 5                                # dev faces of each class needed to choose a tau
 MIN_DISC_STREETS = 5                            # discordant test streets needed to report it
 
+# Amendment A1 (2026-12-12): the full run on #209's own 3,006 views (exact bytes, copied from
+# klone). The 326-view run above stays as the recorded pilot. Each run has its own view list,
+# cache, answers file and batch state; both write the one ledger, tagged by run.
+VIEWS_209 = WORK / 'views' / 'laurens_209'
+FULL_CAP_USD = 8.0                              # approved by Jon Froehlich for A1
+FULL_ABORT_AT_USD = 7.0                         # A1's own spend (run 'full' ledger rows)
+FULL_EST_SAFETY = 1.25                          # x the pilot's measured batch USD per view
+RUNS = {
+    'pilot': {'views_csv': 'views.csv', 'cache': 'batch', 'answers': 'answers_sonnet_p1_laurens.csv',
+              'state': 'rural-sonnet.json', 'tag': 'laurens', 'abort': ABORT_AT_USD},
+    'full': {'views_csv': 'views_full.csv', 'cache': 'full209-batch',
+             'answers': 'answers_sonnet_p1_laurens_full.csv', 'state': 'rural-sonnet-full.json',
+             'tag': 'laurens209', 'abort': FULL_ABORT_AT_USD},
+}
+RUN = 'pilot'                                   # set by --run
+
+
+def run_cfg():
+    return RUNS[RUN]
+
+
+def view_path(v):
+    """The JPEG a view row points at: the pilot's re-render, or #209's own file."""
+    if v.get('arm') == 'full209':
+        return VIEWS_209 / 'views' / v['source'] / f"{v['view_id']}.jpg"
+    return VIEWS_DIR / f"{v['view_id']}.jpg"
+
 
 # --- render -----------------------------------------------------------------------------------
 
@@ -142,14 +169,41 @@ def cmd_render(args):
           f'{dict(Counter(r["arm"] for r in rows))} -> {DATA_DIR / "views.csv"}')
 
 
-def load_views(arms=('native', 'lowres')):
-    return [v for v in nsz.read_csv(DATA_DIR / 'views.csv') if v['arm'] in arms]
+def load_views(arms=('native', 'lowres', 'full209')):
+    return [v for v in nsz.read_csv(DATA_DIR / run_cfg()['views_csv']) if v['arm'] in arms]
+
+
+def cmd_register_full(args):
+    """A1: list #209's own views, each checked against #209's input manifest (sha256 and
+    byte length). Refuses on any mismatch; views #209 never rendered are counted."""
+    import gzip
+    man = json.load(gzip.open(LAURENS_DIR / 'input_manifest.json.gz'))['files']
+    mv = {k.rsplit('/', 1)[1][:-4]: v for k, v in man.items() if '/views/' in k}
+    rows, missing, bad = [], [], []
+    for v in view_table():
+        row = {**{k: v[k] for k in ('view_id', 'source', 'pano_id', 'street_edge_id',
+                                    'street_side', 'face_uid')}, 'arm': 'full209'}
+        path = view_path(row)
+        if not path.exists() or v['view_id'] not in mv:
+            missing.append(v['view_id'])
+            continue
+        data = path.read_bytes()
+        h = hashlib.sha256(data).hexdigest()
+        if h != mv[v['view_id']]['sha256'] or len(data) != mv[v['view_id']]['bytes']:
+            bad.append(v['view_id'])
+            continue
+        rows.append({**row, 'source_w': '', 'bytes': len(data), 'sha256': h,
+                     'source_path': f"laurens_209/views/{v['source']}/{v['view_id']}.jpg"})
+    if bad:
+        sys.exit(f'{len(bad)} views differ from #209 input_manifest, e.g. {bad[:3]}')
+    nsz.write_csv(DATA_DIR / RUNS['full']['views_csv'], rows, list(rows[0]))
+    print(f'{len(rows)} views match #209 input_manifest; {len(missing)} in views_*.csv with no '
+          f'file: {missing}')
 
 
 def verify_views():
     bad = [v['view_id'] for v in load_views()
-           if hashlib.sha256((VIEWS_DIR / f'{v["view_id"]}.jpg').read_bytes()).hexdigest()
-           != v['sha256']]
+           if hashlib.sha256(view_path(v).read_bytes()).hexdigest() != v['sha256']]
     if bad:
         sys.exit(f'{len(bad)} views differ from views.csv, e.g. {bad[:3]}')
 
@@ -157,19 +211,27 @@ def verify_views():
 # --- calls ------------------------------------------------------------------------------------
 
 def cache_path(view_id):
-    return CACHE_DIR / nc.MODELS[MK] / f'batch-{nc.config_sha(MK)[:12]}' / f'{view_id}.json'
+    return (CACHE_DIR / nc.MODELS[MK] / f"{run_cfg()['cache']}-{nc.config_sha(MK)[:12]}"
+            / f'{view_id}.json')
 
 
-def image_b64(view_id):
-    return base64.standard_b64encode((VIEWS_DIR / f'{view_id}.jpg').read_bytes()).decode()
+def image_b64(v):
+    return base64.standard_b64encode(view_path(v).read_bytes()).decode()
 
 
-def spent():
-    return nc.spent(nc.read_ledger(LEDGER_PATH))
+def spent(run=None):
+    """USD from usage on this run's call rows (the pilot's rows carry split 'laurens')."""
+    tag = RUNS[run or RUN]['tag']
+    return nc.spent([r for r in nc.read_ledger(LEDGER_PATH) if r.get('split') == tag])
 
 
 def estimate(n):
-    """PR 230's chunk estimate: n x Sonnet's pilot mean synchronous USD x 0.5 x 2."""
+    """Pilot run: PR 230's chunk estimate, n x Sonnet's pilot mean synchronous USD x 0.5 x 2.
+    Full run (A1): n x this study's pilot-run batch USD per view x FULL_EST_SAFETY."""
+    if RUN == 'full':
+        rows = [r for r in nc.read_ledger(LEDGER_PATH)
+                if r.get('kind') == 'call' and r.get('split') == RUNS['pilot']['tag']]
+        return n * (sum(r['usd'] for r in rows) / len(rows)) * FULL_EST_SAFETY
     m = nc.pilot_mean_cost(MK, nc.read_ledger(nc.LEDGER_PATH))
     if m is None:
         sys.exit('PR 230 pilot ledger not found: cannot estimate')
@@ -182,7 +244,10 @@ def cmd_batch(args):
     from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
     from anthropic.types.messages.batch_create_params import Request
     client = nc.make_client()
-    state = nc.read_json(BATCH_STATE) or {'batches': []}
+    cfg = run_cfg()
+    state_path = BATCH_STATE.with_name(cfg['state'])
+    state = nc.read_json(state_path) or {'batches': []}
+    abort = cfg['abort']
 
     def collect(b):
         nc.wait_batch(client, b['id'])
@@ -201,9 +266,9 @@ def cmd_batch(args):
             rec = nc.record_from_message(res.result.message, view_id=res.custom_id,
                                          model_key=MK, mode='batch', batch_id=b['id'])
             nc.write_json_atomic(path, rec)
-            nc.append_ledger(nc.ledger_row(rec, 'laurens'), LEDGER_PATH)
+            nc.append_ledger(nc.ledger_row(rec, cfg['tag']), LEDGER_PATH)
         b['counts'], b['collected'] = dict(counts), True
-        nc.write_json_atomic(BATCH_STATE, state)
+        nc.write_json_atomic(state_path, state)
         print(f'  {b["id"]} collected: {dict(counts)}; spent ${spent():.4f}', flush=True)
 
     for b in state['batches']:
@@ -213,22 +278,28 @@ def cmd_batch(args):
     pending = 0.0
     for chunk in _chunks(todo):
         est = estimate(len(chunk))
+        if spent() + pending + est > abort and pending:
+            # collect what is in flight, so measured spend replaces the estimates
+            for b in state['batches']:
+                if not b.get('collected'):
+                    collect(b)
+            pending = 0.0
         now = spent()
-        if now + pending + est > ABORT_AT_USD:
+        if now + pending + est > abort:
             print(f'STOP: spent ${now:.2f} + pending ${pending:.2f} + estimate ${est:.2f} '
-                  f'> ${ABORT_AT_USD}')
+                  f'> ${abort}')
             break
         reqs = [Request(custom_id=v['view_id'], params=MessageCreateParamsNonStreaming(
-            **nc.request_params(MK, image_b64(v['view_id'])))) for v in chunk]
+            **nc.request_params(MK, image_b64(v)))) for v in chunk]
         batch = client.messages.batches.create(requests=reqs)
         print(f'submitted {batch.id}: {len(chunk)} views (estimate ${est:.2f}, spent '
               f'${now:.2f})', flush=True)
         state['batches'].append({'id': batch.id, 'n': len(chunk), 'estimate_usd': est,
                                  'submitted_at': datetime.now(timezone.utc).isoformat(
                                      timespec='seconds')})
-        nc.write_json_atomic(BATCH_STATE, state)
+        nc.write_json_atomic(state_path, state)
         nc.append_ledger({'kind': 'batch_submitted', 'batch_id': batch.id, 'n': len(chunk),
-                          'estimate_usd': est, 'usd': 0.0}, LEDGER_PATH)
+                          'split': cfg['tag'], 'estimate_usd': est, 'usd': 0.0}, LEDGER_PATH)
         pending += est
     for b in state['batches']:
         if not b.get('collected'):
@@ -240,7 +311,7 @@ def _chunks(views):
     """Consecutive chunks under nc.BATCH_MAX_BYTES of base64 image (PR 230's rule)."""
     chunks, cur, size = [], [], 0
     for v in views:
-        b = 4 * (((VIEWS_DIR / f'{v["view_id"]}.jpg').stat().st_size + 2) // 3) + 2048
+        b = 4 * ((view_path(v).stat().st_size + 2) // 3) + 2048
         if cur and size + b > nc.BATCH_MAX_BYTES:
             chunks.append(cur)
             cur, size = [], 0
@@ -267,7 +338,7 @@ def cmd_export(args):
                      'input_tokens': rec['input_tokens'], 'output_tokens': rec['output_tokens'],
                      'usd': rec['usd'],
                      'text': (rec['text'] or '').replace('\r', ' ').replace('\n', ' ')})
-    ng.write_csv(DATA_DIR / 'answers_sonnet_p1_laurens.csv', rows, list(rows[0]))
+    ng.write_csv(DATA_DIR / run_cfg()['answers'], rows, list(rows[0]))
     print(f'{len(rows)} of {len(load_views())} views exported')
 
 
@@ -281,9 +352,14 @@ def laurens_faces(truth_key='truth', relabel=True):
     for r in nsz.read_csv(LAURENS_DIR / 'faces.csv'):
         if r['in_study'] != 'True':
             continue
-        t = r[truth_key]
+        if truth_key == 'truth_partial':        # A1: partial absent faces vs present faces
+            t = r['truth'] if (r['truth'] == 'present' or r['tier'] == 'partial') else 'excluded'
+        else:
+            t = r[truth_key]
         if relabel and r['face_uid'] in GRAVEL_RELABEL:
-            t = 'absent'
+            # A1: a gravel gap is a partial side, so on the full run it joins the partial tier
+            # and leaves the full one (the pilot's truth_full kept it, as first registered)
+            t = 'excluded' if (RUN == 'full' and truth_key == 'truth_full') else 'absent'
         if t not in ('absent', 'present'):
             continue
         out[r['face_uid']] = {'face_uid': r['face_uid'], 'split': r['split'],
@@ -294,8 +370,8 @@ def laurens_faces(truth_key='truth', relabel=True):
     return out
 
 
-def answers(arms=('native',), sources=('mly', 'gsv')):
-    rows = nsz.read_csv(DATA_DIR / 'answers_sonnet_p1_laurens.csv')
+def answers(arms=('native', 'full209'), sources=('mly', 'gsv')):
+    rows = nsz.read_csv(DATA_DIR / run_cfg()['answers'])
     for r in rows:
         r['p_present'] = float(r['p_present']) if r['p_present'] not in ('', None) else None
     return [r for r in rows if r['arm'] in arms and r['source'] in sources]
@@ -467,7 +543,7 @@ def jon_sheet(sheet_dir):
     d = Path(sheet_dir)
     sel = {r['card']: r for r in csv.DictReader(open(d / 'selection.csv', encoding='utf-8'))}
     ver = json.loads((d / 'verdicts_jonf_2026-12-11.json').read_text(encoding='utf-8'))
-    ans = {r['view_id']: r for r in answers(('native', 'lowres'))}
+    ans = {r['view_id']: r for r in answers(('native', 'lowres', 'full209'))}
     rows = []
     for card, v in ver['verdicts'].items():
         a = ans.get(sel[card]['view_id'])
@@ -497,35 +573,96 @@ def cmd_score(args):
            'margins': {'ni_auc': NI_MARGIN_AUC, 'teacher_auc': TEACHER_AUC,
                        'teacher_precision': TEACHER_PRECISION,
                        'unfit_auc_upper': UNFIT_AUC_UPPER, 'transfer_recall': TRANSFER_RECALL}}
-    plan = {
+    if RUN == 'full':                   # A1: #209's own views; same primary, more sample
+        full = ('full209',)
+        plan = {
+            'primary': (full, ('mly', 'gsv'), 'truth', True),
+            'mly_only': (full, ('mly',), 'truth', True),
+            'gsv_only': (full, ('gsv',), 'truth', True),
+            'no_gravel_relabel': (full, ('mly', 'gsv'), 'truth', False),
+            'truth_full': (full, ('mly', 'gsv'), 'truth_full', True),
+            'truth_partial': (full, ('mly', 'gsv'), 'truth_partial', True),
+        }
+    else:
+        plan = PILOT_PLAN
+    for name, (arms, srcs, tk, rel) in plan.items():
+        out['analyses'][name] = analyse(answers(arms, srcs), laurens_faces(tk, rel),
+                                        args.n_boot, seattle)
+    if RUN == 'full':
+        out['mly_vs_gsv'] = mly_vs_gsv(laurens_faces(), args.n_boot)
+        out['tier_descriptive'] = tier_descriptive(out['analyses']['primary']['tau_domain'])
+    _finish_score(args, out)
+
+
+PILOT_PLAN = {
         'primary': (('native',), ('mly', 'gsv'), 'truth', True),
         'mly_only': (('native',), ('mly',), 'truth', True),
         'gsv_only': (('native',), ('gsv',), 'truth', True),
         'with_lowres': (('native', 'lowres'), ('mly', 'gsv'), 'truth', True),
         'no_gravel_relabel': (('native',), ('mly', 'gsv'), 'truth', False),
         'truth_full': (('native',), ('mly', 'gsv'), 'truth_full', True),
-    }
-    for name, (arms, srcs, tk, rel) in plan.items():
-        out['analyses'][name] = analyse(answers(arms, srcs), laurens_faces(tk, rel),
-                                        args.n_boot, seattle)
-    a = nsz.read_csv(DATA_DIR / 'answers_sonnet_p1_laurens.csv')
+}
+
+
+def mly_vs_gsv(faces, n_boot):
+    """A1: paired, test faces scored by both sources (each its own q75): Mapillary minus GSV
+    AUC, faces and views."""
+    fm = ng.face_scores(answers(sources=('mly',)))
+    fg = ng.face_scores(answers(sources=('gsv',)))
+    rows = [{**f, 'mly': fm[fu]['score'], 'gsv': fg[fu]['score']} for fu, f in faces.items()
+            if f['split'] == 'test' and (fm.get(fu) or {}).get('score') is not None
+            and (fg.get(fu) or {}).get('score') is not None]
+
+    def fn(rr):
+        y = [r['truth2'] == 'none' for r in rr]
+        am = nsz.weighted_auc([r['mly'] for r in rr], y)
+        ag = nsz.weighted_auc([r['gsv'] for r in rr], y)
+        return {'auc_mly': am, 'auc_gsv': ag,
+                'diff': None if am is None or ag is None else am - ag}
+    reps = nsz.bootstrap(rows, fn, n_boot)
+    pt = fn(rows)
+    return {'n_faces': len(rows), 'n_absent': sum(r['truth2'] == 'none' for r in rows),
+            'point': pt, 'ci95': {k: nsz.ci(reps, k) for k in pt}}
+
+
+def tier_descriptive(tau_dom):
+    """A1, descriptive: test face scores by tier (full absent, partial absent, present):
+    median, share called absent at 0.28 and at the Laurens tau."""
+    faces = {r['face_uid']: r for r in nsz.read_csv(LAURENS_DIR / 'faces.csv')}
+    fs = ng.face_scores(answers())
+    out = {}
+    for fu, f in laurens_faces().items():
+        if f['split'] != 'test' or (fs.get(fu) or {}).get('score') is None:
+            continue
+        tier = 'present' if f['truth2'] == 'present' else (faces[fu]['tier'] or 'relabelled')
+        out.setdefault(tier, []).append(fs[fu]['score'])
+    return {t: {'n': len(v), 'median': float(np.median(v)),
+                'absent_at_0.28': sum(ng.absent(x, SEATTLE_TAU) for x in v) / len(v),
+                'absent_at_laurens_tau': (sum(ng.absent(x, tau_dom) for x in v) / len(v)
+                                          if tau_dom is not None else None)}
+            for t, v in out.items()}
+
+
+def _finish_score(args, out):
+    sfx = '' if RUN == 'pilot' else f'_{RUN}'
+    a = nsz.read_csv(DATA_DIR / run_cfg()['answers'])
     st = Counter(r['stop_reason'] for r in a)
     out['failures'] = {'views': len(a), 'stop_reasons': dict(st),
                        'cannot_tell': sum(r['answer'] == 'cannot_tell' for r in a),
                        'unparsed_end_turn': sum(r['stop_reason'] == 'end_turn'
                                                 and r['answer'] == '' for r in a)}
-    rows = nc.read_ledger(LEDGER_PATH)
+    rows = [r for r in nc.read_ledger(LEDGER_PATH) if r.get('split') == run_cfg()['tag']]
     calls = [r for r in rows if r.get('kind') == 'call']
     out['cost'] = {'calls': len(calls), 'usd_total': nc.spent(rows),
                    'usd_per_1000_views': 1000 * nc.spent(rows) / len(calls) if calls else None}
     if args.sheet_dir:
         out['jon_review_sheet'] = jon_sheet(args.sheet_dir)
-    ng.write_json(DATA_DIR / 'metrics.json', out)
+    ng.write_json(DATA_DIR / f'metrics{sfx}.json', out)
     faces = laurens_faces()
     fs = ng.face_scores(answers())
     rows = [{**f, 'score': (fs.get(fu) or {}).get('score'),
              'n_views': (fs.get(fu) or {}).get('n_views', 0)} for fu, f in faces.items()]
-    nsz.write_csv(DATA_DIR / 'face_scores.csv', rows,
+    nsz.write_csv(DATA_DIR / f'face_scores{sfx}.csv', rows,
                   ['face_uid', 'split', 'stratum', 'truth2', 'tier', 'n_views', 'score'])
     print(json.dumps(ng._round({k: {kk: v[kk] for kk in ('tau_domain', 'n_test_faces',
                                                           'n_test_views', 'tau_transfer',
@@ -544,7 +681,10 @@ def cmd_ledger(args):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--run', choices=tuple(RUNS), default='pilot',
+                    help="'pilot': the 326 re-rendered views; 'full': #209's own views (A1)")
     sub = ap.add_subparsers(dest='cmd', required=True)
+    sub.add_parser('register-full')
     p = sub.add_parser('render')
     p.add_argument('--inventory', required=True)
     sub.add_parser('batch')
@@ -554,7 +694,9 @@ def main(argv=None):
     p.add_argument('--sheet-dir', default='', help="#221's docs/nosidewalk-phase0/review_sheet")
     sub.add_parser('ledger')
     args = ap.parse_args(argv)
-    {'render': cmd_render, 'batch': cmd_batch, 'export': cmd_export, 'score': cmd_score,
+    global RUN
+    RUN = args.run
+    {'register-full': cmd_register_full, 'render': cmd_render, 'batch': cmd_batch, 'export': cmd_export, 'score': cmd_score,
      'ledger': cmd_ledger}[args.cmd](args)
 
 

@@ -127,9 +127,42 @@ only), on the cards whose view was rendered: Jon's `none` or `partial` as absent
 **Not done here:** Columbus (no local imagery), Opus or Haiku, other prompts or effort levels, any re-render
 or re-fetch.
 
+## Amendment A1 (2026-12-12, after the pilot result, before any full-run call)
+
+Jon approved a follow-up: Sonnet on **all of #209's Laurens views**, on the same credit, **cap $8, abort at
+$7** (this run's own spend). #209's rendered views were copied from klone's #209 work dir to
+`D:/data/nosidewalk_zeroshot/views/laurens_209/views/{gsv,mly}/` with #209's `input_manifest.json` beside them.
+
+- **Verification (done before this commit, `register-full`):** the copied manifest equals the repo's
+  `docs/data/nosidewalk_laurens/input_manifest.json.gz`. Of the 3,008 rows in `views_{mly,gsv}.csv`,
+  **3,006 match the manifest in sha256 and byte length**, 0 mismatch, 0 extra files. The 2 without a file are
+  `gsv_vWBIWkdjM4v39tyyYQJAxQ_22_{left,right}`, the one panorama #209 could not fetch (no metadata). The list
+  is `views_full.csv` (arm `full209`).
+- **The 326-view run above stays as the recorded pilot.** Its views are re-renders from other copies, so its
+  answers are not mixed into the full run; the full run has its own cache, answers file and batch state.
+- **Unchanged:** the request and every code path, truth (with the gravel relabel), the decision rule, the
+  margins, the bars, the metrics and the bootstrap. Only the sample grows.
+- **Split:** no new streets enter. #209's split (seed 20261208, 30% of streets as dev within each street
+  pattern) already assigns every one of the 110 study streets, so the full run uses it as is. Faces with two
+  or more views: dev 45 absent / 19 present, test 101 absent / 47 present; 1,418 test views of study faces with
+  truth; 13 discordant test streets, so the one-sided streets AUC is now a reported test number (>= 5).
+- **Laurens tau** is re-chosen on the full dev split (recall 0.67, #203's rule) and read once on test. The
+  pilot's 0.7575 is not reused.
+- **Secondary analyses** on the full run: Mapillary only, GSV only, without the gravel relabel, full absent
+  faces vs present (`truth_full`), partial absent faces vs present (`truth_partial`, new), and **Mapillary vs
+  GSV paired** (new): on test faces scored by both sources, each with its own q75 score, Mapillary minus GSV
+  face AUC with a bootstrap CI. Descriptive: per tier (full, partial, present) the median face score and the
+  share called absent at 0.28 and at the Laurens tau. The low-res arm does not apply (all views are #209's).
+  The two gravel-relabelled faces count as partial: in `truth_partial`, not in `truth_full`.
+- **Budget:** one ledger, rows tagged `laurens209`. A chunk's estimate is n x the pilot's measured batch USD per
+  view ($0.001847) x 1.25; before a chunk is submitted, this run's spend + pending estimates + its estimate must
+  stay under $7. When they would not, the batches in flight are collected first, so measured spend replaces
+  their estimates, and the check is made again. If it still fails, the run stops. Projected total: about $5.55.
+- Outputs: `metrics_full.json`, `face_scores_full.csv`, `answers_sonnet_p1_laurens_full.csv`.
+
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
 
-## 2. Results (Laurens test split, read once)
+## 2. Pilot results (326 re-rendered views, Laurens test split)
 
 **What ran** (2026-12-12). Pre-registration 832496d pushed at 16:38:35Z. One Message Batches API batch of
 326 views (`msgbatch_014VU29XsK7gUWgL2NZBDJYF`), submitted right after, all 326 `succeeded`, all `end_turn`:
