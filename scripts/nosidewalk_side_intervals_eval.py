@@ -11,6 +11,8 @@ params then reads out absent intervals and a verdict per side. Arms compared on 
 - Q: PR 231's q75 face score, absent at <= 0.28 (the baseline);
 - R: the readout, absent when it reports >= 1 interval or verdict ``absent`` (primary);
 - M: min view score, absent at <= 0.28 (secondary).
+- R' (amendment B2, ``--clip-side``): R with each view's footprint clipped to the side of its own
+  street's centreline it was asked about; writes ``metrics_clip.json`` / ``face_readout_clip.csv``.
 
 Columbus also gets a per-bin interval check against the Central Ohio inventory, via a vendored copy
 of #221's join rule (checked against PR 231's ``local_hits``).
@@ -196,8 +198,19 @@ def bbox(coords):
     return min(lats), max(lats), min(lngs), max(lngs)
 
 
-def street_grid(edge, streets, views):
-    """(grid, ref, footprints per view_id) for one street."""
+def clip_to_side(fp, grid, own, side):
+    """Amendment B2: keep only the footprint samples on the view's asked side of its own street's
+    centreline (sign of d from ``own``, a RefSegments holding only that street; no minimum |d|)."""
+    if not len(fp):
+        return fp
+    e, n = grid._enu(fp.lat, fp.lng)
+    keep = own.lookup_enu(grid.frame, e, n)['side'] == SIDES[side]
+    return gg.ViewFootprint(fp.lat[keep], fp.lng[keep], fp.sigma_along[keep], fp.sigma_cross[keep],
+                            fp.bearing_deg[keep], fp.observed[keep], {c: v[keep] for c, v in fp.values.items()})
+
+
+def street_grid(edge, streets, views, clip=False):
+    """(grid, ref, footprints per view_id) for one street. ``clip`` applies amendment B2's side clip."""
     lat_lo, lat_hi, lng_lo, lng_hi = bbox(streets[edge]['coords'])
     for v in views:
         lat_lo, lat_hi = min(lat_lo, float(v['pano_lat'])), max(lat_hi, float(v['pano_lat']))
@@ -221,6 +234,7 @@ def street_grid(edge, streets, views):
             continue
         segs[e] = [(lat, lng) for lng, lat in s['coords']]
     ref = gg.RefSegments(segs)
+    own = gg.RefSegments({edge: segs[edge]}) if clip else None
     by_pano = defaultdict(list)
     for v in views:
         by_pano[v['pano_id']].append(v)
@@ -237,6 +251,8 @@ def street_grid(edge, streets, views):
                 continue
             fp = gg.footprint_from_view(pose, float(v['face_bearing_deg']), FOV_DEG, PITCH_DEG,
                                         v['p_present'], si.CHANNEL, errors=errors)
+            if clip:
+                fp = clip_to_side(fp, grid, own, v['street_side'])
             fps[v['view_id']] = fp
             fl.append(fp)
         grid.add_pano(pid, fl, pose, capture_date=v0.get('date') or None)
@@ -264,7 +280,7 @@ def geometry_checks(edge, grid, ref, fps, views, streets):
     return side_share, s_err
 
 
-def run_city(city, views, faces, streets, inv=None):
+def run_city(city, views, faces, streets, inv=None, clip=False):
     by_edge = defaultdict(list)
     for v in views:
         by_edge[v['edge']].append(v)
@@ -274,7 +290,7 @@ def run_city(city, views, faces, streets, inv=None):
     t0 = time.time()
     for i, edge in enumerate(edges):
         vs = by_edge[edge]
-        grid, ref, fps = street_grid(edge, streets, vs)
+        grid, ref, fps = street_grid(edge, streets, vs, clip=clip)
         a, b = geometry_checks(edge, grid, ref, fps, vs, streets)
         side_share += a
         s_err += b
@@ -458,6 +474,8 @@ def main(argv=None):
     ap.add_argument('--out', type=Path, default=REPO_ROOT / 'docs/overnight/data/nosidewalk_side_intervals_eval')
     ap.add_argument('--cities', default='laurens,columbus')
     ap.add_argument('--gates-only', action='store_true', help='run geometry gates, read no score')
+    ap.add_argument('--clip-side', action='store_true',
+                    help="amendment B2: clip each view's footprint to its asked side (writes *_clip files)")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
     metrics = {'params': PARAMS.__dict__ | {'d_range': list(PARAMS.d_range)}, 'tau': TAU,
@@ -472,7 +490,7 @@ def main(argv=None):
         inv = None
         if city == 'columbus':
             inv = load_inventory(args.ns220 / 'docs/nosidewalk-phase0/columbus/cache/inventory')
-        res, bins, chk = run_city(city, views, faces, streets, inv)
+        res, bins, chk = run_city(city, views, faces, streets, inv, clip=args.clip_side)
         ss, se = np.array(chk['side_share']), np.array(chk['s_err'])
         gates = {'heading_bad': len(bad), 'side_share_median': float(np.median(ss)),
                  'side_share_q10': float(np.percentile(ss, 10)), 'side_share_n': len(ss),
@@ -542,10 +560,12 @@ def main(argv=None):
                    else 'MIXED' if col_ok else 'NOT SHOWN')
         metrics['overall'] = overall
         print('verdicts', cv, 'overall', overall)
-    (args.out / ('gates.json' if args.gates_only else 'metrics.json')).write_text(
+    sfx = '_clip' if args.clip_side else ''
+    metrics['clip_side'] = args.clip_side
+    (args.out / ('gates.json' if args.gates_only else f'metrics{sfx}.json')).write_text(
         json.dumps(metrics, indent=1, default=float), encoding='utf-8')
     if face_out:
-        with open(args.out / 'face_readout.csv', 'w', encoding='utf-8', newline='') as fh:
+        with open(args.out / f'face_readout{sfx}.csv', 'w', encoding='utf-8', newline='') as fh:
             w = csv.DictWriter(fh, fieldnames=list(face_out[0]), lineterminator='\n')
             w.writeheader()
             w.writerows(face_out)

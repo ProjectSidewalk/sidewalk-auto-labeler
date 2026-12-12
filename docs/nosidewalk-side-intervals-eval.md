@@ -441,3 +441,61 @@ present_clean analysis below shows what clipping changes.
 If R' is BETTER than R in Columbus and not WORSE than R in Laurens, **recommend that footprint feeding for
 NoSidewalk clip each view to the side it was asked about.** The recommendation goes to Jon. Otherwise no
 recommendation either way, and the numbers are reported as found.
+
+### B2 results
+
+**What ran** (2026-12-12). B2 was committed and pushed in
+[7c73145](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/commit/7c73145e604f8f2b5b0dd0b7201e28c69ec0c7cf)
+at 22:32:13Z, before the clip was implemented. The run was `nosidewalk_side_intervals_eval.py --clip-side`, then
+`nosidewalk_side_intervals_clip_compare.py`. The geometry gates pass again. The compare step reproduces section 2's
+R and Q numbers and CIs exactly, as a check on the pairing.
+
+**Columbus, test, partial-absent vs all present (primary; 70 / 375):**
+
+| | R | R' (clipped) | M | R' - R | R' - M |
+|---|---|---|---|---|---|
+| AUC | 0.858 | 0.863 | 0.895 | +0.004 [-0.004, +0.019] | **-0.032 [-0.063, -0.005]** |
+| partial recall | 0.800 | 0.800 | 0.857 | 0.000 [0, 0] | -0.057 [-0.114, -0.014] |
+| false alarms on present | 0.155 | 0.152 | 0.181 | -0.003 [-0.008, 0.000] | |
+| precision (bar 0.90) | 0.491 | 0.496 | 0.469 | +0.004 | |
+
+**Rule:** R' vs R is **INCONCLUSIVE**: the AUC CI crosses 0, the recall difference is exactly 0, and precision is
+0.496. R' vs M is **WORSE**: the AUC upper bound is under 0.
+
+**Secondary**
+
+| | Columbus | Laurens |
+|---|---|---|
+| partial vs present: AUC R / R' / M | 0.858 / 0.863 / 0.895 | 0.874 / 0.875 / 0.901 |
+| R' - R AUC | +0.004 [-0.004, +0.019] | +0.001 [0.000, +0.005] |
+| R' vs R; R' vs M | INCONCLUSIVE; WORSE | INCONCLUSIVE; INCONCLUSIVE |
+| precision R / R' (partial vs present) | 0.491 / 0.496 | 0.900 / 0.931 |
+| full-side guard, AUC R' - Q | -0.020 [-0.032, -0.007], **fails** | +0.012 [0.000, +0.028], passes |
+| present sides flagged, R to R' | present_mixed 48 to 48, present_clean 10 to 9 | 3 to 2 |
+| `unobserved` sides, R to R' | 491 to 492 | 9 to 9 |
+
+Card c035's side: R reported 1 interval and flagged it. **R' reports none and does not flag it** (verdict
+`unobserved` under both). The clip removes exactly the artifact it was aimed at. It also removes 1 present-side
+alarm in Laurens, and nothing else changes: on every set, recall on absent sides is identical.
+
+**Present_clean as the only negatives (Columbus, declared in B2):**
+
+| test | AUC Q | AUC R | AUC R' | AUC M | R' - R | R' - M | precision R / R' / M | false alarms R / R' / M |
+|---|---|---|---|---|---|---|---|---|
+| partial vs present_clean (70 / 290) | 0.890 | 0.909 | 0.916 | **0.968** | +0.007 [-0.002, +0.024] | **-0.052 [-0.087, -0.024]** | 0.848 / 0.862 / 0.833 | 0.034 / 0.031 / 0.041 |
+| full vs present_clean (275 / 290) | 0.987 | 0.976 | 0.975 | 0.986 | -0.001 [-0.005, +0.001] | -0.011 [-0.022, -0.002] | 0.963 / 0.966 / 0.957 | |
+
+Against clean present sides, the readout's operating point looks good: false alarms 3%, precision 0.85-0.86 on
+partial sides. But min-view ranks partial sides clearly better (AUC 0.968 against 0.916), at a similar false-alarm
+rate.
+
+### B2 decision
+
+R' is not BETTER than R in Columbus (INCONCLUSIVE), so the registered rule makes **no recommendation**. Side
+clipping is correct in principle. It removes c035's artifact at no cost in recall. But at the 2-3 views per side
+here it changes 1 flagged side per city, and it does not change any conclusion of section 2. The larger finding
+stands and gets sharper: **min view ranks partial sides better than either readout arm**, significantly so in
+Columbus, and most clearly against present_clean sides.
+
+Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2) and `clip_compare.json` (all B2
+numbers, `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`).
