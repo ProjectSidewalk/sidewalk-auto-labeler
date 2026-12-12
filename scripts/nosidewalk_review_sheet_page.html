@@ -78,6 +78,8 @@
       <fieldset id="lookVerdict"><legend class="sr">Verdict for this card</legend></fieldset>
       <button type="button" id="lookNext">Next unanswered →</button>
     </div>
+    <label for="lookNote" style="display:block;margin-top:.4rem;font-size:13px">Note on this card (optional; say why for can't tell / partial)</label>
+    <textarea id="lookNote" rows="2"></textarea>
   </dialog>
 
 <script>
@@ -181,7 +183,13 @@ function loadPano(id) {
 const lv = document.getElementById('lookVerdict');
 lv.innerHTML += VERDICTS.map(([v, t]) => `<label><input type="radio" name="lookv" value="${v}"> ${t}</label>`).join('');
 lv.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => rate(lookCard, inp.value, false)));
+const lookNote = document.getElementById('lookNote');
+lookNote.addEventListener('input', () => {
+  S(lookCard).note = lookNote.value; save();
+  document.getElementById('t' + lookCard).value = lookNote.value;   // keep the card's box in step
+});
 function syncLookVerdict() {
+  lookNote.value = S(lookCard).note || '';
   const v = S(lookCard).verdict;
   lv.querySelectorAll('input').forEach(inp => { inp.checked = inp.value === v; });
 }
