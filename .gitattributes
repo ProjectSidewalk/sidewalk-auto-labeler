@@ -14,3 +14,6 @@ docs/overnight/data/nosidewalk_gemini/**/*.png binary
 # Verbatim copies of the makelab2 archive drivers; SHA256SUMS records the host's bytes.
 scripts/makelab_archive/*.sh -text
 scripts/makelab_archive/SHA256SUMS -text
+# Vendored third-party files: tests/test_review_sheet.py pins their bytes to upstream's sha256,
+# so a CRLF checkout must not rewrite them (#222).
+scripts/vendor/** text eol=lf
