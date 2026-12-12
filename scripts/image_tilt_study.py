@@ -773,6 +773,143 @@ def cmd_report(args):
                       f'{_pct(tt, 50):.2f} | {over3}/{len(ok)} |')
 
 
+# ----------------------------------------------------------------------------- 2AFC sheet
+
+PAIR_SHEET = 'tilt_pair_225'
+PAIR_SEED = 'tilt_pair_225:20261212'
+PAIR_VERDICTS = [('a', 'A'), ('b', 'B'), ('same', 'same'), ('cant_tell', "can't tell")]
+PAIR_QUESTION = 'which looks more upright?'
+PAIR_MAPPING = 'pair_mapping.csv'          # the hidden answer key; never referenced by the page
+PAIR_INTRO = '''<p>Each card shows the same Mapillary panorama twice, as two strips of four level views (front, right,
+back and left, each a 90&deg; window as a level camera would see it). Thin cyan lines are true verticals and the red
+line is the level horizon. One strip is the panorama as captured; the other has been rotated by an automatic tilt
+estimate. Which strip, <b>A</b> (top) or <b>B</b> (bottom), looks more upright: poles and building edges parallel to
+the cyan lines, the horizon on the red line? Answer <b>same</b> when neither is better and <b>can't tell</b> when the
+views do not show it. The top/bottom order and the card order are shuffled.</p>
+<p>Ratings save in this browser as you go. When you are done, press <b>Export JSON</b> and keep the file.</p>'''
+
+
+def pair_order(card_ids, seed=PAIR_SEED):
+    """{card_id: 'original' or 'levelled'}: which version is strip A, per card, from a seeded
+    hash of (seed, card id), so a card's order does not depend on which other cards exist.
+
+    Example:
+        >>> pair_order(['1'])['1'] == pair_order(['1', '9'])['1']
+        True
+    """
+    import hashlib
+    return {cid: ('original' if hashlib.sha256(f'{seed}|A|{cid}'.encode()).digest()[0] % 2 == 0
+                  else 'levelled')
+            for cid in card_ids}
+
+
+def card_rank(card_ids, seed=PAIR_SEED):
+    """The card ids in a seeded shuffled order (sha256 of seed and id)."""
+    import hashlib
+    return sorted(card_ids, key=lambda c: hashlib.sha256(f'{seed}|card|{c}'.encode()).hexdigest())
+
+
+def read_estimates(path, estimator):
+    """pano_id -> up vector from an `estimate` CSV, for one estimator; rows with no estimate
+    are left out (their card is skipped and listed in the mapping as such)."""
+    out = {}
+    with open(path, encoding='utf-8') as fh:
+        for r in csv.DictReader(fh):
+            if r['estimator'] == estimator and r['tilt_deg'] not in ('', None):
+                out[r['pano_id']] = (float(r['tilt_deg']), float(r['direction'] or 0.0))
+    return out
+
+
+def levelled_equirect(eq, up):
+    """The equirect re-rendered so `up` (pano frame) becomes the image's up, keeping the
+    camera heading at the centre column. Bilinear; same size as the input."""
+    import cv2
+    h, w = eq.shape[:2]
+    src = PanoSource(eq).with_frame(rotation_taking(LEVEL_UP, up))
+    lon = ((np.arange(w) + 0.5) / w - 0.5) * 2 * np.pi
+    lat = (0.5 - (np.arange(h) + 0.5) / h) * np.pi
+    LON, LAT = np.meshgrid(lon, lat)
+    b = np.stack([np.cos(LAT) * np.sin(LON), -np.sin(LAT), np.cos(LAT) * np.cos(LON)], -1) @ src.M.T
+    blon = np.arctan2(b[..., 0], b[..., 2])
+    blat = np.arctan2(-b[..., 1], np.hypot(b[..., 0], b[..., 2]))
+    mx = np.mod((blon / (2 * np.pi) + 0.5) * w - 0.5, w).astype(np.float32)
+    my = np.clip((0.5 - blat / np.pi) * h - 0.5, 0, h - 1).astype(np.float32)
+    return cv2.remap(src.eq_pad, mx, my, cv2.INTER_LINEAR)
+
+
+def _sheet_modules(module_dir):
+    """review_sheet and tilt_review_sheet (PR 224), imported from module_dir (default: this
+    repo's scripts/, where they live once PR 224 is merged). Reused, not copied."""
+    d = Path(module_dir) if module_dir else ROOT / 'scripts'
+    if not (d / 'review_sheet.py').exists() or not (d / 'tilt_review_sheet.py').exists():
+        sys.exit(f'review_sheet.py / tilt_review_sheet.py not found in {d}: merge PR 224, or pass '
+                 '--sheet-modules <checkout of PR 224>/scripts')
+    sys.path.insert(0, str(d))
+    import review_sheet
+    import tilt_review_sheet
+    return review_sheet, tilt_review_sheet
+
+
+def build_pair_sheet(panos_dir, estimates_csv, estimator, out, module_dir=None):
+    """Write the 2AFC page (index.html, img/<card>.jpg) and the hidden pair_mapping.csv to out.
+    Returns (number of cards, number skipped for lack of an estimate)."""
+    from PIL import Image, ImageDraw
+    review_sheet, trs = _sheet_modules(module_dir)
+    out = Path(out)
+    (out / 'img').mkdir(parents=True, exist_ok=True)
+    files = pano_files(panos_dir)
+    est = read_estimates(estimates_csv, estimator)
+    ids = card_rank([p for p in files if p in est])
+    skipped = sorted(p for p in files if p not in est)
+    order = pair_order(ids)
+    cards, mapping = [], []
+    for i, pid in enumerate(ids, 1):
+        eq = load_equirect(files[pid])
+        orig = trs.level_grid_strip(Image.fromarray(eq))
+        lev = trs.level_grid_strip(Image.fromarray(levelled_equirect(eq, up_from_tilt(*est[pid]))))
+        a, b = (orig, lev) if order[pid] == 'original' else (lev, orig)
+        w, h = a.size
+        card = Image.new('RGB', (w, 2 * h + 8), (255, 255, 255))
+        card.paste(a, (0, 0))
+        card.paste(b, (0, h + 8))
+        d = ImageDraw.Draw(card)
+        for y0, name in ((0, 'A'), (h + 8, 'B')):
+            d.rectangle([w - 30, y0 + 4, w - 6, y0 + 26], fill=(0, 0, 0))
+            d.text((w - 22, y0 + 9), name, fill=(255, 255, 255))
+        cid = f'pair-{pid}'
+        buf = io.BytesIO()
+        card.save(buf, 'JPEG', quality=88)
+        (out / 'img' / f'{cid}.jpg').write_bytes(buf.getvalue())
+        cards.append({'id': cid, 'label': f'Card {i}', 'img': f'img/{cid}.jpg',
+                      'alt': f'Card {i}: two strips of four level views of one panorama, A on top and B below'})
+        mapping.append({'card_id': cid, 'label': f'Card {i}', 'pano_id': pid,
+                        'a_is': order[pid], 'b_is': 'levelled' if order[pid] == 'original' else 'original',
+                        'estimator': estimator, 'est_tilt_deg': f'{est[pid][0]:.3f}',
+                        'est_direction_deg': f'{est[pid][1]:.3f}', 'seed': PAIR_SEED})
+    if not cards:
+        sys.exit('no pano has an estimate from that estimator')
+    doc = review_sheet.build_card_sheet(
+        sheet=PAIR_SHEET, title='Which looks more upright? (paired tilt check, #225)', intro_html=PAIR_INTRO,
+        question=PAIR_QUESTION, verdicts=PAIR_VERDICTS, cards=cards, export_name=f'{PAIR_SHEET}_verdicts.json',
+        level_grid=False, card_min_px=card.size[0])
+    (out / 'index.html').write_text(doc, encoding='utf-8', newline='\n')
+    with open(out / PAIR_MAPPING, 'w', newline='', encoding='utf-8') as fh:
+        wr = csv.DictWriter(fh, fieldnames=list(mapping[0]))
+        wr.writeheader()
+        wr.writerows(mapping)
+        for pid in skipped:
+            wr.writerow({'card_id': '', 'pano_id': pid, 'a_is': 'skipped: no estimate', 'estimator': estimator,
+                         'seed': PAIR_SEED})
+    return len(cards), len(skipped)
+
+
+def cmd_pair_sheet(args):
+    """Prints only counts, never which version is A."""
+    n, skipped = build_pair_sheet(args.panos, args.estimates, args.estimator, args.out, args.sheet_modules)
+    print(f'wrote {n} cards ({skipped} skipped, no estimate) to {Path(args.out) / "index.html"}; '
+          f'answer key {PAIR_MAPPING} beside it (keep it away from the rater)')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -790,9 +927,16 @@ def main(argv=None):
                            'to run several processes in parallel; concatenate the CSVs for report')
     p = sub.add_parser('report')
     p.add_argument('csv', nargs='+')
+    p = sub.add_parser('pair-sheet', help='2AFC page: original vs levelled, per pano')
+    p.add_argument('--panos', required=True, help='directory of pano/<id>.js (or .jpg) equirects')
+    p.add_argument('--estimates', required=True, help='an `estimate` CSV')
+    p.add_argument('--estimator', default='geocalib')
+    p.add_argument('--out', required=True, help='output directory (page, img/, hidden pair_mapping.csv)')
+    p.add_argument('--sheet-modules', help='directory holding review_sheet.py and tilt_review_sheet.py '
+                   '(default: scripts/ here, once PR 224 is merged)')
     args = ap.parse_args(argv)
     {'synthetic': cmd_synthetic, 'laurens': cmd_laurens, 'estimate': cmd_estimate,
-     'report': cmd_report}[args.cmd](args)
+     'report': cmd_report, 'pair-sheet': cmd_pair_sheet}[args.cmd](args)
 
 
 if __name__ == '__main__':

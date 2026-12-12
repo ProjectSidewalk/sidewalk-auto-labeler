@@ -90,3 +90,36 @@ def test_combine_ups_drops_an_outlier_view():
     up, sigma, n_used = its.combine_ups(ups, [1.0, 1.0, 1.0, 1.0])
     assert n_used == 3
     assert abs(its.tilt_and_direction(up)[0] - 5.0) < 1e-9
+
+
+def test_pair_order_is_per_card_and_roughly_balanced():
+    ids = [str(i) for i in range(400)]
+    order = its.pair_order(ids)
+    assert its.pair_order(ids[:7]) == {i: order[i] for i in ids[:7]}   # independent of the other cards
+    n_orig = sum(v == 'original' for v in order.values())
+    assert 160 < n_orig < 240
+    assert its.card_rank(ids) == its.card_rank(list(reversed(ids)))
+
+
+def test_pair_sheet_page_hides_the_answer_key(tmp_path):
+    """Needs PR 224's review_sheet / tilt_review_sheet and OpenCV; skipped where either is missing."""
+    import importlib.util
+    import pytest
+    if importlib.util.find_spec('cv2') is None or not (its.ROOT / 'scripts' / 'tilt_review_sheet.py').exists():
+        pytest.skip('needs OpenCV and PR 224 (scripts/review_sheet.py, scripts/tilt_review_sheet.py)')
+    from PIL import Image
+    panos = tmp_path / 'pano'
+    panos.mkdir()
+    rng = np.random.default_rng(0)
+    for pid in ('111', '222', '333'):
+        Image.fromarray(rng.integers(0, 255, (64, 128, 3), dtype=np.uint8)).save(panos / f'{pid}.png')
+    est = tmp_path / 'est.csv'
+    est.write_text('pano_id,estimator,tilt_deg,direction,confidence\n111,geocalib,10,90,1\n'
+                   '222,geocalib,0,0,1\n333,lines,5,5,1\n', encoding='utf-8')
+    n, skipped = its.build_pair_sheet(panos, est, 'geocalib', tmp_path / 'out')
+    assert (n, skipped) == (2, 1)
+    page = (tmp_path / 'out' / 'index.html').read_text(encoding='utf-8').lower()
+    for word in ('levelled', 'original', its.PAIR_MAPPING.lower(), 'est_tilt'):
+        assert word not in page
+    key = (tmp_path / 'out' / its.PAIR_MAPPING).read_text(encoding='utf-8')
+    assert 'pair-111' in key and 'skipped' in key
