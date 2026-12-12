@@ -368,3 +368,76 @@ outside the repo).
   is not a bug in `side_intervals.py`. 179 of the 1,477 Columbus panos (12%) are more than 3 m off the centreline,
   and 59 are more than 5 m off, so some of section 2's intervals (false alarms and hits alike) may have the same
   cause. The card is kept, as registered, and Jon's rating of it is read with this note.
+
+### Exploratory, not registered: PS crowd labels inside the card stretches
+
+This is an independent count, made by the coordinating session from cached PS Columbus labels
+(`scratchpad/ns_check/crowd_in_stretches.json`, not committed). It has no per-label rows here and does not bear on
+any verdict. Crowd NoSidewalk labels fall inside the shown stretch on:
+
+| group | cards with a label in the stretch |
+|---|---|
+| D1 | 41 of 48 |
+| D2 | 5 of 10 |
+| C1 | 19 of 20 |
+| C2 | 0 of 20 |
+
+181 of those 184 labels are unvalidated. This points the same way as the inventory's per-bin agreement, but
+crowd labels are not truth. Jon's blind ratings are the registered test.
+
+## Amendment B2: side-clipped footprints (2026-12-12, before any clipped run)
+
+**Why.** Card c035 (B1 build notes) showed that a view of one side can paint the other side's strip. This
+happens when its pano stands off the centreline: the frustum covers the near ground between the camera and the
+street, and 12% of Columbus panos are more than 3 m off the centreline. That near ground belongs to the side
+the view was *not* asked about.
+
+### Arm R' (the only change from R)
+
+Each view's footprint keeps only the samples on the side of the street centreline that the view was asked
+about. A sample is kept when the sign of its `d`, from a `RefSegments` holding only the view's **own** street, is
++ for a `left` view and - for a `right` view (`|d| >= 0`, so there is no minimum offset). Everything else is
+unchanged from section 2:
+
+- footprints, grids, reference streets and camera height;
+- default `SideIntervalParams`;
+- the call rule (>= 1 interval or verdict `absent`) and the score (absent fraction);
+- faces, split, strata, and the bootstrap (2,000 reps, seed 20261127);
+- the baselines Q (q75 <= 0.28) and M (min view <= 0.28), whose numbers do not change.
+
+The clip is done in the eval script; `ground_grid.py` and `side_intervals.py` are untouched. Paired
+comparisons resample the same streets for both arms.
+
+### Primary (Columbus, test, partial-absent vs all present)
+
+R' vs R and R' vs M, each with section 2's rule shape. "X" below stands for R or M.
+
+- **BETTER** if all three hold:
+  - the AUC(R') - AUC(X) CI lower bound is > 0;
+  - the partial-recall R' - X CI lower bound is > 0;
+  - R' precision on this set is >= 0.90.
+- **WORSE** if the AUC difference's CI upper bound is < 0.
+- Otherwise **INCONCLUSIVE**.
+
+Section 2 already found precision on this set far under 0.90 for every flagging arm, mostly because of
+`present_mixed` sides. So BETTER is unlikely by construction. The rule is kept as instructed, and the
+present_clean analysis below shows what clipping changes.
+
+### Secondary (reported; no effect on the decision)
+
+- **Laurens:** the same comparisons, with the same rule shape.
+- **Full-side guard:** on full-absent vs present sides, the AUC(R') - AUC(Q) CI lower bound must be > -0.03, as
+  in section 2. R' vs R on that set is reported too.
+- **False alarms by present tier (Columbus test):** how many `present_mixed` and `present_clean` sides R' flags,
+  against R's 48 and 10.
+- **Card c035's side:** R' verdict and intervals.
+- **Present_clean only as the negative set (Columbus):** partial vs present_clean and full vs present_clean,
+  with AUC, recall, false-alarm rate and precision for Q, R, R' and M, and the paired R' - R and R' - M
+  differences with CIs. Section 2 did not register this set; this amendment declares it, as a secondary
+  analysis.
+
+### Decision
+
+If R' is BETTER than R in Columbus and not WORSE than R in Laurens, **recommend that footprint feeding for
+NoSidewalk clip each view to the side it was asked about.** The recommendation goes to Jon. Otherwise no
+recommendation either way, and the numbers are reported as found.
