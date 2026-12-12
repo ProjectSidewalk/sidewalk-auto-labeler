@@ -377,6 +377,32 @@ def mapillary_pose_status(rvec):
     return POSE_OK
 
 
+# Mapillary's placeholder pose: a computed_rotation that is EXACTLY level, which is what a
+# failed reconstruction leaves (heading from the compass, level by assumption; #223). It is
+# not a measurement: panos carrying it are often tilted in the image.
+PLACEHOLDER_POSE_TILT_DEG = 1e-6
+
+
+def is_placeholder_pose(rvec):
+    """True when a Mapillary rotation is POSE_OK and level to within PLACEHOLDER_POSE_TILT_DEG.
+
+    Measured as the horizontal part of the camera's down axis (sin of the tilt), not as
+    opensfm_pose's tilt_deg: that is acos(up), which near 1.0 cannot resolve below about
+    1.2e-6 deg, so an exactly level pose whose up component rounds two float steps below 1.0
+    reads 1.207e-6 and would fail a `tilt_deg < 1e-6` test. 60 of the 475 placeholder panos
+    in the nine Mapillary runs sit on that edge (#222 review B1).
+
+    Example (Annapolis pano 206266861479582: 1.2074e-6 deg by acos, 2.1e-12 exactly):
+        >>> rv = [1.4657859134922, -0.66736256892659, 0.66736256892659]
+        >>> opensfm_pose(rv)['tilt_deg'] < 1e-6, is_placeholder_pose(rv)
+        (False, True)
+    """
+    if mapillary_pose_status(rvec) != POSE_OK:
+        return False
+    R = rotation_matrix(rvec)
+    return math.hypot(R[1][0], R[1][1]) < math.radians(PLACEHOLDER_POSE_TILT_DEG)
+
+
 def mapillary_pitch_roll(rvec):
     """(camera_pitch, camera_roll) in degrees for a pano block, from Mapillary's
     `computed_rotation`, or (None, None) when mapillary_pose_status is not POSE_OK.

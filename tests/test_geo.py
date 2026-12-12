@@ -360,3 +360,42 @@ def test_spacing_index_juneau_pair_from_rampnet_250():
     idx = LatLngSpacingIndex(30.0)
     idx.add(58.303391885291, -134.41809303219)
     assert not idx.far_enough(58.30353317289, -134.41806125281)
+
+
+def test_placeholder_pose_survives_acos_rounding():
+    """#222 review B1: acos near 1 cannot resolve below ~1.2e-6 deg, so an exactly level pose
+    whose up component rounds two float steps below 1.0 read as 1.207e-6 deg and slipped past
+    a `tilt_deg < 1e-6` test. The helper measures the horizontal part of the camera's down
+    axis instead. Annapolis pano 206266861479582 (1.2074e-6 deg in floats, 2.1e-12 exact)."""
+    rv = [1.4657859134922, -0.66736256892659, 0.66736256892659]          # annapolis 206266861479582
+    assert geo.opensfm_pose(rv)['tilt_deg'] >= 1e-6                      # the old rule misses it
+    assert geo.is_placeholder_pose(rv)
+    assert geo.is_placeholder_pose([math.pi / 2, 0.0, 0.0])
+    assert not geo.is_placeholder_pose([math.pi / 2, 1e-4, 0.0])         # 0.0057 deg: a measurement
+    assert not geo.is_placeholder_pose([math.pi, 0.0, 0.0])              # over-tilt
+    assert not geo.is_placeholder_pose(None) and not geo.is_placeholder_pose([1, 2])
+    # Every level rotation about a vertical axis, at many headings: some hit the rounding edge.
+    edge = 0
+    for i in range(720):
+        h = math.radians(i / 2)
+        # world->camera for a level camera at heading h: quarter turn about east, then yaw.
+        R = [[math.cos(h), -math.sin(h), 0.0], [0.0, 0.0, -1.0], [math.sin(h), math.cos(h), 0.0]]
+        rv = _rvec_from_matrix(R)
+        edge += geo.opensfm_pose(rv)['tilt_deg'] >= 1e-6
+        assert geo.is_placeholder_pose(rv), i
+    assert edge > 0, 'no heading hit the acos rounding edge; the test no longer pins B1'
+
+
+def _rvec_from_matrix(R):
+    """Inverse Rodrigues (test helper)."""
+    tr = R[0][0] + R[1][1] + R[2][2]
+    th = math.acos(max(-1.0, min(1.0, (tr - 1) / 2)))
+    if th < 1e-12:
+        return [0.0, 0.0, 0.0]
+    if math.pi - th < 1e-6:
+        x = math.sqrt(max(0.0, (R[0][0] + 1) / 2))
+        y = math.sqrt(max(0.0, (R[1][1] + 1) / 2)) * (1 if R[0][1] >= 0 else -1)
+        z = math.sqrt(max(0.0, (R[2][2] + 1) / 2)) * (1 if R[0][2] >= 0 else -1)
+        return [th * x, th * y, th * z]
+    s = 2 * math.sin(th)
+    return [th * (R[2][1] - R[1][2]) / s, th * (R[0][2] - R[2][0]) / s, th * (R[1][0] - R[0][1]) / s]

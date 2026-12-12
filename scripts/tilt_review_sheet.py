@@ -6,7 +6,7 @@ degrees): how many are actually tilted in the image? Jon rates each by eye in lo
 Strata, drawn from the local run records of the nine Mapillary runs in RUNS:
   over_tilt    every pano whose pose geo.mapillary_pose_status calls POSE_OVER_TILT (a census;
                25 of the 30 are clovis, so results are reported per run).
-  placeholder  panos whose computed_rotation is exactly level (tilt under 1e-6 degrees), drawn
+  placeholder  panos whose computed_rotation is exactly level (geo.is_placeholder_pose), drawn
                by sequence, because a fallen rig stays fallen: every sequence with LARGE_MIN or
                more such panos, plus N_SMALL_SEQS of the others allocated to runs in proportion
                to their sequence counts (at least one per run that has any); up to PER_SEQ panos
@@ -53,7 +53,6 @@ OUT = ROOT / 'docs/data/tilt_check_223'
 RUNS = ('annapolis', 'budapest_district5', 'clovis', 'desmoines_crosswalk', 'juneau_expansion', 'laurens',
         'morgantown', 'richmond', 'rio_linda')
 SEED = 'tilt_check_223:20261211'
-PLACEHOLDER_TILT_DEG = 1e-6        # placeholder_pose_panos on #221
 LARGE_MIN = 10
 N_SMALL_SEQS = 18
 PER_SEQ = 2
@@ -74,7 +73,7 @@ def classify(rvec):
         return 'over_tilt'
     if status != geo.POSE_OK:
         return None
-    return 'placeholder' if geo.opensfm_pose(rvec)['tilt_deg'] < PLACEHOLDER_TILT_DEG else 'ok'
+    return 'placeholder' if geo.is_placeholder_pose(rvec) else 'ok'
 
 
 def load_panos(runs_root, runs=RUNS):

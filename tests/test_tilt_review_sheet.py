@@ -34,6 +34,8 @@ def test_classify_matches_the_rules():
     assert trs.classify(TILTED) == 'ok'
     assert trs.classify(UPSIDE) == 'over_tilt'
     assert trs.classify(None) is None and trs.classify([1, 2]) is None
+    # B1: level, but acos reads 1.207e-6 deg (two float steps below up = 1.0)
+    assert trs.classify([1.4657859134922, -0.66736256892659, 0.66736256892659]) == 'placeholder'
 
 
 def test_draw_strata_allocation_weights_and_stability(monkeypatch, tmp_path):
