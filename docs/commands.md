@@ -1582,6 +1582,25 @@ python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/va
     --results runs/juneau/results.jsonl --out docs/overnight/data/crosswalk_fp_filters
 ```
 
+## Image tilt study (overnight, #225)
+
+```bash
+# IMAGE TILT. World-up from the pixels on four 90-degree views: LSD line lean (RANSAC, pole gate,
+# level/sky prior) and GeoCalib per view (inverse-variance combine, 9-frame coarse search so a fallen
+# rig is reachable). Scored on Laurens panos leveled by their SfM pose and rotated by known tilts, and
+# on the raw Laurens panos against SfM. Own venv (numpy, pillow, opencv-python-headless, torch,
+# geocalib from github.com/cvg/GeoCalib); none of it is in requirements.txt. GeoCalib: ~13 s/pano on an
+# RTX 3070, line lean ~0.5 s on CPU. `estimate` prints only a row count and refuses a path in the repo
+# (for blind sheets). `pair-sheet` builds a 2AFC page (as captured vs levelled, shuffled; answer key in
+# pair_mapping.csv beside it) and `score-sheet` scores estimates against an exported verdicts JSON.
+# Doc: docs/image-tilt-study.md.
+python scripts/image_tilt_study.py synthetic --panos <dir of pano/<id>.js> \
+    --results runs/laurens/results.jsonl --out <scratch>/syn.csv   # --estimators, --shard k/n
+python scripts/image_tilt_study.py laurens --panos <dir> --results runs/laurens/results.jsonl --out <scratch>/laurens.csv
+python scripts/image_tilt_study.py report <scratch>/*.csv
+python scripts/image_tilt_study.py estimate --panos <sheet>/pano --out <outside the repo>/estimates.csv
+```
+
 ## Overnight figures
 
 ```bash
