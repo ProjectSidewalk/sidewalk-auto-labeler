@@ -5,6 +5,12 @@ Message Batches API, with a Seattle dev tau of 0.28. Code: `scripts/nosidewalk_c
 `docs/overnight/data/nosidewalk_claude_rural/`. Written by Claude Opus 5.5 (`claude-opus-5-5`). Approved by
 Jon Froehlich (2026-12-12): a cap of $10, paid from a Claude subscription's monthly API credit.
 
+**Result in brief** (section 2): Laurens only; Columbus has no imagery on this machine and needs a fetch.
+On 31 test faces / 132 views, Sonnet's AUC is 0.933 [0.848, 0.995] (faces) and 0.905 [0.850, 0.956] (views),
+against Seattle's 0.989 and 0.947: non-inferiority is **not shown**, so the pre-registered verdict is
+**INCONCLUSIVE** (not unfit). **Seattle's tau 0.28 does not transfer** (recall 0.33); a Laurens dev tau of
+0.7575 gives recall 0.81 at precision 1.0. Spend $0.60.
+
 ## 1. Pre-registration (committed and pushed before any API call)
 
 **Question.** On rural and small-town streets, does Sonnet 5.5 keep the ranking quality it showed on Seattle
@@ -120,3 +126,112 @@ only), on the cards whose view was rendered: Jon's `none` or `partial` as absent
 
 **Not done here:** Columbus (no local imagery), Opus or Haiku, other prompts or effort levels, any re-render
 or re-fetch.
+
+<!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
+
+## 2. Results (Laurens test split, read once)
+
+**What ran** (2026-12-12). Pre-registration 832496d pushed at 16:38:35Z. One Message Batches API batch of
+326 views (`msgbatch_014VU29XsK7gUWgL2NZBDJYF`), submitted right after, all 326 `succeeded`, all `end_turn`:
+0 refusals, 0 `max_tokens`, 0 unparsed, 0 `cannot_tell`. **Spend $0.602** from `usage` at list batch prices
+($1.85 per 1,000 views, the same as PR 230's Seattle run).
+
+Seattle comparator, recomputed from PR 230's committed files with the same bootstrap (it reproduces PR 230's
+row): faces 0.989 [0.982, 0.994] weighted AUC, precision 0.965, recall 0.903 at 0.28; views (unweighted)
+0.947 [0.934, 0.959].
+
+### Primary (native views, both sources, gravel relabel applied)
+
+31 test faces (21 absent, 10 present) and 132 test views; dev 24 faces (17 absent, 7 present).
+
+| number | Laurens | Seattle (PR 230) | Laurens minus Seattle | non-inferior (lower bound > -0.05)? |
+|---|---|---|---|---|
+| face AUC | **0.933** [0.848, 0.995] | 0.989 [0.982, 0.994] | -0.055 [-0.143, +0.007] | **not shown** |
+| view AUC | **0.905** [0.850, 0.956] | 0.947 [0.934, 0.959] | -0.042 [-0.096, +0.010] | **not shown** |
+| one-sided streets AUC (faces) | 0.75 (2 streets, descriptive) | 0.895 | | |
+| precision / recall at Seattle tau 0.28 (faces) | 1.000 / **0.333** [0.19, 0.43] | 0.965 / 0.903 | | |
+| Laurens dev tau (recall 0.67 on dev) | **0.7575** | 0.28 | | |
+| precision / recall at Laurens tau (faces) | 1.000 / **0.810** [0.67, 0.95] | | | |
+| precision / recall at 0.28 (views) | 0.981 / 0.627 | 0.880 / 0.906 | | |
+| precision / recall at Laurens tau (views) | 0.955 / 0.759 | | | |
+
+The precision CIs at the face level are [1.0, 1.0] because no present test face was called absent at either
+tau; with only 10 present faces that says little about the false-alarm rate.
+
+**Seattle's tau does not transfer: NEEDS PER-DOMAIN TAU.** At 0.28, Sonnet finds a third of Laurens's absent
+faces (recall 0.33 < 0.52); the Laurens dev tau, 0.7575, recalls 0.81 on test at precision 1.0. The reason
+is visible per view: Sonnet answers `yes` (sidewalk present) on 33% of the views of absent Laurens faces (43 of
+131), against 7% in Seattle (84 of 1,173), and q75 pooling lifts a face to its upper views, so absent faces
+pool to high scores. Many Laurens absent faces are partial (61 of 144 in #209: the sidewalk "ends abruptly"),
+where a `yes` on some views is correct. On full absent faces only (`truth_full`) view recall at 0.28 rises to
+0.78.
+
+**Verdict (pre-registered rule): INCONCLUSIVE.** Not UNFIT: both AUC upper bounds (0.995, 0.956) are above
+0.90, and precision is high. Not FIT: face AUC 0.933 is under the 0.95 teacher bar, and non-inferiority to
+Seattle is not shown for faces or views (both lower bounds below -0.05). The point estimates sit 0.04-0.06
+below Seattle, and the intervals allow anything from parity to a 0.14 drop.
+
+### Secondary analyses (do not change the verdict)
+
+| analysis | test faces / views | face AUC | view AUC | tau | label |
+|---|---|---|---|---|---|
+| Mapillary only | 10 / 77 | 1.000 (9 absent, 1 present: degenerate) | 0.926 [0.871, 0.971] | no dev tau (1 present dev face) | INCONCLUSIVE |
+| GSV only | 6 / 55 | 0.75 [0.5, 1.0] | 0.868 [0.771, 0.952] | no dev tau (0 present dev faces) | INCONCLUSIVE |
+| with the low-res arm | 31 / 132 | 0.933 | 0.905 | 0.765 | INCONCLUSIVE, NEEDS PER-DOMAIN TAU |
+| no gravel relabel | 31 / 132 | 0.933 | 0.905 | 0.7425 | INCONCLUSIVE, NEEDS PER-DOMAIN TAU |
+| full absent faces only | 17 / 89 | 0.900 [0.714, 1.0] | 0.934 [0.864, 0.994] | 0.73 | INCONCLUSIVE, NEEDS PER-DOMAIN TAU |
+
+The low-res arm and the relabel touch only dev streets (the review sheet was built on dev), so they move only
+the dev tau (0.7425-0.765), never a test number. GSV views rank worse than Mapillary views (0.87 vs 0.93), the
+reverse of #209's segmentation arm, but on 55 and 77 views the difference is not resolved.
+
+**Exploratory, Jon's review sheet (#221, dev streets):** on 57 of the 58 cards (1 `cant_tell` dropped), view AUC
+0.922 against Jon's verdict (`none` or `partial` = absent). At 0.28 Sonnet called 7 of Jon's 8 absent views
+absent and 5 of his 49 sidewalk views absent.
+
+## 3. What it means for #220
+
+- **Sonnet still ranks rural sides well, but less well than in Seattle, and this sample cannot say by how
+  much.** Face AUC 0.93, view AUC 0.91: usable for ranking, not shown to be Seattle-grade.
+- **A teacher label for rural streets needs a per-domain threshold.** With Seattle's 0.28, Sonnet labels would
+  miss two thirds of rural absent sides; a Laurens tau near 0.75 recovers about 0.8 recall without false alarms
+  in this sample. Choosing it needs a few dev faces per domain, which the inventory cities (Columbus) can supply.
+- **Partial sides are the main rural difficulty**, as for the segmentation arm (#209): a per-face yes/no
+  teacher with q75 pooling turns "ends abruptly" into "present". Teacher labels for training should be per
+  view, or the along-side profile (#212), not per face.
+- **To settle it** (not done here: no download allowed): Sonnet on all 3,006 #209 views (about $5.60 at batch
+  prices) once they are back on disk (the lab-share archive, or a re-fetch), and Columbus GSV views per
+  inventory segment.
+
+## 4. Caveats
+
+- **Small sample from leftovers.** 131 of #209's 1,502 panoramas happened to be on disk; they are not a random
+  sample of Laurens (they come from RampNet benchmark and crosswalk-track selections). 31 test faces.
+- **Not #209's bytes.** Same panoramas and view geometry, but rendered from native-resolution copies
+  resized here, not from the exact JPEGs #209 segmented.
+- **Mixed sources per face** in the primary analysis (Seattle was GSV only).
+- **Different weighting**: Laurens faces weigh 1, Seattle faces carry population weights.
+- **Expert labels as truth**: a face without a NoSidewalk label is "present", even where nobody labelled a real gap
+  (the review sheet found up to 5 such views on dev).
+- Spend is estimated from `usage` at list prices, not reconciled with the Console.
+
+## 5. Replication
+
+```bash
+# Inventory of local panoramas (paths + sizes) -> laurens_local_panos.json, then:
+python scripts/nosidewalk_claude_rural.py render --inventory laurens_local_panos.json   # views.csv + JPEGs
+python scripts/nosidewalk_claude_rural.py batch     # ANTHROPIC_API_KEY scoped to the command
+python scripts/nosidewalk_claude_rural.py score --sheet-dir <#221>/docs/nosidewalk-phase0/review_sheet
+python scripts/nosidewalk_claude_rural.py ledger
+```
+
+| number | file | key |
+|---|---|---|
+| all registered numbers | `metrics.json` | `analyses.<name>.point`, `.ci95`, `.non_inferiority`, `.tau_transfer`, `.verdict` |
+| Seattle comparator | same | `seattle_sonnet_test` |
+| failures, cost | same | `failures`, `cost` |
+| review sheet | same | `jon_review_sheet` |
+| per-face scores (primary) | `face_scores.csv` | `score` |
+| per-view answers | `answers_sonnet_p1_laurens.csv` | `answer`, `confidence`, `p_present`, tokens, `usd` |
+| views and their sources | `views.csv` | `arm`, `sha256`, `source_path` |
+| tokens and USD per call | `usage_ledger.jsonl` | `kind: call` rows |
