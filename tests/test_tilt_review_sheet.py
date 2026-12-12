@@ -1,11 +1,15 @@
 """The #223 tilt sheet's draw (scripts/tilt_review_sheet.py), from synthetic records."""
 import csv
+import io
 import json
 import math
 
 import pytest
 
+import numpy as np
+import review_sheet
 import tilt_review_sheet as trs
+from PIL import Image
 
 LEVEL = [math.pi / 2, 0.0, 0.0]            # exactly level: the placeholder
 TILTED = [math.pi / 2, 0.1, 0.0]           # an ordinary pose, a few degrees off
@@ -116,9 +120,10 @@ def test_page_refuses_until_every_image_is_fetched_and_shuffles(tmp_path):
             w.writerow({'pano_id': pid, 'run': 'r', 'sequence': 's', 'stratum': 'control'})
     for d in ('img', 'pano'):
         (tmp_path / d).mkdir()
+    pano = review_sheet.pano_script('x', _jpeg_bytes(Image.new('RGB', (64, 32), (90, 120, 150))))
     for pid in ids:
         (tmp_path / 'img' / f'{pid}.jpg').write_bytes(b'x')
-        (tmp_path / 'pano' / f'{pid}.js').write_text('x', encoding='ascii')
+        (tmp_path / 'pano' / f'{pid}.js').write_text(pano, encoding='ascii')
     (tmp_path / 'pano' / '103.js').unlink()                   # missing
     with pytest.raises(SystemExit, match='Run fetch first'):
         trs.page(tmp_path)
@@ -126,13 +131,82 @@ def test_page_refuses_until_every_image_is_fetched_and_shuffles(tmp_path):
     with pytest.raises(SystemExit, match='Run fetch first'):
         trs.page(tmp_path)
     assert not (tmp_path / 'index.html').exists()
-    (tmp_path / 'pano' / '103.js').write_text('x', encoding='ascii')
+    (tmp_path / 'pano' / '103.js').write_text(pano, encoding='ascii')
     html = trs.page(tmp_path).read_text(encoding='utf-8')
+    assert 'rs-reference' not in html.split('<body>')[1]              # no reference pano fetched: no section
+    assert sorted(f.name for f in (tmp_path / 'grid').iterdir()) == sorted(f'{pid}.jpg' for pid in ids)
+    assert Image.open(tmp_path / 'grid' / '100.jpg').size == (4 * trs.GRID_VIEW_PX, trs.GRID_VIEW_PX)
+    (tmp_path / 'reference').mkdir()
+    (tmp_path / 'reference' / f'{trs.REFERENCE_PANO}.js').write_text(pano, encoding='ascii')
+    html = trs.page(tmp_path).read_text(encoding='utf-8')
+    assert html.count('class="rs-ref-fig"') == len(trs.REFERENCE_ROLLS) and 'rolled 45 degrees' in html
+    assert '<details class="rs-panel rs-reference" open>' in html
     shown_order = [m for m in __import__('re').findall(r'<article class="rs-card" id="card-(\d+)"', html)]
     assert shown_order == sorted(ids, key=lambda pid: trs._rank('card', pid)) and shown_order != ids
     shown = html.split('<body>')[1].split('<script>')[0] + html.split('rsMount(')[1]   # body and card config
     for word in ('over_tilt', 'placeholder', 'stratum', 'sfm_tilt', 'control'):      # blind: nothing about pose
         assert word not in shown
+    # The reference panorama must never be a card: page refuses it.
+    with open(tmp_path / 'selection.csv', 'a', encoding='utf-8', newline='') as f:
+        csv.DictWriter(f, fieldnames=trs.COLS).writerow({'pano_id': trs.REFERENCE_PANO, 'run': 'r', 'sequence': 's',
+                                                          'stratum': 'control'})
+    (tmp_path / 'img' / f'{trs.REFERENCE_PANO}.jpg').write_bytes(b'x')
+    (tmp_path / 'pano' / f'{trs.REFERENCE_PANO}.js').write_text(pano, encoding='ascii')
+    with pytest.raises(SystemExit, match='reference panorama'):
+        trs.page(tmp_path)
+
+
+def test_reference_panorama_is_not_a_card():
+    """Jon must not see a card's scene, unrotated and labelled, before rating it."""
+    ids = {r['pano_id'] for r in trs.read_selection(trs.OUT)}
+    assert len(ids) == 100 and trs.REFERENCE_PANO not in ids
+
+
+def _jpeg_bytes(img):
+    buf = io.BytesIO()
+    img.save(buf, 'JPEG', quality=95)
+    return buf.getvalue()
+
+
+def _lean_deg(view):
+    """Lean of the one dark vertical stripe in a perspective view: degrees from vertical,
+    positive when its top is to the right. Uses the stripe's centre column in the top and
+    bottom quarters."""
+    a = np.asarray(view.convert('L'), dtype=float)
+    n = a.shape[0]
+    def centre(rows):
+        cols = np.arange(a.shape[1])
+        w = np.clip(128 - a[rows], 0, None)                   # dark pixels
+        return float((w * cols).sum() / w.sum())
+    top, bot = centre(slice(n // 8, n // 4)), centre(slice(3 * n // 4, 7 * n // 8))
+    return math.degrees(math.atan2(top - bot, (7 * n // 8 + 3 * n // 4) / 2 - (n // 8 + n // 4) / 2))
+
+
+def test_level_grid_views_keep_verticals_and_show_roll():
+    """A synthetic equirect with one black vertical stripe at heading 0 (the front) and one at
+    180 (the back): level, the stripe is vertical in the front and back views; rolled 10 deg, it
+    leans 10 deg, top right in the front view and top left in the back view. The right view of a
+    level horizon band keeps it at mid-height; rolled, the horizon moves."""
+    w, h = 2048, 1024
+    eq = np.full((h, w, 3), 230, dtype=np.uint8)
+    for col in (w // 2, 0):                                  # heading 0 and 180
+        eq[h // 8: 7 * h // 8, (col - 6) % w: (col - 6) % w + 12] = 0
+    eq[:, w // 2 + w // 4 - 3: w // 2 + w // 4 + 3, :] = 230  # nothing at the right heading
+    for roll, sign in ((0, 0), (10, 1), (-10, -1)):
+        front = _lean_deg(trs.perspective(eq, 0, 240, roll_deg=roll))
+        back = _lean_deg(trs.perspective(eq, 180, 240, roll_deg=roll))
+        assert abs(front - sign * 10) < 1.0 and abs(back + sign * 10) < 1.0, (roll, front, back)
+    # horizon: a level dark band at the equator, seen in the right view
+    eq2 = np.full((h, w, 3), 230, dtype=np.uint8)
+    eq2[h // 2 - 4: h // 2 + 4] = 0
+    def band_row(v):
+        a = np.asarray(v.convert('L'), dtype=float)[:, 100:140].mean(axis=1)
+        return int(np.argmin(a))
+    assert abs(band_row(trs.perspective(eq2, 90, 240)) - 120) <= 2
+    up = band_row(trs.perspective(eq2, 90, 240, roll_deg=10))
+    assert abs(up - 120) > 15                                # tan(10 deg) x f(=120) = 21 px
+    strip = trs.level_grid_strip(Image.fromarray(eq), size=200)
+    assert strip.size == (800, 200)
 
 
 # The draw of synthetic() under SEED (N_SMALL_SEQS 5, N_CONTROLS 9 with 2 tilted), recorded
@@ -210,6 +284,24 @@ def test_fetch_one_marks_only_a_graph_400_or_404_gone(monkeypatch, tmp_path):
     assert run([R(400)]) == ('gone', 'Graph API 400')
     assert run([R(500)] * 3) == ('failed', 'Graph API 500')
     assert run([meta, requests.Timeout()] * 3) == ('failed', 'image: Timeout')     # N20: not "200"
+    assert run([R(200, {})]) == ('gone', 'Graph API: no thumb_2048_url')            # review 2 R6
+
+
+def test_token_blank_env_and_atomic_write(monkeypatch, tmp_path):
+    """Review 2 R6/G8: a blank env token falls through to .env; a failed write leaves no .tmp."""
+    monkeypatch.setenv('MAPILLARY_ACCESS_TOKEN', '   ')
+    monkeypatch.setattr(trs, 'ROOT', tmp_path)
+    (tmp_path / '.env').write_text('OTHER=1\nMAPILLARY_ACCESS_TOKEN="from-dotenv"\n', encoding='utf-8')
+    assert trs.token() == 'from-dotenv'
+    (tmp_path / '.env').write_text('MAPILLARY_ACCESS_TOKEN=\n', encoding='utf-8')
+    with pytest.raises(SystemExit, match='not set'):
+        trs.token()
+    target = tmp_path / 'f.jpg'
+    trs._write_atomic(target, b'one')
+    monkeypatch.setattr(trs.os, 'replace', lambda a, b: (_ for _ in ()).throw(OSError('disk full')))
+    with pytest.raises(OSError):
+        trs._write_atomic(target, b'two')
+    assert target.read_bytes() == b'one' and not (tmp_path / 'f.jpg.tmp').exists()
     assert not (tmp_path / 'i.jpg').exists()
 
 
@@ -224,6 +316,8 @@ def test_select_records_and_checks_its_frame(tmp_path, monkeypatch):
         (runs / run / 'results.jsonl').write_text(rec(run + '1', 's', LEVEL) + rec(run + '2', 't', TILTED),
                                                   encoding='utf-8')
     monkeypatch.setattr(trs, 'N_SMALL_SEQS', 9)
+    monkeypatch.setattr(trs, 'N_CONTROLS', 9)
+    monkeypatch.setattr(trs, 'N_TILTED_CONTROLS', 0)
     out = tmp_path / 'out'
     trs.select(runs, out)
     side = json.loads((out / 'selection.json').read_text(encoding='utf-8'))
@@ -233,7 +327,26 @@ def test_select_records_and_checks_its_frame(tmp_path, monkeypatch):
         f.write(rec('new', 'u', TILTED))
     with pytest.raises(SystemExit, match='laurens'):
         trs.select(runs, out)
+    monkeypatch.setattr(trs, 'OUT', out)                                      # main() writes to OUT
+    trs.main(['select', '--runs-root', str(runs), '--accept-changed-records'])   # the CLI passes the flag
+    # Review 2 R6/R11: same line count, other content; the seed or rule; a lost or broken record.
     trs.select(runs, out, accept_changed_records=True)
+    body = (runs / 'laurens' / 'results.jsonl').read_text(encoding='utf-8')
+    (runs / 'laurens' / 'results.jsonl').write_text(body.replace('laurens2', 'laurensX'), encoding='utf-8')
+    with pytest.raises(SystemExit, match='laurens'):
+        trs.select(runs, out)
+    trs.select(runs, out, accept_changed_records=True)
+    good = (out / 'selection.json').read_text(encoding='utf-8')
+    (out / 'selection.json').write_text(good.replace(trs.SEED, 'other-seed'), encoding='utf-8')
+    with pytest.raises(SystemExit, match='other-seed'):
+        trs.select(runs, out)
+    (out / 'selection.json').write_text('{broken', encoding='utf-8')
+    with pytest.raises(SystemExit, match='not valid JSON'):
+        trs.select(runs, out)
+    (out / 'selection.json').unlink()
+    with pytest.raises(SystemExit, match='does not'):
+        trs.select(runs, out)
+    (out / 'selection.json').write_text(good, encoding='utf-8')
     (runs / 'clovis' / 'results.jsonl').unlink()
     with pytest.raises(SystemExit, match='clovis'):
         trs.select(runs, out)

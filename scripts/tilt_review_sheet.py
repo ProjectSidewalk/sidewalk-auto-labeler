@@ -15,25 +15,33 @@ Strata, drawn from the local run records of the nine Mapillary runs in RUNS:
                where the first factor is 1 for an always-included sequence.
   control      15 ordinary-pose panos under 15 degrees of SfM tilt, spread over the runs, at
                most one per sequence: they keep the sheet blind and give a false-alarm rate.
-  control_tilted  5 ordinary-pose panos with SfM tilt 15 to 40 degrees, spread the same way: a
-               real, known tilt, so they give a miss rate (review S4). No population rate
-               comes from either control stratum.
+  control_tilted  5 ordinary-pose panos with SfM tilt 15 to 40 degrees, spread the same way.
+               They test whether a high SfM tilt shows in the image at all (#223's premise); a
+               high SfM tilt on an ordinary pose does not prove a tilted image, so a 'level'
+               verdict here is not a miss (review 2 R1).
+  Neither control stratum has a known answer. Score both by their recorded SfM tilt band
+  (sfm_tilt_deg in selection.csv), not as 'level expected' (review 2, decision 2). No
+  population rate comes from either control stratum.
 
 Every pick is a ranking by sha256(SEED, ...), per run, per sequence, per pano, so excluding a
-pano (unavailable.txt) changes only its own sequence's (or stratum's) pick. The page shows the
-whole equirect, shuffled, with nothing about pose or stratum. Scoring (later, under #223) must
+pano (unavailable.txt) changes only its own sequence's (or stratum's) pick. The page shows each
+card as four level-grid views (front, right, back, left; see level_grid_strip), shuffled, with
+nothing about pose or stratum. A reference section above the cards shows one panorama that is
+not a card (REFERENCE_PANO), rolled by known angles and rendered the same way. Scoring (later, under #223) must
 use the weights: the draw is not a simple random sample.
 
 Usage:
     python scripts/tilt_review_sheet.py select --runs-root <checkout>/runs   # -> selection.csv + .json
-    python scripts/tilt_review_sheet.py fetch    # Graph API -> img/ and pano/ (gitignored)
-    python scripts/tilt_review_sheet.py page     # -> index.html (gitignored); refuses until fetch is complete
+    python scripts/tilt_review_sheet.py fetch    # Graph API -> img/, pano/, reference/ (gitignored)
+    python scripts/tilt_review_sheet.py page     # -> grid/, index.html (gitignored), from local files only;
+                                                 #    refuses until fetch is complete
 
 A pano Mapillary no longer serves is appended to unavailable.txt by fetch; re-run select (which
 replaces it within its own sequence or stratum, leaving every other card), then fetch and page.
 Needs MAPILLARY_ACCESS_TOKEN in the environment or in the checkout's .env; it is never printed.
 """
 import argparse
+import base64
 import csv
 import hashlib
 import io
@@ -45,6 +53,9 @@ import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
+import numpy as np
+from PIL import Image, ImageDraw
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
@@ -55,16 +66,22 @@ OUT = ROOT / 'docs/data/tilt_check_223'
 RUNS = ('annapolis', 'budapest_district5', 'clovis', 'desmoines_crosswalk', 'juneau_expansion', 'laurens',
         'morgantown', 'richmond', 'rio_linda')
 SEED = 'tilt_check_223:20261211'
+PLACEHOLDER_RULE = 'geo.is_placeholder_pose'   # recorded in selection.json and checked on re-select
 LARGE_MIN = 10
 N_SMALL_SEQS = 18
 PER_SEQ = 2
 N_CONTROLS = 20
-N_TILTED_CONTROLS = 5                # of the 20: a known real tilt, for a miss rate (review S4)
+N_TILTED_CONTROLS = 5                # of the 20: high SfM tilt; does it show in the image? (review 2 R1)
 CONTROL_LEVEL_DEG = (0.0, 15.0)  # level controls: ordinary pose under 15 deg
 TILTED_CONTROL_DEG = (15.0, 40.0)    # tilted controls: ordinary pose, 15 to 40 deg
 COLS = ['pano_id', 'run', 'sequence', 'stratum', 'sfm_tilt_deg', 'seq_count', 'seq_drawn', 'weight']
 STRATA = ('over_tilt', 'placeholder', 'control', 'control_tilted')
-CARD_PX = (1024, 512)              # the card shows the whole equirect
+CARD_PX = (1024, 512)              # fetch's flattened equirect (the zoom view's placeholder image)
+GRID_VIEW_PX = 320                 # each of the four level-grid views, square, 90 deg hfov
+GRID_VIEWS = ((0, 'front'), (90, 'right'), (180, 'back'), (270, 'left'))   # heading from the centre column
+GRID_SPACING_PX = 50               # cyan plumb lines
+REFERENCE_PANO = '605609095941616'   # laurens, ordinary pose, SfM tilt 1.26 deg; never a card
+REFERENCE_ROLLS = (0, 2, 5, 10, 20, 45, 90)
 UA = {'User-Agent': 'sidewalk-auto-labeler-review-sheet/1.0'}
 SHEET = 'tilt_check_223'
 VERDICTS = [('level', 'level'), ('slight_tilt', 'slight tilt'), ('strong_tilt', 'strong tilt'),
@@ -199,6 +216,9 @@ def _controls(panos, unavailable, stratum, tilt_range, n, tag):
         ranked = sorted((s for s in seqs if seqs[s]), key=lambda s: _rank(tag + 'ctrl-seq', run, s))
         for seq in ranked[:per_run[run]]:
             out.append(_row(min(seqs[seq], key=lambda p: _rank(tag + 'ctrl', p['pano_id'])), stratum))
+    if len(out) < n:                       # never a short stratum without saying so (review 2 R11, G7)
+        raise ValueError(f'{stratum}: only {len(out)} of {n} controls could be drawn (too few sequences '
+                         f'with SfM tilt in [{lo}, {hi}) in some run)')
     return out
 
 
@@ -240,8 +260,19 @@ def select(runs_root, out=OUT, accept_changed_records=False):
                  'The draw needs all nine runs.')
     records = fingerprint(runs_root)
     side = out / 'selection.json'
-    if side.exists() and not accept_changed_records:
-        before = json.loads(side.read_text(encoding='utf-8')).get('records', {})
+    if not accept_changed_records:
+        if not side.exists() and (out / 'selection.csv').exists():
+            sys.exit('select: selection.csv exists but selection.json does not, so the frame cannot be checked; '
+                     'restore it from git, or pass --accept-changed-records to draw afresh.')
+        try:
+            recorded = json.loads(side.read_text(encoding='utf-8')) if side.exists() else {}
+        except ValueError as e:
+            sys.exit(f'select: selection.json is not valid JSON ({e}); restore it from git.')
+        if recorded and (recorded.get('seed'), recorded.get('placeholder_rule')) != (SEED, PLACEHOLDER_RULE):
+            sys.exit(f'select: selection.json records seed {recorded.get("seed")!r} and rule '
+                     f'{recorded.get("placeholder_rule")!r}, not this script\'s {SEED!r} and {PLACEHOLDER_RULE!r}.')
+        before = recorded.get('records', {}) if recorded else None
+    if not accept_changed_records and before is not None:
         changed = sorted(r for r in RUNS if before.get(r) != records[r])
         if changed:
             sys.exit(f'select: the run records changed since the committed draw ({", ".join(changed)}). '
@@ -257,7 +288,7 @@ def select(runs_root, out=OUT, accept_changed_records=False):
         w = csv.DictWriter(f, fieldnames=COLS, lineterminator='\n')
         w.writeheader()
         w.writerows(rows)
-    side.write_text(json.dumps({'seed': SEED, 'placeholder_rule': 'geo.is_placeholder_pose',
+    side.write_text(json.dumps({'seed': SEED, 'placeholder_rule': PLACEHOLDER_RULE,
                                 'unavailable': len(unavailable), 'cards': len(rows), 'records': records},
                                indent=1) + '\n', encoding='utf-8', newline='\n')
     by = Counter((r['stratum'], r['run']) for r in rows)
@@ -291,6 +322,97 @@ def token():
     sys.exit('MAPILLARY_ACCESS_TOKEN not set (environment or .env)')
 
 
+def perspective(eq, yaw_deg, size=GRID_VIEW_PX, hfov_deg=90.0, roll_deg=0.0):
+    """A square pinhole view of an equirect (H x W x 3 uint8 array), level, facing heading yaw_deg.
+
+    Column W/2 is heading 0 (the compass bearing, as on every source), headings grow to the
+    right, row 0 is straight up. roll_deg rolls the rig about its heading-0 axis first (positive:
+    its right side rises, so in the front view the scene turns clockwise and verticals lean
+    their tops to the right), which is how the reference examples are made from a level pano.
+    Nearest-neighbour samples at 2x, then a Lanczos downscale.
+
+    Example: perspective(np.asarray(img), 90) is the view to the right of the heading.
+    """
+    h, w = eq.shape[:2]
+    n = 2 * size
+    f = (n / 2) / np.tan(np.radians(hfov_deg) / 2)
+    c = np.arange(n) + 0.5 - n / 2
+    right, down = np.meshgrid(c, c)
+    x, y, z = np.full_like(right, f), right, -down               # forward, right, up
+    yw = np.radians(yaw_deg)
+    x, y = x * np.cos(yw) - y * np.sin(yw), x * np.sin(yw) + y * np.cos(yw)
+    r = np.radians(roll_deg)
+    y, z = y * np.cos(r) - z * np.sin(r), y * np.sin(r) + z * np.cos(r)
+    lon, lat = np.arctan2(y, x), np.arctan2(z, np.hypot(x, y))
+    col = ((lon / (2 * np.pi) + 0.5) * w).astype(int) % w
+    row = np.clip(((0.5 - lat / np.pi) * h).astype(int), 0, h - 1)
+    return Image.fromarray(eq[row, col]).resize((size, size), Image.LANCZOS)
+
+
+def level_grid_strip(img, roll_deg=0.0, size=GRID_VIEW_PX):
+    """The card image: front, right, back and left views side by side, each overlaid with thin
+    cyan plumb lines every GRID_SPACING_PX and a red level horizon at mid-height. On a level pano
+    poles and building edges run parallel to the cyan lines; on a tilted one they lean."""
+    eq = np.asarray(img.convert('RGB'))
+    strip = Image.new('RGB', (size * len(GRID_VIEWS), size))
+    draw = ImageDraw.Draw(strip)
+    for k, (yaw, name) in enumerate(GRID_VIEWS):
+        x0 = k * size
+        strip.paste(perspective(eq, yaw, size, roll_deg=roll_deg), (x0, 0))
+        for x in range(x0 + GRID_SPACING_PX // 2, x0 + size, GRID_SPACING_PX):
+            draw.line([(x, 0), (x, size - 1)], fill=(0, 230, 255), width=1)
+        draw.line([(x0, size // 2), (x0 + size - 1, size // 2)], fill=(255, 40, 40), width=2)
+        draw.line([(x0, 0), (x0, size - 1)], fill=(255, 255, 255), width=2)
+        tw = draw.textlength(name)
+        draw.rectangle([x0 + 4, 4, x0 + 12 + tw, 18], fill=(0, 0, 0))
+        draw.text((x0 + 8, 5), name, fill=(255, 255, 0))
+    return strip
+
+
+def read_pano_script(path):
+    """The equirect inside a pano/<id>.js file (review_sheet.pano_script), as a PIL image."""
+    text = Path(path).read_text(encoding='ascii')
+    data = text.split('base64,', 1)[1].split('"', 1)[0]
+    return Image.open(io.BytesIO(base64.b64decode(data))).convert('RGB')
+
+
+def _alt(label):
+    return (f'{label}: four level views of the panorama, front, right, back and left, each with cyan '
+            f'vertical guide lines and a red horizon line at mid-height')
+
+
+def reference_html(out=OUT):
+    """The calibration section: REFERENCE_PANO rolled by each of REFERENCE_ROLLS and rendered as a
+    card is. Writes reference/roll-<deg>.jpg; returns None (with a note) if the pano is not fetched."""
+    out = Path(out)
+    src = out / 'reference' / f'{REFERENCE_PANO}.js'
+    if not src.exists():
+        print(f'page: no reference panorama ({src.name}); run fetch to add the reference examples')
+        return None
+    img = read_pano_script(src)
+    rows = []
+    for deg in REFERENCE_ROLLS:
+        name = f'roll-{deg}.jpg'
+        _write_atomic(out / 'reference' / name, _jpeg(level_grid_strip(img, roll_deg=deg)))
+        cat = 'level' if deg < 2 else 'slight tilt' if deg <= 15 else 'strong tilt'
+        rows.append(f'    <figure class="rs-ref-fig"><img src="reference/{name}" width="{GRID_VIEW_PX * 4}" '
+                    f'height="{GRID_VIEW_PX}" loading="lazy" alt="Reference: the same panorama rolled {deg} degrees '
+                    f'about the front-back axis, in the four level views. Suggested answer: {cat}.">'
+                    f'<figcaption>Rolled {deg}&deg; (suggested: {cat})</figcaption></figure>')
+    return ('    <p>A calibration aid, not a rule from the study: one ordinary panorama that is <b>not</b> one of the '
+            'cards, rolled by known angles about its front-back axis and drawn exactly the way the cards are. A roll '
+            'shows in the front and back views as a lean (opposite ways) and in the right and left views as the horizon '
+            'moving up or down. Suggested mapping: <b>level</b> under about 2&deg;, <b>slight tilt</b> about '
+            '3&ndash;15&deg;, <b>strong tilt</b> beyond about 15&deg; or sideways. A real fallen rig tilts about some '
+            'other axis too, so judge the worst direction.</p>\n' + '\n'.join(rows))
+
+
+def _jpeg(img, quality=88):
+    buf = io.BytesIO()
+    img.save(buf, 'JPEG', quality=quality)
+    return buf.getvalue()
+
+
 def _paths(out, pid):
     return Path(out) / 'img' / f'{pid}.jpg', Path(out) / 'pano' / f'{pid}.js'
 
@@ -302,8 +424,12 @@ def _fetched(out, pid):
 
 def _write_atomic(path, data):
     tmp = path.with_name(path.name + '.tmp')
-    tmp.write_bytes(data)
-    os.replace(tmp, path)
+    try:
+        tmp.write_bytes(data)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)       # no stray .tmp on failure (review 2 G8)
+        raise
 
 
 def fetch_one(pid, tok, img_path, pano_path, attempts=3):
@@ -311,7 +437,6 @@ def fetch_one(pid, tok, img_path, pano_path, attempts=3):
     answer without a thumbnail URL) is 'gone'; an image 404 is a retryable failure, because
     Mapillary's signed image URLs expire (CLAUDE.md). Reasons never carry a URL."""
     import requests
-    from PIL import Image
     from sources.mapillary import GONE_STATUSES, GRAPH_URL
 
     reason = None
@@ -377,14 +502,21 @@ def fetch(out=OUT):
         print(f'  failed {pid}: {reason} (retry fetch)')
     if gone:
         print('  unavailable panos were added to unavailable.txt: re-run select, then fetch.')
+    ref = out / 'reference'
+    ref.mkdir(exist_ok=True)
+    if not (ref / f'{REFERENCE_PANO}.js').exists():
+        result, reason = fetch_one(REFERENCE_PANO, tok, ref / f'{REFERENCE_PANO}.jpg', ref / f'{REFERENCE_PANO}.js')
+        print(f'reference panorama: {result}' + (f' ({reason})' if reason else ''))
     if gone or failed:
         sys.exit(1)
 
 
-INTRO = '''<p>Each card is one Mapillary panorama, shown whole: the 360&deg; image flattened, so its left and right
-edges meet behind the camera. Decide whether the panorama is <b>level</b>. Judge it in the zoom view: click the image
-(or press <kbd>Enter</kbd>), wait for the look-around, and drag or use the arrow keys to look along the street and at
-building edges. The look-around opens level, the way Project Sidewalk shows it. Nothing about the panorama's pose or
+INTRO = '''<p>Each card is one Mapillary panorama, shown as four level views: front, right, back and left, each a
+90&deg; window drawn as a level camera would see it. Thin cyan lines are true verticals and the red line is the level
+horizon. On a level panorama poles and building edges run parallel to the cyan lines and the horizon sits on the red
+line; on a tilted one they lean, or the horizon rides up on one side and down on the other. Decide whether the panorama
+is <b>level</b>. If the views leave you unsure, open the zoom view (click the image or press <kbd>Enter</kbd>): its
+look-around opens level, the way Project Sidewalk shows it, with the same guide lines (switch them off there). Nothing about the panorama's pose or
 why it is here is shown, and the order is shuffled.</p>
 <ul>
   <li><b>level</b>: the horizon is level and vertical edges are upright in look-around.</li>
@@ -404,14 +536,21 @@ def page(out=OUT):
     if missing:
         raise SystemExit(f'page: {len(missing)} of {len(rows)} selected panos have no image or pano file yet '
                          f'(first: {missing[0]}). Run fetch first.')
+    if REFERENCE_PANO in {r['pano_id'] for r in rows}:
+        raise SystemExit(f'page: the reference panorama {REFERENCE_PANO} is one of the cards')
     ids = sorted((r['pano_id'] for r in rows), key=lambda pid: _rank('card', pid))
-    cards = [{'id': pid, 'label': f'Card {i}', 'img': f'img/{pid}.jpg', 'pano_id': pid, 'yaw': 0, 'pitch': 0,
-              'alt': f'Card {i}: the whole 360-degree panorama, flattened'}
+    (out / 'grid').mkdir(exist_ok=True)
+    for pid in ids:                       # rendered from the local pano files: no network
+        _write_atomic(out / 'grid' / f'{pid}.jpg', _jpeg(level_grid_strip(read_pano_script(out / 'pano' / f'{pid}.js'))))
+    cards = [{'id': pid, 'label': f'Card {i}', 'img': f'grid/{pid}.jpg', 'pano_id': pid, 'yaw': 0, 'pitch': 0,
+              'alt': _alt(f'Card {i}')}
              for i, pid in enumerate(ids, 1)]
     doc = review_sheet.build_card_sheet(
         sheet=SHEET, title='Is this panorama level? (blind tilt sheet, #223)', intro_html=INTRO,
         question='is this panorama level?', verdicts=VERDICTS, cards=cards,
-        export_name=f'{SHEET}_verdicts.json')
+        export_name=f'{SHEET}_verdicts.json', reference_html=reference_html(out),
+        reference_title='Reference examples: what known tilt looks like', level_grid=True,
+        card_min_px=GRID_VIEW_PX * 4)
     (out / 'index.html').write_text(doc, encoding='utf-8', newline='\n')
     print(out / 'index.html')
     return out / 'index.html'
@@ -428,11 +567,11 @@ def main(argv=None):
     sub.add_parser('page', help='write index.html')
     a = ap.parse_args(argv)
     if a.cmd == 'select':
-        select(a.runs_root, accept_changed_records=a.accept_changed_records)
+        select(a.runs_root, OUT, accept_changed_records=a.accept_changed_records)
     elif a.cmd == 'fetch':
-        fetch()
+        fetch(OUT)
     else:
-        page()
+        page(OUT)
 
 
 if __name__ == '__main__':
