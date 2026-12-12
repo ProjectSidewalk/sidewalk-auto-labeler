@@ -385,6 +385,40 @@ roll quoted from earlier has the other sign); `fuse_sites` has `--apply-pose roa
 `backfill_metadata.py --pose` fills old files. The in-place backfill of submitted files and the pano-only
 push to PS are deliberately manual (see the backfill command block).
 
+**Extent fusion (`ground_grid.py`)** — shared by the Crosswalk and NoSidewalk work (designed 2026-12-12 by the
+two sessions, approved by Jon). Point fusion above fits a curb ramp, which every view sees as one point. It does
+not fit a 10–15 m crossing band, where each view aims at a different part of the paint: on the Richmond and
+Petersburg count pages every lost crossing was a grouping loss, not a detector miss. Nor does it fit a block face
+where the sidewalk ends partway, which a single answer per side turns into "present". `ground_grid.py` (numpy plus
+`geo`, no second geodesy) puts every view's evidence on the ground and accumulates it in a dense local grid,
+1 m cells by default, in overlapping 400 m tiles:
+
+- **Layers.** `observed` (some view looked at the cell and could have seen the label), `evidence[channel]`
+  (named channels sharing one `observed`: `crosswalk_paint`, `sidewalk_present`, later `worn_path`), `n_panos`
+  and `support[channel]`. Readouts use `evidence / observed`. Counting views that looked and saw nothing is what
+  fades a look-alike seen from one angle, and what tells NoSidewalk's "absent" from "never seen".
+- **Inputs.** `footprint_from_mask` (per-pixel probabilities over the equirect, or a scalar),
+  `footprint_from_points` (detector peaks, optionally smeared along an axis, plus the pano's visible ground as
+  observation) and `footprint_from_view` (one value over a perspective view's ground, for per-view
+  classifiers). Samples are uniform on the ground, raycast by `geo.detection_ground_point` (flat, pose not
+  applied), and splatted as Gaussians with geo's along/cross sigmas, so far views blur. The rig mask and a range
+  gate remove ground from observation entirely.
+- **Combination.** Max over samples within a view. Within a pano, each cell takes the view with the highest
+  `observed` together with that view's channels, never a per-layer max, which would pair one view's evidence
+  with another's observation. Panos add, so one pano's many views cannot outvote other panos. Weights are never
+  normalised away, and each pano's capture date is kept for newest-wins readouts.
+- **Reference geometry.** `RefSegments` (OSM or inventory polylines) gives, vectorised over a grid, the segment,
+  along-segment `s` (global to the segment), side, signed offset `d` and road direction. `side_profiles` stitches
+  tiles into one 1-D profile per (segment, side), counting each tile's core only.
+- **Crosswalk readout.** `readout_crossings`: cells at or above a ratio, with support from at least two panos
+  (or one strong one), form 4-connected bands. A band spanning two road legs is split by nearest segment. Each
+  band becomes one crossing: an evidence-weighted centroid, principal axis and length, and a PS hand-off pixel in
+  the nearest supporting pano (`geo.ground_point_to_pano`). PS's own 10 m server clustering is not changed.
+
+Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
+road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
+scoring. Tests: `tests/test_ground_grid.py`.
+
 **GSV depth (`depth.py`, `scripts/harvest_depth.py`)** — issues #40/#41. `depth.py` (repo
 root, stdlib-only like `geo.py`) parses GSV's depth payload, which is **not a raster**: it
 is a list of `{normal, distance}` planes plus one plane index per pixel, and streetlevel

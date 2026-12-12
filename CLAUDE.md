@@ -320,6 +320,13 @@ view of a site.
   in a sloped frame, also move its origin to the foot of the perpendicular
   (`ground_frame_fields`).
 
+### Extent fusion (`ground_grid.py`)
+
+Crosswalk and NoSidewalk are extents, so they fuse on a ground grid, not as points: per-view footprints, the
+`observed` layer plus named evidence channels, and per-view (never per-layer) combination within a pano. Readouts
+are per label type (`readout_crossings`; NoSidewalk's side intervals via `side_profiles`). Not wired into any
+script or into sending yet. Full text: [docs/architecture.md](docs/architecture.md) "Extent fusion".
+
 ### GSV depth (`depth.py`, `scripts/harvest_depth.py`)
 
 `depth.py` (stdlib-only) parses GSV's depth payload, which is **planes plus a per-pixel plane
