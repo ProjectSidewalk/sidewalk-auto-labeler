@@ -13,15 +13,15 @@ jobs:
   pytest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
       # The review-sheet tests run its JS under node and fail, not skip, under CI without it.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "20"
+          node-version: "24"   # active LTS (node 20 reached end of life in April 2026)
       # Tests need only the light deps (no torch).
       - run: pip install -r requirements-test.txt
       - run: pytest
