@@ -353,3 +353,18 @@ committed.
 
 Builder: `scripts/nosidewalk_side_intervals_cards.py` (it writes `cards.json`, `cards_key.json` and `img/`
 outside the repo).
+
+### B1 build notes (written after the cards were built, before any rating)
+
+- **98 cards built, none dropped:** D1 48, D2 10, C1 20, C2 20. Pools were D1 48, D2 10, C1 56, C2 82. Every side
+  re-ran to the same verdict and interval count as `face_readout.csv`. 87 cards have 3 views and 11 have 2.
+- **C2 controls:** 3 of the 20 sides had no fully observed position for their drawn length. Their stretches are
+  at the largest observed share available, 0.97, 0.91 and 0.90, as registered.
+- **Card c035 (D2): none of the side's own views overlaps its stretch.** Its interval comes from the
+  *opposite* side's view of a pano that stands 9.3 m off the centreline, on this side. Looking across the street,
+  that view's frustum covers the strip between the pano and the centreline, which is this side's 3-10 m strip, and
+  its "no sidewalk" answer (about the far side) lands there. This is an artifact of the eval's footprint design:
+  one scalar answer is painted over the view's whole frustum, including near ground on the camera's own side. It
+  is not a bug in `side_intervals.py`. 179 of the 1,477 Columbus panos (12%) are more than 3 m off the centreline,
+  and 59 are more than 5 m off, so some of section 2's intervals (false alarms and hits alike) may have the same
+  cause. The card is kept, as registered, and Jon's rating of it is read with this note.
