@@ -1,0 +1,88 @@
+{
+ "n_views": 103,
+ "n_low": 20,
+ "tau": 0.030465444287729196,
+ "n_faces": 21,
+ "low_faces": 11,
+ "by_sequence": {
+  "vngsVZuQaY9U4lF7zJ6dro": {
+   "views": 24,
+   "low": 5,
+   "faces": 6
+  },
+  "z0rwf2KqY6IS5XELmdtpyV": {
+   "views": 20,
+   "low": 5,
+   "faces": 5
+  },
+  "XyPtf86jxEsdVoC1puIBhJ": {
+   "views": 5,
+   "low": 3,
+   "faces": 3
+  },
+  "eTW2wxXc9iFHR8hQ0BZYDL": {
+   "views": 4,
+   "low": 2,
+   "faces": 4
+  },
+  "sWgIuf2jYGaEJPXzVck8on": {
+   "views": 1,
+   "low": 1,
+   "faces": 1
+  },
+  "z2rS8wRVoXTeflg6sMIUj5": {
+   "views": 7,
+   "low": 1,
+   "faces": 2
+  },
+  "1vDiqGEpeuIsYb6AXo5y0Z": {
+   "views": 4,
+   "low": 1,
+   "faces": 3
+  },
+  "OIomhEn0VrPvSL7TxGi9NW": {
+   "views": 3,
+   "low": 1,
+   "faces": 1
+  },
+  "C8rnZtapvRTc59YOBjAklG": {
+   "views": 20,
+   "low": 1,
+   "faces": 5
+  },
+  "rF2x7s5zpZ9u1TDVHeXStC": {
+   "views": 2,
+   "low": 0,
+   "faces": 2
+  },
+  "RbiQWPvZCdhHTA03w1rLql": {
+   "views": 1,
+   "low": 0,
+   "faces": 1
+  },
+  "fqZJNGcvt9HM3QxdhkXisB": {
+   "views": 9,
+   "low": 0,
+   "faces": 4
+  },
+  "BkWj9PJOTmhN5KeQIsozwg": {
+   "views": 3,
+   "low": 0,
+   "faces": 3
+  }
+ },
+ "by_driving_direction_vs_street_tangent": {
+  "against": {
+   "views": 43,
+   "low": 5
+  },
+  "across": {
+   "views": 11,
+   "low": 4
+  },
+  "along": {
+   "views": 49,
+   "low": 11
+  }
+ }
+}
