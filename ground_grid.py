@@ -445,6 +445,13 @@ class RefSegments:
     first vertex, so it is the same in every tile. ``side`` is +1 left of the polyline's direction of travel and
     -1 right; ``d`` is the signed perpendicular offset (positive left), so ``|d|`` picks a strip such as the
     3-10 m sidewalk band.
+
+    The nearest segment is chosen in the caller's (tile) frame, but ``s`` and ``d`` are computed in a frame tied
+    to that segment (a ``geo.LocalFrame`` at its first vertex), so a long segment reads the same ``s`` in every
+    tile; per-tile frames would drift by about 0.1% between tiles 10 km apart. Near a corner the cross street
+    wins the nearest-segment test, so a side profile stops about the cross street's half-width plus ``d`` short of
+    the corner. ``side`` follows the vertex order: check that it matches an inventory's own side convention
+    (e.g. a line drawn in increasing measure).
     """
 
     def __init__(self, segments):
@@ -454,23 +461,38 @@ class RefSegments:
             if len(v) < 2:
                 raise ValueError(f'segment {k!r} needs at least two vertices')
         self._cache = {}
+        # Pieces (sub-segments) in each segment's own frame: the reference for s and d.
+        self._piece_ix = []          # (segment index, vertex index) of every non-degenerate piece
+        own = {k: [] for k in ('ax', 'ay', 'ux', 'uy', 'ln', 's0', 'lat0', 'lng0', 'mlng')}
+        for idx, k in enumerate(self.ids):
+            f = geo.LocalFrame(*self.coords[k][0])
+            pts = [f.to_enu(lat, lng) for lat, lng in self.coords[k]]
+            s = 0.0
+            for v, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+                L = math.hypot(x1 - x0, y1 - y0)
+                if L < 1e-6:
+                    continue
+                self._piece_ix.append((idx, v))
+                for name, val in (('ax', x0), ('ay', y0), ('ux', (x1 - x0) / L), ('uy', (y1 - y0) / L),
+                                  ('ln', L), ('s0', s), ('lat0', f.lat0), ('lng0', f.lng0),
+                                  ('mlng', f._m_per_deg_lng)):
+                    own[name].append(val)
+                s += L
+        self._own = {k: np.array(v, dtype=float) for k, v in own.items()}
 
     def _pieces(self, frame):
-        """Flattened sub-segments in ``frame``: start (E, N), unit direction, length, cumulative s, seg index."""
+        """The same pieces in ``frame``: start (E, N), unit direction, length, segment index (for selection)."""
         key = (frame.lat0, frame.lng0)
         if key not in self._cache:
-            ax, ay, ux, uy, ln, s0, si = [], [], [], [], [], [], []
-            for idx, k in enumerate(self.ids):
-                pts = [frame.to_enu(lat, lng) for lat, lng in self.coords[k]]
-                s = 0.0
-                for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-                    L = math.hypot(x1 - x0, y1 - y0)
-                    if L < 1e-9:
-                        continue
-                    ax.append(x0); ay.append(y0); ux.append((x1 - x0) / L); uy.append((y1 - y0) / L)
-                    ln.append(L); s0.append(s); si.append(idx)
-                    s += L
-            self._cache[key] = tuple(np.array(v, dtype=float) for v in (ax, ay, ux, uy, ln, s0)) + (
+            ax, ay, ux, uy, ln, si = [], [], [], [], [], []
+            for idx, v in self._piece_ix:
+                pts = self.coords[self.ids[idx]]
+                x0, y0 = frame.to_enu(*pts[v])
+                x1, y1 = frame.to_enu(*pts[v + 1])
+                L = max(math.hypot(x1 - x0, y1 - y0), 1e-9)
+                ax.append(x0); ay.append(y0); ux.append((x1 - x0) / L); uy.append((y1 - y0) / L)
+                ln.append(L); si.append(idx)
+            self._cache[key] = tuple(np.array(v, dtype=float) for v in (ax, ay, ux, uy, ln)) + (
                 np.array(si, dtype=int),)
         return self._cache[key]
 
@@ -484,7 +506,8 @@ class RefSegments:
         n = np.asarray(n, dtype=float)
         shape = e.shape
         e, n = e.ravel(), n.ravel()
-        ax, ay, ux, uy, ln, s0, si = self._pieces(frame)
+        ax, ay, ux, uy, ln, si = self._pieces(frame)
+        o = self._own
         out = {k: np.empty(e.size) for k in ('s', 'd', 'dist', 'dir_deg')}
         seg = np.empty(e.size, dtype=int)
         for a in range(0, e.size, chunk):
@@ -494,11 +517,18 @@ class RefSegments:
             dist = np.hypot(pe - qx, pn - qy)
             j = np.argmin(dist, axis=1)
             rows = np.arange(len(j))
-            cross = ux[j] * (pn[:, 0] - ay[j]) - uy[j] * (pe[:, 0] - ax[j])
             out['dist'][a:a + chunk] = dist[rows, j]
-            out['d'][a:a + chunk] = np.where(cross >= 0, 1.0, -1.0) * dist[rows, j]
-            out['s'][a:a + chunk] = s0[j] + t[rows, j]
-            out['dir_deg'][a:a + chunk] = np.degrees(np.arctan2(ux[j], uy[j])) % 360.0
+            # s and d in the chosen segment's own frame (tile frame -> lat/lng -> segment frame).
+            lat = frame.lat0 + pn[:, 0] / geo.METERS_PER_DEG_LAT
+            lng = frame.lng0 + pe[:, 0] / frame._m_per_deg_lng
+            se = ((lng - o['lng0'][j] + 180.0) % 360.0 - 180.0) * o['mlng'][j]
+            sn = (lat - o['lat0'][j]) * geo.METERS_PER_DEG_LAT
+            ts = np.clip((se - o['ax'][j]) * o['ux'][j] + (sn - o['ay'][j]) * o['uy'][j], 0.0, o['ln'][j])
+            ds_ = np.hypot(se - (o['ax'][j] + ts * o['ux'][j]), sn - (o['ay'][j] + ts * o['uy'][j]))
+            cross = o['ux'][j] * (sn - o['ay'][j]) - o['uy'][j] * (se - o['ax'][j])
+            out['d'][a:a + chunk] = np.where(cross >= 0, 1.0, -1.0) * ds_
+            out['s'][a:a + chunk] = o['s0'][j] + ts
+            out['dir_deg'][a:a + chunk] = np.degrees(np.arctan2(o['ux'][j], o['uy'][j])) % 360.0
             seg[a:a + chunk] = si[j]
         res = {k: v.reshape(shape) for k, v in out.items()}
         res['seg'] = seg.reshape(shape)

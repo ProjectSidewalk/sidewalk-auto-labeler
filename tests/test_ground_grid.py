@@ -183,3 +183,18 @@ def test_side_profile_transition_stitched_over_tiles():
     assert abs(edge - 40) <= 2
     # The overlap is counted once: each bin's observed equals the strip's cells in it (4 or 5 per 1 m bin).
     assert prof['observed'][(s > 45) & (s < 55)].max() <= 5.0 + 1e-9
+
+
+def test_long_segment_reads_the_same_s_in_distant_tiles():
+    """s is tied to the segment, not the tile: a 20 km east-west street at 42N gives the same s for the same
+    ground point whether looked up from a tile at its west end or one 10 km east."""
+    lat0 = 42.0
+    f = geo.LocalFrame(lat0, -71.0)
+    ref = gg.RefSegments({'long': [f.to_latlng(0, 0), f.to_latlng(20000, 0)]})
+    pt = f.to_latlng(10000, 5)
+    for tile_e in (0.0, 10000.0, 20000.0):
+        tf = geo.LocalFrame(*f.to_latlng(tile_e, 2000.0))
+        e, n = tf.to_enu(*pt)
+        lk = ref.lookup_enu(tf, np.array([e]), np.array([n]))
+        assert abs(lk['s'][0] - 10000.0) < 0.05
+        assert abs(lk['d'][0] - 5.0) < 0.05
