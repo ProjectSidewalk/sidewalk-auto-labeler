@@ -290,3 +290,66 @@ Dev (reported, decides nothing): partial vs present AUC Q / R / M = Laurens 0.72
 truth, tier, q75, min view, readout verdict, interval count, observed / absent metres). The CSV has no per-view or
 per-label rows and no imagery. Replicate with the usage line in the script's docstring (about 10 min on this
 machine).
+
+## Amendment B1: Jon's blind stretch review (2026-12-12, after section 2, before any card is built)
+
+**Why.** Section 2 found that 48 of the readout's 58 false alarms on Columbus test sides are `present_mixed`
+sides, and that its intervals there fall where the inventory says absent. Are those stretches real missing
+sidewalk, so that the side-level truth undersells the readout, or are they real false alarms? Jon rates blind
+gallery cards to decide. Zero spend: no API call, no remote host. Card imagery stays out of git (it is built
+in the session scratchpad), and only this amendment, the builder script and, later, aggregate results are
+committed.
+
+### Card groups (all Columbus test sides)
+
+| group | sides | stretch shown |
+|---|---|---|
+| **D1** | all 48 `present_mixed` sides with >= 1 readout interval | the readout's interval |
+| **D2** | all 10 `present_clean` sides with >= 1 readout interval | the readout's interval |
+| **C1** (positive control) | 20 of the 56 `partial` sides with >= 1 interval, drawn at random | the readout's interval |
+| **C2** (negative control) | 20 `present_clean` sides with no interval and >= 50% of the profile observed, drawn at random | a control stretch |
+
+- **Intervals** are the default readout's, exactly as in section 2: the same code, re-run, with the per-face
+  verdict and interval count checked against `face_readout.csv`. If a side has several intervals, the longest is
+  shown (ties go to the smallest s0).
+- **Control stretch (C2):** its length is drawn from D1's interval lengths (one draw with replacement per C2
+  card). Its start is drawn uniformly among the positions in that side's profile where the stretch is fully
+  observed. If no position is fully observed, the start is drawn among the positions with the largest observed
+  share.
+- **Randomness:** one `random.Random(20261212)`, used in this order: the C1 draw (`sample` over sorted face ids),
+  the C2 draw (the same way), the C2 lengths and starts (C2 cards in sorted face-id order), then one `shuffle` of
+  all 98 cards. Card ids `c001`, `c002`, ... follow the shuffled order.
+
+### What a card shows, and what it must not
+
+- A side label from the side's outward normal at the stretch midpoint, rounded to the nearest of north, east,
+  south and west ("north side").
+- The street length, the stretch's s0/s1 and its length in metres.
+- The side's own views, all 2-3, in order along the street. Each view's image is downscaled to 640 px wide,
+  JPEG quality 80. A view is **marked as overlapping** the stretch when any of its footprint samples falls in
+  that side's 3-10 m strip with s between s0 and s1.
+- A schematic in local metres: the street polyline, the stretch drawn on the side at d = 6.5 m, and each view's
+  pano position and view heading. No map tiles.
+- **Never on a card:** the group, any model score, the readout verdict, the inventory value, a pano id or a PS
+  street id. These go only in `cards_key.json`, kept apart from `cards.json`.
+
+### Question and answers
+
+"Along the highlighted stretch, on the marked side of the street, is there a sidewalk?" The answers are
+**present along all of it / missing along part / missing along all / can't tell**, with an optional note.
+
+### Primary quantity and decision rule
+
+- **Missing share** of a group: the share of its cards rated *missing along part* or *missing along all*,
+  excluding *can't tell*. The 95% CI is Wilson's score interval. It is reported for D1 (primary), D2, C1 and
+  C2.
+- **D1 lower bound > 0.5:** the D1 sides count as correct detections. As a secondary result, the readout's and
+  q75's precision on partial vs present (test) are re-scored with every reviewed side that Jon rates missing (in D1
+  or D2) counted as a true detection rather than a false alarm.
+- **D1 upper bound < 0.5:** they are real false alarms, and section 2 stands as read.
+- Otherwise **inconclusive**.
+- **Calibration check** on the point estimates: if C1's missing share is under 0.7 or C2's is over 0.3, the
+  review is flagged as **unreliable**, and the D1 reading is reported with that flag.
+
+Builder: `scripts/nosidewalk_side_intervals_cards.py` (it writes `cards.json`, `cards_key.json` and `img/`
+outside the repo).
