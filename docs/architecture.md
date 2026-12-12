@@ -628,6 +628,50 @@ verdicts differ anywhere in the lines the file had at the last record write, sen
 (decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
 
+**Review sheets (`scripts/review_sheet.py`, `scripts/tilt_review_sheet.py`)** — issue #222. A page module for blind, by-eye rating of image cards (dev only, nothing is sent).
+
+**Module.** `scripts/review_sheet.py` (`build_card_sheet`, `items_sha`, `pano_script`),
+`scripts/review_sheet.js` and `scripts/review_sheet_page.html` build one self-contained page
+of image cards to rate. Pages open from disk, where ES module imports do not load, so the JS,
+the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
+pinned by sha256) are inlined at build time. Python renders the cards: every string is
+escaped except `intro_html`, placeholders are filled in one pass, and the embedded JSON
+escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
+JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
+
+**Storage.** `reviewsheet:<sheet>:<items_sha>` holds `{cards: {id: {verdict, note,
+looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
+`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex, and cannot be supplied by
+the caller. Every change is a read-modify-write of the stored value, so two tabs keep each
+other's cards. A stored value that cannot be read is copied to
+`<key>:corrupt-<time>` before anything is written, and if that copy fails nothing is written
+and a banner says so. Work stored under another item list (and backups) is offered for
+download on load; nothing is ever deleted. Slider values are per sheet
+(`reviewsheet-adjust:<sheet>`, through the vendored class's storage argument), and the
+number-key preference is shared (`reviewsheet-prefs`).
+
+**Export.** The seven keys of the NoSidewalk export on #221 (`sheet`, `items_sha256_16`,
+`exported_at`, `image_adjustments`, `review_notes`, `verdicts`, `cards`); a card has `verdict`,
+`note`, `looked_around`, plus `adjust` only when it was rated with a slider off its default.
+In module-built sheets `items_sha256_16` hashes item ids; in the frozen NoSidewalk export it
+hashes card numbers 1 to 58. The NoSidewalk sheet keeps its own page and key and is never
+migrated.
+
+**Behaviour.** Verdicts are toggle buttons (`aria-pressed`): arrow keys never change one,
+clicking the chosen one again clears it, and rating by click never moves focus. A digit sets a
+verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
+the zoom view and Esc closes it; keys are ignored in text entry, with modifiers, on repeat and
+when shortcuts are off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
+digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
+and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
+siblings of the viewer element, so their keys never reach Pannellum. Not modelled: prefill from
+an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
+
+**Tilt sheet (#223).** `scripts/tilt_review_sheet.py`: over-tilt census, placeholder panos
+drawn by sequence with inclusion weights, ordinary-pose controls; every pick is a seeded sha256
+ranking per run, sequence and pano, so excluding a pano changes only its own sequence's pick.
+Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
+
 ## Output format notes
 
 - The detector emits normalized coordinates; Stage 1 stores them normalized in the JSONL.

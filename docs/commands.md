@@ -1330,6 +1330,31 @@ python scripts/review_order.py runs/richmond \
     --endpoint https://sidewalk-richmond.cs.washington.edu/ai/submitLabelsOnPano --check
 ```
 
+## Review sheets (shared module) and the tilt sheet
+
+```bash
+# REVIEW SHEETS (#222). scripts/review_sheet.py build_card_sheet() turns a sheet script's cards
+# into one self-contained page: aria-pressed verdict buttons, a note per card, a zoom view with a
+# Pannellum look-around (jsDelivr, integrity-hashed, loaded on first zoom), PS's image
+# adjustments, number-key shortcuts, hide-decided passes, browser storage and Export JSON. Design:
+# docs/architecture.md "Review sheets". Pages open from disk; imagery and built pages are never
+# committed, only the selection.
+#
+# TILT SHEET (#223), the first sheet: are Mapillary panos with a placeholder (exactly level) or
+# over-tilt pose actually tilted in the image? select reads the nine Mapillary runs' local
+# results.jsonl (refuses if any is missing) and writes docs/data/tilt_check_223/selection.csv
+# (committed): 30 over_tilt (census), 50 placeholder (12 large sequences always + 18 of 94 small
+# ones, <= 2 panos each, inclusion weight per row), 20 controls (ordinary pose, SfM tilt
+# recorded). fetch downloads each card's whole equirect (img/, 1024x512) and look-around file
+# (pano/, 2048 wide); needs MAPILLARY_ACCESS_TOKEN (env or the checkout's .env, never printed).
+# A pano Mapillary no longer serves goes into unavailable.txt (committed): re-run select, which
+# replaces it within its own sequence or stratum, then fetch. page refuses until every selected
+# pano is fetched. Score per run and with the weights (later, under #223): not a simple sample.
+python scripts/tilt_review_sheet.py select --runs-root /path/to/main/checkout/runs
+python scripts/tilt_review_sheet.py fetch
+python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/index.html (open in a browser)
+```
+
 ## Crosswalk detector (second label type)
 
 ```bash

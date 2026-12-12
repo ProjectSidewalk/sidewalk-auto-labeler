@@ -17,7 +17,8 @@ predictions to a Project Sidewalk (PS) server. This repo is production-only:
 enumerate -> thin -> detect -> submit. Ground truth, the GT gallery and P/R scoring live in
 ProjectSidewalk/RampNet (`rampnet.validation`, `scripts/gt_gallery.py`, `benchmark/<city>/`).
 The one hand-off to RampNet is the native-res imagery bundle, because only this repo can
-fetch pixels.
+fetch pixels. Review pages that need pixels or run records live here too
+(the shared review-sheet module, below).
 
 ## Core commands
 
@@ -111,6 +112,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
+| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared review-sheet page module (#222); the #223 tilt sheet | `docs/architecture.md` (Review sheets); vendored PS file pinned by sha256 |
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
