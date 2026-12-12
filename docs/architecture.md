@@ -674,12 +674,17 @@ siblings of the viewer element, so their keys never reach Pannellum. With `level
 CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
 look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
 wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
-not checked against stored ones: if a sheet renames a verdict, stored cards keep the old value,
-still count as decided (counted, hidden by a hide pass, skipped by Next undecided) with no
-button pressed, and export it unchanged (review N7). Not modelled: prefill from
+not checked against stored ones: if a sheet renames a verdict without `verdict_aliases`, stored
+cards keep the old value, still count as decided (counted, hidden by a hide pass, skipped by Next
+undecided) with no button pressed, and export it unchanged (review N7). With `verdict_aliases`
+every read of stored or earlier work maps old values to new, the card keeps `verdict_was` until
+it is rated again, and the export carries the map as `verdict_aliases`; the storage key is
+unchanged, because it hashes item ids, not verdicts. The reference section folds away on load
+once there is saved work. Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
-**Tilt sheet (#223).** `scripts/tilt_review_sheet.py`: over-tilt census, placeholder panos
+**Tilt sheet (#223).** `scripts/tilt_review_sheet.py`, a binary fallen-rig check (looks fine /
+clearly tilted or broken / can't tell; the earlier three-level answers are aliased): over-tilt census, placeholder panos
 (`geo.is_placeholder_pose`, which avoids acos's rounding floor near level) drawn by sequence
 with inclusion weights, level (< 15 deg) and high-SfM-tilt (15-40 deg) ordinary-pose controls
 (neither has a known answer: both are scored by their recorded SfM tilt band, and the high band

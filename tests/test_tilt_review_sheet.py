@@ -133,13 +133,14 @@ def test_page_refuses_until_every_image_is_fetched_and_shuffles(tmp_path):
     assert not (tmp_path / 'index.html').exists()
     (tmp_path / 'pano' / '103.js').write_text(pano, encoding='ascii')
     html = trs.page(tmp_path).read_text(encoding='utf-8')
-    assert 'rs-reference' not in html.split('<body>')[1]              # no reference pano fetched: no section
+    assert '<details class="rs-panel rs-reference"' not in html          # no reference pano fetched: no section
     assert sorted(f.name for f in (tmp_path / 'grid').iterdir()) == sorted(f'{pid}.jpg' for pid in ids)
     assert Image.open(tmp_path / 'grid' / '100.jpg').size == (4 * trs.GRID_VIEW_PX, trs.GRID_VIEW_PX)
     (tmp_path / 'reference').mkdir()
     (tmp_path / 'reference' / f'{trs.REFERENCE_PANO}.js').write_text(pano, encoding='ascii')
     html = trs.page(tmp_path).read_text(encoding='utf-8')
     assert html.count('class="rs-ref-fig"') == len(trs.REFERENCE_ROLLS) and 'rolled 45 degrees' in html
+    assert 'Rolled 10&deg;: looks fine' in html and 'Rolled 20&deg;: clearly tilted' in html
     assert '<details class="rs-panel rs-reference" open>' in html
     shown_order = [m for m in __import__('re').findall(r'<article class="rs-card" id="card-(\d+)"', html)]
     assert shown_order == sorted(ids, key=lambda pid: trs._rank('card', pid)) and shown_order != ids

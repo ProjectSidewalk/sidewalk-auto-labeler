@@ -1,7 +1,13 @@
 """Tilt-rating sheet (#223), the first sheet on the shared review-sheet module (#222).
 
-Question: Mapillary panos whose pose is a placeholder (exactly level) or over-tilted (past 45
-degrees): how many are actually tilted in the image? Jon rates each by eye in look-around.
+Question: Mapillary panos whose pose is a placeholder (level to 1e-6 deg) or over-tilted (past 45
+degrees): how many are clearly tilted or broken in the image (a fallen rig)? Jon answers one
+binary question per card: looks fine, clearly tilted or broken, or can't tell. Slight tilts are
+#225's job (an automatic estimator), not this sheet's.
+
+The sheet began with a three-level rating (level, slight tilt, strong tilt); at Jon's request it
+became the binary check above. Answers made under the three levels are read through
+VERDICT_ALIASES (the cards keep verdict_was, and the export records the map).
 
 Strata, drawn from the local run records of the nine Mapillary runs in RUNS:
   over_tilt    every pano whose pose geo.mapillary_pose_status calls POSE_OVER_TILT (a census;
@@ -85,8 +91,12 @@ REFERENCE_SEQUENCE = 'vngsVZuQaY9U4lF7zJ6dro'   # its Mapillary sequence: two ca
 REFERENCE_ROLLS = (0, 2, 5, 10, 20, 45, 90)
 UA = {'User-Agent': 'sidewalk-auto-labeler-review-sheet/1.0'}
 SHEET = 'tilt_check_223'
-VERDICTS = [('level', 'level'), ('slight_tilt', 'slight tilt'), ('strong_tilt', 'strong tilt'),
-            ('cant_tell', "can't tell")]
+VERDICTS = [('fine', 'Looks fine', 'upright, or at most a small lean'),
+            ('tilted', 'Clearly tilted or broken', 'obvious lean, sideways, upside down, rig fallen over'),
+            ('cant_tell', "Can't tell", 'no usable edges or horizon')]
+# The three-level rubric's values, read as the binary task's (Jon's request, 2026-12-12).
+VERDICT_ALIASES = {'level': 'fine', 'slight_tilt': 'fine', 'strong_tilt': 'tilted', 'cant_tell': 'cant_tell'}
+FINE_MAX_ROLL = 10                 # reference examples up to this roll are captioned 'looks fine'
 
 
 def classify(rvec):
@@ -395,19 +405,13 @@ def reference_html(out=OUT):
     for deg in REFERENCE_ROLLS:
         name = f'roll-{deg}.jpg'
         _write_atomic(out / 'reference' / name, _jpeg(level_grid_strip(img, roll_deg=deg)))
-        cat = ('level' if deg == 0 else 'level (within a couple of degrees)' if deg <= 2
-               else 'slight tilt' if deg <= 15 else 'strong tilt')
+        cat = 'looks fine' if deg <= FINE_MAX_ROLL else 'clearly tilted'
         rows.append(f'    <figure class="rs-ref-fig"><img src="reference/{name}" width="{GRID_VIEW_PX * 4}" '
                     f'height="{GRID_VIEW_PX}" loading="lazy" alt="Reference: the same panorama rolled {deg} degrees '
-                    f'about the front-back axis, in the four level views. Suggested answer: {cat}.">'
-                    f'<figcaption>Rolled {deg}&deg; (suggested: {cat})</figcaption></figure>')
-    return ('    <p>A calibration aid, not a rule from the study: one ordinary panorama that is <b>not</b> one of the '
-            'cards, rolled by known angles about its front-back axis and drawn exactly the way the cards are. A roll '
-            'shows in the front and back views as a lean (opposite ways) and in the right and left views as the horizon '
-            'moving up or down. Suggested mapping: <b>level</b> under about 2&deg;, <b>slight tilt</b> about '
-            '3&ndash;15&deg;, <b>strong tilt</b> beyond about 15&deg;, or sideways or upside down. This mapping is the '
-            'rubric (see the list above). A real fallen rig tilts about some '
-            'other axis too, so judge the worst direction.</p>\n' + '\n'.join(rows))
+                    f'about the front-back axis, in the four level views: {cat}.">'
+                    f'<figcaption>Rolled {deg}&deg;: {cat}</figcaption></figure>')
+    return ('    <p>One panorama that is not a card, rolled by known angles and drawn the way the cards are. '
+            'Small rolls still look fine; only the large ones are clearly tilted.</p>\n' + '\n'.join(rows))
 
 
 def _jpeg(img, quality=88):
@@ -514,21 +518,12 @@ def fetch(out=OUT):
         sys.exit(1)
 
 
-INTRO = '''<p>Each card is one Mapillary panorama, shown as four level views: front, right, back and left, each a
-90&deg; window drawn as a level camera would see it. Thin cyan lines are true verticals and the red line is the level
-horizon. On a level panorama poles and building edges run parallel to the cyan lines and the horizon sits on the red
-line; on a tilted one they lean, or the horizon rides up on one side and down on the other. Decide whether the panorama
-is <b>level</b>. If the views leave you unsure, open the zoom view (click the image or press <kbd>Enter</kbd>): its
-look-around opens level, the way Project Sidewalk shows it, with the same guide lines. While the lines are on, the
-view turns left and right but stays level (it cannot tilt up or down, since the lines are true only then); switch them
-off to look up or down. Nothing about the panorama's pose or why it is here is shown, and the order is shuffled.</p>
-<p>The answer is decided by the tilt in degrees, as in the reference examples below; judge the worst direction:</p>
-<ul>
-  <li><b>level</b>: within about 2&deg; of level.</li>
-  <li><b>slight tilt</b>: about 3&ndash;15&deg; off level.</li>
-  <li><b>strong tilt</b>: beyond about 15&deg;, or sideways or upside down.</li>
-  <li><b>can't tell</b>: say why in the note.</li>
-</ul>
+INTRO = '''<p><b>One question per card: is this panorama clearly tilted or broken?</b> Each card shows four level
+views (front, right, back, left). Compare vertical edges (building corners, poles, door frames) with the cyan lines,
+and the horizon with the red line, across the four views.</p>
+<p>If you have to study it to decide, it <b>looks fine</b>. Pick <b>clearly tilted or broken</b> only when it is
+obvious. The zoom view (click the image, or <kbd>Enter</kbd>) has a look-around with the same lines; it stays level
+while they are on.</p>
 <p>Ratings save in this browser as you go. When you are done, press <b>Export JSON</b> and keep the file.</p>'''
 
 
@@ -550,10 +545,10 @@ def page(out=OUT):
               'alt': _alt(f'Card {i}')}
              for i, pid in enumerate(ids, 1)]
     doc = review_sheet.build_card_sheet(
-        sheet=SHEET, title='Is this panorama level? (blind tilt sheet, #223)', intro_html=INTRO,
-        question='is this panorama level?', verdicts=VERDICTS, cards=cards,
+        sheet=SHEET, title='Clearly tilted or broken? (blind fallen-rig check, #223)', intro_html=INTRO,
+        question='clearly tilted or broken?', verdicts=VERDICTS, verdict_aliases=VERDICT_ALIASES, cards=cards,
         export_name=f'{SHEET}_verdicts.json', reference_html=reference_html(out),
-        reference_title='Reference examples: what known tilt looks like', level_grid=True,
+        reference_title='Reference examples: known rolls', level_grid=True,
         card_min_px=GRID_VIEW_PX * 4)
     (out / 'index.html').write_text(doc, encoding='utf-8', newline='\n')
     print(out / 'index.html')

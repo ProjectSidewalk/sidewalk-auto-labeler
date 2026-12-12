@@ -1340,13 +1340,20 @@ python scripts/review_order.py runs/richmond \
 # docs/architecture.md "Review sheets". Pages open from disk; imagery and built pages are never
 # committed, only the selection.
 #
-# Optional per sheet: reference_html (a collapsible section, open by default, under the intro),
+# Optional per sheet: reference_html (a collapsible section under the intro, open until there is
+# saved work, then folded), a hint line per verdict ((value, label, hint) triples),
+# verdict_aliases (old -> new values, applied whenever stored or earlier work is read; a card
+# keeps verdict_was until re-rated, and the export records the map as verdict_aliases),
 # level_grid (cyan verticals and a red horizon over the look-around, with a toggle; while the
 # lines are on, the view's pitch is held at 0, since they are true only then) and
 # card_min_px (wider card columns). None of them touches the item list or the storage key.
 #
-# TILT SHEET (#223), the first sheet: are Mapillary panos with a placeholder (level to 1e-6 deg) or
-# over-tilt pose actually tilted in the image? select reads the nine Mapillary runs' local
+# TILT SHEET (#223), the first sheet, a binary fallen-rig check: are Mapillary panos with a
+# placeholder (level to 1e-6 deg) or over-tilt pose clearly tilted or broken in the image? Verdicts
+# fine ("Looks fine"), tilted ("Clearly tilted or broken"), cant_tell; slight tilts are #225's
+# (automatic estimator). At Jon's request this replaced a three-level rating (level, slight_tilt,
+# strong_tilt, cant_tell); answers made under it are aliased (level and slight_tilt -> fine,
+# strong_tilt -> tilted), with the same storage key. select reads the nine Mapillary runs' local
 # results.jsonl (refuses if any is missing) and writes docs/data/tilt_check_223/selection.csv
 # plus selection.json (seed, rule, per-run line count and sha256 of the records; a re-select
 # from changed records is refused without --accept-changed-records), both committed: 30
@@ -1366,8 +1373,8 @@ python scripts/review_order.py runs/richmond \
 # pano is fetched, then renders from the local pano files (no network) each card's image: four
 # 90-degree level views (front/right/back/left, 4 x 320 px) with cyan plumb lines every 50 px and
 # a red mid-height horizon (grid/), plus the reference strip: the reference panorama rolled 0, 2,
-# 5, 10, 20, 45 and 90 deg, drawn the same way. Its degree mapping is the rubric: level within
-# ~2, slight ~3-15, strong > ~15 deg or sideways/upside down. The zoom view has the same grid over
+# 5, 10, 20, 45 and 90 deg, drawn the same way: up to 10 deg captioned "looks fine", from 20 deg
+# "clearly tilted". The decision rule: if you have to study it, it looks fine. The zoom view has the same grid over
 # the look-around. Score per run and with the weights (later, under #223): not a simple sample.
 python scripts/tilt_review_sheet.py select --runs-root /path/to/main/checkout/runs
 python scripts/tilt_review_sheet.py fetch
