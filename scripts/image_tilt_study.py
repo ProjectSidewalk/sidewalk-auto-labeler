@@ -973,14 +973,14 @@ def cmd_score_sheet(args):
         pos = [e.get(p) for p in ids if verdict[p] == 'tilted']
         neg = [e.get(p) for p in ids if verdict[p] == 'fine']
         t, ba = best_threshold(pos, neg)
-        print(f'\nBest threshold (balanced accuracy, cant_tell left out): tilted when tilt > {t:.1f} deg, '
+        print(f'\nBest threshold (balanced accuracy, cant_tell left out): tilted when tilt > {t:.2f} deg, '
               f'balanced accuracy {ba:.2f}.\n')
         print('| threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted '
               '| rater fine, called fine |\n|---|---|---|---|---|')
-        for th in sorted({round(t, 1), 3.0, 10.0, 15.0, 30.0}):
+        for th in sorted({t, 3.0, 10.0, 15.0, 30.0}):
             tp = sum(1 for x in pos if x is not None and x > th)
             fp = sum(1 for x in neg if x is not None and x > th)
-            print(f'| > {th:.1f} | {tp} | {len(pos) - tp} | {fp} | {len(neg) - fp} |')
+            print(f'| > {th:.2f} | {tp} | {len(pos) - tp} | {fp} | {len(neg) - fp} |')
     names = sorted(est)
     print('\n#### Cards the rater called tilted\n')
     print('| pano | stratum | SfM tilt | ' + ' | '.join(names) + ' | flag |\n|---|---|---|'

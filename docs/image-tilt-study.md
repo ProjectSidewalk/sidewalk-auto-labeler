@@ -6,18 +6,17 @@ while the SfM pose says level). **Date:** 2026-12-11. **Branch:** `225-image-til
 **Reproduce:** `scripts/image_tilt_study.py` (commands in section 6). **Tests:**
 `tests/test_image_tilt_study.py` (the fitting math on synthetic segments; no OpenCV, torch or imagery).
 
-**Blindness.** Jon is rating the 100-card tilt sheet from PR 224 blind. Both estimators were run on
-those 100 panoramas, and the per-card estimates are sealed in a file outside the repo. This document
-holds **no** per-card or aggregate result for the 100 cards; it reports only the synthetic set and the
-37 Laurens panoramas, none of which is on the sheet. The comparison against Jon's verdicts happens after
-he finishes rating.
+**Blindness.** Jon rated the 100-card tilt sheet from PR 224 blind. Both estimators were run on those 100
+panoramas only after this study's method was fixed, and the estimates were written to a sealed file outside the
+repo before his export was joined. Sections 1 to 7 use only the synthetic set and 37 Laurens panoramas, none of
+which is on the sheet. Section 8, added after his export, scores the estimates against his verdicts.
 
 ## 0. Summary
 
 - **GeoCalib, run on four 90-degree views and searched over 9 candidate frames, is the estimator to use.** On
-  980 synthetic tilts of 0 to 90 degrees it agrees with "SfM plus the known rotation" to a median of 0.75
-  degrees and a p90 of 1.5, with no bin worse than another, calls every tilt of 15 degrees or more, and calls
-  3% of level panos tilted past 3 degrees. On the 35 raw Laurens panos it agrees with SfM to a median of 0.7
+  980 synthetic tilts of 0 to 90 degrees it agrees with "SfM plus the known rotation" to a median of 0.65
+  degrees and a p90 of 1.3, with no bin worse than another, calls every tilt of 15 degrees or more tilted past
+  10 degrees (475 of 477 past 15), and calls 3% of level panos tilted past 3 degrees. On the 35 raw Laurens panos it agrees with SfM to a median of 0.7
   degrees. It found both #223 fallen rigs (about 81 degrees, where the pose says 0).
 - **Line lean is not good enough on these streets.** Where it finds verticals it is as close as GeoCalib, but
   it gives no estimate on about 15% of panos, mistakes the road's vanishing point for the zenith at 30 degrees
@@ -25,7 +24,10 @@ he finishes rating.
 - **Cost:** GeoCalib about 14 s per pano on the local RTX 3070; line lean 0.4 s on one CPU core.
 - **A paired-comparison sheet** (`pair-sheet`, section 6) shows each pano as captured and as levelled by an
   estimate, in shuffled order, so a rater can check estimates without knowing which is which.
-- Results against Jon's verdicts on the 100-card sheet are in section 8.
+- **Against Jon's blind verdicts on the 100-card sheet (section 8),** GeoCalib above about 8 degrees matches
+  his `tilted` / `fine` split on 95 of 97 cards (all 5 tilted, 90 of 92 fine), and it agrees with him that the 26
+  over-tilt poses he called fine are failed reconstructions (all 6.7 degrees or less). Line lean: balanced
+  accuracy 0.83.
 
 ## 1. Question
 
@@ -115,21 +117,18 @@ rates, so a line-lean pano with no estimate counts as "not called tilted". Runti
 measured with three GeoCalib processes sharing the GPU; alone, GeoCalib took a median 13.9 s per pano on the Laurens
 run (two passes, 10 batches of four views) and line lean 0.43 s on one CPU core.
 
-**Interim:** the GeoCalib rows below cover 12 of the 35 panos (336 variants); the full run is still going and
-will replace them.
-
 <!-- syn -->
 #### Synthetic: angular error of the gravity direction (deg), by true tilt
 
 | estimator | true tilt | n | no estimate | median err | p90 err | median rel err | p90 rel err | median dir err (tilt>=5) |
 |---|---|---|---|---|---|---|---|---|
-| geocalib | 0-1 | 14 | 0 | 0.76 | 1.50 | 0.00 | 0.26 | - |
-| geocalib | 1-3 | 50 | 0 | 0.70 | 1.46 | 0.10 | 0.32 | - |
-| geocalib | 3-7 | 54 | 0 | 0.65 | 1.44 | 0.15 | 0.38 | 4.3 |
-| geocalib | 7-15 | 60 | 0 | 0.74 | 1.57 | 0.18 | 0.48 | 2.8 |
-| geocalib | 15-30 | 57 | 0 | 0.75 | 1.50 | 0.20 | 0.52 | 1.2 |
-| geocalib | 30-60 | 53 | 0 | 0.75 | 1.52 | 0.19 | 0.47 | 0.7 |
-| geocalib | 60-91 | 48 | 0 | 0.75 | 1.40 | 0.26 | 0.60 | 0.4 |
+| geocalib | 0-1 | 37 | 0 | 0.68 | 1.22 | 0.00 | 0.00 | - |
+| geocalib | 1-3 | 144 | 0 | 0.64 | 1.29 | 0.10 | 0.29 | - |
+| geocalib | 3-7 | 153 | 0 | 0.64 | 1.30 | 0.14 | 0.34 | 4.4 |
+| geocalib | 7-15 | 169 | 0 | 0.65 | 1.30 | 0.16 | 0.47 | 2.2 |
+| geocalib | 15-30 | 173 | 0 | 0.66 | 1.21 | 0.18 | 0.51 | 1.1 |
+| geocalib | 30-60 | 164 | 0 | 0.64 | 1.26 | 0.18 | 0.45 | 0.6 |
+| geocalib | 60-91 | 140 | 0 | 0.66 | 1.25 | 0.22 | 0.58 | 0.4 |
 | lines | 0-1 | 37 | 3 | 0.82 | 3.88 | 0.00 | 0.00 | - |
 | lines | 1-3 | 144 | 22 | 0.81 | 4.57 | 0.27 | 2.06 | - |
 | lines | 3-7 | 153 | 28 | 0.86 | 52.12 | 0.23 | 28.12 | 5.5 |
@@ -142,24 +141,24 @@ will replace them.
 
 | estimator | level (true <=2) called >3 | true >=15 called >=10 | true >=15 called >=15 | true <5 called >=10 | median s/pano | p90 s/pano |
 |---|---|---|---|---|---|---|
-| geocalib | 2/64 (3.1%) | 158/158 (100.0%) | 158/158 (100.0%) | 0/69 (0.0%) | 20.00 | 22.88 |
+| geocalib | 6/180 (3.3%) | 477/477 (100.0%) | 475/477 (99.6%) | 0/190 (0.0%) | 21.37 | 30.20 |
 | lines | 31/180 (17.2%) | 360/477 (75.5%) | 356/477 (74.6%) | 17/190 (8.9%) | 0.46 | 0.53 |
 
 #### Synthetic: 1-sigma calibration (fraction of errors within 1 / 2 stated sigma)
 
 | estimator | within 1 sigma | within 2 sigma |
 |---|---|---|
-| geocalib | 0.83 | 1.00 |
+| geocalib | 0.87 | 1.00 |
 | lines | 0.02 | 0.06 |
 <!-- /syn -->
 
 Reading the tables:
 
-- **GeoCalib agrees with "SfM plus the known rotation" to a median of about 0.75 degrees and a p90 of about 1.5,
+- **GeoCalib agrees with "SfM plus the known rotation" to a median of about 0.65 degrees and a p90 of about 1.3,
   flat across every bin from level to 90 degrees.** Against its own unrotated estimate (rel err) it follows the
-  rotation to a median of about 0.2 degrees, so most of the 0.75 is SfM's own error, or a fixed per-scene bias,
-  rather than error that grows with tilt. Its stated sigma is honest: about 80% of errors fall within one sigma
-  and all within two.
+  rotation to a median of about 0.2 degrees, so most of the 0.65 is SfM's own error, or a fixed per-scene bias,
+  rather than error that grows with tilt. Its stated sigma is honest: 87% of errors fall within one sigma and
+  all within two.
 - **Line lean matches GeoCalib on the panos where it finds verticals (median 0.8 degrees up to 30 degrees of
   tilt), but it fails often and fails badly.** About 15% of variants under 30 degrees get no estimate, the p90
   error passes 49 degrees from 3 degrees of tilt upward, and from 30 degrees on the median error is about 90
@@ -231,8 +230,8 @@ python scripts/image_tilt_study.py pair-sheet --panos <sheet>/pano --estimates <
 ```
 
 The pair sheet was built and checked on the 37 Laurens panos only (no page text names a version; the card
-for 812899098230806 shows a sideways strip against an upright one). It is not built for the 100 tilt-sheet
-cards until Jon's ratings are exported; the command above, pointed at the sealed estimates, does it.
+for 812899098230806 shows a sideways strip against an upright one). It was built for the 100 tilt-sheet
+cards only after Jon's ratings were exported (section 8), from the sealed estimates.
 
 ## 7. Limits
 
@@ -253,4 +252,134 @@ cards until Jon's ratings are exported; the command above, pointed at the sealed
 
 ## 8. Against Jon's verdicts on the 100-card sheet
 
-To be added once the sealed estimates are written and joined to Jon's exported verdicts.
+Jon's export (2026-12-12, all 100 cards) uses a binary rubric: `fine`, `tilted` or `cant_tell`. The rubric
+changed mid-rating; 8 cards carry `verdict_was` from the earlier three-level one (level / slight tilt / strong
+tilt, which the export maps to fine / fine / tilted). The estimates are the sealed ones, made before the join and
+unchanged since. Reproduce with `score-sheet` (section 6). Counts are unweighted: the sheet's draw is not a simple
+random sample (`selection.csv` carries the weights), so none of this is a population rate.
+
+Flags. Richmond control 1090594409446165 was shown as a reference before rating (Jon called it fine; both
+estimators say 1.0 degree). The two Laurens over_tilt cards 1369321811610808 and 2095979134472354 share the
+reference panorama's sequence. Both are among the five cards Jon called tilted.
+
+<!-- score -->
+Cards: 100; verdicts fine 92, tilted 5, cant_tell 3; 8 carry verdict_was from the earlier rubric.
+
+| stratum | fine | tilted | cant_tell |
+|---|---|---|---|
+| control | 15 | 0 | 0 |
+| control_tilted | 3 | 1 | 1 |
+| over_tilt | 26 | 4 | 0 |
+| placeholder | 48 | 0 | 2 |
+
+##### geocalib
+
+| verdict | n | no estimate | p10 | median | p90 | max |
+|---|---|---|---|---|---|---|
+| fine | 92 | 0 | 1.3 | 3.4 | 5.7 | 10.0 |
+| tilted | 5 | 0 | 9.2 | 18.8 | 80.2 | 81.3 |
+| cant_tell | 3 | 0 | 11.7 | 12.3 | 23.9 | 26.8 |
+
+Best threshold (balanced accuracy, cant_tell left out): tilted when tilt > 7.73 deg, balanced accuracy 0.99.
+
+| threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted | rater fine, called fine |
+|---|---|---|---|---|
+| > 3.00 | 5 | 0 | 53 | 39 |
+| > 7.73 | 5 | 0 | 2 | 90 |
+| > 10.00 | 3 | 2 | 0 | 92 |
+| > 15.00 | 3 | 2 | 0 | 92 |
+| > 30.00 | 2 | 3 | 0 | 92 |
+
+##### lines
+
+| verdict | n | no estimate | p10 | median | p90 | max |
+|---|---|---|---|---|---|---|
+| fine | 92 | 8 | 1.4 | 3.6 | 81.1 | 92.0 |
+| tilted | 5 | 1 | 9.0 | 9.6 | 16.4 | 19.1 |
+| cant_tell | 3 | 0 | 9.4 | 11.5 | 18.8 | 20.6 |
+
+Best threshold (balanced accuracy, cant_tell left out): tilted when tilt > 8.68 deg, balanced accuracy 0.83.
+
+| threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted | rater fine, called fine |
+|---|---|---|---|---|
+| > 3.00 | 4 | 1 | 49 | 43 |
+| > 8.68 | 4 | 1 | 13 | 79 |
+| > 10.00 | 1 | 4 | 12 | 80 |
+| > 15.00 | 1 | 4 | 10 | 82 |
+| > 30.00 | 0 | 5 | 10 | 82 |
+
+##### Cards the rater called tilted
+
+| pano | stratum | SfM tilt | geocalib | lines | flag |
+|---|---|---|---|---|---|
+| 1008527608177707 | control_tilted | 19.2 | 18.8 | 19.1 |  |
+| 1194660640973436 | over_tilt | 77.1 | 8.9 | 8.9 |  |
+| 1369321811610808 | over_tilt | 80.4 | 81.3 | 9.3 | shares the reference pano's sequence |
+| 2095979134472354 | over_tilt | 77.8 | 78.5 | 9.9 | shares the reference pano's sequence |
+| 225042895763737 | over_tilt | 157.1 | 9.8 | - |  |
+
+##### over_tilt cards the rater called fine (26)
+
+| estimator | median est tilt | p90 | max | called > 10 deg | called > 30 deg |
+|---|---|---|---|---|---|
+| geocalib | 3.8 | 5.1 | 6.7 | 0 | 0 |
+| lines | 4.4 | 91.5 | 92.0 | 7 | 6 |
+
+##### Flagged cards
+
+| pano | stratum | verdict | geocalib | lines | flag |
+|---|---|---|---|---|---|
+| 1090594409446165 | control | fine | 1.0 | 1.0 | exposed before rating |
+| 1369321811610808 | over_tilt | tilted | 81.3 | 9.3 | shares the reference pano's sequence |
+| 2095979134472354 | over_tilt | tilted | 78.5 | 9.9 | shares the reference pano's sequence |
+
+##### Disagreements at each estimator's best threshold
+
+| estimator | pano | stratum | SfM tilt | verdict | est tilt |
+|---|---|---|---|---|---|
+| geocalib | 1213572269953123 | placeholder | 0.0 | fine | 10.0 |
+| geocalib | 3660796887475655 | placeholder | 0.0 | fine | 9.2 |
+| lines | 1127076807789094 | over_tilt | 121.1 | fine | 12.6 |
+| lines | 1213572269953123 | placeholder | 0.0 | fine | 9.1 |
+| lines | 1787724085507278 | control | 4.4 | fine | 85.0 |
+| lines | 180235957228051 | over_tilt | 46.9 | fine | 72.1 |
+| lines | 1844421542956532 | placeholder | 0.0 | fine | 91.8 |
+| lines | 225042895763737 | over_tilt | 157.1 | tilted | - |
+| lines | 315783980071064 | over_tilt | 54.7 | fine | 91.6 |
+| lines | 3660796887475655 | placeholder | 0.0 | fine | 12.7 |
+| lines | 386668255941263 | over_tilt | 153.2 | fine | 88.7 |
+| lines | 482007043119085 | over_tilt | 69.4 | fine | 91.2 |
+| lines | 813136405987581 | placeholder | 0.0 | fine | 89.4 |
+| lines | 826686118232818 | over_tilt | 54.2 | fine | 91.6 |
+| lines | 847308702804013 | over_tilt | 55.8 | fine | 92.0 |
+| lines | 918269308738941 | control | 5.7 | fine | 91.8 |
+<!-- /score -->
+
+Reading it:
+
+- **GeoCalib separates Jon's two verdicts almost cleanly.** The 92 `fine` cards have a median tilt of 3.4 degrees
+  (p90 5.7, max 10.0), and the 5 `tilted` cards 8.9 to 81.3 degrees. At a threshold of 7.7 degrees it calls all
+  5 tilted and 2 of 92 fine cards tilted (balanced accuracy 0.99). That threshold is fit on these 97 cards with
+  only 5 positives, so treat it as "about 8 to 10 degrees" rather than 7.7: at 10 degrees two of Jon's tilted
+  cards (8.9 and 9.8) fall below it, and no fine card is above it.
+- **The two misses at 10 degrees are not GeoCalib errors in magnitude.** 1194660640973436 (SfM 77 degrees) and
+  225042895763737 (SfM 157 degrees, upside down by its pose) look tilted by about 9 to 10 degrees in the views,
+  and re-rendered level by GeoCalib's estimate both look level. Jon called them tilted; the border between
+  `fine` and `tilted` in his binary rubric seems to sit near 8 degrees, below the old rubric's 15.
+- **The two fine cards GeoCalib calls tilted** are placeholder poses, 1213572269953123 (10.0 degrees) and
+  3660796887475655 (9.2). Whether they are mild real tilts Jon judged acceptable or estimator error is not
+  settled here; the pair sheet below is the check.
+- **The 26 over_tilt cards Jon called fine: GeoCalib agrees with Jon, not with SfM.** Their SfM tilt is 47 to
+  170 degrees; GeoCalib puts all 26 at 6.7 degrees or less (median 3.8). So on those cards the over-tilt pose is
+  a failed reconstruction, not a fallen rig, as Jon's verdict says.
+- **Of the 4 over_tilt cards Jon called tilted,** GeoCalib reads the two Laurens ones at 78.5 and 81.3 degrees
+  (fallen rigs, consistent with their SfM pose) and the other two at about 9 to 10 (above).
+- **Line lean does much worse,** as on the synthetic set: balanced accuracy 0.83 at its best threshold (8.7
+  degrees), 13 of 92 fine cards called tilted there, no estimate on 9 cards, and 6 of the 26 fine over_tilt cards
+  read at 72 to 92 degrees (the road vanishing point again). It reads both Laurens fallen rigs as about 9
+  degrees.
+- **`cant_tell` (3 cards):** GeoCalib says 11.5 to 26.8 degrees, all above the threshold.
+
+The 2AFC pair sheet for these 100 cards (section 6, `pair-sheet` on the sealed estimates, GeoCalib) is the next
+check: it asks Jon to compare each pano with its GeoCalib-levelled version without knowing which is which.
+
