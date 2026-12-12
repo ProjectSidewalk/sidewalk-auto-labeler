@@ -635,7 +635,8 @@ verdicts differ anywhere in the lines the file had at the last record write, sen
 of image cards to rate. Pages open from disk, where ES module imports do not load, so the JS,
 the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
 pinned by sha256) are inlined at build time. Python renders the cards: every string is
-escaped except `intro_html`, placeholders are filled in one pass, and the embedded JSON
+escaped except `intro_html` and the optional `reference_html` (a collapsible section, open by
+default), placeholders are filled in one pass, and the embedded JSON
 escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
 JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
 
@@ -669,15 +670,23 @@ focuses it. Keys are ignored in text entry, with modifiers, on repeat and when s
 off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
 digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
 and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
-siblings of the viewer element, so their keys never reach Pannellum. Not modelled: prefill from
+siblings of the viewer element, so their keys never reach Pannellum. With `level_grid` a
+CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
+look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
+wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
+not checked against stored ones: if a sheet renames a verdict, stored cards keep the old value,
+show as undecided and export it unchanged (review N7). Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
 **Tilt sheet (#223).** `scripts/tilt_review_sheet.py`: over-tilt census, placeholder panos
 (`geo.is_placeholder_pose`, which avoids acos's rounding floor near level) drawn by sequence
-with inclusion weights, level and tilted (15-40 deg) ordinary-pose controls, and
+with inclusion weights, level (< 15 deg) and high-SfM-tilt (15-40 deg) ordinary-pose controls
+(neither has a known answer: both are scored by their recorded SfM tilt band, and the high band
+tests whether SfM tilt shows in the image at all), and
 `selection.json` recording the run records drawn from; every pick is a seeded sha256
 ranking per run, sequence and pano, so excluding a pano changes only its own sequence's pick.
-Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
+Cards show four level views with plumb lines (`level_grid_strip`), and a reference strip rolls
+one non-card panorama by known angles in the same rendering. Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
 
 ## Output format notes
 
