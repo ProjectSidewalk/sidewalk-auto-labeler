@@ -1,0 +1,340 @@
+{
+ "generated_utc": "2026-12-12T15:54:56+00:00",
+ "params": {
+  "town": "cambridge",
+  "city_code": 49,
+  "snapshot_city_id": "cambridge--massachusetts--united-states",
+  "run_date": "2026-10-15",
+  "max_dist_m": 25.0,
+  "thin_m": 12.0,
+  "sample_max_dist_m": 12.0,
+  "seed": 220,
+  "refresh": false,
+  "out_root": "docs/data/ma_pilot"
+ },
+ "snapshot": {
+  "index_url": "https://makeabilitylab.cs.washington.edu/public/streetscape-tracker/data/cities.json.gz",
+  "index_generated_at": "2026-12-11T17:27:14.124560+00:00",
+  "index_sha256": "33b5acc52c6d4c102561d815b7ad47468e28d278b5a0d289196b4db4b9fd8b4b",
+  "data_url": "https://makeabilitylab.cs.washington.edu/public/streetscape-tracker/data/cambridge--massachusetts--united-states_width_7940_height_5760_step_20_2026-10-15.csv.gz",
+  "data_sha256": "1284e53b4ac743a159903a66f773742088b8619bd28ec87b8186a5190b24d783",
+  "run_date": "2026-10-15",
+  "grid_step_m": 20,
+  "bounds": {
+   "min_lat": 42.352393554438024,
+   "max_lat": 42.40425795249741,
+   "min_lon": -71.16053702989797,
+   "max_lon": -71.06408921165752
+  },
+  "rows": 115022
+ },
+ "massdot_sidewalks": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/Sidewalks/MapServer/4/query",
+  "where": "To_Date IS NULL",
+  "extra": {
+   "geometry": "-71.16053702989797,42.352393554438024,-71.06408921165752,42.40425795249741",
+   "geometryType": "esriGeometryEnvelope",
+   "inSR": 4326,
+   "spatialRel": "esriSpatialRelIntersects"
+  },
+  "pages": 5,
+  "features": 4178,
+  "queried_at_utc": "2026-12-12T15:51:15+00:00"
+ },
+ "massdot_roadinventory": {
+  "url": "https://gis.massdot.state.ma.us/arcgis/rest/services/Roads/RoadInventory/MapServer/0/query",
+  "where": "City=49",
+  "extra": {},
+  "pages": 4,
+  "features": 3293,
+  "queried_at_utc": "2026-12-12T15:51:27+00:00"
+ },
+ "counts": {
+  "snapshot_rows": 115022,
+  "rows_status_ok": 101930,
+  "unique_panos": 62029,
+  "unique_google_panos": 56083,
+  "massdot_sidewalk_current_in_bounds": 4178,
+  "massdot_roadinv_town_rows": 3293,
+  "layer4_in_bounds_by_coding": {
+   "both_present": 1884,
+   "both_0": 1722,
+   "one_0": 484,
+   "not_coded": 88
+  },
+  "layer4_event_ids_repeated": 14,
+  "town_rows_with_geometry": 3292,
+  "town_rows_with_layer4_match": 3094,
+  "town_rows_layer4_overlap_ge_0.99": 3081,
+  "segments_in_town": 3292,
+  "km_in_town": 323.46,
+  "segments_m_increasing": {
+   "True": 3292
+  },
+  "widths_comparable_layer4_vs_roadinv": 3042,
+  "widths_agree_layer4_vs_roadinv": 3021,
+  "roadinv_coding_where_layer4_null": {
+   "not_coded": 237
+  },
+  "google_panos_within_25m_of_town_segment": 19747,
+  "after_thinning_12m": 11599,
+  "panos_by_road_class": {
+   "arterial": 3479,
+   "collector": 1221,
+   "limited_or_ramp": 162,
+   "local_private": 857,
+   "local_public": 5205,
+   "ped_bike_path": 675
+  },
+  "panos_by_coding": {
+   "both_0": 1597,
+   "both_present": 8287,
+   "not_coded": 619,
+   "one_0": 1096
+  },
+  "panos_by_class_x_coding": {
+   "arterial|both_0": 272,
+   "arterial|both_present": 2156,
+   "arterial|not_coded": 169,
+   "arterial|one_0": 882,
+   "collector|both_0": 3,
+   "collector|both_present": 1211,
+   "collector|not_coded": 7,
+   "limited_or_ramp|both_0": 140,
+   "limited_or_ramp|both_present": 11,
+   "limited_or_ramp|not_coded": 2,
+   "limited_or_ramp|one_0": 9,
+   "local_private|both_0": 557,
+   "local_private|both_present": 151,
+   "local_private|not_coded": 89,
+   "local_private|one_0": 60,
+   "local_public|both_0": 170,
+   "local_public|both_present": 4758,
+   "local_public|not_coded": 132,
+   "local_public|one_0": 145,
+   "ped_bike_path|both_0": 455,
+   "ped_bike_path|not_coded": 220
+  },
+  "panos_by_ffc": {
+   "Freeway/Expressway": 130,
+   "Interstate": 6,
+   "Local": 6079,
+   "Major Collector": 1221,
+   "Minor Arterial": 1221,
+   "Principal Arterial": 2284
+  },
+  "segments_by_road_class": {
+   "arterial": 851,
+   "collector": 365,
+   "limited_or_ramp": 45,
+   "local_private": 568,
+   "local_public": 1297,
+   "ped_bike_path": 164,
+   "unknown": 2
+  },
+  "km_by_road_class": {
+   "arterial": 86.95,
+   "collector": 27.79,
+   "limited_or_ramp": 4.49,
+   "local_private": 42.0,
+   "local_public": 119.37,
+   "ped_bike_path": 42.86,
+   "unknown": 0.0
+  },
+  "segments_by_coding": {
+   "both_0": 688,
+   "both_present": 2088,
+   "not_coded": 249,
+   "one_0": 267
+  },
+  "km_by_coding": {
+   "both_0": 69.52,
+   "both_present": 193.1,
+   "not_coded": 31.35,
+   "one_0": 29.49
+  },
+  "segments_by_class_x_coding": {
+   "arterial|both_0": 90,
+   "arterial|both_present": 515,
+   "arterial|not_coded": 58,
+   "arterial|one_0": 188,
+   "collector|both_0": 1,
+   "collector|both_present": 358,
+   "collector|not_coded": 5,
+   "collector|one_0": 1,
+   "limited_or_ramp|both_0": 37,
+   "limited_or_ramp|both_present": 2,
+   "limited_or_ramp|not_coded": 3,
+   "limited_or_ramp|one_0": 3,
+   "local_private|both_0": 425,
+   "local_private|both_present": 80,
+   "local_private|not_coded": 30,
+   "local_private|one_0": 33,
+   "local_public|both_0": 53,
+   "local_public|both_present": 1133,
+   "local_public|not_coded": 69,
+   "local_public|one_0": 42,
+   "ped_bike_path|both_0": 82,
+   "ped_bike_path|not_coded": 82,
+   "unknown|not_coded": 2
+  },
+  "km_by_class_x_coding": {
+   "arterial|both_0": 7.59,
+   "arterial|both_present": 51.49,
+   "arterial|not_coded": 4.98,
+   "arterial|one_0": 22.9,
+   "collector|both_0": 0.07,
+   "collector|both_present": 27.48,
+   "collector|not_coded": 0.2,
+   "collector|one_0": 0.04,
+   "limited_or_ramp|both_0": 3.84,
+   "limited_or_ramp|both_present": 0.23,
+   "limited_or_ramp|not_coded": 0.08,
+   "limited_or_ramp|one_0": 0.35,
+   "local_private|both_0": 30.69,
+   "local_private|both_present": 6.28,
+   "local_private|not_coded": 2.6,
+   "local_private|one_0": 2.43,
+   "local_public|both_0": 4.33,
+   "local_public|both_present": 107.63,
+   "local_public|not_coded": 3.63,
+   "local_public|one_0": 3.78,
+   "ped_bike_path|both_0": 23.0,
+   "ped_bike_path|not_coded": 19.86,
+   "unknown|not_coded": 0.0
+  },
+  "segments_by_facility": {
+   "1.0": 3082,
+   "5.0": 12,
+   "12.0": 85,
+   "15.0": 22,
+   "17.0": 1,
+   "18.0": 10
+  },
+  "segments_by_jurisdiction": {
+   "0": 655,
+   "1": 113,
+   "2": 2164,
+   "3": 192,
+   "H": 1
+  },
+  "segments_by_jurisdiction_x_coding": {
+   "0|both_0": 509,
+   "0|both_present": 81,
+   "0|not_coded": 32,
+   "0|one_0": 33,
+   "1|both_0": 57,
+   "1|both_present": 18,
+   "1|not_coded": 9,
+   "1|one_0": 29,
+   "2|both_0": 70,
+   "2|both_present": 1946,
+   "2|not_coded": 44,
+   "2|one_0": 104,
+   "3|both_0": 50,
+   "3|both_present": 33,
+   "3|not_coded": 8,
+   "3|one_0": 101,
+   "H|both_0": 1
+  },
+  "both_0_unnamed_segments": 243,
+  "both_0_unnamed_km": 32.47,
+  "unnamed_segments_by_coding": {
+   "both_0": 243,
+   "both_present": 1,
+   "not_coded": 112
+  },
+  "both_0_segments_by_facility": {
+   "1.0": 572,
+   "5.0": 8,
+   "12.0": 82,
+   "15.0": 15,
+   "17.0": 1,
+   "18.0": 10
+  },
+  "both_0_segments_by_jurisdiction": {
+   "0": 509,
+   "1": 57,
+   "2": 70,
+   "3": 50,
+   "H": 1
+  },
+  "both_0_km_by_jurisdiction": {
+   "0": 53.89,
+   "1": 5.26,
+   "2": 5.79,
+   "3": 4.52,
+   "H": 0.02
+  },
+  "both_0_segments_by_curb": {
+   "0.0": 193,
+   "1.0": 1,
+   "2.0": 1,
+   "3.0": 69
+  },
+  "segments_by_pd_fc_type": {
+   "-1.0": 3288,
+   "1.0": 4
+  },
+  "segments_by_pedestrianfac": {
+   "-1": 3292
+  },
+  "width_values_ft": {
+   "0.0": 1643,
+   "2.0": 15,
+   "3.0": 60,
+   "4.0": 294,
+   "5.0": 767,
+   "6.0": 1922,
+   "7.0": 396,
+   "8.0": 565,
+   "9.0": 10,
+   "10.0": 394,
+   "12.0": 57,
+   "14.0": 1
+  },
+  "capture_year_of_kept": {
+   "2007": 17,
+   "2009": 13,
+   "2010": 16,
+   "2011": 40,
+   "2012": 5,
+   "2013": 29,
+   "2014": 117,
+   "2015": 346,
+   "2016": 55,
+   "2017": 68,
+   "2018": 270,
+   "2019": 653,
+   "2020": 1537,
+   "2021": 64,
+   "2022": 271,
+   "2023": 91,
+   "2024": 588,
+   "2025": 315,
+   "2026": 7104
+  },
+  "side_views_available": 21960,
+  "calibration_sample": 150,
+  "calibration_by_stratum": {
+   "arterial|present_on_both": 6,
+   "arterial|present_on_one_0": 11,
+   "arterial|zero_on_both_0": 15,
+   "arterial|zero_on_one_0": 16,
+   "collector|present_on_both": 10,
+   "collector|zero_on_both_0": 1,
+   "limited_or_ramp|present_on_both": 2,
+   "limited_or_ramp|zero_on_both_0": 12,
+   "limited_or_ramp|zero_on_one_0": 2,
+   "local_private|present_on_both": 4,
+   "local_private|present_on_one_0": 5,
+   "local_private|zero_on_both_0": 15,
+   "local_private|zero_on_one_0": 10,
+   "local_public|present_on_both": 8,
+   "local_public|present_on_one_0": 6,
+   "local_public|zero_on_both_0": 15,
+   "local_public|zero_on_one_0": 12
+  },
+  "calibration_unfilled": {}
+ }
+}
