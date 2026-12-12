@@ -202,6 +202,9 @@ async function openLook(n) {
   }
 }
 document.getElementById('lookClose').addEventListener('click', () => look.close());
+// Pannellum handles keys on its own container and stops them, so the dialog's native Esc never fires.
+// Catch Escape in the capture phase, before Pannellum sees it.
+window.addEventListener('keydown', e => { if (e.key === 'Escape' && look.open) { e.preventDefault(); e.stopPropagation(); look.close(); } }, true);
 look.addEventListener('close', () => {
   if (viewer) { viewer.destroy(); viewer = null; }
   if (lookCard) document.getElementById('c' + lookCard).querySelector('.crop-btn').focus();
