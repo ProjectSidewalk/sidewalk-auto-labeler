@@ -466,6 +466,11 @@ def cmd_score(args):  # noqa: C901  (one linear report)
     for c in ('n_lab', 'n_exp', 'n_val', 'n_absent', 'n_present', 'n_audited_sides'):
         st[c] = st[c].fillna(0).astype(int)
     st['audited'] = st['audited'].fillna(False).astype(bool)
+    # Amendment A1 (post hoc, descriptive): which streets an expert audited, from the streets API's user_ids.
+    exp_aud = {f'{cid}:{int(f["properties"]["street_edge_id"])}':
+               bool(set(f['properties'].get('user_ids') or []) & census.EXPERT_USER_IDS)
+               for cid in CITIES for f in streets(cid)}
+    st['expert_audited'] = st['street_uid'].map(exp_aud).fillna(False).astype(bool)
     st['not_exp'] = (st['P_call'] == 'not_expected').astype(int)
     st['not_exp_strict'] = (st['P_strict_call'] == 'not_expected').astype(int)
     st['any_lab'] = (st['n_lab'] > 0).astype(int)
@@ -509,6 +514,14 @@ def cmd_score(args):  # noqa: C901  (one linear report)
                             'km': round(g['len_m'].sum() / 1000, 1)})
             return sorted(out, key=lambda r: -r['audited_streets'])
         R['by_tier'] = table('tier')
+        R['expert_audited_by_tier'] = [
+            {'tier': k, 'expert_audited_streets': int(g['expert_audited'].sum()),
+             'with_expert_label': int((g['expert_audited'] & (g['n_exp'] > 0)).sum()),
+             'expert_label_share_of_expert_audited': (round(float((g['n_exp'] > 0)[g['expert_audited']].mean()), 3)
+                                                     if g['expert_audited'].any() else None),
+             'any_absent_share_of_expert_audited': (round(float((g['n_absent'] > 0)[g['expert_audited']].mean()), 3)
+                                                   if g['expert_audited'].any() else None)}
+            for k, g in ca.groupby('tier')]
         R['by_highway'] = table('highway')
         R['by_reason'] = table('tier_reason')
         R['by_highway_x_call'] = [dict(r, highway=k[0], P_call=k[1]) for k, g in ca.groupby(['highway', 'P_call'])
