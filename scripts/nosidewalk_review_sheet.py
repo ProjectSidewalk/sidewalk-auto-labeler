@@ -12,11 +12,19 @@ Controls: a seeded sample of dev present-face views from other streets, mixed in
 
 Usage:
     python scripts/nosidewalk_review_sheet.py fetch   # Graph API + crops -> review_sheet/img/ (gitignored)
-    python scripts/nosidewalk_review_sheet.py page    # -> review_sheet/index.html (self-contained; images embedded)
+    python scripts/nosidewalk_review_sheet.py page    # -> review_sheet/index.html (crops embedded; panoramas from pano/)
+
+The page follows the other review sheets' conventions (corner_gallery_page.py): radio verdicts in a
+fieldset, a note per card, review notes, browser storage, Export JSON. Image adjustments are Project
+Sidewalk's own module, vendored unchanged in scripts/vendor/PanoImageAdjustments.js (SidewalkWebpage
+develop 3d9d1c4), so Shadows / Brightness / Contrast behave exactly as in Explore and Validate. The
+look-around viewer is Pannellum 2.5.7, the version SidewalkWebpage pins.
 
 Needs MAPILLARY_ACCESS_TOKEN in the environment or in the main checkout's .env. The token is never printed.
 """
+import base64
 import csv
+import hashlib
 import html
 import io
 import json
@@ -89,22 +97,31 @@ def fetch():
     sel = selection()
     views = {r['view_id']: r for r in csv.DictReader(open(VIEWS, encoding='utf-8'))}
     (OUT / 'img').mkdir(parents=True, exist_ok=True)
-    (OUT / '.gitignore').write_text('img/\n', encoding='utf-8')
+    (OUT / 'pano').mkdir(parents=True, exist_ok=True)
+    (OUT / '.gitignore').write_text('img/\npano/\nindex.html\n', encoding='utf-8')
     tok = token()
     for r in sel:
-        dst = OUT / 'img' / f"{r['view_id']}.jpg"
-        if dst.exists():
-            continue
         v = views[r['view_id']]
+        dst = OUT / 'img' / f"{r['view_id']}.jpg"
+        pano_js = OUT / 'pano' / f"{v['pano_id']}.js"
+        if dst.exists() and pano_js.exists():
+            continue
         meta = requests.get(f"https://graph.mapillary.com/{v['pano_id']}",
                             params={'fields': 'thumb_2048_url', 'access_token': tok},
                             headers=UA, timeout=60)
         meta.raise_for_status()
-        m = meta.json()
-        img = Image.open(io.BytesIO(requests.get(m['thumb_2048_url'], headers=UA, timeout=120).content)).convert('RGB')
+        raw = requests.get(meta.json()['thumb_2048_url'], headers=UA, timeout=120).content
+        img = Image.open(io.BytesIO(raw)).convert('RGB')
         # view_heading_deg is RELATIVE to the pano's centre column (nosidewalk_zeroshot.render_views),
         # i.e. face_bearing - pano_heading; pass compass 0 so it is used as an offset from the centre.
         crop(img, 0.0, float(v['view_heading_deg'])).save(dst, quality=88)
+        # The look-around viewer loads the full equirect through a <script> tag: a page opened from
+        # file:// cannot hand a file:// image to WebGL (tainted canvas), but a data: URI is same-origin.
+        buf = io.BytesIO()
+        img.save(buf, 'JPEG', quality=90)
+        pano_js.write_text('window.PANO = window.PANO || {}; window.PANO[%s] = "data:image/jpeg;base64,%s";\n'
+                           % (json.dumps(v['pano_id']), base64.b64encode(buf.getvalue()).decode('ascii')),
+                           encoding='ascii')
         print('ok', r['card'], r['view_id'])
     with open(OUT / 'selection.csv', 'w', encoding='utf-8', newline='') as f:
         cols = ['card', 'group', 'view_id', 'face_uid', 'pano_id', 'sequence', 'share', 'low']
@@ -114,82 +131,28 @@ def fetch():
 
 
 def b64(view_id):
-    """The crop as base64, so the page is one self-contained file (it can be sent to a phone)."""
-    import base64
+    """The crop as base64, so the grid works with the pano/ folder absent."""
     return base64.b64encode((OUT / 'img' / f'{view_id}.jpg').read_bytes()).decode('ascii')
 
 
 def page():
+    """Write index.html from page_template.html: PS's own image adjustments, Pannellum look-around,
+    per-card notes, hide-answered. Card data are embedded; panoramas load from pano/ on demand."""
     sel = list(csv.DictReader(open(OUT / 'selection.csv', encoding='utf-8')))
+    views = {r['view_id']: r for r in csv.DictReader(open(VIEWS, encoding='utf-8'))}
     cards = []
     for r in sel:
-        c = r['card']
-        cards.append(f'''<figure class="card" id="c{c}">
-  <img src="data:image/jpeg;base64,{b64(r['view_id'])}" alt="Card {c}: street-level view of one side of a Laurens street, ground band">
-  <figcaption>
-    <span class="num">#{c}</span>
-    <fieldset><legend class="sr">Card {c}: is there a sidewalk on this side?</legend>
-      <label><input type="radio" name="v{c}" value="sidewalk"> sidewalk</label>
-      <label><input type="radio" name="v{c}" value="partial"> partial</label>
-      <label><input type="radio" name="v{c}" value="none"> none</label>
-      <label><input type="radio" name="v{c}" value="cant_tell"> can't tell</label>
-    </fieldset>
-  </figcaption>
-</figure>''')
-    doc = f'''<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <title>Laurens: is there a sidewalk on this side? (blind sheet, #220)</title>
-  <style>
-    body {{ font: 15px/1.4 system-ui, sans-serif; margin: 1.5rem; color: #1a1a1a; }}
-    .grid {{ display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 1rem; }}
-    .card {{ margin: 0; border: 1px solid #ccc; border-radius: 6px; padding: .5rem; }}
-    .card img {{ width: 100%; display: block; }}
-    .card.done {{ border-color: #2a7; background: #f3fbf6; }}
-    fieldset {{ border: 0; padding: 0; margin: .4rem 0 0; display: flex; gap: .8rem; flex-wrap: wrap; }}
-    .num {{ font-weight: 600; }}
-    .sr {{ position: absolute; left: -9999px; }}
-    button {{ font-size: 1rem; padding: .4rem 1rem; }}
-  </style>
-</head>
-<body>
-  <h1>Is there a sidewalk on this side of the street?</h1>
-  <p>Each card shows the ground beside one side of a Laurens street, as seen from the camera. Pick one answer per card.
-  "Partial" means a sidewalk covers only part of what you see. No scores or street names are shown. Answers save in this
-  browser as you go. When done, press Export and save the JSON into <code>docs/nosidewalk-phase0/review_sheet/</code>.</p>
-  <p><span id="count">0</span> of {len(sel)} answered. <button id="export" type="button">Export JSON</button></p>
-  <div class="grid">
-{chr(10).join(cards)}
-  </div>
-<script>
-const KEY = 'ns220-review-sheet';
-const saved = JSON.parse(localStorage.getItem(KEY) || '{{}}');
-function refresh() {{
-  let n = 0;
-  document.querySelectorAll('.card').forEach(card => {{
-    const c = card.id.slice(1);
-    const on = card.querySelector('input:checked');
-    card.classList.toggle('done', !!on);
-    if (on) n++;
-  }});
-  document.getElementById('count').textContent = n;
-}}
-document.querySelectorAll('input[type=radio]').forEach(inp => {{
-  const c = inp.name.slice(1);
-  if (saved[c] === inp.value) inp.checked = true;
-  inp.addEventListener('change', () => {{ saved[c] = inp.value; localStorage.setItem(KEY, JSON.stringify(saved)); refresh(); }});
-}});
-document.getElementById('export').addEventListener('click', () => {{
-  const blob = new Blob([JSON.stringify({{exported_at: new Date().toISOString(), verdicts: saved}}, null, 1)], {{type: 'application/json'}});
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = 'review_sheet_verdicts.json'; a.click();
-}});
-refresh();
-</script>
-</body>
-</html>
-'''
+        vh = float(views[r['view_id']]['view_heading_deg'])
+        cards.append({'card': int(r['card']), 'pano_id': r['pano_id'],
+                      'yaw': round((vh + 180) % 360 - 180, 2), 'crop': b64(r['view_id'])})
+    items = json.dumps([c['card'] for c in cards])
+    adj = (ROOT / 'scripts/vendor/PanoImageAdjustments.js').read_text(encoding='utf-8')
+    adj = adj.replace('export class PanoImageAdjustments', 'class PanoImageAdjustments')
+    tpl = (ROOT / 'scripts/nosidewalk_review_sheet_page.html').read_text(encoding='utf-8')
+    doc = (tpl.replace('/*__CARDS__*/[]', json.dumps(cards))
+              .replace('__ITEMS_SHA__', hashlib.sha256(items.encode()).hexdigest()[:16])
+              .replace('/*__PS_ADJUSTMENTS__*/', adj)
+              .replace('__N__', str(len(cards))))
     (OUT / 'index.html').write_text(doc, encoding='utf-8', newline='\n')
     print(OUT / 'index.html')
 

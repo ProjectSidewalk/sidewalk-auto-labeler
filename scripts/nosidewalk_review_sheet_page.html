@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<!-- Template for scripts/nosidewalk_review_sheet.py page. Placeholders: the CARDS array, the items sha,
+     the vendored PS PanoImageAdjustments class, and N. Vanilla JS; the only network fetch is Pannellum from jsDelivr. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Laurens: is there a sidewalk on this side? (blind sheet, #220)</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.css">
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.7/build/pannellum.js"></script>
+  <style>
+    body { font: 15px/1.4 system-ui, sans-serif; margin: 1rem 1.5rem; color: #1a1a1a; }
+    header.bar { position: sticky; top: 0; z-index: 5; background: #fff; border-bottom: 1px solid #ddd;
+                 padding: .5rem 0; display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .card { margin: 0; border: 2px solid #ccc; border-radius: 6px; padding: .5rem; }
+    .card.done { border-color: #2a7; background: #f3fbf6; }
+    .card.active { outline: 3px solid #36c; }
+    body.hide-done .card.done { display: none; }
+    .crop-btn { padding: 0; border: 0; background: none; cursor: zoom-in; display: block; width: 100%; }
+    .crop-btn img { width: 100%; display: block; }
+    fieldset { border: 0; padding: 0; margin: .4rem 0 0; display: flex; gap: .8rem; flex-wrap: wrap; }
+    .num { font-weight: 600; }
+    .state { font-size: 13px; color: #276; margin-left: .5rem; }
+    textarea { width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; margin-top: .3rem; }
+    .sr { position: absolute; left: -9999px; }
+    button { font-size: .95rem; padding: .3rem .8rem; }
+    :focus-visible { outline: 3px solid #36c; outline-offset: 2px; }
+    dialog#look { width: 92vw; max-width: 1400px; padding: .6rem; border: 1px solid #888; border-radius: 8px; }
+    dialog#look::backdrop { background: rgba(0,0,0,.6); }
+    #viewer { width: 100%; height: 70vh; background: #222; }
+    .look-bar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: .5rem; }
+    #adj { border: 1px solid #9db8e8; background: #eef4ff; border-radius: 8px; padding: .4rem .8rem; }
+    #adj summary { cursor: pointer; font-weight: 600; color: #24457f; }
+    #adj .row { display: grid; grid-template-columns: 6.5rem 3.5rem 12rem; align-items: center; gap: .4rem; }
+    #notes { background: #eef4ff; border: 1px solid #9db8e8; border-radius: 8px; padding: .4rem .8rem; margin-top: .6rem; }
+    #notes summary { cursor: pointer; font-weight: 600; color: #24457f; }
+  </style>
+</head>
+<body>
+  <h1>Is there a sidewalk on this side of the street?</h1>
+  <p>Each card shows the ground beside one side of a Laurens street, from the camera. Pick one answer per card.
+  <b>Partial</b> = a sidewalk covers only part of what you see. <b>Click a photo to look around</b> the full panorama
+  (drag, scroll to zoom); it opens facing the side being asked about. No scores or street names are shown.
+  Keys: <kbd>1</kbd> sidewalk, <kbd>2</kbd> partial, <kbd>3</kbd> none, <kbd>4</kbd> can't tell (rates the active card,
+  then moves to the next unanswered one); <kbd>Enter</kbd> opens look-around; <kbd>Esc</kbd> closes it.
+  Answers save in this browser as you go. When done, press Export.</p>
+
+  <header class="bar">
+    <span><b id="count">0</b> of __N__ answered</span>
+    <label><input type="checkbox" id="hideDone"> Hide answered</label>
+    <details id="adj">
+      <summary>Image adjustments</summary>
+      <p style="margin:.3rem 0;font-size:13px">Project Sidewalk's Explore / Validate controls. Applies to every photo and the look-around view.</p>
+      <div class="row"><label for="a_shadows">Shadows</label><output id="o_shadows" for="a_shadows"></output><input type="range" id="a_shadows" data-adjust="shadows"></div>
+      <div class="row"><label for="a_brightness">Brightness</label><output id="o_brightness" for="a_brightness"></output><input type="range" id="a_brightness" data-adjust="brightness"></div>
+      <div class="row"><label for="a_contrast">Contrast</label><output id="o_contrast" for="a_contrast"></output><input type="range" id="a_contrast" data-adjust="contrast"></div>
+      <button type="button" id="a_reset">Reset to defaults</button>
+    </details>
+    <button id="export" type="button">Export JSON</button>
+    <span id="live" class="sr" aria-live="polite"></span>
+  </header>
+
+  <details id="notes">
+    <summary>Review notes (exported)</summary>
+    <label>Summary / anything that bothered you about this sheet <textarea id="n_summary" rows="3"></textarea></label>
+  </details>
+
+  <div class="grid" id="grid"></div>
+
+  <dialog id="look" aria-labelledby="lookTitle">
+    <div class="look-bar">
+      <b id="lookTitle">Card</b>
+      <span style="font-size:13px">Opens facing the side being asked about. Drag to look around; scroll to zoom.</span>
+      <button type="button" id="lookClose" style="margin-left:auto">Close (Esc)</button>
+    </div>
+    <div id="viewer"></div>
+    <div class="look-bar">
+      <fieldset id="lookVerdict"><legend class="sr">Verdict for this card</legend></fieldset>
+      <button type="button" id="lookNext">Next unanswered →</button>
+    </div>
+  </dialog>
+
+<script>
+/*__PS_ADJUSTMENTS__*/
+</script>
+<script>
+const CARDS = /*__CARDS__*/[];
+const ITEMS_SHA = '__ITEMS_SHA__';
+const KEY = 'ns220-review-sheet';          // same key as the first version of this sheet
+const VERDICTS = [['sidewalk', 'sidewalk'], ['partial', 'partial'], ['none', 'none'], ['cant_tell', "can't tell"]];
+
+// State: {cards: {n: {verdict, note, looked_around}}, review_notes: {summary}}. The first version stored
+// {n: 'verdict'}; read that shape too, so nothing already rated is lost.
+function loadState() {
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { raw = {}; }
+  if (raw.cards) return raw;
+  const cards = {};
+  for (const k in raw) if (typeof raw[k] === 'string') cards[k] = {verdict: raw[k], note: '', looked_around: false};
+  return {cards: cards, review_notes: {summary: ''}};
+}
+const state = loadState();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+function S(n) { return state.cards[n] || (state.cards[n] = {verdict: null, note: '', looked_around: false}); }
+
+const grid = document.getElementById('grid');
+for (const c of CARDS) {
+  const fig = document.createElement('figure');
+  fig.className = 'card'; fig.id = 'c' + c.card; fig.tabIndex = -1;
+  fig.innerHTML =
+    `<button type="button" class="crop-btn" aria-label="Card ${c.card}: look around the full panorama">
+       <img class="crop" src="data:image/jpeg;base64,${c.crop}" alt="Card ${c.card}: street-level view of one side of a Laurens street, ground band"></button>
+     <figcaption><span class="num">#${c.card}</span><span class="state"></span>
+       <fieldset><legend class="sr">Card ${c.card}: is there a sidewalk on this side?</legend>
+       ${VERDICTS.map(([v, t]) => `<label><input type="radio" name="v${c.card}" value="${v}"> ${t}</label>`).join('')}
+       </fieldset>
+       <label class="sr" for="t${c.card}">Note on card ${c.card}</label>
+       <textarea id="t${c.card}" rows="1" placeholder="Note (optional; say why for can't tell / partial)"></textarea>
+     </figcaption>`;
+  grid.appendChild(fig);
+  const s = state.cards[c.card];
+  if (s && s.verdict) fig.querySelector(`input[value="${s.verdict}"]`).checked = true;
+  if (s && s.note) fig.querySelector('textarea').value = s.note;
+  fig.querySelectorAll('input[type=radio]').forEach(inp => inp.addEventListener('change', () => rate(c.card, inp.value, false)));
+  fig.querySelector('textarea').addEventListener('input', e => { S(c.card).note = e.target.value; save(); });
+  fig.querySelector('.crop-btn').addEventListener('click', () => openLook(c.card));
+  fig.addEventListener('focusin', () => setActive(c.card));
+}
+
+let active = null;
+function setActive(n) {
+  if (active) document.getElementById('c' + active).classList.remove('active');
+  active = n;
+  if (n) document.getElementById('c' + n).classList.add('active');
+}
+function nextUnanswered(from) {
+  const i0 = CARDS.findIndex(c => c.card === from);
+  for (let k = 1; k <= CARDS.length; k++) {
+    const c = CARDS[(i0 + k) % CARDS.length];
+    if (!(state.cards[c.card] && state.cards[c.card].verdict)) return c.card;
+  }
+  return null;
+}
+function rate(n, v, advance) {
+  S(n).verdict = v; save();
+  const fig = document.getElementById('c' + n);
+  fig.querySelector(`input[value="${v}"]`).checked = true;
+  refresh();
+  document.getElementById('live').textContent = `Card ${n}: ${v.replace('_', ' ')}`;
+  if (look.open && lookCard === n) syncLookVerdict();
+  if (advance) {
+    const nx = nextUnanswered(n);
+    if (nx) { setActive(nx); if (!look.open) document.getElementById('c' + nx).scrollIntoView({block: 'center', behavior: 'smooth'}); }
+  }
+}
+function refresh() {
+  let done = 0;
+  for (const c of CARDS) {
+    const s = state.cards[c.card], fig = document.getElementById('c' + c.card);
+    const ok = !!(s && s.verdict);
+    fig.classList.toggle('done', ok);
+    fig.querySelector('.state').textContent = ok ? `answered: ${s.verdict.replace('_', ' ')}${s.looked_around ? ' · looked around' : ''}` : '';
+    if (ok) done++;
+  }
+  document.getElementById('count').textContent = done;
+}
+
+// ---- Look-around (Pannellum 2.5.7, as SidewalkWebpage pins) ----
+const look = document.getElementById('look');
+let viewer = null, lookCard = null;
+function loadPano(id) {
+  return new Promise((res, rej) => {
+    if (window.PANO && window.PANO[id]) return res(window.PANO[id]);
+    const sc = document.createElement('script');
+    sc.src = 'pano/' + id + '.js';
+    sc.onload = () => (window.PANO && window.PANO[id]) ? res(window.PANO[id]) : rej(new Error('empty'));
+    sc.onerror = () => rej(new Error('missing pano/' + id + '.js (run fetch)'));
+    document.head.appendChild(sc);
+  });
+}
+const lv = document.getElementById('lookVerdict');
+lv.innerHTML += VERDICTS.map(([v, t]) => `<label><input type="radio" name="lookv" value="${v}"> ${t}</label>`).join('');
+lv.querySelectorAll('input').forEach(inp => inp.addEventListener('change', () => rate(lookCard, inp.value, false)));
+function syncLookVerdict() {
+  const v = S(lookCard).verdict;
+  lv.querySelectorAll('input').forEach(inp => { inp.checked = inp.value === v; });
+}
+async function openLook(n) {
+  const c = CARDS.find(x => x.card === n);
+  lookCard = n; setActive(n);
+  document.getElementById('lookTitle').textContent = `Card #${n}`;
+  syncLookVerdict();
+  if (!look.open) look.showModal();
+  if (viewer) { viewer.destroy(); viewer = null; }
+  try {
+    const src = await loadPano(c.pano_id);
+    viewer = pannellum.viewer('viewer', {type: 'equirectangular', panorama: src, autoLoad: true,
+      yaw: c.yaw, pitch: -15, hfov: 100, minHfov: 20, showZoomCtrl: true, showFullscreenCtrl: true, compass: false});
+    S(n).looked_around = true; save(); refresh();
+  } catch (e) {
+    document.getElementById('viewer').textContent = 'Could not load the panorama: ' + e.message;
+  }
+}
+document.getElementById('lookClose').addEventListener('click', () => look.close());
+look.addEventListener('close', () => {
+  if (viewer) { viewer.destroy(); viewer = null; }
+  if (lookCard) document.getElementById('c' + lookCard).querySelector('.crop-btn').focus();
+});
+document.getElementById('lookNext').addEventListener('click', () => {
+  const nx = nextUnanswered(lookCard); if (nx) openLook(nx); else look.close();
+});
+
+// ---- Keyboard ----
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && t.type !== 'radio' && t.type !== 'checkbox')) return;
+  const n = look.open ? lookCard : active;
+  if (['1', '2', '3', '4'].includes(e.key) && n) {
+    e.preventDefault();
+    rate(n, VERDICTS[+e.key - 1][0], true);
+    if (look.open) { const nx = nextUnanswered(n); if (nx) openLook(nx); }
+  } else if (e.key === 'Enter' && !look.open && n && t.tagName !== 'BUTTON') {
+    e.preventDefault(); openLook(n);
+  }
+});
+
+// ---- Hide answered ----
+const hide = document.getElementById('hideDone');
+hide.addEventListener('change', () => document.body.classList.toggle('hide-done', hide.checked));
+
+// ---- Image adjustments: Project Sidewalk's own module, on every crop and the viewer mount ----
+const adjust = new PanoImageAdjustments([document.getElementById('viewer'), ...document.querySelectorAll('img.crop')]);
+for (const k of PanoImageAdjustments.KEYS) {
+  const inp = document.getElementById('a_' + k), out = document.getElementById('o_' + k), sp = PanoImageAdjustments.SPECS[k];
+  Object.assign(inp, {min: sp.min, max: sp.max, step: sp.step, value: adjust.get(k)});
+  const show = v => { out.textContent = k === 'shadows' ? v : v + '%'; };
+  show(adjust.get(k));
+  inp.addEventListener('input', () => show(adjust.set(k, +inp.value)));
+}
+document.getElementById('a_reset').addEventListener('click', () => {
+  adjust.reset();
+  for (const k of PanoImageAdjustments.KEYS) { document.getElementById('a_' + k).value = adjust.get(k); document.getElementById('o_' + k).textContent = adjust.get(k) + (k === 'shadows' ? '' : '%'); }
+});
+
+// ---- Review notes and export ----
+const ns = document.getElementById('n_summary');
+ns.value = (state.review_notes && state.review_notes.summary) || '';
+ns.addEventListener('input', () => { state.review_notes = {summary: ns.value}; save(); });
+document.getElementById('export').addEventListener('click', () => {
+  const out = {sheet: 'nosidewalk_review_sheet', items_sha256_16: ITEMS_SHA, exported_at: new Date().toISOString(),
+               image_adjustments: adjust.values(), review_notes: state.review_notes || {summary: ''},
+               verdicts: Object.fromEntries(Object.entries(state.cards).map(([k, v]) => [k, v.verdict])),
+               cards: state.cards};
+  const blob = new Blob([JSON.stringify(out, null, 1)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'review_sheet_verdicts.json'; a.click();
+});
+refresh();
+setActive(nextUnanswered(CARDS[CARDS.length - 1].card));
+</script>
+</body>
+</html>
