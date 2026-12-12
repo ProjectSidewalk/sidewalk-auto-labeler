@@ -12,7 +12,7 @@
               padding: .5rem 0; display: flex; gap: .8rem 1.2rem; align-items: center; flex-wrap: wrap; }
     .rs-banner { padding: .4rem .7rem; border: 2px solid #d9a400; background: #fff6dd; border-radius: 4px; }
     .rs-banner.rs-error { border-color: #b00020; background: #fdecee; font-weight: 600; }
-    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 1rem; margin-top: 1rem; }
+    .rs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(460px, 100%), 1fr)); gap: 1rem; margin-top: 1rem; }
     .rs-card { border: 2px dashed #888; border-radius: 6px; padding: .5rem; }
     .rs-card.rs-done { border: 2px solid #1d6b46; background: #f3fbf6; }
     .rs-card.rs-active { outline: 3px solid #2456b3; outline-offset: 2px; }
@@ -23,7 +23,7 @@
     legend { font-size: 13px; padding: 0; margin-bottom: .2rem; }
     button { font-size: .95rem; padding: .3rem .7rem; }
     button[aria-pressed="true"] { background: #1d6b46; color: #fff; border: 2px solid #0e3d27; font-weight: 600; }
-    button[aria-pressed="true"]::before { content: "✓ "; }
+    button[aria-pressed="true"]::before { content: "✓ " / ""; }
     button[aria-pressed="false"] { border: 2px solid #888; background: #f7f7f7; }
     .rs-key { font: 12px ui-monospace, monospace; opacity: .8; }
     .rs-state { font-size: 13px; margin: .3rem 0; }
@@ -64,9 +64,9 @@
     <details class="rs-panel">
       <summary>Image adjustments</summary>
       <p class="rs-adj-state" id="rs-adj-state"></p>
-      <div class="rs-adj-row"><label for="rs-adj-shadows">Shadows</label><output id="rs-adj-shadows-out" for="rs-adj-shadows"></output><input type="range" id="rs-adj-shadows"></div>
-      <div class="rs-adj-row"><label for="rs-adj-brightness">Brightness</label><output id="rs-adj-brightness-out" for="rs-adj-brightness"></output><input type="range" id="rs-adj-brightness"></div>
-      <div class="rs-adj-row"><label for="rs-adj-contrast">Contrast</label><output id="rs-adj-contrast-out" for="rs-adj-contrast"></output><input type="range" id="rs-adj-contrast"></div>
+      <div class="rs-adj-row"><label for="rs-adj-shadows">Shadows</label><output id="rs-adj-shadows-out" for="rs-adj-shadows" aria-live="off"></output><input type="range" id="rs-adj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-adj-brightness">Brightness</label><output id="rs-adj-brightness-out" for="rs-adj-brightness" aria-live="off"></output><input type="range" id="rs-adj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-adj-contrast">Contrast</label><output id="rs-adj-contrast-out" for="rs-adj-contrast" aria-live="off"></output><input type="range" id="rs-adj-contrast"></div>
       <button type="button" id="rs-adj-reset">Reset to defaults</button>
     </details>
     <label><input type="checkbox" id="rs-keys" checked> Number-key shortcuts</label>
@@ -90,7 +90,7 @@ __RS_CARDS_HTML__
   <dialog id="rs-zoom" class="rs-zoom" aria-labelledby="rs-zoom-title">
     <div class="rs-zoom-bar">
       <h2 id="rs-zoom-title" style="font-size:1.05rem;margin:0">Zoom view</h2>
-      <button type="button" id="rs-zoom-close" aria-label="Close the zoom view (Esc)" style="margin-left:auto">Close (Esc)</button>
+      <button type="button" id="rs-zoom-close" style="margin-left:auto">Close (Esc)</button>
     </div>
     <p id="rs-zoom-notice" class="rs-notice" hidden></p>
     <div class="rs-stage">
@@ -98,7 +98,7 @@ __RS_CARDS_HTML__
       <div id="rs-viewer" tabindex="0" role="application"
            aria-label="Look-around view: arrows and plus/minus work once the view has focus; drag to look around"></div>
     </div>
-    <p id="rs-zoom-status" class="rs-status"></p>
+    <p id="rs-zoom-status" class="rs-status" role="status"></p>
     <div class="rs-zoom-bar">
       <fieldset id="rs-zoom-verdicts"><legend id="rs-zoom-legend">Verdict</legend>
 __RS_ZOOM_VERDICTS__
@@ -106,14 +106,14 @@ __RS_ZOOM_VERDICTS__
       <button type="button" id="rs-zoom-next">Next undecided</button>
     </div>
     <p id="rs-zoom-state" class="rs-state"></p>
-    <label for="rs-zoom-note" class="rs-note-label">Note on this card (optional; say why for can't tell)</label>
+    <label for="rs-zoom-note" class="rs-note-label">Note on this card (optional)</label>
     <textarea id="rs-zoom-note" rows="2"></textarea>
     <details class="rs-panel" style="margin-top:.4rem">
       <summary>Image adjustments</summary>
       <p class="rs-adj-state" id="rs-zadj-state"></p>
-      <div class="rs-adj-row"><label for="rs-zadj-shadows">Shadows</label><output id="rs-zadj-shadows-out" for="rs-zadj-shadows"></output><input type="range" id="rs-zadj-shadows"></div>
-      <div class="rs-adj-row"><label for="rs-zadj-brightness">Brightness</label><output id="rs-zadj-brightness-out" for="rs-zadj-brightness"></output><input type="range" id="rs-zadj-brightness"></div>
-      <div class="rs-adj-row"><label for="rs-zadj-contrast">Contrast</label><output id="rs-zadj-contrast-out" for="rs-zadj-contrast"></output><input type="range" id="rs-zadj-contrast"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-shadows">Shadows</label><output id="rs-zadj-shadows-out" for="rs-zadj-shadows" aria-live="off"></output><input type="range" id="rs-zadj-shadows"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-brightness">Brightness</label><output id="rs-zadj-brightness-out" for="rs-zadj-brightness" aria-live="off"></output><input type="range" id="rs-zadj-brightness"></div>
+      <div class="rs-adj-row"><label for="rs-zadj-contrast">Contrast</label><output id="rs-zadj-contrast-out" for="rs-zadj-contrast" aria-live="off"></output><input type="range" id="rs-zadj-contrast"></div>
       <button type="button" id="rs-zadj-reset">Reset to defaults</button>
     </details>
     <span id="rs-zoom-live" class="rs-sr" aria-live="polite"></span>

@@ -37,6 +37,11 @@ VENDOR_JS = HERE / 'vendor' / 'PanoImageAdjustments.js'
 
 SHEET_RE = re.compile(r'[a-z0-9_-]+\Z')
 ID_RE = re.compile(r'[A-Za-z0-9_.:-]+\Z')
+PANO_ID_RE = re.compile(r'[A-Za-z0-9_.-]+\Z')   # also a file name: no ':' (an NTFS stream on Windows)
+# Names an id must not take: the page keys plain JS objects by id (review N8).
+JS_RESERVED = frozenset({'__proto__', 'constructor', 'hasOwnProperty', 'isPrototypeOf', 'propertyIsEnumerable',
+                         'toLocaleString', 'toString', 'valueOf', '__defineGetter__', '__defineSetter__',
+                         '__lookupGetter__', '__lookupSetter__'})
 VERDICT_RE = re.compile(r'[a-z0-9_]+\Z')
 MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
 PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
@@ -53,17 +58,19 @@ def items_sha(ids):
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
 
 
-def _check_id(value, what):
+def _check_id(value, what, pattern=ID_RE):
+    if value is None or isinstance(value, bool):
+        raise ValueError(f'{what} is {value!r}')
     s = str(value)
-    if not ID_RE.match(s):
-        raise ValueError(f'{what} {value!r} must match {ID_RE.pattern}')
+    if not pattern.match(s) or s in JS_RESERVED or s in ('.', '..'):
+        raise ValueError(f'{what} {value!r} must match {pattern.pattern} and not be a reserved name')
     return s
 
 
 def pano_script(pano_id, jpeg_bytes):
     """The pano/<pano_id>.js file the zoom view loads: it sets window.PANO[pano_id] to a
     data: URI, because a page opened from disk cannot hand a file: image to WebGL."""
-    pid = _check_id(pano_id, 'pano_id')
+    pid = _check_id(pano_id, 'pano_id', PANO_ID_RE)
     data = base64.b64encode(jpeg_bytes).decode('ascii')
     return f'window.PANO = window.PANO || {{}}; window.PANO[{json.dumps(pid)}] = "data:image/jpeg;base64,{data}";\n'
 
@@ -87,7 +94,7 @@ def _card_html(c, question, verdicts):
     cid, label = c['id'], c['label']
     notice = (f'\n      <p class="rs-notice" id="notice-{e(cid)}">{e(c["notice"])}</p>'
               if c.get('notice') else '')
-    return f'''    <article class="rs-card" id="card-{e(cid)}" data-id="{e(cid)}" aria-labelledby="label-{e(cid)}">
+    return f'''    <article class="rs-card" id="card-{e(cid)}" data-id="{e(cid)}" tabindex="-1" aria-labelledby="label-{e(cid)}">
       <h2 id="label-{e(cid)}">{e(label)}</h2>
       <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}">
         <img id="img-{e(cid)}" src="{e(c['img'])}" alt="{e(c['alt'])}" loading="lazy"><span class="rs-sr">: open the zoom view</span>
@@ -128,11 +135,12 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     values = [v for v, _ in verdicts]
     if len(set(values)) != len(values) or not all(VERDICT_RE.match(v) for v in values):
         raise ValueError(f'verdict values must be distinct and match {VERDICT_RE.pattern}: {values}')
+    cards = list(cards)
     if not cards:
         raise ValueError('a sheet needs at least one card')
     norm, seen = [], set()
     for c in cards:
-        cid = _check_id(c.get('id', ''), 'card id')
+        cid = _check_id(c.get('id'), 'card id')
         if cid in seen:
             raise ValueError(f'duplicate card id {cid!r}')
         seen.add(cid)
@@ -143,7 +151,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         if c.get('notice'):
             n['notice'] = str(c['notice'])
         if c.get('pano_id') is not None:
-            n['pano_id'] = _check_id(c['pano_id'], 'pano_id')
+            n['pano_id'] = _check_id(c['pano_id'], 'pano_id', PANO_ID_RE)
         for k in ('yaw', 'pitch'):
             if c.get(k) is not None:
                 n[k] = float(c[k])

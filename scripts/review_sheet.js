@@ -6,8 +6,8 @@
  * not load), and the same file is required by tests/test_review_sheet.py under node. It has
  * no top-level side effects: the page calls rsMount(config) once.
  *
- * Pure functions (no DOM, tested under node): rsBootstrap, rsUpdate, rsApply, rsView,
- * rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans.
+ * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
+ * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -79,6 +79,26 @@ function rsParse(raw) {
 }
 
 /**
+ * Copies an unreadable stored value to `<key>:corrupt-<now>`, unless a backup already holds
+ * the same bytes (so a value that keeps failing does not add a key per change). Throws when
+ * the copy fails.
+ * @param {Storage} storage
+ * @param {string} key
+ * @param {string} raw
+ * @param {string} now
+ * @returns {string} The backup key holding raw.
+ */
+function rsBackup(storage, key, raw, now) {
+  const prefix = `${key}:corrupt-`;
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && k.startsWith(prefix) && storage.getItem(k) === raw) return k;
+  }
+  storage.setItem(prefix + now, raw);
+  return prefix + now;
+}
+
+/**
  * Opens a sheet's stored state. A value that cannot be read is copied to a backup key
  * before anything is written; if that copy fails, nothing is written and writable is false.
  * @param {Storage|null} storage
@@ -99,9 +119,9 @@ function rsBootstrap(storage, key, now) {
   if (raw === null) return {state: empty, writable: true, backupKey: null, error: null};
   const parsed = rsParse(raw);
   if (parsed) return {state: parsed, writable: true, backupKey: null, error: null};
-  const backupKey = `${key}:corrupt-${now}`;
+  let backupKey;
   try {
-    storage.setItem(backupKey, raw);
+    backupKey = rsBackup(storage, key, raw, now);
   } catch (e) {
     return {state: empty, writable: false, backupKey: null, error: 'backup-failed'};
   }
@@ -114,32 +134,70 @@ function rsBootstrap(storage, key, now) {
 }
 
 /**
- * Read-modify-write: applies fn to the state as stored now (so two tabs keep each other's
- * cards), falling back to the in-memory state when nothing is stored. An unreadable stored
- * value is backed up first; when that or the write fails, ok is false and the state
- * returned is fn applied to the fallback, for the page to keep showing.
+ * Turns a click's toggle into an absolute action, against the state the rater is looking at:
+ * clicking the chosen verdict becomes {type: 'clear'}, any other click a plain rate. Only
+ * absolute actions are queued, so replaying them is idempotent (a toggle replayed on a base
+ * where another tab already chose the same verdict would clear it).
+ * @param {object} state - The page's in-memory state.
+ * @param {object} action
+ * @returns {object}
+ */
+function rsResolve(state, action) {
+  if (action.type !== 'rate') return action;
+  const cur = state.cards[action.id] && state.cards[action.id].verdict;
+  if (action.toggle && cur === action.verdict) return {type: 'clear', id: action.id};
+  return {type: 'rate', id: action.id, verdict: action.verdict, adjust: action.adjust || null};
+}
+
+/**
+ * Adds an absolute action to the list not yet in storage, dropping an earlier one it
+ * supersedes (same card and kind: a verdict, a note, looked-around; or the summary), so the
+ * list stays short during an outage.
+ * @param {object[]} pending
+ * @param {object} action - From rsResolve.
+ * @returns {object[]} A new list.
+ */
+function rsQueue(pending, action) {
+  const kind = (a) => `${a.type === 'clear' ? 'rate' : a.type}:${a.id === undefined ? '' : a.id}`;
+  return pending.filter((a) => kind(a) !== kind(action)).concat([action]);
+}
+
+/**
+ * @param {object} base
+ * @param {object[]} pending - Absolute actions.
+ * @returns {object} base with every pending action applied.
+ */
+function rsReplay(base, pending) {
+  return pending.reduce((s, a) => rsApply(s, a), base);
+}
+
+/**
+ * Read-modify-write: replays the pending actions on the state as stored now (so two tabs keep
+ * each other's cards), or on the in-memory state when nothing is stored. An unreadable stored
+ * value is backed up first (rsBackup). On success the caller clears its pending list; on
+ * failure ok is false and the state returned is the pending actions replayed on the fallback,
+ * so nothing unsaved is lost and the next successful write lands all of it.
  * @param {Storage} storage
  * @param {string} key
- * @param {(state: object) => object} fn - Pure; usually s => rsApply(s, action).
+ * @param {object[]} pending - Absolute actions not yet in storage (rsResolve, rsQueue).
  * @param {object} fallback - The page's in-memory state.
  * @param {string} now - Timestamp for a backup key's suffix.
  * @returns {{ok: boolean, state: object}}
  */
-function rsUpdate(storage, key, fn, fallback, now) {
-  let next;
+function rsUpdate(storage, key, pending, fallback, now) {
   try {
     const raw = storage.getItem(key);
     let base = fallback;
     if (raw !== null) {
       const parsed = rsParse(raw);
       if (parsed) base = parsed;
-      else storage.setItem(`${key}:corrupt-${now}`, raw);
+      else rsBackup(storage, key, raw, now);
     }
-    next = fn(base);
+    const next = rsReplay(base, pending);
     storage.setItem(key, JSON.stringify(next));
     return {ok: true, state: next};
   } catch (e) {
-    return {ok: false, state: next || fn(fallback)};
+    return {ok: false, state: rsReplay(fallback, pending)};
   }
 }
 
@@ -259,7 +317,9 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
 /**
  * What a key press does. A digit sets a verdict (1 = first) and asks to advance; 0 clears;
  * Enter opens the zoom view; Esc closes it. A digit never toggles. Keys are ignored in text
- * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted).
+ * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted), and
+ * when there is no current card: the page passes the card that holds focus (and is shown),
+ * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
  * @param {{key: string, repeat?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean,
  *          targetTag?: string, targetType?: string, targetEditable?: boolean}} ev
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
@@ -433,6 +493,7 @@ function rsMount(cfg) {
   const boot = rsBootstrap(ls, key, now());
   let state = boot.state;
   let saveFailed = !boot.writable;
+  let pending = [];      // absolute actions not yet in storage (rsResolve, rsQueue)
   let dirty = false;
   let active = null;
   let zoomId = null;
@@ -477,18 +538,29 @@ function rsMount(cfg) {
     }
   }
 
+  function saveRecovered() {
+    if (saveFailed && boot.writable) {
+      saveFailed = false;
+      banner('Saving works again: every rating in this tab is now stored in this browser.', false);
+    }
+  }
+
   const adjKey = `reviewsheet-adjust:${cfg.sheet}`;
   const adjStore = ls && {getItem: () => ls.getItem(adjKey), setItem: (k, v) => ls.setItem(adjKey, v)};
   const adjust = new PanoImageAdjustments([viewerEl, zimg, ...order.map((id) => $('img-' + id))], adjStore);
   const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
 
   function commit(action, msg) {
+    pending = rsQueue(pending, rsResolve(state, action));
     if (boot.writable) {
-      const r = rsUpdate(ls, key, (s) => rsApply(s, action), state, now());
+      const r = rsUpdate(ls, key, pending, state, now());
       state = r.state;
-      if (!r.ok) failSave();
+      if (r.ok) {
+        pending = [];
+        saveRecovered();
+      } else failSave();
     } else {
-      state = rsApply(state, action);
+      state = rsReplay(state, pending);   // never stored: pending keeps every change for storage events
     }
     dirty = true;
     if (action.id) paintCard(action.id);
@@ -553,6 +625,7 @@ function rsMount(cfg) {
   function hidePass() {
     hidden = new Set(rsHidePass(state, order, hideOn));
     order.forEach((id) => { $('card-' + id).hidden = hidden.has(id); });
+    if (active != null && hidden.has(active)) setActive(null);
   }
 
   function focusCard(id) {
@@ -592,6 +665,11 @@ function rsMount(cfg) {
   for (const id of order) {
     const el = $('card-' + id);
     el.addEventListener('focusin', () => setActive(id));
+    // A click that leaves focus outside the card (its heading, or Safari, which does not focus a
+    // clicked button) focuses the card itself, so number keys act on the card that was clicked.
+    el.addEventListener('click', () => {
+      if (!el.contains(document.activeElement)) el.focus({preventScroll: true});
+    });
     $('open-' + id).addEventListener('click', () => openZoom(id));
     for (const b of el.querySelectorAll('button[data-verdict]')) {
       b.addEventListener('click', () => rate(id, b.dataset.verdict, true));   // focus stays on the button
@@ -608,6 +686,7 @@ function rsMount(cfg) {
   $('rs-next').addEventListener('click', () => advance(active));
   const keysBox = $('rs-keys');
   keysBox.checked = prefs.shortcuts;
+  $('rs-hide').checked = false;   // a browser may restore the box on reload; hideOn starts false (N15)
   keysBox.addEventListener('change', () => {
     prefs = {shortcuts: keysBox.checked};
     try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
@@ -674,6 +753,7 @@ function rsMount(cfg) {
 
   function openZoom(id) {
     const card = byId.get(id);
+    const switching = dialog.open;
     gen += 1;
     const g = gen;
     destroyViewer();
@@ -690,6 +770,7 @@ function rsMount(cfg) {
       return;
     }
     status('Loading look-around…');
+    if (switching) announce(`${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}`);
     Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, card.pano_id)]).then(([, src]) => {
       if (g !== gen || !dialog.open) return;
       viewer = window.pannellum.viewer(viewerEl, {
@@ -699,7 +780,13 @@ function rsMount(cfg) {
         if (g !== gen) return;
         zimg.hidden = true;
         status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.');
-        commit({type: 'looked', id});
+        // looked_around means the rater moved the view, not that it loaded (review N6).
+        const evs = ['pointerdown', 'keydown', 'wheel'];
+        const looked = () => {
+          evs.forEach((t) => viewerEl.removeEventListener(t, looked, true));
+          if (g === gen) commit({type: 'looked', id});
+        };
+        evs.forEach((t) => viewerEl.addEventListener(t, looked, true));
       });
       viewer.on('error', (m) => {
         if (g === gen) status(`Look-around failed (${m}); the image stays.`);
@@ -721,7 +808,8 @@ function rsMount(cfg) {
     const id = zoomId;
     zoomId = null;
     if (id == null) return;
-    if (!hidden.has(id)) $('open-' + id).focus();
+    if (rsNextUndecided(order, state, null) == null) $('rs-export').focus();   // all decided: Export
+    else if (!hidden.has(id)) $('open-' + id).focus();
     else {
       const nx = rsNextUndecided(order, state, id);
       if (nx != null && !hidden.has(nx)) focusCard(nx);
@@ -733,7 +821,8 @@ function rsMount(cfg) {
   window.addEventListener('keydown', (e) => {
     const t = e.target || {};
     const cardEl = t.closest ? t.closest('.rs-card') : null;
-    const current = dialog.open ? zoomId : (cardEl ? cardEl.dataset.id : active);
+    // Only the card holding focus, or the zoom view's: never a remembered card (review B3).
+    const current = dialog.open ? zoomId : (cardEl && !cardEl.hidden ? cardEl.dataset.id : null);
     const a = rsKeyAction({key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
                           {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts});
@@ -756,7 +845,7 @@ function rsMount(cfg) {
     if (e.key !== key || e.newValue == null) return;
     const s = rsParse(e.newValue);
     if (s) {
-      state = s;
+      state = rsReplay(s, pending);      // keep this tab's unsaved changes on top
       paintAll();
     }
   });
@@ -789,6 +878,6 @@ function rsMount(cfg) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {rsStateKey, rsEmptyState, rsParse, rsBootstrap, rsUpdate, rsApply, rsView, rsHidePass,
-                    rsNextUndecided, rsKeyAction, rsExport, rsOrphans};
+  module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
+                    rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans};
 }

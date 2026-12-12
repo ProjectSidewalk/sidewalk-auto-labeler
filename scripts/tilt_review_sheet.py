@@ -406,7 +406,7 @@ def page(out=OUT):
                          f'(first: {missing[0]}). Run fetch first.')
     ids = sorted((r['pano_id'] for r in rows), key=lambda pid: _rank('card', pid))
     cards = [{'id': pid, 'label': f'Card {i}', 'img': f'img/{pid}.jpg', 'pano_id': pid, 'yaw': 0, 'pitch': 0,
-              'alt': f'Card {i}: the whole 360-degree panorama, flattened; open the zoom view to look around'}
+              'alt': f'Card {i}: the whole 360-degree panorama, flattened'}
              for i, pid in enumerate(ids, 1)]
     doc = review_sheet.build_card_sheet(
         sheet=SHEET, title='Is this panorama level? (blind tilt sheet, #223)', intro_html=INTRO,

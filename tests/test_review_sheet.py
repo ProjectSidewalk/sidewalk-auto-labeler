@@ -76,9 +76,9 @@ def test_items_sha_and_pano_script():
     assert rs.items_sha([1, 2]) == rs.items_sha(['2', '1'])
     assert rs.items_sha(['a']) != rs.items_sha(['a', 'b'])
     assert re.fullmatch(r'[0-9a-f]{16}', rs.items_sha(['x']))
-    js = rs.pano_script('abc:1.2', b'\xff\xd8')
-    assert js.startswith('window.PANO = window.PANO || {}; window.PANO["abc:1.2"] = "data:image/jpeg;base64,/9g=";')
-    for bad in ('a"b', '../x', 'a b', '', 'a</script>'):
+    js = rs.pano_script('abc_1.2', b'\xff\xd8')
+    assert js.startswith('window.PANO = window.PANO || {}; window.PANO["abc_1.2"] = "data:image/jpeg;base64,/9g=";')
+    for bad in ('a"b', '../x', 'a b', '', 'a</script>', 'a:b', None, '__proto__', '..'):   # N8, N16
         with pytest.raises(ValueError):
             rs.pano_script(bad, b'')
 
@@ -103,10 +103,10 @@ for (const bad of ['{not json', '[1,2]', '"str"', 'null', '{"cards": [1]}', '{"c
 }
 // unreadable value met by an update (another tab wrote it): backed up before the write
 const st3 = fakeStorage({[K]: '{oops'});
-const r3 = rs.rsUpdate(st3, K, s => rs.rsApply(s, {type: 'note', id: 'p', text: 'n'}), rs.rsEmptyState(), 'T2');
+const r3 = rs.rsUpdate(st3, K, [{type: 'note', id: 'p', text: 'n'}], rs.rsEmptyState(), 'T2');
 assert.equal(r3.ok, true); assert.equal(st3.dump()[K + ':corrupt-T2'], '{oops');
 const st3b = fakeStorage({[K]: '{oops'}); st3b.failSetKey = ':corrupt-';
-assert.equal(rs.rsUpdate(st3b, K, s => s, rs.rsEmptyState(), 'T2').ok, false);
+assert.equal(rs.rsUpdate(st3b, K, [], rs.rsEmptyState(), 'T2').ok, false);
 assert.deepEqual(st3b.dump(), {[K]: '{oops'});
 // a readable value, later-version fields kept
 const st4 = fakeStorage({[K]: JSON.stringify({cards: {p: {verdict: 'level', note: '', looked_around: true}}, extra: 1})});
@@ -115,13 +115,13 @@ assert.equal(b4.state.cards.p.verdict, 'level'); assert.equal(b4.state.extra, 1)
 // two tabs on one storage, each holding a stale in-memory state: both cards survive
 const st5 = fakeStorage();
 const tabA = rs.rsBootstrap(st5, K, 'T').state, tabB = rs.rsBootstrap(st5, K, 'T').state;
-rs.rsUpdate(st5, K, s => rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level'}), tabA, 'T');
-rs.rsUpdate(st5, K, s => rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'strong_tilt'}), tabB, 'T');
+rs.rsUpdate(st5, K, [{type: 'rate', id: 'a', verdict: 'level'}], tabA, 'T');
+rs.rsUpdate(st5, K, [{type: 'rate', id: 'b', verdict: 'strong_tilt'}], tabB, 'T');
 assert.deepEqual(Object.keys(JSON.parse(st5.dump()[K]).cards).sort(), ['a', 'b']);
 // a throwing storage: failure reported, the change still returned for the page to show
 for (const mode of ['failSet', 'failGet']) {
   const st6 = fakeStorage(); st6[mode] = true;
-  const r6 = rs.rsUpdate(st6, K, s => rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level'}), rs.rsEmptyState(), 'T');
+  const r6 = rs.rsUpdate(st6, K, [{type: 'rate', id: 'a', verdict: 'level'}], rs.rsEmptyState(), 'T');
   assert.equal(r6.ok, false); assert.equal(r6.state.cards.a.verdict, 'level');
 }
 const st7 = fakeStorage(); st7.failGet = true;
@@ -136,6 +136,68 @@ const o = rs.rsOrphans(st8, 'tilt', K);
 assert.deepEqual(o.map(x => [x.key, x.backup, x.decided]),
   [['reviewsheet:tilt:aaaa:corrupt-2026-12-11T10:00:00.000Z', true, null], ['reviewsheet:tilt:bbbb', false, 2]]);
 assert.equal(o[0].raw, '{bad');
+// S5: nothing stored (cleared by another tab): the in-memory state is the base, not empty
+const st10 = fakeStorage();
+const mem10 = rs.rsApply(rs.rsEmptyState(), {type: 'rate', id: 'old', verdict: 'level'});
+assert.deepEqual(Object.keys(rs.rsUpdate(st10, K, [{type: 'note', id: 'n', text: 'x'}], mem10, 'T').state.cards).sort(), ['n', 'old']);
+''')
+
+
+def test_failed_saves_lose_nothing(tmp_path):
+    """Review B2 (and G1, G5, N1, N22): after a failed save every unsaved change survives the
+    next change, a write that works again, another tab's storage event and the non-writable
+    mode; a click's toggle is resolved before it is queued; an unreadable value is backed up once."""
+    run_node(tmp_path, r'''
+const K = rs.rsStateKey('tilt', 'aaaa');
+const lvl = (id) => ({type: 'rate', id, verdict: 'level', toggle: false, adjust: null});
+// the review's repro: a stored value, then failing writes
+const st = fakeStorage({[K]: JSON.stringify({cards: {a: {verdict: 'level', note: '', looked_around: false}}})});
+let mem = rs.rsBootstrap(st, K, 'T').state, pending = [];
+st.failSet = true;
+for (const id of ['b', 'c']) {
+  pending = rs.rsQueue(pending, rs.rsResolve(mem, lvl(id)));
+  const r = rs.rsUpdate(st, K, pending, mem, 'T');
+  assert.equal(r.ok, false); mem = r.state;
+}
+assert.deepEqual(Object.keys(mem.cards).sort(), ['a', 'b', 'c']);
+// another tab's state arrives meanwhile (G5): replaying pending on it keeps b and c
+const incoming = {cards: {a: {verdict: 'level', note: '', looked_around: false}, z: {verdict: 'cant_tell', note: '', looked_around: false}}, review_notes: {summary: ''}};
+mem = rs.rsReplay(incoming, pending);
+assert.deepEqual(Object.keys(mem.cards).sort(), ['a', 'b', 'c', 'z']);
+// storage works again: one write lands everything
+st.failSet = false;
+pending = rs.rsQueue(pending, rs.rsResolve(mem, lvl('d')));
+const ok = rs.rsUpdate(st, K, pending, mem, 'T');
+assert.equal(ok.ok, true);
+assert.deepEqual(Object.keys(JSON.parse(st.dump()[K]).cards).sort(), ['a', 'b', 'c', 'd']);
+// the toggle case: tab 1 clicks level on X and the write fails; tab 2 saves X level; tab 1's
+// queued action must still mean level, not clear
+let t1 = rs.rsEmptyState(), q = [];
+q = rs.rsQueue(q, rs.rsResolve(t1, {type: 'rate', id: 'X', verdict: 'level', toggle: true, adjust: null}));
+assert.deepEqual(q, [{type: 'rate', id: 'X', verdict: 'level', adjust: null}]);
+const tab2 = rs.rsApply(rs.rsEmptyState(), lvl('X'));
+assert.equal(rs.rsReplay(tab2, q).cards.X.verdict, 'level');
+assert.equal(rs.rsReplay(rs.rsReplay(tab2, q), q).cards.X.verdict, 'level');     // idempotent
+// a click on the chosen verdict resolves to clear (N1: against what the rater sees)
+assert.deepEqual(rs.rsResolve(tab2, {type: 'rate', id: 'X', verdict: 'level', toggle: true}), {type: 'clear', id: 'X'});
+// the queue keeps one action per card and kind (notes commit per keystroke)
+q = [];
+for (const t of ['h', 'he', 'hel']) q = rs.rsQueue(q, {type: 'note', id: 'X', text: t});
+q = rs.rsQueue(q, lvl('X')); q = rs.rsQueue(q, {type: 'clear', id: 'X'}); q = rs.rsQueue(q, {type: 'summary', text: 's'});
+assert.deepEqual(q, [{type: 'note', id: 'X', text: 'hel'}, {type: 'clear', id: 'X'}, {type: 'summary', text: 's'}]);
+// non-writable mode (backup failed): nothing is stored, pending holds every change, and a
+// storage event's state with pending replayed keeps them all
+let nw = rs.rsEmptyState(), nq = [];
+for (const id of ['p', 'r']) { nq = rs.rsQueue(nq, rs.rsResolve(nw, lvl(id))); nw = rs.rsReplay(nw, nq); }
+nw = rs.rsReplay(incoming, nq);
+assert.deepEqual(Object.keys(nw.cards).sort(), ['a', 'p', 'r', 'z']);
+// G1/N22: the backup succeeds and the main write fails; later updates reuse that backup
+const sb = fakeStorage({[K]: '{bad'});
+const realSet = sb.setItem.bind(sb);
+sb.setItem = (k, v) => { if (k === K) throw new Error('quota'); realSet(k, v); };
+assert.equal(rs.rsBootstrap(sb, K, 'T1').error, 'save-failed');
+for (const t of ['T2', 'T3', 'T4']) rs.rsUpdate(sb, K, [lvl('a')], rs.rsEmptyState(), t);
+assert.deepEqual(Object.keys(sb.dump()).filter((k) => k.includes(':corrupt-')), [K + ':corrupt-T1']);
 ''')
 
 
@@ -244,6 +306,7 @@ let s = rs.rsEmptyState();
 s = rs.rsApply(s, {type: 'rate', id: 'p1', verdict: 'level', adjust: null});
 s = rs.rsApply(s, {type: 'rate', id: 'p2', verdict: 'cant_tell', adjust: {shadows: 40, brightness: 100, contrast: 100}});
 s = rs.rsApply(s, {type: 'note', id: 'p3', text: 'later'});
+s = rs.rsApply(s, {type: 'summary', text: 'all fine'});
 s.cards.stale = {verdict: 'level'};
 console.log(JSON.stringify(rs.rsExport(s, {sheet: 'tilt', itemsSha: 'abcd', order: ['p3', 'p2', 'p1', 'p4'],
   adjustments: {shadows: 40, brightness: 100, contrast: 100}, now: '2026-12-11T00:00:00.000Z'})));
@@ -252,7 +315,7 @@ console.log(JSON.stringify(rs.rsExport(s, {sheet: 'tilt', itemsSha: 'abcd', orde
     e = json.loads(out)
     assert list(e) == PINNED_EXPORT_KEYS
     assert list(e['image_adjustments']) == PINNED_ADJUSTMENT_KEYS
-    assert e['review_notes'] == {'summary': ''}
+    assert e['review_notes'] == {'summary': 'all fine'}                     # review S5
     assert list(e['cards']) == ['p3', 'p2', 'p1']          # page order; untouched and stale cards absent
     assert e['verdicts'] == {'p3': None, 'p2': 'cant_tell', 'p1': 'level'}
     for cid, c in e['cards'].items():
@@ -268,7 +331,7 @@ VERDICTS = [('level', 'level'), ('slight_tilt', 'slight tilt'), ('strong_tilt', 
 def sheet(cards=None, **kw):
     args = dict(sheet='tilt_check', title='Tilt <check>', intro_html='<p>Rubric</p>', question='is it level?',
                 verdicts=VERDICTS, export_name='v.json',
-                cards=cards if cards is not None else [{'id': 'p:1.x', 'label': 'Card 1', 'img': 'img/p.jpg', 'alt': 'a pano', 'pano_id': 'p:1.x',
+                cards=cards if cards is not None else [{'id': 'p:1.x', 'label': 'Card 1', 'img': 'img/p.jpg', 'alt': 'a pano', 'pano_id': 'p1.x',
                                  'notice': 'note this'},
                                 {'id': 7, 'label': 'Card </ScRiPt><!--', 'img': 'img/7.jpg', 'alt': 'x"y'}])
     args.update(kw)
@@ -342,6 +405,13 @@ def test_rendered_page(tmp_path):
     assert 'Card &lt;/ScRiPt&gt;&lt;!--' in page and 'alt="x&quot;y"' in page
     assert '<title>Tilt &lt;check&gt;</title>' in page and '<p>Rubric</p>' in page
     assert '__RS_' not in page
+    # every escaped sink (review S5): notice, question, verdict labels, image src
+    evil = '<b x="1">&'
+    hostile = sheet(question=evil, verdicts=[('level', evil), ('cant_tell', 'ct')],
+                    cards=[{'id': 'h', 'label': 'H', 'img': 'img/a".jpg', 'alt': 'a', 'notice': evil}])
+    body = hostile.split('<script>')[0]
+    assert '<b x=' not in body and 'src="img/a&quot;.jpg"' in body
+    assert body.count('&lt;b x=&quot;1&quot;&gt;&amp;') >= 3                 # legend, notice, button label
     # error paths
     ok = {'id': 'a', 'label': 'A', 'img': 'i.jpg', 'alt': 'alt'}
     bad_calls = [dict(cards=[dict(ok, alt='')]), dict(cards=[ok, dict(ok, id='a')]),
