@@ -499,3 +499,50 @@ Columbus, and most clearly against present_clean sides.
 
 Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2) and `clip_compare.json` (all B2
 numbers, `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`).
+
+## Amendment B3: the stretch review sheet replaces B1's gallery page (2026-12-13, before the page is opened)
+
+**Why.** B1's cards were shown on a claude.ai artifact page that confused Jon: 141 of its 283 photos did not
+show the stretch, photos were shown out of their numbered order, every photo of a side used the side's average
+heading, and a red band ran off the frame. `docs/nosidewalk-review-sheet-design.md` sets out the replacement, a
+local page built by `scripts/ns_stretch_review.py` on the shared review-sheet module. Jon approved its decisions J1
+to J9 as recommended. This amendment records what changes for B1's rule, and what does not. No card has been rated
+on the new page, and no B1 score exists.
+
+| B1 item | Change |
+|---|---|
+| Groups, draw, seed, stretches, card ids and order | **None.** The key is read as built, and pinned by sha256 (`e8724bb6...`). The builder's new `--key-only` mode reproduces it byte for byte. |
+| Photos | **Replaced.** Each photo comes from a store pano near an aim point on the stretch and is aimed at it, not only at the side's own 2-3 views. There are 2 to 5 aim points per card, at d = 6.5 m, under the closest-pairs camera rule with the model-pano preference (design section 3). The overlap flag, the context photos and the strip overlay are dropped. Each end of the stretch is marked by a gate: a line across the side, a post and a letter, clipped in 3D (design section 4). |
+| Schematic, question | The schematic is zoomed to the stretch, turned so the rated side is at the top with A on the left, and labelled with each photo's sight line. The question is reworded with the same meaning: "Between line A and line B, is there a sidewalk along this side of the street?" |
+| Answers | The same four stored values (`present`, `missing_part`, `missing_all`, `cant_tell`). They get new labels and **rubric v1** (below), with its yardstick and its 2 m ignored beside each gate. |
+| Missing share, Wilson interval, the 0.5 rule, calibration at 0.7 and 0.3, the precision re-score | **None.** `score` computes them as registered. |
+| Added, descriptive (no effect on the reading) | The can't-tell count per group. Shares without flagged cards (`photo_missing`, `gate_missing`, `gate_far`). Shares without the cards seen before. |
+
+**Rubric v1** (its text and sha256, `77bba991f1e7...`, are in `RUBRIC` in the script, in `build.json` and in every export):
+
+- A **sidewalk** is a paved walkway beside the street for people on foot. A shared-use path there counts.
+- **Not a sidewalk:** grass, a worn dirt path (#220's decision), a paved shoulder, a bike lane, a parking lot, a
+  driveway alone, or a walk that only leads to a door. A driveway or curb ramp crossing a sidewalk does not break it.
+- **Short pieces are ignored:** a break in the sidewalk, or a bit of sidewalk, shorter than the card's yardstick,
+  and anything within 2 m of a gate. The yardstick is 5 m, or a third of the stretch, to the metre, if that is less.
+  It is printed in the card's header.
+- **Then:** if only sidewalk is left, the answer is 1. If only missing ground is left, it is 3. If both are left, or nothing is, it is 2. B1 set no minimum for "part".
+- **Can't tell**, after looking around: the ground is hidden for most of the stretch, a surface may or may not be
+  a sidewalk, or the photos or gates plainly do not fit the map.
+
+**Ratings made on the artifact page are discarded (J4).** All 98 cards are re-rated in B1's order. The cards
+Jon had already opened are recorded in `build.json` as `seen_before`: **c001 and c002**. That list is the
+implementing session's assumption, since Jon saw only the first few cards. Replace it with his own list if it
+differs, by re-running `plan --seen-before`. `score` reports the shares with and without these cards.
+
+**Practice first (J6).** Six stretches come from dev-split sides, which are never in B1:
+`nosidewalk_side_intervals_cards.py --practice`, seed 20261213, three D1-pool sides, one D2, one C1 and one C2,
+ids `p001`-`p006`. They are built by the same code into their own bundle, and `score` refuses that bundle. Jon
+signs off the page and the 12 m gate limit there before the 98 cards are opened.
+
+**Plan counts** (`docs/data/ns_stretch_220/build.json`; no imagery is read): 320 photos, and every aim point has
+one. Cards have 2 / 3 / 4 / 5 photos: 8 / 63 / 20 / 7. The camera is a median 3.2 m from its aim point along
+the street (p90 7.7, max 12.8). 239 look-around panoramas are needed, from 212 distinct panos. 97 cards show a
+pano the model used. Both gates are drawn on 88 cards, one on 9 and none on 1. 47 cards carry a gate flag (10
+`gate_missing`, 39 `gate_far`). The design's feasibility table said 46, and the difference is its other-street
+test, which swaps one camera.
