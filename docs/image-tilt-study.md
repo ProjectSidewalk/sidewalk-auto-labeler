@@ -8,7 +8,7 @@ while the SfM pose says level). **Date:** 2026-12-11. **Branch:** `225-image-til
 
 **Blindness.** Jon rated the 100-card tilt sheet from PR 224 blind. Both estimators were run on those 100
 panoramas only after this study's method was fixed, and the estimates were written to a sealed file outside the
-repo before his export was joined. Sections 1 to 7 use only the synthetic set and 37 Laurens panoramas, none of
+repo before his export was joined. They were committed on 2026-12-13, after the scoring (section 6.1). Sections 1 to 7 use only the synthetic set and 37 Laurens panoramas, none of
 which is on the sheet. Section 8, added after his export, scores the estimates against his verdicts.
 
 ## 0. Summary
@@ -232,6 +232,27 @@ python scripts/image_tilt_study.py pair-sheet --panos <sheet>/pano --estimates <
 The pair sheet was built and checked on the 37 Laurens panos only (no page text names a version; the card
 for 812899098230806 shows a sideways strip against an upright one). It was built for the 100 tilt-sheet
 cards only after Jon's ratings were exported (section 8), from the sealed estimates.
+
+### 6.1 Re-scoring the 100 cards
+
+For checking another implementation (for example the panorama-tools port) against section 8:
+
+| Input | Where |
+|---|---|
+| Both estimators' per-card estimates, unchanged since they were sealed | `docs/data/tilt_check_223/estimates_2026-12-12.csv` |
+| Jon's verdicts; the card list with strata and SfM tilt | `verdicts_jonf_2026-12-12.json`, `selection.csv`, same directory |
+| The 100 panoramas (2048 x 1024 JPEG, base64 inside `pano/<id>.js`; `load_equirect` reads them) | Not in git. On Jon's desktop: `D:\Git\sal-scratch-keep\tilt_check_223\pano` (48 MB) |
+| SHA-256 of each panorama, for the JPEG bytes and for the `.js` file | `panos_sha256.csv`, same directory as the estimates |
+
+```bash
+T=docs/data/tilt_check_223
+python scripts/image_tilt_study.py score-sheet --estimates $T/estimates_2026-12-12.csv \
+    --verdicts $T/verdicts_jonf_2026-12-12.json --selection $T/selection.csv
+```
+
+**Compare the section 8 counts, not each tilt to a tight tolerance.** GeoCalib does not repeat exactly on the GPU.
+On 2026-12-13 five cards were re-run three times with this script, the same venv and the same RTX 3070: the three
+runs differ from each other by up to 0.11 degrees, and from the committed estimates by up to 0.23 degrees.
 
 ## 7. Limits
 
