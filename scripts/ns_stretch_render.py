@@ -1,0 +1,209 @@
+"""Render the NoSidewalk stretch review sheet's photos and look-around panoramas (#220).
+
+Standalone on purpose: it runs on a shared login host (recycle) that automounts the lab's pano
+store and has only numpy and Pillow, so it imports nothing from this repo (the pattern of PR 231's
+``nosidewalk_columbus_render.py``). The view geometry is VENDORED from ``scripts/footway_segmentation.py``
+(tile_rotation, focal_px, dirs_to_equirect, tile_pixel_dirs, sample_bilinear) and the image prep from
+``panorama.normalize_image``. ``python scripts/ns_stretch_review.py selftest`` proves this file
+renders the same bytes as those functions; run it before rendering with a changed copy.
+
+What it writes, per ``render_jobs.json`` (made by ``ns_stretch_review.py plan``; it holds pano ids,
+so it never leaves the bundle or the host's scratch):
+
+- ``img/<name>.jpg``: one square photo per job crop, ``crop_size`` px, ``fov_deg`` wide, pitched
+  ``pitch_deg``, at a heading relative to the pano's centre column (its compass heading), sampled
+  from the full-size store panorama after ``normalize_image``'s crop to 2:1 (so 1,536 px across 90
+  degrees carries more detail than the look-around's 1,024).
+- ``equirect/<name>.jpg``: the panorama as ``normalize_image`` leaves it (4,096 x 2,048), for the
+  look-around; ``ns_stretch_review.py render --ingest`` wraps it as ``pano/<name>.js``.
+- ``render_log.csv``: one row per pano: source size, outputs written, status (``ok`` or the error).
+
+Usage (on recycle: nice, at most 16 workers, output under /scratch/jonf)::
+
+    nice -n 10 python3 ns_stretch_render.py --jobs render_jobs.json \\
+        --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh \\
+        --out /scratch/jonf/ns_stretch_220/out --workers 8
+
+It is resumable (a pano whose outputs all exist is skipped) and writes each file through a
+``.tmp`` rename, so an interrupted run leaves no half-written JPEG. It never writes to the store.
+"""
+import argparse
+import csv
+import json
+import math
+import os
+import sys
+from multiprocessing import Pool
+
+import numpy as np
+from PIL import Image
+
+TARGET_SIZE = (4096, 2048)      # panorama.normalize_image (sources.TARGET_IMAGE_SIZE)
+MAX_WORKERS = 16                # shared login host
+JOBS_VERSION = 1
+
+
+# --- vendored from scripts/footway_segmentation.py (unchanged) -----------------------------
+
+def tile_rotation(heading_deg, pitch_deg):
+    h, p = math.radians(heading_deg), math.radians(pitch_deg)
+    r_pitch = np.array([[1, 0, 0],
+                        [0, math.cos(p), math.sin(p)],
+                        [0, -math.sin(p), math.cos(p)]])
+    r_yaw = np.array([[math.cos(h), 0, math.sin(h)],
+                      [0, 1, 0],
+                      [-math.sin(h), 0, math.cos(h)]])
+    return r_yaw @ r_pitch
+
+
+def focal_px(size, fov_deg):
+    return (size / 2) / math.tan(math.radians(fov_deg) / 2)
+
+
+def dirs_to_equirect(d):
+    lon = np.arctan2(d[..., 0], d[..., 2])
+    lat = np.arcsin(np.clip(d[..., 1], -1.0, 1.0))
+    return np.mod(0.5 + lon / (2 * math.pi), 1.0), 0.5 - lat / math.pi
+
+
+def tile_pixel_dirs(heading_deg, pitch_deg, size, fov_deg):
+    f = focal_px(size, fov_deg)
+    c = np.arange(size) + 0.5 - size / 2
+    xc, yc = np.meshgrid(c / f, -c / f)
+    cam = np.stack([xc, yc, np.ones_like(xc)], axis=-1)
+    cam /= np.linalg.norm(cam, axis=-1, keepdims=True)
+    return cam @ tile_rotation(heading_deg, pitch_deg).T
+
+
+def sample_bilinear(img, x_norm, y_norm):
+    h, w = img.shape[:2]
+    px = np.asarray(x_norm) * w - 0.5
+    py = np.clip(np.asarray(y_norm) * h - 0.5, 0, h - 1)
+    x0 = np.floor(px).astype(np.int64)
+    y0 = np.floor(py).astype(np.int64)
+    fx, fy = px - x0, py - y0
+    x0w, x1w = np.mod(x0, w), np.mod(x0 + 1, w)
+    y1 = np.minimum(y0 + 1, h - 1)
+    if img.ndim == 3:
+        fx, fy = fx[..., None], fy[..., None]
+    a = img[y0, x0w].astype(np.float64)
+    b = img[y0, x1w].astype(np.float64)
+    c = img[y1, x0w].astype(np.float64)
+    d = img[y1, x1w].astype(np.float64)
+    return (a * (1 - fx) + b * fx) * (1 - fy) + (c * (1 - fx) + d * fx) * fy
+
+
+# --- vendored from panorama.normalize_image (split into its two steps) ----------------------
+
+def crop_2to1(pano):
+    """normalize_image's first step: crop extra width from the right to 2:1."""
+    width, height = pano.size
+    if width > height * 2:
+        pano = pano.crop((0, 0, height * 2, height))
+    return pano
+
+
+def normalize_image(pano):
+    """panorama.normalize_image: crop to 2:1, then BILINEAR to 4,096 x 2,048."""
+    pano = crop_2to1(pano)
+    if pano.size != TARGET_SIZE:
+        pano = pano.resize(TARGET_SIZE, Image.BILINEAR)
+    return pano
+
+
+def render_crop(img_rgb, heading_rel_deg, pitch_deg, size, fov_deg):
+    """One square perspective view, uint8 (size, size, 3), from an equirect array."""
+    x, y = dirs_to_equirect(tile_pixel_dirs(heading_rel_deg, pitch_deg, size, fov_deg))
+    return np.clip(np.rint(sample_bilinear(img_rgb, x, y)), 0, 255).astype(np.uint8)
+
+
+# --- job --------------------------------------------------------------------------------------
+
+def _save(arr_or_img, path, quality):
+    tmp = path + '.tmp'
+    im = arr_or_img if isinstance(arr_or_img, Image.Image) else Image.fromarray(arr_or_img)
+    im.save(tmp, format='JPEG', quality=quality)
+    os.replace(tmp, path)
+
+
+def outputs(job, out):
+    """The files one pano's job writes."""
+    return ([os.path.join(out, 'img', c['name'] + '.jpg') for c in job['crops']]
+            + [os.path.join(out, 'equirect', n + '.jpg') for n in job['equirects']])
+
+
+def render_pano(args):
+    """Every crop and equirect of one pano; never raises (the error is the log row)."""
+    job, geom, store, out = args
+    pid = job['pano_id']
+    try:
+        Image.MAX_IMAGE_PIXELS = None
+        src = os.path.join(store, pid[:2], f'{pid}.jpg')
+        img = Image.open(src)
+        src_w, src_h = img.size
+        img = img.convert('RGB')
+        if job['crops']:
+            full = np.asarray(crop_2to1(img))
+            for c in job['crops']:
+                v = render_crop(full, float(c['heading_rel_deg']), float(geom['pitch_deg']),
+                                int(geom['crop_size']), float(geom['fov_deg']))
+                _save(v, os.path.join(out, 'img', c['name'] + '.jpg'), int(geom['jpeg_quality']))
+            del full
+        if job['equirects']:
+            eq = normalize_image(img)
+            for n in job['equirects']:
+                _save(eq, os.path.join(out, 'equirect', n + '.jpg'), int(geom['jpeg_quality']))
+        return {'pano_id': pid, 'src_w': src_w, 'src_h': src_h, 'n_crops': len(job['crops']),
+                'n_equirects': len(job['equirects']), 'status': 'ok'}
+    except Exception as e:  # noqa: BLE001  (recorded per pano, never fatal for the run)
+        return {'pano_id': pid, 'src_w': '', 'src_h': '', 'n_crops': len(job['crops']),
+                'n_equirects': len(job['equirects']), 'status': f'{type(e).__name__}: {e}'[:300]}
+
+
+def load_jobs(path):
+    jobs = json.loads(open(path, encoding='utf-8').read())
+    if jobs.get('version') != JOBS_VERSION:
+        sys.exit(f'{path}: jobs version {jobs.get("version")!r}, this worker reads {JOBS_VERSION}')
+    return jobs
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--jobs', required=True, help='render_jobs.json from ns_stretch_review.py plan')
+    ap.add_argument('--store', required=True, help='pano store root for the city: <id[:2]>/<id>.jpg below it')
+    ap.add_argument('--out', required=True)
+    ap.add_argument('--workers', type=int, default=8)
+    ap.add_argument('--limit', type=int, default=None, help='render only the first N panos (a smoke run)')
+    a = ap.parse_args(argv)
+    if not 1 <= a.workers <= MAX_WORKERS:
+        sys.exit(f'--workers must be 1 to {MAX_WORKERS} on a shared login host')
+    if os.path.realpath(a.out).startswith(os.path.realpath(a.store)):
+        sys.exit('--out must not be inside the store: nothing is written there')
+    jobs = load_jobs(a.jobs)
+    for sub in ('img', 'equirect'):
+        os.makedirs(os.path.join(a.out, sub), exist_ok=True)
+    todo = [(j, jobs['geometry'], a.store, a.out) for j in jobs['panos']
+            if not all(os.path.exists(p) for p in outputs(j, a.out))]
+    if a.limit is not None:
+        todo = todo[:a.limit]
+    print(f"{len(jobs['panos'])} panos, {len(todo)} to render, {a.workers} workers", flush=True)
+    log = os.path.join(a.out, 'render_log.csv')
+    fields = ['pano_id', 'src_w', 'src_h', 'n_crops', 'n_equirects', 'status']
+    new = not os.path.exists(log)
+    bad = 0
+    with open(log, 'a', newline='', encoding='utf-8') as lf, Pool(a.workers) as pool:
+        w = csv.DictWriter(lf, fieldnames=fields)
+        if new:
+            w.writeheader()
+        for i, row in enumerate(pool.imap_unordered(render_pano, todo, chunksize=1)):
+            w.writerow(row)
+            lf.flush()
+            bad += row['status'] != 'ok'
+            if (i + 1) % 25 == 0:
+                print(f'  {i + 1}/{len(todo)}', flush=True)
+    print(f'done; {bad} failed (see {log})', flush=True)
+    return 1 if bad else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
