@@ -393,7 +393,9 @@ def test_rendered_page(tmp_path):
     for i in static:
         assert p.ids.count(i) == 1, i
     prefixes = set(re.findall(r"\$\('([a-z]+-)' \+ \w+\)", js))
-    assert prefixes == {'card-', 'img-', 'note-', 'open-', 'state-'}
+    # 'aside-' is optional (a card's aside_html, #220 stretch sheet); the JS checks it for null
+    assert prefixes == {'card-', 'img-', 'note-', 'open-', 'state-', 'aside-'}
+    prefixes.discard('aside-')
     for prefix in prefixes:
         for cid in ('p:1.x', '7'):
             assert p.ids.count(prefix + cid) == 1, prefix + cid
@@ -561,3 +563,147 @@ assert.equal(rs.rsOrphans(so, 'tilt', K, A)[0].decided, 4);
     page = sheet(verdicts=[('fine', 'Looks fine', 'upright <b>'), ('tilted', 'Tilted')], verdict_aliases={'level': 'fine'})
     assert '<span class="rs-hint"><span class="rs-sr">: </span>upright &lt;b&gt;</span>' in page
     assert '"verdictAliases": {"level": "fine"}' in page and '"verdicts": [["fine", "Looks fine"], ["tilted", "Tilted"]]' in page
+
+
+# --- #220 stretch sheet additions: views, marks, pins, aside, bind, export meta ---------------
+
+def views_card(cid='c1', n=3, **extra):
+    views = [{'img': f'img/{cid}_{k}.jpg', 'alt': f'Photo {k} alt', 'caption': f'aimed {k} m after A',
+              'pano_id': f'{cid}_1', 'yaw': -10.0 * k, 'pitch': -20.0,
+              'marks': [{'kind': 'polyline', 'points': [[10, 80], [40, 60]], 'role': 'line'},
+                        {'kind': 'label', 'x': 25, 'y': 40, 'text': 'A<'}] if k == 1 else [],
+              'pins': [{'yaw': 12.5, 'pitch': -5, 'text': 'B, 14 m'}]} for k in range(1, n + 1)]
+    return dict({'id': cid, 'label': f'Card {cid}', 'views': views,
+                 'aside_html': '<svg role="img" aria-label="map"><line data-rs-view="1"/></svg>'}, **extra)
+
+
+def test_views_card_renders_with_alt_captions_and_marks(tmp_path):
+    """A card with `views` renders every photo, in order, with its alt text, a numbered badge, its
+    caption (tied to the button by aria-describedby), the marks overlay and the aside; ids stay
+    unique across cards; and the config carries no marks or aside (the static HTML holds them).
+    Kills: photos out of order, a missing caption or alt, photo k > 1 reusing photo 1's ids,
+    marks or the aside duplicated into the config, an unescaped mark label."""
+    from html.parser import HTMLParser
+    page = sheet(cards=[views_card('c1'), views_card('c2', n=2), {'id': 'c3', 'label': 'C', 'img': 'i.jpg', 'alt': 'a'}],
+                 look_on_demand=True)
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids, self.imgs, self.desc = [], [], {}
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if 'id' in a:
+                self.ids.append(a['id'])
+            if tag == 'img' and a.get('id', '').startswith('img-'):
+                self.imgs.append((a['id'], a['src'], a['alt']))
+            if 'aria-describedby' in a:
+                self.desc[a['id']] = a['aria-describedby']
+
+    p = P()
+    p.feed(page)
+    assert len(p.ids) == len(set(p.ids))
+    assert [i for i in p.imgs if i[0].startswith('img-c1')] == [
+        ('img-c1', 'img/c1_1.jpg', 'Photo 1 alt'), ('img-c1~2', 'img/c1_2.jpg', 'Photo 2 alt'),
+        ('img-c1~3', 'img/c1_3.jpg', 'Photo 3 alt')]
+    assert p.desc['open-c1~2'] == 'cap-c1~2' and 'cap-c1~2' in p.ids
+    assert '<figcaption id="cap-c1~3">aimed 3 m after A</figcaption>' in page
+    assert page.count('class="rs-badge" aria-hidden="true">2</span>') == 2
+    assert page.count('<svg class="rs-marks"') == 2                                  # photo 1 of c1 and of c2
+    assert '>A&lt;</text>' in page and 'points="10,80 40,60"' in page
+    assert page.count('<div class="rs-aside" id="aside-c1">') == 1
+    cfg = json.loads(page.split('rsMount(')[-1].rsplit(');', 1)[0])
+    assert cfg['views'] is True and cfg['marks'] is True and cfg['lookOnDemand'] is True
+    c1 = cfg['cards'][0]
+    assert 'aside_html' not in c1 and all('marks' not in v for v in c1['views'])
+    assert c1['views'][1]['pins'] == [{'yaw': 12.5, 'pitch': -5.0, 'text': 'B, 14 m'}]
+    assert c1['img'] == 'img/c1_1.jpg'
+    plain = json.loads(sheet().split('rsMount(')[-1].rsplit(');', 1)[0])
+    assert not {'views', 'marks', 'lookOnDemand', 'exportMeta'} & set(plain)    # other sheets unchanged
+    for bad in (dict(views=[]), dict(img='x.jpg'), dict(pano_id='p')):
+        with pytest.raises(ValueError):
+            sheet(cards=[views_card('c1', **bad)])
+    for vbad in ({'alt': ''}, {'img': ''}, {'marks': [{'kind': 'polyline', 'points': [[1, 2]]}]},
+                 {'marks': [{'kind': 'polyline', 'points': [[1, 2], [3, 4]], 'role': 'band'}]},
+                 {'marks': [{'kind': 'circle'}]}, {'pins': [{'yaw': 1, 'text': ''}]}, {'yaw': 'north'},
+                 {'pano_id': 'a:b'}):
+        c = views_card('c1')
+        c['views'][1] = dict(c['views'][1], **vbad)
+        with pytest.raises(ValueError):
+            sheet(cards=[c])
+    if NODE is None:
+        if os.environ.get('CI'):
+            pytest.fail('node is required under CI')
+        pytest.skip('node not installed')
+    scripts = re.findall(r'<script>\n(.*?)</script>', page, flags=re.S)
+    f = tmp_path / 'inline.js'
+    f.write_text('\n;\n'.join(scripts), encoding='utf-8')
+    r = subprocess.run([NODE, '--check', str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_bind_changes_the_items_hash_and_storage_key(tmp_path):
+    """bind is mixed into the items hash, so another rater, rubric or image set gets another
+    storage key and export hash, and starts empty; without bind the hash is unchanged.
+    Kills: bind ignored, bind replacing the ids (two card sets under one bind collide), and a
+    changed hash for sheets that pass no bind."""
+    ids = ['c001', 'c002']
+    legacy = hashlib.sha256(json.dumps(sorted(ids), separators=(',', ':')).encode()).hexdigest()[:16]
+    assert rs.items_sha(ids) == legacy == rs.items_sha(ids, bind=None)
+    a, b = rs.items_sha(ids, bind='rater=jonf'), rs.items_sha(ids, bind='rater=other')
+    assert len({legacy, a, b}) == 3
+    assert rs.items_sha(['c001'], bind='rater=jonf') != a
+    cfg = lambda h: json.loads(h.split('rsMount(')[-1].rsplit(');', 1)[0])  # noqa: E731
+    assert cfg(sheet(bind='x'))['itemsSha'] == rs.items_sha(['p:1.x', '7'], bind='x') != cfg(sheet())['itemsSha']
+    run_node(tmp_path, f'''
+const st = fakeStorage();
+const k1 = rs.rsStateKey('ns', {json.dumps(a)}), k2 = rs.rsStateKey('ns', {json.dumps(b)});
+rs.rsUpdate(st, k1, [{{type: 'rate', id: 'c001', verdict: 'level'}}], rs.rsEmptyState(), 'T');
+assert.equal(rs.rsBootstrap(st, k1, 'T').state.cards.c001.verdict, 'level');
+assert.deepEqual(rs.rsBootstrap(st, k2, 'T').state.cards, {{}});            // another bind starts empty
+assert.equal(rs.rsOrphans(st, 'ns', k2)[0].decided, 1);                    // and the earlier work is offered
+''')
+
+
+def test_export_meta_keys_and_view_helpers(tmp_path):
+    """export_meta is exported as `meta`, after the seven keys, and is absent without it; the new
+    keys (m, [, ], l) act only on sheets that turn them on and keep every old guard; photo steps
+    stop at the ends; pins become Pannellum info hot spots; the marks box fits a contained image.
+    Kills: meta dropped or replacing a pinned key, m/[/]/l active on the tilt sheet, a digit
+    rule broken by the new keys, a step that wraps or overruns."""
+    out = run_node(tmp_path, r'''
+let s = rs.rsApply(rs.rsEmptyState(), {type: 'rate', id: 'c1', verdict: 'level'});
+const M = {rater: 'jonf', rubric_version: 1, rubric_sha256: 'ab', cards_sha256: 'cd', images_sha256: 'ef', tool_commit: '12'};
+const e = rs.rsExport(s, {sheet: 'ns', itemsSha: 'x', order: ['c1'], adjustments: {}, now: 'T', exportMeta: M});
+M.rater = 'changed';                                                       // a copy, not a reference
+console.log(JSON.stringify(e));
+assert.equal('meta' in rs.rsExport(s, {sheet: 'ns', itemsSha: 'x', order: ['c1'], adjustments: {}, now: 'T'}), false);
+const base = {shortcuts: true, zoomOpen: true, current: 'c1', verdicts: CFG.verdicts};
+const on = Object.assign({}, base, {marks: true, views: true, look: true});
+const K = (key, c, extra) => rs.rsKeyAction(Object.assign({key, targetTag: 'DIV'}, extra), c);
+for (const k of ['m', '[', ']', 'l']) assert.equal(K(k, base), null, k);  // off unless the sheet turns them on
+assert.deepEqual(K('m', on), {type: 'marks'});
+assert.deepEqual(K('m', Object.assign({}, on, {zoomOpen: false, current: null})), {type: 'marks'});
+assert.deepEqual(K('[', on), {type: 'view', step: -1}); assert.deepEqual(K(']', on), {type: 'view', step: 1});
+assert.deepEqual(K('l', on), {type: 'look'});
+assert.equal(K('[', Object.assign({}, on, {zoomOpen: false})), null);
+assert.equal(K('l', Object.assign({}, on, {zoomOpen: false})), null);
+for (const extra of [{targetTag: 'TEXTAREA'}, {ctrlKey: true}, {repeat: true}]) {
+  for (const k of ['m', '[', 'l']) assert.equal(K(k, on, extra), null, k + JSON.stringify(extra));
+}
+assert.equal(K('m', Object.assign({}, on, {shortcuts: false})), null);
+assert.deepEqual(K('2', on), {type: 'rate', id: 'c1', verdict: 'slight_tilt', advance: true});
+assert.deepEqual([rs.rsStepView(1, 3, -1), rs.rsStepView(1, 3, 1), rs.rsStepView(3, 3, 1)], [1, 2, 3]);
+assert.equal(rs.rsViewDomId('img-', 'c2', 1), 'img-c2'); assert.equal(rs.rsViewDomId('open-', 'c2', 3), 'open-c2~3');
+assert.deepEqual(rs.rsHotSpots([{yaw: 3, pitch: -4, text: 'A, 9 m'}]), [{yaw: 3, pitch: -4, type: 'info', text: 'A, 9 m'}]);
+assert.deepEqual(rs.rsHotSpots(undefined), []);
+assert.deepEqual(rs.rsFitBox(200, 100, 50, 50), {left: 50, top: 0, width: 100, height: 100});
+assert.deepEqual(rs.rsFitBox(100, 300, 50, 50), {left: 0, top: 100, width: 100, height: 100});
+''')
+    e = json.loads(out)
+    assert list(e) == PINNED_EXPORT_KEYS + ['meta']
+    assert e['meta']['rater'] == 'jonf'
+    assert '"exportMeta": {"rater": "jonf"}' in sheet(export_meta={'rater': 'jonf'})
+    with pytest.raises(ValueError):
+        sheet(export_meta=['not', 'a', 'dict'])
