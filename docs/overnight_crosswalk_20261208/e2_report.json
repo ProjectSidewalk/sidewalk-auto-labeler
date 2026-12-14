@@ -1,0 +1,509 @@
+{
+ "juneau_labels": {
+  "by_rig": {
+   "Trimble mx7 | rking": {
+    "panos": 4845,
+    "labels": 3287,
+    "per100": 67.8,
+    "static": 62,
+    "static_share": 0.019,
+    "sequences": 34,
+    "seq_breaker_eligible": 26,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 62,
+    "remaining": 3225,
+    "remaining_per100": 66.6
+   },
+   "GoPro Max | kinneyeng": {
+    "panos": 253,
+    "labels": 151,
+    "per100": 59.7,
+    "static": 18,
+    "static_share": 0.119,
+    "sequences": 5,
+    "seq_breaker_eligible": 5,
+    "seq_tripped": 1,
+    "labels_in_tripped": 28,
+    "held_either": 31,
+    "remaining": 120,
+    "remaining_per100": 47.4
+   },
+   "GoPro Max | tdbowthorpe_AKDOT": {
+    "panos": 235,
+    "labels": 141,
+    "per100": 60.0,
+    "static": 64,
+    "static_share": 0.454,
+    "sequences": 2,
+    "seq_breaker_eligible": 2,
+    "seq_tripped": 2,
+    "labels_in_tripped": 141,
+    "held_either": 141,
+    "remaining": 0,
+    "remaining_per100": 0.0
+   }
+  },
+  "seq_max_share_by_rig": {
+   "Trimble mx7 | rking": [
+    0.3,
+    0.21,
+    0.17,
+    0.16,
+    0.16,
+    0.15,
+    0.09,
+    0.07
+   ],
+   "GoPro Max | tdbowthorpe_AKDOT": [
+    0.76,
+    0.66
+   ],
+   "GoPro Max | kinneyeng": [
+    0.43,
+    0.16,
+    0.12
+   ]
+  }
+ },
+ "rio_linda": {
+  "by_rig": {
+   "Pilot One | marker_geo1": {
+    "panos": 16462,
+    "labels": 12595,
+    "per100": 76.5,
+    "static": 8853,
+    "static_share": 0.703,
+    "sequences": 88,
+    "seq_breaker_eligible": 74,
+    "seq_tripped": 66,
+    "labels_in_tripped": 12140,
+    "held_either": 12283,
+    "remaining": 312,
+    "remaining_per100": 1.9
+   }
+  },
+  "seq_max_share_by_rig": {
+   "Pilot One | marker_geo1": [
+    0.94,
+    0.92,
+    0.92,
+    0.91,
+    0.91,
+    0.91,
+    0.91,
+    0.91,
+    0.88,
+    0.88,
+    0.88,
+    0.88
+   ]
+  }
+ },
+ "richmond": {
+  "by_rig": {
+   "iSTAR Pulsar | HKocen": {
+    "panos": 2746,
+    "labels": 15487,
+    "per100": 564.0,
+    "static": 866,
+    "static_share": 0.056,
+    "sequences": 176,
+    "seq_breaker_eligible": 81,
+    "seq_tripped": 50,
+    "labels_in_tripped": 7239,
+    "held_either": 7481,
+    "remaining": 8006,
+    "remaining_per100": 291.6
+   },
+   "GoPro Max | jacobwhall": {
+    "panos": 1851,
+    "labels": 4378,
+    "per100": 236.5,
+    "static": 7,
+    "static_share": 0.002,
+    "sequences": 4,
+    "seq_breaker_eligible": 4,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 7,
+    "remaining": 4371,
+    "remaining_per100": 236.1
+   },
+   "iSTAR Pulsar | RichmondVA": {
+    "panos": 1116,
+    "labels": 4811,
+    "per100": 431.1,
+    "static": 313,
+    "static_share": 0.065,
+    "sequences": 53,
+    "seq_breaker_eligible": 35,
+    "seq_tripped": 15,
+    "labels_in_tripped": 2238,
+    "held_either": 2339,
+    "remaining": 2472,
+    "remaining_per100": 221.5
+   },
+   "none | vukmercd23": {
+    "panos": 891,
+    "labels": 1805,
+    "per100": 202.6,
+    "static": 193,
+    "static_share": 0.107,
+    "sequences": 14,
+    "seq_breaker_eligible": 13,
+    "seq_tripped": 3,
+    "labels_in_tripped": 526,
+    "held_either": 631,
+    "remaining": 1174,
+    "remaining_per100": 131.8
+   },
+   "none | TimmonsPavement": {
+    "panos": 872,
+    "labels": 1730,
+    "per100": 198.4,
+    "static": 251,
+    "static_share": 0.145,
+    "sequences": 3,
+    "seq_breaker_eligible": 3,
+    "seq_tripped": 2,
+    "labels_in_tripped": 1729,
+    "held_either": 1729,
+    "remaining": 1,
+    "remaining_per100": 0.1
+   },
+   "iSTAR Pulsar | echostorm": {
+    "panos": 806,
+    "labels": 3904,
+    "per100": 484.4,
+    "static": 204,
+    "static_share": 0.052,
+    "sequences": 96,
+    "seq_breaker_eligible": 18,
+    "seq_tripped": 14,
+    "labels_in_tripped": 1042,
+    "held_either": 1116,
+    "remaining": 2788,
+    "remaining_per100": 345.9
+   },
+   "GoPro Max | yo_scottie_oh": {
+    "panos": 779,
+    "labels": 2233,
+    "per100": 286.6,
+    "static": 169,
+    "static_share": 0.076,
+    "sequences": 9,
+    "seq_breaker_eligible": 7,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 169,
+    "remaining": 2064,
+    "remaining_per100": 265.0
+   },
+   "GoPro Max | mhpob": {
+    "panos": 589,
+    "labels": 524,
+    "per100": 89.0,
+    "static": 0,
+    "static_share": 0.0,
+    "sequences": 2,
+    "seq_breaker_eligible": 2,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 0,
+    "remaining": 524,
+    "remaining_per100": 89.0
+   },
+   "none | pmfox97": {
+    "panos": 69,
+    "labels": 57,
+    "per100": 82.6,
+    "static": 0,
+    "static_share": 0.0,
+    "sequences": 1,
+    "seq_breaker_eligible": 1,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 0,
+    "remaining": 57,
+    "remaining_per100": 82.6
+   },
+   "insta360 x4 | HKocen": {
+    "panos": 4,
+    "labels": 18,
+    "per100": 450.0,
+    "static": 0,
+    "static_share": 0.0,
+    "sequences": 3,
+    "seq_breaker_eligible": 0,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 0,
+    "remaining": 18,
+    "remaining_per100": 450.0
+   }
+  },
+  "seq_max_share_by_rig": {
+   "GoPro Max | jacobwhall": [
+    0.11,
+    0.1,
+    0.06,
+    0.06
+   ],
+   "GoPro Max | yo_scottie_oh": [
+    0.29,
+    0.29,
+    0.24,
+    0.18,
+    0.17,
+    0.15,
+    0.13
+   ],
+   "iSTAR Pulsar | RichmondVA": [
+    0.73,
+    0.5,
+    0.45,
+    0.43,
+    0.43,
+    0.38,
+    0.37,
+    0.36,
+    0.36,
+    0.35,
+    0.35,
+    0.33
+   ],
+   "iSTAR Pulsar | HKocen": [
+    0.73,
+    0.73,
+    0.71,
+    0.67,
+    0.67,
+    0.67,
+    0.64,
+    0.62,
+    0.6,
+    0.57,
+    0.57,
+    0.57
+   ],
+   "none | vukmercd23": [
+    0.45,
+    0.37,
+    0.33,
+    0.3,
+    0.3,
+    0.21,
+    0.2,
+    0.17
+   ],
+   "none | TimmonsPavement": [
+    0.59,
+    0.45
+   ],
+   "iSTAR Pulsar | echostorm": [
+    1.0,
+    0.83,
+    0.79,
+    0.78,
+    0.75,
+    0.75,
+    0.71,
+    0.67,
+    0.67,
+    0.62,
+    0.6,
+    0.6
+   ],
+   "GoPro Max | mhpob": [
+    0.05
+   ]
+  }
+ },
+ "evansdale": {
+  "by_rig": {
+   "MAX2 | FeetAndInches": {
+    "panos": 17821,
+    "labels": 870,
+    "per100": 4.9,
+    "static": 0,
+    "static_share": 0.0,
+    "sequences": 23,
+    "seq_breaker_eligible": 23,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 0,
+    "remaining": 870,
+    "remaining_per100": 4.9
+   },
+   "GoPro Max | Hopen111": {
+    "panos": 1838,
+    "labels": 364,
+    "per100": 19.8,
+    "static": 193,
+    "static_share": 0.53,
+    "sequences": 3,
+    "seq_breaker_eligible": 3,
+    "seq_tripped": 0,
+    "labels_in_tripped": 0,
+    "held_either": 193,
+    "remaining": 171,
+    "remaining_per100": 9.3
+   }
+  },
+  "seq_max_share_by_rig": {
+   "GoPro Max | Hopen111": [
+    0.23,
+    0.14
+   ],
+   "MAX2 | FeetAndInches": [
+    0.05,
+    0.04,
+    0.04,
+    0.02,
+    0.02,
+    0.02,
+    0.01
+   ]
+  }
+ },
+ "juneau_votes": {
+  "static": {
+   "weighted": {
+    "precision": 0.725,
+    "ci": [
+     0.647,
+     0.795
+    ],
+    "real_kept": 0.957,
+    "ci_real": [
+     0.89,
+     1.0
+    ],
+    "labels_kept": 3435,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 206,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  },
+  "static_or_tripped": {
+   "weighted": {
+    "precision": 0.72,
+    "ci": [
+     0.64,
+     0.792
+    ],
+    "real_kept": 0.936,
+    "ci_real": [
+     0.857,
+     1.0
+    ],
+    "labels_kept": 3345,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 182,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  },
+  "static_uncorroborated_mly": {
+   "weighted": {
+    "precision": 0.734,
+    "ci": [
+     0.656,
+     0.8
+    ],
+    "real_kept": 1.0,
+    "ci_real": [
+     1.0,
+     1.0
+    ],
+    "labels_kept": 3437,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 208,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  },
+  "static_or_tripped_uncorroborated_mly": {
+   "weighted": {
+    "precision": 0.734,
+    "ci": [
+     0.656,
+     0.8
+    ],
+    "real_kept": 1.0,
+    "ci_real": [
+     1.0,
+     1.0
+    ],
+    "labels_kept": 3371,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 208,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  },
+  "static_uncorroborated_e1": {
+   "weighted": {
+    "precision": 0.734,
+    "ci": [
+     0.656,
+     0.8
+    ],
+    "real_kept": 1.0,
+    "ci_real": [
+     1.0,
+     1.0
+    ],
+    "labels_kept": 3465,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 208,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  },
+  "static_or_tripped_uncorroborated_e1": {
+   "weighted": {
+    "precision": 0.734,
+    "ci": [
+     0.656,
+     0.8
+    ],
+    "real_kept": 1.0,
+    "ci_real": [
+     1.0,
+     1.0
+    ],
+    "labels_kept": 3453,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 208,
+    "agree": 208,
+    "disagree_kept": 99,
+    "disagree": 136
+   }
+  }
+ },
+ "juneau_tripped_sequences": [
+  "9hLvjleCpqNisY1EJdm7nS",
+  "eLOsiMypD8rIQc0qlHVAPg",
+  "mKftMZDa0SzpnbyWRv4c2d"
+ ]
+}
