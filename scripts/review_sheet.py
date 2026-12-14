@@ -176,7 +176,11 @@ def _norm_view(v, where):
 
 def _marks_svg(marks):
     """The static SVG overlay for a view's marks: a dark casing under every line and letter, so a mark
-    reads on any ground and not by colour alone. Empty when there are no marks."""
+    reads on any ground and not by colour alone. Empty when there are no marks.
+
+    Each polyline is drawn twice: ``rs-mk-case`` (the casing) then ``rs-mk-top`` (the colour), both also
+    carrying ``rs-mk-<role>``. The layer class must not be a role name: role ``line`` once shared the top
+    layer's class, so its casing was drawn as a second yellow line (review 1 S1)."""
     if not marks:
         return ''
     e = html.escape
@@ -185,7 +189,7 @@ def _marks_svg(marks):
         if m['kind'] == 'polyline':
             pts = ' '.join(f'{x:g},{y:g}' for x, y in m['points'])
             parts.append(f'<polyline class="rs-mk-case rs-mk-{m["role"]}" points="{pts}"/>'
-                         f'<polyline class="rs-mk-line rs-mk-{m["role"]}" points="{pts}"/>')
+                         f'<polyline class="rs-mk-top rs-mk-{m["role"]}" points="{pts}"/>')
         else:
             parts.append(f'<text class="rs-mk-label" x="{m["x"]:g}" y="{m["y"]:g}">{e(m["text"])}</text>')
     return ('<svg class="rs-marks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" '
@@ -209,7 +213,8 @@ def _views_html(c):
             </button>{cap}
           </figure>
         </li>''')
-    return f'      <ol class="rs-views" aria-label="Photos 1 to {n}">\n' + '\n'.join(items) + '\n      </ol>'
+    # role="list": Safari drops list semantics from a list styled list-style: none (review 1 N6).
+    return f'      <ol class="rs-views" role="list" aria-label="Photos 1 to {n}">\n' + '\n'.join(items) + '\n      </ol>'
 
 
 def _card_html(c, question, verdicts, hints=None):
@@ -274,7 +279,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             made on another.
         export_meta: optional JSON-able dict, copied into the export as ``meta``.
         look_on_demand: the zoom view opens on the still image and loads the look-around only when asked
-            (a button, key ``l``), instead of on opening.
+            (a button, key ``L``, Shift or not), instead of on opening.
 
     A card gives ``img`` and ``alt`` (one image, as before) or ``views``: a list of photos, each a dict
     with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), marks
@@ -368,7 +373,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     if has_marks:
         extra_keys += ' <kbd>m</kbd> shows or hides the marks.'
     if look_on_demand:
-        extra_keys += ' <kbd>l</kbd> opens the look-around in the zoom view.'
+        # Named as a capital L: a lower-case l reads as the digit 1, which rates a card (review 1 S8).
+        extra_keys += ' <kbd>L</kbd> (with or without Shift) opens the look-around in the zoom view.'
 
     vendor = VENDOR_JS.read_text(encoding='utf-8').replace('export class PanoImageAdjustments',
                                                            'class PanoImageAdjustments', 1)

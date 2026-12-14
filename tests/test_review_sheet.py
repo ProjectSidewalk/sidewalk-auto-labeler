@@ -669,7 +669,7 @@ assert.equal(rs.rsOrphans(st, 'ns', k2)[0].decided, 1);                    // an
 def test_export_meta_keys_and_view_helpers(tmp_path):
     """export_meta is exported as `meta`, after the seven keys, and is absent without it; the new
     keys (m, [, ], l) act only on sheets that turn them on and keep every old guard; photo steps
-    stop at the ends; pins become Pannellum info hot spots; the marks box fits a contained image.
+    stop at the ends; pins become always-visible labelled hot spots; the marks box fits a contained image.
     Kills: meta dropped or replacing a pinned key, m/[/]/l active on the tilt sheet, a digit
     rule broken by the new keys, a step that wraps or overruns."""
     out = run_node(tmp_path, r'''
@@ -696,8 +696,24 @@ assert.equal(K('m', Object.assign({}, on, {shortcuts: false})), null);
 assert.deepEqual(K('2', on), {type: 'rate', id: 'c1', verdict: 'slight_tilt', advance: true});
 assert.deepEqual([rs.rsStepView(1, 3, -1), rs.rsStepView(1, 3, 1), rs.rsStepView(3, 3, 1)], [1, 2, 3]);
 assert.equal(rs.rsViewDomId('img-', 'c2', 1), 'img-c2'); assert.equal(rs.rsViewDomId('open-', 'c2', 3), 'open-c2~3');
-assert.deepEqual(rs.rsHotSpots([{yaw: 3, pitch: -4, text: 'A, 9 m'}]), [{yaw: 3, pitch: -4, type: 'info', text: 'A, 9 m'}]);
+const hs = rs.rsHotSpots([{yaw: 3, pitch: -4, text: 'A, 9 m'}]);
+assert.deepEqual(hs.map(({createTooltipFunc, ...h}) => h),
+                 [{yaw: 3, pitch: -4, type: 'info', cssClass: 'rs-pin', createTooltipArgs: 'A, 9 m'}]);
+assert.equal(hs[0].createTooltipFunc, rs.rsPinLabel);
+// the label is the pin's text, set as text (never parsed as HTML), and its accessible name (review 1 S7, N6)
+const kids = [], attrs = {};
+const span = {};
+const div = {ownerDocument: {createElement: (t) => Object.assign(span, {tag: t})},
+             appendChild: (c) => kids.push(c), setAttribute: (k, v) => { attrs[k] = v; }};
+rs.rsPinLabel(div, '<b>B</b>, 14 m');
+assert.deepEqual([kids.length, span.tag, span.textContent, 'innerHTML' in span], [1, 'span', '<b>B</b>, 14 m', false]);
+assert.deepEqual(attrs, {role: 'img', 'aria-label': '<b>B</b>, 14 m'});
 assert.deepEqual(rs.rsHotSpots(undefined), []);
+// the look-around opens at the photo's own yaw and pitch, the pitch held level under the grid
+const vc = rs.rsViewerConfig({yaw: -37.5, pitch: -20, pins: [{yaw: 1, pitch: 2, text: 'A, 3 m'}]}, 'data:x', false, true);
+assert.deepEqual([vc.yaw, vc.pitch, vc.panorama, vc.hotSpots.length], [-37.5, -20, 'data:x', 1]);
+assert.equal(rs.rsViewerConfig({yaw: 12, pitch: -20}, 's', true, true).pitch, 0);
+assert.equal(rs.rsViewerConfig({}, 's', false, false).yaw, 0);
 assert.deepEqual(rs.rsFitBox(200, 100, 50, 50), {left: 50, top: 0, width: 100, height: 100});
 assert.deepEqual(rs.rsFitBox(100, 300, 50, 50), {left: 0, top: 100, width: 100, height: 100});
 ''')
@@ -707,3 +723,53 @@ assert.deepEqual(rs.rsFitBox(100, 300, 50, 50), {left: 0, top: 100, width: 100, 
     assert '"exportMeta": {"rater": "jonf"}' in sheet(export_meta={'rater': 'jonf'})
     with pytest.raises(ValueError):
         sheet(export_meta=['not', 'a', 'dict'])
+
+
+def test_zoom_bar_hides_and_look_around_sits_outside_the_photo_steps():
+    """Review 1 B1: the zoom view's photo-step bar is hidden on cards without views, which needs a [hidden]
+    rule that beats the bar's own display: flex; and Look around is not inside that bar, so hiding the steps
+    on a single-image look-on-demand card does not hide it. Kills: the [hidden] rule removed (the steps show
+    as two dead buttons on every tilt-sheet card), Look around moved back into the step bar."""
+    from html.parser import HTMLParser
+    tpl = rs.TEMPLATE.read_text(encoding='utf-8')
+    assert re.search(r'\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}', tpl)
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stack, self.parents, self.hidden = [], {}, set()
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if a.get('id'):
+                self.parents[a['id']] = [x for x in self.stack if x]
+                if 'hidden' in a:
+                    self.hidden.add(a['id'])
+            if tag not in ('img', 'input', 'br', 'meta', 'link'):
+                self.stack.append(a.get('id'))
+
+        def handle_endtag(self, tag):
+            if tag not in ('img', 'input', 'br', 'meta', 'link') and self.stack:
+                self.stack.pop()
+
+    p = P()
+    p.feed(tpl)
+    assert 'rs-zoom-viewbar' not in p.parents['rs-look'] and 'rs-zoom-tools' in p.parents['rs-look']
+    assert 'rs-zoom-viewbar' in p.parents['rs-view-next']
+    assert {'rs-zoom-tools', 'rs-zoom-viewbar', 'rs-look'} <= p.hidden
+
+
+def test_marks_casing_is_dark_under_every_role():
+    """Review 1 S1: each polyline is a casing (rs-mk-case) under a coloured top layer (rs-mk-top); the layer
+    class is never a role name, and the CSS colours only the top layer by role. The overlay is hidden from
+    screen readers (the caption says what it shows). Kills: role 'line' sharing the top layer's class (its
+    casing drawn yellow), the overlay exposed to screen readers."""
+    svg = rs._marks_svg([{'kind': 'polyline', 'points': [[1, 2], [3, 4]], 'role': r} for r in rs.MARK_ROLES])
+    classes = re.findall(r'<polyline class="([^"]+)"', svg)
+    assert classes == [c for r in rs.MARK_ROLES for c in (f'rs-mk-case rs-mk-{r}', f'rs-mk-top rs-mk-{r}')]
+    assert 'aria-hidden="true"' in svg.split('>', 1)[0]
+    css = rs.TEMPLATE.read_text(encoding='utf-8')
+    for r in rs.MARK_ROLES:                       # a role class is styled only together with the top layer
+        for m in re.finditer(rf'\.rs-mk-{r}\b([^{{,]*)', css):
+            assert '.rs-mk-top' in m.group(1), m.group(0)
+    assert re.search(r'\.rs-marks \.rs-mk-case \{ stroke: #000;', css)
