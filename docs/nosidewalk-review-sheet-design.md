@@ -174,7 +174,8 @@ runs/_review/ns_stretch_220/        default --bundle (every step takes one): ign
   index__jonf.html  verdicts__jonf.json   one rater's page, and that rater's export, moved here from downloads
 docs/data/ns_stretch_220/           committed: copies of build.json and score.json (hashes, counts, aggregates)
 python scripts/ns_stretch_review.py plan   --key <cards_key.json> --streets <streets.geojson.gz> \
-                 --panos <panos.json> --store-list <store_list.txt> [--seen-before c001,...] [--practice]
+                 --panos <panos.json> --store-list <store_list.txt> --store-dims <ns_dims.txt>
+                 [--seen-before c001,...] [--practice]
 python scripts/ns_stretch_review.py render --store <pano dir>     # or the worker on recycle (section 10)
 python scripts/ns_stretch_review.py page   --rater jonf           # -> index__jonf.html; refuses changed images
 python scripts/ns_stretch_review.py score  --rater jonf           # B1's rule; --interim for a partial file

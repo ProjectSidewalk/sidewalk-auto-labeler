@@ -548,3 +548,14 @@ the street (p90 7.7, max 12.8). 239 look-around panoramas are needed, from 212 d
 pano the model used. Both gates are drawn on 88 cards, one on 9 and none on 1. 47 cards carry a gate flag (10
 `gate_missing`, 39 `gate_far`). The design's feasibility table said 46, and the difference is its other-street
 test, which swaps one camera.
+
+**Truncated store files: a new input, `--store-dims` (2026-12-13, after rating had started).** 39 of the 212 panos
+above have a 13312 x 6656 store file while Project Sidewalk records them as 16384 x 8192. Such a file is the
+top-left 26 x 13 tiles of the pano's 32 x 16 grid: its equator is at row 4096, not 3328, it spans 292.5 degrees,
+and its left and right edges do not meet. Every photo cut from one was mis-aimed by up to 67.5 degrees and about
+22 degrees low, so its gates floated above the ground. That affected 24 cards. The 15 genuine 13312 x 6656 panos
+are whole and were rendered correctly. `plan` now takes a census of the store files' sizes
+(`ns_stretch_render.py --census`, recorded by sha256 in `build.json` like the other inputs) and drops any pano
+whose file is not its recorded size, or is not in the census. The worker refuses such a file as well. The cards
+are re-planned and re-rendered, the page is rebuilt, and rating restarts. The plan counts above are those of the
+first plan; `build.json` holds the current ones. B1's rule and the rubric do not change.

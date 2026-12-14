@@ -9,7 +9,8 @@ are cut from the lab's pano store by the standalone worker ``scripts/ns_stretch_
 Steps (each takes ``--bundle``; the default is git-ignored, and ``plan`` refuses one git would track)::
 
     python scripts/ns_stretch_review.py plan   --key <cards_key.json> --streets <streets.geojson.gz> \\
-                     --panos <panos.json> --store-list <store_list.txt> [--seen-before c001,c002] [--practice]
+                     --panos <panos.json> --store-list <store_list.txt> --store-dims <ns_dims.txt>
+                     [--seen-before c001,c002] [--practice]
     python scripts/ns_stretch_review.py render --store <pano dir>      # local store; or, after the worker
     python scripts/ns_stretch_review.py render --ingest <worker out>   # ran on recycle and was pulled back
     python scripts/ns_stretch_review.py page   --rater jonf            # -> index__jonf.html
@@ -723,9 +724,9 @@ def load_inputs(args):
     """Inputs, each checked against its pin (the key's pin is skipped for --practice, which instead must be
     a practice key and not B1's)."""
     hashes = {'key': sha256_file(args.key), 'streets': sha256_file(args.streets), 'panos': sha256_file(args.panos),
-              'store_list': sha256_file(args.store_list)}
+              'store_list': sha256_file(args.store_list), 'store_dims': sha256_file(args.store_dims)}
     for k, h in hashes.items():
-        if k == 'key' and args.practice:
+        if (k == 'key' and args.practice) or k not in PINS:      # store_dims: recorded, not yet pinned
             continue
         if h != PINS[k]:
             sys.exit(f'--{k.replace("_", "-")}: sha256 {h} is not the pinned {PINS[k]}')
@@ -747,7 +748,26 @@ def load_inputs(args):
             store.add(name[:-4] if name.endswith('.jpg') else name)
     usable = [p for p in panos if p['pano_id'] in store and p.get('camera_heading') is not None
               and (p.get('width') or 0) >= MIN_WIDTH_PX and p.get('lat') is not None and p.get('lng') is not None]
-    return key, streets, usable, hashes, len(panos)
+    # The store file must be the pano panos.json records: a 13312 x 6656 file of a 16384 x 8192 pano is the
+    # top-left 26 x 13 of its 32 x 16 tiles (equator at row 4096, 292.5 degrees wide), and every view cut
+    # from it is mis-aimed and about 22 degrees low. A pano the census does not list is not known safe.
+    dims = read_store_dims(args.store_dims)
+    unlisted = [p for p in usable if p['pano_id'] not in dims]
+    other = [p for p in usable if p['pano_id'] in dims and dims[p['pano_id']] != (p['width'], p.get('height'))]
+    usable = [p for p in usable if dims.get(p['pano_id']) == (p['width'], p.get('height'))]
+    return key, streets, usable, hashes, len(panos), {'unlisted': len(unlisted), 'other_size': len(other)}
+
+
+def read_store_dims(path):
+    """The census (ns_stretch_render.py --census): {pano_id: (width, height)} of each store file it found."""
+    dims = {}
+    for ln in Path(path).read_text(encoding='utf-8').splitlines():
+        f = ln.split()
+        if len(f) == 3:
+            dims[f[0]] = (int(f[1]), int(f[2]))
+        elif not (len(f) == 2 and f[1] == 'missing') and f:
+            sys.exit(f'--store-dims: not a census line: {ln!r}')
+    return dims
 
 
 def near_panos(usable, streets, edge, s_window_m=250.0):
@@ -847,7 +867,7 @@ def cmd_plan(args):
     ok, why = bundle_is_safe(bundle)
     if not ok:
         sys.exit(why)
-    key, streets, usable, hashes, n_panos = load_inputs(args)
+    key, streets, usable, hashes, n_panos, dropped = load_inputs(args)
     kcards = key['cards']
     seen = [s for s in (args.seen_before or '').split(',') if s]
     bad = [s for s in seen if s not in kcards]
@@ -869,15 +889,18 @@ def cmd_plan(args):
     check_private(cards_text, all_pids, 'cards.json')
 
     jobs = {}
+    sizes = {p['pano_id']: (p['width'], p['height']) for p in usable}
     for c in cards:
         for ph in c['photos_out']:
             if ph['pano_id'] is None:
                 continue
-            j = jobs.setdefault(ph['pano_id'], {'pano_id': ph['pano_id'], 'crops': [], 'equirects': []})
+            pz = sizes[ph['pano_id']]
+            j = jobs.setdefault(ph['pano_id'], {'pano_id': ph['pano_id'], 'size': [pz[0], pz[1]],
+                                                'crops': [], 'equirects': []})
             j['crops'].append({'name': f'{c["card_id"]}_{ph["k"]}', 'heading_rel_deg': round(ph['heading_rel'], 6)})
         for ci, pid in enumerate(c['cameras'], 1):
             jobs[pid]['equirects'].append(f'{c["card_id"]}_{ci}')
-    render_jobs = {'version': 1, 'city_store_id': CITY_STORE_ID,
+    render_jobs = {'version': 2, 'city_store_id': CITY_STORE_ID,     # 2: each pano's recorded size
                    'geometry': {'crop_size': CROP_SIZE, 'fov_deg': CROP_FOV, 'pitch_deg': CROP_PITCH,
                                 'jpeg_quality': JPEG_QUALITY, 'equirect_size': [4096, 2048]},
                    'panos': [jobs[k] for k in sorted(jobs)]}
@@ -888,9 +911,11 @@ def cmd_plan(args):
         'practice': bool(args.practice),
         'design': 'docs/nosidewalk-review-sheet-design.md',
         'plan': {'tool_commit': tool_commit(), 'at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')},
-        'inputs': {k: {'sha256': v, 'pinned': (k != 'key' or not args.practice)} for k, v in hashes.items()},
+        'inputs': {k: {'sha256': v, 'pinned': k in PINS and (k != 'key' or not args.practice)}
+                   for k, v in hashes.items()},
         'inputs_note': f'{n_panos} panos listed, {len(usable)} usable (in the store, with a heading, >= '
-                       f'{MIN_WIDTH_PX} px wide)',
+                       f'{MIN_WIDTH_PX} px wide, the store file the recorded size); dropped by the census: '
+                       f'{dropped["unlisted"]} not in the census, {dropped["other_size"]} of another size',
         'params': {k: v for k, v in globals().items() if k in (
             'D_AIM', 'AIM_BEYOND_CAMERA', 'END_INSET_MAX', 'STATION_STEP', 'N_MIN', 'N_MAX', 'CAND_MAX_DIST',
             'CAND_MAX_SIDE', 'OTHER_STREET_MARGIN', 'PAIR_MAX_ALONG', 'MODEL_BONUS', 'FALLBACK_MAX', 'GATE_D',
@@ -1412,6 +1437,8 @@ def main(argv=None):
     p.add_argument('--streets', required=True)
     p.add_argument('--panos', required=True)
     p.add_argument('--store-list', required=True)
+    p.add_argument('--store-dims', required=True,
+                   help='ns_stretch_render.py --census output: drops panos whose store file is not the recorded size')
     p.add_argument('--seen-before', default='', help='card ids already opened on the artifact page (J4)')
     p.add_argument('--seen-before-note', default='', help='where the --seen-before ids came from')
     p.add_argument('--practice', action='store_true', help='a practice key, into the practice bundle (J6)')

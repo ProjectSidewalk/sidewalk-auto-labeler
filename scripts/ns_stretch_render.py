@@ -55,7 +55,7 @@ from PIL import Image
 
 TARGET_SIZE = (4096, 2048)      # panorama.normalize_image (sources.TARGET_IMAGE_SIZE)
 MAX_WORKERS = 16                # shared login host
-JOBS_VERSION = 1
+JOBS_VERSION = 2                # 2: each pano carries its recorded size, checked against the store file
 JOBS_STAMP = 'jobs.sha256'      # in --out: the sha256 of the jobs file rendered there
 
 
@@ -157,6 +157,12 @@ def render_pano(args):
         src = os.path.join(store, pid[:2], f'{pid}.jpg')
         img = Image.open(src)
         src_w, src_h = img.size
+        if [src_w, src_h] != list(job['size']):
+            # e.g. a 13312 x 6656 file of a 16384 x 8192 pano: the top-left of its tile grid, so every view
+            # cut from it would be mis-aimed and low. Never render it.
+            return {'pano_id': pid, 'src_w': src_w, 'src_h': src_h, 'n_crops': 0, 'n_equirects': 0,
+                    'status': f'size: the store file is {src_w} x {src_h}, the pano {job["size"][0]} x '
+                              f'{job["size"][1]}; not rendered'}
         img = img.convert('RGB')
         if job['crops']:
             full = np.asarray(crop_2to1(img))

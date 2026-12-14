@@ -533,7 +533,7 @@ def test_score_refuses_another_sheet_a_changed_key_and_unknown_answers(tmp_path,
 
 # --- plan, render, page end to end on toy inputs (no store, no network) ---------------------------------
 
-def toy_inputs(tmp_path, monkeypatch, shift=0.0):
+def toy_inputs(tmp_path, monkeypatch, shift=0.0, dims=None):
     """Pinned-looking inputs for cmd_plan: two cards on one street, panos near both, a store list. The pins
     are monkeypatched to these files' hashes. ``shift`` moves the panos (a different plan)."""
     import gzip
@@ -544,16 +544,23 @@ def toy_inputs(tmp_path, monkeypatch, shift=0.0):
               'geometry': {'type': 'LineString', 'coordinates': [[LNG0, LAT0], [lng1, LAT0]]}}]
     with gzip.open(tmp_path / 'streets.geojson.gz', 'wt', encoding='utf-8') as f:
         json.dump({'type': 'FeatureCollection', 'features': feats}, f)
-    ps = [dict(pano(f'pL{i}', st, s + shift, 0.5, 70.0), width=8192) for i, s in enumerate((18.0, 27.0, 36.0, 45.0))]
-    ps += [dict(pano(f'pR{i}', st, s + shift, -0.5, 200.0), width=8192) for i, s in enumerate((58.0, 66.0, 74.0, 82.0))]
+    ps = [dict(pano(f'pL{i}', st, s + shift, 0.5, 70.0), width=8192, height=4096)
+          for i, s in enumerate((18.0, 27.0, 36.0, 45.0))]
+    ps += [dict(pano(f'pR{i}', st, s + shift, -0.5, 200.0), width=8192, height=4096)
+           for i, s in enumerate((58.0, 66.0, 74.0, 82.0))]
     (tmp_path / 'panos.json').write_text(json.dumps(ps), encoding='utf-8')
     (tmp_path / 'store_list.txt').write_text(''.join(f'{p["pano_id"]}.jpg 123\n' for p in ps), encoding='utf-8')
+    # the census (--store-dims): every file the recorded size unless ``dims`` says otherwise (None: not listed)
+    dims = {p['pano_id']: (8192, 4096) for p in ps} | (dims or {})
+    (tmp_path / 'store_dims.txt').write_text(''.join(f'{k} {v[0]} {v[1]}\n' for k, v in sorted(dims.items()) if v),
+                                             encoding='utf-8')
     key = {'seed': 1, 'cards': {'c001': key_card('left', views=['pL1']), 'c002': key_card('right', 60.0, 80.0)}}
     (tmp_path / 'key.json').write_text(json.dumps(key), encoding='utf-8')
     names = {'key': 'key.json', 'streets': 'streets.geojson.gz', 'panos': 'panos.json', 'store_list': 'store_list.txt'}
     monkeypatch.setattr(R, 'PINS', {k: hashlib.sha256((tmp_path / n).read_bytes()).hexdigest() for k, n in names.items()})
     return ['--key', str(tmp_path / 'key.json'), '--streets', str(tmp_path / 'streets.geojson.gz'),
-            '--panos', str(tmp_path / 'panos.json'), '--store-list', str(tmp_path / 'store_list.txt')]
+            '--panos', str(tmp_path / 'panos.json'), '--store-list', str(tmp_path / 'store_list.txt'),
+            '--store-dims', str(tmp_path / 'store_dims.txt')]
 
 
 def fake_worker_output(bundle, out, stamp=True):
@@ -706,7 +713,8 @@ def test_worker_crops_from_the_full_pano_and_writes_the_normalized_equirect(tmp_
         (out / sub).mkdir(parents=True)
     big.save(store / 'ab' / 'abcd.jpg', format='PNG')        # any format PIL reads; the worker opens by content
     geom = {'crop_size': 128, 'fov_deg': 90.0, 'pitch_deg': -20.0, 'jpeg_quality': 90}
-    job = {'pano_id': 'abcd', 'crops': [{'name': 'c001_1', 'heading_rel_deg': 33.0}], 'equirects': ['c001_1']}
+    job = {'pano_id': 'abcd', 'size': [4800, 2304], 'crops': [{'name': 'c001_1', 'heading_rel_deg': 33.0}],
+           'equirects': ['c001_1']}
     row = rr.render_pano((job, geom, str(store), str(out)))
     assert row['status'] == 'ok' and (row['src_w'], row['src_h']) == (4800, 2304)
 
@@ -980,3 +988,54 @@ def test_worker_census_reads_only_the_listed_panos(tmp_path):
         rr.main(['--census', str(store / 'dims.txt'), '--ids', str(tmp_path / 'ids.txt'), '--store', str(store)])
     with pytest.raises(SystemExit):
         rr.main(['--census', str(out), '--store', str(store)])          # --ids is required
+
+
+def test_plan_drops_panos_whose_store_file_is_not_the_recorded_size(tmp_path, monkeypatch):
+    """A store file of another size than panos.json records (a truncated 13312 x 6656 file of a 16384 x 8192
+    pano), or one the census does not list, is not usable: plan never aims a photo from it. The census is
+    an input like the others (its sha256 in build.json), and each render job carries the pano's recorded
+    size for the worker to check."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    b0 = tmp_path / 'b0'
+    R.main(['plan', *toy_inputs(tmp_path, monkeypatch), '--bundle', str(b0)])
+    used0 = {j['pano_id'] for j in R.read_json(b0 / 'render_jobs.json')['panos']}
+    trunc, unlisted = sorted(used0)[0], sorted(used0)[-1]
+    inputs = toy_inputs(tmp_path, monkeypatch, dims={trunc: (6656, 3328), unlisted: None})
+    b = tmp_path / 'b'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    jobs = R.read_json(b / 'render_jobs.json')
+    used = {j['pano_id'] for j in jobs['panos']}
+    assert trunc not in used and unlisted not in used
+    assert jobs['version'] == rr.JOBS_VERSION == 2 and all(j['size'] == [8192, 4096] for j in jobs['panos'])
+    build = R.read_json(b / 'build.json')
+    assert build['inputs']['store_dims']['sha256'] == R.sha256_file(tmp_path / 'store_dims.txt')
+    assert '1 not in the census' in build['inputs_note'] and '1 of another size' in build['inputs_note']
+
+
+def test_worker_refuses_a_store_file_of_another_size(tmp_path):
+    """The synthetic 13312-style case: the store holds the top-left 13/16 of a pano recorded twice as large
+    (equator at 8/13 of the file's height, 292.5 degrees wide), so every view cut from it would be mis-aimed
+    and low. The worker refuses it (an error row, no output); a file of the recorded size renders."""
+    rng = np.random.default_rng(5)
+    full = rng.integers(0, 256, (64, 128, 3), dtype=np.uint8)
+    store, out = tmp_path / 'store', tmp_path / 'out'
+    (store / 'tr').mkdir(parents=True)
+    (store / 'ok').mkdir(parents=True)
+    Image.fromarray(full[:52, :104]).save(store / 'tr' / 'trunc.png', format='PNG')
+    (store / 'tr' / 'trunc.png').rename(store / 'tr' / 'trunc.jpg')
+    Image.fromarray(full).save(store / 'ok' / 'okay.png', format='PNG')
+    (store / 'ok' / 'okay.png').rename(store / 'ok' / 'okay.jpg')
+    for sub in ('img', 'equirect'):
+        (out / sub).mkdir(parents=True)
+    geom = {'crop_size': 32, 'fov_deg': 90.0, 'pitch_deg': -20.0, 'jpeg_quality': 90}
+    bad = rr.render_pano(({'pano_id': 'trunc', 'size': [128, 64], 'crops': [{'name': 'c001_1', 'heading_rel_deg': 0.0}],
+                           'equirects': ['c001_1']}, geom, str(store), str(out)))
+    assert bad['status'].startswith('size') and (bad['src_w'], bad['src_h']) == (104, 52)
+    assert not any(any((out / sub).iterdir()) for sub in ('img', 'equirect'))
+    good = rr.render_pano(({'pano_id': 'okay', 'size': [128, 64], 'crops': [{'name': 'c002_1', 'heading_rel_deg': 0.0}],
+                            'equirects': []}, geom, str(store), str(out)))
+    assert good['status'] == 'ok' and (out / 'img' / 'c002_1.jpg').exists()
+    with pytest.raises(SystemExit, match='version'):
+        p = tmp_path / 'old_jobs.json'
+        p.write_text(json.dumps({'version': 1, 'geometry': geom, 'panos': []}), encoding='utf-8')
+        rr.load_jobs(str(p))
