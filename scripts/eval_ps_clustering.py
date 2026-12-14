@@ -100,6 +100,7 @@ for _p in (REPO_ROOT, REPO_ROOT / 'scripts'):
 
 import geo  # noqa: E402
 import ps_placement  # noqa: E402
+import uncertainty_distance as ud  # noqa: E402
 import fuse_sites as fs  # noqa: E402
 import eval_sites as es  # noqa: E402
 from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE,  # noqa: E402
@@ -682,6 +683,121 @@ def ps_partition(labels, thresholds_km, per_region=True, blocked=True, stats=Non
         if (arr < 0).any():
             raise SystemExit(f'{int((arr < 0).sum())} labels were never assigned a '
                              f'cluster at {t} km — the grouping dropped rows')
+    return out
+
+
+# ------------------------------------------------- range-aware distance (#215)
+
+# Every pair farther apart than ud.MAX_PAIR_M is float max, so components at this radius
+# are exact blocks for the range-aware distance at any cut up to MAX_PAIR_M.
+UNC_BLOCK_RADIUS_M = ud.MAX_PAIR_M + BLOCK_MARGIN_M
+UNC_REQUIRED_COLUMNS = ('lat', 'lng', 'user_id', 'pano_id', 'pano_x', 'pano_y', 'pano_width',
+                        'pano_height', 'camera_heading', 'pano_source', 'estimator_placed')
+
+
+def ps_pano_source(raw, streetlevel=False):
+    """The PS pano_source a label's pano carries. A value of the server's enum is kept as is
+    and a missing one is None (no fitted value, so the deployed rule).
+
+    Any other string depends on where the label came from. streetlevel=True is for labels
+    synthesized from results.jsonl, whose GSV blocks hold streetlevel's raw source
+    ('launch', 'scout', ...): those read as 'gsv', send_to_ps.transform_pano's rule.
+    streetlevel=False (the default) is for labels pulled from a server, which only ever
+    serves the enum: anything else ('Mapillary', a new source) is refused rather than
+    silently read as GSV.
+
+    Example:
+        >>> ps_pano_source('launch', streetlevel=True), ps_pano_source('mapillary')
+        ('gsv', 'mapillary')
+    """
+    from send_to_ps import PS_PANO_SOURCES
+    import pandas as pd
+    # pd.isna covers None, float NaN, np.float32 NaN and pd.NA alike.
+    if not isinstance(raw, str) and pd.isna(raw):
+        return None
+    if not streetlevel and raw not in PS_PANO_SOURCES:
+        raise SystemExit(f'pano_source {raw!r} is not in the server enum '
+                         f'{sorted(PS_PANO_SOURCES)}; pass streetlevel=True only for labels '
+                         'synthesized from results.jsonl')
+    return raw if raw in PS_PANO_SOURCES else 'gsv'
+
+
+def unc_partition(labels, threshold_km=PS_THRESHOLD_KM, sigma_theta_deg=None, sigma0_m=None,
+                  per_region=True, blocked=True, stats=None, streetlevel_sources=False):
+    """Cluster-id array aligned with labels rows: the PS algorithm (complete linkage,
+    same-(user, pano) cannot-link, fcluster at threshold_km, per region) over
+    uncertainty_distance's range-aware distance instead of the haversine (#215,
+    docs/uncertainty-distance.md).
+
+    `labels` needs UNC_REQUIRED_COLUMNS. `estimator_placed` is the caller's: True for every
+    synthesized label and for live labels the server placed with the estimator; it is
+    refused when missing rather than defaulted, since a wrong default silently changes
+    which labels the model touches. sigma_theta_deg=None uses the module's frozen values;
+    sigma0_m=None is the `unc` arm. blocked=True runs the linkage per component at
+    UNC_BLOCK_RADIUS_M (exact, see the constant); False is the dense path for the test.
+    `stats`, if given, receives n_labels, the largest block and the fallback counts by
+    reason (uncertainty_distance.fallback_reason). `estimator_placed` must be a plain bool
+    column: a null or a non-bool dtype is refused, never coerced (NaN would read as True).
+    streetlevel_sources is passed to ps_pano_source: True only for synthesized labels.
+    """
+    missing = [c for c in UNC_REQUIRED_COLUMNS if c not in labels.columns]
+    if missing:
+        raise SystemExit(f'unc_partition needs label columns {missing}; estimator_placed '
+                         'in particular must be set by the caller, never defaulted')
+    if labels['estimator_placed'].dtype != bool:
+        raise SystemExit(f"estimator_placed must be a numpy bool column, got dtype "
+                         f"{labels['estimator_placed'].dtype}; a NaN would be coerced to True. "
+                         "A nullable 'boolean' column without nulls is refused too: convert "
+                         "it with .astype(bool) once you have checked it has none")
+    if threshold_km * 1000.0 > ud.MAX_PAIR_M:
+        raise ValueError(f'a cut of {threshold_km * 1000:.1f} m is beyond the '
+                         f'{ud.MAX_PAIR_M} m pair cap, where every pair is float max')
+    bearing, depression = ud.ray_from_pixel(labels['pano_x'].to_numpy(dtype=float),
+                                            labels['pano_y'].to_numpy(dtype=float),
+                                            labels['pano_width'].to_numpy(dtype=float),
+                                            labels['pano_height'].to_numpy(dtype=float),
+                                            labels['camera_heading'].to_numpy(dtype=float))
+    source = np.array([ps_pano_source(s, streetlevel_sources) for s in labels['pano_source']],
+                      dtype=object)
+    est = labels['estimator_placed'].to_numpy(dtype=bool)
+    lat_all = labels['lat'].to_numpy(dtype=float)
+    lng_all = labels['lng'].to_numpy(dtype=float)
+    users = labels['user_id'].to_numpy(dtype=object)
+    panos = labels['pano_id'].to_numpy(dtype=object)
+
+    out = np.full(len(labels), -1, dtype=int)
+    groups = region_groups(labels) if per_region else [np.arange(len(labels))]
+    if blocked:
+        blocks = []
+        for idx in groups:
+            comp = blocked_components(lat_all[idx], lng_all[idx], UNC_BLOCK_RADIUS_M)
+            order = np.argsort(comp, kind='stable')
+            cuts = np.flatnonzero(np.diff(comp[order])) + 1
+            blocks += [np.asarray(idx)[part] for part in np.split(order, cuts)]
+        groups = blocks
+    offset = 0
+    for idx in groups:
+        idx = np.asarray(idx)
+        if len(idx) == 1:
+            out[idx] = offset + 1
+            offset += 1
+            continue
+        dist = ud.condensed_km(lat_all[idx], lng_all[idx], users[idx], panos[idx],
+                               bearing[idx], depression[idx], source[idx], est[idx],
+                               threshold_km, sigma_theta_deg, sigma0_m)
+        cl = fcluster(linkage(dist, method='complete'), t=threshold_km, criterion='distance')
+        out[idx] = cl + offset
+        offset += int(cl.max())
+    if (out < 0).any():
+        raise SystemExit(f'{int((out < 0).sum())} labels were never assigned a cluster '
+                         'by unc_partition')
+    if stats is not None:
+        reasons = ud.fallback_reason(bearing, depression, source, est, sigma_theta_deg)
+        stats['n_labels'] = len(labels)
+        stats['largest_block'] = max((len(g) for g in groups), default=0)
+        stats['n_blocks'] = len(groups)
+        stats['fallback'] = {r: int((reasons == r).sum())
+                             for r in ('pose', 'source', 'not_estimator', 'range')}
     return out
 
 
