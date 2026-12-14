@@ -961,3 +961,22 @@ def test_b3_quotes_the_hashed_rubric_verbatim():
     doc = (R.REPO_ROOT / 'docs' / 'nosidewalk-side-intervals-eval.md').read_text(encoding='utf-8')
     block = re.search(r'```text\n(.*?)\n```', doc[doc.index('**Rubric v1**'):], re.S).group(1)
     assert block + '\n' == R.RUBRIC
+
+
+# --- truncated store files (13312 x 6656 pieces of 16384 x 8192 panos) -----------------------------------
+
+def test_worker_census_reads_only_the_listed_panos(tmp_path):
+    """--census writes '<pano_id> <width> <height>' for each listed pano id, or '<pano_id> missing', sorted,
+    reading only JPEG headers; it reads no pano that is not listed and writes nothing into the store."""
+    store = tmp_path / 'store'
+    for pid, size in (('aa1', (64, 32)), ('ab2', (52, 26)), ('zz9', (8, 4))):
+        (store / pid[:2]).mkdir(parents=True, exist_ok=True)
+        Image.new('RGB', size).save(store / pid[:2] / f'{pid}.jpg')
+    (tmp_path / 'ids.txt').write_text('ab2\naa1\n\nnope\naa1\n', encoding='utf-8')
+    out = tmp_path / 'dims.txt'
+    assert rr.main(['--census', str(out), '--ids', str(tmp_path / 'ids.txt'), '--store', str(store)]) == 0
+    assert out.read_text(encoding='utf-8') == 'aa1 64 32\nab2 52 26\nnope missing\n'
+    with pytest.raises(SystemExit):
+        rr.main(['--census', str(store / 'dims.txt'), '--ids', str(tmp_path / 'ids.txt'), '--store', str(store)])
+    with pytest.raises(SystemExit):
+        rr.main(['--census', str(out), '--store', str(store)])          # --ids is required

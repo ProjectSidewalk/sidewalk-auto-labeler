@@ -29,6 +29,17 @@ It is resumable (a pano whose outputs all exist is skipped) and writes each file
 Resuming goes by file name, so ``--out`` is stamped with the sha256 of the jobs file it renders
 (``jobs.sha256``): a run with other jobs, or into an unstamped directory that already holds output,
 is refused (review 1 S9). Use a fresh ``--out`` for new jobs. ``render --ingest`` checks the stamp.
+
+Census (``--census``): the pixel size of each listed store file, read from its JPEG header, for
+``ns_stretch_review.py plan --store-dims``. Some store files are not the pano Project Sidewalk records:
+a 13312 x 6656 file of a pano recorded as 16384 x 8192 is the top-left 26 x 13 tiles of its 32 x 16
+grid (equator at row 4096, 292.5 degrees wide, the nadir cut off), so every view cut from it is
+mis-aimed and about 22 degrees low. plan drops such panos::
+
+    python3 ns_stretch_render.py --census /scratch/jonf/ns_dims.txt --ids ns_census_ids.txt \\
+        --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh
+
+writes ``<pano_id> <width> <height>`` (or ``<pano_id> missing``) per listed id, sorted.
 """
 import argparse
 import csv
@@ -200,14 +211,51 @@ def check_stamp(out, jobs_sha):
         f.write(jobs_sha + '\n')
 
 
+def store_size(store, pid):
+    """(width, height) of a store file from its JPEG header, or None if it is not there."""
+    path = os.path.join(store, pid[:2], f'{pid}.jpg')
+    if not os.path.exists(path):
+        return None
+    with Image.open(path) as im:          # lazy: reads the header, not the pixels
+        return im.size
+
+
+def census(out, ids_path, store):
+    """Writes '<pano_id> <width> <height>' (or '<pano_id> missing') for each id listed in ids_path."""
+    with open(ids_path, encoding='utf-8') as f:
+        ids = sorted({ln.strip() for ln in f if ln.strip()})
+    lines = []
+    for i, pid in enumerate(ids):
+        size = store_size(store, pid)
+        lines.append(f'{pid} {size[0]} {size[1]}' if size else f'{pid} missing')
+        if (i + 1) % 500 == 0:
+            print(f'  {i + 1}/{len(ids)}', flush=True)
+    tmp = out + '.tmp'
+    with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write('\n'.join(lines) + '\n')
+    os.replace(tmp, out)
+    print(f'{len(ids)} panos, {sum(ln.endswith("missing") for ln in lines)} missing: wrote {out}', flush=True)
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--jobs', required=True, help='render_jobs.json from ns_stretch_review.py plan')
+    ap.add_argument('--jobs', help='render_jobs.json from ns_stretch_review.py plan')
     ap.add_argument('--store', required=True, help='pano store root for the city: <id[:2]>/<id>.jpg below it')
-    ap.add_argument('--out', required=True)
+    ap.add_argument('--out')
     ap.add_argument('--workers', type=int, default=8)
     ap.add_argument('--limit', type=int, default=None, help='render only the first N panos (a smoke run)')
+    ap.add_argument('--census', metavar='DIMS_TXT', help='write the store sizes of the --ids panos here, and stop')
+    ap.add_argument('--ids', help='with --census: a file of pano ids, one per line')
     a = ap.parse_args(argv)
+    if a.census:
+        if not a.ids:
+            sys.exit('--census needs --ids')
+        if inside(a.census, a.store):
+            sys.exit('--census must not be inside the store: nothing is written there')
+        return census(a.census, a.ids, a.store)
+    if not a.jobs or not a.out:
+        sys.exit('--jobs and --out are required (or --census)')
     if not 1 <= a.workers <= MAX_WORKERS:
         sys.exit(f'--workers must be 1 to {MAX_WORKERS} on a shared login host')
     if inside(a.out, a.store):
