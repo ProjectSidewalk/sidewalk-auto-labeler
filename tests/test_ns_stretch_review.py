@@ -314,6 +314,7 @@ def test_score_refuses_practice_wrong_meta_and_undecided(tmp_path, monkeypatch):
             R.cmd_score(toy_bundle(d, **kw))
     d = tmp_path / 'x'
     d.mkdir()
+    monkeypatch.setattr(R, 'DEFAULT_BUNDLE', d)          # the main bundle: a final score would publish
     a = toy_bundle(d, interim_cards=['c005'])
     a.interim = True
     R.cmd_score(a)
@@ -446,14 +447,19 @@ def test_gate_far_reads_the_nearest_camera_that_drew_the_gate():
 
 @pytest.mark.parametrize('side', ['left', 'right'])
 def test_minimap_puts_a_on_the_left(side):
-    """The minimap's gate letter A is left of B. Kills: the map mirrored (A on the right)."""
+    """The minimap's gate A (its tick and its letter) is left of B, and each letter sits on its own tick.
+    Kills: the map mirrored (A on the right)."""
     import re
     st = street()
     panos = [pano(f'p{i}', st, s, 0.5 if side == 'left' else -0.5) for i, s in enumerate((18.0, 30.0, 42.0))]
     card = R.plan_card('c001', key_card(side), st, panos, set())
     svg = R.page_card(card, 1, 1)['minimap_svg']
     x = {m.group(2): float(m.group(1)) for m in re.finditer(r'class="nsm-gate-label" x="([-\d.]+)"[^>]*>([AB])<', svg)}
-    assert x['A'] < x['B']
+    ticks = [[float(v.split(',')[0]) for v in m.group(1).split()]
+             for m in re.finditer(r'class="nsm-gate" points="([^"]+)"', svg)]     # A's tick, then B's
+    assert x['A'] < x['B'] and max(ticks[0]) < min(ticks[1])
+    for L, t in zip('AB', ticks):
+        assert min(t) - 1 <= x[L] <= max(t) + 1
 
 
 def test_check_private_refuses_face_ids_and_groups():
