@@ -773,3 +773,52 @@ def test_marks_casing_is_dark_under_every_role():
         for m in re.finditer(rf'\.rs-mk-{r}\b([^{{,]*)', css):
             assert '.rs-mk-top' in m.group(1), m.group(0)
     assert re.search(r'\.rs-marks \.rs-mk-case \{ stroke: #000;', css)
+
+
+def test_zoom_view_layout_focus_and_look_phases(tmp_path):
+    """Review 2 S2, N5, N8: the zoom view's bar visibility, focus target and look-around phases are pure
+    functions, so each rule is pinned here. Kills: the tools bar hidden on a single-image look-on-demand
+    card (B1's simple fix), the step bar never hidden, the aside only on cards with views (N11), the empty
+    stage tabbable (N6), focus not kept on a step or moved to the other step (S6), a hidden control kept
+    focused (N8), focus to the empty stage (N6), the close back to photo 1 (N4), a press while loading
+    ignored or restarting it, a failed look-around kept in place (N5)."""
+    run_node(tmp_path, r'''
+const L = (o) => rs.rsZoomLayout(Object.assign({views: false, lookOnDemand: false, lookable: false,
+                                                aside: false, caption: false}, o));
+// a single-image look-on-demand card: no steps, but Look around and its bar show (B1)
+assert.deepEqual(L({lookOnDemand: true, lookable: true}),
+                 {viewbar: false, look: true, tools: true, aside: false, caption: false, viewerTab: -1});
+// the tilt sheet's shape: nothing in the bar, the stage tabbable (it loads at once)
+assert.deepEqual(L({lookable: true, aside: true}),
+                 {viewbar: false, look: false, tools: false, aside: true, caption: false, viewerTab: 0});
+// several photos: steps, caption, aside; a photo without a panorama has no Look around
+assert.deepEqual(L({views: true, lookOnDemand: true, aside: true, caption: true}),
+                 {viewbar: true, look: false, tools: true, aside: true, caption: true, viewerTab: -1});
+assert.equal(L({lookable: true, caption: true}).caption, false);   // a caption needs views
+
+const F = (o) => rs.rsZoomFocus(Object.assign({keep: true, active: null, unusable: new Set(),
+                                               lookOnDemand: true, looking: false}, o));
+assert.equal(F({active: 'rs-view-next'}), 'rs-view-next');                          // a step keeps focus
+assert.equal(F({active: 'rs-view-next', unusable: new Set(['rs-view-next'])}), 'rs-view-prev');
+assert.equal(F({active: 'rs-view-prev', unusable: new Set(['rs-view-prev'])}), 'rs-view-next');
+assert.equal(F({active: 'rs-view-next', unusable: new Set(['rs-view-next', 'rs-view-prev'])}), 'rs-zoom-title');
+assert.equal(F({active: 'rs-look', unusable: new Set(['rs-look'])}), 'rs-zoom-title');   // hidden (N8)
+assert.equal(F({active: 'rs-look'}), 'rs-look');
+assert.equal(F({active: 'rs-look', looking: true}), 'rs-look');
+assert.equal(F({keep: false, active: 'rs-look'}), 'rs-zoom-title');               // opened from the grid
+assert.equal(F({keep: false, looking: true}), 'rs-viewer');
+assert.equal(F({keep: false, lookOnDemand: false}), 'rs-viewer');                  // loads at once
+assert.equal(F({active: null}), 'rs-zoom-title');
+
+assert.equal(rs.rsCloseView('c002', 'c002', 3), 3);    // back to the photo that opened it (N4)
+assert.equal(rs.rsCloseView('c003', 'c002', 3), 1);    // moved on to another card: its first photo
+
+const S = rs.rsLookStep;
+assert.deepEqual(S('photo', 'press'), {phase: 'loading', act: 'start'});
+assert.deepEqual(S('loading', 'press'), {phase: 'photo', act: 'cancel'});   // a press cancels a pending load
+assert.deepEqual(S('look', 'press'), {phase: 'photo', act: 'back'});
+assert.deepEqual(S('loading', 'loaded'), {phase: 'look', act: null});
+assert.deepEqual(S('photo', 'loaded'), {phase: 'photo', act: null});         // a load after a cancel
+assert.deepEqual(S('loading', 'failed'), {phase: 'photo', act: 'drop'});     // the failed viewer goes
+assert.deepEqual(S('look', 'failed'), {phase: 'photo', act: 'drop'});
+''')

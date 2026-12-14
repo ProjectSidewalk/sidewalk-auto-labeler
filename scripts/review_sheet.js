@@ -10,7 +10,8 @@
  * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans, and
  * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
- * rsViewerConfig, rsFitBox.
+ * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
+ * rsLookStep.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -575,6 +576,71 @@ function rsCloseFocus(closedId, toExport, state, order, hidden) {
   return nx != null && !hidden.has(nx) ? 'open-' + nx : 'rs-next';
 }
 
+/**
+ * What the zoom view shows for a card or photo. The tools bar holds the photo steps (cards with views)
+ * and Look around, and is hidden only when it has neither (review 1 B1); a card's aside shows with or
+ * without views (N11); the stage is tabbable at once only where the look-around loads at once (N6).
+ * @param {{views: boolean, lookOnDemand: boolean, lookable: boolean, aside: boolean, caption: boolean}} z
+ * @returns {{viewbar: boolean, look: boolean, tools: boolean, aside: boolean, caption: boolean, viewerTab: number}}
+ *   true where that part shows; viewerTab is the stage's tabIndex until a look-around loads
+ * @example rsZoomLayout({views: false, lookOnDemand: true, lookable: true, aside: false, caption: false}).tools  // true
+ */
+function rsZoomLayout(z) {
+  const look = !!(z.lookOnDemand && z.lookable);
+  return {viewbar: !!z.views, look, tools: !!z.views || look, aside: !!z.aside, caption: !!(z.views && z.caption),
+          viewerTab: z.lookOnDemand ? -1 : 0};
+}
+
+/**
+ * Where focus goes after the zoom view opens or changes (review 1 S6, N6; review 2 N8). With keep (a step
+ * or the look toggle made from a zoom-view button), focus stays on that button unless it is now
+ * disabled or hidden; a step button that is goes to the other step button. Otherwise the stage, except
+ * on a look-on-demand sheet while only the photo shows: the zoom view's heading.
+ * @param {{keep: boolean, active: string|null, unusable: Set<string>, lookOnDemand: boolean, looking: boolean}} f
+ *   active: the focused zoom-view element before the change (null for none or the stage); unusable: the
+ *   buttons disabled or hidden after it
+ * @returns {string} an element id: active itself, a step button, 'rs-zoom-title' or 'rs-viewer'
+ */
+function rsZoomFocus(f) {
+  if (f.keep && f.active != null) {
+    if (!f.unusable.has(f.active)) return f.active;
+    const steps = ['rs-view-prev', 'rs-view-next'];
+    if (steps.includes(f.active)) {
+      const other = steps.find((x) => x !== f.active);
+      if (!f.unusable.has(other)) return other;
+    }
+  }
+  return f.lookOnDemand && !f.looking ? 'rs-zoom-title' : 'rs-viewer';
+}
+
+/**
+ * The photo whose button gets focus when the zoom view closes: the one that opened it, if the view
+ * closes on that card (review 1 N4), else the card's first.
+ * @returns {number}
+ */
+function rsCloseView(closedId, openerId, openerK) {
+  return closedId === openerId ? openerK : 1;
+}
+
+/**
+ * The look-around's phase ('photo', 'loading', 'look') after a press of Look around (or L) or a viewer
+ * event, and what the page does: 'start' a load, 'cancel' a pending one, go 'back' to the photo, or
+ * 'drop' a failed viewer, whose error box would stay over the photo (review 2 N5).
+ * @param {string} phase
+ * @param {string} ev  'press', 'loaded' or 'failed'
+ * @returns {{phase: string, act: string|null}}
+ * @example rsLookStep('loading', 'press')   // {phase: 'photo', act: 'cancel'}
+ */
+function rsLookStep(phase, ev) {
+  if (ev === 'press') {
+    if (phase === 'photo') return {phase: 'loading', act: 'start'};
+    return {phase: 'photo', act: phase === 'loading' ? 'cancel' : 'back'};
+  }
+  if (ev === 'loaded') return phase === 'loading' ? {phase: 'look', act: null} : {phase, act: null};
+  if (ev === 'failed') return {phase: 'photo', act: 'drop'};
+  return {phase, act: null};
+}
+
 /** Keys that move Pannellum's view; only these (or a drag or wheel) count as looking around. */
 const RS_LOOK_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '=', '_',
                       'w', 'a', 's', 'd', 'W', 'A', 'S', 'D'];
@@ -1029,7 +1095,7 @@ function rsMount(cfg) {
 
   let lookedOff = null;     // removes the current card's looked-around listeners (G2)
   let closeToExport = false;
-  let loadingLook = false;  // a look-around is loading: the Look around button waits for it
+  let lookPhase = 'photo';  // 'photo', 'loading' or 'look' (rsLookStep)
   let openerId = null;      // the card and photo whose button opened the zoom view: focus returns there
   let openerK = 1;
 
@@ -1045,24 +1111,17 @@ function rsMount(cfg) {
   }
 
   /**
-   * Focus inside the zoom view (review 1 S6, N6). keepFocus: a photo step or the look toggle made
-   * from one of the zoom view's own controls keeps focus on that control, or on the other step
-   * button when the step disabled it. Otherwise focus goes to the look-around stage, except on a
-   * look-on-demand sheet while only the still photo shows: there it goes to the zoom view's heading,
-   * never to an application region with nothing in it.
+   * Focus inside the zoom view (rsZoomFocus). before: the element focused before openZoom changed the
+   * buttons, read first so a step that disables or hides it is seen (review 2 N8).
    */
-  function focusZoom(keepFocus) {
-    const ae = document.activeElement;
-    if (keepFocus && ae && ae !== document.body && dialog.contains(ae) && !viewerEl.contains(ae)) {
-      if (!ae.disabled) return;
-      const other = $(ae.id === 'rs-view-next' ? 'rs-view-prev' : 'rs-view-next');
-      if ((ae.id === 'rs-view-next' || ae.id === 'rs-view-prev') && !other.disabled) {
-        other.focus();
-        return;
-      }
-    }
-    if (cfg.lookOnDemand && !viewer) $('rs-zoom-title').focus();
-    else viewerEl.focus();
+  function focusZoom(keepFocus, before) {
+    const inZoom = before && before !== document.body && dialog.contains(before) && !viewerEl.contains(before);
+    const active = inZoom ? (before.id || '(element)') : null;
+    const gone = (el) => !el || el.disabled || !!el.closest('[hidden]');
+    const unusable = new Set(['rs-view-prev', 'rs-view-next', 'rs-look'].filter((i) => gone($(i))));
+    if (active && gone(before)) unusable.add(active);
+    const t = rsZoomFocus({keep: !!keepFocus, active, unusable, lookOnDemand: !!cfg.lookOnDemand, looking: !!viewer});
+    (t === active ? before : $(t)).focus();
   }
 
   function destroyViewer() {
@@ -1079,12 +1138,13 @@ function rsMount(cfg) {
    * call came from a control inside the zoom view, which keeps focus (focusZoom).
    */
   function openZoom(id, k, keepFocus) {
+    const before = document.activeElement;
     const card = byId.get(id);
     const switching = dialog.open;
     const sameCard = switching && zoomId === id;
     gen += 1;
     destroyViewer();
-    loadingLook = false;
+    lookPhase = 'photo';
     zoomId = id;
     setActive(id);
     const views = card.views || null;
@@ -1097,9 +1157,12 @@ function rsMount(cfg) {
     zimg.src = shown.img;
     zimg.alt = shown.alt;
     zimg.hidden = false;
-    viewerEl.tabIndex = cfg.lookOnDemand ? -1 : 0;   // tabbable only once a look-around is in it
-    $('rs-zoom-viewbar').hidden = !views;
-    $('rs-zoom-caption').hidden = !(views && shown.caption);
+    const aside = $('aside-' + id);
+    const lay = rsZoomLayout({views: !!views, lookOnDemand: !!cfg.lookOnDemand, lookable: !!shown.pano_id,
+                              aside: !!aside, caption: !!shown.caption});
+    viewerEl.tabIndex = lay.viewerTab;
+    $('rs-zoom-viewbar').hidden = !lay.viewbar;
+    $('rs-zoom-caption').hidden = !lay.caption;
     $('rs-zoom-caption').textContent = views ? `Photo ${zoomK}: ${shown.caption}` : '';
     markbox.textContent = '';
     if (views) {
@@ -1109,22 +1172,18 @@ function rsMount(cfg) {
       const svg = $(rsViewDomId('img-', id, zoomK)).parentNode.querySelector('svg.rs-marks');
       if (svg) markbox.appendChild(svg.cloneNode(true));
     }
-    // A card's aside shows in the zoom view whether the card has one image or several (review 1 N11).
-    const aside = $('aside-' + id);
     $('rs-zoom-aside').innerHTML = aside ? aside.innerHTML : '';
-    $('rs-zoom-aside').hidden = !aside;
+    $('rs-zoom-aside').hidden = !lay.aside;
     if (views) highlight($('rs-zoom-aside'), zoomK, true);
     markbox.hidden = !markbox.firstChild;
     const lookable = !!shown.pano_id;
-    $('rs-look').hidden = !(cfg.lookOnDemand && lookable);
+    $('rs-look').hidden = !lay.look;
     lookLabel('Look around', true);
-    // The bar holds the photo steps (cards with views) and Look around: hidden when it has neither,
-    // as on every card of a sheet without views or look-on-demand (review 1 B1).
-    $('rs-zoom-tools').hidden = !views && $('rs-look').hidden;
+    $('rs-zoom-tools').hidden = !lay.tools;
     paintZoom();
     if (!dialog.open) dialog.showModal();
     fitMarks();
-    focusZoom(keepFocus);
+    focusZoom(keepFocus, before);
     if (switching && !sameCard) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
     else if (sameCard && views) announce(`Photo ${zoomK} of ${views.length}.`);
     if (!lookable) {
@@ -1139,8 +1198,12 @@ function rsMount(cfg) {
     startLook();
   }
 
+  /** A look-around that failed: its viewer goes (Pannellum's error box would stay over the photo). */
   function lookFailed() {
-    loadingLook = false;
+    lookPhase = rsLookStep(lookPhase, 'failed').phase;
+    destroyViewer();
+    zimg.hidden = false;
+    markbox.hidden = !markbox.firstChild;
     if (cfg.lookOnDemand) lookLabel('Look around', true);
   }
 
@@ -1153,8 +1216,8 @@ function rsMount(cfg) {
     const g = gen;
     const id = zoomId;
     destroyViewer();
-    // The button stays where it is, so focus on it stays too (review 1 S6); it waits while loading.
-    loadingLook = true;
+    // The button stays where it is, so focus on it stays too (review 1 S6); a press while loading cancels.
+    lookPhase = 'loading';
     if (cfg.lookOnDemand) lookLabel('Loading look-around…', false);
     status('Loading look-around…');
     Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, shown.pano_id)]).then(([, src]) => {
@@ -1164,7 +1227,7 @@ function rsMount(cfg) {
         if (g !== gen) return;
         zimg.hidden = true;
         markbox.hidden = true;
-        loadingLook = false;
+        lookPhase = rsLookStep(lookPhase, 'loaded').phase;
         viewerEl.tabIndex = 0;
         if (cfg.lookOnDemand) {
           lookLabel('Back to the photo', true);
@@ -1224,9 +1287,13 @@ function rsMount(cfg) {
   $('rs-view-next').addEventListener('click', () => stepView(1));
   /** On a look-on-demand sheet, l (or the button) loads the look-around, and again goes back to the photo. */
   function toggleLook() {
-    if (zoomId == null || loadingLook) return;
-    if (viewer) openZoom(zoomId, zoomK, true);
-    else startLook();
+    if (zoomId == null) return;
+    const s = rsLookStep(lookPhase, 'press');
+    if (s.act === 'start') startLook();
+    else {
+      openZoom(zoomId, zoomK, true);                  // back to the photo; a pending load is dropped (gen)
+      if (s.act === 'cancel') status('Look-around cancelled; the photo stays. Press L to try again.');
+    }
   }
   $('rs-look').addEventListener('click', toggleLook);
   $('rs-zoom-close').addEventListener('click', () => dialog.close());
@@ -1241,7 +1308,7 @@ function rsMount(cfg) {
     const target = rsCloseFocus(id, toExport, state, order, hidden);
     if (target === 'open-' + id) {
       // Back to the photo whose button opened the zoom view, not always photo 1 (review 1 N4).
-      const k = id === openerId ? openerK : 1;
+      const k = rsCloseView(id, openerId, openerK);
       ($(rsViewDomId('open-', id, k)) || $(target)).focus();
     } else if (target.startsWith('open-')) focusCard(target.slice(5));
     else $(target).focus();
@@ -1315,5 +1382,6 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
                     rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
-                    rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox};
+                    rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
+                    rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep};
 }
