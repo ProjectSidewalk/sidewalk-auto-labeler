@@ -33,8 +33,10 @@ is refused (review 1 S9). Use a fresh ``--out`` for new jobs. ``render --ingest`
 Census (``--census``): the pixel size of each listed store file, read from its JPEG header, for
 ``ns_stretch_review.py plan --store-dims``. Some store files are not the pano Project Sidewalk records:
 a 13312 x 6656 file of a pano recorded as 16384 x 8192 is the top-left 26 x 13 tiles of its 32 x 16
-grid (equator at row 4096, 292.5 degrees wide, the nadir cut off), so every view cut from it is
-mis-aimed and about 22 degrees low. plan drops such panos::
+grid (equator at row 4096, 292.5 degrees wide, the nadir cut off): read as a whole sphere, every
+view cut from it is mis-aimed and about 22 degrees low. plan marks such a pano ``source_kind: padded``
+in its job, and the worker places the file at (0, 0) of a black frame of the pano's size before cutting
+photos or writing the look-around, so the black is missing imagery. Any other size mismatch is refused::
 
     python3 ns_stretch_render.py --census /scratch/jonf/ns_dims.txt --ids ns_census_ids.txt \\
         --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh
@@ -142,6 +144,14 @@ def _save(arr_or_img, path, quality):
     os.replace(tmp, path)
 
 
+def padded_frame_size(w, h):
+    """The recorded size of a pano whose store file is its top-left 13/16 (a 13312 x 6656 file of a 16384 x
+    8192 pano: 26 x 13 of its 32 x 16 tiles), or None if (w, h) is not 13/16 of a whole size."""
+    if w % 13 or h % 13:
+        return None
+    return (w // 13 * 16, h // 13 * 16)
+
+
 def outputs(job, out):
     """The files one pano's job writes."""
     return ([os.path.join(out, 'img', c['name'] + '.jpg') for c in job['crops']]
@@ -157,13 +167,21 @@ def render_pano(args):
         src = os.path.join(store, pid[:2], f'{pid}.jpg')
         img = Image.open(src)
         src_w, src_h = img.size
-        if [src_w, src_h] != list(job['size']):
-            # e.g. a 13312 x 6656 file of a 16384 x 8192 pano: the top-left of its tile grid, so every view
-            # cut from it would be mis-aimed and low. Never render it.
+        padded = job.get('source_kind') == 'padded'
+        want = tuple(job['size'])
+        if (src_w, src_h) != want and not (padded and padded_frame_size(src_w, src_h) == want):
+            # A file of another size than the pano, unless the plan said it is the top-left 13/16 of it: every
+            # view cut from it would be mis-aimed. Never render it.
             return {'pano_id': pid, 'src_w': src_w, 'src_h': src_h, 'n_crops': 0, 'n_equirects': 0,
-                    'status': f'size: the store file is {src_w} x {src_h}, the pano {job["size"][0]} x '
-                              f'{job["size"][1]}; not rendered'}
+                    'status': f'size: the store file is {src_w} x {src_h}, the pano {want[0]} x {want[1]}'
+                              f'{" (source_kind " + job.get("source_kind", "full") + ")"}; not rendered'}
         img = img.convert('RGB')
+        if (src_w, src_h) != want:
+            # padded: the file is the top-left of the pano's tile grid; put it at (0, 0) of a black frame of
+            # the pano's size, so the sphere is where the projection expects it and the rest shows as black
+            frame = Image.new('RGB', want)
+            frame.paste(img, (0, 0))
+            img = frame
         if job['crops']:
             full = np.asarray(crop_2to1(img))
             for c in job['crops']:

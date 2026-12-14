@@ -57,6 +57,7 @@ import geo  # noqa: E402
 import ground_grid as gg  # noqa: E402
 import side_intervals as si  # noqa: E402
 import review_sheet  # noqa: E402
+import ns_stretch_render as rr  # noqa: E402  (the worker's own view geometry: the padded check uses it)
 
 SHEET = 'ns_stretch_220'
 PRACTICE_SHEET = 'ns_stretch_220_practice'
@@ -96,6 +97,7 @@ GATE_MAX_ALONG = 12.0       # a gate is drawn only from a camera within 12 m of 
 GATE_MAX_RANGE = 20.0       # within 20 m of it,
 FRAME_MARGIN = 0.03         # and with its post in the frame (3% inside each edge)
 GATE_NEAR = 8.0             # drawn only from beyond 8 m along the street: the card is flagged gate_far
+PADDED_MAX_BLACK = 0.25     # a padded pano's photo is taken only if at most a quarter of it is missing imagery
 NEAR_PLANE = 0.5            # 3D clip: a mark keeps only what lies this far in front of the camera
 CAMERA_HEIGHT = geo.DEFAULT_CAMERA_HEIGHT_M   # 2.6 m, as the eval; flat ground in the rig's frame
 CROP_SIZE, CROP_FOV, CROP_PITCH, JPEG_QUALITY = 1536, 90.0, -20.0, 90
@@ -122,7 +124,7 @@ VERDICTS = [
     ('cant_tell', "Can't tell", "hidden, unreadable, or the photos don't fit the map: say which in the note"),
 ]
 MISSING = {'missing_part', 'missing_all'}
-FLAG_NAMES = ('photo_missing', 'gate_missing', 'gate_far')
+FLAG_NAMES = ('photo_missing', 'gate_missing', 'gate_far', 'padded_photo')
 
 # Page data allow-lists: anything else in cards.json is a bug (design section 9, "Blindness").
 CARD_KEYS = {'card_id', 'index', 'n_cards', 'label', 'length_m', 'side', 'yardstick_m', 'notice', 'photos',
@@ -237,15 +239,30 @@ def aim_offset(cam_d, side_sign):
     return side_sign * max(D_AIM, side_sign * cam_d + AIM_BEYOND_CAMERA)
 
 
-def pick_cameras(stations, cands, straight_dist):
+def padded_black_fraction(heading_rel, pitch_deg=CROP_PITCH, fov_deg=CROP_FOV, n=96):
+    """The share of a photo, aimed heading_rel degrees from a padded pano's heading, that falls in its
+    missing region. A padded pano's store file is the top-left 13/16 of its frame (13312 x 6656 of 16384 x
+    8192), so the columns from 13/16 of the width (heading_rel 112.5 to 180 degrees) and the rows below
+    13/16 of the height (more than 56.25 degrees down) are black. Sampled on an n x n grid of the photo.
+
+    >>> round(padded_black_fraction(0.0), 2), round(padded_black_fraction(146.25), 2)
+    (0.05, 0.64)
+    """
+    x, y = rr.dirs_to_equirect(rr.tile_pixel_dirs(heading_rel, pitch_deg, n, fov_deg))
+    return float(np.mean((x >= 13 / 16) | (y >= 13 / 16)))
+
+
+def pick_cameras(stations, cands, straight_dist, ok=None):
     """The camera for each aim point.
 
     Args:
         stations: aim-point s values.
-        cands: candidate dicts with 's' (along-street), 'key' (a stable sort key, e.g. the pano id) and
-            'model' (the model's views used this pano).
+        cands: candidate dicts with 's' (along-street), 'key' (a stable sort key, e.g. the pano id),
+            'model' (the model's views used this pano) and optionally 'padded' (its store file is partial).
         straight_dist: f(j, i) -> straight-line metres from candidate i to aim point j (its own aim point,
             which may move out with the camera: aim_offset).
+        ok: f(j, i) -> whether candidate i may photograph aim point j at all (a padded pano: not if the
+            photo would be more than PADDED_MAX_BLACK missing imagery). None: always.
 
     Returns:
         A list, per aim point, of (candidate index or None, 'pair' | 'fallback' | None).
@@ -253,7 +270,8 @@ def pick_cameras(stations, cands, straight_dist):
     Closest pairs first: repeatedly the closest (aim point without a photo, candidate not yet used on the
     card), measured along the street, a model pano counted 3 m closer, while a pair within 12 m remains.
     A leftover aim point takes its nearest candidate (the same measure), used or not, within 30 m straight
-    line, else none.
+    line, else none. Both rounds run over the full panos first, then over the padded ones for the points
+    still without a photo.
 
     >>> pick_cameras([4.0, 10.0, 16.0], [{'s': 10.0, 'key': 'a', 'model': False},
     ...                                   {'s': 22.0, 'key': 'b', 'model': False}], lambda j, i: 5.0)
@@ -263,19 +281,25 @@ def pick_cameras(stations, cands, straight_dist):
         raw = abs(cands[i]['s'] - stations[j])
         return (raw - (MODEL_BONUS if cands[i]['model'] else 0.0), raw, j, cands[i]['key'])
 
-    pairs = sorted(score(j, i) + (i,) for j in range(len(stations)) for i in range(len(cands))
-                   if abs(cands[i]['s'] - stations[j]) <= PAIR_MAX_ALONG)
+    allowed = ok or (lambda j, i: True)
     pick = [(None, None)] * len(stations)
-    used = set()
-    for *_, j, _key, i in pairs:
-        if pick[j][0] is None and i not in used:
-            pick[j] = (i, 'pair')
-            used.add(i)
-    for j in range(len(stations)):
-        if pick[j][0] is None:
-            ok = sorted(score(j, i) + (i,) for i in range(len(cands)) if straight_dist(j, i) <= FALLBACK_MAX)
-            if ok:
-                pick[j] = (ok[0][-1], 'fallback')
+    # Full panos first (both rounds), then padded ones for the points still without a photo; with no padded
+    # candidate this is the plain closest-pairs-then-fallback rule.
+    for padded in (False, True):
+        pool = [i for i in range(len(cands)) if bool(cands[i].get('padded')) == padded]
+        pairs = sorted(score(j, i) + (i,) for j in range(len(stations)) for i in pool
+                       if pick[j][0] is None and abs(cands[i]['s'] - stations[j]) <= PAIR_MAX_ALONG and allowed(j, i))
+        used = {q[0] for q in pick if q[0] is not None}
+        for *_, j, _key, i in pairs:
+            if pick[j][0] is None and i not in used:
+                pick[j] = (i, 'pair')
+                used.add(i)
+        for j in range(len(stations)):
+            if pick[j][0] is None:
+                near = sorted(score(j, i) + (i,) for i in pool
+                              if straight_dist(j, i) <= FALLBACK_MAX and allowed(j, i))
+                if near:
+                    pick[j] = (near[0][-1], 'fallback')
     return pick
 
 
@@ -508,7 +532,7 @@ def plan_card(cid, kc, streets, panos, model_ids):
         if not (s0 - 40.0 <= s <= s1 + 40.0):
             continue
         cands.append({'pano': p, 's': s, 'd': d, 'en': (E[i], N[i]), 'key': p['pano_id'],
-                      'model': p['pano_id'] in model_ids})
+                      'model': p['pano_id'] in model_ids, 'padded': p.get('source_kind') == 'padded'})
     cands.sort(key=lambda c: c['key'])
 
     stations = aim_stations(s0, s1)
@@ -520,7 +544,15 @@ def plan_card(cid, kc, streets, panos, model_ids):
         a = aim_en(j, i)
         return math.hypot(a[0] - cands[i]['en'][0], a[1] - cands[i]['en'][1])
 
-    picks = pick_cameras(stations, cands, straight)
+    def black(j, i):
+        """The missing-imagery share of candidate i's photo of aim point j (0 for a full pano)."""
+        if not cands[i]['padded']:
+            return 0.0
+        a = aim_en(j, i)
+        vb = bearing_deg(a[0] - cands[i]['en'][0], a[1] - cands[i]['en'][1])
+        return padded_black_fraction(norm180(vb - float(cands[i]['pano']['camera_heading'])))
+
+    picks = pick_cameras(stations, cands, straight, ok=lambda j, i: black(j, i) <= PADDED_MAX_BLACK)
     a_first = end_a_is_s0(sg)
     s_a, s_b = (s0, s1) if a_first else (s1, s0)
     order = list(range(len(stations))) if a_first else list(range(len(stations)))[::-1]
@@ -542,7 +574,7 @@ def plan_card(cid, kc, streets, panos, model_ids):
               'cam_en': c['en'], 'cam_s': c['s'], 'cam_d': c['d'], 'aim_en': a, 'aim_d': aim_offset(c['d'], sg),
               'view_bearing': vb, 'heading_rel': norm180(vb - heading), 'yaw': norm180(vb - heading),
               'along': abs(c['s'] - stations[j]), 'dist': math.hypot(a[0] - c['en'][0], a[1] - c['en'][1]),
-              'marks': [], 'gates': {}, 'pins': []}
+              'padded': c['padded'], 'black': round(black(j, i), 3), 'marks': [], 'gates': {}, 'pins': []}
         for letter, s_gate in (('A', s_a), ('B', s_b)):
             into = 1.0 if s_gate == min(s0, s1) else -1.0
             foot = g.xy(s_gate, sg * D_AIM)
@@ -573,6 +605,8 @@ def plan_card(cid, kc, streets, panos, model_ids):
         flags.append('gate_missing')
     if any(v and min(v) > GATE_NEAR for v in gates_seen.values()):
         flags.append('gate_far')
+    if any(p.get('padded') for p in photos):
+        flags.append('padded_photo')
     return {'card_id': cid, 'geom': g, 'side_sign': sg, 's0': s0, 's1': s1, 's_a': s_a, 's_b': s_b,
             'length': s1 - s0, 'photos': photos, 'cameras': sorted(cam_index, key=cam_index.get),
             'gates_seen': gates_seen, 'flags': flags, 'n_candidates': len(cands),
@@ -607,7 +641,13 @@ def photo_caption(card, k, ph):
     earlier = [q['k'] for q in card['photos_out'] if q.get('camera') == ph['camera']]
     if earlier:
         parts.append(f'Same camera as photo {earlier[0]}, turned.')
+    if ph.get('padded'):
+        parts.append(PADDED_NOTE)
     return ' '.join(parts)
+
+
+PADDED_NOTE = ('Black areas are missing imagery: only part of this panorama is stored, so the black is '
+               'not the scene.')
 
 
 def photo_alt(card, k, n, ph):
@@ -751,11 +791,22 @@ def load_inputs(args):
     # The store file must be the pano panos.json records: a 13312 x 6656 file of a 16384 x 8192 pano is the
     # top-left 26 x 13 of its 32 x 16 tiles (equator at row 4096, 292.5 degrees wide), and every view cut
     # from it is mis-aimed and about 22 degrees low. A pano the census does not list is not known safe.
+    # Jon's decision (2026-12-14): such a file is kept as 'padded', placed at (0, 0) of a black frame of the
+    # pano's size; any other mismatch is dropped.
     dims = read_store_dims(args.store_dims)
-    unlisted = [p for p in usable if p['pano_id'] not in dims]
-    other = [p for p in usable if p['pano_id'] in dims and dims[p['pano_id']] != (p['width'], p.get('height'))]
-    usable = [p for p in usable if dims.get(p['pano_id']) == (p['width'], p.get('height'))]
-    return key, streets, usable, hashes, len(panos), {'unlisted': len(unlisted), 'other_size': len(other)}
+    kept, n = [], Counter()
+    for p in usable:
+        got, rec = dims.get(p['pano_id']), (p['width'], p.get('height'))
+        if got is None:
+            n['unlisted'] += 1
+        elif got == rec:
+            kept.append(dict(p, source_kind='full'))
+        elif rr.padded_frame_size(*got) == rec:
+            kept.append(dict(p, source_kind='padded'))
+            n['padded'] += 1
+        else:
+            n['other_size'] += 1
+    return key, streets, kept, hashes, len(panos), {k: n.get(k, 0) for k in ('unlisted', 'other_size', 'padded')}
 
 
 def read_store_dims(path):
@@ -804,6 +855,8 @@ def page_card(card, index, n_cards):
                       'Judge where the stretch ends from the captions and the map.')
     if 'photo_missing' in card['flags']:
         notice.append(f'A point of the stretch has no photo: no usable panorama within {round(FALLBACK_MAX)} m.')
+    if 'padded_photo' in card['flags']:
+        notice.append('Some photos have black areas: that is missing imagery, not the scene.')
     out = {'card_id': cid, 'index': index, 'n_cards': n_cards,
            'label': (f'Card {index} of {n_cards} · about {_m(card["length"])} · {card["side_label"]} · '
                      f'ignore pieces under {yard:g} m'),
@@ -839,6 +892,7 @@ def counts(cards):
         'cards_by_photos': dict(sorted(Counter(sum(p['pano_id'] is not None for p in c['photos'])
                                                for c in cards).items())),   # photos, not aim points
         'photos_fallback': sum(p['how'] == 'fallback' for p in photos),
+        'photos_padded': sum(bool(p.get('padded')) for p in photos),
         'photos_repeating_a_camera': sum(sum(p['pano_id'] is not None for p in c['photos']) - len(c['cameras'])
                                          for c in cards),
         'along_m': {'median': round(statistics.median(along), 1), 'p90': round(pc(along, .9), 1),
@@ -890,13 +944,14 @@ def cmd_plan(args):
 
     jobs = {}
     sizes = {p['pano_id']: (p['width'], p['height']) for p in usable}
+    kinds = {p['pano_id']: p['source_kind'] for p in usable}
     for c in cards:
         for ph in c['photos_out']:
             if ph['pano_id'] is None:
                 continue
             pz = sizes[ph['pano_id']]
             j = jobs.setdefault(ph['pano_id'], {'pano_id': ph['pano_id'], 'size': [pz[0], pz[1]],
-                                                'crops': [], 'equirects': []})
+                                                'source_kind': kinds[ph['pano_id']], 'crops': [], 'equirects': []})
             j['crops'].append({'name': f'{c["card_id"]}_{ph["k"]}', 'heading_rel_deg': round(ph['heading_rel'], 6)})
         for ci, pid in enumerate(c['cameras'], 1):
             jobs[pid]['equirects'].append(f'{c["card_id"]}_{ci}')
@@ -914,13 +969,15 @@ def cmd_plan(args):
         'inputs': {k: {'sha256': v, 'pinned': k in PINS and (k != 'key' or not args.practice)}
                    for k, v in hashes.items()},
         'inputs_note': f'{n_panos} panos listed, {len(usable)} usable (in the store, with a heading, >= '
-                       f'{MIN_WIDTH_PX} px wide, the store file the recorded size); dropped by the census: '
-                       f'{dropped["unlisted"]} not in the census, {dropped["other_size"]} of another size',
+                       f'{MIN_WIDTH_PX} px wide, the store file the recorded size or padded); dropped by the census: '
+                       f'{dropped["unlisted"]} not in the census, {dropped["other_size"]} of another size; '
+                       f'{dropped["padded"]} kept padded (the store file the top-left 13/16 of the pano)',
         'params': {k: v for k, v in globals().items() if k in (
             'D_AIM', 'AIM_BEYOND_CAMERA', 'END_INSET_MAX', 'STATION_STEP', 'N_MIN', 'N_MAX', 'CAND_MAX_DIST',
             'CAND_MAX_SIDE', 'OTHER_STREET_MARGIN', 'PAIR_MAX_ALONG', 'MODEL_BONUS', 'FALLBACK_MAX', 'GATE_D',
             'POST_H', 'GATE_MAX_ALONG', 'GATE_MAX_RANGE', 'FRAME_MARGIN', 'GATE_NEAR', 'NEAR_PLANE',
-            'CAMERA_HEIGHT', 'CROP_SIZE', 'CROP_FOV', 'CROP_PITCH', 'JPEG_QUALITY', 'YARDSTICK_M')},
+            'CAMERA_HEIGHT', 'CROP_SIZE', 'CROP_FOV', 'CROP_PITCH', 'JPEG_QUALITY', 'YARDSTICK_M',
+            'PADDED_MAX_BLACK')},
         'rubric': {'version': RUBRIC_VERSION, 'sha256': RUBRIC_SHA256, 'text': RUBRIC},
         'seen_before': seen,
         'seen_before_note': (args.seen_before_note or '') if seen else '',

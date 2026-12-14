@@ -559,3 +559,12 @@ are whole and were rendered correctly. `plan` now takes a census of the store fi
 whose file is not its recorded size, or is not in the census. The worker refuses such a file as well. The cards
 are re-planned and re-rendered, the page is rebuilt, and rating restarts. The plan counts above are those of the
 first plan; `build.json` holds the current ones. B1's rule and the rubric do not change.
+
+**Padded panos (2026-12-14, Jon's decision).** 22 of the 39 were fetched whole from Google Street View by id, and
+the census of the store the worker reads lists them at full size. The other 17 are no longer served, and dropping
+them left 8 cards with no photo, so such a file is kept as **padded**: the worker places it at (0, 0) of a black
+frame of the pano's size, so the photos and the look-around are aimed correctly and the missing imagery shows as
+black. `plan` takes a padded pano only after the full ones (each round of the camera rule runs over the full panos
+first), never for a photo more than `PADDED_MAX_BLACK` = 25% black, records `source_kind` per pano in
+`render_jobs.json`, flags each card with a padded photo `padded_photo`, and says in the caption and the notice that
+the black is missing imagery. Every other size mismatch is still dropped.

@@ -1000,7 +1000,7 @@ def test_plan_drops_panos_whose_store_file_is_not_the_recorded_size(tmp_path, mo
     R.main(['plan', *toy_inputs(tmp_path, monkeypatch), '--bundle', str(b0)])
     used0 = {j['pano_id'] for j in R.read_json(b0 / 'render_jobs.json')['panos']}
     trunc, unlisted = sorted(used0)[0], sorted(used0)[-1]
-    inputs = toy_inputs(tmp_path, monkeypatch, dims={trunc: (6656, 3328), unlisted: None})
+    inputs = toy_inputs(tmp_path, monkeypatch, dims={trunc: (4096, 2048), unlisted: None})   # not 13/16: refused
     b = tmp_path / 'b'
     R.main(['plan', *inputs, '--bundle', str(b)])
     jobs = R.read_json(b / 'render_jobs.json')
@@ -1039,3 +1039,122 @@ def test_worker_refuses_a_store_file_of_another_size(tmp_path):
         p = tmp_path / 'old_jobs.json'
         p.write_text(json.dumps({'version': 1, 'geometry': geom, 'panos': []}), encoding='utf-8')
         rr.load_jobs(str(p))
+
+
+# --- padded panos: a store file that is the top-left 13/16 of its pano (Jon's decision: pad, don't drop) -------
+
+def _ground_dot_equirect(w, h, az_rel, dep, r=3):
+    """A black equirect (pano heading at the centre column) with a white dot at azimuth az_rel (degrees from
+    the heading) and depression dep (degrees below the horizon)."""
+    eq = np.zeros((h, w, 3), np.uint8)
+    x, y = (0.5 + az_rel / 360.0) * w, (0.5 + dep / 180.0) * h
+    yy, xx = np.mgrid[0:h, 0:w]
+    eq[(xx - x) ** 2 + (yy - y) ** 2 <= r * r] = 255
+    return eq
+
+
+def _dot_pct(img):
+    a = np.asarray(img if isinstance(img, np.ndarray) else Image.open(img).convert('RGB'))
+    ys, xs = np.nonzero(a[..., 0] > 128)
+    return xs.mean() / a.shape[1] * 100, ys.mean() / a.shape[0] * 100
+
+
+@pytest.mark.parametrize('bearing_rel,dist,side', [(0.0, 12.0, 0.0), (41.6, 8.0, 1.5), (-60.0, 10.0, -2.0)])
+def test_worker_pads_a_truncated_file_and_the_dot_lands_on_its_mark(tmp_path, bearing_rel, dist, side):
+    """The store file is the top-left 13/16 of a pano recorded at 1024 x 512 (the 13312 x 6656 of 16384 x
+    8192 case, scaled). The worker places it at (0, 0) of a black frame of the recorded size, so a dot
+    painted on the ground lands, in the crop, where the mark projection puts it, in x and y; and the
+    look-around equirect is that padded frame, the missing columns and rows black. Kills: rendering the
+    file as if it were the whole sphere (the dot 20+ points off), refusing it."""
+    b = math.radians(bearing_rel)
+    e, n = dist * math.sin(b) + side * math.cos(b), dist * math.cos(b) - side * math.sin(b)
+    az = math.degrees(math.atan2(e, n))
+    dep = math.degrees(math.atan2(R.CAMERA_HEIGHT, math.hypot(e, n)))
+    full = _ground_dot_equirect(1024, 512, az, dep)
+    store, out = tmp_path / 'store', tmp_path / 'out'
+    (store / 'tr').mkdir(parents=True)
+    Image.fromarray(full[:416, :832]).save(store / 'tr' / 'trunc.png', format='PNG')
+    (store / 'tr' / 'trunc.png').rename(store / 'tr' / 'trunc.jpg')
+    for sub in ('img', 'equirect'):
+        (out / sub).mkdir(parents=True)
+    geom = {'crop_size': 256, 'fov_deg': R.CROP_FOV, 'pitch_deg': R.CROP_PITCH, 'jpeg_quality': 95}
+    job = {'pano_id': 'trunc', 'size': [1024, 512], 'source_kind': 'padded',
+           'crops': [{'name': 'c001_1', 'heading_rel_deg': bearing_rel}], 'equirects': ['c001_1']}
+    row = rr.render_pano((job, geom, str(store), str(out)))
+    assert row['status'] == 'ok' and (row['src_w'], row['src_h']) == (832, 416)
+    got = _dot_pct(out / 'img' / 'c001_1.jpg')
+    want = R.cam_to_pct(R.to_camera((0.0, 0.0), bearing_rel, [(e, n, 0.0)]))[0]
+    assert abs(got[0] - want[0]) < 1.5 and abs(got[1] - want[1]) < 1.5, (got, want)
+    eq = np.asarray(Image.open(out / 'equirect' / 'c001_1.jpg').convert('RGB'))
+    assert eq.shape == (2048, 4096, 3)
+    gx, gy = _dot_pct(eq)
+    assert abs(gx - (50 + az / 3.6)) < 0.5 and abs(gy - (50 + dep / 1.8)) < 0.5
+    assert eq[:, 3400:].max() < 40 and eq[1700:, :].max() < 40          # x >= 13/16, y >= 13/16: black
+
+
+def test_worker_pads_only_what_the_job_says_and_only_13_16(tmp_path):
+    """Padding needs the job's source_kind 'padded' and a file exactly 13/16 of the recorded size in both
+    directions; any other mismatch is still refused."""
+    store, out = tmp_path / 'store', tmp_path / 'out'
+    (store / 'ab').mkdir(parents=True)
+    Image.new('RGB', (800, 416)).save(store / 'ab' / 'abc.png', format='PNG')
+    (store / 'ab' / 'abc.png').rename(store / 'ab' / 'abc.jpg')
+    for sub in ('img', 'equirect'):
+        (out / sub).mkdir(parents=True)
+    geom = {'crop_size': 32, 'fov_deg': 90.0, 'pitch_deg': -20.0, 'jpeg_quality': 90}
+    row = rr.render_pano(({'pano_id': 'abc', 'size': [1024, 512], 'source_kind': 'padded',
+                           'crops': [{'name': 'c001_1', 'heading_rel_deg': 0.0}], 'equirects': []},
+                          geom, str(store), str(out)))
+    assert row['status'].startswith('size')
+    assert rr.padded_frame_size(832, 416) == (1024, 512) and rr.padded_frame_size(13312, 6656) == (16384, 8192)
+    assert rr.padded_frame_size(800, 416) is None
+
+
+def test_black_fraction_of_a_padded_crop():
+    """The share of a crop that falls in a padded pano's missing region (never all of a 90-degree photo, since the
+    wedge is 67.5 degrees wide): the columns beyond 292.5 degrees
+    from the left edge (heading_rel 112.5 to 180) and the rows below -56.25 degrees."""
+    ahead = R.padded_black_fraction(0.0)
+    assert 0.02 < ahead < 0.10                     # only the bottom corners at -20 degrees pitch
+    assert R.padded_black_fraction(146.25) > 0.6            # the wedge centred: 67.5 of 90 degrees, and more below
+    assert R.padded_black_fraction(-60.0) == pytest.approx(ahead, abs=0.01)
+    assert R.padded_black_fraction(100.0) > R.PADDED_MAX_BLACK > R.padded_black_fraction(60.0)
+
+
+def test_plan_prefers_full_panos_and_rejects_black_crops():
+    """Camera choice takes a full pano before a padded one, and never a padded crop more than
+    PADDED_MAX_BLACK black; a padded photo is recorded (its black share), flagged and captioned."""
+    st = street(200.0)
+    kc = key_card('left', 20.0, 60.0)
+    pad = dict(pano('pPad', st, 40.0, 0.0, 90.0), source_kind='padded')
+    full = dict(pano('pFull', st, 48.0, 0.0, 90.0), source_kind='full')
+    card = R.plan_card('c001', kc, st, [pad, full], set())
+    used = [p['pano_id'] for p in card['photos'] if p['pano_id']]
+    assert used and set(used) == {'pFull'} and 'padded_photo' not in card['flags']
+    # padded only, heading turned so the camera's view of points ahead falls in the missing wedge
+    only = dict(pano('pPad', st, 40.0, 0.0, 300.0), source_kind='padded')
+    card = R.plan_card('c001', kc, st, [only], set())
+    took = [p for p in card['photos'] if p['pano_id']]
+    assert took and all(p['padded'] and p['black'] <= R.PADDED_MAX_BLACK for p in took)
+    assert 'padded_photo' in card['flags'] and 'photo_missing' in card['flags']
+    page = R.page_card(card, 1, 1)
+    assert all('missing imagery' in ph['caption'] for ph in page['photos'])
+    assert 'missing imagery' in page['notice']
+
+
+def test_plan_marks_padded_panos_in_render_jobs(tmp_path, monkeypatch):
+    """A census size of exactly 13/16 of the recorded size makes a pano 'padded' (kept, and its job says
+    so); the counts report padded photos."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    b0 = tmp_path / 'b0'
+    R.main(['plan', *toy_inputs(tmp_path, monkeypatch), '--bundle', str(b0)])
+    used0 = sorted({j['pano_id'] for j in R.read_json(b0 / 'render_jobs.json')['panos']})
+    inputs = toy_inputs(tmp_path, monkeypatch, dims={pid: (6656, 3328) for pid in used0})
+    b = tmp_path / 'b'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    jobs = R.read_json(b / 'render_jobs.json')['panos']
+    kinds = {j['pano_id']: j['source_kind'] for j in jobs}
+    assert set(kinds.values()) <= {'full', 'padded'}
+    build = R.read_json(b / 'build.json')
+    assert build['counts']['photos_padded'] == sum(len(j['crops']) for j in jobs if j['source_kind'] == 'padded')
+    assert build['params']['PADDED_MAX_BLACK'] == R.PADDED_MAX_BLACK

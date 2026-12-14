@@ -1391,8 +1391,10 @@ python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/inde
 # spend, no network but Pannellum on first look-around. The bundle (runs/_review/ns_stretch_220/,
 # ..._practice/ for --practice) is git-ignored; plan refuses one git would track. Only the main bundle's
 # build.json and score.json are copied to docs/data/ns_stretch_220/ (no pano id, face id or group).
-# First, on recycle, the size of each candidate's store file (JPEG headers only; ids: one pano id per line).
-# A 13312 x 6656 file of a pano recorded as 16384 x 8192 is the top-left of its tile grid: plan drops it.
+# First, on recycle, the size of each candidate's file in the store the worker will read (JPEG headers only;
+# ids: one pano id per line). A 13312 x 6656 file of a pano recorded as 16384 x 8192 is the top-left 13/16 of
+# its tile grid: plan keeps it as 'padded' (black frame, flagged padded_photo, no photo over 25% black, full
+# panos first); any other size mismatch is dropped.
 python3 ns_stretch_render.py --census /scratch/<user>/ns_dims.txt --ids <pano ids> \
     --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh
 python scripts/ns_stretch_review.py plan --key <cards_key.json> --streets <streets.geojson.gz> \
