@@ -333,14 +333,16 @@ def token():
     sys.exit('MAPILLARY_ACCESS_TOKEN not set (environment or .env)')
 
 
-def perspective(eq, yaw_deg, size=GRID_VIEW_PX, hfov_deg=90.0, roll_deg=0.0):
+def perspective(eq, yaw_deg, size=GRID_VIEW_PX, hfov_deg=90.0, roll_deg=0.0, frame=None):
     """A square pinhole view of an equirect (H x W x 3 uint8 array), level, facing heading yaw_deg.
 
     Column W/2 is heading 0 (the compass bearing, as on every source), headings grow to the
     right, row 0 is straight up. roll_deg rolls the rig about its heading-0 axis first (positive:
     its right side rises, so in the front view the scene turns clockwise and verticals lean
     their tops to the right), which is how the reference examples are made from a level pano.
-    Nearest-neighbour samples at 2x, then a Lanczos downscale.
+    frame, a 3x3 rotation on (right, down, forward) vectors, draws the pano in another frame: it
+    takes a vector of the drawn frame to the equirect's (image_tilt_study's pair sheet levels with
+    it). Nearest-neighbour samples at 2x, then a Lanczos downscale.
 
     Example: perspective(np.asarray(img), 90) is the view to the right of the heading.
     """
@@ -354,22 +356,26 @@ def perspective(eq, yaw_deg, size=GRID_VIEW_PX, hfov_deg=90.0, roll_deg=0.0):
     x, y = x * np.cos(yw) - y * np.sin(yw), x * np.sin(yw) + y * np.cos(yw)
     r = np.radians(roll_deg)
     y, z = y * np.cos(r) - z * np.sin(r), y * np.sin(r) + z * np.cos(r)
+    if frame is not None:
+        b = np.stack([y, -z, x], axis=-1) @ np.asarray(frame, dtype=float).T
+        y, z, x = b[..., 0], -b[..., 1], b[..., 2]
     lon, lat = np.arctan2(y, x), np.arctan2(z, np.hypot(x, y))
     col = ((lon / (2 * np.pi) + 0.5) * w).astype(int) % w
     row = np.clip(((0.5 - lat / np.pi) * h).astype(int), 0, h - 1)
     return Image.fromarray(eq[row, col]).resize((size, size), Image.LANCZOS)
 
 
-def level_grid_strip(img, roll_deg=0.0, size=GRID_VIEW_PX):
+def level_grid_strip(img, roll_deg=0.0, size=GRID_VIEW_PX, frame=None):
     """The card image: front, right, back and left views side by side, each overlaid with thin
     cyan plumb lines every GRID_SPACING_PX and a red level horizon at mid-height. On a level pano
-    poles and building edges run parallel to the cyan lines; on a tilted one they lean."""
+    poles and building edges run parallel to the cyan lines; on a tilted one they lean.
+    frame: see perspective."""
     eq = np.asarray(img.convert('RGB'))
     strip = Image.new('RGB', (size * len(GRID_VIEWS), size))
     draw = ImageDraw.Draw(strip)
     for k, (yaw, name) in enumerate(GRID_VIEWS):
         x0 = k * size
-        strip.paste(perspective(eq, yaw, size, roll_deg=roll_deg), (x0, 0))
+        strip.paste(perspective(eq, yaw, size, roll_deg=roll_deg, frame=frame), (x0, 0))
         for x in range(x0 + GRID_SPACING_PX // 2, x0 + size, GRID_SPACING_PX):
             draw.line([(x, 0), (x, size - 1)], fill=(0, 230, 255), width=1)
         draw.line([(x0, size // 2), (x0 + size - 1, size // 2)], fill=(255, 40, 40), width=2)

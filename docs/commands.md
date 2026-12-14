@@ -1582,6 +1582,34 @@ python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/va
     --results runs/juneau/results.jsonl --out docs/overnight/data/crosswalk_fp_filters
 ```
 
+## Image tilt study (#225)
+
+```bash
+# IMAGE TILT. World-up from the pixels on four 90-degree views: LSD line lean (RANSAC, pole gate,
+# level/sky prior) and GeoCalib per view (inverse-variance combine, 9-frame coarse search so a fallen
+# rig is reachable). Scored on Laurens panos leveled by their SfM pose and rotated by known tilts, and
+# on the raw Laurens panos against SfM. Only GeoCalib is missing from requirements.txt (pinned install and the
+# versions run: section 6 of the doc). GeoCalib: ~14 s/pano on an RTX 3070, line lean ~0.4 s on CPU.
+# `estimate` prints only a row count. `pair-sheet` builds a 2AFC page (as captured vs levelled, shuffled;
+# answer key in pair_mapping.csv beside it). Both refuse a path in the repo. Don't rate a pair sheet built
+# before 2026-12-13's fix: its levelled strip is blurred. `score-sheet` scores estimates against an exported
+# verdicts JSON, with the threshold's plateau, exact intervals, leave-one-out and bootstrap range. The
+# 100-card estimates were computed after the verdicts were exported and committed (so not blind in timing),
+# by estimator code frozen before the export.
+# New work: the port in sidewalk-panorama-tools (its PR 271). Doc: docs/image-tilt-study.md.
+python scripts/image_tilt_study.py synthetic --panos <dir of pano/<id>.js> \
+    --results runs/laurens/results.jsonl --out <scratch>/syn.csv   # --estimators, --shard k/n
+python scripts/image_tilt_study.py laurens --panos <dir> --results runs/laurens/results.jsonl --out <scratch>/laurens.csv
+python scripts/image_tilt_study.py report <scratch>/*.csv
+python scripts/image_tilt_study.py estimate --panos <sheet>/pano --out <outside the repo>/estimates.csv
+python scripts/image_tilt_study.py pair-sheet --panos <sheet>/pano --estimates <estimates.csv> \
+    --estimator geocalib --out <outside the repo>/pair_sheet
+T=docs/data/tilt_check_223   # this prints section 8's tables
+python scripts/image_tilt_study.py score-sheet --estimates $T/estimates_2026-12-12.csv \
+    --verdicts $T/verdicts_jonf_2026-12-12.json --selection $T/selection.csv --threshold 8.29 \
+    --flag 1090594409446165 --reference-sequence vngsVZuQaY9U4lF7zJ6dro --disagreements
+```
+
 ## Overnight figures
 
 ```bash
