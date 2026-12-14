@@ -822,3 +822,22 @@ assert.deepEqual(S('photo', 'loaded'), {phase: 'photo', act: null});         // 
 assert.deepEqual(S('loading', 'failed'), {phase: 'photo', act: 'drop'});     // the failed viewer goes
 assert.deepEqual(S('look', 'failed'), {phase: 'photo', act: 'drop'});
 ''')
+
+
+def test_zoom_view_markup_the_focus_rules_rely_on():
+    """Review 2 S2: the markup and glue the zoom view's focus and key rules need, pinned where a behaviour
+    test would need a browser. Kills: the key named as a lower-case l (S8) in the button, its label or the
+    keys help; the zoom heading not focusable (N6's focus target); the photo list losing role=list (N6); the
+    highlight drawn as an outline over the focus ring (S6); the pin label CSS removed (S7); a photo step that
+    drops keepFocus (S6)."""
+    tpl = rs.TEMPLATE.read_text(encoding='utf-8')
+    js = rs.MODULE_JS.read_text(encoding='utf-8')
+    assert '<button type="button" id="rs-look" hidden>Look around <kbd>L</kbd></button>' in tpl
+    assert re.search(r'<h2 id="rs-zoom-title" tabindex="-1"', tpl)
+    assert '.rs-view.rs-hl .rs-viewbtn { box-shadow:' in tpl and 'rs-hl .rs-viewbtn { outline' not in tpl
+    assert '.pnlm-hotspot-base.rs-pin {' in tpl
+    assert "k.textContent = 'L';" in js and "if (k !== zoomK) openZoom(zoomId, k, true);" in js
+    views = rs._views_html({'id': 'c1', 'views': [{'img': 'a.jpg', 'alt': 'a', 'caption': 'x', 'marks': []},
+                                                  {'img': 'b.jpg', 'alt': 'b', 'caption': '', 'marks': []}]})
+    assert '<ol class="rs-views" role="list"' in views
+    assert "' <kbd>L</kbd> (with or without Shift)" in Path(rs.__file__).read_text(encoding='utf-8')
