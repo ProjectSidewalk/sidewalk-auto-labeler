@@ -135,6 +135,7 @@ def test_pair_order_is_per_card_and_roughly_balanced():
     n_orig = sum(v == 'original' for v in order.values())
     assert 160 < n_orig < 240
     assert its.card_rank(ids) == its.card_rank(list(reversed(ids)))
+    assert its.card_rank(ids) != sorted(ids)                           # shuffled, whatever order they came in
 
 
 def test_pair_sheet_page_hides_the_answer_key(tmp_path):
