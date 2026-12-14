@@ -1394,18 +1394,23 @@ python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/inde
 python scripts/ns_stretch_review.py plan --key <cards_key.json> --streets <streets.geojson.gz> \
     --panos <panos.json> --store-list <store_list.txt> [--seen-before c001,c002] [--practice]
 #   Every input is pinned by sha256 (the key only for the main bundle). A re-plan with the same cards,
-#   render jobs and rubric (e.g. a new --seen-before) keeps the render and page records; otherwise they
-#   are dropped and each void index__<rater>.html is renamed .void.html.
+#   render jobs and rubric (e.g. a new --seen-before) keeps the render and page records. A plan that would
+#   change any of them refuses, writing nothing, while a page is built; --replace-pages goes ahead, drops
+#   the records and renames each void index__<rater>.html to .void.html.
 # Photos: on recycle, with the standalone worker (numpy + Pillow only; selftest proves it renders the
 # repo's bytes). It stamps --out with the jobs file's sha256 and refuses other jobs: use a fresh --out.
+# Output made before the stamp existed: write the sha256 of the render_jobs.json it was rendered from as
+# the only line of <out>/jobs.sha256, then ingest (ingest's refusal prints the hash).
 nice -n 10 python3 ns_stretch_render.py --jobs render_jobs.json \
     --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh --out /scratch/<user>/ns_out --workers 8
 python scripts/ns_stretch_review.py render --ingest <the worker's --out, pulled back>   # or --store <local store>
+#   render checks every file before it changes the bundle. Other images void the pages; the same images
+#   (e.g. the same output ingested again) keep them.
 python scripts/ns_stretch_review.py page --rater jonf        # -> <bundle>/index__jonf.html
 python scripts/ns_stretch_review.py score --rater jonf [--interim]   # reads <bundle>/verdicts__jonf.json
 python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]
-#   page refuses a cards.json, image set or rubric other than the ones plan and render recorded, and files
-#   the plan does not name. The items hash (the storage key) binds the rater, the rubric, cards.json and
+#   page refuses a cards.json, image set or rubric other than the ones plan and render recorded, missing
+#   planned images, and files the plan does not name (delete an OS file such as Thumbs.db). The items hash (the storage key) binds the rater, the rubric, cards.json and
 #   the images, not the commit, so a page rebuilt after a code fix keeps its ratings. score, though,
 #   compares the export's whole meta (commit included) with build.json's page: after any page rebuild,
 #   reload the page and export again before scoring. score refuses a practice bundle, another sheet, a

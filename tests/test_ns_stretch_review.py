@@ -644,9 +644,9 @@ def test_plan_render_page_end_to_end(tmp_path, monkeypatch):
     (b / 'pano' / 'c009_1.js').unlink()
     R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
 
-    # N9: a plan that moves the photos voids the render and the page
+    # N9: a plan that moves the photos voids the render and the page (asked for: review 2 S1)
     inputs = toy_inputs(tmp_path, monkeypatch, shift=1.5)
-    R.main(['plan', *inputs, '--bundle', str(b)])
+    R.main(['plan', *inputs, '--bundle', str(b), '--replace-pages'])
     b3 = R.read_json(b / 'build.json')
     assert 'render' not in b3 and 'pages' not in b3
     assert not (b / 'index__jonf.html').exists() and (b / 'index__jonf.void.html').exists()
@@ -720,3 +720,244 @@ def test_worker_crops_from_the_full_pano_and_writes_the_normalized_equirect(tmp_
     want = rr.render_crop(full, 33.0, -20.0, 128, 90.0)
     assert (out / 'img' / 'c001_1.jpg').read_bytes() == jpeg(want)
     assert (out / 'equirect' / 'c001_1.jpg').read_bytes() == jpeg(rr.normalize_image(big.convert('RGB')))
+
+
+# --- review 2 (PR 236) -------------------------------------------------------------------------------
+
+def built_toy_bundle(tmp_path, monkeypatch):
+    """plan -> render --ingest -> page on toy inputs; returns (inputs, bundle, worker out)."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    b, out = tmp_path / 'bundle', tmp_path / 'worker'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    fake_worker_output(b, out)
+    R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    return inputs, b, out
+
+
+def snapshot(b):
+    """Every file of a bundle, by relative path, as bytes."""
+    return {str(p.relative_to(b)): p.read_bytes() for p in sorted(b.rglob('*')) if p.is_file()}
+
+
+def test_a_replan_that_changes_the_plan_refuses_while_a_page_exists(tmp_path, monkeypatch):
+    """Review 2 S1: plan compares before it writes. With a page built, a plan that would change cards.json,
+    render_jobs.json or the rubric refuses and leaves every file as it was; --replace-pages goes ahead,
+    drops the records and voids the page. Kills: plan writing first and voiding the page unasked."""
+    inputs, b, _ = built_toy_bundle(tmp_path, monkeypatch)
+    before = snapshot(b)
+    moved = toy_inputs(tmp_path, monkeypatch, shift=1.5)
+    with pytest.raises(SystemExit, match='--replace-pages'):
+        R.main(['plan', *moved, '--bundle', str(b)])
+    assert snapshot(b) == before
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    monkeypatch.setattr(R, 'RUBRIC_SHA256', 'f' * 64)
+    with pytest.raises(SystemExit, match='--replace-pages'):
+        R.main(['plan', *inputs, '--bundle', str(b)])
+    assert snapshot(b) == before
+    monkeypatch.setattr(R, 'RUBRIC_SHA256', R.sha256_text(R.RUBRIC))
+    moved = toy_inputs(tmp_path, monkeypatch, shift=1.5)
+    R.main(['plan', *moved, '--bundle', str(b), '--replace-pages'])
+    after = R.read_json(b / 'build.json')
+    assert 'render' not in after and 'pages' not in after and (b / 'index__jonf.void.html').exists()
+
+
+def test_same_plan_needs_every_clause():
+    """Review 2 S2 and N8: the records carry over only with the same cards.json, render_jobs.json, rubric and
+    practice flag. Kills: any one clause of same_plan removed."""
+    prev = {'cards_sha256': 'c', 'render_jobs_sha256': 'j', 'rubric': {'sha256': 'r'}, 'practice': False}
+    assert R.same_plan(prev, dict(prev))
+    for k, v in (('cards_sha256', 'x'), ('render_jobs_sha256', 'x'), ('rubric', {'sha256': 'x'}), ('practice', True)):
+        assert not R.same_plan(prev, dict(prev, **{k: v})), k
+
+
+def test_manifest_literal_and_page_checks(tmp_path, monkeypatch):
+    """Review 2 S2 and N3: the toy bundle's manifest, literally (photos, sorted, then panoramas, sorted, two
+    spaces); page refuses a changed render_jobs.json, says to delete a stray non-image file, and refuses a
+    missing planned photo by name rather than with a traceback.
+    Kills: the manifest's order or format changed, page skipping the render_jobs.json check."""
+    import re
+    _, b, _ = built_toy_bundle(tmp_path, monkeypatch)
+    lines = (b / 'images.sha256').read_text(encoding='utf-8').splitlines()
+    assert all(re.fullmatch(r'[0-9a-f]{64}  (img/c00[12]_\d\.jpg|pano/c00[12]_\d\.js)', ln) for ln in lines)
+    assert [ln[66:] for ln in lines] == [
+        'img/c001_1.jpg', 'img/c001_2.jpg', 'img/c001_3.jpg', 'img/c002_1.jpg', 'img/c002_2.jpg', 'img/c002_3.jpg',
+        'pano/c001_1.js', 'pano/c001_2.js', 'pano/c002_1.js', 'pano/c002_2.js', 'pano/c002_3.js']   # c001: 2 cameras
+    jobs_text = (b / 'render_jobs.json').read_text(encoding='utf-8')
+    (b / 'render_jobs.json').write_text(jobs_text + ' ', encoding='utf-8', newline='\n')
+    with pytest.raises(SystemExit, match='render_jobs.json'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    (b / 'render_jobs.json').write_text(jobs_text, encoding='utf-8', newline='\n')
+    (b / 'img' / 'Thumbs.db').write_bytes(b'x')
+    with pytest.raises(SystemExit, match='delete'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    (b / 'img' / 'Thumbs.db').unlink()
+    photo = b / 'img' / 'c002_2.jpg'
+    keep = photo.read_bytes()
+    photo.unlink()
+    with pytest.raises(SystemExit, match=r'missing.*img/c002_2\.jpg'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    photo.write_bytes(keep)
+    R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+
+
+def test_render_checks_everything_before_it_writes(tmp_path, monkeypatch):
+    """Review 2 S3: render validates every source file (sizes) and the bundle (no stray directory) before it
+    changes anything, so a refused render leaves the bundle byte for byte; and once it starts copying, the
+    render and page records are already dropped and the page voided, so an interrupted copy leaves nothing
+    that claims the new bytes are the old images. Kills: copying as it checks."""
+    _, b, out = built_toy_bundle(tmp_path, monkeypatch)
+    before = snapshot(b)
+    out2 = tmp_path / 'worker2'
+    __import__('shutil').copytree(out, out2)
+    for p in sorted((out2 / 'img').glob('*.jpg')):
+        Image.new('RGB', (R.CROP_SIZE, R.CROP_SIZE), (7, 7, 7)).save(p)
+    last = sorted((out2 / 'equirect').glob('*.jpg'))[-1]
+    Image.new('RGB', (2048, 1024), (7, 7, 7)).save(last)
+    with pytest.raises(SystemExit, match='4096 x 2048'):
+        R.main(['render', '--ingest', str(out2), '--bundle', str(b)])
+    assert snapshot(b) == before
+    Image.new('RGB', (4096, 2048), (7, 7, 7)).save(last)
+    (b / 'pano' / 'old_dir').mkdir()
+    with pytest.raises(SystemExit, match='director'):
+        R.main(['render', '--ingest', str(out2), '--bundle', str(b)])
+    (b / 'pano' / 'old_dir').rmdir()
+    assert snapshot(b) == before
+    import shutil
+    real, calls = shutil.copyfile, []
+
+    def flaky(a, c):                      # the second copy fails: an interruption mid-render
+        calls.append(a)
+        if len(calls) == 2:
+            raise OSError('disk full')
+        return real(a, c)
+    monkeypatch.setattr(R.shutil, 'copyfile', flaky)
+    with pytest.raises(OSError):
+        R.main(['render', '--ingest', str(out2), '--bundle', str(b)])
+    mid = R.read_json(b / 'build.json')
+    assert 'render' not in mid and 'pages' not in mid
+    assert not (b / 'index__jonf.html').exists() and (b / 'index__jonf.void.html').exists()
+    with pytest.raises(SystemExit, match='no render'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+
+
+def test_render_keeps_the_page_when_the_images_are_the_same(tmp_path, monkeypatch):
+    """Review 2 N4: re-ingesting output with the same bytes keeps the page records and the page file; other
+    bytes drop them and rename the page. Kills: render leaving the void page file in place, render always
+    voiding the page."""
+    _, b, out = built_toy_bundle(tmp_path, monkeypatch)
+    pages = R.read_json(b / 'build.json')['pages']
+    R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    assert R.read_json(b / 'build.json')['pages'] == pages and (b / 'index__jonf.html').exists()
+    first = sorted((out / 'img').glob('*.jpg'))[0]
+    Image.new('RGB', (R.CROP_SIZE, R.CROP_SIZE), (1, 200, 1)).save(first)
+    R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    assert 'pages' not in R.read_json(b / 'build.json')
+    assert not (b / 'index__jonf.html').exists() and (b / 'index__jonf.void.html').exists()
+
+
+def test_render_store_clears_a_render_dir_made_for_other_jobs(tmp_path, monkeypatch):
+    """render --store clears <bundle>/_render when its stamp is not this plan's, before the worker runs.
+    Kills: render --store reusing _render made for other jobs (the worker's own refusal aside)."""
+    from pathlib import Path
+    import ns_stretch_render
+    _, b, out = built_toy_bundle(tmp_path, monkeypatch)
+    stale = b / '_render'
+    (stale / 'img').mkdir(parents=True)
+    (stale / 'img' / 'old.jpg').write_bytes(b'old')
+    (stale / R.JOBS_STAMP).write_text('0' * 64 + '\n', encoding='utf-8')
+    seen = {}
+
+    def fake_main(argv):
+        o = Path(argv[argv.index('--out') + 1])
+        seen['stale_left'] = (o / 'img' / 'old.jpg').exists()
+        fake_worker_output(b, o)
+        return 0
+    monkeypatch.setattr(ns_stretch_render, 'main', fake_main)
+    R.main(['render', '--store', str(tmp_path / 'store'), '--bundle', str(b)])
+    assert seen == {'stale_left': False}
+
+
+def test_interim_score_prints_no_shares(tmp_path, monkeypatch, capsys):
+    """Review 1 N7: a rater may run --interim mid-review, so it prints no group shares or reading.
+    Kills: --interim printing the shares."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    a = toy_bundle(tmp_path, interim_cards=['c005'])
+    a.interim = True
+    R.cmd_score(a)
+    text = capsys.readouterr().out
+    assert 'undecided' in text and 'D1' not in text and 'wilson' not in text.lower() and '0.' not in text
+
+
+def test_counts_and_the_dirty_check():
+    """cards_by_photos counts photos, not aim points (N14); tool_commit's dirty check covers what plan
+    imports (N8). Kills: aim points counted, geo.py left out."""
+    st = street(200.0)
+    card = R.plan_card('c001', key_card('left', 20.0, 80.0), st, [pano('p0', st, 22.0, 0.0)], set())
+    n_aim = len(card['photos'])
+    n_photo = sum(p['pano_id'] is not None for p in card['photos'])
+    assert n_photo < n_aim and R.counts([card])['cards_by_photos'] == {n_photo: 1}
+    assert {'geo.py', 'ground_grid.py', 'side_intervals.py', 'scripts/nosidewalk_side_intervals_eval.py'} <= set(R.TOOL_FILES)
+
+
+def test_plan_accepts_a_card_with_some_photos(tmp_path, monkeypatch):
+    """Only a card with no photo at all is refused (N14); one with an aim point uncovered is planned and
+    flagged. Kills: the refusal reading any missing photo."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    key = json.loads((tmp_path / 'key.json').read_text(encoding='utf-8'))
+    key['cards']['c004'] = key_card('left', 60.0, 140.0)
+    (tmp_path / 'key.json').write_text(json.dumps(key), encoding='utf-8')
+    import hashlib
+    R.PINS['key'] = hashlib.sha256((tmp_path / 'key.json').read_bytes()).hexdigest()
+    R.main(['plan', *inputs, '--bundle', str(tmp_path / 'b')])
+    assert 'photo_missing' in R.read_json(tmp_path / 'b' / 'build.json')['flags']['c004']
+
+
+def test_ingest_refusal_says_how_to_stamp_older_output(tmp_path, monkeypatch):
+    """Review 2 N2: output made before the worker stamped it can be ingested by writing the plan's
+    render_jobs.json sha256 to jobs.sha256; the refusal says so and gives the hash."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    b, out = tmp_path / 'bundle', tmp_path / 'worker'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    fake_worker_output(b, out, stamp=False)
+    jobs_sha = R.sha256_file(b / 'render_jobs.json')
+    with pytest.raises(SystemExit, match=rf'(?s)before the worker stamped.*{jobs_sha}'):
+        R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    (out / R.JOBS_STAMP).write_text(jobs_sha + '\n', encoding='utf-8')
+    R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+
+
+def test_scripts_parse_before_python_312():
+    """Review 2 N1: the worker runs on whatever python3 a login host has, and the sheet ran on 3.10 before;
+    no f-string nests a string in its own quote character (PEP 701, Python 3.12 only)."""
+    import io
+    import tokenize
+    if not hasattr(tokenize, 'FSTRING_START'):
+        pytest.skip('before 3.12 the interpreter itself refuses such a file at import')
+    for name in ('ns_stretch_review.py', 'ns_stretch_render.py', 'review_sheet.py'):
+        src = (R.REPO_ROOT / 'scripts' / name).read_text(encoding='utf-8')
+        quotes, bad = [], []
+        for tok in tokenize.generate_tokens(io.StringIO(src).readline):
+            if tok.type in (tokenize.STRING, tokenize.FSTRING_START):
+                q = tok.string.lstrip('rbfuRBFU')[:3]
+                q = q if q in ('"""', "'''") else q[:1]
+                # before 3.12 a nested string may not use its f-string's quote (a triple quote only clashes
+                # with the same triple quote)
+                if any((q[:3] == o) if len(o) == 3 else (q[0] == o) for o in quotes):
+                    bad.append(tok.start[0])
+                if tok.type == tokenize.FSTRING_START:
+                    quotes.append(q)
+            elif tok.type == tokenize.FSTRING_END:
+                quotes.pop()
+        assert not bad, (name, bad)
+
+
+def test_b3_quotes_the_hashed_rubric_verbatim():
+    """Review 2 N6: amendment B3's rubric block is RUBRIC, byte for byte."""
+    import re
+    doc = (R.REPO_ROOT / 'docs' / 'nosidewalk-side-intervals-eval.md').read_text(encoding='utf-8')
+    block = re.search(r'```text\n(.*?)\n```', doc[doc.index('**Rubric v1**'):], re.S).group(1)
+    assert block + '\n' == R.RUBRIC

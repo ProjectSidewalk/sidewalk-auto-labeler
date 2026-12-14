@@ -183,11 +183,16 @@ def bundle_is_safe(bundle):
     return False, f'{bundle} is inside the repo and git would track it (git check-ignore: not ignored)'
 
 
+def json_text(obj):
+    """The text write_json writes for obj."""
+    return json.dumps(obj, indent=1, ensure_ascii=False) + '\n'
+
+
 def write_json(path, obj):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + '.tmp')
-    tmp.write_text(json.dumps(obj, indent=1, ensure_ascii=False) + '\n', encoding='utf-8', newline='\n')
+    tmp.write_text(json_text(obj), encoding='utf-8', newline='\n')
     tmp.replace(path)
 
 
@@ -877,11 +882,7 @@ def cmd_plan(args):
                                 'jpeg_quality': JPEG_QUALITY, 'equirect_size': [4096, 2048]},
                    'panos': [jobs[k] for k in sorted(jobs)]}
 
-    bundle.mkdir(parents=True, exist_ok=True)
-    if Path(args.key).resolve() != (bundle / 'cards_key.json').resolve():
-        shutil.copyfile(args.key, bundle / 'cards_key.json')
-    (bundle / 'cards.json').write_text(cards_text, encoding='utf-8', newline='\n')
-    write_json(bundle / 'render_jobs.json', render_jobs)
+    jobs_text = json_text(render_jobs)
     build = {
         'sheet': PRACTICE_SHEET if args.practice else SHEET,
         'practice': bool(args.practice),
@@ -899,25 +900,37 @@ def cmd_plan(args):
         'seen_before': seen,
         'seen_before_note': (args.seen_before_note or '') if seen else '',
         'cards_sha256': sha256_text(cards_text),
-        'render_jobs_sha256': sha256_file(bundle / 'render_jobs.json'),
+        'render_jobs_sha256': sha256_text(jobs_text),
         'counts': counts(cards),
         'flags': {c['card_id']: c['flags'] for c in cards if c['flags']},
     }
+    # Compare with the bundle's last plan before writing anything (review 2 S1).
     old = bundle / 'build.json'
-    if old.exists():
-        prev = read_json(old)
-        if same_plan(prev, build):
-            # Same cards, render jobs and rubric (e.g. only --seen-before changed): the images and the pages
-            # built on them still hold, so their records carry over (review 1 S2).
-            for k in ('render', 'pages'):
-                if k in prev:
-                    build[k] = prev[k]
-            if prev.get('render') or prev.get('pages'):
-                print('note: cards.json, render_jobs.json and the rubric are unchanged: render and page records kept')
-        elif prev.get('render') or prev.get('pages'):
-            void_pages(bundle, prev.get('pages'))
-            print('note: cards.json, render_jobs.json or the rubric changed since the last render/page: '
-                  'render and page again')
+    prev = read_json(old) if old.exists() else {}
+    void = None
+    if prev and same_plan(prev, build):
+        # Same cards, render jobs, rubric and kind (e.g. only --seen-before changed): the images and the pages
+        # built on them still hold, so their records carry over (review 1 S2).
+        for k in ('render', 'pages'):
+            if k in prev:
+                build[k] = prev[k]
+        if prev.get('render') or prev.get('pages'):
+            print('note: cards.json, render_jobs.json and the rubric are unchanged: render and page records kept')
+    elif prev.get('render') or prev.get('pages'):
+        if prev.get('pages') and not args.replace_pages:
+            sys.exit(f'this plan changes cards.json, render_jobs.json or the rubric, and a page for '
+                     f'{sorted(prev["pages"])} is built on the current ones: ratings made on it could no longer be '
+                     'scored. Nothing was written. Pass --replace-pages to replace the plan and void the page.')
+        void = prev.get('pages')
+    bundle.mkdir(parents=True, exist_ok=True)
+    if Path(args.key).resolve() != (bundle / 'cards_key.json').resolve():
+        shutil.copyfile(args.key, bundle / 'cards_key.json')
+    (bundle / 'cards.json').write_text(cards_text, encoding='utf-8', newline='\n')
+    (bundle / 'render_jobs.json').write_text(jobs_text, encoding='utf-8', newline='\n')
+    if prev and not same_plan(prev, build) and (prev.get('render') or prev.get('pages')):
+        void_pages(bundle, void)
+        print('note: cards.json, render_jobs.json or the rubric changed since the last render/page: '
+              'render and page again')
     write_json(bundle / 'build.json', build)
     publish(bundle, 'build.json', all_pids)
     print(json.dumps(build['counts'], indent=1))
@@ -925,11 +938,13 @@ def cmd_plan(args):
 
 
 def same_plan(prev, build):
-    """Whether a new plan leaves the earlier render and pages valid: the same cards.json, render_jobs.json and
-    rubric. (Each page's bind is the rater, the rubric, cards.json and the images, which render_jobs fixes.)"""
+    """Whether a new plan leaves the earlier render and pages valid: the same cards.json, render_jobs.json,
+    rubric and practice flag. (Each page's bind is the rater, the rubric, cards.json and the images, which
+    render_jobs fixes; review 2 N8 adds the flag, which score reads.)"""
     return (prev.get('cards_sha256') == build['cards_sha256']
             and prev.get('render_jobs_sha256') == build['render_jobs_sha256']
-            and (prev.get('rubric') or {}).get('sha256') == build['rubric']['sha256'])
+            and (prev.get('rubric') or {}).get('sha256') == build['rubric']['sha256']
+            and bool(prev.get('practice')) == bool(build.get('practice')))
 
 
 def void_pages(bundle, pages):
@@ -977,8 +992,14 @@ def planned_images(jobs):
     return [f'img/{n}' for n in img] + [f'pano/{n}' for n in eq]
 
 
+def missing_images(bundle, jobs):
+    """Planned files that are not in the bundle."""
+    return [rel for rel in planned_images(jobs) if not (bundle / rel).is_file()]
+
+
 def stray_images(bundle, jobs):
-    """Files in img/ and pano/ that the plan does not name (left by an earlier plan)."""
+    """Entries in img/ and pano/ that the plan does not name (left by an earlier plan, or an OS file such as
+    Thumbs.db; a directory included)."""
     want = set(planned_images(jobs))
     have = [f'{sub}/{p.name}' for sub in ('img', 'pano') if (bundle / sub).is_dir()
             for p in sorted((bundle / sub).iterdir())]
@@ -1017,35 +1038,63 @@ def cmd_render(args):
         src = Path(args.ingest)
     stamp = src / JOBS_STAMP
     got = stamp.read_text(encoding='utf-8').strip() if stamp.exists() else None
-    if got != build['render_jobs_sha256']:
-        sys.exit(f'{src} was rendered for render jobs {got or '(no ' + JOBS_STAMP + ' stamp)'}, not this plan\'s '
-                 f'{build["render_jobs_sha256"]}: render again into a fresh --out')
+    want_sha = build['render_jobs_sha256']
+    if got is None:
+        # output made before the worker stamped it (review 2 N2)
+        sys.exit(f'{src} has no {JOBS_STAMP} stamp. Render again into a fresh --out; or, if this output was '
+                 'rendered from this plan\'s render_jobs.json before the worker stamped its output, write that '
+                 f'file\'s sha256 ({want_sha}) as the only line of {src / JOBS_STAMP} and ingest again')
+    if got != want_sha:
+        sys.exit(f'{src} was rendered for render jobs {got}, not this plan\'s {want_sha}: render again into a '
+                 'fresh --out')
     from PIL import Image
     want_img = [c['name'] for j in jobs['panos'] for c in j['crops']]
     want_eq = [n for j in jobs['panos'] for n in j['equirects']]
+    # 1. Check every source file and the bundle before changing anything (review 2 S3).
     missing = [n for n in want_img if not (src / 'img' / f'{n}.jpg').exists()] + \
               [n for n in want_eq if not (src / 'equirect' / f'{n}.jpg').exists()]
     if missing:
         sys.exit(f'{len(missing)} rendered files missing in {src}, e.g. {missing[:3]}')
+    for sub, names, size in (('img', want_img, (CROP_SIZE, CROP_SIZE)), ('equirect', want_eq, (4096, 2048))):
+        for n in names:
+            with Image.open(src / sub / f'{n}.jpg') as im:
+                if im.size != size:
+                    sys.exit(f'{sub}/{n}.jpg is {im.size}, not {size[0]} x {size[1]}: nothing was changed')
+    strays = stray_images(bundle, jobs)
+    dirs = [rel for rel in strays if (bundle / rel).is_dir()]
+    if dirs:
+        sys.exit(f'{len(dirs)} directories in img/ or pano/, e.g. {dirs[:3]}: move them out; nothing was changed')
+    # 2. The manifest the copies will have, from the sources: the same bytes, so the same hashes.
+    sums = {}
+    for n in want_img:
+        sums[f'img/{n}.jpg'] = sha256_file(src / 'img' / f'{n}.jpg')
+    for n in want_eq:
+        sums[f'pano/{n}.js'] = sha256_text(review_sheet.pano_script(n, (src / 'equirect' / f'{n}.jpg').read_bytes()))
+    manifest = '\n'.join(f'{sums[rel]}  {rel}' for rel in planned_images(jobs)) + '\n'
+    same = (build.get('render') or {}).get('images_sha256') == sha256_text(manifest)
+    # 3. Other images: drop the render record and void the pages before the first byte changes, so a render
+    #    that stops part-way leaves no record or page that claims the new bytes are the old images.
+    pages = build.pop('pages', None)
+    build.pop('render', None)
+    if same:
+        print('note: the same images as the recorded render: page records kept')
+    else:
+        void_pages(bundle, pages)
+        pages = None
+        write_json(bundle / 'build.json', build)
     (bundle / 'img').mkdir(exist_ok=True)
     (bundle / 'pano').mkdir(exist_ok=True)
     for n in want_img:
-        with Image.open(src / 'img' / f'{n}.jpg') as im:
-            if im.size != (CROP_SIZE, CROP_SIZE):
-                sys.exit(f'img/{n}.jpg is {im.size}, not {CROP_SIZE} px square')
         shutil.copyfile(src / 'img' / f'{n}.jpg', bundle / 'img' / f'{n}.jpg')
     for n in want_eq:
-        with Image.open(src / 'equirect' / f'{n}.jpg') as im:
-            if im.size != (4096, 2048):
-                sys.exit(f'equirect/{n}.jpg is {im.size}, not 4096 x 2048')
         data = (src / 'equirect' / f'{n}.jpg').read_bytes()
         (bundle / 'pano' / f'{n}.js').write_text(review_sheet.pano_script(n, data), encoding='ascii', newline='\n')
-    strays = stray_images(bundle, jobs)
     for rel in strays:                       # from an earlier plan: not hashed, not shown
         (bundle / rel).unlink()
     if strays:
         print(f'note: removed {len(strays)} files the plan no longer names, e.g. {strays[:3]}')
-    manifest = image_manifest(bundle, jobs)
+    if image_manifest(bundle, jobs) != manifest:
+        sys.exit('the copied images do not hash as their sources did: render again')
     (bundle / 'images.sha256').write_text(manifest, encoding='utf-8', newline='\n')
     log = src / 'render_log.csv'
     build['render'] = {'tool_commit': tool_commit(), 'at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
@@ -1053,7 +1102,8 @@ def cmd_render(args):
                        'bytes': sum((bundle / ln.split('  ', 1)[1]).stat().st_size for ln in manifest.splitlines()),
                        'render_log_sha256': sha256_file(log) if log.exists() else None,
                        'source': 'local store' if args.store else 'worker output (ingested)'}
-    void_pages(bundle, build.pop('pages', None))     # pages built on other images are void
+    if pages:
+        build['pages'] = pages
     write_json(bundle / 'build.json', build)
     publish(bundle, 'build.json', key_pano_ids(bundle))
     print(f'{len(want_img)} photos, {len(want_eq)} look-around panoramas, {build["render"]["bytes"] / 1e6:.0f} MB')
@@ -1108,9 +1158,14 @@ def cmd_page(args):
     if sha256_file(bundle / 'render_jobs.json') != build['render_jobs_sha256']:
         sys.exit('render_jobs.json differs from the one plan recorded')
     jobs = read_json(bundle / 'render_jobs.json')
+    missing = missing_images(bundle, jobs)
+    if missing:
+        sys.exit(f'{len(missing)} planned images are missing, e.g. {missing[:3]}: render again')
     strays = stray_images(bundle, jobs)
     if strays:
-        sys.exit(f'{len(strays)} files in img/ or pano/ are not in the plan, e.g. {strays[:3]}: render again')
+        sys.exit(f'{len(strays)} entries in img/ or pano/ are not in the plan, e.g. {strays[:3]}: delete them '
+                 '(an OS file such as Thumbs.db is safe to delete), or render again, which voids the page '
+                 'if the images changed')
     manifest = image_manifest(bundle, jobs)
     if sha256_text(manifest) != build['render']['images_sha256']:
         sys.exit('the images differ from the ones render recorded (images.sha256): refusing to build a page on them')
@@ -1360,6 +1415,8 @@ def main(argv=None):
     p.add_argument('--seen-before', default='', help='card ids already opened on the artifact page (J4)')
     p.add_argument('--seen-before-note', default='', help='where the --seen-before ids came from')
     p.add_argument('--practice', action='store_true', help='a practice key, into the practice bundle (J6)')
+    p.add_argument('--replace-pages', action='store_true',
+                   help='replace a plan that has a page built on it (voids the page: its ratings cannot be scored)')
     p.add_argument('--bundle')
     p = sub.add_parser('render', help='cut the photos and panoramas, or ingest the worker\'s output')
     g = p.add_mutually_exclusive_group(required=True)
