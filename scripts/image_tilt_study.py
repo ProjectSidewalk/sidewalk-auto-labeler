@@ -36,8 +36,8 @@ SfM's own error, so the errors are agreement, not accuracy; `rel_err_deg` (the v
 estimate against the estimator's own 0 degree estimate, rotated by the known tilt) cancels
 both the SfM residual and any per-scene bias.
 
-Commands (run from the repo root, in a venv with numpy, pillow, opencv-python-headless and,
-for geocalib, torch + geocalib; none of these extras is in requirements.txt):
+Commands (run from the repo root; numpy, pillow, OpenCV and torch are in requirements.txt,
+GeoCalib is not: docs/image-tilt-study.md section 6 has the pinned install):
 
     python scripts/image_tilt_study.py synthetic --panos <dir of pano/<id>.js> \
         --results runs/laurens/results.jsonl --out <scratch>/synthetic.csv
@@ -46,7 +46,7 @@ for geocalib, torch + geocalib; none of these extras is in requirements.txt):
     python scripts/image_tilt_study.py report <scratch>/synthetic.csv <scratch>/laurens.csv
     python scripts/image_tilt_study.py estimate --panos <dir> --out <file>.csv
         # per-pano estimates (pano_id, estimator, tilt_deg, direction, confidence); prints
-        # only the row count, so it can write a sealed file for a blind sheet unread.
+        # only the row count, so the estimates can be made without reading them.
 
 `--estimators lines,geocalib` picks estimators (default both; geocalib is skipped with a
 note if it cannot be imported). Pano inputs are the review-sheet `pano/<id>.js` files
@@ -515,6 +515,8 @@ def make_estimators(names):
                 print(f'geocalib unavailable, skipped: {type(e).__name__}: {e}', file=sys.stderr)
         else:
             sys.exit(f'unknown estimator {name!r}')
+    if not ests:
+        sys.exit('no estimator could be loaded; nothing written')
     return ests
 
 
@@ -580,7 +582,27 @@ def _fmt(v, nd=3):
     return '' if v is None else (f'{v:.{nd}f}' if isinstance(v, float) else v)
 
 
+def parse_shard(text):
+    """'k/n' -> (k, n), refusing anything but 0 <= k < n (shards count from 0)."""
+    try:
+        k, n = (int(x) for x in text.split('/'))
+    except ValueError:
+        sys.exit(f'--shard {text!r}: expected k/n, e.g. 0/3')
+    if not 0 <= k < n:
+        sys.exit(f'--shard {text!r}: k must be from 0 to n - 1')
+    return k, n
+
+
+def refuse_in_repo(out, what):
+    """The resolved output path; exits if it is this checkout or anywhere inside it."""
+    out = Path(out).resolve()
+    if out == ROOT or ROOT in out.parents:
+        sys.exit(f'refusing to write {what} inside the repository')
+    return out
+
+
 def cmd_synthetic(args):
+    k, n = parse_shard(args.shard)
     files = pano_files(args.panos)
     poses = sfm_rotations(args.results, set(files))
     ests = make_estimators(args.estimators.split(','))
@@ -593,7 +615,6 @@ def cmd_synthetic(args):
         out.parent.mkdir(parents=True, exist_ok=True)
         with open(out, 'w', newline='', encoding='utf-8') as fh:
             csv.DictWriter(fh, fieldnames=FIELDS).writeheader()
-    k, n = (int(x) for x in args.shard.split('/'))
     for idx, pid in enumerate(sorted(files)):
         if idx % n != k:
             continue
@@ -618,9 +639,9 @@ def cmd_synthetic(args):
                 if r['up'] is not None:
                     row['est_tilt'], row['est_dir'] = tilt_and_direction(r['up'])
                     row['err_deg'] = float(angle_deg(r['up'], true_up))
-                    if vname == 'zero':
+                    if vname == 'zero':          # the reference itself: no rel_err_deg
                         zero_up = r['up']
-                    if zero_up is not None:
+                    elif zero_up is not None:
                         row['rel_err_deg'] = float(angle_deg(r['up'], Q.T @ zero_up))
                 rows.append(row)
             with open(out, 'a', newline='', encoding='utf-8') as fh:   # one pano at a time
@@ -656,9 +677,7 @@ def cmd_laurens(args):
 
 def cmd_estimate(args):
     """Per-pano estimates only. Prints the row count and nothing else about the panos."""
-    out = Path(args.out).resolve()
-    if ROOT in out.parents:
-        sys.exit('refusing to write per-pano estimates inside the repository')
+    out = refuse_in_repo(args.out, 'per-pano estimates')
     files = pano_files(args.panos)
     ests = make_estimators(args.estimators.split(','))
     rows = []
@@ -721,7 +740,8 @@ def cmd_report(args):
                     continue
                 ok = [r for r in b if r['err_deg'] is not None]
                 err = [r['err_deg'] for r in ok]
-                rel = [r['rel_err_deg'] for r in ok if r['rel_err_deg'] is not None]
+                # 'zero' is rel_err's reference (older CSVs hold a 0 for it)
+                rel = [r['rel_err_deg'] for r in ok if r['rel_err_deg'] is not None and r['variant'] != 'zero']
                 de = [dir_diff_deg(r['est_dir'], r['true_dir']) for r in ok if r['true_tilt'] >= 5]
                 print(f'| {e} | {lo}-{hi} | {len(b)} | {len(b) - len(ok)} | {_pct(err, 50):.2f} | '
                       f'{_pct(err, 90):.2f} | {_pct(rel, 50):.2f} | {_pct(rel, 90):.2f} | '
@@ -779,7 +799,7 @@ PAIR_SHEET = 'tilt_pair_225'
 PAIR_SEED = 'tilt_pair_225:20261212'
 PAIR_VERDICTS = [('a', 'A'), ('b', 'B'), ('same', 'same'), ('cant_tell', "can't tell")]
 PAIR_QUESTION = 'which looks more upright?'
-PAIR_MAPPING = 'pair_mapping.csv'          # the hidden answer key; never referenced by the page
+PAIR_MAPPING = 'pair_mapping.csv'          # the answer key, beside the page; the page does not name it
 PAIR_INTRO = '''<p>Each card shows the same Mapillary panorama twice, as two strips of four level views (front, right,
 back and left, each a 90&deg; window as a level camera would see it). Thin cyan lines are true verticals and the red
 line is the level horizon. One strip is the panorama as captured; the other has been rotated by an automatic tilt
@@ -820,21 +840,23 @@ def read_estimates(path, estimator):
     return out
 
 
-def levelled_equirect(eq, up):
-    """The equirect re-rendered so `up` (pano frame) becomes the image's up, keeping the
-    camera heading at the centre column. Bilinear; same size as the input."""
-    import cv2
-    h, w = eq.shape[:2]
-    src = PanoSource(eq).with_frame(rotation_taking(LEVEL_UP, up))
-    lon = ((np.arange(w) + 0.5) / w - 0.5) * 2 * np.pi
-    lat = (0.5 - (np.arange(h) + 0.5) / h) * np.pi
-    LON, LAT = np.meshgrid(lon, lat)
-    b = np.stack([np.cos(LAT) * np.sin(LON), -np.sin(LAT), np.cos(LAT) * np.cos(LON)], -1) @ src.M.T
-    blon = np.arctan2(b[..., 0], b[..., 2])
-    blat = np.arctan2(-b[..., 1], np.hypot(b[..., 0], b[..., 2]))
-    mx = np.mod((blon / (2 * np.pi) + 0.5) * w - 0.5, w).astype(np.float32)
-    my = np.clip((0.5 - blat / np.pi) * h - 0.5, 0, h - 1).astype(np.float32)
-    return cv2.remap(src.eq_pad, mx, my, cv2.INTER_LINEAR)
+def pair_strips(eq, up, trs):
+    """(as captured, levelled) card strips of one equirect, as PIL images. `up` is the estimated
+    world-up in the pano frame; the levelled strip is drawn in the frame where it is straight up.
+
+    Both strips are sampled once, straight from the equirect, by the same renderer
+    (tilt_review_sheet.level_grid_strip). Never level through an intermediate equirect: the
+    second resample softens the levelled strip, which tells a rater which one it is
+    (docs/image-tilt-study.md, "The pair sheet's sharpness cue").
+
+    The levelling rotation is the minimal one. It keeps the camera's heading in the front view
+    when the tilt is along or across that heading; for a diagonal tilt the front view turns
+    (by at most 0.4 degrees at 10 degrees of tilt and 10 at 45, and by more beyond).
+    """
+    from PIL import Image
+    img = Image.fromarray(eq)
+    return (trs.level_grid_strip(img),
+            trs.level_grid_strip(img, frame=rotation_taking(LEVEL_UP, up)))
 
 
 def _sheet_modules(module_dir):
@@ -850,7 +872,9 @@ def _sheet_modules(module_dir):
 
 
 def build_pair_sheet(panos_dir, estimates_csv, estimator, out, module_dir=None):
-    """Write the 2AFC page (index.html, img/<card>.jpg) and the hidden pair_mapping.csv to out.
+    """Write the 2AFC page (index.html, img/<card>.jpg) and the answer key, pair_mapping.csv, to out.
+    The page does not carry the key, but a card's order is a hash of PAIR_SEED and its pano id, and
+    both are public: this hides the order from a cooperative rater, not from someone who looks for it.
     Returns (number of cards, number skipped for lack of an estimate)."""
     from PIL import Image, ImageDraw
     review_sheet, trs = _sheet_modules(module_dir)
@@ -864,8 +888,7 @@ def build_pair_sheet(panos_dir, estimates_csv, estimator, out, module_dir=None):
     cards, mapping = [], []
     for i, pid in enumerate(ids, 1):
         eq = load_equirect(files[pid])
-        orig = trs.level_grid_strip(Image.fromarray(eq))
-        lev = trs.level_grid_strip(Image.fromarray(levelled_equirect(eq, up_from_tilt(*est[pid]))))
+        orig, lev = pair_strips(eq, up_from_tilt(*est[pid]), trs)
         a, b = (orig, lev) if order[pid] == 'original' else (lev, orig)
         w, h = a.size
         card = Image.new('RGB', (w, 2 * h + 8), (255, 255, 255))
@@ -904,32 +927,116 @@ def build_pair_sheet(panos_dir, estimates_csv, estimator, out, module_dir=None):
 
 def cmd_pair_sheet(args):
     """Prints only counts, never which version is A."""
-    n, skipped = build_pair_sheet(args.panos, args.estimates, args.estimator, args.out, args.sheet_modules)
-    print(f'wrote {n} cards ({skipped} skipped, no estimate) to {Path(args.out) / "index.html"}; '
+    out = refuse_in_repo(args.out, 'a pair sheet (imagery and its answer key)')
+    n, skipped = build_pair_sheet(args.panos, args.estimates, args.estimator, out, args.sheet_modules)
+    print(f'wrote {n} cards ({skipped} skipped, no estimate) to {out / "index.html"}; '
           f'answer key {PAIR_MAPPING} beside it (keep it away from the rater)')
 
 
 # ----------------------------------------------------------------------------- scoring vs a rater
 
+def _tilts(values):
+    """Tilts as an array, a missing estimate (None) as -inf: never above a threshold."""
+    return np.array([-np.inf if v is None else float(v) for v in values])
+
+
 def best_threshold(tilts_pos, tilts_neg):
     """The tilt threshold t (call 'tilted' when tilt > t) that maximises balanced accuracy
     between positives (rater said tilted) and negatives (rater said fine); a missing estimate
-    (None) is never called tilted. Ties go to the larger t. Returns (t, balanced accuracy).
+    (None) is never called tilted. Candidates are 0 and the tilts themselves, so t is the lower
+    edge of its plateau (plateau_end gives the upper one). Ties go to the larger t. Returns
+    (t, balanced accuracy).
 
     Example:
-        >>> best_threshold([20.0, 40.0], [1.0, 2.0, 30.0])  # doctest: +ELLIPSIS
-        (2.0, 0.833...)
+        >>> t, ba = best_threshold([20.0, 40.0], [1.0, 2.0, 30.0])
+        >>> t, round(ba, 3)
+        (2.0, 0.833)
+        >>> best_threshold([5.0, 20.0], [3.0, 10.0])      # 3 and 10 both give 0.75
+        (10.0, 0.75)
     """
-    cands = sorted({0.0} | {float(t) for t in list(tilts_pos) + list(tilts_neg) if t is not None})
-    best = None
-    for t in cands:
-        tpr = sum(1 for v in tilts_pos if v is not None and v > t) / max(len(tilts_pos), 1)
-        tnr = sum(1 for v in tilts_neg if v is None or v <= t) / max(len(tilts_neg), 1)
-        ba = (tpr + tnr) / 2
-        if best is None or ba >= best[1] - 1e-12:
-            if best is None or ba > best[1] + 1e-12 or t > best[0]:
-                best = (t, ba)
-    return best
+    pos, neg = _tilts(tilts_pos), _tilts(tilts_neg)
+    cands = np.unique(np.concatenate([[0.0], pos, neg]))
+    cands = cands[cands >= 0]
+    tpr = (pos[:, None] > cands).sum(0) / max(len(pos), 1)
+    tnr = (neg[:, None] <= cands).sum(0) / max(len(neg), 1)
+    ba = (tpr + tnr) / 2
+    i = int(np.flatnonzero(ba >= ba.max() - 1e-12)[-1])
+    return float(cands[i]), float(ba[i])
+
+
+def plateau_end(t, tilts_pos, tilts_neg):
+    """The smallest tilt above t: every threshold from t up to, not including, it makes the same
+    calls. None if no tilt is above t."""
+    above = [v for v in list(tilts_pos) + list(tilts_neg) if v is not None and v > t]
+    return min(above) if above else None
+
+
+def leave_one_out(tilts_pos, tilts_neg):
+    """(positives missed, negatives called tilted) when each card is called by the best_threshold
+    of the other cards."""
+    pos, neg = list(tilts_pos), list(tilts_neg)
+    missed = sum(1 for i, v in enumerate(pos)
+                 if v is None or v <= best_threshold(pos[:i] + pos[i + 1:], neg)[0])
+    false = sum(1 for i, v in enumerate(neg)
+                if v is not None and v > best_threshold(pos, neg[:i] + neg[i + 1:])[0])
+    return missed, false
+
+
+def bootstrap_threshold(tilts_pos, tilts_neg, n=5000, seed=SEED):
+    """2.5th and 97.5th percentiles of best_threshold over n resamples of the cards, drawn with
+    replacement within each verdict."""
+    pos, neg = np.array(tilts_pos, dtype=object), np.array(tilts_neg, dtype=object)
+    rng = np.random.default_rng(seed)
+    ts = [best_threshold(rng.choice(pos, len(pos)), rng.choice(neg, len(neg)))[0] for _ in range(n)]
+    return tuple(float(v) for v in np.percentile(ts, [2.5, 97.5]))
+
+
+def exact_interval(k, n, conf=0.95):
+    """Clopper-Pearson interval for k of n, by bisection on the binomial tails.
+
+    Example:
+        >>> [round(v, 3) for v in exact_interval(5, 5)]
+        [0.478, 1.0]
+    """
+    def at_most(j, p):
+        return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(j + 1))
+
+    def solve(j, target):            # at_most(j, p) falls from 1 to 0 as p grows
+        lo, hi = 0.0, 1.0
+        for _ in range(60):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if at_most(j, mid) > target else (lo, mid)
+        return lo
+    a = (1 - conf) / 2
+    return (solve(k - 1, 1 - a) if k else 0.0), (solve(k, a) if k < n else 1.0)
+
+
+def auc(tilts_pos, tilts_neg):
+    """The chance that a random positive has the larger tilt than a random negative (ties count
+    half; a missing estimate ranks below every tilt)."""
+    pos, neg = _tilts(tilts_pos)[:, None], _tilts(tilts_neg)
+    return float((pos > neg).mean() + (pos == neg).mean() / 2)
+
+
+def _print_threshold_uncertainty(pos, neg, t):
+    """How far the best threshold t can be trusted: plateau, exact intervals, leave-one-out, bootstrap."""
+    end = plateau_end(t, pos, neg)
+    tp = sum(1 for x in pos if x is not None and x > t)
+    fp = sum(1 for x in neg if x is not None and x > t)
+
+    def ci(k, n):
+        lo, hi = exact_interval(k, n)
+        return f'{k}/{n} (exact 95% interval {100 * lo:.1f}% to {100 * hi:.1f}%)'
+    if end is not None:
+        print(f'Every threshold from {t:.3f} up to, not including, {end:.3f} makes the same calls '
+              f'(midpoint {(t + end) / 2:.2f}).')
+    missed, false = leave_one_out(pos, neg)
+    lo, hi = bootstrap_threshold(pos, neg)
+    n = len(pos) + len(neg)
+    print(f'In-sample at that threshold: tilted called tilted {ci(tp, len(pos))}, fine called tilted '
+          f'{ci(fp, len(neg))}, {len(pos) - tp + fp} errors in {n}. Leave one card out: '
+          f'{missed + false} errors in {n} ({missed} tilted missed, {false} fine called tilted). '
+          f'Bootstrap 95% range of the threshold (5000 resamples within each verdict): {lo:.1f} to {hi:.1f} deg.\n')
 
 
 def cmd_score_sheet(args):
@@ -973,10 +1080,11 @@ def cmd_score_sheet(args):
         neg = [e.get(p) for p in ids if verdict[p] == 'fine']
         t, ba = best_threshold(pos, neg)
         print(f'\nBest threshold (balanced accuracy, cant_tell left out): tilted when tilt > {t:.2f} deg, '
-              f'balanced accuracy {ba:.2f}.\n')
+              f'balanced accuracy {ba:.2f}. AUC {auc(pos, neg):.4f}.')
+        _print_threshold_uncertainty(pos, neg, t)
         print('| threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted '
               '| rater fine, called fine |\n|---|---|---|---|---|')
-        for th in sorted({t, 3.0, 10.0, 15.0, 30.0}):
+        for th in sorted({t, 3.0, 10.0, 15.0, 30.0} | set(args.threshold or [])):
             tp = sum(1 for x in pos if x is not None and x > th)
             fp = sum(1 for x in neg if x is not None and x > th)
             print(f'| > {th:.2f} | {tp} | {len(pos) - tp} | {fp} | {len(neg) - fp} |')
@@ -995,7 +1103,7 @@ def cmd_score_sheet(args):
     for n in names:
         t = [est[n].get(p) for p in ot]
         ok = [x for x in t if x is not None]
-        print(f'| {n} | {_pct(ok, 50):.1f} | {_pct(ok, 90):.1f} | {max(ok):.1f} | '
+        print(f'| {n} | ' + (f'{_pct(ok, 50):.1f} | {_pct(ok, 90):.1f} | {max(ok):.1f}' if ok else '- | - | -') + ' | '
               f'{sum(1 for x in ok if x > 10)} | {sum(1 for x in ok if x > 30)} |')
     if flags:
         print('\n#### Flagged cards\n')
@@ -1034,7 +1142,7 @@ def main(argv=None):
         if name != 'estimate':
             p.add_argument('--results', required=True, help='results.jsonl holding the SfM poses')
         if name == 'synthetic':
-            p.add_argument('--shard', default='0/1', help='k/n: only every n-th pano from the k-th, '
+            p.add_argument('--shard', default='0/1', help='k/n, k from 0: only every n-th pano from the k-th, '
                            'to run several processes in parallel; concatenate the CSVs for report')
     p = sub.add_parser('report')
     p.add_argument('csv', nargs='+')
@@ -1042,7 +1150,7 @@ def main(argv=None):
     p.add_argument('--panos', required=True, help='directory of pano/<id>.js (or .jpg) equirects')
     p.add_argument('--estimates', required=True, help='an `estimate` CSV')
     p.add_argument('--estimator', default='geocalib')
-    p.add_argument('--out', required=True, help='output directory (page, img/, hidden pair_mapping.csv)')
+    p.add_argument('--out', required=True, help='output directory outside the repo (page, img/, pair_mapping.csv)')
     p.add_argument('--sheet-modules', help='directory holding review_sheet.py and tilt_review_sheet.py '
                    '(default: scripts/ here)')
     p = sub.add_parser('score-sheet', help='estimates vs a rater\'s fine/tilted verdicts on the tilt sheet')
@@ -1051,6 +1159,8 @@ def main(argv=None):
     p.add_argument('--selection', required=True, help='the sheet\'s selection.csv (strata, SfM tilt)')
     p.add_argument('--flag', action='append', help='a pano id to flag (e.g. exposed before rating); repeatable')
     p.add_argument('--reference-sequence', help='flag every card in this Mapillary sequence')
+    p.add_argument('--threshold', type=float, action='append', help='also count calls at this threshold; '
+                   'repeatable (the committed estimates\' plateau midpoint is 8.29)')
     p.add_argument('--disagreements', action='store_true', help='also list each disagreement per card')
     args = ap.parse_args(argv)
     {'synthetic': cmd_synthetic, 'laurens': cmd_laurens, 'estimate': cmd_estimate,
