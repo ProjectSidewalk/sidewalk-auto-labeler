@@ -277,6 +277,7 @@ def test_score_reproduces_b1s_rule_on_a_toy_export(tmp_path, monkeypatch):
     flags; the seen-before and flagged-card shares leave out the right cards. Kills: can't tell in the
     denominator, a normal-approximation interval, calibration on the wrong group or threshold."""
     monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    monkeypatch.setattr(R, 'DEFAULT_BUNDLE', tmp_path)          # only the main bundle publishes
     R.cmd_score(toy_bundle(tmp_path))
     s = json.loads((tmp_path / 'score.json').read_text(encoding='utf-8'))
     d1 = s['groups']['D1']
@@ -340,3 +341,376 @@ def test_render_worker_is_byte_identical_to_the_repo():
     jobs = {'version': 1, 'geometry': {}, 'panos': [{'pano_id': 'x', 'crops': [{'name': 'c1_1'}], 'equirects': ['c1_1']}]}
     import os
     assert rr.outputs(jobs['panos'][0], 'o') == [os.path.join('o', 'img', 'c1_1.jpg'), os.path.join('o', 'equirect', 'c1_1.jpg')]
+
+
+# --- review 1 (PR 236): the lines S5 found unpinned --------------------------------------------------
+
+def test_doctests_run():
+    """The docstring examples of the sheet and the page module stay true (pytest does not collect them
+    by itself; review 1 N2). Kills: aim_stations without its end inset, among others."""
+    import doctest
+    for mod in (R, review_sheet):
+        r = doctest.testmod(mod)
+        assert r.attempted > 0 and r.failed == 0, mod.__name__
+
+
+def test_aim_stations_inset_and_count():
+    """n = clamp(1 + ceil(L / 12), 2, 5) aim points, from e = min(4 m, L / 4) inside each end.
+    Kills: no end inset, a fixed count."""
+    assert R.aim_stations(0.0, 21.0) == [4.0, 10.5, 17.0]
+    assert R.aim_stations(10.0, 18.0) == [12.0, 16.0]                     # L 8: e = 2, n = 2
+    assert R.aim_stations(10.0, 70.0) == [14.0, 27.0, 40.0, 53.0, 66.0]   # L 60: n capped at 5
+    assert len(R.aim_stations(0.0, 30.0)) == 4                            # 1 + ceil(2.5)
+
+
+@pytest.mark.parametrize('side,heading', [('left', 70.0), ('right', 200.0)])
+def test_crop_heading_yaw_and_pins_are_bearing_minus_pano_heading(side, heading):
+    """For a pano whose centre column faces ``heading``, a compass bearing b sits at b - heading in the
+    pano: the crop's heading_rel, the look-around's yaw and each gate pin's yaw are that, recomputed here
+    from the camera, aim and gate positions. A dot painted in a synthetic pano at the aim point's direction
+    lands on the crop's centre column. Kills: heading_rel = bearing + heading, the yaw's sign flipped, a pin
+    yaw of bearing + heading."""
+    st = street()
+    panos = [pano(f'p{i}', st, s, 0.5 if side == 'left' else -0.5, heading) for i, s in enumerate((18.0, 30.0, 42.0))]
+    card = R.plan_card('c001', key_card(side), st, panos, set())
+    page = R.page_card(card, 1, 1)
+    g, sg = card['geom'], card['side_sign']
+    for ph, out in zip(card['photos_out'], page['photos']):
+        vb = math.degrees(math.atan2(ph['aim_en'][0] - ph['cam_en'][0], ph['aim_en'][1] - ph['cam_en'][1]))
+        rel = (vb - heading + 180.0) % 360.0 - 180.0
+        assert ph['heading_rel'] == pytest.approx(rel, abs=1e-9)
+        assert out['yaw'] == pytest.approx(rel, abs=0.006)
+        for pin, s_gate in zip(out['pins'], (card['s_a'], card['s_b'])):
+            foot = g.xy(s_gate, sg * R.D_AIM)
+            pb = math.degrees(math.atan2(foot[0] - ph['cam_en'][0], foot[1] - ph['cam_en'][1]))
+            assert pin['yaw'] == pytest.approx((pb - heading + 180.0) % 360.0 - 180.0, abs=0.006)
+    ph = card['photos_out'][0]
+    W, H = 1024, 512
+    xn = (0.5 + R.norm180(R.bearing_deg(ph['aim_en'][0] - ph['cam_en'][0], ph['aim_en'][1] - ph['cam_en'][1])
+                          - heading) / 360.0) % 1.0
+    img = np.zeros((H, W, 3), np.uint8)
+    img[:, int(xn * W) - 1:int(xn * W) + 2] = 255                       # a vertical stripe at the aim's bearing
+    crop = rr.render_crop(img, ph['heading_rel'], R.CROP_PITCH, 200, R.CROP_FOV)
+    cols = np.nonzero(crop[100, :, 0] > 128)[0]
+    assert len(cols) and abs(cols.mean() + 0.5 - 100) < 3
+
+
+def gate_groups(marks):
+    """A photo's marks split per gate: gate_marks appends a gate's polylines, then its letter."""
+    out, cur = {}, []
+    for m in marks:
+        cur.append(m)
+        if m['kind'] == 'label':
+            out[m['text']] = cur
+            cur = []
+    return out
+
+
+@pytest.mark.parametrize('side', ['left', 'right'])
+def test_gate_letters_sit_left_to_right_and_arrows_point_into_the_stretch(side):
+    """In every photo, a drawn gate A's letter is left of gate B's, and each gate's arrow (from the post's
+    foot to its tip) points toward the other gate. Kills: letters swapped in the marks, the arrow pointing
+    out of the stretch."""
+    st = street()
+    d = 0.5 if side == 'left' else -0.5
+    panos = [pano(f'p{i}', st, s, d) for i, s in enumerate((19.0, 25.0, 31.0))]
+    card = R.plan_card('c001', key_card(side, 20.0, 30.0), st, panos, set())
+    n_both = n_arrows = 0
+    for ph in card['photos']:
+        gg_ = gate_groups(ph['marks'])
+        assert set(gg_) == {L for L in 'AB' if ph['gates'][L]['drawn']}
+        if len(gg_) == 2:
+            n_both += 1
+            assert gg_['A'][-1]['x'] < gg_['B'][-1]['x']
+        for L, ms in gg_.items():
+            shaft = next((m for m in ms if m['kind'] == 'polyline' and m['role'] == 'arrow'), None)
+            if shaft is None:
+                continue
+            n_arrows += 1
+            (x0, _), (x1, _) = shaft['points'][:2]
+            assert (x1 > x0) if L == 'A' else (x1 < x0), (L, shaft)
+    assert n_both >= 1 and n_arrows >= 2
+
+
+def test_gate_far_reads_the_nearest_camera_that_drew_the_gate():
+    """gate_far flags a gate drawn only from beyond 8 m along the street: a gate also drawn from nearer is
+    not far. Kills: gate_far taken from the farthest view."""
+    st = street()
+    panos = [pano(f'p{i}', st, s, 0.5) for i, s in enumerate((19.0, 31.0))]
+    card = R.plan_card('c001', key_card('left', 20.0, 30.0), st, panos, set())
+    seen = [v for v in card['gates_seen'].values() if v]
+    assert seen and all(min(v) <= R.GATE_NEAR for v in seen)
+    assert any(max(v) > R.GATE_NEAR for v in seen)            # a farther view also drew one: not far
+    assert 'gate_far' not in card['flags']
+
+
+@pytest.mark.parametrize('side', ['left', 'right'])
+def test_minimap_puts_a_on_the_left(side):
+    """The minimap's gate letter A is left of B. Kills: the map mirrored (A on the right)."""
+    import re
+    st = street()
+    panos = [pano(f'p{i}', st, s, 0.5 if side == 'left' else -0.5) for i, s in enumerate((18.0, 30.0, 42.0))]
+    card = R.plan_card('c001', key_card(side), st, panos, set())
+    svg = R.page_card(card, 1, 1)['minimap_svg']
+    x = {m.group(2): float(m.group(1)) for m in re.finditer(r'class="nsm-gate-label" x="([-\d.]+)"[^>]*>([AB])<', svg)}
+    assert x['A'] < x['B']
+
+
+def test_check_private_refuses_face_ids_and_groups():
+    """Kills: check_private reading only groups (a face id, or a key's city prefix, written to the page)."""
+    for text in ('{"face_uid": "x"}', '"columbus:12:left"', '{"group": "D1"}'):
+        with pytest.raises(SystemExit):
+            R.check_private(text, set(), 'x')
+    R.check_private('{"photos": []}', {'P1'}, 'x')
+
+
+def test_b1_rule_is_strict_at_one_half():
+    """B1: a lower bound of exactly 0.5 is not 'correct detections', an upper bound of exactly 0.5 is not
+    'false alarms'. Kills: >= in place of >."""
+    assert R.b1_reading({'D1': {'wilson95': [0.5, 0.9]}})['reading'] == 'inconclusive'
+    assert R.b1_reading({'D1': {'wilson95': [0.1, 0.5]}})['reading'] == 'inconclusive'
+
+
+def test_precision_rescore_counts_reviewed_present_flags_rated_missing():
+    """B1's secondary: Columbus test partial vs present only; R flags R_call 1, Q flags q75 <= 0.28; a
+    present side flagged and rated missing (D1 or D2) moves to a true detection, one rated present or
+    can't tell does not, nor a C1 side. ``applies`` only on the correct-detections reading.
+    Kills: D1 only, every rated card counted missing, the Q threshold moved."""
+    rows = [dict(city='columbus', split='test', tier=t, face_uid=f, R_call=rc, q75=q)
+            for t, f, rc, q in (('partial', 'f1', '1', '0.2'), ('present_clean', 'f2', '1', '0.2'),
+                                ('present_mixed', 'f3', '1', '0.2'), ('present_clean', 'f4', '1', '0.2'),
+                                ('present_clean', 'f5', '0', '0.40'), ('present_clean', 'f6', '1', '0.2'),
+                                ('partial', 'f7', '0', '0.9'))]
+    rows += [dict(city='columbus', split='dev', tier='present_clean', face_uid='f8', R_call='1', q75='0.1'),
+             dict(city='laurens', split='test', tier='present_clean', face_uid='f9', R_call='1', q75='0.1'),
+             dict(city='columbus', split='test', tier='absent', face_uid='f10', R_call='1', q75='0.1')]
+    key = {'cards': {'c1': {'face_uid': 'f2', 'group': 'D1'}, 'c2': {'face_uid': 'f3', 'group': 'D2'},
+                     'c3': {'face_uid': 'f4', 'group': 'D1'}, 'c4': {'face_uid': 'f5', 'group': 'D1'},
+                     'c5': {'face_uid': 'f6', 'group': 'C1'}, 'c8': {'face_uid': 'f8', 'group': 'D1'}}}
+    verdicts = {'c1': 'missing_all', 'c2': 'missing_part', 'c3': 'present', 'c4': 'missing_all',
+                'c5': 'missing_all', 'c8': 'missing_all'}
+    out = R.rescore_precision(rows, key, verdicts)
+    assert out['R'] == {'flagged': 5, 'precision': 0.2, 'precision_rescored': 0.6,
+                        'present_flags_rated_missing': 2, 'false_alarms': 4}
+    assert out['Q']['flagged'] == 5 and out['Q']['present_flags_rated_missing'] == 2   # f5 (q75 0.40) not flagged
+    yes = R.precision_rescore_block({'reading': R.CORRECT_DETECTIONS}, out)
+    no = R.precision_rescore_block({'reading': 'inconclusive'}, out)
+    assert yes['applies'] is True and no['applies'] is False and no['R'] == out['R']
+
+
+def test_score_refuses_another_sheet_a_changed_key_and_unknown_answers(tmp_path, monkeypatch):
+    """Kills: score skipping the sheet check, the key-hash check, or the check on unknown answers."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    d = tmp_path / 'sheet'
+    d.mkdir()
+    a = toy_bundle(d)
+    v = json.loads((d / 'verdicts__jonf.json').read_text(encoding='utf-8'))
+    (d / 'verdicts__jonf.json').write_text(json.dumps(dict(v, sheet='tilt_check_223')), encoding='utf-8')
+    with pytest.raises(SystemExit, match='sheet'):
+        R.cmd_score(a)
+    d = tmp_path / 'key'
+    d.mkdir()
+    a = toy_bundle(d)
+    with open(d / 'cards_key.json', 'a', encoding='utf-8') as f:
+        f.write(' ')
+    with pytest.raises(SystemExit, match='key'):
+        R.cmd_score(a)
+    d = tmp_path / 'answers'
+    d.mkdir()
+    toy_bundle(d)
+    v = json.loads((d / 'verdicts__jonf.json').read_text(encoding='utf-8'))
+    v['verdicts']['c001'] = 'probably'
+    (d / 'verdicts__jonf.json').write_text(json.dumps(v), encoding='utf-8')
+    with pytest.raises(SystemExit, match='unknown answers'):
+        R.cmd_score(NS(bundle=str(d), rater='jonf', verdicts=None, interim=False))
+
+
+# --- plan, render, page end to end on toy inputs (no store, no network) ---------------------------------
+
+def toy_inputs(tmp_path, monkeypatch, shift=0.0):
+    """Pinned-looking inputs for cmd_plan: two cards on one street, panos near both, a store list. The pins
+    are monkeypatched to these files' hashes. ``shift`` moves the panos (a different plan)."""
+    import gzip
+    import hashlib
+    st = street(300.0)
+    lng1 = st[1]['coords'][1][0]
+    feats = [{'type': 'Feature', 'properties': {'street_edge_id': 1, 'status': 'open'},
+              'geometry': {'type': 'LineString', 'coordinates': [[LNG0, LAT0], [lng1, LAT0]]}}]
+    with gzip.open(tmp_path / 'streets.geojson.gz', 'wt', encoding='utf-8') as f:
+        json.dump({'type': 'FeatureCollection', 'features': feats}, f)
+    ps = [dict(pano(f'pL{i}', st, s + shift, 0.5, 70.0), width=8192) for i, s in enumerate((18.0, 27.0, 36.0, 45.0))]
+    ps += [dict(pano(f'pR{i}', st, s + shift, -0.5, 200.0), width=8192) for i, s in enumerate((58.0, 66.0, 74.0, 82.0))]
+    (tmp_path / 'panos.json').write_text(json.dumps(ps), encoding='utf-8')
+    (tmp_path / 'store_list.txt').write_text(''.join(f'{p["pano_id"]}.jpg 123\n' for p in ps), encoding='utf-8')
+    key = {'seed': 1, 'cards': {'c001': key_card('left', views=['pL1']), 'c002': key_card('right', 60.0, 80.0)}}
+    (tmp_path / 'key.json').write_text(json.dumps(key), encoding='utf-8')
+    names = {'key': 'key.json', 'streets': 'streets.geojson.gz', 'panos': 'panos.json', 'store_list': 'store_list.txt'}
+    monkeypatch.setattr(R, 'PINS', {k: hashlib.sha256((tmp_path / n).read_bytes()).hexdigest() for k, n in names.items()})
+    return ['--key', str(tmp_path / 'key.json'), '--streets', str(tmp_path / 'streets.geojson.gz'),
+            '--panos', str(tmp_path / 'panos.json'), '--store-list', str(tmp_path / 'store_list.txt')]
+
+
+def fake_worker_output(bundle, out, stamp=True):
+    """What ns_stretch_render writes for the bundle's render_jobs.json: a 1,536 px photo per crop and a
+    4,096 x 2,048 panorama per equirect (flat colours), and the jobs stamp."""
+    import hashlib
+    jobs = R.read_json(bundle / 'render_jobs.json')
+    for sub in ('img', 'equirect'):
+        (out / sub).mkdir(parents=True, exist_ok=True)
+    for i, j in enumerate(jobs['panos']):
+        for c in j['crops']:
+            Image.new('RGB', (R.CROP_SIZE, R.CROP_SIZE), (i * 20 % 256, 90, 120)).save(out / 'img' / f'{c["name"]}.jpg')
+        for n in j['equirects']:
+            Image.new('RGB', (4096, 2048), (i * 20 % 256, 30, 30)).save(out / 'equirect' / f'{n}.jpg')
+    if stamp:
+        (out / R.JOBS_STAMP).write_text(hashlib.sha256((bundle / 'render_jobs.json').read_bytes()).hexdigest() + '\n',
+                                        encoding='utf-8')
+
+
+def test_plan_render_page_end_to_end(tmp_path, monkeypatch):
+    """plan -> render --ingest -> page on toy inputs, then what review 1 found:
+    - a re-plan that changes nothing the page binds (only --seen-before) keeps render and pages (S2);
+    - page refuses a script whose rubric differs from the one plan recorded (S3);
+    - page refuses a changed photo, a changed cards.json and a file the plan does not name (S9);
+    - render --ingest refuses worker output stamped for other jobs, or not stamped (S9), and removes
+      strays, so the manifest is the plan's files only;
+    - a re-plan that changes the photos drops render and pages and renames the void page (N9);
+    - a scratch bundle never writes the tracked docs/data copy (N1).
+    Kills: page skipping the image or cards.json check, plan dropping render/pages, page ignoring the rubric
+    hash, strays hashed into images.sha256, a scratch bundle published."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    b = tmp_path / 'bundle'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    assert not (tmp_path / 'pub').exists()                                  # N1: not the main bundle
+    out = tmp_path / 'worker'
+    fake_worker_output(b, out, stamp=False)
+    with pytest.raises(SystemExit, match='stamp'):
+        R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    (out / R.JOBS_STAMP).write_text('0' * 64 + '\n', encoding='utf-8')
+    with pytest.raises(SystemExit, match='render jobs'):
+        R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    fake_worker_output(b, out)
+    (b / 'img').mkdir()
+    (b / 'img' / 'c009_1.jpg').write_bytes(b'left by an earlier plan')
+    R.main(['render', '--ingest', str(out), '--bundle', str(b)])
+    assert not (b / 'img' / 'c009_1.jpg').exists()
+    jobs = R.read_json(b / 'render_jobs.json')
+    manifest = (b / 'images.sha256').read_text(encoding='utf-8')
+    assert [ln.split('  ')[1] for ln in manifest.splitlines()] == R.planned_images(jobs)
+    R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    build = R.read_json(b / 'build.json')
+    page = build['pages']['jonf']
+    html = (b / 'index__jonf.html').read_text(encoding='utf-8')
+    assert f'"itemsSha": "{page["items_sha256_16"]}"' in html
+    assert page['export_meta']['images_sha256'] == build['render']['images_sha256'] == R.sha256_text(manifest)
+
+    # S2: --seen-before only
+    R.main(['plan', *inputs, '--bundle', str(b), '--seen-before', 'c001'])
+    b2 = R.read_json(b / 'build.json')
+    assert b2['seen_before'] == ['c001'] and b2['render'] == build['render'] and b2['pages'] == build['pages']
+    R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    assert R.read_json(b / 'build.json')['pages']['jonf']['items_sha256_16'] == page['items_sha256_16']
+
+    # S3: another rubric in the script
+    monkeypatch.setattr(R, 'RUBRIC_SHA256', 'f' * 64)
+    with pytest.raises(SystemExit, match='rubric'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    monkeypatch.undo()
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+
+    # S9 / M30: a changed photo, a changed cards.json, a stray
+    photo = b / R.planned_images(jobs)[0]
+    good = photo.read_bytes()
+    photo.write_bytes(good + b'\0')
+    with pytest.raises(SystemExit, match='images differ'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    photo.write_bytes(good)
+    cards = (b / 'cards.json').read_text(encoding='utf-8')
+    (b / 'cards.json').write_text(cards.replace('Card 1 of 2', 'Card 1 of 3'), encoding='utf-8', newline='\n')
+    with pytest.raises(SystemExit, match='cards.json'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    (b / 'cards.json').write_text(cards, encoding='utf-8', newline='\n')
+    (b / 'pano' / 'c009_1.js').write_text('stray', encoding='ascii')
+    with pytest.raises(SystemExit, match='not in the plan'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+    (b / 'pano' / 'c009_1.js').unlink()
+    R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+
+    # N9: a plan that moves the photos voids the render and the page
+    inputs = toy_inputs(tmp_path, monkeypatch, shift=1.5)
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    b3 = R.read_json(b / 'build.json')
+    assert 'render' not in b3 and 'pages' not in b3
+    assert not (b / 'index__jonf.html').exists() and (b / 'index__jonf.void.html').exists()
+    with pytest.raises(SystemExit, match='no render'):
+        R.main(['page', '--rater', 'jonf', '--bundle', str(b)])
+
+    # N1: the main bundle does publish (and only build.json's allow-listed content)
+    monkeypatch.setattr(R, 'DEFAULT_BUNDLE', b)
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    assert (tmp_path / 'pub' / 'build.json').read_text(encoding='utf-8') == (b / 'build.json').read_text(encoding='utf-8')
+
+
+def test_plan_refuses_a_card_with_no_photo(tmp_path, monkeypatch):
+    """A card with no usable pano near any aim point has nothing to rate, and the page cannot show it:
+    plan refuses it by name (review 1 N14)."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    key = json.loads((tmp_path / 'key.json').read_text(encoding='utf-8'))
+    key['cards']['c003'] = key_card('left', 200.0, 218.0)              # no pano within 30 m of it
+    (tmp_path / 'key.json').write_text(json.dumps(key), encoding='utf-8')
+    import hashlib
+    R.PINS['key'] = hashlib.sha256((tmp_path / 'key.json').read_bytes()).hexdigest()
+    with pytest.raises(SystemExit, match=r"no usable panorama.*c003"):
+        R.main(['plan', *inputs, '--bundle', str(tmp_path / 'b')])
+
+
+def test_worker_stamps_its_output_and_checks_paths_by_component(tmp_path):
+    """The worker refuses an --out rendered for other jobs, or holding unstamped output (it resumes by file
+    name), and tells a sibling directory from one inside the store (review 1 S9, N12)."""
+    out = tmp_path / 'out'
+    rr.check_stamp(str(out), 'a' * 64)
+    assert (out / rr.JOBS_STAMP).read_text(encoding='utf-8').strip() == 'a' * 64
+    rr.check_stamp(str(out), 'a' * 64)                                    # the same jobs: resume
+    with pytest.raises(SystemExit, match='other jobs'):
+        rr.check_stamp(str(out), 'b' * 64)
+    legacy = tmp_path / 'legacy'
+    (legacy / 'img').mkdir(parents=True)
+    (legacy / 'img' / 'c001_1.jpg').write_bytes(b'x')
+    with pytest.raises(SystemExit, match='no jobs.sha256'):
+        rr.check_stamp(str(legacy), 'a' * 64)
+    assert rr.JOBS_STAMP == R.JOBS_STAMP
+    store = tmp_path / 'store'
+    store.mkdir()
+    assert rr.inside(store / 'x', store) and rr.inside(store, store)
+    assert not rr.inside(tmp_path / 'store-out', store)
+
+
+def test_worker_crops_from_the_full_pano_and_writes_the_normalized_equirect(tmp_path):
+    """render_pano cuts each photo from the store pano at full size (cropped to 2:1, never resized) and
+    writes the look-around as normalize_image leaves it. Kills: crops cut from the 4,096 px equirect."""
+    import io
+    rng = np.random.default_rng(3)
+    big = Image.fromarray(rng.integers(0, 256, (72, 150, 3), dtype=np.uint8)).resize((4800, 2304), Image.NEAREST)
+    store, out = tmp_path / 'store', tmp_path / 'out'
+    (store / 'ab').mkdir(parents=True)
+    for sub in ('img', 'equirect'):
+        (out / sub).mkdir(parents=True)
+    big.save(store / 'ab' / 'abcd.jpg', format='PNG')        # any format PIL reads; the worker opens by content
+    geom = {'crop_size': 128, 'fov_deg': 90.0, 'pitch_deg': -20.0, 'jpeg_quality': 90}
+    job = {'pano_id': 'abcd', 'crops': [{'name': 'c001_1', 'heading_rel_deg': 33.0}], 'equirects': ['c001_1']}
+    row = rr.render_pano((job, geom, str(store), str(out)))
+    assert row['status'] == 'ok' and (row['src_w'], row['src_h']) == (4800, 2304)
+
+    def jpeg(a):
+        b = io.BytesIO()
+        (a if isinstance(a, Image.Image) else Image.fromarray(a)).save(b, format='JPEG', quality=90)
+        return b.getvalue()
+
+    full = np.asarray(rr.crop_2to1(big.convert('RGB')))
+    assert full.shape[1] == 4608
+    want = rr.render_crop(full, 33.0, -20.0, 128, 90.0)
+    assert (out / 'img' / 'c001_1.jpg').read_bytes() == jpeg(want)
+    assert (out / 'equirect' / 'c001_1.jpg').read_bytes() == jpeg(rr.normalize_image(big.convert('RGB')))

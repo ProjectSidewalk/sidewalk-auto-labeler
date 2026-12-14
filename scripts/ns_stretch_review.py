@@ -151,15 +151,20 @@ def bearing_deg(de, dn):
     return math.degrees(math.atan2(de, dn)) % 360.0
 
 
+# The code a bundle's files depend on: the sheet, the worker, the page module, and what plan imports
+# (review 1 N8). A change to any of them since HEAD marks the commit '-dirty'.
+TOOL_FILES = ('scripts/ns_stretch_review.py', 'scripts/ns_stretch_render.py', 'scripts/review_sheet.py',
+              'scripts/review_sheet.js', 'scripts/review_sheet_page.html', 'scripts/vendor/PanoImageAdjustments.js',
+              'scripts/nosidewalk_side_intervals_eval.py', 'geo.py', 'ground_grid.py', 'side_intervals.py')
+
+
 def tool_commit():
-    """HEAD of this checkout, with '-dirty' when the sheet's own code differs from it."""
+    """HEAD of this checkout, with '-dirty' when the sheet's own code (TOOL_FILES) differs from it."""
     try:
         head = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=REPO_ROOT, capture_output=True, text=True,
                               check=True).stdout.strip()
-        dirty = subprocess.run(['git', 'status', '--porcelain', '--', 'scripts/ns_stretch_review.py',
-                                'scripts/ns_stretch_render.py', 'scripts/review_sheet.py', 'scripts/review_sheet.js',
-                                'scripts/review_sheet_page.html'], cwd=REPO_ROOT, capture_output=True, text=True,
-                               check=True).stdout.strip()
+        dirty = subprocess.run(['git', 'status', '--porcelain', '--', *TOOL_FILES], cwd=REPO_ROOT,
+                               capture_output=True, text=True, check=True).stdout.strip()
         return head + ('-dirty' if dirty else '')
     except (OSError, subprocess.CalledProcessError):
         return 'unknown'
@@ -806,7 +811,8 @@ def counts(cards):
         'cards': len(cards),
         'aim_points': sum(len(c['photos']) for c in cards),
         'photos': len(photos),
-        'cards_by_photos': dict(sorted(Counter(len(c['photos']) for c in cards).items())),
+        'cards_by_photos': dict(sorted(Counter(sum(p['pano_id'] is not None for p in c['photos'])
+                                               for c in cards).items())),   # photos, not aim points
         'photos_fallback': sum(p['how'] == 'fallback' for p in photos),
         'photos_repeating_a_camera': sum(sum(p['pano_id'] is not None for p in c['photos']) - len(c['cameras'])
                                          for c in cards),
@@ -849,6 +855,9 @@ def cmd_plan(args):
         edge = int(kc['street_edge_id'])
         model = {v['pano_id'] for v in kc['views']}
         cards.append(plan_card(cid, kc, streets, near_panos(usable, streets, edge), model))
+    empty = [c['card_id'] for c in cards if all(p['pano_id'] is None for p in c['photos'])]
+    if empty:          # no photo at all: nothing to rate, and the page cannot show it (review 1 N14)
+        sys.exit(f'{len(empty)} cards have no usable panorama near any aim point: {empty[:5]}')
     page = [page_card(c, i, len(cards)) for i, c in enumerate(cards, 1)]
     all_pids = {p['pano_id'] for p in usable} | {v['pano_id'] for kc in kcards.values() for v in kc['views']}
     cards_text = json.dumps(page, indent=1, ensure_ascii=False) + '\n'
@@ -897,19 +906,51 @@ def cmd_plan(args):
     old = bundle / 'build.json'
     if old.exists():
         prev = read_json(old)
-        if prev.get('cards_sha256') != build['cards_sha256'] and (prev.get('render') or prev.get('pages')):
-            print('note: cards.json changed since the last render/page: render and page again')
+        if same_plan(prev, build):
+            # Same cards, render jobs and rubric (e.g. only --seen-before changed): the images and the pages
+            # built on them still hold, so their records carry over (review 1 S2).
+            for k in ('render', 'pages'):
+                if k in prev:
+                    build[k] = prev[k]
+            if prev.get('render') or prev.get('pages'):
+                print('note: cards.json, render_jobs.json and the rubric are unchanged: render and page records kept')
+        elif prev.get('render') or prev.get('pages'):
+            void_pages(bundle, prev.get('pages'))
+            print('note: cards.json, render_jobs.json or the rubric changed since the last render/page: '
+                  'render and page again')
     write_json(bundle / 'build.json', build)
     publish(bundle, 'build.json', all_pids)
     print(json.dumps(build['counts'], indent=1))
     print(f'wrote {bundle} ({why})')
 
 
+def same_plan(prev, build):
+    """Whether a new plan leaves the earlier render and pages valid: the same cards.json, render_jobs.json and
+    rubric. (Each page's bind is the rater, the rubric, cards.json and the images, which render_jobs fixes.)"""
+    return (prev.get('cards_sha256') == build['cards_sha256']
+            and prev.get('render_jobs_sha256') == build['render_jobs_sha256']
+            and (prev.get('rubric') or {}).get('sha256') == build['rubric']['sha256'])
+
+
+def void_pages(bundle, pages):
+    """Renames each recorded page index__<rater>.html to index__<rater>.void.html once its record is dropped, so
+    nobody rates on a page that score can no longer accept (review 1 N9). Ratings stay in the browser."""
+    for rater in sorted(pages or {}):
+        page = Path(bundle) / f'index__{rater}.html'
+        if page.exists():
+            page.replace(page.with_name(f'index__{rater}.void.html'))
+            print(f'note: {page.name} no longer matches build.json: renamed to index__{rater}.void.html')
+
+
 def publish(bundle, name, pano_ids):
-    """Copies a bundle's build.json or score.json to the committed docs/data/ns_stretch_220/ (main bundle only),
-    after checking it holds no pano id or face id."""
+    """Copies a bundle's build.json or score.json to the committed docs/data/ns_stretch_220/, after checking it
+    holds no pano id or face id. Only the main bundle (DEFAULT_BUNDLE) publishes: a scratch or test bundle passed
+    with --bundle never overwrites the tracked copy (review 1 N1), and a practice bundle never does."""
     obj = read_json(bundle / name)
     if obj.get('practice'):
+        return
+    if Path(bundle).resolve() != DEFAULT_BUNDLE.resolve():
+        print(f'note: {name} not copied to {PUBLISH_DIR}: only the main bundle publishes')
         return
     text = json.dumps(obj, indent=1, ensure_ascii=False) + '\n'
     check_private(text, pano_ids, name)
@@ -928,13 +969,29 @@ def key_pano_ids(bundle):
 # render
 # =============================================================================================
 
-def image_manifest(bundle):
-    """images.sha256: one '<sha256>  <path>' line per img/*.jpg and pano/*.js, sorted."""
-    lines = []
-    for sub, pat in (('img', '*.jpg'), ('pano', '*.js')):
-        for p in sorted((bundle / sub).glob(pat)):
-            lines.append(f'{sha256_file(p)}  {sub}/{p.name}')
-    return '\n'.join(lines) + '\n'
+def planned_images(jobs):
+    """The bundle paths render_jobs.json plans, as the manifest lists them: img/<crop>.jpg then pano/<eq>.js,
+    each sorted by name."""
+    img = sorted(f'{c["name"]}.jpg' for j in jobs['panos'] for c in j['crops'])
+    eq = sorted(f'{n}.js' for j in jobs['panos'] for n in j['equirects'])
+    return [f'img/{n}' for n in img] + [f'pano/{n}' for n in eq]
+
+
+def stray_images(bundle, jobs):
+    """Files in img/ and pano/ that the plan does not name (left by an earlier plan)."""
+    want = set(planned_images(jobs))
+    have = [f'{sub}/{p.name}' for sub in ('img', 'pano') if (bundle / sub).is_dir()
+            for p in sorted((bundle / sub).iterdir())]
+    return [x for x in have if x not in want]
+
+
+def image_manifest(bundle, jobs):
+    """images.sha256: one '<sha256>  <path>' line per planned photo (img/*.jpg) and panorama (pano/*.js),
+    built from the plan's names (review 1 S9), in the order and format the bind has always hashed."""
+    return '\n'.join(f'{sha256_file(bundle / rel)}  {rel}' for rel in planned_images(jobs)) + '\n'
+
+
+JOBS_STAMP = 'jobs.sha256'      # the worker's --out: the sha256 of the render_jobs.json it rendered
 
 
 def cmd_render(args):
@@ -946,6 +1003,11 @@ def cmd_render(args):
     if args.store:
         import ns_stretch_render as rr
         out = bundle / '_render'
+        stamp = out / JOBS_STAMP
+        if out.exists() and (not stamp.exists() or stamp.read_text(encoding='utf-8').strip() != build['render_jobs_sha256']):
+            # rendered for other jobs (or unstamped): the worker would keep files by name alone (review 1 S9)
+            print(f'note: {out} was rendered for other render jobs: clearing it')
+            shutil.rmtree(out)
         rc = rr.main(['--jobs', str(bundle / 'render_jobs.json'), '--store', args.store, '--out', str(out),
                       '--workers', str(args.workers)])
         if rc:
@@ -953,6 +1015,11 @@ def cmd_render(args):
         src = out
     else:
         src = Path(args.ingest)
+    stamp = src / JOBS_STAMP
+    got = stamp.read_text(encoding='utf-8').strip() if stamp.exists() else None
+    if got != build['render_jobs_sha256']:
+        sys.exit(f'{src} was rendered for render jobs {got or '(no ' + JOBS_STAMP + ' stamp)'}, not this plan\'s '
+                 f'{build["render_jobs_sha256"]}: render again into a fresh --out')
     from PIL import Image
     want_img = [c['name'] for j in jobs['panos'] for c in j['crops']]
     want_eq = [n for j in jobs['panos'] for n in j['equirects']]
@@ -968,9 +1035,17 @@ def cmd_render(args):
                 sys.exit(f'img/{n}.jpg is {im.size}, not {CROP_SIZE} px square')
         shutil.copyfile(src / 'img' / f'{n}.jpg', bundle / 'img' / f'{n}.jpg')
     for n in want_eq:
+        with Image.open(src / 'equirect' / f'{n}.jpg') as im:
+            if im.size != (4096, 2048):
+                sys.exit(f'equirect/{n}.jpg is {im.size}, not 4096 x 2048')
         data = (src / 'equirect' / f'{n}.jpg').read_bytes()
         (bundle / 'pano' / f'{n}.js').write_text(review_sheet.pano_script(n, data), encoding='ascii', newline='\n')
-    manifest = image_manifest(bundle)
+    strays = stray_images(bundle, jobs)
+    for rel in strays:                       # from an earlier plan: not hashed, not shown
+        (bundle / rel).unlink()
+    if strays:
+        print(f'note: removed {len(strays)} files the plan no longer names, e.g. {strays[:3]}')
+    manifest = image_manifest(bundle, jobs)
     (bundle / 'images.sha256').write_text(manifest, encoding='utf-8', newline='\n')
     log = src / 'render_log.csv'
     build['render'] = {'tool_commit': tool_commit(), 'at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
@@ -978,7 +1053,7 @@ def cmd_render(args):
                        'bytes': sum((bundle / ln.split('  ', 1)[1]).stat().st_size for ln in manifest.splitlines()),
                        'render_log_sha256': sha256_file(log) if log.exists() else None,
                        'source': 'local store' if args.store else 'worker output (ingested)'}
-    build.pop('pages', None)                 # pages built on other images are void
+    void_pages(bundle, build.pop('pages', None))     # pages built on other images are void
     write_json(bundle / 'build.json', build)
     publish(bundle, 'build.json', key_pano_ids(bundle))
     print(f'{len(want_img)} photos, {len(want_eq)} look-around panoramas, {build["render"]["bytes"] / 1e6:.0f} MB')
@@ -1007,7 +1082,7 @@ line across the side, with a post and the letter, and a short arrow at the post'
 A gate is drawn only where a camera is close enough to place it, to within about 2-3 m; each caption says where the
 other gate is. The map beside the answers shows the stretch from A (left) to B (right), the cameras, and a line from
 each camera to the point its photo is aimed at.</p>
-<p>Open a photo for the zoom view: <kbd>[</kbd> and <kbd>]</kbd> step through the card's photos, and <kbd>l</kbd>
+<p>Open a photo for the zoom view: <kbd>[</kbd> and <kbd>]</kbd> step through the card's photos, and <kbd>L</kbd>
 turns around in the panorama it came from, with pins at gates A and B. <kbd>m</kbd> hides the marks.</p>'''
 
 
@@ -1023,10 +1098,20 @@ def cmd_page(args):
     build = read_json(bundle / 'build.json')
     if not build.get('render'):
         sys.exit('no render recorded: run render first')
+    if build['rubric']['sha256'] != RUBRIC_SHA256:
+        # the page shows RUBRIC, and the export would carry build.json's hash: they must agree (review 1 S3)
+        sys.exit(f'this script\'s rubric (sha256 {RUBRIC_SHA256[:12]}...) is not the one plan recorded '
+                 f'({build["rubric"]["sha256"][:12]}...): refusing to build a page that shows another rubric')
     cards_text = (bundle / 'cards.json').read_text(encoding='utf-8')
     if sha256_text(cards_text) != build['cards_sha256']:
         sys.exit('cards.json differs from the one plan recorded')
-    manifest = image_manifest(bundle)
+    if sha256_file(bundle / 'render_jobs.json') != build['render_jobs_sha256']:
+        sys.exit('render_jobs.json differs from the one plan recorded')
+    jobs = read_json(bundle / 'render_jobs.json')
+    strays = stray_images(bundle, jobs)
+    if strays:
+        sys.exit(f'{len(strays)} files in img/ or pano/ are not in the plan, e.g. {strays[:3]}: render again')
+    manifest = image_manifest(bundle, jobs)
     if sha256_text(manifest) != build['render']['images_sha256']:
         sys.exit('the images differ from the ones render recorded (images.sha256): refusing to build a page on them')
     if (bundle / 'images.sha256').read_text(encoding='utf-8') != manifest:
@@ -1096,6 +1181,9 @@ def group_shares(verdicts, groups, ids=None):
     return out
 
 
+CORRECT_DETECTIONS = 'D1 sides are correct detections (lower bound > 0.5)'
+
+
 def b1_reading(shares):
     """B1's rule: D1's Wilson bounds against 0.5, and the calibration check on C1 and C2's point estimates."""
     d1 = shares.get('D1', {})
@@ -1103,7 +1191,7 @@ def b1_reading(shares):
     if ci is None:
         reading = 'no D1 ratings'
     elif ci[0] > 0.5:
-        reading = 'D1 sides are correct detections (lower bound > 0.5)'
+        reading = CORRECT_DETECTIONS
     elif ci[1] < 0.5:
         reading = 'D1 sides are real false alarms (upper bound < 0.5): section 2 stands as read'
     else:
@@ -1133,6 +1221,14 @@ def rescore_precision(readout_rows, key, verdicts):
                     'precision_rescored': round((tp + moved) / len(fl), 4) if fl else None,
                     'present_flags_rated_missing': moved, 'false_alarms': fp}
     return out
+
+
+def precision_rescore_block(b1, arms):
+    """B1 registers the precision re-score as a secondary result of the 'correct detections' branch only
+    (review 1 N7): it is computed either way, and ``applies`` says whether it is a result."""
+    return {'applies': b1['reading'] == CORRECT_DETECTIONS,
+            'rule': 'a B1 result only when D1 reads as correct detections (lower bound > 0.5); descriptive otherwise',
+            **arms}
 
 
 def cmd_score(args):
@@ -1179,7 +1275,7 @@ def cmd_score(args):
         'undecided': len(undecided),
         'groups': shares,
         'b1': b1_reading(shares),
-        'precision_rescore': rescore_precision(readout, key, verdicts),
+        'precision_rescore': precision_rescore_block(b1_reading(shares), rescore_precision(readout, key, verdicts)),
         'descriptive': {
             'cant_tell_per_group': {g: s['cant_tell'] for g, s in shares.items()},
             'without_flagged_cards': {'flags': sorted(FLAG_NAMES), 'n_left_out': len(flagged & set(ids)),
@@ -1192,6 +1288,10 @@ def cmd_score(args):
     write_json(bundle / name, score)
     if not args.interim:
         publish(bundle, 'score.json', key_pano_ids(bundle))
+    if args.interim:
+        # a rater may run this mid-review: no shares on the terminal (review 1 N7); they are in the file
+        print(f'wrote {bundle / name} ({len(undecided)} undecided); shares not printed for an interim score')
+        return
     print(json.dumps({'groups': {g: (s['missing_share'], s['wilson95']) for g, s in shares.items()},
                       'b1': score['b1']}, indent=1))
 

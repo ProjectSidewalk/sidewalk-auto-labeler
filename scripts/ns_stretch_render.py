@@ -26,9 +26,13 @@ Usage (on recycle: nice, at most 16 workers, output under /scratch/jonf)::
 
 It is resumable (a pano whose outputs all exist is skipped) and writes each file through a
 ``.tmp`` rename, so an interrupted run leaves no half-written JPEG. It never writes to the store.
+Resuming goes by file name, so ``--out`` is stamped with the sha256 of the jobs file it renders
+(``jobs.sha256``): a run with other jobs, or into an unstamped directory that already holds output,
+is refused (review 1 S9). Use a fresh ``--out`` for new jobs. ``render --ingest`` checks the stamp.
 """
 import argparse
 import csv
+import hashlib
 import json
 import math
 import os
@@ -41,6 +45,7 @@ from PIL import Image
 TARGET_SIZE = (4096, 2048)      # panorama.normalize_image (sources.TARGET_IMAGE_SIZE)
 MAX_WORKERS = 16                # shared login host
 JOBS_VERSION = 1
+JOBS_STAMP = 'jobs.sha256'      # in --out: the sha256 of the jobs file rendered there
 
 
 # --- vendored from scripts/footway_segmentation.py (unchanged) -----------------------------
@@ -167,6 +172,34 @@ def load_jobs(path):
     return jobs
 
 
+def inside(path, root):
+    """Whether ``path`` is ``root`` or below it, by whole path components (a sibling such as
+    ``store-out`` beside ``store`` is not inside it; review 1 N12)."""
+    p, r = (os.path.normcase(os.path.realpath(x)) for x in (path, root))
+    try:
+        return os.path.commonpath([p, r]) == r
+    except ValueError:              # different drives
+        return False
+
+
+def check_stamp(out, jobs_sha):
+    """Refuses an --out rendered for other jobs, or one with output and no stamp; else stamps it."""
+    stamp = os.path.join(out, JOBS_STAMP)
+    if os.path.exists(stamp):
+        got = open(stamp, encoding='utf-8').read().strip()
+        if got != jobs_sha:
+            sys.exit(f'{out} holds output for other jobs ({got[:12]}...), not these ({jobs_sha[:12]}...): '
+                     'use a fresh --out')
+        return
+    for sub in ('img', 'equirect'):
+        d = os.path.join(out, sub)
+        if os.path.isdir(d) and any(n.endswith('.jpg') for n in os.listdir(d)):
+            sys.exit(f'{out} already holds output with no {JOBS_STAMP} stamp: use a fresh --out')
+    os.makedirs(out, exist_ok=True)
+    with open(stamp, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(jobs_sha + '\n')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--jobs', required=True, help='render_jobs.json from ns_stretch_review.py plan')
@@ -177,9 +210,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if not 1 <= a.workers <= MAX_WORKERS:
         sys.exit(f'--workers must be 1 to {MAX_WORKERS} on a shared login host')
-    if os.path.realpath(a.out).startswith(os.path.realpath(a.store)):
+    if inside(a.out, a.store):
         sys.exit('--out must not be inside the store: nothing is written there')
     jobs = load_jobs(a.jobs)
+    with open(a.jobs, 'rb') as f:
+        check_stamp(a.out, hashlib.sha256(f.read()).hexdigest())
     for sub in ('img', 'equirect'):
         os.makedirs(os.path.join(a.out, sub), exist_ok=True)
     todo = [(j, jobs['geometry'], a.store, a.out) for j in jobs['panos']
