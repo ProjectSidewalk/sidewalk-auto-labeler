@@ -44,6 +44,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
+- [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
 - [Tests](#tests)
@@ -1379,6 +1380,38 @@ python scripts/review_order.py runs/richmond \
 python scripts/tilt_review_sheet.py select --runs-root /path/to/main/checkout/runs
 python scripts/tilt_review_sheet.py fetch
 python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/index.html (open in a browser)
+```
+
+## NoSidewalk stretch review sheet (#220)
+
+```bash
+# Jon's blind review of amendment B1's 98 stretches (docs/nosidewalk-side-intervals-eval.md, amendments B1
+# and B3; design: docs/nosidewalk-review-sheet-design.md). One local page per rater on the review-sheet
+# module, 2-5 photos per card aimed along the stretch, gates A and B drawn on the photos, a minimap. Zero
+# spend, no network but Pannellum on first look-around. The bundle (runs/_review/ns_stretch_220/,
+# ..._practice/ for --practice) is git-ignored; plan refuses one git would track. Only the main bundle's
+# build.json and score.json are copied to docs/data/ns_stretch_220/ (no pano id, face id or group).
+python scripts/ns_stretch_review.py plan --key <cards_key.json> --streets <streets.geojson.gz> \
+    --panos <panos.json> --store-list <store_list.txt> [--seen-before c001,c002] [--practice]
+#   Every input is pinned by sha256 (the key only for the main bundle). A re-plan with the same cards,
+#   render jobs and rubric (e.g. a new --seen-before) keeps the render and page records; otherwise they
+#   are dropped and each void index__<rater>.html is renamed .void.html.
+# Photos: on recycle, with the standalone worker (numpy + Pillow only; selftest proves it renders the
+# repo's bytes). It stamps --out with the jobs file's sha256 and refuses other jobs: use a fresh --out.
+nice -n 10 python3 ns_stretch_render.py --jobs render_jobs.json \
+    --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh --out /scratch/<user>/ns_out --workers 8
+python scripts/ns_stretch_review.py render --ingest <the worker's --out, pulled back>   # or --store <local store>
+python scripts/ns_stretch_review.py page --rater jonf        # -> <bundle>/index__jonf.html
+python scripts/ns_stretch_review.py score --rater jonf [--interim]   # reads <bundle>/verdicts__jonf.json
+python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]
+#   page refuses a cards.json, image set or rubric other than the ones plan and render recorded, and files
+#   the plan does not name. The items hash (the storage key) binds the rater, the rubric, cards.json and
+#   the images, not the commit, so a page rebuilt after a code fix keeps its ratings. score, though,
+#   compares the export's whole meta (commit included) with build.json's page: after any page rebuild,
+#   reload the page and export again before scoring. score refuses a practice bundle, another sheet, a
+#   changed key, unknown answers, and undecided cards without --interim (never published; shares not
+#   printed). The precision re-score carries `applies`: it is a B1 result only when D1 reads as correct
+#   detections.
 ```
 
 ## Crosswalk detector (second label type)

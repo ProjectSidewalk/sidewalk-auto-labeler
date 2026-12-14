@@ -518,17 +518,19 @@ on the new page, and no B1 score exists.
 | Missing share, Wilson interval, the 0.5 rule, calibration at 0.7 and 0.3, the precision re-score | **None.** `score` computes them as registered. |
 | Added, descriptive (no effect on the reading) | The can't-tell count per group. Shares without flagged cards (`photo_missing`, `gate_missing`, `gate_far`). Shares without the cards seen before. |
 
-**Rubric v1** (its text and sha256, `77bba991f1e7...`, are in `RUBRIC` in the script, in `build.json` and in every export):
+**Rubric v1** (its text and sha256, `77bba991f1e7...`, are in `RUBRIC` in the script, in `build.json` and in every export).
+The hashed text, verbatim (this block replaced a paraphrase on 2026-12-13, after review 1 of PR 236; the rubric
+itself did not change). A worn dirt path is "not a sidewalk" by #220's decision, and B1 set no minimum for "part":
 
-- A **sidewalk** is a paved walkway beside the street for people on foot. A shared-use path there counts.
-- **Not a sidewalk:** grass, a worn dirt path (#220's decision), a paved shoulder, a bike lane, a parking lot, a
-  driveway alone, or a walk that only leads to a door. A driveway or curb ramp crossing a sidewalk does not break it.
-- **Short pieces are ignored:** a break in the sidewalk, or a bit of sidewalk, shorter than the card's yardstick,
-  and anything within 2 m of a gate. The yardstick is 5 m, or a third of the stretch, to the metre, if that is less.
-  It is printed in the card's header.
-- **Then:** if only sidewalk is left, the answer is 1. If only missing ground is left, it is 3. If both are left, or nothing is, it is 2. B1 set no minimum for "part".
-- **Can't tell**, after looking around: the ground is hidden for most of the stretch, a surface may or may not be
-  a sidewalk, or the photos or gates plainly do not fit the map.
+```text
+Rubric v1 (NoSidewalk stretch review, #220)
+Question: between line A and line B, is there a sidewalk along this side of the street?
+- A sidewalk is a paved walkway beside the street for people on foot. A shared-use path there counts.
+- Not a sidewalk: grass, a worn dirt path, a paved shoulder, a bike lane, a parking lot, a driveway alone, a walk that only leads to a door. A driveway or curb ramp crossing a sidewalk does not break it.
+- Short pieces are ignored: a break in the sidewalk, or a bit of sidewalk, shorter than the card's yardstick, and anything within 2 m of a gate. The yardstick, printed in the card's header, is 5 m (about a car length), or a third of the stretch, to the metre, if that is less.
+- Then: only sidewalk is left: 1. Only missing ground is left: 3. Both are left, or nothing is (every piece was short): 2. So exactly one of 1, 2 and 3 fits any stretch.
+- Can't tell, after looking around: the ground is hidden for most of the stretch (vehicles, plants, glare, a broken image); a surface may or may not be a sidewalk; or the photos or gates plainly do not fit the map. Say which in the note.
+```
 
 **Ratings made on the artifact page are discarded (J4).** All 98 cards are re-rated in B1's order. The cards
 Jon had already opened are recorded in `build.json` as `seen_before`: **c001 and c002**. That list is the

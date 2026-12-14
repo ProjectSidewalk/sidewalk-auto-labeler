@@ -1,6 +1,7 @@
 # NoSidewalk stretch review sheet: design (#220)
 
-**Status: design only.** Nothing here is built, rendered or rated. Written by Claude Fable 5.2
+**Status: built (PR 236): `scripts/ns_stretch_review.py`, `scripts/ns_stretch_render.py`; rating in
+progress.** The sections below are the design as approved. Written by Claude Fable 5.2
 (`claude-fable-5-2`) on 2026-12-13, and revised that day after an independent review (Gemini 4 Neon; all 11
 findings acted on). Section 14 lists the decisions that are Jon's.
 
