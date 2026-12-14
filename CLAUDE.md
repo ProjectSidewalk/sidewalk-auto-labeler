@@ -20,6 +20,12 @@ The one hand-off to RampNet is the native-res imagery bundle, because only this 
 fetch pixels. Review pages that need pixels or run records live here too
 (the shared review-sheet module, below).
 
+**No paid model APIs in production (Jon, 2026-12-12; #220).** Whatever ships, from detection to
+submission, runs on our own fine-tuned models or open-weight models, locally or on lab hosts.
+Frontier APIs (Claude, Gemini) are for experiments, teacher labels and a reference ceiling
+only, never a dependency of a production path. Pay for those runs with the monthly Claude API
+credits first, since they expire (`claude-accounts.md` in Jon's dotfiles).
+
 ## Core commands
 
 The full reference, with every analysis and study script and its notes, is
