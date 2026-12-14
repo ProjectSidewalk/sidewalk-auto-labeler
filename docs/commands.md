@@ -1594,7 +1594,8 @@ python scripts/crosswalk_fp_filters.py --validation-dir runs/juneau_crosswalk/va
 # answer key in pair_mapping.csv beside it). Both refuse a path in the repo. Don't rate a pair sheet built
 # before 2026-12-13's fix: its levelled strip is blurred. `score-sheet` scores estimates against an exported
 # verdicts JSON, with the threshold's plateau, exact intervals, leave-one-out and bootstrap range. The
-# 100-card estimates were computed after the verdicts were exported, by code frozen before (not sealed).
+# 100-card estimates were computed after the verdicts were exported and committed (so not blind in timing),
+# by estimator code frozen before the export.
 # New work: the port in sidewalk-panorama-tools (its PR 271). Doc: docs/image-tilt-study.md.
 python scripts/image_tilt_study.py synthetic --panos <dir of pano/<id>.js> \
     --results runs/laurens/results.jsonl --out <scratch>/syn.csv   # --estimators, --shard k/n

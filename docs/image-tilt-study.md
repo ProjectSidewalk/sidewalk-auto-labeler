@@ -12,13 +12,18 @@ estimates were sealed until the rating was finished. That was wrong: they were c
 
 | Time | Event | Source |
 |---|---|---|
-| 2026-12-12 13:23 | Last change to any estimator code (`54f960b`) | git |
-| 2026-12-12 14:01 | The rater exports the 100 verdicts | `exported_at` in the verdicts file |
-| 2026-12-12 14:02 to 14:51 | Both estimators run on the 100 panoramas | session log and file time, neither committed |
+| 2026-12-12 06:01:52 | The script is first committed (`858b45e`); git shows no change to the estimators after it, only to the commands around them | git |
+| 2026-12-12 13:23:25 | The last commit that changes how estimates are run (`54f960b`: resumable synthetic runs) | git |
+| 2026-12-12 14:01:02 | The rater exports the 100 verdicts | `exported_at` in the verdicts file |
+| 2026-12-12 14:02:12 | The verdicts are committed (`6ce5ab4`) | git |
+| 2026-12-12 14:02:39 | Both estimators start on the 100 panoramas | session log, not committed |
+| 2026-12-12 14:04:09 | `score-sheet` is committed (`f5a341b`), while that run is going | git |
+| 2026-12-12 14:51:06 | The run writes its file | file time, not committed |
 | 2026-12-13 14:04 | The estimates are committed (`26cdb2c`) | git |
 
-So the estimates do not rest on having been made first. They rest on this: the estimator code was frozen before
-the export, the verdicts are not an input to it, and the numbers can be recomputed. Review 1 of PR 226 re-ran the
+So **the run was not blind in timing**: the verdicts were in the repository 27 seconds before it started. What the
+estimates rest on is this: no verdict is an input to the code, the estimator code was frozen no later than 13:23,
+before the export, and the numbers can be recomputed. Review 1 of PR 226 re-ran the
 `lines` column from the committed script and got all 100 rows exactly. The GeoCalib column was checked only through
 the port in sidewalk-panorama-tools PR 271 (within 0.52 degrees, median 0.03). The rater never saw an estimate, because
 none existed for these 100 panoramas while the rating was under way. Sections 1 to 7 use only the synthetic set and
@@ -44,8 +49,8 @@ and script stay as the study record, and the estimator code here is left as it w
   estimate, in shuffled order, so a rater can check estimates without knowing which is which.
 - **Against the rater's verdicts on the 100-card sheet (section 8),** GeoCalib ranks tilted cards above fine ones far
   better than line lean (AUC 0.99 against 0.71). Its best threshold matches the `tilted` / `fine` split on 95 of 97
-  cards **in-sample**, and 93 of 97 when each card is left out of the threshold fit. There are only 5 tilted cards, so
-  no threshold is settled: between 8.8 and 10 degrees tilted and fine cards interleave, and only at 18.8 degrees and
+  cards **in-sample**, and 93 or 94 of 97 when each card is left out of the threshold fit (section 8). There are only
+  5 tilted cards, so no threshold is settled: between 8.8 and 10 degrees tilted and fine cards interleave, and only at 18.8 degrees and
   above is the split clean. GeoCalib agrees with the rater that the 26 over-tilt poses rated fine are failed
   reconstructions (all 6.7 degrees or less).
 
@@ -277,11 +282,16 @@ JPEG card with the last 40 columns left out:
 | 100 cards, GeoCalib estimates | mean ratio | range | levelled strip softer |
 |---|---|---|---|
 | before | 0.85 | 0.72 to 0.97 | 100 of 100 |
-| after | 1.00 | 0.91 to 1.17 | 57 of 100 |
+| after | 0.998 | 0.91 to 1.17 | 57 of 100 |
 
 Both strips now go through the same single sampling step, so what is left should be scene content. On the 90 cards
 under 8 degrees the ratio is 0.96 to 1.03; it goes further only on the 10 cards whose levelled strip shows a visibly
 different part of the scene.
+
+Review 2 of PR 226 measured the same 100 cards two other ways. By mean Sobel gradient the levelled strip is softer on
+64 of 100 (mean ratio 0.997); by high-frequency spectral share, on 53 (0.995). Before the fix both were 99 of 100
+(0.958 and 0.930). So on three measures the levelled strip is softer on 53 to 64 cards of 100 with a mean ratio of
+0.995 to 0.998. That is not exactly a coin flip, but the difference is at most 0.5%, against 4 to 15% before.
 
 ### 6.1 Re-scoring the 100 cards
 
@@ -291,7 +301,7 @@ For checking another implementation (for example the panorama-tools port) agains
 |---|---|
 | Both estimators' per-card estimates, as first written on 2026-12-12 (that file's sha256 is `d81a1a0f9c5bae70ed549373f7d4cd2152fb4096428c9f1f64eb3f30c7beb260`; the committed one, `edeb8bd9ad0211632f7b4c71c6cebe4f1a2e9a62f33a92dd1e6013d4b04c67a2`, differs only in line endings) | `docs/data/tilt_check_223/estimates_2026-12-12.csv` |
 | The rater's verdicts; the card list with strata and SfM tilt | `verdicts_jonf_2026-12-12.json`, `selection.csv`, same directory |
-| The 100 panoramas (2048 x 1024 JPEG, base64 inside `pano/<id>.js`; `load_equirect` reads them) | Not in git. On the study's desktop: `D:\Git\sal-scratch-keep\tilt_check_223\pano` (48 MB) |
+| The 100 panoramas (2048 x 1024 JPEG, base64 inside `pano/<id>.js`; `load_equirect` reads them) | Not in git: a local copy, not published (48 MB) |
 | SHA-256 of each panorama, for the JPEG bytes and for the `.js` file | `panos_sha256.csv`, same directory as the estimates |
 
 ```bash
@@ -337,8 +347,8 @@ understate the spread over 100: the port's largest difference is 0.52 degrees, o
 The rater's export (2026-12-12, all 100 cards; committed as `docs/data/tilt_check_223/verdicts_jonf_2026-12-12.json`) uses a binary rubric: `fine`, `tilted` or `cant_tell`. The rubric
 changed mid-rating; 8 cards carry `verdict_was` from the earlier three-level one (level / slight tilt / strong
 tilt, which the export maps to fine / fine / tilted). The estimates were computed after the export, by code frozen
-before it (see "Order of events"), and have not changed since. Reproduce with `score-sheet` (section 6.1). Counts are
-unweighted: the sheet's draw is not a simple
+before it, so not blind in timing (see "Order of events"), and have not changed since.
+Reproduce with `score-sheet` (section 6.1). Counts are unweighted: the sheet's draw is not a simple
 random sample (`selection.csv` carries the weights), so none of this is a population rate.
 
 What "fine" means. 90 of the 92 fine cards, and 3 of the 5 tilted ones (the 8.9, 9.8 and 81.3 degree cards), were
@@ -374,7 +384,9 @@ Cards: 100; verdicts fine 92, tilted 5, cant_tell 3; 8 carry verdict_was from th
 
 Best threshold (balanced accuracy, cant_tell left out): tilted when tilt > 7.73 deg, balanced accuracy 0.99. AUC 0.9935.
 Every threshold from 7.730 up to, not including, 8.851 makes the same calls (midpoint 8.29).
-In-sample at that threshold: tilted called tilted 5/5 (exact 95% interval 47.8% to 100.0%), fine called tilted 2/92 (exact 95% interval 0.3% to 7.6%), 2 errors in 97. Leave one card out: 4 errors in 97 (1 tilted missed, 3 fine called tilted). Bootstrap 95% range of the threshold (5000 resamples within each verdict): 6.3 to 10.0 deg.
+In-sample at that threshold: tilted called tilted 5/5 (exact 95% interval 47.8% to 100.0%), fine called tilted 2/92 (exact 95% interval 0.3% to 7.6%), 2 errors in 97.
+With the threshold at the lower edge of its plateau: leave one card out, 4 errors in 97 (1 tilted missed, 3 fine called tilted); bootstrap 95% range (5000 resamples within each verdict), 6.3 to 10.0 deg.
+With the threshold at the midpoint of its plateau: leave one card out, 3 errors in 97 (1 tilted missed, 2 fine called tilted); bootstrap 95% range (5000 resamples within each verdict), 7.6 to 14.4 deg.
 
 | threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted | rater fine, called fine |
 |---|---|---|---|---|
@@ -395,7 +407,9 @@ In-sample at that threshold: tilted called tilted 5/5 (exact 95% interval 47.8% 
 
 Best threshold (balanced accuracy, cant_tell left out): tilted when tilt > 8.68 deg, balanced accuracy 0.83. AUC 0.7065.
 Every threshold from 8.677 up to, not including, 8.911 makes the same calls (midpoint 8.79).
-In-sample at that threshold: tilted called tilted 4/5 (exact 95% interval 28.4% to 99.5%), fine called tilted 13/92 (exact 95% interval 7.7% to 23.0%), 14 errors in 97. Leave one card out: 16 errors in 97 (2 tilted missed, 14 fine called tilted). Bootstrap 95% range of the threshold (5000 resamples within each verdict): 7.5 to 9.1 deg.
+In-sample at that threshold: tilted called tilted 4/5 (exact 95% interval 28.4% to 99.5%), fine called tilted 13/92 (exact 95% interval 7.7% to 23.0%), 14 errors in 97.
+With the threshold at the lower edge of its plateau: leave one card out, 16 errors in 97 (2 tilted missed, 14 fine called tilted); bootstrap 95% range (5000 resamples within each verdict), 7.5 to 9.1 deg.
+With the threshold at the midpoint of its plateau: leave one card out, 16 errors in 97 (2 tilted missed, 14 fine called tilted); bootstrap 95% range (5000 resamples within each verdict), 8.2 to 9.5 deg.
 
 | threshold | rater tilted, called tilted | rater tilted, called fine | rater fine, called tilted | rater fine, called fine |
 |---|---|---|---|---|
@@ -462,9 +476,12 @@ Reading it:
   - Every threshold from 7.73 up to 8.85 degrees calls all 5 tilted cards and 2 of 92 fine cards tilted (balanced
     accuracy 0.99). 7.73 is only the lower edge of that range.
   - That is 95 of 97 in-sample: the threshold was picked on the same 97 cards. Leaving out one card at a time gives 4
-    errors in 97 (the 8.9 degree tilted card missed; fine cards at 7.7, 9.2 and 10.0 called tilted).
-  - Exact 95% intervals: 48% to 100% for the 5 of 5, and 0.3% to 7.6% for the 2 of 92. The best threshold's bootstrap
-    range is 6.3 to 10.0 degrees.
+    errors in 97 with the threshold at the lower edge of its plateau, the rule behind the 7.73 (the 8.9 degree tilted
+    card missed; fine cards at 7.7, 9.2 and 10.0 called tilted). At the plateau's midpoint it gives 3: the 7.7 degree
+    card is then called fine.
+  - Exact 95% intervals: 48% to 100% for the 5 of 5, and 0.3% to 7.6% for the 2 of 92. The threshold's
+    bootstrap range depends on the same rule: 6.3 to 10.0 degrees at the lower edge, 7.6 to 14.4 at the midpoint. So
+    the good threshold could well be above 10.
   - Between 8.8 and 10 degrees the verdicts interleave: tilted 8.85, fine 9.18, tilted 9.81, fine 9.98. From 8.85 to
     26.8 degrees the eight cards are 3 tilted, 2 fine and 3 can't tell. Only the three tilted cards at 18.8 degrees and
     above are clear of every fine card.

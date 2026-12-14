@@ -744,7 +744,8 @@ def cmd_report(args):
                 rel = [r['rel_err_deg'] for r in ok if r['rel_err_deg'] is not None and r['variant'] != 'zero']
                 de = [dir_diff_deg(r['est_dir'], r['true_dir']) for r in ok if r['true_tilt'] >= 5]
                 print(f'| {e} | {lo}-{hi} | {len(b)} | {len(b) - len(ok)} | {_pct(err, 50):.2f} | '
-                      f'{_pct(err, 90):.2f} | {_pct(rel, 50):.2f} | {_pct(rel, 90):.2f} | '
+                      f'{_pct(err, 90):.2f} | '
+                      + (f'{_pct(rel, 50):.2f} | {_pct(rel, 90):.2f} | ' if rel else '- | - | ')
                       + (f'{_pct(de, 50):.1f}' if de else '-') + ' |')
         print('\n### Synthetic: calls\n')
         print('| estimator | level (true <=2) called >3 | true >=15 called >=10 | true >=15 called >=15 '
@@ -971,23 +972,35 @@ def plateau_end(t, tilts_pos, tilts_neg):
     return min(above) if above else None
 
 
-def leave_one_out(tilts_pos, tilts_neg):
-    """(positives missed, negatives called tilted) when each card is called by the best_threshold
-    of the other cards."""
+def lower_edge(tilts_pos, tilts_neg):
+    """best_threshold's threshold: the lower edge of its plateau."""
+    return best_threshold(tilts_pos, tilts_neg)[0]
+
+
+def midpoint(tilts_pos, tilts_neg):
+    """The middle of best_threshold's plateau (its lower edge, if no tilt is above it)."""
+    t = lower_edge(tilts_pos, tilts_neg)
+    end = plateau_end(t, tilts_pos, tilts_neg)
+    return t if end is None else (t + end) / 2
+
+
+def leave_one_out(tilts_pos, tilts_neg, rule=lower_edge):
+    """(positives missed, negatives called tilted) when each card is called by the threshold that
+    `rule` (lower_edge or midpoint) takes from the other cards."""
     pos, neg = list(tilts_pos), list(tilts_neg)
     missed = sum(1 for i, v in enumerate(pos)
-                 if v is None or v <= best_threshold(pos[:i] + pos[i + 1:], neg)[0])
+                 if v is None or v <= rule(pos[:i] + pos[i + 1:], neg))
     false = sum(1 for i, v in enumerate(neg)
-                if v is not None and v > best_threshold(pos, neg[:i] + neg[i + 1:])[0])
+                if v is not None and v > rule(pos, neg[:i] + neg[i + 1:]))
     return missed, false
 
 
-def bootstrap_threshold(tilts_pos, tilts_neg, n=5000, seed=SEED):
-    """2.5th and 97.5th percentiles of best_threshold over n resamples of the cards, drawn with
+def bootstrap_threshold(tilts_pos, tilts_neg, rule=lower_edge, n=5000, seed=SEED):
+    """2.5th and 97.5th percentiles of rule's threshold over n resamples of the cards, drawn with
     replacement within each verdict."""
     pos, neg = np.array(tilts_pos, dtype=object), np.array(tilts_neg, dtype=object)
     rng = np.random.default_rng(seed)
-    ts = [best_threshold(rng.choice(pos, len(pos)), rng.choice(neg, len(neg)))[0] for _ in range(n)]
+    ts = [rule(rng.choice(pos, len(pos)), rng.choice(neg, len(neg))) for _ in range(n)]
     return tuple(float(v) for v in np.percentile(ts, [2.5, 97.5]))
 
 
@@ -999,7 +1012,8 @@ def exact_interval(k, n, conf=0.95):
         [0.478, 1.0]
     """
     def at_most(j, p):
-        return sum(math.comb(n, i) * p ** i * (1 - p) ** (n - i) for i in range(j + 1))
+        return sum(math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1)      # no overflow
+                            + i * math.log(p) + (n - i) * math.log1p(-p)) for i in range(j + 1))
 
     def solve(j, target):            # at_most(j, p) falls from 1 to 0 as p grows
         lo, hi = 0.0, 1.0
@@ -1030,13 +1044,16 @@ def _print_threshold_uncertainty(pos, neg, t):
     if end is not None:
         print(f'Every threshold from {t:.3f} up to, not including, {end:.3f} makes the same calls '
               f'(midpoint {(t + end) / 2:.2f}).')
-    missed, false = leave_one_out(pos, neg)
-    lo, hi = bootstrap_threshold(pos, neg)
     n = len(pos) + len(neg)
     print(f'In-sample at that threshold: tilted called tilted {ci(tp, len(pos))}, fine called tilted '
-          f'{ci(fp, len(neg))}, {len(pos) - tp + fp} errors in {n}. Leave one card out: '
-          f'{missed + false} errors in {n} ({missed} tilted missed, {false} fine called tilted). '
-          f'Bootstrap 95% range of the threshold (5000 resamples within each verdict): {lo:.1f} to {hi:.1f} deg.\n')
+          f'{ci(fp, len(neg))}, {len(pos) - tp + fp} errors in {n}.')
+    for name, rule in (('lower edge', lower_edge), ('midpoint', midpoint)):
+        missed, false = leave_one_out(pos, neg, rule)
+        lo, hi = bootstrap_threshold(pos, neg, rule)
+        print(f'With the threshold at the {name} of its plateau: leave one card out, {missed + false} errors in {n} '
+              f'({missed} tilted missed, {false} fine called tilted); bootstrap 95% range (5000 resamples within '
+              f'each verdict), {lo:.1f} to {hi:.1f} deg.')
+    print()
 
 
 def cmd_score_sheet(args):

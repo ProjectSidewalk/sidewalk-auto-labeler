@@ -230,6 +230,11 @@ def test_best_threshold_counts_a_missing_estimate_as_not_tilted():
     assert its.best_threshold([20.0], [1.0, None]) == (1.0, 1.0)
 
 
+def test_no_estimator_is_an_error():
+    with pytest.raises(SystemExit, match='no estimator'):
+        its.make_estimators([])
+
+
 def test_docstring_examples():
     """Among them: best_threshold's tie goes to the larger threshold."""
     result = doctest.testmod(its)
