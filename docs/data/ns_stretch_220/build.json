@@ -1,0 +1,324 @@
+{
+ "sheet": "ns_stretch_220",
+ "practice": false,
+ "design": "docs/nosidewalk-review-sheet-design.md",
+ "plan": {
+  "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+  "at": "2026-12-14T14:22:18+00:00"
+ },
+ "inputs": {
+  "key": {
+   "sha256": "e8724bb6d899d950ac0810e288c1b58d7e7f9426a0c83044fd72371d0b6f62dd",
+   "pinned": true
+  },
+  "streets": {
+   "sha256": "3e2bd1997e3005c1db806ac3149976c8ab13d3d33fd695752736f03f3abf875b",
+   "pinned": true
+  },
+  "panos": {
+   "sha256": "9f958be2d231728f23ef140c3adc4e5c7be1e2db1c2771c196056e91bf656217",
+   "pinned": true
+  },
+  "store_list": {
+   "sha256": "412413d663c14be5b60f80095c0f0e73ca37a0e991c94dcb18658d12802467e9",
+   "pinned": true
+  },
+  "store_dims": {
+   "sha256": "33572d9ec1c9df63cdb509a96237eb45685ab3243a01d8a218da98c1ead65e01",
+   "pinned": false
+  }
+ },
+ "inputs_note": "21969 panos listed, 3880 usable (in the store, with a heading, >= 4096 px wide, the store file the recorded size or padded); dropped by the census: 17290 not in the census, 0 of another size; 521 kept padded (the store file the top-left 13/16 of the pano)",
+ "params": {
+  "D_AIM": 6.5,
+  "AIM_BEYOND_CAMERA": 4.0,
+  "END_INSET_MAX": 4.0,
+  "STATION_STEP": 12.0,
+  "N_MIN": 2,
+  "N_MAX": 5,
+  "CAND_MAX_DIST": 10.0,
+  "CAND_MAX_SIDE": 4.0,
+  "OTHER_STREET_MARGIN": 3.0,
+  "PAIR_MAX_ALONG": 12.0,
+  "MODEL_BONUS": 3.0,
+  "FALLBACK_MAX": 30.0,
+  "GATE_D": [
+   3.0,
+   12.0
+  ],
+  "POST_H": 1.5,
+  "GATE_MAX_ALONG": 12.0,
+  "GATE_MAX_RANGE": 20.0,
+  "FRAME_MARGIN": 0.03,
+  "GATE_NEAR": 8.0,
+  "PADDED_MAX_BLACK": 0.25,
+  "NEAR_PLANE": 0.5,
+  "CAMERA_HEIGHT": 2.6,
+  "CROP_SIZE": 1536,
+  "CROP_FOV": 90.0,
+  "CROP_PITCH": -20.0,
+  "JPEG_QUALITY": 90,
+  "YARDSTICK_M": 5.0
+ },
+ "rubric": {
+  "version": 1,
+  "sha256": "77bba991f1e741d530163f9e05eb2ec874f3d3f70ba48e3331e1ff40c4e74e61",
+  "text": "Rubric v1 (NoSidewalk stretch review, #220)\nQuestion: between line A and line B, is there a sidewalk along this side of the street?\n- A sidewalk is a paved walkway beside the street for people on foot. A shared-use path there counts.\n- Not a sidewalk: grass, a worn dirt path, a paved shoulder, a bike lane, a parking lot, a driveway alone, a walk that only leads to a door. A driveway or curb ramp crossing a sidewalk does not break it.\n- Short pieces are ignored: a break in the sidewalk, or a bit of sidewalk, shorter than the card's yardstick, and anything within 2 m of a gate. The yardstick, printed in the card's header, is 5 m (about a car length), or a third of the stretch, to the metre, if that is less.\n- Then: only sidewalk is left: 1. Only missing ground is left: 3. Both are left, or nothing is (every piece was short): 2. So exactly one of 1, 2 and 3 fits any stretch.\n- Can't tell, after looking around: the ground is hidden for most of the stretch (vehicles, plants, glare, a broken image); a surface may or may not be a sidewalk; or the photos or gates plainly do not fit the map. Say which in the note.\n"
+ },
+ "seen_before": [
+  "c001",
+  "c002"
+ ],
+ "seen_before_note": "",
+ "cards_sha256": "e5df3d876e8b5cb847a5e2f95427935ac39dd3d655945bfb77b0aa225de4332d",
+ "render_jobs_sha256": "aa6a902abb089af338e0d6ec31cd461f3b490dcc0b7f97d8bf93da8eadc94fed",
+ "counts": {
+  "cards": 98,
+  "aim_points": 320,
+  "photos": 319,
+  "cards_by_photos": {
+   "2": 9,
+   "3": 62,
+   "4": 20,
+   "5": 7
+  },
+  "photos_fallback": 86,
+  "photos_padded": 24,
+  "photos_repeating_a_camera": 84,
+  "along_m": {
+   "median": 3.4,
+   "p90": 8.3,
+   "max": 25.2
+  },
+  "straight_m": {
+   "median": 7.8,
+   "p90": 11.5,
+   "max": 26.0
+  },
+  "cards_by_cameras": {
+   "1": 21,
+   "2": 31,
+   "3+": 46
+  },
+  "equirects": 235,
+  "distinct_panos": 209,
+  "cards_with_a_model_pano": 95,
+  "gates": {
+   "both": 84,
+   "one": 13,
+   "none": 1,
+   "drawn": 181,
+   "drawn_within_8m": 132
+  },
+  "flags": {
+   "photo_missing": 1,
+   "gate_missing": 14,
+   "gate_far": 41,
+   "padded_photo": 8
+  },
+  "cards_with_a_gate_flag": 52,
+  "cards_with_any_flag": 55,
+  "stretches_under_14m": 9
+ },
+ "flags": {
+  "c002": [
+   "photo_missing",
+   "gate_missing",
+   "gate_far",
+   "padded_photo"
+  ],
+  "c003": [
+   "gate_missing"
+  ],
+  "c004": [
+   "gate_far"
+  ],
+  "c005": [
+   "gate_far"
+  ],
+  "c007": [
+   "gate_far"
+  ],
+  "c009": [
+   "gate_far"
+  ],
+  "c010": [
+   "gate_missing"
+  ],
+  "c011": [
+   "gate_missing",
+   "gate_far"
+  ],
+  "c012": [
+   "gate_far"
+  ],
+  "c013": [
+   "gate_far"
+  ],
+  "c015": [
+   "gate_missing"
+  ],
+  "c016": [
+   "gate_missing",
+   "padded_photo"
+  ],
+  "c017": [
+   "gate_far"
+  ],
+  "c018": [
+   "gate_missing"
+  ],
+  "c019": [
+   "gate_far"
+  ],
+  "c020": [
+   "gate_far"
+  ],
+  "c021": [
+   "gate_far"
+  ],
+  "c022": [
+   "padded_photo"
+  ],
+  "c023": [
+   "gate_missing"
+  ],
+  "c024": [
+   "gate_far"
+  ],
+  "c028": [
+   "gate_missing"
+  ],
+  "c029": [
+   "gate_far"
+  ],
+  "c030": [
+   "gate_far"
+  ],
+  "c032": [
+   "gate_far"
+  ],
+  "c033": [
+   "gate_far",
+   "padded_photo"
+  ],
+  "c036": [
+   "gate_far"
+  ],
+  "c039": [
+   "gate_far"
+  ],
+  "c040": [
+   "gate_far"
+  ],
+  "c042": [
+   "gate_missing",
+   "gate_far",
+   "padded_photo"
+  ],
+  "c046": [
+   "padded_photo"
+  ],
+  "c048": [
+   "gate_missing"
+  ],
+  "c050": [
+   "gate_far"
+  ],
+  "c051": [
+   "gate_missing"
+  ],
+  "c052": [
+   "gate_far"
+  ],
+  "c058": [
+   "gate_far",
+   "padded_photo"
+  ],
+  "c060": [
+   "gate_far"
+  ],
+  "c061": [
+   "gate_far"
+  ],
+  "c064": [
+   "gate_missing"
+  ],
+  "c069": [
+   "gate_missing"
+  ],
+  "c070": [
+   "gate_far"
+  ],
+  "c071": [
+   "gate_far"
+  ],
+  "c072": [
+   "gate_far"
+  ],
+  "c076": [
+   "gate_far"
+  ],
+  "c079": [
+   "gate_far"
+  ],
+  "c080": [
+   "gate_far"
+  ],
+  "c081": [
+   "gate_far"
+  ],
+  "c082": [
+   "gate_far"
+  ],
+  "c083": [
+   "gate_far"
+  ],
+  "c084": [
+   "gate_far"
+  ],
+  "c085": [
+   "gate_far"
+  ],
+  "c086": [
+   "padded_photo"
+  ],
+  "c088": [
+   "gate_far"
+  ],
+  "c094": [
+   "gate_far"
+  ],
+  "c095": [
+   "gate_far"
+  ],
+  "c096": [
+   "gate_far"
+  ]
+ },
+ "render": {
+  "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+  "at": "2026-12-14T14:28:38+00:00",
+  "images_sha256": "4843ebf6d01c824b5304f39685d0420c3e9c910bcd3d5ea0454c829de88e1b7b",
+  "n_img": 319,
+  "n_pano": 235,
+  "bytes": 734581392,
+  "render_log_sha256": "33a477d804472b78f50aaf18b0049eff12cc87c01ac9fa4ca5a7ae6e09e5fc90",
+  "source": "worker output (ingested)"
+ },
+ "pages": {
+  "jonf": {
+   "page_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+   "at": "2026-12-14T14:28:40+00:00",
+   "items_sha256_16": "0049968899cd6fac",
+   "export_meta": {
+    "rater": "jonf",
+    "rubric_version": 1,
+    "rubric_sha256": "77bba991f1e741d530163f9e05eb2ec874f3d3f70ba48e3331e1ff40c4e74e61",
+    "cards_sha256": "e5df3d876e8b5cb847a5e2f95427935ac39dd3d655945bfb77b0aa225de4332d",
+    "images_sha256": "4843ebf6d01c824b5304f39685d0420c3e9c910bcd3d5ea0454c829de88e1b7b",
+    "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58"
+   }
+  }
+ }
+}
