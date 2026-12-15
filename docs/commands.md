@@ -41,6 +41,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [NoSidewalk zero-shot study (Seattle vs SDOT)](#nosidewalk-zero-shot-study-seattle-vs-sdot)
 - [NoSidewalk on Laurens (expert labels, Mapillary + GSV)](#nosidewalk-on-laurens-expert-labels-mapillary--gsv)
 - [Sideless NoSidewalk labels on Laurens (hand sides)](#sideless-nosidewalk-labels-on-laurens-hand-sides)
+- [NoSidewalk teacher labels (#220 Phase 1)](#nosidewalk-teacher-labels-220-phase-1)
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
@@ -1206,6 +1207,38 @@ python scripts/nosidewalk_sides.py page --out <dir> --blind 40   # side_blind.ht
 python scripts/nosidewalk_sides.py page --out <dir> --second-look 3242,964   # side_adjudicate.html
 python scripts/nosidewalk_sides.py score                   # COMMITTED files only; byte-identical
 python scripts/nosidewalk_sides.py figures --img <dir>/img # docs/figures/nosidewalk-laurens-sides/misses.jpg
+```
+
+## NoSidewalk teacher labels (#220 Phase 1)
+
+```bash
+# NS TEACHER (#220 Phase 1) -- Sonnet 5.5 teacher labels for NoSidewalk option B, and the Columbus
+# re-frame fix; docs/ns-teacher-220.md. A data-generation STEP, not production: Claude is a teacher,
+# never part of the shipped pipeline. Spends real API money: `batch` reads ANTHROPIC_API_KEY_CLAUDE20
+# inside the process only and stops a chunk when measured spend (the ledger's `batch` rows) + the
+# in-flight estimate + the chunk would pass min(--max-usd, HARD_CAP_USD). The split is per street,
+# f(sha256(salt:city:street_edge_id)), pre-registered; never change it after views are sent.
+# Private data (pano ids, views, answers) stays under NS_TEACHER_WORK (default runs/_teacher,
+# gitignored); the repo gets code, the rule, the batch-level ledger and aggregates.
+python scripts/ns_teacher.py fetch-panos                       # each city's /adminapi/panos (public)
+python scripts/ns_teacher.py plan --store-list <file> --target 44000   # no request; views_spec + jobs
+nice -n 10 python3 scripts/ns_teacher_render.py --jobs jobs.csv --out /scratch/jonf/ns_teacher/<run> \
+    --store-root <PS pano store> --workers 16   # on recycle; a 13312 x 6656 file is PADDED into
+                                                # 16384 x 8192 (top-left), views > 25% black skipped
+python scripts/ns_teacher.py register --run main --render-log <render_log.csv>
+python scripts/ns_teacher.py batch --run main --limit 500 --no-wait      # the pilot
+python scripts/ns_teacher.py collect --run main [--wait]
+python scripts/ns_teacher.py export --run main                 # answers.csv
+# Unanswered requests (errored, expired, no result line) are listed per batch (`not_succeeded`) and
+# sent again by the next `batch`, at most MAX_ATTEMPTS = 3 times per view (then `given_up` in
+# batches.json); views in an uncollected batch are never sent twice. `export` appends derived columns
+# and leaves every existing one unchanged: pano_multi_split, drop_one_pano_one_split (the bake-off's
+# rule 3 on the sent views, as registered), bench_pano (bench street OR a pano of a human-truth
+# sample) and drop_one_pano_one_split_pool (rule 3 evaluated on the rendered pool). Which rule-3
+# column the bake-off uses is its decision D19 (docs/nosidewalk-phase1-bakeoff.md).
+python scripts/ns_teacher.py fix-plan                          # Part 1: PR 231's mis-framed Columbus views;
+python scripts/ns_teacher.py fix-score                         # then render/register/batch --run fix
+python scripts/ns_teacher.py summary
 ```
 
 ## Position check and reposition
