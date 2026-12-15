@@ -525,8 +525,8 @@ x 16 tiles. PR 231's renderer read such a file as a whole sphere, so 632 of its 
 
 - **The arms as stated** (C, then B, then A only if B does not pass; B on Sonnet teacher labels). The
   coordinating session reports that Jon approved this in chat on 2026-12-14. This author did not see that
-  chat. It is not on #220, which records Jon's approval of the 2026-12-12 plan, in which A and B both ran.
-  **It is to be recorded on #220 before this doc is pushed.**
+  chat. The coordinating session recorded it on #220 on 2026-12-14
+  (https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/220#issuecomment-7724310646), replacing the 2026-12-12 plan in which A and B both ran.
 - **The power figures of section 8** are estimates from Sonnet's CI and assumed values for a candidate (SE
   0.0065, correlation 0 to 0.5). Nothing was measured. Clause 4's 0.10 is a judgment.
 - **`footway_segmentation.py`:** whether #209 pinned its sha256 was not checked; the pin amendment records it.
@@ -557,7 +557,7 @@ Each line gives the recorded default; nothing here is final until Jon says so.
 **Differences from the plan approved on 2026-12-12:**
 
 - D2 and D3: sequential arms, and Sonnet labels only for B. The coordinating session reports Jon approved
-  both in chat on 2026-12-14; that is to be recorded on #220 before this doc is pushed (section 13).
+  both in chat on 2026-12-14; recorded on #220 (section 13).
 - D5: one city carries the decision.
 - D6: the tau rule and the recall clause. The plan named neither.
 - D8: Laurens was a training and dev city in the plan. Here it trains nothing and is a descriptive test.
@@ -575,8 +575,8 @@ one-panorama-one-split rule and the 30 m buffer.
 | # | Decision | Recorded default | Alternative |
 |---|---|---|---|
 | D1 | **Bench streets in training?** | **PROVISIONAL: exclude from train and val** (562 sent views: 521 train, 41 val). They are the human-truth evaluation; keeping them out avoids leakage. | Keep them in training: more Columbus and Seattle data, but the model has then seen the evaluation streets and the teacher's answers on them. |
-| D2 | **Sequential arms.** | A is trained only if B does not pass. Reported approved in chat on 2026-12-14; not yet on #220. | The 2026-12-12 plan: A and B both run; if both pass, prefer A unless B's AUC is higher with CI lower bound > 0. |
-| D3 | **B's labels.** | Sonnet teacher labels only. Reported approved in chat on 2026-12-14; not yet on #220. | The 2026-12-12 plan also listed inventory labels near each view and PS crowd labels mapped to views. |
+| D2 | **Sequential arms.** | A is trained only if B does not pass. Approved in chat on 2026-12-14; recorded on #220 (section 13). | The 2026-12-12 plan: A and B both run; if both pass, prefer A unless B's AUC is higher with CI lower bound > 0. |
+| D3 | **B's labels.** | Sonnet teacher labels only. Approved in chat on 2026-12-14; recorded on #220 (section 13). | The 2026-12-12 plan also listed inventory labels near each view and PS crowd labels mapped to views. |
 | D4 | **Seattle and Columbus in training.** | Keep their non-bench streets (1,272 and 843 train views with a yes or no), with the 30 m buffer; S6 measures the in-city gap. | Drop both cities from training, so P1 and H2 become cross-city tests. The 2026-12-12 decision list says the test cities "stay out"; the plan approved later that day trains and tests in them on different streets. |
 | D5 | **One city carries the decision.** | P1 (Columbus, truth per location) alone; Seattle and Laurens are secondary because their truth is per side. | Require a second clause on Seattle. |
 | D6 | **Operating point and its bars.** | tau at a dev false-alarm rate of at most 2%. Clause 3 (the plan's): precision >= 0.90, which this sample (47% absent) makes nearly automatic. **Clause 4 (new, PROVISIONAL):** recall no more than 0.10 below Sonnet's at the same dev false-alarm rate. | Another false-alarm level; another recall margin, or an absolute recall bar; or drop clause 4, and then nothing gates recall. |
