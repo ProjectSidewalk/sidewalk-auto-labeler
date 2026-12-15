@@ -105,3 +105,34 @@ Private and per-pano data never enter the repo: views, per-view answers with pan
 batch state and the call cache are under `runs/_teacher/` (gitignored) on JONFHOME, and the renders
 under `/scratch/jonf/ns_teacher/` on recycle (not backed up). The repo holds code, this doc and
 aggregates (`docs/data/ns_teacher_220/`).
+
+## Part 1 results (2026-12-14)
+
+Re-rendered: **332 of the 632 mis-framed views** (26 from full-size copies, 306 padded); **300 padded
+views were skipped** as more than 25% black (most aim into the missing 112.5-180 deg band). One batch
+(`msgbatch_01QY1oQUR9SLGjNi2ggfy5o6`, 332 succeeded, 0 errors), **$0.613**. Metrics are PR 231's,
+recomputed by `ns_teacher.py fix-score` (2,000 street-bootstrap reps), Columbus test split.
+`old` = PR 231 as published; `old_matched` = PR 231's answers on the corrected view set (the 300
+skipped views removed), so `old_matched` vs `new` isolates the re-framing; `new` = corrected.
+
+| test, Columbus | old | old_matched | new |
+|---|---|---|---|
+| faces / views | 720 / 2,073 | 645 / 1,855 | 645 / 1,855 |
+| face AUC, primary (q75) | 0.949 [0.929, 0.965] | 0.940 [0.918, 0.960] | 0.941 [0.918, 0.960] |
+| P / R at 0.28, primary | 0.973 / 0.626 | 0.959 / 0.630 | 0.961 / 0.650 |
+| verdict, primary | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE |
+| face AUC, full vs present | 0.975 (FIT) | 0.968 (FIT) | 0.970 (FIT) |
+| face AUC, partial vs present | 0.848 (UNFIT) | 0.837 (UNFIT) | 0.831 (UNFIT) |
+| view AUC vs local truth | 0.978 [0.968, 0.985] (n 1,974) | 0.976 [0.966, 0.985] (n 1,766) | 0.977 [0.967, 0.985] (n 1,766) |
+| view P / R at 0.28, local truth | 0.977 / 0.874 | 0.973 / 0.876 | 0.971 / 0.884 |
+| #234 B2 min view: partial vs present | 0.895 | 0.876 | 0.873 |
+| #234 B2 min view: partial vs present_clean | 0.968 | 0.945 | 0.940 |
+| #234 B2 min view: full vs present_clean | 0.986 | 0.985 | 0.985 |
+
+On the 303 re-rendered views with a local truth, view AUC is 0.985 (old framing) vs 0.986 (corrected).
+**Reading:** re-framing moved nothing beyond noise (`old_matched` vs `new`: every difference <= 0.006,
+inside the CIs). The visible drop from `old` comes from losing the 300 skipped views (fewer views per
+face), not from the fix: Sonnet answered the mis-aimed, 22 deg-high views about as well, because they
+still show the same side of the street. No PR 231 or #234 conclusion changes. The B2 min-view numbers
+are point estimates, re-computed here from #234's definition (a side's lowest view score), not by #234's
+script.

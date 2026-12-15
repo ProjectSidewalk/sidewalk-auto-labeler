@@ -1,0 +1,2 @@
+{"batch_id": "msgbatch_01QY1oQUR9SLGjNi2ggfy5o6", "estimate_usd": 0.7052, "kind": "batch_submitted", "n_requests": 332, "run": "fix", "submitted_at": "2026-12-15T00:41:38+00:00", "usd": 0.0}
+{"batch_id": "msgbatch_01QY1oQUR9SLGjNi2ggfy5o6", "collected_at": "2026-12-15T00:44:42+00:00", "input_tokens": 580668, "kind": "batch", "model": "claude-sonnet-5-5", "n_requests": 332, "n_succeeded": 332, "output_tokens": 6472, "price": "batch (0.5 x list: $1/M in, $5/M out)", "results": {"succeeded": 332}, "run": "fix", "usd": 0.613028}
