@@ -3,7 +3,9 @@
 Status: written 2026-12-14, before any Part 2 batch returned. Results are appended below.
 
 Approval: Jon Froehlich (2026-12-14), up to **$100 of the claude20 Console org's API credit** (grant
-expires 2026-12-18 00:00 UTC). This task's hard cap is **$60 of measured spend** (lowered from $95 on 2026-12-14 so the credit can be shared with the crosswalk work), Part 1 included.
+expires 2026-12-18 00:00 UTC). This task's hard cap is **$88 of measured spend**, Part 1 included. On 2026-12-14 it was $95, briefly $60
+(shared credit), then $88: another session may have spent up to $10 of the same credit on a calibration
+batch. Nothing but Part 1 had been sent while the cap changed.
 Claude is a teacher here, never part of the shipped pipeline (#220, #227).
 
 Code: `scripts/ns_teacher.py` (plan, batch, collect, scoring) and `scripts/ns_teacher_render.py`
@@ -72,9 +74,9 @@ splits under two city keys). Evansdale IA has no panos. Store directories with n
 - **Quotas:** water-filling over the views each city can give: every city gets min(available, q),
   with q as large as the target allows, and no city above 25% of the planned views.
 - **Pool and target:** about 48,000 views planned and rendered (a 40,000 target with 20% headroom for
-  skipped views). After the cap fell to $60, about **27,000** are sent: whole streets of the rendered pool
-  in a seeded order (`random.Random(20261214)` over sorted `(city, street_edge_id)`), until the budget rule
-  below stops. The pilot is the first ~500 views of that same order. Views not sent keep their split and
+  skipped views). About **40,000** are sent: whole streets of the rendered pool in a seeded order
+  (`random.Random(20261214)` over sorted `(city, street_edge_id)`), up to 40,000 views or until the budget
+  rule below stops, whichever comes first. The pilot is the first ~500 views of that same order. Views not sent keep their split and
   can be sent later on another credit.
 
 ### Split rule (fixed before any Part 2 answer)
@@ -96,7 +98,7 @@ streets out of training; this file does not decide that (Jon's call).
   $5 per M output tokens, half of list). The batch-level ledger is
   `docs/data/ns_teacher_220/batch_ledger.jsonl` (batch id, requests, tokens, USD).
 - Before each batch is submitted: measured spend + in-flight batches at the measured USD per view
-  x 1.15 + this batch's estimate must stay under the cap ($60).
+  x 1.15 + this batch's estimate must stay under the cap ($88).
 - A pilot of about 500 views goes first; the rest is sized from its measured cost.
 
 ### Where the data lives
