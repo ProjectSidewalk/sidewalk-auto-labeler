@@ -1400,10 +1400,11 @@ python3 ns_stretch_render.py --census /scratch/<user>/ns_dims.txt --ids <pano id
 python scripts/ns_stretch_review.py plan --key <cards_key.json> --streets <streets.geojson.gz> \
     --panos <panos.json> --store-list <store_list.txt> --store-dims <ns_dims.txt> \
     [--seen-before c001,c002] [--practice] [--replace-pages]
-#   Every input is pinned by sha256 (the key only for the main bundle). A re-plan with the same cards,
-#   render jobs and rubric (e.g. a new --seen-before) keeps the render and page records. A plan that would
-#   change any of them refuses, writing nothing, while a page is built; --replace-pages goes ahead, drops
-#   the records and renames each void index__<rater>.html to .void.html.
+#   Every input is pinned by sha256 (the key and the --store-dims census only for the main bundle).
+#   A re-plan with the same cards, render jobs and rubric (e.g. a new --seen-before) keeps the render
+#   and page records. A plan that would change any of them refuses, writing nothing, while a page is
+#   built; --replace-pages goes ahead, drops the records and renames each void index__<rater>.html
+#   to .void.html.
 # Photos: on recycle, with the standalone worker (numpy + Pillow only; selftest proves it renders the
 # repo's bytes). It stamps --out with the jobs file's sha256 and refuses other jobs: use a fresh --out.
 # Output made before the stamp existed: write the sha256 of the render_jobs.json it was rendered from as

@@ -556,7 +556,8 @@ def toy_inputs(tmp_path, monkeypatch, shift=0.0, dims=None):
                                              encoding='utf-8')
     key = {'seed': 1, 'cards': {'c001': key_card('left', views=['pL1']), 'c002': key_card('right', 60.0, 80.0)}}
     (tmp_path / 'key.json').write_text(json.dumps(key), encoding='utf-8')
-    names = {'key': 'key.json', 'streets': 'streets.geojson.gz', 'panos': 'panos.json', 'store_list': 'store_list.txt'}
+    names = {'key': 'key.json', 'streets': 'streets.geojson.gz', 'panos': 'panos.json', 'store_list': 'store_list.txt',
+             'store_dims': 'store_dims.txt'}
     monkeypatch.setattr(R, 'PINS', {k: hashlib.sha256((tmp_path / n).read_bytes()).hexdigest() for k, n in names.items()})
     return ['--key', str(tmp_path / 'key.json'), '--streets', str(tmp_path / 'streets.geojson.gz'),
             '--panos', str(tmp_path / 'panos.json'), '--store-list', str(tmp_path / 'store_list.txt'),
@@ -1158,3 +1159,50 @@ def test_plan_marks_padded_panos_in_render_jobs(tmp_path, monkeypatch):
     build = R.read_json(b / 'build.json')
     assert build['counts']['photos_padded'] == sum(len(j['crops']) for j in jobs if j['source_kind'] == 'padded')
     assert build['params']['PADDED_MAX_BLACK'] == R.PADDED_MAX_BLACK
+
+
+def test_plan_takes_a_padded_pano_when_it_is_the_only_candidate(tmp_path, monkeypatch):
+    """Every pano's store file is the top-left 13/16 (closing check C4): plan keeps them as 'padded', writes
+    padded render jobs, counts padded photos and flags the cards. Kills: a 13/16 file dropped (plan then has
+    no photo and refuses), a 13/16 file kept as 'full', every job written as 'full'."""
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    ids = [f'pL{i}' for i in range(4)] + [f'pR{i}' for i in range(4)]
+    inputs = toy_inputs(tmp_path, monkeypatch, dims={pid: (6656, 3328) for pid in ids})
+    b = tmp_path / 'b'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    jobs = R.read_json(b / 'render_jobs.json')['panos']
+    assert jobs and {j['source_kind'] for j in jobs} == {'padded'}
+    build = R.read_json(b / 'build.json')
+    assert build['counts']['photos_padded'] == sum(len(j['crops']) for j in jobs) > 0
+    assert build['counts']['flags'].get('padded_photo', 0) > 0
+    assert '8 kept padded' in build['inputs_note']
+
+
+def test_camera_rule_caps_black_in_the_pair_round():
+    """The 25% black cap (``ok``) applies in the closest-pairs round, not only in the fallback (closing check
+    C4): the closest padded candidate is refused, and the next one within 12 m is the pair. Kills: the cap
+    removed from the pair round."""
+    near = lambda j, i: 5.0  # noqa: E731
+    cands = [dict(C(10.0, 'black'), padded=True), dict(C(14.0, 'ok'), padded=True)]
+    assert R.pick_cameras([10.0], cands, near) == [(0, 'pair')]                     # no cap: the closest
+    assert R.pick_cameras([10.0], cands, near, ok=lambda j, i: i != 0) == [(1, 'pair')]
+    assert R.pick_cameras([10.0], cands[:1], near, ok=lambda j, i: i != 0) == [(None, None)]
+
+
+def test_plan_pins_the_census_for_the_main_bundle(tmp_path, monkeypatch):
+    """The census decides the usable and the padded panos, so it is pinned like the key: plan refuses another
+    census for the main bundle and records it as pinned; a practice bundle is not held to it (closing
+    check C2). The pin is the scored bundle's census, recorded in the committed build.json."""
+    committed = R.read_json(R.PUBLISH_DIR / 'build.json')
+    assert R.PINS['store_dims'] == committed['inputs']['store_dims']['sha256']
+    monkeypatch.setattr(R, 'PUBLISH_DIR', tmp_path / 'pub')
+    inputs = toy_inputs(tmp_path, monkeypatch)
+    b = tmp_path / 'b'
+    R.main(['plan', *inputs, '--bundle', str(b)])
+    assert R.read_json(b / 'build.json')['inputs']['store_dims']['pinned'] is True
+    with open(tmp_path / 'store_dims.txt', 'a', encoding='utf-8', newline='\n') as f:
+        f.write('pExtra 8192 4096\n')
+    with pytest.raises(SystemExit, match='--store-dims: sha256'):
+        R.main(['plan', *inputs, '--bundle', str(tmp_path / 'b2')])
+    assert R.pinned_input('store_dims', practice=False) and not R.pinned_input('store_dims', practice=True)
+    assert R.pinned_input('panos', practice=True) and not R.pinned_input('key', practice=True)

@@ -68,13 +68,18 @@ FACE_READOUT = REPO_ROOT / 'docs/overnight/data/nosidewalk_side_intervals_eval/f
 CITY_STORE_ID = 'columbus-oh'
 STORE_ROOT = '/projects/makeabilitylab/sidewalk_panos/Panoramas'
 
-# Input pins (sha256): B1's key, PR 231's pano and store lists, #221's Columbus streets.
+# Input pins (sha256): B1's key, PR 231's pano and store lists, #221's Columbus streets, and the store census
+# (ns_stretch_render.py --census) of the scored bundle, pinned after scoring (closing check C2 of PR 236):
+# the census decides which panos are usable and which are padded, so it decides the cards. The key and the
+# census are pinned for the main bundle only; a practice bundle has its own key and census.
 PINS = {
     'key': 'e8724bb6d899d950ac0810e288c1b58d7e7f9426a0c83044fd72371d0b6f62dd',
     'panos': '9f958be2d231728f23ef140c3adc4e5c7be1e2db1c2771c196056e91bf656217',
     'store_list': '412413d663c14be5b60f80095c0f0e73ca37a0e991c94dcb18658d12802467e9',
     'streets': '3e2bd1997e3005c1db806ac3149976c8ab13d3d33fd695752736f03f3abf875b',
+    'store_dims': '33572d9ec1c9df63cdb509a96237eb45685ab3243a01d8a218da98c1ead65e01',
 }
+MAIN_ONLY_PINS = ('key', 'store_dims')
 
 SIDES = {'left': 1, 'right': -1}     # RefSegments: +1 left of the digitized direction (B1's convention)
 CARDINAL = ['north', 'east', 'south', 'west']
@@ -761,12 +766,12 @@ MINIMAP_CSS = '''<style>
 # =============================================================================================
 
 def load_inputs(args):
-    """Inputs, each checked against its pin (the key's pin is skipped for --practice, which instead must be
-    a practice key and not B1's)."""
+    """Inputs, each checked against its pin (the key's and the census's pins are skipped for --practice; the
+    key must then be a practice key and not B1's)."""
     hashes = {'key': sha256_file(args.key), 'streets': sha256_file(args.streets), 'panos': sha256_file(args.panos),
               'store_list': sha256_file(args.store_list), 'store_dims': sha256_file(args.store_dims)}
     for k, h in hashes.items():
-        if (k == 'key' and args.practice) or k not in PINS:      # store_dims: recorded, not yet pinned
+        if not pinned_input(k, args.practice):
             continue
         if h != PINS[k]:
             sys.exit(f'--{k.replace("_", "-")}: sha256 {h} is not the pinned {PINS[k]}')
@@ -807,6 +812,12 @@ def load_inputs(args):
         else:
             n['other_size'] += 1
     return key, streets, kept, hashes, len(panos), {k: n.get(k, 0) for k in ('unlisted', 'other_size', 'padded')}
+
+
+def pinned_input(name, practice):
+    """Whether plan checks input ``name`` against PINS (every pinned input; the key and the census only for the
+    main bundle)."""
+    return name in PINS and not (practice and name in MAIN_ONLY_PINS)
 
 
 def read_store_dims(path):
@@ -966,7 +977,7 @@ def cmd_plan(args):
         'practice': bool(args.practice),
         'design': 'docs/nosidewalk-review-sheet-design.md',
         'plan': {'tool_commit': tool_commit(), 'at': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')},
-        'inputs': {k: {'sha256': v, 'pinned': k in PINS and (k != 'key' or not args.practice)}
+        'inputs': {k: {'sha256': v, 'pinned': pinned_input(k, args.practice)}
                    for k, v in hashes.items()},
         'inputs_note': f'{n_panos} panos listed, {len(usable)} usable (in the store, with a heading, >= '
                        f'{MIN_WIDTH_PX} px wide, the store file the recorded size or padded); dropped by the census: '
