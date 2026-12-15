@@ -106,6 +106,21 @@ views and nothing else** (the same 30 whether it runs before or after the bench 
 exclusions), on the pool 56 train views. `export` writes it as two derived columns,
 `pano_multi_split` and `drop_one_pano_one_split`; the existing columns are unchanged.
 
+### Bench views: the consumer must filter them (review 1 of PR 240, S1)
+
+Nothing here removes `bench` views: **632 sent views are on bench streets (521 train, 41 val, 70 test)**,
+550 in Columbus (all of them the same pano, street and side as a PR 231 view, 482 byte-identical) and
+82 in Seattle. A consumer that ignores the column trains on the benchmarks' own streets, test streets
+included. The bake-off drops every bench view from train and val (its section 4, exclusion rule 1;
+provisional decision D1) and keeps the 70 test ones for teacher agreement only.
+
+`bench` is per street. Two sent views (4 in the pool), both Columbus train, are on a non-bench street
+but cut from a pano of PR 231's sample (it serves a PR 231 test street too). `export` adds a derived
+`bench_pano` column: True for a view on a bench street or on any pano with a view in #203's Seattle
+sample, #209's Laurens views or PR 231's Columbus sample (`ns_teacher.benchmark_panos`): 634 sent
+views. `bench` itself is unchanged. The bake-off's 30 m buffer (rule 4) also removes those 2 views,
+since a human-truth pano is at 0 m from itself.
+
 ### Budget and batches
 
 - Spend is computed from each answer's `usage` at Sonnet 5.5 batch prices ($1 per M input tokens,

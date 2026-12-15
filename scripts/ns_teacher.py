@@ -193,6 +193,15 @@ def one_pano_one_split_drops(rows):
     return {r['view_id'] for r in rows if r['split'] != keep[(r['city'], r['pano_id'])]}
 
 
+def bench_pano_flags(rows, bench_panos):
+    """{view_id: bool}: the view is on a bench street, or its (city, pano_id) has a view in a
+    human-truth sample (``benchmark_panos``). The ``bench`` column is per street; a pano can
+    serve a bench street and a non-bench one, so a view can be bench=False and still be cut
+    from a benchmark pano. A derived column; ``bench`` itself is unchanged."""
+    return {r['view_id']: str(r['bench']) == 'True' or (r['city'], r['pano_id']) in bench_panos
+            for r in rows}
+
+
 # --- io ---------------------------------------------------------------------------------------
 
 def read_csv(path):
@@ -503,11 +512,13 @@ def cmd_export(args):
     if rows and 'split' in rows[0]:                 # derived columns; existing ones unchanged
         drops = one_pano_one_split_drops(rows)
         multi = {k for k, v in pano_splits(rows).items() if len(v) > 1}
+        bp = bench_pano_flags(rows, benchmark_panos())
         for r in rows:
             r['pano_multi_split'] = (r['city'], r['pano_id']) in multi
             r['drop_one_pano_one_split'] = r['view_id'] in drops
+            r['bench_pano'] = bp[r['view_id']]
         print(f'{len(multi)} panos in more than one split; {len(drops)} views dropped by '
-              f'one-pano-one-split')
+              f'one-pano-one-split; {sum(bp.values())} views on a bench street or pano')
     if rows:
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')
@@ -678,6 +689,19 @@ def benchmark_streets():
             out.add(('laurens-ia', int(r['street_edge_id'])))
     for r in nsz.read_csv(COLUMBUS / 'faces_columbus.csv'):
         out.add(('columbus-oh', int(r['street_edge_id'])))
+    return out
+
+
+def benchmark_panos():
+    """(city, pano_id) of every pano with a view in #203's Seattle sample, #209's Laurens views
+    (all of them, a superset of the study's) or PR 231's Columbus sample (review 1 of PR 240, S1)."""
+    out = set()
+    zs = REPO_ROOT / 'docs/overnight/data/nosidewalk_zeroshot'
+    for f in (zs / 'gsv_panos.csv', zs / 'views_gsv.csv'):
+        out |= {('seattle-wa', r['pano_id']) for r in nsz.read_csv(f)}
+    out |= {('laurens-ia', r['pano_id'])
+            for r in nsz.read_csv(REPO_ROOT / 'docs/data/nosidewalk_laurens/views_gsv.csv')}
+    out |= {('columbus-oh', r['pano_id']) for r in nsz.read_csv(COLUMBUS / 'views_spec_columbus.csv')}
     return out
 
 

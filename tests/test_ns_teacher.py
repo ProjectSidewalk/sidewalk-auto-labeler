@@ -171,7 +171,7 @@ def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
     assert nt.read_ledger() == []
 
 
-# --- one pano, one split (review 1, B1) -----------------------------------------------------
+# --- one pano one split, bench by pano (review 1, B1, S1)-----------------------------------------------------
 
 def test_one_pano_one_split_keeps_the_highest_priority_split():
     """Catches a pano left in two splits, or the wrong split kept: bake-off section 4, rule 3
@@ -187,3 +187,14 @@ def test_one_pano_one_split_keeps_the_highest_priority_split():
     left = [r for r in rows if r['view_id'] not in nt.one_pano_one_split_drops(rows)]
     assert all(len(s) == 1 for s in nt.pano_splits(left).values())
     assert nt.pano_splits(rows)[('a', 'q')] == {'train', 'val', 'test'}
+
+
+def test_bench_pano_flags_a_non_bench_street_view_of_a_benchmark_pano():
+    """Catches a view cut from a benchmark pano left unflagged because its street is not a bench
+    street (S1), and a flag that ignores the city."""
+    rows = [{'view_id': 'v1', 'city': 'columbus-oh', 'pano_id': 'P', 'bench': 'False'},
+            {'view_id': 'v2', 'city': 'columbus-oh', 'pano_id': 'Q', 'bench': 'True'},
+            {'view_id': 'v3', 'city': 'columbus-oh', 'pano_id': 'R', 'bench': 'False'},
+            {'view_id': 'v4', 'city': 'seattle-wa', 'pano_id': 'P', 'bench': False}]
+    assert nt.bench_pano_flags(rows, {('columbus-oh', 'P')}) == {
+        'v1': True, 'v2': True, 'v3': False, 'v4': False}
