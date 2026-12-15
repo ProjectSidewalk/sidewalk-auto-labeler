@@ -314,14 +314,30 @@ def state_path(run):
 
 
 def collect(client, run, b):
-    """Writes every result of an ended batch to the cache and one ledger row for the batch."""
+    """Writes every result of an ended batch to the cache and one ledger row for the batch.
+
+    A request that did not succeed (errored, expired, canceled, or with no result line) is
+    counted, printed and listed in ``b['not_succeeded']``; it has no cache file, so the next
+    ``batch`` sends it again (``in_flight_view_ids`` blocks only uncollected batches). A
+    custom_id that maps to no view of the batch stops the run. The ledger gets one row per
+    batch id, also when a crash between the ledger row and the state save makes it collect
+    the same batch twice.
+    """
     counts, tin, tout, usd, n_ok = Counter(), 0, 0, 0.0, 0
-    back = {custom_id(v): v for v in b.get('view_ids', [])}
+    names = set(b.get('view_ids', []))
+    back = {custom_id(v): v for v in names}
+    seen, failed = set(), []
     for res in client.messages.batches.results(b['id']):
         counts[res.result.type] += 1
+        vid = back.get(res.custom_id)
+        if vid is None and res.custom_id in names:          # the fix run used view ids directly
+            vid = res.custom_id
+        if vid is None:
+            sys.exit(f"{b['id']}: result custom_id {res.custom_id!r} matches no view of the batch")
+        seen.add(vid)
         if res.result.type != 'succeeded':
+            failed.append(vid)
             continue
-        vid = back.get(res.custom_id, res.custom_id)      # the fix run used view ids directly
         rec = nc.record_from_message(res.result.message, view_id=vid, model_key=MK,
                                      mode='batch', batch_id=b['id'])
         nc.write_json_atomic(cache_path(run, vid), rec)
@@ -329,14 +345,34 @@ def collect(client, run, b):
         tout += rec['output_tokens']
         usd += rec['usd']
         n_ok += 1
-    append_ledger({'kind': 'batch', 'run': run, 'batch_id': b['id'], 'n_requests': b['n'],
-                   'n_succeeded': n_ok, 'results': dict(counts), 'input_tokens': tin,
-                   'output_tokens': tout, 'usd': round(usd, 6), 'model': nc.MODELS[MK],
-                   'price': 'batch (0.5 x list: $1/M in, $5/M out)',
-                   'collected_at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
+    missing = names - seen
+    if missing:
+        counts['no_result'] += len(missing)
+    b['not_succeeded'] = sorted(set(failed) | missing)
+    if not any(r.get('kind') == 'batch' and r.get('batch_id') == b['id'] for r in read_ledger()):
+        append_ledger({'kind': 'batch', 'run': run, 'batch_id': b['id'], 'n_requests': b['n'],
+                       'n_succeeded': n_ok, 'results': dict(counts), 'input_tokens': tin,
+                       'output_tokens': tout, 'usd': round(usd, 6), 'model': nc.MODELS[MK],
+                       'price': 'batch (0.5 x list: $1/M in, $5/M out)',
+                       'collected_at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
     b['collected'], b['counts'] = True, dict(counts)
     print(f"  {b['id']} collected: {dict(counts)}, ${usd:.4f}; measured total ${measured_usd():.4f}",
           flush=True)
+    if b['not_succeeded']:
+        print(f"  WARNING {b['id']}: NOT SUCCEEDED: {len(b['not_succeeded'])} "
+              f"({ {k: v for k, v in counts.items() if k != 'succeeded'} }); "
+              f"the next `batch --run {run}` sends them again", flush=True)
+
+
+def in_flight_view_ids(state):
+    """View ids of batches not yet collected: the only ones ``batch`` must not send again."""
+    return {v for b in state['batches'] if not b.get('collected') for v in b.get('view_ids', [])}
+
+
+def unanswered_sent_view_ids(state, answered):
+    """Sorted view ids of collected batches with no answer (errored, expired or no result)."""
+    return sorted({v for b in state['batches'] if b.get('collected')
+                   for v in b.get('view_ids', [])} - set(answered))
 
 
 def collect_ended(client, run, wait=False):
@@ -381,7 +417,7 @@ def cmd_batch(args):
     client = make_client()
     state = collect_ended(client, args.run)
     sp = state_path(args.run)
-    sent = {vid for b in state['batches'] for vid in b.get('view_ids', [])}
+    sent = in_flight_view_ids(state)      # a collected batch's unanswered views are sent again
     todo = [v for v in views if v['view_id'] not in sent and not cache_path(args.run, v['view_id']).exists()]
     if args.limit:
         todo = todo[:args.limit]
@@ -438,6 +474,11 @@ def cmd_export(args):
     if rows:
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')
+    state = nc.read_json(state_path(args.run)) or {'batches': []}
+    lost = unanswered_sent_view_ids(state, {r['view_id'] for r in rows})
+    if lost:
+        print(f'WARNING: {len(lost)} sent views have no answer (errored, expired or no result); '
+              f'`batch --run {args.run}` sends them again')
 
 
 # --- Part 1 scoring -------------------------------------------------------------------------------

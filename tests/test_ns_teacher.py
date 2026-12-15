@@ -97,3 +97,75 @@ def test_custom_id_fits_the_batches_api():
     c = nt.custom_id(v)
     assert re.fullmatch(r'[A-Za-z0-9_-]{1,64}', c) and c == nt.custom_id(v)
     assert c != nt.custom_id(v.replace('right', 'left'))
+
+
+# --- collect (review 1, S2 and S4) ----------------------------------------------------------
+
+def _fake_batch_env(tmp_path, monkeypatch, results):
+    """A run dir and ledger under tmp_path, a fake Batches client returning ``results``
+    [(custom_id, result type)], and a stub record builder (no API, no key)."""
+    from types import SimpleNamespace
+    monkeypatch.setattr(nt, 'RUNS', {'main': {'dir': tmp_path / 'main'}})
+    monkeypatch.setattr(nt, 'LEDGER', tmp_path / 'ledger.jsonl')
+
+    def fake_record(message, view_id, **kw):
+        return {'view_id': view_id, 'answer_of': message, 'input_tokens': 100,
+                'cache_creation_input_tokens': 0, 'cache_read_input_tokens': 0,
+                'output_tokens': 10, 'usd': 0.25}
+    monkeypatch.setattr(nt.nc, 'record_from_message', fake_record)
+    res = [SimpleNamespace(custom_id=c, result=SimpleNamespace(type=t, message=f'msg-{c}'))
+           for c, t in results]
+    return SimpleNamespace(messages=SimpleNamespace(batches=SimpleNamespace(
+        results=lambda batch_id: iter(res))))
+
+
+def test_collect_files_each_answer_under_its_own_view(tmp_path, monkeypatch):
+    """Catches results mapped to the wrong view (e.g. all to the batch's first view, M8)."""
+    import json
+    vids = ['seattle-wa__gsv_a_1_left', 'seattle-wa__gsv_a_1_right', 'knox-tn__gsv_b_2_left']
+    client = _fake_batch_env(tmp_path, monkeypatch, [(nt.custom_id(v), 'succeeded') for v in vids])
+    b = {'id': 'msgbatch_x', 'n': 3, 'view_ids': vids}
+    nt.collect(client, 'main', b)
+    for v in vids:
+        rec = json.loads(nt.cache_path('main', v).read_text(encoding='utf-8'))
+        assert rec['view_id'] == v and rec['answer_of'] == f'msg-{nt.custom_id(v)}'
+    assert b['collected'] and b['not_succeeded'] == []
+
+
+def test_collect_counts_and_resends_errored_and_expired(tmp_path, monkeypatch, capsys):
+    """Catches an errored or expired request that is marked sent and never re-sent (S4)."""
+    vids = ['c__gsv_a_1_left', 'c__gsv_a_1_right', 'c__gsv_b_2_left', 'c__gsv_b_2_right']
+    client = _fake_batch_env(tmp_path, monkeypatch, [
+        (nt.custom_id(vids[0]), 'succeeded'), (nt.custom_id(vids[1]), 'errored'),
+        (nt.custom_id(vids[2]), 'expired')])                  # vids[3]: no result line at all
+    b = {'id': 'msgbatch_y', 'n': 4, 'view_ids': vids}
+    state = {'batches': [b, {'id': 'msgbatch_z', 'n': 1, 'view_ids': ['c__gsv_q_9_left']}]}
+    nt.collect(client, 'main', b)
+    assert b['not_succeeded'] == sorted(vids[1:])
+    assert 'NOT SUCCEEDED: 3' in capsys.readouterr().out
+    (row,) = nt.read_ledger()
+    assert row['n_succeeded'] == 1 and row['results'] == {'succeeded': 1, 'errored': 1, 'expired': 1,
+                                                   'no_result': 1}
+    # only the uncollected batch blocks a re-send; the three unanswered views are sendable again
+    assert nt.in_flight_view_ids(state) == {'c__gsv_q_9_left'}
+    assert nt.unanswered_sent_view_ids(state, {vids[0]}) == sorted(vids[1:])
+
+
+def test_collect_never_double_counts_a_batch_in_the_ledger(tmp_path, monkeypatch):
+    """Catches a re-collect (crash after the ledger row, before the state save) adding spend twice,
+    and a measured spend that ignores the ledger (the cap would never bind, M14)."""
+    vids = ['c__gsv_a_1_left', 'c__gsv_a_1_right']
+    client = _fake_batch_env(tmp_path, monkeypatch, [(nt.custom_id(v), 'succeeded') for v in vids])
+    nt.collect(client, 'main', {'id': 'msgbatch_w', 'n': 2, 'view_ids': vids})
+    nt.collect(client, 'main', {'id': 'msgbatch_w', 'n': 2, 'view_ids': vids})
+    assert len(nt.read_ledger()) == 1
+    assert nt.measured_usd() == 0.5
+
+
+def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
+    """Catches a result filed under its hash (a cache file no view reads) instead of failing."""
+    import pytest
+    client = _fake_batch_env(tmp_path, monkeypatch, [('vdeadbeef', 'succeeded')])
+    with pytest.raises(SystemExit):
+        nt.collect(client, 'main', {'id': 'msgbatch_v', 'n': 1, 'view_ids': ['c__gsv_a_1_left']})
+    assert nt.read_ledger() == []
