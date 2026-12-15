@@ -152,18 +152,34 @@ used val views from 679 streets in 32 cities.
    train and val: 562 sent views (486 Columbus, 76 Seattle; Laurens has none in the batch). The other 70 bench
    views are in the test split. Those streets are the human-truth evaluation, and keeping them out avoids
    leakage. Their role comes from the benchmark's own split (section 5), not from the teacher split.
+   Column: `bench` (per street). `ns_teacher.py export` also writes `bench_pano`, True as well for a view
+   cut from any panorama of a human-truth sample (`ns_teacher.benchmark_panos`): 634 sent views, the 2
+   extra both Columbus train on a non-bench street; rule 4 removes those 2 too, so rule 1 on either column
+   gives the same kept set.
 2. **`cannot_tell`.** No label, so never a target: 140 non-bench views dropped (129 train, 11 val). They are
    not mapped to 0.5 and not a third class.
-3. **One panorama, one split.** 15 sent panoramas (60 views) lie on two streets whose splits differ. Priority
-   is test, then val, then train: the lower-priority views are dropped (at most 30 train views).
+3. **One panorama, one split (scope PROVISIONAL, D19).** A panorama on two streets whose splits differ keeps
+   only the views of its highest-priority split: test, then val, then train; the lower-priority views are
+   dropped. Helper: `ns_teacher.one_pano_one_split_drops`; `ns_teacher.py export` writes `pano_multi_split`
+   and `drop_one_pano_one_split` (the rule on the sent views) and `drop_one_pano_one_split_pool` (on the
+   rendered pool, `one_pano_one_split_drops(rows, pool=views)`). **Provisional (D19): the rendered pool,
+   column `drop_one_pano_one_split_pool`: 46 sent train views dropped, on 23 panoramas.** On the sent views
+   alone, as first registered: 15 sent panoramas (60 views) have two splits and 30 train views are dropped.
+   The 16 more are sent train views whose panoramas also have unsent val (6) or test (10) views. The 46
+   include the 30; none of them is a bench or `cannot_tell` view.
 4. **30 m buffer around human-truth panoramas.** A train or val view is dropped when its panorama is within
    30 m of a panorama of any human-truth view of section 5. C's ground band reaches 15 m and fusion places
    ground out to 25 m (`geo.DEFAULT_MAX_RANGE_M`), so two panoramas that close on different streets can show
    the same ground. Counted on the sent non-bench views, against every panorama of PR 231's and #203's
    samples: 38 in Columbus (18 streets), 14 in Seattle (7 streets).
+5. **Third-party photospheres (PROVISIONAL, D20).** 20 sent views (18 Knox, 2 Pittsburgh) on 10 panoramas
+   have 64-character pano ids: user-contributed photospheres, not Google's car imagery. All 20 are train
+   (17 no, 1 yes, 2 `cannot_tell`), none on a bench street or among rule 3's drops. Provisional: dropped, 18
+   labelled train views beyond rule 2. No column flags them; the build finds them by pano id length (64).
 
-Rules 3 and 4 remove at most 82 more views. The build prints the final counts, and the two view lists' sha256
-go in the pin amendment before training.
+Rules 3 and 4 remove at most 98 more views (46 + 52; at most 82 with rule 3 on the sent views, D19), and
+rule 5 18 more. The build prints the final counts, and the two view lists' sha256 go in the pin amendment
+before training.
 
 **Test split.** All 3,856 sent test views with a yes or no are the teacher-agreement set (S1, section 6),
 the 70 on bench streets included: bench streets never train, so nothing leaks.
@@ -592,5 +608,7 @@ one-panorama-one-split rule and the 30 m buffer.
 | D16 | **Three candidates, one test set.** | **PROVISIONAL:** every candidate is read on all 360 P1 test streets, and the one-sided 2.5% of clauses 1 and 2 is divided B 1.5% / B-v2 0.5% / A 0.5%. B keeps most of its power (0.63 to 0.90 at a true -0.01). A's design is still written after B's results; its rule and its stricter level cover that, not a fresh set. | Split P1 test now by the hash rule of section 8: B on confirm-1, confirm-2 sealed for one later candidate. No reuse at all, but B's power at a true -0.01 falls to 0.42 to 0.68. Or other shares. **A close call.** |
 | D17 | **C's score.** | #201's per-view walkway share (`nosidewalk_zeroshot.py bands`) on the label maps of `footway_segmentation.py segment`, the script the plan names. | Another readout of the same label maps: a new arm with no earlier result. |
 | D18 | **Massachusetts pilot.** | Held out and never trained on. Not scored in this round, because it has not landed; if it lands before the freeze, read once after it under its own amendment. | Wait for the pilot before freezing. |
+| D19 | **Rule 3 on sent views or on the rendered pool.** | **PROVISIONAL: the rendered pool** (`drop_one_pano_one_split_pool`; 46 sent train views dropped). The conservative choice: it protects against near-copies if the 7,824 unsent views are labelled later (D12), since 16 sent train views share a panorama with 10 unsent test and 6 unsent val views, and the column no longer changes with what is sent later. Costs 16 of 31,500 train views. | The sent views, as first registered (`drop_one_pano_one_split`; 30 dropped); then a later round must drop those 16 unsent val and test views itself. |
+| D20 | **The 20 third-party photosphere views** (10 panoramas: 18 views Knox, 2 Pittsburgh; 64-character pano ids; all train: 17 no, 1 yes, 2 `cannot_tell`). | **PROVISIONAL: exclude** (section 4, rule 5; 18 labelled train views): user-contributed photospheres, not Google's car imagery, so camera, height and framing differ from every evaluation view. No column flags them; the build finds them by pano id length (64) and prints the count. | Keep them: 18 more train labels from another camera, 17 of them no. |
 
 <!-- RESULTS BELOW ARE WRITTEN AFTER THE PRE-REGISTRATION ABOVE -->
