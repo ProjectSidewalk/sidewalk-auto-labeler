@@ -3,8 +3,8 @@
  "practice": false,
  "design": "docs/nosidewalk-review-sheet-design.md",
  "plan": {
-  "tool_commit": "26686f5e0296222ccced01d4f0c0b675113300d2",
-  "at": "2026-12-13T17:22:43+00:00"
+  "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+  "at": "2026-12-14T14:22:18+00:00"
  },
  "inputs": {
   "key": {
@@ -22,9 +22,13 @@
   "store_list": {
    "sha256": "412413d663c14be5b60f80095c0f0e73ca37a0e991c94dcb18658d12802467e9",
    "pinned": true
+  },
+  "store_dims": {
+   "sha256": "33572d9ec1c9df63cdb509a96237eb45685ab3243a01d8a218da98c1ead65e01",
+   "pinned": false
   }
  },
- "inputs_note": "21969 panos listed, 21170 usable (in the store, with a heading, >= 4096 px wide)",
+ "inputs_note": "21969 panos listed, 3880 usable (in the store, with a heading, >= 4096 px wide, the store file the recorded size or padded); dropped by the census: 17290 not in the census, 0 of another size; 521 kept padded (the store file the top-left 13/16 of the pano)",
  "params": {
   "D_AIM": 6.5,
   "AIM_BEYOND_CAMERA": 4.0,
@@ -47,6 +51,7 @@
   "GATE_MAX_RANGE": 20.0,
   "FRAME_MARGIN": 0.03,
   "GATE_NEAR": 8.0,
+  "PADDED_MAX_BLACK": 0.25,
   "NEAR_PLANE": 0.5,
   "CAMERA_HEIGHT": 2.6,
   "CROP_SIZE": 1536,
@@ -64,58 +69,63 @@
   "c001",
   "c002"
  ],
- "seen_before_note": "assumed by the implementing session (Jon saw only the first few cards on the artifact page): c001 and c002; replace with his own list if it differs",
- "cards_sha256": "e417d184fcf39557cfc5be1812a3d9a7302c798a23f5b8995665a19f3e48772c",
- "render_jobs_sha256": "7edd306ce623a1f3b1e58934537ab3b779461f41aa1b355b2347922221401656",
+ "seen_before_note": "",
+ "cards_sha256": "e5df3d876e8b5cb847a5e2f95427935ac39dd3d655945bfb77b0aa225de4332d",
+ "render_jobs_sha256": "aa6a902abb089af338e0d6ec31cd461f3b490dcc0b7f97d8bf93da8eadc94fed",
  "counts": {
   "cards": 98,
   "aim_points": 320,
-  "photos": 320,
+  "photos": 319,
   "cards_by_photos": {
-   "2": 8,
-   "3": 63,
+   "2": 9,
+   "3": 62,
    "4": 20,
    "5": 7
   },
-  "photos_fallback": 81,
-  "photos_repeating_a_camera": 81,
+  "photos_fallback": 86,
+  "photos_padded": 24,
+  "photos_repeating_a_camera": 84,
   "along_m": {
-   "median": 3.2,
-   "p90": 7.7,
-   "max": 12.8
+   "median": 3.4,
+   "p90": 8.3,
+   "max": 25.2
   },
   "straight_m": {
-   "median": 7.7,
-   "p90": 11.3,
-   "max": 17.7
+   "median": 7.8,
+   "p90": 11.5,
+   "max": 26.0
   },
   "cards_by_cameras": {
    "1": 21,
-   "2": 28,
-   "3+": 49
+   "2": 31,
+   "3+": 46
   },
-  "equirects": 239,
-  "distinct_panos": 212,
-  "cards_with_a_model_pano": 97,
+  "equirects": 235,
+  "distinct_panos": 209,
+  "cards_with_a_model_pano": 95,
   "gates": {
-   "both": 88,
-   "one": 9,
+   "both": 84,
+   "one": 13,
    "none": 1,
-   "drawn": 185,
-   "drawn_within_8m": 137
+   "drawn": 181,
+   "drawn_within_8m": 132
   },
   "flags": {
-   "photo_missing": 0,
-   "gate_missing": 10,
-   "gate_far": 39
+   "photo_missing": 1,
+   "gate_missing": 14,
+   "gate_far": 41,
+   "padded_photo": 8
   },
-  "cards_with_a_gate_flag": 47,
-  "cards_with_any_flag": 47,
+  "cards_with_a_gate_flag": 52,
+  "cards_with_any_flag": 55,
   "stretches_under_14m": 9
  },
  "flags": {
   "c002": [
-   "gate_far"
+   "photo_missing",
+   "gate_missing",
+   "gate_far",
+   "padded_photo"
   ],
   "c003": [
    "gate_missing"
@@ -142,11 +152,15 @@
   "c012": [
    "gate_far"
   ],
+  "c013": [
+   "gate_far"
+  ],
   "c015": [
    "gate_missing"
   ],
   "c016": [
-   "gate_missing"
+   "gate_missing",
+   "padded_photo"
   ],
   "c017": [
    "gate_far"
@@ -162,6 +176,9 @@
   ],
   "c021": [
    "gate_far"
+  ],
+  "c022": [
+   "padded_photo"
   ],
   "c023": [
    "gate_missing"
@@ -182,7 +199,8 @@
    "gate_far"
   ],
   "c033": [
-   "gate_far"
+   "gate_far",
+   "padded_photo"
   ],
   "c036": [
    "gate_far"
@@ -195,19 +213,36 @@
   ],
   "c042": [
    "gate_missing",
-   "gate_far"
+   "gate_far",
+   "padded_photo"
+  ],
+  "c046": [
+   "padded_photo"
+  ],
+  "c048": [
+   "gate_missing"
   ],
   "c050": [
    "gate_far"
   ],
+  "c051": [
+   "gate_missing"
+  ],
   "c052": [
    "gate_far"
+  ],
+  "c058": [
+   "gate_far",
+   "padded_photo"
   ],
   "c060": [
    "gate_far"
   ],
   "c061": [
    "gate_far"
+  ],
+  "c064": [
+   "gate_missing"
   ],
   "c069": [
    "gate_missing"
@@ -245,6 +280,9 @@
   "c085": [
    "gate_far"
   ],
+  "c086": [
+   "padded_photo"
+  ],
   "c088": [
    "gate_far"
   ],
@@ -259,27 +297,27 @@
   ]
  },
  "render": {
-  "tool_commit": "2ba6e4bc83f6ce4140601fc5b130aa91b74095f7",
-  "at": "2026-12-13T17:31:23+00:00",
-  "images_sha256": "c530b8c93bb6dd7941fddb4ffb26e873d3e4d91e637d31ae3b4704674fe1a30b",
-  "n_img": 320,
-  "n_pano": 239,
-  "bytes": 756567440,
-  "render_log_sha256": "639723ad0918fbf650f71a2ee6f2999c3ebb7b9103b48755b327232d36ac1187",
+  "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+  "at": "2026-12-14T14:28:38+00:00",
+  "images_sha256": "4843ebf6d01c824b5304f39685d0420c3e9c910bcd3d5ea0454c829de88e1b7b",
+  "n_img": 319,
+  "n_pano": 235,
+  "bytes": 734581392,
+  "render_log_sha256": "33a477d804472b78f50aaf18b0049eff12cc87c01ac9fa4ca5a7ae6e09e5fc90",
   "source": "worker output (ingested)"
  },
  "pages": {
   "jonf": {
-   "page_commit": "2ba6e4bc83f6ce4140601fc5b130aa91b74095f7",
-   "at": "2026-12-13T17:31:24+00:00",
-   "items_sha256_16": "b1ae7288efc58187",
+   "page_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+   "at": "2026-12-14T14:28:40+00:00",
+   "items_sha256_16": "0049968899cd6fac",
    "export_meta": {
     "rater": "jonf",
     "rubric_version": 1,
     "rubric_sha256": "77bba991f1e741d530163f9e05eb2ec874f3d3f70ba48e3331e1ff40c4e74e61",
-    "cards_sha256": "e417d184fcf39557cfc5be1812a3d9a7302c798a23f5b8995665a19f3e48772c",
-    "images_sha256": "c530b8c93bb6dd7941fddb4ffb26e873d3e4d91e637d31ae3b4704674fe1a30b",
-    "tool_commit": "2ba6e4bc83f6ce4140601fc5b130aa91b74095f7"
+    "cards_sha256": "e5df3d876e8b5cb847a5e2f95427935ac39dd3d655945bfb77b0aa225de4332d",
+    "images_sha256": "4843ebf6d01c824b5304f39685d0420c3e9c910bcd3d5ea0454c829de88e1b7b",
+    "tool_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58"
    }
   }
  }
