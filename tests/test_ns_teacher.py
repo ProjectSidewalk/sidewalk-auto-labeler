@@ -306,6 +306,31 @@ def test_batch_resends_unanswered_views_and_never_an_in_flight_one(tmp_path, mon
     assert fake.created == [[nt.custom_id('v1'), nt.custom_id('v3')]]
 
 
+def test_batch_stops_resending_a_view_after_max_attempts(tmp_path, monkeypatch, capsys):
+    """Catches an always-failing request re-sent by every ``batch`` run without bound (review 2,
+    nit), a view given up before its third failure, and the give-up not recorded."""
+    import json
+    _run_dir(tmp_path, monkeypatch, [(f'v{i}', 'c', f'p{i}', 'train', 'False') for i in range(3)])
+    _state([{'id': f'msgbatch_{i}', 'n': 2, 'collected': True, 'view_ids': ['v0', 'v1'],
+             'not_succeeded': ['v0', 'v1'] if i < 2 else ['v0']} for i in range(nt.MAX_ATTEMPTS)])
+    fake = _batch(monkeypatch)                     # v0 failed 3 times, v1 twice, v2 never sent
+    assert fake.created == [[nt.custom_id('v1'), nt.custom_id('v2')]]
+    assert json.loads(nt.state_path('main').read_text(encoding='utf-8'))['given_up'] == ['v0']
+    assert '1 views failed in 3 batches and are not sent again' in capsys.readouterr().out
+
+
+def test_export_does_not_warn_about_a_view_resent_and_in_flight(tmp_path, monkeypatch, capsys):
+    """Catches export's warning counting a view that failed once and is in flight again (review 2,
+    nit): only views no batch is working on are lost."""
+    from types import SimpleNamespace
+    _run_dir(tmp_path, monkeypatch, [('v0', 'c', 'p0', 'train', 'False'), ('v1', 'c', 'p1', 'train', 'False')])
+    _answer('v0')
+    _state([{'id': 'msgbatch_0', 'n': 2, 'collected': True, 'not_succeeded': ['v1'], 'view_ids': ['v0', 'v1']},
+            {'id': 'msgbatch_1', 'n': 1, 'view_ids': ['v1']}])
+    nt.cmd_export(SimpleNamespace(run='main'))
+    assert 'WARNING' not in capsys.readouterr().out
+
+
 def test_batch_cap_stops_a_chunk_before_it_is_created(tmp_path, monkeypatch, capsys):
     """Catches the cap that never stops a chunk (C1), ``HARD_CAP_USD`` ignored (C2) and in-flight
     batches left out of the committed spend (C3): review 2 of PR 240."""

@@ -387,7 +387,8 @@ def collect(client, run, b):
 
     A request that did not succeed (errored, expired, canceled, or with no result line) is
     counted, printed and listed in ``b['not_succeeded']``; it has no cache file, so the next
-    ``batch`` sends it again (``in_flight_view_ids`` blocks only uncollected batches). A
+    ``batch`` sends it again, up to ``MAX_ATTEMPTS`` failures in all (``in_flight_view_ids``
+    blocks only uncollected batches; ``given_up_view_ids`` the rest). A
     custom_id that maps to no view of the batch stops the run. The ledger gets one row per
     batch id, also when a crash between the ledger row and the state save makes it collect
     the same batch twice.
@@ -431,6 +432,21 @@ def collect(client, run, b):
         print(f"  WARNING {b['id']}: NOT SUCCEEDED: {len(b['not_succeeded'])} "
               f"({ {k: v for k, v in counts.items() if k != 'succeeded'} }); "
               f"the next `batch --run {run}` sends them again", flush=True)
+
+
+MAX_ATTEMPTS = 3        # a view that failed in this many collected batches is not sent again
+
+
+def failed_attempts(state):
+    """Counter {view_id: number of collected batches in which it did not succeed}."""
+    return Counter(v for b in state['batches'] if b.get('collected')
+                   for v in b.get('not_succeeded', []))
+
+
+def given_up_view_ids(state, max_attempts=MAX_ATTEMPTS):
+    """View ids that failed in ``max_attempts`` collected batches: ``batch`` stops re-sending
+    them (an always-failing request is not billed, but would be re-sent by every run)."""
+    return {v for v, n in failed_attempts(state).items() if n >= max_attempts}
 
 
 def in_flight_view_ids(state):
@@ -487,7 +503,15 @@ def cmd_batch(args):
     state = collect_ended(client, args.run)
     sp = state_path(args.run)
     sent = in_flight_view_ids(state)      # a collected batch's unanswered views are sent again
-    todo = [v for v in views if v['view_id'] not in sent and not cache_path(args.run, v['view_id']).exists()]
+    given_up = given_up_view_ids(state)   # ...up to MAX_ATTEMPTS times
+    if sorted(given_up) != state.get('given_up', []):
+        state['given_up'] = sorted(given_up)
+        nc.write_json_atomic(sp, state)
+    if given_up:
+        print(f'{len(given_up)} views failed in {MAX_ATTEMPTS} batches and are not sent again '
+              f"(listed in {sp.name} 'given_up')", flush=True)
+    todo = [v for v in views if v['view_id'] not in sent and v['view_id'] not in given_up
+            and not cache_path(args.run, v['view_id']).exists()]
     if args.limit:
         todo = todo[:args.limit]
     per_view = usd_per_view(read_ledger()) or args.prior_usd_per_view
@@ -557,10 +581,13 @@ def cmd_export(args):
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')
     state = nc.read_json(state_path(args.run)) or {'batches': []}
-    lost = unanswered_sent_view_ids(state, {r['view_id'] for r in rows})
+    lost = set(unanswered_sent_view_ids(state, {r['view_id'] for r in rows})) - in_flight_view_ids(state)
+    # a view re-sent and still in flight is not lost
     if lost:
+        gone = len(lost & given_up_view_ids(state))
         print(f'WARNING: {len(lost)} sent views have no answer (errored, expired or no result); '
-              f'`batch --run {args.run}` sends them again')
+              f'`batch --run {args.run}` sends them again, except {gone} that failed '
+              f'{MAX_ATTEMPTS} times')
 
 
 # --- Part 1 scoring -------------------------------------------------------------------------------
