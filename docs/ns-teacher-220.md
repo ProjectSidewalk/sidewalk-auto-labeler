@@ -3,9 +3,9 @@
 Status: written 2026-12-14, before any Part 2 batch returned. Results are appended below.
 
 Approval: Jon Froehlich (2026-12-14), up to **$100 of the claude20 Console org's API credit** (grant
-expires 2026-12-18 00:00 UTC). This task's hard cap is **$95 of measured spend**, Part 1 included. On 2026-12-14 it was briefly $60 and
-then $88 while the credit might be shared with another session; that session spent $0.02 of it and moved
-to another credit, so the cap returned to $95. Nothing but Part 1 had been sent while the cap changed.
+expires 2026-12-18 00:00 UTC). This task's hard cap is **$87 of measured spend**, Part 1 included: $95 less the $7.23 another session
+spent of the same credit on a calibration batch. (The cap changed several times on 2026-12-14 while that
+spend was being established; nothing but Part 1 had been sent meanwhile.)
 Claude is a teacher here, never part of the shipped pipeline (#220, #227).
 
 Code: `scripts/ns_teacher.py` (plan, batch, collect, scoring) and `scripts/ns_teacher_render.py`
@@ -98,7 +98,7 @@ streets out of training; this file does not decide that (Jon's call).
   $5 per M output tokens, half of list). The batch-level ledger is
   `docs/data/ns_teacher_220/batch_ledger.jsonl` (batch id, requests, tokens, USD).
 - Before each batch is submitted: measured spend + in-flight batches at the measured USD per view
-  x 1.15 + this batch's estimate must stay under the cap ($95).
+  x 1.15 + this batch's estimate must stay under the cap ($87).
 - A pilot of about 500 views goes first; the rest is sized from its measured cost.
 
 ### Where the data lives

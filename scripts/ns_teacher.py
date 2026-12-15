@@ -72,9 +72,9 @@ MK = 'sonnet'
 API_KEY_VAR = 'ANTHROPIC_API_KEY_CLAUDE20'   # Jon, 2026-12-14: the claude20 credit, up to $100
 
 # --- pre-registered constants (docs/ns-teacher-220.md) -----------------------------------------
-HARD_CAP_USD = 95.0                 # all spend of this task (fix + pilot + main), measured
-                                    # (2026-12-14: $95; briefly $60 and $88 while the credit was
-                                    # shared; back to $95 once the other session spent $0.02)
+HARD_CAP_USD = 87.0                 # all spend of this task (fix + pilot + main), measured
+                                    # (2026-12-14: $95 less the $7.23 another session spent of
+                                    # the same claude20 credit, rounded down)
 SPLIT_SALT = 'ns-teacher-220'       # split = f(sha256(salt:city:street_edge_id))
 SPLIT_EDGES = (('train', 0.80), ('val', 0.90), ('test', 1.0))
 SAMPLE_SEED = 20261214              # per-city street order: random.Random(f'{seed}:{city}')
