@@ -107,6 +107,24 @@ views and nothing else** (the same 30 whether it runs before or after the bench 
 exclusions), on the pool 56 train views. `export` writes it as two derived columns,
 `pano_multi_split` and `drop_one_pano_one_split`; the existing columns are unchanged.
 
+**Sent views or the rendered pool (review 2 of PR 240, should-fix 1).** As registered, the rule reads
+a pano's splits from the sent views only. For 8 more pool panos the train views were sent and the val
+or test views were not: **16 sent train views** the rule keeps, on panos whose 16 unsent views are
+10 test and 6 val (for 7 of the 8 panos the unsent views point within 20 degrees of a sent train
+view). If those unsent views are labelled in a later round, they are near-copies of images this
+round's students trained on, and the sent-view column changes for 16 rows after the train list was
+pinned. `one_pano_one_split_drops(rows, pool=views)` reads the splits from the rendered pool
+(`views.csv`) instead; `export` writes it as a fourth derived column,
+`drop_one_pano_one_split_pool`. On the main run:
+
+| rule 3 evaluated on | sent views dropped | of which train |
+|---|---|---|
+| sent views (default, as registered) | 30 | 30 |
+| rendered pool (`pool=views`) | 46 | 46 |
+
+The 46 include the 30. The helper's default is unchanged; which column the training set uses is the
+bake-off's decision (D19 in `docs/nosidewalk-phase1-bakeoff.md`), not this file's.
+
 ### Bench views: the consumer must filter them (review 1 of PR 240, S1)
 
 Nothing here removes `bench` views: **632 sent views are on bench streets (521 train, 41 val, 70 test)**,

@@ -200,17 +200,27 @@ def pano_splits(rows):
     return dict(out)
 
 
-def one_pano_one_split_drops(rows):
-    """View ids that rule 3 of the bake-off's section 4 drops: views of a pano that is in more
-    than one split, whose split is not the pano's highest-priority one (test > val > train).
-    Evaluated on the rows given (the bake-off counts it on the sent views).
+def one_pano_one_split_drops(rows, pool=None):
+    """View ids of ``rows`` that rule 3 of the bake-off's section 4 drops: views of a pano that
+    is in more than one split, whose split is not the pano's highest-priority one (test > val >
+    train).
+
+    By default the pano's splits are read from ``rows`` alone (the bake-off registered the rule
+    on the sent views: 30 drops in the main run). With ``pool`` (e.g. every rendered view,
+    ``views.csv``) they are read from ``rows`` and ``pool`` together, so a sent train view is
+    also dropped when its pano has an unsent val or test view (46 in the main run; review 2 of
+    PR 240, should-fix 1). Either way only ids of ``rows`` are returned.
 
     >>> rows = [{'city': 'c', 'pano_id': 'p', 'split': s, 'view_id': s} for s in ('train', 'val')]
     >>> sorted(one_pano_one_split_drops(rows + [{'city': 'c', 'pano_id': 'q', 'split': 'train',
     ...                                          'view_id': 'q'}]))
     ['train']
+    >>> sent = [{'city': 'c', 'pano_id': 'p', 'split': 'train', 'view_id': 't'}]
+    >>> one_pano_one_split_drops(sent), one_pano_one_split_drops(sent, pool=rows)
+    (set(), {'t'})
     """
-    keep = {k: min(v, key=SPLIT_PRIORITY.index) for k, v in pano_splits(rows).items()}
+    both = rows if pool is None else [*rows, *pool]
+    keep = {k: min(v, key=SPLIT_PRIORITY.index) for k, v in pano_splits(both).items()}
     return {r['view_id'] for r in rows if r['split'] != keep[(r['city'], r['pano_id'])]}
 
 
@@ -533,13 +543,16 @@ def cmd_export(args):
     if rows and 'split' in rows[0]:                 # derived columns; existing ones unchanged
         drops = one_pano_one_split_drops(rows)
         multi = {k for k, v in pano_splits(rows).items() if len(v) > 1}
+        drops_pool = one_pano_one_split_drops(rows, pool=views)
         bp = bench_pano_flags(rows, benchmark_panos())
         for r in rows:
             r['pano_multi_split'] = (r['city'], r['pano_id']) in multi
             r['drop_one_pano_one_split'] = r['view_id'] in drops
             r['bench_pano'] = bp[r['view_id']]
+            r['drop_one_pano_one_split_pool'] = r['view_id'] in drops_pool
         print(f'{len(multi)} panos in more than one split; {len(drops)} views dropped by '
-              f'one-pano-one-split; {sum(bp.values())} views on a bench street or pano')
+              f'one-pano-one-split ({len(drops_pool)} with the rule on the rendered pool); '
+              f'{sum(bp.values())} views on a bench street or pano')
     if rows:
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')

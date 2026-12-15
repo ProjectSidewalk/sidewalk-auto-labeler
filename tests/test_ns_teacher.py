@@ -224,25 +224,28 @@ def _state(batches):
 
 
 def test_export_writes_the_derived_columns_and_warns_about_unanswered_views(tmp_path, monkeypatch, capsys):
-    """Catches the three derived columns missing, ``drop_one_pano_one_split`` inverted,
-    ``bench_pano`` written as a copy of ``bench`` (review 2, A14 to A16), and the warning about a
-    collected batch's unanswered view removed (A19)."""
+    """Catches the derived columns missing, ``drop_one_pano_one_split`` inverted, ``bench_pano``
+    written as a copy of ``bench`` (review 2, A14 to A16), the pool-based rule 3 column reading
+    the sent views only (should-fix 1), and the warning about a collected batch's unanswered view
+    removed (A19)."""
     from types import SimpleNamespace
     d = _run_dir(tmp_path, monkeypatch, [
         ('vPt', 'c', 'P', 'train', 'False'), ('vPv', 'c', 'P', 'val', 'False'),   # two splits
         ('vB', 'c', 'B', 'train', 'False'),          # a non-bench street of a benchmark pano
         ('vQ', 'c', 'Q', 'train', 'True'),           # a bench street
-        ('vU', 'c', 'U', 'train', 'False')])         # sent, errored, never answered
-    for v in ('vPt', 'vPv', 'vB', 'vQ'):
+        ('vU', 'c', 'U', 'train', 'False'),          # sent, errored, never answered
+        ('vRt', 'c', 'R', 'train', 'False'), ('vRv', 'c', 'R', 'val', 'False')])   # vRv never sent
+    for v in ('vPt', 'vPv', 'vB', 'vQ', 'vRt'):
         _answer(v)
-    _state([{'id': 'msgbatch_0', 'n': 5, 'collected': True, 'not_succeeded': ['vU'],
-             'view_ids': ['vPt', 'vPv', 'vB', 'vQ', 'vU']}])
+    _state([{'id': 'msgbatch_0', 'n': 6, 'collected': True, 'not_succeeded': ['vU'],
+             'view_ids': ['vPt', 'vPv', 'vB', 'vQ', 'vU', 'vRt']}])
     nt.cmd_export(SimpleNamespace(run='main'))
     out = capsys.readouterr().out
-    got = {r['view_id']: (r['pano_multi_split'], r['drop_one_pano_one_split'], r['bench_pano'])
-           for r in nt.read_csv(d / 'answers.csv')}
-    assert got == {'vPt': ('True', 'True', 'False'), 'vPv': ('True', 'False', 'False'),
-                   'vB': ('False', 'False', 'True'), 'vQ': ('False', 'False', 'True')}
+    got = {r['view_id']: (r['pano_multi_split'], r['drop_one_pano_one_split'], r['bench_pano'],
+                          r['drop_one_pano_one_split_pool']) for r in nt.read_csv(d / 'answers.csv')}
+    assert got == {'vPt': ('True', 'True', 'False', 'True'), 'vPv': ('True', 'False', 'False', 'False'),
+                   'vB': ('False', 'False', 'True', 'False'), 'vQ': ('False', 'False', 'True', 'False'),
+                   'vRt': ('False', 'False', 'False', 'True')}     # rule 3 on the pool drops vRt
     assert 'WARNING: 1 sent views have no answer' in out
 
 
@@ -361,6 +364,18 @@ def test_one_pano_one_split_keeps_the_highest_priority_split():
     left = [r for r in rows if r['view_id'] not in nt.one_pano_one_split_drops(rows)]
     assert all(len(s) == 1 for s in nt.pano_splits(left).values())
     assert nt.pano_splits(rows)[('a', 'q')] == {'train', 'val', 'test'}
+
+
+def test_one_pano_one_split_on_the_pool_drops_a_sent_view_whose_pano_has_unsent_higher_splits():
+    """Catches the ``pool`` option ignored (a sent train view kept although its pano has an unsent
+    test view, review 2 of PR 240, should-fix 1), a pool view returned as a drop, and the default
+    changed (it stays the sent rows alone, as the bake-off registered)."""
+    def v(pano, split, i):
+        return {'city': 'a', 'pano_id': pano, 'split': split, 'view_id': f'{pano}:{split}:{i}'}
+    sent = [v('p', 'train', 0), v('q', 'train', 0), v('q', 'val', 0)]
+    pool = sent + [v('p', 'test', 1), v('q', 'test', 1), v('r', 'val', 0), v('r', 'train', 1)]
+    assert nt.one_pano_one_split_drops(sent) == {'q:train:0'}
+    assert nt.one_pano_one_split_drops(sent, pool=pool) == {'p:train:0', 'q:train:0', 'q:val:0'}
 
 
 def test_bench_pano_flags_a_non_bench_street_view_of_a_benchmark_pano():
