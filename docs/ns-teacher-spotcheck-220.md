@@ -118,3 +118,11 @@ hashes only; the default bundle copies them to `docs/data/ns_teacher_spot_220/` 
 name no view or pano id. The page binds rater, question, sample key, cards and images (sha256) into
 its storage key and export (`review_sheet.build_card_sheet(bind=...)`, PR 236), and `score` refuses an
 export whose meta or items hash differs from the page `build.json` recorded.
+
+## The draw (added after it, 2026-12-15)
+
+`sample` ran at commit `0a06784` (this design's commit): 150 views, 12 in every group x answer stratum
+and 6 `cannot_tell`, from **29 of the 30 cities**; Clifton NJ (108 frame views, 1.5% of its group)
+drew none, as proportional spread allows. Sample key sha256 `73ef635b...3eb88`; the counts are in
+`docs/data/ns_teacher_spot_220/build.json`. The page (`index__jonf.html`, 150 cards) was built from it
+at the same commit.

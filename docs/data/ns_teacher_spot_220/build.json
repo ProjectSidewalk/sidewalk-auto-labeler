@@ -1,0 +1,253 @@
+{
+ "sheet": "ns_teacher_spot_220",
+ "sample": {
+  "seed": 20261215,
+  "answers_sha256": "0aa895a73fc63f39cf3bd596a3405a0f587c2d77d228158fd1ef98133edcfcc6",
+  "answers_rows": 40000,
+  "excluded": {
+   "human_truth_city": 3205,
+   "photosphere": 20
+  },
+  "frame_views": 36775,
+  "frame_cities": 30,
+  "frame_by_answer": {
+   "no": 11335,
+   "yes": 25294,
+   "cannot_tell": 146
+  },
+  "n_total": 150,
+  "groups": {
+   "nj_bergen_passaic": {
+    "cities": [
+     "cliffside-park-nj",
+     "clifton-nj",
+     "hackensack-nj",
+     "maywood-nj",
+     "oradell-nj",
+     "paterson-nj",
+     "teaneck-nj"
+    ],
+    "views": 7435,
+    "strata": {
+     "nj_bergen_passaic:no": {
+      "N_h": 1819,
+      "n_h": 12,
+      "pi": 0.006597,
+      "weight": 151.583
+     },
+     "nj_bergen_passaic:yes": {
+      "N_h": 5616,
+      "n_h": 12,
+      "pi": 0.002137,
+      "weight": 468.0
+     }
+    },
+    "planned_halfwidth95": 0.1082
+   },
+   "northeast_other": {
+    "cities": [
+     "niagara-falls-ny",
+     "pittsburgh-pa",
+     "waltham-ma",
+     "washington-dc",
+     "west-chester-pa"
+    ],
+    "views": 7312,
+    "strata": {
+     "northeast_other:no": {
+      "N_h": 1582,
+      "n_h": 12,
+      "pi": 0.007585,
+      "weight": 131.833
+     },
+     "northeast_other:yes": {
+      "N_h": 5730,
+      "n_h": 12,
+      "pi": 0.002094,
+      "weight": 477.5
+     }
+    },
+    "planned_halfwidth95": 0.1082
+   },
+   "midwest_cities": {
+    "cities": [
+     "chicago-il",
+     "detroit-mi",
+     "fort-wayne-in",
+     "madison-wi",
+     "newport-ky",
+     "st-louis-mo"
+    ],
+    "views": 5536,
+    "strata": {
+     "midwest_cities:no": {
+      "N_h": 995,
+      "n_h": 12,
+      "pi": 0.01206,
+      "weight": 82.917
+     },
+     "midwest_cities:yes": {
+      "N_h": 4541,
+      "n_h": 12,
+      "pi": 0.002643,
+      "weight": 378.417
+     }
+    },
+    "planned_halfwidth95": 0.1088
+   },
+   "midwest_small_towns": {
+    "cities": [
+     "blackhawk-hills-il",
+     "danville-il",
+     "knox-oh",
+     "mendota-il",
+     "virden-il"
+    ],
+    "views": 6058,
+    "strata": {
+     "midwest_small_towns:no": {
+      "N_h": 3347,
+      "n_h": 12,
+      "pi": 0.003585,
+      "weight": 278.917
+     },
+     "midwest_small_towns:yes": {
+      "N_h": 2711,
+      "n_h": 12,
+      "pi": 0.004426,
+      "weight": 225.917
+     }
+    },
+    "planned_halfwidth95": 0.1364
+   },
+   "south": {
+    "cities": [
+     "gainesville-fl",
+     "houston-tx"
+    ],
+    "views": 2911,
+    "strata": {
+     "south:no": {
+      "N_h": 1258,
+      "n_h": 12,
+      "pi": 0.009539,
+      "weight": 104.833
+     },
+     "south:yes": {
+      "N_h": 1653,
+      "n_h": 12,
+      "pi": 0.00726,
+      "weight": 137.75
+     }
+    },
+    "planned_halfwidth95": 0.1198
+   },
+   "west": {
+    "cities": [
+     "la-ca",
+     "newberg-or",
+     "tucson-az",
+     "vancouver-wa",
+     "walla-walla-wa"
+    ],
+    "views": 7377,
+    "strata": {
+     "west:no": {
+      "N_h": 2334,
+      "n_h": 12,
+      "pi": 0.005141,
+      "weight": 194.5
+     },
+     "west:yes": {
+      "N_h": 5043,
+      "n_h": 12,
+      "pi": 0.00238,
+      "weight": 420.25
+     }
+    },
+    "planned_halfwidth95": 0.1104
+   }
+  },
+  "cannot_tell_stratum": {
+   "N_h": 146,
+   "n_h": 6
+  },
+  "planning_error_rates": {
+   "no": 0.2,
+   "yes": 0.05
+  },
+  "planned_halfwidth95_pooled": 0.0481,
+  "planned_halfwidth95_pooled_sonnet_no": 0.0996,
+  "planned_halfwidth95_pooled_sonnet_yes": 0.0535,
+  "planned_halfwidth95_pooled_worst_case": 0.093,
+  "sampled_by_stratum": {
+   "all:cannot_tell": 6,
+   "midwest_cities:no": 12,
+   "midwest_cities:yes": 12,
+   "midwest_small_towns:no": 12,
+   "midwest_small_towns:yes": 12,
+   "nj_bergen_passaic:no": 12,
+   "nj_bergen_passaic:yes": 12,
+   "northeast_other:no": 12,
+   "northeast_other:yes": 12,
+   "south:no": 12,
+   "south:yes": 12,
+   "west:no": 12,
+   "west:yes": 12
+  },
+  "sampled_cities": 29,
+  "sampled_by_city": {
+   "blackhawk-hills-il": 1,
+   "chicago-il": 8,
+   "cliffside-park-nj": 2,
+   "danville-il": 7,
+   "detroit-mi": 2,
+   "fort-wayne-in": 2,
+   "gainesville-fl": 15,
+   "hackensack-nj": 1,
+   "houston-tx": 9,
+   "knox-oh": 6,
+   "la-ca": 3,
+   "madison-wi": 5,
+   "maywood-nj": 5,
+   "mendota-il": 7,
+   "newberg-or": 5,
+   "newport-ky": 1,
+   "niagara-falls-ny": 3,
+   "oradell-nj": 6,
+   "paterson-nj": 5,
+   "pittsburgh-pa": 6,
+   "st-louis-mo": 7,
+   "teaneck-nj": 10,
+   "tucson-az": 4,
+   "vancouver-wa": 6,
+   "virden-il": 3,
+   "walla-walla-wa": 6,
+   "waltham-ma": 6,
+   "washington-dc": 5,
+   "west-chester-pa": 4
+  },
+  "commit": "0a06784ef85f85be7cb7c0a53f7b4231b6920fe9",
+  "at": "2026-12-15T14:02:14+00:00",
+  "sample_key_sha256": "73ef635b8d358fc99e879c974a30ded34ed36b3671d89b8ba582e60f0fb3eb88"
+ },
+ "cards_sha256": "77c2dc44ec7d30736d954b90d84d4502b804ee15a651341146b705a7ce8e2399",
+ "images_sha256": "36c30bbd1eaf3ffc1091e97484e49325f51298e91aff13523e025750079120fa",
+ "card_key_sha256": "978208b05732e7d14bf53504333a761f32d80743bb94cc686d1ad9c5b5c1d365",
+ "n_cards": 150,
+ "pages": {
+  "jonf": {
+   "page_commit": "0a06784ef85f85be7cb7c0a53f7b4231b6920fe9",
+   "at": "2026-12-15T14:02:15+00:00",
+   "items_sha256_16": "4f211a1ce8d053e8",
+   "export_meta": {
+    "rater": "jonf",
+    "question_sha256": "72bd4e6591439424226ffd2912f171b6f30ede92f6cc50d22d9d183734ada716",
+    "sample_key_sha256": "73ef635b8d358fc99e879c974a30ded34ed36b3671d89b8ba582e60f0fb3eb88",
+    "cards_sha256": "77c2dc44ec7d30736d954b90d84d4502b804ee15a651341146b705a7ce8e2399",
+    "images_sha256": "36c30bbd1eaf3ffc1091e97484e49325f51298e91aff13523e025750079120fa",
+    "tool_commit": "0a06784ef85f85be7cb7c0a53f7b4231b6920fe9"
+   }
+  }
+ }
+}
