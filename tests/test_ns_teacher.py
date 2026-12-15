@@ -59,6 +59,15 @@ def test_truncated_store_file_detection():
     assert ntr.source_kind((13312, 6656), (16384, 8191)) == 'other_size'
 
 
+def test_only_the_one_truncated_size_is_padded():
+    """Catches any 13:16 size pair read as truncated (review 1, S3). 6656 x 3328 is also the full
+    size of an older pano one zoom level down, so padding it into 8192 x 4096 would be a guess."""
+    assert ntr.source_kind((6656, 3328), (8192, 4096)) == 'other_size'
+    assert ntr.source_kind((3328, 1664), (4096, 2048)) == 'other_size'
+    assert ntr.padded_frame_size(6656, 3328) is None
+    assert ntr.padded_frame_size(13312, 6656) == (16384, 8192)
+
+
 def test_view_black_fraction_geometry():
     """Catches the missing region placed on the wrong side or the pitch sign flipped: the nadir
     cut costs every view about 14%; the missing columns are 112.5-180 deg right of the centre."""
