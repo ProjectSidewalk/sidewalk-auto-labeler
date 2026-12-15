@@ -31,7 +31,8 @@ a whole sphere, so its views were mis-aimed and about 22 deg too high (PR 236 fo
 - **Laurens and Seattle are not affected:** none of their teacher views were cut from the lab
   store. Seattle's #203 views and Laurens's #209 views were fetched live from Google at 4096 x 2048
   (`gsv_views_summary.json`, `fetched_gsv.csv`: 739 of 740 ok, all 4096 x 2048); the Laurens pilot's
-  326 local views came from full-width local copies (16,384 or 5,760 px wide, none 13,312).
+  326 local views came from local copies 16,384, 5,760 or (the 64 views of its low-resolution arm)
+  2,048 px wide, none 13,312.
 
 Results: see "Part 1 results" below.
 
@@ -50,7 +51,7 @@ the same prompt, model (`claude-sonnet-5-5`), settings and answer format.
   on recycle).
 - **Streets:** #221's `census_cache/ps/<city>/streets.geojson.gz` where it exists (Columbus, Knox,
   Laurens, Mendota, Seattle, Teaneck, DC), else the same public `/v3/api/streets?filetype=geojson`
-  call, fetched 2026-12-15 (url, sha256 and time beside each copy). Open streets of way type
+  call, fetched 2026-12-14 PST (2026-12-15 00:42-00:45 UTC; url, sha256 and time beside each copy). Open streets of way type
   residential, tertiary, secondary or primary, at least 40 m long.
 - **Store files:** the header size is checked against the recorded size, as in Part 1. Truncated
   13/16 files are padded; a padded view more than 25% black is skipped; any other size mismatch is
@@ -92,6 +93,53 @@ view and answer (`split` column). A `bench` column marks streets that are in #20
 #209's Laurens study or PR 231's Columbus sample, so a consumer can keep the existing benchmarks'
 streets out of training; this file does not decide that (Jon's call).
 
+### One panorama, one split (review 1 of PR 240, B1; added 2026-12-14, after the batch)
+
+The split is per street, and one pano can be selected for two streets (parallel or duplicated edges
+within 10 m of it), so a street-level split does not give a pano-level one. **15 sent panos (60 views:
+30 train, 18 val, 12 test) serve streets in two splits** (9 train and val, 6 train and test); in the
+rendered pool, 28 panos (112 views: 56 train, 24 val, 32 test). The split rule and every view's
+`split` stay as registered. The fix is downstream, in the bake-off's training-set build:
+`docs/nosidewalk-phase1-bakeoff.md` (branch `220-phase1-bakeoff`), section 4, "Exclusions from train
+and val", rule 3: a pano keeps only the views of its highest-priority split, test, then val, then
+train. `ns_teacher.one_pano_one_split_drops` implements that rule; on the sent views it drops **30 train
+views and nothing else** (the same 30 whether it runs before or after the bench and `cannot_tell`
+exclusions), on the pool 56 train views. `export` writes it as two derived columns,
+`pano_multi_split` and `drop_one_pano_one_split`; the existing columns are unchanged.
+
+**Sent views or the rendered pool (review 2 of PR 240, should-fix 1).** As registered, the rule reads
+a pano's splits from the sent views only. For 8 more pool panos the train views were sent and the val
+or test views were not: **16 sent train views** the rule keeps, on panos whose 16 unsent views are
+10 test and 6 val (for 7 of the 8 panos the unsent views point within 20 degrees of a sent train
+view). If those unsent views are labelled in a later round, they are near-copies of images this
+round's students trained on, and the sent-view column changes for 16 rows after the train list was
+pinned. `one_pano_one_split_drops(rows, pool=views)` reads the splits from the rendered pool
+(`views.csv`) instead; `export` writes it as a fourth derived column,
+`drop_one_pano_one_split_pool`. On the main run:
+
+| rule 3 evaluated on | sent views dropped | of which train |
+|---|---|---|
+| sent views (default, as registered) | 30 | 30 |
+| rendered pool (`pool=views`) | 46 | 46 |
+
+The 46 include the 30. The helper's default is unchanged; which column the training set uses is the
+bake-off's decision (D19 in `docs/nosidewalk-phase1-bakeoff.md`), not this file's.
+
+### Bench views: the consumer must filter them (review 1 of PR 240, S1)
+
+Nothing here removes `bench` views: **632 sent views are on bench streets (521 train, 41 val, 70 test)**,
+550 in Columbus (all of them the same pano, street and side as a PR 231 view, 482 byte-identical) and
+82 in Seattle. A consumer that ignores the column trains on the benchmarks' own streets, test streets
+included. The bake-off drops every bench view from train and val (its section 4, exclusion rule 1;
+provisional decision D1) and keeps the 70 test ones for teacher agreement only.
+
+`bench` is per street. Two sent views (4 in the pool), both Columbus train, are on a non-bench street
+but cut from a pano of PR 231's sample (it serves a PR 231 test street too). `export` adds a derived
+`bench_pano` column: True for a view on a bench street or on any pano with a view in #203's Seattle
+sample, #209's Laurens views or PR 231's Columbus sample (`ns_teacher.benchmark_panos`): 634 sent
+views. `bench` itself is unchanged. The bake-off's 30 m buffer (rule 4) also removes those 2 views,
+since a human-truth pano is at 0 m from itself.
+
 ### Budget and batches
 
 - Spend is computed from each answer's `usage` at Sonnet 5.5 batch prices ($1 per M input tokens,
@@ -132,31 +180,40 @@ skipped views removed), so `old_matched` vs `new` isolates the re-framing; `new`
 | #234 B2 min view: full vs present_clean | 0.986 | 0.985 | 0.985 |
 
 On the 303 re-rendered views with a local truth, view AUC is 0.985 (old framing) vs 0.986 (corrected).
-**Reading:** re-framing moved nothing beyond noise (`old_matched` vs `new`: every difference <= 0.006,
-inside the CIs). The visible drop from `old` comes from losing the 300 skipped views (fewer views per
+**Reading:** re-framing moved nothing beyond noise (`old_matched` vs `new`: every AUC difference <= 0.006,
+inside the CIs; the recalls at 0.28 moved up by 0.020 for faces and 0.008 for views). The visible drop from `old` comes from losing the 300 skipped views (fewer views per
 face), not from the fix: Sonnet answered the mis-aimed, 22 deg-high views about as well, because they
 still show the same side of the street. No PR 231 or #234 conclusion changes. The B2 min-view numbers
 are point estimates, re-computed here from #234's definition (a side's lowest view score), not by #234's
 script.
 
-## Part 2 results (2026-12-15)
+## Part 2 results (2026-12-14)
 
-**Rendered** (recycle, 16 workers under `nice`, about 65 min): 47,824 views from 23,942 panos of 32 US
-cities. 47,626 views from full-size store files, 198 padded and kept, 194 padded and skipped (> 25%
-black), 14 skipped for another size mismatch, 2 for PR 231's edge-band rule. Outside Columbus,
-truncated store files are rare (about 1% of panos).
+All dates are Pacific time; every batch ran 2026-12-14 16:41-20:15 PST (2026-12-15 00:41-04:15 UTC).
+
+**Rendered** (recycle, 16 workers under `nice`, about 65 min): 47,824 views from 23,934 panos of 32 US
+cities (planned: 48,034 views from 23,942 panos). 47,626 views from full-size store files, 198 padded and kept, 194 padded and skipped (> 25%
+black), 14 skipped for another size mismatch, 2 for PR 231's edge-band rule. Truncated store files:
+179 of Columbus's 1,028 planned panos (17.4%), 17 of the other 22,914 (0.07%, all Pittsburgh); 196 of
+23,942 (0.8%) overall.
 
 **Not in the batch:** Laurens IA, Juneau AK and Richmond VA, whose PS imagery is Mapillary (this batch is
 GSV only, as PR 231 was; Laurens's GSV teacher views already exist from #209), and Evansdale IA (no panos).
 
-**Sent:** 40,000 views, the first 40,000 of the seeded street order (whole streets; the ~500-view pilot is
-its start): 123 batches including Part 1, every request `succeeded`, every `stop_reason` `end_turn`.
+**Sent:** 40,000 views, the first 40,000 of the seeded street order (whole streets except the last, cut by
+view count: 2 of its 6 views were sent; the ~500-view pilot is its start): 123 batches including Part 1, every request `succeeded`, every `stop_reason` `end_turn`.
 Answers: 27,639 yes, 12,204 no, 157 `cannot_tell` (83 of them in Teaneck). Splits of the sent views:
-train 32,150, val 3,978, test 3,872; 632 sent views are on `bench` streets. Largest city share 4.5%
-(about 1,600-1,790 views each for the 22 cities with enough streets; the smallest give 84-274).
+train 32,150, val 3,978, test 3,872; 632 sent views are on `bench` streets. Largest city share 4.5%:
+17 cities sent 1,581-1,786 views each, ten 600-1,498 and five 84-274. The sent test split has no view in
+2 of the 32 cities (Clifton NJ, Newport KY).
+
+**Third-party photospheres:** 20 sent views (10 panos: 18 Knox, 2 Pittsburgh; 64-character pano ids,
+7,680 or 6,720 px wide) are user-contributed photospheres, not Google's car imagery: 17 no, 2
+`cannot_tell`, 1 yes. They are the only such views in the pool. No flag column marks them yet; a consumer
+can find them by pano id length (64) and decide.
 
 **Spend:** pilot (500 views) $0.924 measured, $0.00185 per view (PR 231's rate). **Total measured, Part 1
-included: $74.534** (70.5 M input tokens, 0.80 M output tokens, at batch prices), against the $87 cap.
+included: $74.534** (measured = each answer's `usage` at list batch prices, not a Console reading) (70.5 M input tokens, 0.80 M output tokens, at batch prices), against the $87 cap.
 Per-city counts are in `docs/data/ns_teacher_220/teacher_summary.json`; the batch-level ledger is
 `batch_ledger.jsonl`.
 

@@ -12,10 +12,10 @@ of each store file is compared with the size Project Sidewalk records for the pa
 
 - equal: rendered as PR 231 did (``kind`` full). A pano whose normalized image has more than 5%
   exact black in its bottom or right 5% band loses its views (PR 231's pre-registered rule).
-- the file is the top-left 13/16 of the recorded size (13312 x 6656 of 16384 x 8192: 26 x 13 of
-  32 x 16 tiles, equator at row 4096, 292.5 deg wide, the nadir cut off): the file is placed at
-  (0, 0) of a black frame of the recorded size (``kind`` padded), so the sphere is where the
-  projection expects it. A view whose share of missing (black) imagery is over ``--max-black``
+- the file is the top-left 13/16 of the recorded size, exactly 13312 x 6656 of 16384 x 8192
+  (``PADDED_SIZES``; 26 x 13 of 32 x 16 tiles, equator at row 4096, 292.5 deg wide, the nadir
+  cut off): the file is placed at (0, 0) of a black frame of the recorded size (``kind``
+  padded), so the sphere is where the projection expects it. A view whose share of missing (black) imagery is over ``--max-black``
   (default 0.25) is not written.
 - any other size: no view (``status`` other_size).
 
@@ -52,17 +52,21 @@ LOG_FIELDS = ['view_id', 'city', 'pano_id', 'src_w', 'src_h', 'kind', 'black_fra
               'black_right', 'status']
 
 
+# The one truncated store-file size known (PR 236): the top-left 13/16 of a 16384 x 8192 pano.
+# Only this exact pair is padded. Another 13:16 pair is ambiguous (6656 x 3328 is also the full size
+# of an older pano one zoom level down), so it is left to ``other_size`` (review 1 of PR 240, S3).
+PADDED_SIZES = {(13312, 6656): (16384, 8192)}
+
+
 def padded_frame_size(w, h):
     """The recorded size of a pano whose store file is its top-left 13/16, or None.
 
     >>> padded_frame_size(13312, 6656)
     (16384, 8192)
-    >>> padded_frame_size(16384, 8192) is None
-    True
+    >>> padded_frame_size(16384, 8192) is None, padded_frame_size(6656, 3328) is None
+    (True, True)
     """
-    if w % 13 or h % 13:
-        return None
-    return (w // 13 * 16, h // 13 * 16)
+    return PADDED_SIZES.get((int(w), int(h)))
 
 
 def source_kind(file_size, recorded_size):

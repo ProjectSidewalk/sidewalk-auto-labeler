@@ -164,6 +164,75 @@ def usd_per_view(ledger_rows):
     return usd / n if n else None
 
 
+def take_streets(city, streets, quota, bench):
+    """View rows of whole streets, in the given order, until ``quota`` views are reached. Every
+    view of a street gets the street's split and its ``bench`` flag ((city, edge) in ``bench``).
+
+    >>> rows, n = take_streets('x', [(1, [{}, {}]), (2, [{}])], 1, set())
+    >>> n, len(rows)
+    (2, 2)
+    """
+    rows, n = [], 0
+    for e, vr in streets:
+        if n >= quota:
+            break
+        sp = split_for(city, e)
+        for r in vr:
+            r['split'] = sp
+            r['bench'] = (city, e) in bench
+        rows += vr
+        n += len(vr)
+    return rows, n
+
+
+# One panorama, one split (docs/nosidewalk-phase1-bakeoff.md, section 4, "Exclusions from train
+# and val", rule 3): a pano selected for two streets whose splits differ keeps only the views of
+# its highest-priority split; test, then val, then train. The split rule itself is unchanged.
+SPLIT_PRIORITY = ('test', 'val', 'train')
+
+
+def pano_splits(rows):
+    """{(city, pano_id): set of splits} over view rows. A pano id is keyed with its city, like
+    every other id here."""
+    out = defaultdict(set)
+    for r in rows:
+        out[(r['city'], r['pano_id'])].add(r['split'])
+    return dict(out)
+
+
+def one_pano_one_split_drops(rows, pool=None):
+    """View ids of ``rows`` that rule 3 of the bake-off's section 4 drops: views of a pano that
+    is in more than one split, whose split is not the pano's highest-priority one (test > val >
+    train).
+
+    By default the pano's splits are read from ``rows`` alone (the bake-off registered the rule
+    on the sent views: 30 drops in the main run). With ``pool`` (e.g. every rendered view,
+    ``views.csv``) they are read from ``rows`` and ``pool`` together, so a sent train view is
+    also dropped when its pano has an unsent val or test view (46 in the main run; review 2 of
+    PR 240, should-fix 1). Either way only ids of ``rows`` are returned.
+
+    >>> rows = [{'city': 'c', 'pano_id': 'p', 'split': s, 'view_id': s} for s in ('train', 'val')]
+    >>> sorted(one_pano_one_split_drops(rows + [{'city': 'c', 'pano_id': 'q', 'split': 'train',
+    ...                                          'view_id': 'q'}]))
+    ['train']
+    >>> sent = [{'city': 'c', 'pano_id': 'p', 'split': 'train', 'view_id': 't'}]
+    >>> one_pano_one_split_drops(sent), one_pano_one_split_drops(sent, pool=rows)
+    (set(), {'t'})
+    """
+    both = rows if pool is None else [*rows, *pool]
+    keep = {k: min(v, key=SPLIT_PRIORITY.index) for k, v in pano_splits(both).items()}
+    return {r['view_id'] for r in rows if r['split'] != keep[(r['city'], r['pano_id'])]}
+
+
+def bench_pano_flags(rows, bench_panos):
+    """{view_id: bool}: the view is on a bench street, or its (city, pano_id) has a view in a
+    human-truth sample (``benchmark_panos``). The ``bench`` column is per street; a pano can
+    serve a bench street and a non-bench one, so a view can be bench=False and still be cut
+    from a benchmark pano. A derived column; ``bench`` itself is unchanged."""
+    return {r['view_id']: str(r['bench']) == 'True' or (r['city'], r['pano_id']) in bench_panos
+            for r in rows}
+
+
 # --- io ---------------------------------------------------------------------------------------
 
 def read_csv(path):
@@ -314,14 +383,31 @@ def state_path(run):
 
 
 def collect(client, run, b):
-    """Writes every result of an ended batch to the cache and one ledger row for the batch."""
+    """Writes every result of an ended batch to the cache and one ledger row for the batch.
+
+    A request that did not succeed (errored, expired, canceled, or with no result line) is
+    counted, printed and listed in ``b['not_succeeded']``; it has no cache file, so the next
+    ``batch`` sends it again, up to ``MAX_ATTEMPTS`` failures in all (``in_flight_view_ids``
+    blocks only uncollected batches; ``given_up_view_ids`` the rest). A
+    custom_id that maps to no view of the batch stops the run. The ledger gets one row per
+    batch id, also when a crash between the ledger row and the state save makes it collect
+    the same batch twice.
+    """
     counts, tin, tout, usd, n_ok = Counter(), 0, 0, 0.0, 0
-    back = {custom_id(v): v for v in b.get('view_ids', [])}
+    names = set(b.get('view_ids', []))
+    back = {custom_id(v): v for v in names}
+    seen, failed = set(), []
     for res in client.messages.batches.results(b['id']):
         counts[res.result.type] += 1
+        vid = back.get(res.custom_id)
+        if vid is None and res.custom_id in names:          # the fix run used view ids directly
+            vid = res.custom_id
+        if vid is None:
+            sys.exit(f"{b['id']}: result custom_id {res.custom_id!r} matches no view of the batch")
+        seen.add(vid)
         if res.result.type != 'succeeded':
+            failed.append(vid)
             continue
-        vid = back.get(res.custom_id, res.custom_id)      # the fix run used view ids directly
         rec = nc.record_from_message(res.result.message, view_id=vid, model_key=MK,
                                      mode='batch', batch_id=b['id'])
         nc.write_json_atomic(cache_path(run, vid), rec)
@@ -329,14 +415,49 @@ def collect(client, run, b):
         tout += rec['output_tokens']
         usd += rec['usd']
         n_ok += 1
-    append_ledger({'kind': 'batch', 'run': run, 'batch_id': b['id'], 'n_requests': b['n'],
-                   'n_succeeded': n_ok, 'results': dict(counts), 'input_tokens': tin,
-                   'output_tokens': tout, 'usd': round(usd, 6), 'model': nc.MODELS[MK],
-                   'price': 'batch (0.5 x list: $1/M in, $5/M out)',
-                   'collected_at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
+    missing = names - seen
+    if missing:
+        counts['no_result'] += len(missing)
+    b['not_succeeded'] = sorted(set(failed) | missing)
+    if not any(r.get('kind') == 'batch' and r.get('batch_id') == b['id'] for r in read_ledger()):
+        append_ledger({'kind': 'batch', 'run': run, 'batch_id': b['id'], 'n_requests': b['n'],
+                       'n_succeeded': n_ok, 'results': dict(counts), 'input_tokens': tin,
+                       'output_tokens': tout, 'usd': round(usd, 6), 'model': nc.MODELS[MK],
+                       'price': 'batch (0.5 x list: $1/M in, $5/M out)',
+                       'collected_at': datetime.now(timezone.utc).isoformat(timespec='seconds')})
     b['collected'], b['counts'] = True, dict(counts)
     print(f"  {b['id']} collected: {dict(counts)}, ${usd:.4f}; measured total ${measured_usd():.4f}",
           flush=True)
+    if b['not_succeeded']:
+        print(f"  WARNING {b['id']}: NOT SUCCEEDED: {len(b['not_succeeded'])} "
+              f"({ {k: v for k, v in counts.items() if k != 'succeeded'} }); "
+              f"the next `batch --run {run}` sends them again", flush=True)
+
+
+MAX_ATTEMPTS = 3        # a view that failed in this many collected batches is not sent again
+
+
+def failed_attempts(state):
+    """Counter {view_id: number of collected batches in which it did not succeed}."""
+    return Counter(v for b in state['batches'] if b.get('collected')
+                   for v in b.get('not_succeeded', []))
+
+
+def given_up_view_ids(state, max_attempts=MAX_ATTEMPTS):
+    """View ids that failed in ``max_attempts`` collected batches: ``batch`` stops re-sending
+    them (an always-failing request is not billed, but would be re-sent by every run)."""
+    return {v for v, n in failed_attempts(state).items() if n >= max_attempts}
+
+
+def in_flight_view_ids(state):
+    """View ids of batches not yet collected: the only ones ``batch`` must not send again."""
+    return {v for b in state['batches'] if not b.get('collected') for v in b.get('view_ids', [])}
+
+
+def unanswered_sent_view_ids(state, answered):
+    """Sorted view ids of collected batches with no answer (errored, expired or no result)."""
+    return sorted({v for b in state['batches'] if b.get('collected')
+                   for v in b.get('view_ids', [])} - set(answered))
 
 
 def collect_ended(client, run, wait=False):
@@ -381,8 +502,16 @@ def cmd_batch(args):
     client = make_client()
     state = collect_ended(client, args.run)
     sp = state_path(args.run)
-    sent = {vid for b in state['batches'] for vid in b.get('view_ids', [])}
-    todo = [v for v in views if v['view_id'] not in sent and not cache_path(args.run, v['view_id']).exists()]
+    sent = in_flight_view_ids(state)      # a collected batch's unanswered views are sent again
+    given_up = given_up_view_ids(state)   # ...up to MAX_ATTEMPTS times
+    if sorted(given_up) != state.get('given_up', []):
+        state['given_up'] = sorted(given_up)
+        nc.write_json_atomic(sp, state)
+    if given_up:
+        print(f'{len(given_up)} views failed in {MAX_ATTEMPTS} batches and are not sent again '
+              f"(listed in {sp.name} 'given_up')", flush=True)
+    todo = [v for v in views if v['view_id'] not in sent and v['view_id'] not in given_up
+            and not cache_path(args.run, v['view_id']).exists()]
     if args.limit:
         todo = todo[:args.limit]
     per_view = usd_per_view(read_ledger()) or args.prior_usd_per_view
@@ -435,9 +564,30 @@ def cmd_export(args):
                      'p_present': ng.view_record_score(rec), 'input_tokens': rec['input_tokens'],
                      'output_tokens': rec['output_tokens'], 'usd': rec['usd'],
                      'batch_id': rec['batch_id']})
+    if rows and 'split' in rows[0]:                 # derived columns; existing ones unchanged
+        drops = one_pano_one_split_drops(rows)
+        multi = {k for k, v in pano_splits(rows).items() if len(v) > 1}
+        drops_pool = one_pano_one_split_drops(rows, pool=views)
+        bp = bench_pano_flags(rows, benchmark_panos())
+        for r in rows:
+            r['pano_multi_split'] = (r['city'], r['pano_id']) in multi
+            r['drop_one_pano_one_split'] = r['view_id'] in drops
+            r['bench_pano'] = bp[r['view_id']]
+            r['drop_one_pano_one_split_pool'] = r['view_id'] in drops_pool
+        print(f'{len(multi)} panos in more than one split; {len(drops)} views dropped by '
+              f'one-pano-one-split ({len(drops_pool)} with the rule on the rendered pool); '
+              f'{sum(bp.values())} views on a bench street or pano')
     if rows:
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')
+    state = nc.read_json(state_path(args.run)) or {'batches': []}
+    lost = set(unanswered_sent_view_ids(state, {r['view_id'] for r in rows})) - in_flight_view_ids(state)
+    # a view re-sent and still in flight is not lost
+    if lost:
+        gone = len(lost & given_up_view_ids(state))
+        print(f'WARNING: {len(lost)} sent views have no answer (errored, expired or no result); '
+              f'`batch --run {args.run}` sends them again, except {gone} that failed '
+              f'{MAX_ATTEMPTS} times')
 
 
 # --- Part 1 scoring -------------------------------------------------------------------------------
@@ -603,6 +753,19 @@ def benchmark_streets():
     return out
 
 
+def benchmark_panos():
+    """(city, pano_id) of every pano with a view in #203's Seattle sample, #209's Laurens views
+    (all of them, a superset of the study's) or PR 231's Columbus sample (review 1 of PR 240, S1)."""
+    out = set()
+    zs = REPO_ROOT / 'docs/overnight/data/nosidewalk_zeroshot'
+    for f in (zs / 'gsv_panos.csv', zs / 'views_gsv.csv'):
+        out |= {('seattle-wa', r['pano_id']) for r in nsz.read_csv(f)}
+    out |= {('laurens-ia', r['pano_id'])
+            for r in nsz.read_csv(REPO_ROOT / 'docs/data/nosidewalk_laurens/views_gsv.csv')}
+    out |= {('columbus-oh', r['pano_id']) for r in nsz.read_csv(COLUMBUS / 'views_spec_columbus.csv')}
+    return out
+
+
 def city_streets(city, store_ids):
     """[(edge, [view rows])] for every eligible street of a city, PR 231's rules."""
     plist = json.load(gzip.open(WORK / 'panos' / f'{city}.json.gz', 'rt', encoding='utf-8'))
@@ -666,16 +829,8 @@ def cmd_plan(args):
     quota = city_quotas(avail, int(args.target * args.oversample))
     rows = []
     for city, streets in per_city.items():
-        n = 0
-        for e, vr in streets:
-            if n >= quota[city]:
-                break
-            sp = split_for(city, e)
-            for r in vr:
-                r['split'] = sp
-                r['bench'] = (city, e) in bench
-            rows += vr
-            n += len(vr)
+        taken, n = take_streets(city, streets, quota[city], bench)
+        rows += taken
         summ[city].update(quota=quota[city], planned_views=n)
     d = run_dir('main')
     fields = ['view_id', 'city', 'pano_id', 'street_edge_id', 'street_side', 'face_uid', 'split',
