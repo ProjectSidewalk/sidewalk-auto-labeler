@@ -47,14 +47,24 @@ MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
 PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
 
 
-def items_sha(ids):
+def items_sha(ids, bind=None):
     """sha256 over the sorted ids (as strings) in compact JSON, first 16 hex characters.
 
     Order-insensitive, and 1 and '1' agree:
         >>> items_sha(['b', 'a']) == items_sha(['a', 'b']) and items_sha([1]) == items_sha(['1'])
         True
+
+    ``bind`` (a string, e.g. a hash of the rater, the rubric and the images) is mixed in, so
+    the same ids under another bind get another hash, and so another storage key and export
+    (NoSidewalk stretch sheet, #220). Without it the hash is the one sheets have always had:
+        >>> items_sha(['a'], bind='x') != items_sha(['a']) == items_sha(['a'], bind=None)
+        True
     """
-    text = json.dumps(sorted(str(i) for i in ids), separators=(',', ':'))
+    ids = sorted(str(i) for i in ids)
+    if bind is None:
+        text = json.dumps(ids, separators=(',', ':'))
+    else:
+        text = json.dumps({'bind': str(bind), 'ids': ids}, separators=(',', ':'), sort_keys=True)
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
 
 
@@ -92,28 +102,151 @@ def _verdict_buttons(verdicts, card_id=None, hints=None):
         for i, (v, t) in enumerate(verdicts, 1))
 
 
+MARK_ROLES = ('line', 'post', 'arrow')
+
+
+def view_dom_id(prefix, card_id, k):
+    """Element id of a card's photo k (1-based): photo 1 keeps the plain card ids (``open-<id>``,
+    ``img-<id>``) so every single-image path still works; photo k > 1 is ``<prefix><id>~<k>``,
+    and '~' cannot occur in a card id, so no two cards' ids collide. review_sheet.js has the twin."""
+    return f'{prefix}{card_id}' if k == 1 else f'{prefix}{card_id}~{k}'
+
+
+def _num(v, what):
+    if isinstance(v, bool):
+        raise ValueError(f'{what} is {v!r}')
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise ValueError(f'{what} is {v!r}') from None
+    if f != f or f in (float('inf'), float('-inf')):
+        raise ValueError(f'{what} is {v!r}')
+    return f
+
+
+def _norm_marks(marks, where):
+    """Marks drawn over a view: ``{'kind': 'polyline', 'points': [[x, y], ...], 'role': 'line'|'post'|'arrow'}``
+    or ``{'kind': 'label', 'x': x, 'y': y, 'text': 'A'}``, in percent of the image (0-100; a point may lie a
+    little outside, the overlay clips it)."""
+    out = []
+    for i, m in enumerate(marks or []):
+        w = f'{where} mark {i}'
+        kind = m.get('kind')
+        if kind == 'polyline':
+            pts = [[round(_num(x, w), 3), round(_num(y, w), 3)] for x, y in m.get('points') or []]
+            if len(pts) < 2:
+                raise ValueError(f'{w}: a polyline needs two points')
+            role = m.get('role', 'line')
+            if role not in MARK_ROLES:
+                raise ValueError(f'{w}: role {role!r} is not one of {MARK_ROLES}')
+            out.append({'kind': 'polyline', 'points': pts, 'role': role})
+        elif kind == 'label':
+            text = str(m.get('text') or '')
+            if not text.strip():
+                raise ValueError(f'{w}: a label needs text')
+            out.append({'kind': 'label', 'x': round(_num(m.get('x'), w), 3), 'y': round(_num(m.get('y'), w), 3),
+                        'text': text})
+        else:
+            raise ValueError(f'{w}: kind {kind!r} is not polyline or label')
+    return out
+
+
+def _norm_view(v, where):
+    """One entry of a card's ``views``, checked and reduced to the keys the page uses."""
+    for k in ('img', 'alt'):
+        if not str(v.get(k) or '').strip():
+            raise ValueError(f'{where} has no {k}')
+    n = {'img': str(v['img']), 'alt': str(v['alt']), 'caption': str(v.get('caption') or '')}
+    if v.get('pano_id') is not None:
+        n['pano_id'] = _check_id(v['pano_id'], f'{where} pano_id', PANO_ID_RE)
+    for k in ('yaw', 'pitch'):
+        if v.get(k) is not None:
+            n[k] = _num(v[k], f'{where} {k}')
+    n['marks'] = _norm_marks(v.get('marks'), where)
+    pins = []
+    for i, p in enumerate(v.get('pins') or []):
+        text = str(p.get('text') or '')
+        if not text.strip():
+            raise ValueError(f'{where} pin {i} has no text')
+        pins.append({'yaw': _num(p.get('yaw'), f'{where} pin {i} yaw'),
+                     'pitch': _num(p.get('pitch', 0.0), f'{where} pin {i} pitch'), 'text': text})
+    n['pins'] = pins
+    return n
+
+
+def _marks_svg(marks):
+    """The static SVG overlay for a view's marks: a dark casing under every line and letter, so a mark
+    reads on any ground and not by colour alone. Empty when there are no marks.
+
+    Each polyline is drawn twice: ``rs-mk-case`` (the casing) then ``rs-mk-top`` (the colour), both also
+    carrying ``rs-mk-<role>``. The layer class must not be a role name: role ``line`` once shared the top
+    layer's class, so its casing was drawn as a second yellow line (review 1 S1)."""
+    if not marks:
+        return ''
+    e = html.escape
+    parts = []
+    for m in marks:
+        if m['kind'] == 'polyline':
+            pts = ' '.join(f'{x:g},{y:g}' for x, y in m['points'])
+            parts.append(f'<polyline class="rs-mk-case rs-mk-{m["role"]}" points="{pts}"/>'
+                         f'<polyline class="rs-mk-top rs-mk-{m["role"]}" points="{pts}"/>')
+        else:
+            parts.append(f'<text class="rs-mk-label" x="{m["x"]:g}" y="{m["y"]:g}">{e(m["text"])}</text>')
+    return ('<svg class="rs-marks" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" '
+            f'focusable="false">{"".join(parts)}</svg>')
+
+
+def _views_html(c):
+    e = html.escape
+    cid = c['id']
+    n = len(c['views'])
+    items = []
+    for k, v in enumerate(c['views'], 1):
+        cap_id = view_dom_id('cap-', cid, k)
+        cap = f'\n            <figcaption id="{e(cap_id)}">{e(v["caption"])}</figcaption>' if v['caption'] else ''
+        desc = f' aria-describedby="{e(cap_id)}"' if v['caption'] else ''
+        items.append(
+            f'''        <li class="rs-view" data-k="{k}">
+          <figure>
+            <button type="button" class="rs-imgbtn rs-viewbtn" id="{e(view_dom_id('open-', cid, k))}" data-id="{e(cid)}" data-view="{k}"{desc}>
+              <span class="rs-badge" aria-hidden="true">{k}</span><span class="rs-imgwrap"><img id="{e(view_dom_id('img-', cid, k))}" src="{e(v['img'])}" alt="{e(v['alt'])}" loading="lazy">{_marks_svg(v['marks'])}</span><span class="rs-sr">: open photo {k} of {n} in the zoom view</span>
+            </button>{cap}
+          </figure>
+        </li>''')
+    # role="list": Safari drops list semantics from a list styled list-style: none (review 1 N6).
+    return f'      <ol class="rs-views" role="list" aria-label="Photos 1 to {n}">\n' + '\n'.join(items) + '\n      </ol>'
+
+
 def _card_html(c, question, verdicts, hints=None):
     e = html.escape
     cid, label = c['id'], c['label']
     notice = (f'\n      <p class="rs-notice" id="notice-{e(cid)}">{e(c["notice"])}</p>'
               if c.get('notice') else '')
-    return f'''    <article class="rs-card" id="card-{e(cid)}" data-id="{e(cid)}" tabindex="-1" aria-labelledby="label-{e(cid)}">
-      <h2 id="label-{e(cid)}">{e(label)}</h2>
-      <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}">
+    if c.get('views'):
+        media = _views_html(c)
+    else:
+        media = f'''      <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}">
         <img id="img-{e(cid)}" src="{e(c['img'])}" alt="{e(c['alt'])}" loading="lazy"><span class="rs-sr">: open the zoom view</span>
-      </button>{notice}
-      <fieldset><legend>{e(label)}: {e(question)}</legend>
+      </button>'''
+    controls = f'''      <fieldset><legend>{e(label)}: {e(question)}</legend>
 {_verdict_buttons(verdicts, cid, hints)}
       </fieldset>
       <p class="rs-state" id="state-{e(cid)}">undecided</p>
       <label class="rs-note-label" for="note-{e(cid)}">Note on {e(label)} (optional)</label>
-      <textarea id="note-{e(cid)}" data-id="{e(cid)}" rows="1"></textarea>
+      <textarea id="note-{e(cid)}" data-id="{e(cid)}" rows="1"></textarea>'''
+    if c.get('aside_html'):
+        controls = (f'      <div class="rs-decide">\n        <div class="rs-decide-main">\n{controls}\n        </div>\n'
+                    f'        <div class="rs-aside" id="aside-{e(cid)}">{c["aside_html"]}</div>\n      </div>')
+    return f'''    <article class="rs-card" id="card-{e(cid)}" data-id="{e(cid)}" tabindex="-1" aria-labelledby="label-{e(cid)}">
+      <h2 id="label-{e(cid)}">{e(label)}</h2>
+{media}{notice}
+{controls}
     </article>'''
 
 
 def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name, reference_html=None,
                      reference_title='Reference examples', level_grid=False, card_min_px=460,
-                     verdict_aliases=None):
+                     verdict_aliases=None, bind=None, export_meta=None, look_on_demand=False):
     """One self-contained review page, as a string.
 
     Args:
@@ -140,6 +273,21 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             match [a-z0-9_]+; new values must be among the verdicts.
         card_min_px: the narrowest a card column may be; wider card images want a larger value
             (the tilt sheet passes its strip width, which gives one card per row on a desktop).
+        bind: optional string mixed into the items hash (items_sha), so the storage key and the export
+            change with it: a sheet passes a hash of whatever a rating depends on besides the ids (the
+            NoSidewalk stretch sheet: rater, rubric, card content, images), and no page inherits ratings
+            made on another.
+        export_meta: optional JSON-able dict, copied into the export as ``meta``.
+        look_on_demand: the zoom view opens on the still image and loads the look-around only when asked
+            (a button, key ``L``, Shift or not), instead of on opening.
+
+    A card gives ``img`` and ``alt`` (one image, as before) or ``views``: a list of photos, each a dict
+    with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), marks
+    (polylines and labels in percent of the image, drawn as an SVG overlay with a Show marks box and
+    key ``m``) and pins (``{yaw, pitch, text}``: Pannellum hot spots). The zoom view opens on the photo
+    clicked, and ``[`` / ``]`` step through the card's photos. A card may also give ``aside_html``:
+    trusted HTML beside its verdict buttons, where elements with ``data-rs-view="k"`` highlight while
+    photo k has the pointer or focus. A sheet that passes none of these behaves as before.
 
     Raises:
         ValueError: bad slug, too few or too many verdicts, a bad or repeated verdict value,
@@ -171,10 +319,23 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         if cid in seen:
             raise ValueError(f'duplicate card id {cid!r}')
         seen.add(cid)
+        if c.get('views') is not None:
+            views = [_norm_view(v, f'card {cid!r} view {k}') for k, v in enumerate(c['views'], 1)]
+            if not views:
+                raise ValueError(f'card {cid!r} has an empty views list')
+            if c.get('img') is not None or c.get('pano_id') is not None:
+                raise ValueError(f'card {cid!r} gives views and also img or pano_id: give one or the other')
+            c = dict(c, img=views[0]['img'], alt=views[0]['alt'])
+        else:
+            views = None
         for k in ('label', 'img', 'alt'):
             if not str(c.get(k) or '').strip():
                 raise ValueError(f'card {cid!r} has no {k}')
         n = {'id': cid, 'label': str(c['label']), 'img': str(c['img']), 'alt': str(c['alt'])}
+        if views is not None:
+            n['views'] = views
+        if c.get('aside_html'):
+            n['aside_html'] = str(c['aside_html'])
         if c.get('notice'):
             n['notice'] = str(c['notice'])
         if c.get('pano_id') is not None:
@@ -184,11 +345,37 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
                 n[k] = float(c[k])
         norm.append(n)
 
+    has_views = any('views' in c for c in norm)
+    has_marks = any(v['marks'] for c in norm for v in c.get('views', []))
+    if export_meta is not None and not isinstance(export_meta, dict):
+        raise ValueError('export_meta must be a dict')
     keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
-    config = {'sheet': sheet, 'itemsSha': items_sha(seen), 'exportName': str(export_name),
+    # The page config: the static HTML already holds each card's aside and marks, so they are not repeated.
+    cfg_cards = [{k: v for k, v in c.items() if k != 'aside_html'} for c in norm]
+    for c in cfg_cards:
+        if 'views' in c:
+            c['views'] = [{k: v for k, v in vw.items() if k != 'marks'} for vw in c['views']]
+    config = {'sheet': sheet, 'itemsSha': items_sha(seen, bind), 'exportName': str(export_name),
               'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
               'verdictAliases': aliases,
-              'cards': norm}
+              'cards': cfg_cards}
+    if has_views:
+        config['views'] = True
+        config['marks'] = has_marks
+        config['lookOnDemand'] = bool(look_on_demand)
+    elif look_on_demand:
+        config['lookOnDemand'] = True
+    if export_meta is not None:
+        config['exportMeta'] = export_meta
+    extra_keys = ''
+    if has_views:
+        extra_keys += ' In the zoom view <kbd>[</kbd> and <kbd>]</kbd> step through the card\'s photos.'
+    if has_marks:
+        extra_keys += ' <kbd>m</kbd> shows or hides the marks.'
+    if look_on_demand:
+        # Named as a capital L: a lower-case l reads as the digit 1, which rates a card (review 1 S8).
+        extra_keys += ' <kbd>L</kbd> (with or without Shift) opens the look-around in the zoom view.'
+
     vendor = VENDOR_JS.read_text(encoding='utf-8').replace('export class PanoImageAdjustments',
                                                            'class PanoImageAdjustments', 1)
     fill = {
@@ -196,7 +383,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         'INTRO': intro_html,
         'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
-                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.'),
+                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.' + extra_keys),
         'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
                       f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
         'CARD_MIN': str(int(card_min_px)),

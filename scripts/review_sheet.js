@@ -8,7 +8,10 @@
  *
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
  * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans, and
- * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch.
+ * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+ * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
+ * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
+ * rsLookStep.
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -335,7 +338,9 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
 
 /**
  * What a key press does. A digit sets a verdict (1 = first) and asks to advance; 0 clears;
- * Enter opens the zoom view; Esc closes it. A digit never toggles. Keys are ignored in text
+ * Enter opens the zoom view; Esc closes it. On a sheet with several photos per card, `m` toggles
+ * the marks (ctx.marks), `[` and `]` step through the card's photos in the zoom view (ctx.views),
+ * and `l` loads the look-around there (ctx.look). A digit never toggles. Keys are ignored in text
  * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted), and
  * when there is no current card: the page passes the card that holds focus (and is shown),
  * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
@@ -344,7 +349,8 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
  *          verdicts: Array<[string, string]>}} ctx
  * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
- *   {type: 'open', id}, {type: 'close'} or null.
+ *   {type: 'open', id}, {type: 'close'}, {type: 'marks'}, {type: 'view', step: -1|1},
+ *   {type: 'look'} or null.
  */
 function rsKeyAction(ev, ctx) {
   if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
@@ -353,7 +359,14 @@ function rsKeyAction(ev, ctx) {
   const type = (ev.targetType || '').toLowerCase();
   const textEntry = ev.targetEditable || tag === 'TEXTAREA' || tag === 'SELECT' ||
                     (tag === 'INPUT' && !RS_NOT_TEXT.includes(type));
-  if (textEntry || ctx.current == null) return null;
+  if (textEntry) return null;
+  // Sheets with several photos per card (ctx.marks / ctx.views / ctx.look); off for every other sheet.
+  if (ctx.marks && (ev.key === 'm' || ev.key === 'M')) return {type: 'marks'};
+  if (ctx.views && ctx.zoomOpen && (ev.key === '[' || ev.key === ']')) {
+    return {type: 'view', step: ev.key === '[' ? -1 : 1};
+  }
+  if (ctx.look && ctx.zoomOpen && (ev.key === 'l' || ev.key === 'L')) return {type: 'look'};
+  if (ctx.current == null) return null;
   if (/^[0-9]$/.test(ev.key)) {
     const d = Number(ev.key);
     if (d === 0) return {type: 'clear', id: ctx.current};
@@ -369,8 +382,9 @@ function rsKeyAction(ev, ctx) {
  * verdict, note and looked_around, plus adjust when it was rated with a slider off default.
  * @param {object} state
  * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string,
- *          verdictAliases?: object}} meta  With aliases, the export adds `verdict_aliases` (the map),
- *          and a card read under an old value carries `verdict_was`.
+ *          verdictAliases?: object, exportMeta?: object}} meta  With aliases, the export adds
+ *          `verdict_aliases` (the map), and a card read under an old value carries `verdict_was`.
+ *          With exportMeta, the export adds it as `meta` (last).
  * @returns {object}
  */
 function rsExport(state, meta) {
@@ -394,7 +408,89 @@ function rsExport(state, meta) {
     verdicts,
     cards,
   }, meta.verdictAliases && Object.keys(meta.verdictAliases).length
-    ? {verdict_aliases: Object.assign({}, meta.verdictAliases)} : {});
+    ? {verdict_aliases: Object.assign({}, meta.verdictAliases)} : {},
+  rsIsObject(meta.exportMeta) ? {meta: JSON.parse(JSON.stringify(meta.exportMeta))} : {});
+}
+
+/**
+ * Element id of a card's photo k (1-based); the twin of review_sheet.py view_dom_id. Photo 1
+ * keeps the card's plain ids, so every single-image path still finds it.
+ * @param {string} prefix - e.g. 'open-', 'img-'.
+ * @param {string} id - The card id.
+ * @param {number} k
+ * @returns {string}
+ * @example rsViewDomId('img-', 'c002', 3)   // 'img-c002~3'
+ */
+function rsViewDomId(prefix, id, k) {
+  return k === 1 ? prefix + id : `${prefix}${id}~${k}`;
+}
+
+/**
+ * The photo `[` or `]` moves to: one step, held at the first and last photo (no wrap, so the
+ * rater always knows which end they are at).
+ * @param {number} k - Current photo, 1-based.
+ * @param {number} n - Photos on the card.
+ * @param {number} step - -1 or +1.
+ * @returns {number}
+ */
+function rsStepView(k, n, step) {
+  return Math.min(Math.max(k + step, 1), n);
+}
+
+/**
+ * A view's pins as Pannellum hot spots, each drawn as a label that always shows its text (a gate's
+ * letter and distance). Pannellum's default info sprite is an "i" whose text shows only on hover
+ * (review 1 S7); with cssClass and createTooltipFunc it draws neither the sprite nor that tooltip.
+ * @param {Array<{yaw: number, pitch: number, text: string}>} pins
+ * @returns {Array<object>}
+ * @example rsHotSpots([{yaw: 12, pitch: -5, text: 'A, 6 m'}])[0].createTooltipArgs   // 'A, 6 m'
+ */
+function rsHotSpots(pins) {
+  return (pins || []).map((p) => ({yaw: p.yaw, pitch: p.pitch, type: 'info', cssClass: 'rs-pin',
+                                   createTooltipFunc: rsPinLabel, createTooltipArgs: String(p.text)}));
+}
+
+/**
+ * Pannellum's createTooltipFunc for a pin: the text in a span, set as text, never parsed as HTML
+ * (review 1 N6), and the same text as the pin's accessible name.
+ * @param {Element} div - The hot spot's element.
+ * @param {string} text
+ */
+function rsPinLabel(div, text) {
+  const span = div.ownerDocument.createElement('span');
+  span.textContent = text;
+  div.appendChild(span);
+  div.setAttribute('role', 'img');
+  div.setAttribute('aria-label', text);
+}
+
+/**
+ * Pannellum's options for a card's (or photo's) look-around: it opens at the view's own yaw and
+ * pitch, the pitch held at 0 while the level grid is shown, with the view's pins.
+ * @param {{yaw?: number, pitch?: number, pins?: Array<object>}} shown - The card, or photo k.
+ * @param {string} src - The panorama's data: URI.
+ * @param {boolean} levelGrid - The sheet has the level grid.
+ * @param {boolean} gridOn - The rater's grid toggle.
+ * @returns {object}
+ */
+function rsViewerConfig(shown, src, levelGrid, gridOn) {
+  return {type: 'equirectangular', panorama: src, autoLoad: true, yaw: shown.yaw || 0,
+          pitch: rsHeldPitch(levelGrid, gridOn, shown.pitch || 0) ?? (shown.pitch || 0),
+          hfov: 100, minHfov: 20, showZoomCtrl: true, showFullscreenCtrl: false, compass: false,
+          hotSpots: rsHotSpots(shown.pins)};
+}
+
+/**
+ * Where an image drawn with object-fit: contain sits inside its box, so an overlay can match it.
+ * @returns {{left: number, top: number, width: number, height: number}}
+ * @example rsFitBox(200, 100, 50, 50)   // {left: 50, top: 0, width: 100, height: 100}
+ */
+function rsFitBox(boxW, boxH, imgW, imgH) {
+  if (!(boxW > 0 && boxH > 0 && imgW > 0 && imgH > 0)) return {left: 0, top: 0, width: boxW, height: boxH};
+  const sc = Math.min(boxW / imgW, boxH / imgH);
+  const width = imgW * sc;
+  const height = imgH * sc;
+  return {left: (boxW - width) / 2, top: (boxH - height) / 2, width, height};
 }
 
 /**
@@ -478,6 +574,71 @@ function rsCloseFocus(closedId, toExport, state, order, hidden) {
   if (!hidden.has(closedId)) return 'open-' + closedId;
   const nx = rsNextUndecided(order, state, closedId);
   return nx != null && !hidden.has(nx) ? 'open-' + nx : 'rs-next';
+}
+
+/**
+ * What the zoom view shows for a card or photo. The tools bar holds the photo steps (cards with views)
+ * and Look around, and is hidden only when it has neither (review 1 B1); a card's aside shows with or
+ * without views (N11); the stage is tabbable at once only where the look-around loads at once (N6).
+ * @param {{views: boolean, lookOnDemand: boolean, lookable: boolean, aside: boolean, caption: boolean}} z
+ * @returns {{viewbar: boolean, look: boolean, tools: boolean, aside: boolean, caption: boolean, viewerTab: number}}
+ *   true where that part shows; viewerTab is the stage's tabIndex until a look-around loads
+ * @example rsZoomLayout({views: false, lookOnDemand: true, lookable: true, aside: false, caption: false}).tools  // true
+ */
+function rsZoomLayout(z) {
+  const look = !!(z.lookOnDemand && z.lookable);
+  return {viewbar: !!z.views, look, tools: !!z.views || look, aside: !!z.aside, caption: !!(z.views && z.caption),
+          viewerTab: z.lookOnDemand ? -1 : 0};
+}
+
+/**
+ * Where focus goes after the zoom view opens or changes (review 1 S6, N6; review 2 N8). With keep (a step
+ * or the look toggle made from a zoom-view button), focus stays on that button unless it is now
+ * disabled or hidden; a step button that is goes to the other step button. Otherwise the stage, except
+ * on a look-on-demand sheet while only the photo shows: the zoom view's heading.
+ * @param {{keep: boolean, active: string|null, unusable: Set<string>, lookOnDemand: boolean, looking: boolean}} f
+ *   active: the focused zoom-view element before the change (null for none or the stage); unusable: the
+ *   buttons disabled or hidden after it
+ * @returns {string} an element id: active itself, a step button, 'rs-zoom-title' or 'rs-viewer'
+ */
+function rsZoomFocus(f) {
+  if (f.keep && f.active != null) {
+    if (!f.unusable.has(f.active)) return f.active;
+    const steps = ['rs-view-prev', 'rs-view-next'];
+    if (steps.includes(f.active)) {
+      const other = steps.find((x) => x !== f.active);
+      if (!f.unusable.has(other)) return other;
+    }
+  }
+  return f.lookOnDemand && !f.looking ? 'rs-zoom-title' : 'rs-viewer';
+}
+
+/**
+ * The photo whose button gets focus when the zoom view closes: the one that opened it, if the view
+ * closes on that card (review 1 N4), else the card's first.
+ * @returns {number}
+ */
+function rsCloseView(closedId, openerId, openerK) {
+  return closedId === openerId ? openerK : 1;
+}
+
+/**
+ * The look-around's phase ('photo', 'loading', 'look') after a press of Look around (or L) or a viewer
+ * event, and what the page does: 'start' a load, 'cancel' a pending one, go 'back' to the photo, or
+ * 'drop' a failed viewer, whose error box would stay over the photo (review 2 N5).
+ * @param {string} phase
+ * @param {string} ev  'press', 'loaded' or 'failed'
+ * @returns {{phase: string, act: string|null}}
+ * @example rsLookStep('loading', 'press')   // {phase: 'photo', act: 'cancel'}
+ */
+function rsLookStep(phase, ev) {
+  if (ev === 'press') {
+    if (phase === 'photo') return {phase: 'loading', act: 'start'};
+    return {phase: 'photo', act: phase === 'loading' ? 'cancel' : 'back'};
+  }
+  if (ev === 'loaded') return phase === 'loading' ? {phase: 'look', act: null} : {phase, act: null};
+  if (ev === 'failed') return {phase: 'photo', act: 'drop'};
+  return {phase, act: null};
 }
 
 /** Keys that move Pannellum's view; only these (or a drag or wheel) count as looking around. */
@@ -577,9 +738,12 @@ function rsLoadPano(dir, id) {
 /**
  * Wires a built page. Called once, from the page.
  * @param {{sheet: string, itemsSha: string, exportName: string, question: string,
- *          verdicts: Array<[string, string]>, panoDir: string,
+ *          verdicts: Array<[string, string]>, panoDir: string, views?: boolean, marks?: boolean,
+ *          lookOnDemand?: boolean, exportMeta?: object,
  *          cards: Array<{id: string, label: string, img: string, alt: string, notice?: string,
- *                        pano_id?: string, yaw?: number, pitch?: number}>}} cfg
+ *                        pano_id?: string, yaw?: number, pitch?: number,
+ *                        views?: Array<{img: string, alt: string, caption: string, pano_id?: string,
+ *                                       yaw?: number, pitch?: number, pins: object[]}>}>}} cfg
  */
 function rsMount(cfg) {
   const $ = (id) => document.getElementById(id);
@@ -606,6 +770,8 @@ function rsMount(cfg) {
   let hidden = new Set();
   let viewer = null;
   let gen = 0;
+  let zoomK = 1;          // the photo shown in the zoom view, on a card with views
+  const markbox = $('rs-zoom-markbox');
 
   // The reference section starts open, but folded away once there is saved work: the rater has
   // seen it, and the cards should come first.
@@ -667,7 +833,11 @@ function rsMount(cfg) {
 
   const adjKey = `reviewsheet-adjust:${cfg.sheet}`;
   const adjStore = ls && {getItem: () => ls.getItem(adjKey), setItem: (k, v) => ls.setItem(adjKey, v)};
-  const adjust = new PanoImageAdjustments([viewerEl, zimg, ...order.map((id) => $('img-' + id))], adjStore);
+  const viewImgs = [];
+  for (const c of cfg.cards) {
+    for (let k = 2; c.views && k <= c.views.length; k++) viewImgs.push($(rsViewDomId('img-', c.id, k)));
+  }
+  const adjust = new PanoImageAdjustments([viewerEl, zimg, ...order.map((id) => $('img-' + id)), ...viewImgs], adjStore);
   const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
 
   function commit(action, msg) {
@@ -707,8 +877,9 @@ function rsMount(cfg) {
 
   function paintZoom() {
     if (zoomId == null) return;
-    const v = rsView(state, byId.get(zoomId), 'zoom', cfg);
-    $('rs-zoom-title').textContent = v.title;
+    const card = byId.get(zoomId);
+    const v = rsView(state, card, 'zoom', cfg);
+    $('rs-zoom-title').textContent = card.views ? `${v.title}, photo ${zoomK} of ${card.views.length}` : v.title;
     $('rs-zoom-legend').textContent = v.legend;
     $('rs-zoom-notice').textContent = v.notice;
     $('rs-zoom-notice').hidden = !v.notice;
@@ -786,7 +957,19 @@ function rsMount(cfg) {
     el.addEventListener('click', () => {
       if (!dialog.open && !el.contains(document.activeElement)) el.focus({preventScroll: true});
     });
-    $('open-' + id).addEventListener('click', () => openZoom(id));
+    const card = byId.get(id);
+    if (card.views) {
+      card.views.forEach((v, i) => {
+        const k = i + 1;
+        const btn = $(rsViewDomId('open-', id, k));
+        btn.addEventListener('click', () => openZoom(id, k));
+        for (const [ev, on] of [['pointerenter', true], ['pointerleave', false], ['focus', true], ['blur', false]]) {
+          btn.addEventListener(ev, () => highlight(el, k, on));
+        }
+      });
+    } else {
+      $('open-' + id).addEventListener('click', () => openZoom(id));
+    }
     for (const b of el.querySelectorAll('button[data-verdict]')) {
       b.addEventListener('click', () => rate(id, b.dataset.verdict, true));   // focus stays on the button
     }
@@ -835,7 +1018,8 @@ function rsMount(cfg) {
 
   $('rs-export').addEventListener('click', () => {
     const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
-                                 adjustments: adjust.values(), now: now(), verdictAliases: aliases});
+                                 adjustments: adjust.values(), now: now(), verdictAliases: aliases,
+                                 exportMeta: cfg.exportMeta});
     download(out, cfg.exportName);
     dirty = false;
     paintHeader();
@@ -869,6 +1053,41 @@ function rsMount(cfg) {
   }
   adjust.onChange(paintAdjust);
 
+  // ---- several photos per card: highlight, marks ----
+  /** Highlights photo k and every element with data-rs-view="k" inside root (a card or the zoom aside). */
+  function highlight(root, k, on) {
+    for (const e of root.querySelectorAll('[data-rs-view]')) {
+      e.classList.toggle('rs-hl', on && e.dataset.rsView === String(k));
+    }
+    for (const li of root.querySelectorAll('li.rs-view')) li.classList.toggle('rs-hl', on && li.dataset.k === String(k));
+  }
+
+  let marksOn = true;
+  function setMarks(on, say) {
+    marksOn = on;
+    document.body.classList.toggle('rs-nomarks', !on);
+    $('rs-marks-toggle').checked = on;
+    $('rs-zmarks-toggle').checked = on;
+    if (say) announce(on ? 'Marks shown.' : 'Marks hidden.');
+  }
+  if (cfg.marks) {
+    $('rs-marks-wrap').hidden = false;
+    $('rs-zmarks-wrap').hidden = false;
+    $('rs-marks-toggle').addEventListener('change', (e) => setMarks(e.target.checked, true));
+    $('rs-zmarks-toggle').addEventListener('change', (e) => setMarks(e.target.checked, true));
+  }
+
+  /** Puts the zoom view's marks exactly over the still image (which is drawn with object-fit: contain).
+   *  Called after showModal, when the stage has its size (review 1 N10), and on the image's load. */
+  function fitMarks() {
+    if (markbox.hidden || !zimg.naturalWidth) return;
+    const b = rsFitBox(zimg.clientWidth, zimg.clientHeight, zimg.naturalWidth, zimg.naturalHeight);
+    Object.assign(markbox.style, {left: `${zimg.offsetLeft + b.left}px`, top: `${zimg.offsetTop + b.top}px`,
+                                  width: `${b.width}px`, height: `${b.height}px`});
+  }
+  zimg.addEventListener('load', fitMarks);
+  window.addEventListener('resize', fitMarks);
+
   // ---- zoom view ----
   function status(msg) {
     $('rs-zoom-status').textContent = msg;
@@ -876,6 +1095,34 @@ function rsMount(cfg) {
 
   let lookedOff = null;     // removes the current card's looked-around listeners (G2)
   let closeToExport = false;
+  let lookPhase = 'photo';  // 'photo', 'loading' or 'look' (rsLookStep)
+  let openerId = null;      // the card and photo whose button opened the zoom view: focus returns there
+  let openerK = 1;
+
+  /** The Look around button's words, with its key named as a capital L (review 1 S8). */
+  function lookLabel(words, withKey) {
+    const b = $('rs-look');
+    b.textContent = words;
+    if (withKey) {
+      const k = document.createElement('kbd');
+      k.textContent = 'L';
+      b.append(' ', k);
+    }
+  }
+
+  /**
+   * Focus inside the zoom view (rsZoomFocus). before: the element focused before openZoom changed the
+   * buttons, read first so a step that disables or hides it is seen (review 2 N8).
+   */
+  function focusZoom(keepFocus, before) {
+    const inZoom = before && before !== document.body && dialog.contains(before) && !viewerEl.contains(before);
+    const active = inZoom ? (before.id || '(element)') : null;
+    const gone = (el) => !el || el.disabled || !!el.closest('[hidden]');
+    const unusable = new Set(['rs-view-prev', 'rs-view-next', 'rs-look'].filter((i) => gone($(i))));
+    if (active && gone(before)) unusable.add(active);
+    const t = rsZoomFocus({keep: !!keepFocus, active, unusable, lookOnDemand: !!cfg.lookOnDemand, looking: !!viewer});
+    (t === active ? before : $(t)).focus();
+  }
 
   function destroyViewer() {
     if (lookedOff) lookedOff();
@@ -885,35 +1132,109 @@ function rsMount(cfg) {
     }
   }
 
-  function openZoom(id) {
+  /**
+   * Opens the zoom view on a card, at photo k on a card with views (default 1). The look-around
+   * starts at once, or on request (startLook) when the sheet loads it on demand. keepFocus: the
+   * call came from a control inside the zoom view, which keeps focus (focusZoom).
+   */
+  function openZoom(id, k, keepFocus) {
+    const before = document.activeElement;
     const card = byId.get(id);
     const switching = dialog.open;
+    const sameCard = switching && zoomId === id;
     gen += 1;
-    const g = gen;
     destroyViewer();
+    lookPhase = 'photo';
     zoomId = id;
     setActive(id);
-    zimg.src = card.img;
-    zimg.alt = card.alt;
+    const views = card.views || null;
+    zoomK = views ? Math.min(Math.max(k || 1, 1), views.length) : 1;
+    if (!switching) {
+      openerId = id;
+      openerK = zoomK;
+    }
+    const shown = views ? views[zoomK - 1] : card;
+    zimg.src = shown.img;
+    zimg.alt = shown.alt;
     zimg.hidden = false;
+    const aside = $('aside-' + id);
+    const lay = rsZoomLayout({views: !!views, lookOnDemand: !!cfg.lookOnDemand, lookable: !!shown.pano_id,
+                              aside: !!aside, caption: !!shown.caption});
+    viewerEl.tabIndex = lay.viewerTab;
+    $('rs-zoom-viewbar').hidden = !lay.viewbar;
+    $('rs-zoom-caption').hidden = !lay.caption;
+    $('rs-zoom-caption').textContent = views ? `Photo ${zoomK}: ${shown.caption}` : '';
+    markbox.textContent = '';
+    if (views) {
+      $('rs-view-pos').textContent = `Photo ${zoomK} of ${views.length}`;
+      $('rs-view-prev').disabled = zoomK === 1;
+      $('rs-view-next').disabled = zoomK === views.length;
+      const svg = $(rsViewDomId('img-', id, zoomK)).parentNode.querySelector('svg.rs-marks');
+      if (svg) markbox.appendChild(svg.cloneNode(true));
+    }
+    $('rs-zoom-aside').innerHTML = aside ? aside.innerHTML : '';
+    $('rs-zoom-aside').hidden = !lay.aside;
+    if (views) highlight($('rs-zoom-aside'), zoomK, true);
+    markbox.hidden = !markbox.firstChild;
+    const lookable = !!shown.pano_id;
+    $('rs-look').hidden = !lay.look;
+    lookLabel('Look around', true);
+    $('rs-zoom-tools').hidden = !lay.tools;
     paintZoom();
     if (!dialog.open) dialog.showModal();
-    viewerEl.focus();
-    if (switching) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
-    if (!card.pano_id) {
-      status('No look-around for this card; the image is all there is.');
+    fitMarks();
+    focusZoom(keepFocus, before);
+    if (switching && !sameCard) announce(`Now ${card.label}: ${rsView(state, card, 'zoom', cfg).stateText}.`);
+    else if (sameCard && views) announce(`Photo ${zoomK} of ${views.length}.`);
+    if (!lookable) {
+      status(views ? 'No look-around for this photo; the photo is all there is.'
+                   : 'No look-around for this card; the image is all there is.');
       return;
     }
+    if (cfg.lookOnDemand) {
+      status('The photo, with its marks. Press L, or Look around, to turn around in the panorama it came from.');
+      return;
+    }
+    startLook();
+  }
+
+  /** A look-around that failed: its viewer goes (Pannellum's error box would stay over the photo). */
+  function lookFailed() {
+    lookPhase = rsLookStep(lookPhase, 'failed').phase;
+    destroyViewer();
+    zimg.hidden = false;
+    markbox.hidden = !markbox.firstChild;
+    if (cfg.lookOnDemand) lookLabel('Look around', true);
+  }
+
+  /** Loads the look-around for the zoom view's card (or photo) into the stage. */
+  function startLook() {
+    const card = byId.get(zoomId);
+    const shown = card.views ? card.views[zoomK - 1] : card;
+    if (!shown.pano_id) return;
+    gen += 1;
+    const g = gen;
+    const id = zoomId;
+    destroyViewer();
+    // The button stays where it is, so focus on it stays too (review 1 S6); a press while loading cancels.
+    lookPhase = 'loading';
+    if (cfg.lookOnDemand) lookLabel('Loading look-around…', false);
     status('Loading look-around…');
-    Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, card.pano_id)]).then(([, src]) => {
+    Promise.all([rsLoadPannellum(), rsLoadPano(cfg.panoDir, shown.pano_id)]).then(([, src]) => {
       if (g !== gen || !dialog.open) return;
-      viewer = window.pannellum.viewer(viewerEl, {
-        type: 'equirectangular', panorama: src, autoLoad: true, yaw: card.yaw || 0,
-        pitch: rsHeldPitch(cfg.levelGrid, gridBox.checked, card.pitch || 0) ?? (card.pitch || 0),
-        hfov: 100, minHfov: 20, showZoomCtrl: true, showFullscreenCtrl: false, compass: false});
+      viewer = window.pannellum.viewer(viewerEl, rsViewerConfig(shown, src, cfg.levelGrid, gridBox.checked));
       viewer.on('load', () => {
         if (g !== gen) return;
         zimg.hidden = true;
+        markbox.hidden = true;
+        lookPhase = rsLookStep(lookPhase, 'loaded').phase;
+        viewerEl.tabIndex = 0;
+        if (cfg.lookOnDemand) {
+          lookLabel('Back to the photo', true);
+          // Started by the key: focus goes to the view, where the arrow keys turn it. From the button: stays.
+          const ae = document.activeElement;
+          if (!ae || ae === document.body || ae === $('rs-zoom-title')) viewerEl.focus();
+        }
         status('Look-around ready: drag, or use the arrow keys and plus/minus once the view has focus.' +
                (cfg.levelGrid ? ' While the grid lines are on, the view stays level: it turns left and right but ' +
                                 'not up or down. Switch the lines off to look up or down.' : ''));
@@ -940,10 +1261,14 @@ function rsMount(cfg) {
         evs.forEach((t) => viewerEl.addEventListener(t, looked, true));
       });
       viewer.on('error', (m) => {
-        if (g === gen) status(`Look-around failed (${m}); the image stays.`);
+        if (g !== gen) return;
+        lookFailed();
+        status(`Look-around failed (${m}); the image stays.`);
       });
     }).catch((err) => {
-      if (g === gen) status(`Look-around unavailable: ${err.message}. The image stays.`);
+      if (g !== gen) return;
+      lookFailed();
+      status(`Look-around unavailable: ${err.message}. The image stays.`);
     });
   }
 
@@ -952,6 +1277,25 @@ function rsMount(cfg) {
   }
   $('rs-zoom-note').addEventListener('input', (e) => commit({type: 'note', id: zoomId, text: e.target.value}));
   $('rs-zoom-next').addEventListener('click', () => advance(zoomId));
+  function stepView(step) {
+    const card = zoomId != null && byId.get(zoomId);
+    if (!card || !card.views) return;
+    const k = rsStepView(zoomK, card.views.length, step);
+    if (k !== zoomK) openZoom(zoomId, k, true);
+  }
+  $('rs-view-prev').addEventListener('click', () => stepView(-1));
+  $('rs-view-next').addEventListener('click', () => stepView(1));
+  /** On a look-on-demand sheet, l (or the button) loads the look-around, and again goes back to the photo. */
+  function toggleLook() {
+    if (zoomId == null) return;
+    const s = rsLookStep(lookPhase, 'press');
+    if (s.act === 'start') startLook();
+    else {
+      openZoom(zoomId, zoomK, true);                  // back to the photo; a pending load is dropped (gen)
+      if (s.act === 'cancel') status('Look-around cancelled; the photo stays. Press L to try again.');
+    }
+  }
+  $('rs-look').addEventListener('click', toggleLook);
   $('rs-zoom-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     gen += 1;
@@ -962,7 +1306,11 @@ function rsMount(cfg) {
     closeToExport = false;
     if (id == null) return;
     const target = rsCloseFocus(id, toExport, state, order, hidden);
-    if (target.startsWith('open-') && target !== 'open-' + id) focusCard(target.slice(5));
+    if (target === 'open-' + id) {
+      // Back to the photo whose button opened the zoom view, not always photo 1 (review 1 N4).
+      const k = rsCloseView(id, openerId, openerK);
+      ($(rsViewDomId('open-', id, k)) || $(target)).focus();
+    } else if (target.startsWith('open-')) focusCard(target.slice(5));
     else $(target).focus();
   });
 
@@ -974,11 +1322,15 @@ function rsMount(cfg) {
                                  focusCardHidden: cardEl ? cardEl.hidden : false});
     const a = rsKeyAction({key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
-                          {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts});
+                          {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts,
+                           marks: !!cfg.marks, views: !!cfg.views, look: !!cfg.lookOnDemand});
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
     if (a.type === 'close') dialog.close();
+    else if (a.type === 'marks') setMarks(!marksOn, true);
+    else if (a.type === 'view') stepView(a.step);
+    else if (a.type === 'look') toggleLook();
     else if (a.type === 'open') openZoom(a.id);
     else if (a.type === 'clear') {
       commit({type: 'clear', id: a.id});
@@ -1029,5 +1381,7 @@ function rsMount(cfg) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
                     rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
-                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch};
+                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+                    rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
+                    rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep};
 }

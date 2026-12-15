@@ -1241,6 +1241,19 @@ python scripts/ns_teacher.py fix-score                         # then render/reg
 python scripts/ns_teacher.py summary
 ```
 
+Blind spot check of the teacher labels (docs/ns-teacher-spotcheck-220.md): Jon rates ~150 sent views
+from the 30 cities without human truth on the shared review sheet, without seeing Sonnet's answer.
+
+```bash
+# Zero spend, no network. Bundle: runs/_review/ns_teacher_spot_220/ (gitignored); aggregates only
+# are copied to docs/data/ns_teacher_spot_220/. `sample` draws once (refuses if the key exists) and
+# refuses an answers.csv other than the pinned one.
+python scripts/ns_teacher_spotcheck.py design                  # frame counts + planned CIs; draws nothing
+python scripts/ns_teacher_spotcheck.py sample                  # seeded stratified draw -> sample_key.csv
+python scripts/ns_teacher_spotcheck.py build --rater jonf      # -> index__jonf.html (+ cards.json, img/)
+python scripts/ns_teacher_spotcheck.py score --rater jonf      # verdicts__jonf.json -> score.json
+```
+
 ## Position check and reposition
 
 ```bash
