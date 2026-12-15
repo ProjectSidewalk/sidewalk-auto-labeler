@@ -383,7 +383,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         'INTRO': intro_html,
         'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
-                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.' + extra_keys),
+                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it. <kbd>Ctrl+Z</kbd> (or Undo) '
+                      'undoes the last verdict change. With Hide decided on, a card hides as soon as it is decided.' + extra_keys),
         'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
                       f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
         'CARD_MIN': str(int(card_min_px)),

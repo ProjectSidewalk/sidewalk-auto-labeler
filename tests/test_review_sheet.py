@@ -841,3 +841,79 @@ def test_zoom_view_markup_the_focus_rules_rely_on():
                                                   {'img': 'b.jpg', 'alt': 'b', 'caption': '', 'marks': []}]})
     assert '<ol class="rs-views" role="list"' in views
     assert "' <kbd>L</kbd> (with or without Shift)" in Path(rs.__file__).read_text(encoding='utf-8')
+
+
+def test_click_hide_undo_and_reclick_clear(tmp_path):
+    """A verdict click hides its card at once under Hide decided (a re-click that clears it does not);
+    re-clicking the chosen verdict clears it; Ctrl+Z / Cmd+Z is undo outside text entry, shortcuts on
+    or off; the undo stack restores the verdict fields exactly, survives storage as JSON, lives
+    outside the state prefix (never an orphan), and leaves the state key alone."""
+    run_node(tmp_path, r'''
+let s = rs.rsEmptyState();
+// re-click clears
+s = rs.rsApply(s, rs.rsResolve(s, {type: 'rate', id: 'a', verdict: 'level', toggle: true}));
+assert.equal(s.cards.a.verdict, 'level');
+assert.deepEqual(rs.rsResolve(s, {type: 'rate', id: 'a', verdict: 'level', toggle: true}), {type: 'clear', id: 'a'});
+// click hide
+assert.equal(rs.rsClickHides(s, 'a', true), true);
+assert.equal(rs.rsClickHides(s, 'a', false), false);
+assert.equal(rs.rsClickHides(s, 'b', true), false);                   // undecided (a cleared re-click) stays
+// Ctrl+Z / Cmd+Z
+const ctx = {shortcuts: true, zoomOpen: false, current: 'a', verdicts: CFG.verdicts};
+const K = (key, extra, c) => rs.rsKeyAction(Object.assign({key, targetTag: 'BUTTON'}, extra), Object.assign({}, ctx, c));
+assert.deepEqual(K('z', {ctrlKey: true}), {type: 'undo'});
+assert.deepEqual(K('Z', {metaKey: true}), {type: 'undo'});
+assert.deepEqual(K('z', {ctrlKey: true}, {shortcuts: false, current: null, zoomOpen: true}), {type: 'undo'});
+assert.equal(K('z', {ctrlKey: true, shiftKey: true}), null);           // redo is not ours
+assert.equal(K('z', {ctrlKey: true, altKey: true}), null);
+assert.equal(K('z', {ctrlKey: true, targetTag: 'TEXTAREA'}), null);   // the browser's own text undo
+assert.equal(K('z', {metaKey: true, targetTag: 'INPUT', targetType: 'text'}), null);
+assert.equal(K('z'), null);                                            // a bare z is nothing
+// undo stack
+let u = [];
+const before0 = s.cards.b;                                             // undefined: never rated
+s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'cant_tell', adjust: {shadows: 3}});
+u = rs.rsUndoPush(u, 'b', before0, s.cards.b);
+assert.deepEqual(u, [{id: 'b', prev: null}]);
+const before1 = s.cards.b;
+s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'level'});
+u = rs.rsUndoPush(u, 'b', before1, s.cards.b);
+assert.deepEqual(u[1], {id: 'b', prev: {verdict: 'cant_tell', adjust: {shadows: 3}}});
+assert.equal(rs.rsUndoPush(u, 'b', s.cards.b, s.cards.b), u);          // no change, nothing recorded
+s = rs.rsApply(s, {type: 'note', id: 'b', text: 'kept'});
+u = rs.rsUndoLoad(JSON.stringify(u));                                 // round trip through storage
+let r = rs.rsUndoPop(u);
+s = rs.rsApply(s, rs.rsUndoAction(r.entry));
+assert.deepEqual(s.cards.b, {verdict: 'cant_tell', note: 'kept', looked_around: false, adjust: {shadows: 3}});
+r = rs.rsUndoPop(r.stack);
+s = rs.rsApply(s, rs.rsUndoAction(r.entry));
+assert.equal(s.cards.b.verdict, null);
+assert.equal(s.cards.b.adjust, undefined);
+assert.equal(s.cards.b.note, 'kept');
+assert.deepEqual(rs.rsUndoPop(r.stack), {stack: [], entry: null});
+// verdict_was comes back with the verdict it described
+const aliased = {verdict: 'fine', verdict_was: 'level'};
+const e = rs.rsUndoPush([], 'c', aliased, {verdict: 'bad'})[0];
+assert.deepEqual(rs.rsApply(rs.rsEmptyState(), rs.rsUndoAction(e)).cards.c,
+                 {verdict: 'fine', verdict_was: 'level', note: '', looked_around: false});
+// a restore supersedes a queued rate for the same card, and replays idempotently
+const q = rs.rsQueue([{type: 'rate', id: 'b', verdict: 'level', adjust: null}], {type: 'restore', id: 'b', prev: null});
+assert.deepEqual(q, [{type: 'restore', id: 'b', prev: null}]);
+// limit, unreadable stacks
+let big = [];
+for (let i = 0; i < 505; i++) big = rs.rsUndoPush(big, 'x' + i, undefined, {verdict: 'level'});
+assert.equal(big.length, 500);
+assert.equal(big[0].id, 'x5');
+for (const raw of [null, '', 'nope', '{}', '[1, {"id": 2}]']) assert.deepEqual(rs.rsUndoLoad(raw), [], raw);
+// the undo key is not under the state prefix: no orphan, and the state key is unchanged
+assert.equal(rs.rsStateKey('sh', 'abc'), 'reviewsheet:sh:abc');
+const st = fakeStorage({'reviewsheet:sh:abc': '{"cards":{}}', [rs.rsUndoKey('sh', 'abc')]: '[]'});
+assert.deepEqual(rs.rsOrphans(st, 'sh', 'reviewsheet:sh:abc'), []);
+''')
+
+
+def test_page_has_the_undo_button():
+    """The Undo button is in the bar, starts disabled and names its shortcut."""
+    html_text = (REPO / 'scripts/review_sheet_page.html').read_text(encoding='utf-8')
+    m = re.search(r'<button[^>]*id="rs-undo"[^>]*>', html_text)
+    assert m and 'aria-keyshortcuts="Control+Z"' in m.group(0) and 'disabled' in m.group(0)
