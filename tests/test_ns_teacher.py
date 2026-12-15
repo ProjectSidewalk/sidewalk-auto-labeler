@@ -459,3 +459,23 @@ def test_render_pano_skips_views_over_max_black(tmp_path, monkeypatch):
     rows, out = _render(tmp_path, monkeypatch, [('right', 146.25), ('left', 270.0)], max_black=0.25)
     assert rows['right']['status'] == 'too_black' and not (out / 'views' / 'right.jpg').exists()
     assert rows['left']['status'] == 'ok' and (out / 'views' / 'left.jpg').exists()
+
+
+def test_reserve_is_the_unsent_pool_with_splits_unchanged():
+    """Catches the reserve re-sending a view main answered or has in flight, or re-deriving its
+    split (D12: the reserve keeps main's split column)."""
+    pool = [{'view_id': f'v{i}', 'split': s} for i, s in enumerate(['train', 'val', 'test', 'train'])]
+    got = nt.reserve_rows(pool, answered_ids={'v0'}, sent_ids={'v0', 'v1'})
+    assert got == [{'view_id': 'v2', 'split': 'test'}, {'view_id': 'v3', 'split': 'train'}]
+    got[0]['split'] = 'x'
+    assert pool[2]['split'] == 'test'          # the pool rows are not mutated
+
+
+def test_reserve_reads_main_views_and_keeps_its_own_ledger_and_cap():
+    """Catches the reserve writing main's ledger, state or cache, or spending under main's cap."""
+    r, m = nt.RUNS['reserve'], nt.RUNS['main']
+    assert nt.views_dir('reserve') == m['dir'] / 'views' == nt.views_dir('main')
+    assert r['dir'] != m['dir'] and r['ledger'] != nt.LEDGER and r['ledger'].parent == r['dir']
+    assert nt.state_path('reserve') != nt.state_path('main')
+    assert nt.cache_path('reserve', 'v').parent.parent == r['dir']
+    assert r['cap'] == 16.0

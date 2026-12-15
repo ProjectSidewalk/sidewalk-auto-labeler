@@ -262,12 +262,33 @@ def write_json(path, obj):
 RUNS = {
     'fix': {'dir': WORK / 'columbus_fix'},
     'main': {'dir': WORK / 'main'},
+    # D12 (Jon, 2026-12-15): main's rendered-but-unsent views, labelled as a reserve. Its own
+    # state, cache, answers and ledger, so nothing of main's changes (answers.csv is pinned by
+    # sha256 in docs/nosidewalk-phase1-bakeoff.md); the views are read from main's directory.
+    'reserve': {'dir': WORK / 'reserve', 'views': WORK / 'main' / 'views',
+                'ledger': WORK / 'reserve' / 'batch_ledger.jsonl', 'cap': 16.0},
 }
 LEDGER = WORK / 'batch_ledger.jsonl'
 
 
 def run_dir(run):
     return RUNS[run]['dir']
+
+
+def views_dir(run):
+    """Where a run's view JPEGs are: its own views/, or another run's (reserve reads main's)."""
+    return RUNS[run].get('views') or run_dir(run) / 'views'
+
+
+def reserve_rows(pool, answered_ids, sent_ids):
+    """The reserve: rows of the rendered pool (main's views.csv) that main neither answered nor
+    sent, in pool order, every column (split included) unchanged.
+
+    >>> [r['view_id'] for r in reserve_rows([{'view_id': 'a'}, {'view_id': 'b'}, {'view_id': 'c'}],
+    ...                                     {'a'}, {'a', 'b'})]
+    ['c']
+    """
+    return [dict(r) for r in pool if r['view_id'] not in answered_ids and r['view_id'] not in sent_ids]
 
 
 def cache_path(run, view_id):
@@ -364,10 +385,11 @@ def make_client():
         del key
 
 
-def chunks_by_bytes(views, d, max_bytes=BATCH_MAX_BYTES, max_n=100_000):
+def chunks_by_bytes(views, d, max_bytes=BATCH_MAX_BYTES, max_n=100_000, vdir=None):
+    vdir = vdir or d / 'views'
     out, cur, size = [], [], 0
     for v in views:
-        b = 4 * (((d / 'views' / f"{v['view_id']}.jpg").stat().st_size + 2) // 3) + 2048
+        b = 4 * (((vdir / f"{v['view_id']}.jpg").stat().st_size + 2) // 3) + 2048
         if cur and (size + b > max_bytes or len(cur) >= max_n):
             out.append(cur)
             cur, size = [], 0
@@ -515,20 +537,21 @@ def cmd_batch(args):
     if args.limit:
         todo = todo[:args.limit]
     per_view = usd_per_view(read_ledger()) or args.prior_usd_per_view
-    cap = min(args.max_usd, HARD_CAP_USD)
+    cap = min(args.max_usd, RUNS[args.run].get('cap', HARD_CAP_USD))
+    vd = views_dir(args.run)
     print(f'{len(todo)} views to send; ${per_view:.6f}/view; measured ${measured_usd():.4f}; '
           f'cap ${cap:.2f}', flush=True)
-    for chunk in chunks_by_bytes(todo, d):
+    for chunk in chunks_by_bytes(todo, d, vdir=vd):
         est = len(chunk) * per_view * EST_SAFETY
         committed = measured_usd() + in_flight_estimate(state, per_view)
         if committed + est > cap:
             print(f'STOP: measured + in flight ${committed:.2f} + this chunk ${est:.2f} > cap ${cap:.2f}')
             break
         for v in chunk:
-            assert hashlib.sha256((d / 'views' / f"{v['view_id']}.jpg").read_bytes()).hexdigest() == v['sha256']
+            assert hashlib.sha256((vd / f"{v['view_id']}.jpg").read_bytes()).hexdigest() == v['sha256']
         reqs = [Request(custom_id=custom_id(v['view_id']), params=MessageCreateParamsNonStreaming(
             **nc.request_params(MK, base64.standard_b64encode(
-                (d / 'views' / f"{v['view_id']}.jpg").read_bytes()).decode()))) for v in chunk]
+                (vd / f"{v['view_id']}.jpg").read_bytes()).decode()))) for v in chunk]
         batch = client.messages.batches.create(requests=reqs)
         state['batches'].append({'id': batch.id, 'n': len(chunk), 'estimate_usd': round(est, 4),
                                  'view_ids': [v['view_id'] for v in chunk],
@@ -588,6 +611,22 @@ def cmd_export(args):
         print(f'WARNING: {len(lost)} sent views have no answer (errored, expired or no result); '
               f'`batch --run {args.run}` sends them again, except {gone} that failed '
               f'{MAX_ATTEMPTS} times')
+
+
+def cmd_reserve_plan(args):
+    """reserve/views.csv from main's pool minus main's answered and sent views; refuses to
+    overwrite one that already has batches."""
+    main_d, d = run_dir('main'), run_dir('reserve')
+    if (state_path('reserve')).exists() and (nc.read_json(state_path('reserve')) or {}).get('batches'):
+        sys.exit('reserve already has batches: its views.csv is fixed')
+    pool = read_csv(main_d / 'views.csv')
+    answered = {r['view_id'] for r in read_csv(main_d / 'answers.csv')}
+    sent = {v for b in (nc.read_json(state_path('main')) or {'batches': []})['batches']
+            for v in b.get('view_ids', [])}
+    rows = reserve_rows(pool, answered, sent)
+    write_csv(d / 'views.csv', rows, list(pool[0]))
+    print(f'{len(rows)} reserve views of {len(pool)} in the pool ({len(answered)} answered, '
+          f'{len(sent)} sent by main) -> {d / "views.csv"}; {dict(Counter(r["split"] for r in rows))}')
 
 
 # --- Part 1 scoring -------------------------------------------------------------------------------
@@ -906,10 +945,14 @@ def main(argv=None):
     p.add_argument('--target', type=int, default=40000)
     p.add_argument('--oversample', type=float, default=1.15)
     sub.add_parser('summary')
+    sub.add_parser('reserve-plan')
     a = ap.parse_args(argv)
+    global LEDGER
+    if getattr(a, 'run', None) and RUNS[a.run].get('ledger'):
+        LEDGER = RUNS[a.run]['ledger']          # the reserve's spend is in its own ledger
     {'fix-plan': cmd_fix_plan, 'register': cmd_register, 'batch': cmd_batch, 'collect': cmd_collect,
      'export': cmd_export, 'fix-score': cmd_fix_score, 'fetch-panos': cmd_fetch_panos,
-     'plan': cmd_plan, 'summary': cmd_summary}[a.cmd](a)
+     'plan': cmd_plan, 'summary': cmd_summary, 'reserve-plan': cmd_reserve_plan}[a.cmd](a)
 
 
 if __name__ == '__main__':
