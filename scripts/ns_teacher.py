@@ -164,6 +164,27 @@ def usd_per_view(ledger_rows):
     return usd / n if n else None
 
 
+def take_streets(city, streets, quota, bench):
+    """View rows of whole streets, in the given order, until ``quota`` views are reached. Every
+    view of a street gets the street's split and its ``bench`` flag ((city, edge) in ``bench``).
+
+    >>> rows, n = take_streets('x', [(1, [{}, {}]), (2, [{}])], 1, set())
+    >>> n, len(rows)
+    (2, 2)
+    """
+    rows, n = [], 0
+    for e, vr in streets:
+        if n >= quota:
+            break
+        sp = split_for(city, e)
+        for r in vr:
+            r['split'] = sp
+            r['bench'] = (city, e) in bench
+        rows += vr
+        n += len(vr)
+    return rows, n
+
+
 # One panorama, one split (docs/nosidewalk-phase1-bakeoff.md, section 4, "Exclusions from train
 # and val", rule 3): a pano selected for two streets whose splits differ keeps only the views of
 # its highest-priority split; test, then val, then train. The split rule itself is unchanged.
@@ -768,16 +789,8 @@ def cmd_plan(args):
     quota = city_quotas(avail, int(args.target * args.oversample))
     rows = []
     for city, streets in per_city.items():
-        n = 0
-        for e, vr in streets:
-            if n >= quota[city]:
-                break
-            sp = split_for(city, e)
-            for r in vr:
-                r['split'] = sp
-                r['bench'] = (city, e) in bench
-            rows += vr
-            n += len(vr)
+        taken, n = take_streets(city, streets, quota[city], bench)
+        rows += taken
         summ[city].update(quota=quota[city], planned_views=n)
     d = run_dir('main')
     fields = ['view_id', 'city', 'pano_id', 'street_edge_id', 'street_side', 'face_uid', 'split',

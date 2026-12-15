@@ -171,7 +171,32 @@ def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
     assert nt.read_ledger() == []
 
 
-# --- one pano one split, bench by pano (review 1, B1, S1)-----------------------------------------------------
+# --- plan, one pano one split, bench by pano (review 1, B1, S1, S2) ---------------------------
+
+def _rule(city, e):
+    """The pre-registered split rule, written out independently of ns_teacher."""
+    u = int(hashlib.sha256(f'ns-teacher-220:{city}:{e}'.encode()).hexdigest()[:8], 16) / 2 ** 32
+    return 'train' if u < 0.8 else 'val' if u < 0.9 else 'test'
+
+
+def test_split_matches_the_written_rule_for_every_split():
+    """Catches val and test swapped (M2): the proportions are symmetric, so pin vectors of all
+    three splits against the rule as written in docs/ns-teacher-220.md."""
+    got = {(c, e): nt.split_for(c, e) for c in ('seattle-wa', 'knox-tn') for e in range(300)}
+    assert got == {k: _rule(*k) for k in got}
+    assert set(got.values()) == {'train', 'val', 'test'}
+
+
+def test_take_streets_gives_each_street_one_split_and_its_bench_flag():
+    """Catches a split assigned per view (M12) and a bench flag that never matches (M11)."""
+    city = 'seattle-wa'
+    e = next(e for e in range(1000) if _rule(city, e) != _rule(city, e + 1))
+    streets = [(e, [{'v': i} for i in range(4)]), (e + 1, [{'v': 9}]), (e + 2, [{'v': 10}])]
+    rows, n = nt.take_streets(city, streets, 5, {(city, e + 1)})
+    assert n == 5 and len(rows) == 5                     # whole streets, then the quota stops
+    assert [r['split'] for r in rows] == [_rule(city, e)] * 4 + [_rule(city, e + 1)]
+    assert [r['bench'] for r in rows] == [False] * 4 + [True]
+
 
 def test_one_pano_one_split_keeps_the_highest_priority_split():
     """Catches a pano left in two splits, or the wrong split kept: bake-off section 4, rule 3
@@ -198,3 +223,48 @@ def test_bench_pano_flags_a_non_bench_street_view_of_a_benchmark_pano():
             {'view_id': 'v4', 'city': 'seattle-wa', 'pano_id': 'P', 'bench': False}]
     assert nt.bench_pano_flags(rows, {('columbus-oh', 'P')}) == {
         'v1': True, 'v2': True, 'v3': False, 'v4': False}
+
+
+def test_custom_id_is_41_characters_and_does_not_collide():
+    """Catches a custom_id cut short enough to collide (M10; the doctest alone is not run by CI)."""
+    ids = {nt.custom_id(f'c__gsv_p{i}_{i % 97}_{"left" if i % 2 else "right"}') for i in range(20000)}
+    assert len(ids) == 20000
+    assert all(len(c) == 41 for c in ids)
+
+
+# --- render_pano on a small synthetic truncated pano (review 1, S2) ---------------------------
+
+def _render(tmp_path, monkeypatch, views, max_black):
+    """A white 1664 x 832 store file for a pano recorded as 2048 x 1024 (the 13/16 case at a
+    small size, so the test is fast), rendered by render_pano. Returns (log rows, out dir)."""
+    from PIL import Image
+    monkeypatch.setattr(ntr, 'PADDED_SIZES', {(1664, 832): (2048, 1024)})
+    store, out = tmp_path / 'store', tmp_path / 'out'
+    (store / 'c' / 'pa').mkdir(parents=True)
+    (out / 'views').mkdir(parents=True)
+    Image.new('RGB', (1664, 832), (255, 255, 255)).save(store / 'c' / 'pa' / 'pano1.jpg', quality=95)
+    rows = ntr.render_pano(('c', 'pano1', (2048, 1024), views, '', str(store), str(out), max_black))
+    return {r['view_id']: r for r in rows}, out
+
+
+def _dark_share(path):
+    import numpy as np
+    from PIL import Image
+    return float((np.asarray(Image.open(path).convert('L')) < 40).mean())
+
+
+def test_render_pano_pads_a_truncated_file_at_the_top_left(tmp_path, monkeypatch):
+    """Catches the file pasted anywhere but (0, 0) of the black frame (M6): the black in each view
+    must be where view_black_fraction predicts, the missing columns 112.5-180 deg right."""
+    rows, out = _render(tmp_path, monkeypatch, [('right', 146.25), ('left', 270.0)], max_black=1.0)
+    assert {r['status'] for r in rows.values()} == {'ok'} and rows['left']['kind'] == 'padded'
+    for v, h in (('right', 146.25), ('left', 270.0)):
+        assert abs(_dark_share(out / 'views' / f'{v}.jpg') - ntr.view_black_fraction(h)) < 0.05
+
+
+def test_render_pano_skips_views_over_max_black(tmp_path, monkeypatch):
+    """Catches the too-black test inverted (M7): a view aimed into the missing band is skipped and
+    not written; one aimed at the present columns is written."""
+    rows, out = _render(tmp_path, monkeypatch, [('right', 146.25), ('left', 270.0)], max_black=0.25)
+    assert rows['right']['status'] == 'too_black' and not (out / 'views' / 'right.jpg').exists()
+    assert rows['left']['status'] == 'ok' and (out / 'views' / 'left.jpg').exists()
