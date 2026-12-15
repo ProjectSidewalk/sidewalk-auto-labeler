@@ -1370,13 +1370,15 @@ python scripts/review_order.py runs/richmond \
 # CARRY-OVER: saved verdicts live in the browser under reviewsheet:<sheet>:<items_sha>, so a page
 # rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
 # page), carry_over (default on) copies each of this page's cards from earlier versions of the
-# same sheet saved with the same bind (bind_sha, stored on every save): decided beats undecided,
-# then the newer rated_at. The page starts EMPTY when: the bind differs (another rater, rubric or
+# same sheet saved with the same bind (bind_sha, stored on every save): the newer rated_at wins
+# outright (a later clear beats an older verdict), else decided beats undecided; the card's note and
+# the newest version's review notes come along. The page starts EMPTY when: the bind differs (another rater, rubric or
 # image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
 # already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
 # fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
 # rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
-# are only read, never changed; the banner says "Carried over N verdicts ...". Checked 2026-12-15 in
+# are only read, never changed; the banner names what came. If writing the carried work fails, it
+# stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
 # Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
 # (location.origin is "file://"), so a new page opened from any folder can read an older page's
 # saves. Jon rates in Chrome; other browsers were not checked. Exporting before a rebuild stays the

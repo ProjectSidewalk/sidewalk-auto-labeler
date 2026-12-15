@@ -13,7 +13,7 @@
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
  * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey), and
- * carry-over at boot (rsCarryOver, rsLegacyState, rsCarryAtBoot).
+ * carry-over at boot (rsCarryOver, rsLegacyState, rsCarryAtBoot, rsCarryMessage).
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -843,20 +843,25 @@ function rsUiKey(sheet) {
   return `reviewsheet-ui:${sheet}`;
 }
 
-/** Whether a card is worth carrying: it has a verdict or a note. */
+/**
+ * Whether a card is worth carrying: it has a verdict, a note, or a rated_at (a verdict the rater cleared
+ * is a decision too: it must beat an older verdict from another version, not resurrect it).
+ */
 function rsCarryable(c) {
-  return rsIsObject(c) && (!!c.verdict || (typeof c.note === 'string' && c.note !== ''));
+  return rsIsObject(c) && (!!c.verdict || (typeof c.note === 'string' && c.note !== '') ||
+                           typeof c.rated_at === 'string');
 }
 
 /**
- * Whether candidate b beats a (b comes later in the list): a decided card beats an undecided one;
- * then the newer rated_at (a card with one beats a card without); then the later one.
+ * Whether candidate b beats a (b comes later in the list). When both have a rated_at, the newer wins
+ * outright (a later clear beats an earlier verdict); otherwise a decided card beats an undecided one;
+ * then a card with a rated_at beats one without; then the later one.
  */
 function rsCarryBeats(a, b) {
-  if (!!a.verdict !== !!b.verdict) return !!b.verdict;
   const ta = typeof a.rated_at === 'string' ? a.rated_at : null;
   const tb = typeof b.rated_at === 'string' ? b.rated_at : null;
   if (ta && tb && ta !== tb) return tb > ta;
+  if (!!a.verdict !== !!b.verdict) return !!b.verdict;
   if (ta && !tb) return false;
   return true;
 }
@@ -864,26 +869,74 @@ function rsCarryBeats(a, b) {
 /**
  * Carries verdicts over from earlier versions of the same page (same sheet, same bind, another item
  * list: a rebuild that added or dropped cards). Per card on this page, the best candidate across the
- * states wins (rsCarryBeats; "later" is later in orphanStates); cards not on this page are dropped, and
- * so are cards with neither a verdict nor a note. Every carried card is marked carried: true.
+ * states wins whole, note included (rsCarryBeats; "later" is later in orphanStates); cards not on this
+ * page are dropped, and so are cards with no verdict, note or rated_at. A winner with a verdict is
+ * marked carried: true; a winner the rater had cleared comes over undecided and not carried.
+ * The review summary comes from the state with the newest rated_at among those with a summary, or
+ * (when none has a rated_at) the one that won the most cards.
  * @param {object[]} orphanStates - Parsed states (rsParse), in order.
  * @param {string[]} cardIds - This page's card ids.
- * @returns {{cards: Object<string, object>, n: number}} n counts the decided cards carried.
+ * @returns {{cards: Object<string, object>, n: number, notes: number, summary: string}} n counts the
+ *   decided cards carried, notes the carried cards with a note.
  * @example rsCarryOver([{cards: {a: {verdict: 'yes'}, gone: {verdict: 'no'}}}], ['a', 'b']).cards
  * // {a: {verdict: 'yes', carried: true}}
  */
 function rsCarryOver(orphanStates, cardIds) {
   const cards = {};
+  const wins = orphanStates.map(() => 0);
   for (const id of cardIds) {
     let best = null;
-    for (const s of orphanStates) {
+    let bestI = -1;
+    orphanStates.forEach((s, i) => {
       const c = s && rsIsObject(s.cards) ? s.cards[id] : undefined;
-      if (!rsCarryable(c)) continue;
-      if (best === null || rsCarryBeats(best, c)) best = c;
-    }
-    if (best) cards[id] = Object.assign({}, best, {carried: true});
+      if (!rsCarryable(c)) return;
+      if (best === null || rsCarryBeats(best, c)) {
+        best = c;
+        bestI = i;
+      }
+    });
+    if (!best) continue;
+    wins[bestI] += 1;
+    const out = Object.assign({}, best);
+    if (out.verdict) out.carried = true;
+    else delete out.carried;
+    cards[id] = out;
   }
-  return {cards, n: Object.values(cards).filter((c) => c.verdict).length};
+  // The summary: newest rated_at in the state, else most cards won; only states that have one.
+  let pick = -1;
+  let pickKey = null;
+  orphanStates.forEach((s, i) => {
+    const text = s && rsIsObject(s.review_notes) && typeof s.review_notes.summary === 'string' ? s.review_notes.summary : '';
+    if (!text) return;
+    const times = Object.values(rsIsObject(s.cards) ? s.cards : {})
+      .map((c) => (rsIsObject(c) && typeof c.rated_at === 'string' ? c.rated_at : '')).filter(Boolean).sort();
+    const k = [times.length ? times[times.length - 1] : '', wins[i]];
+    if (pick < 0 || k[0] > pickKey[0] || (k[0] === pickKey[0] && k[1] >= pickKey[1])) {
+      pick = i;
+      pickKey = k;
+    }
+  });
+  const vals = Object.values(cards);
+  return {cards, n: vals.filter((c) => c.verdict).length, notes: vals.filter((c) => c.note).length,
+          summary: pick < 0 ? '' : orphanStates[pick].review_notes.summary};
+}
+
+/**
+ * The banner after a carry-over, named by what came: verdicts, notes and the review notes.
+ * @param {{fromOrphans: number, fromLegacy: number, notes?: number, summary?: boolean}} c - rsCarryAtBoot's result.
+ * @returns {string} '' when nothing worth naming came over.
+ * @example rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 2})
+ * // 'Carried over 2 notes from an earlier version of this page.'
+ */
+function rsCarryMessage(c) {
+  const n = c.fromOrphans + c.fromLegacy;
+  const parts = [];
+  if (n) parts.push(`${n} verdict${n === 1 ? '' : 's'}`);
+  if (c.notes) parts.push(`${c.notes} note${c.notes === 1 ? '' : 's'}`);
+  if (c.summary) parts.push('the review notes');
+  if (!parts.length) return '';
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  return `Carried over ${list} from an earlier version of this page.`;
 }
 
 /**
@@ -935,12 +988,14 @@ function rsLegacyState(raw, shape, aliases) {
  * @param {Storage} storage
  * @param {{sheet: string, key: string, bindSha: string|null, carryOver: boolean,
  *          legacy?: {key: string, shape: string}|null, aliases?: object, order: string[]}} o
- * @returns {{state: object, fromOrphans: number, fromLegacy: number}|null} null when nothing is carried.
+ * @returns {{state: object, fromOrphans: number, fromLegacy: number, notes: number, summary: boolean}|null}
+ *   null when nothing is carried; fromOrphans / fromLegacy count verdicts, notes the cards with a note.
  */
 function rsCarryAtBoot(storage, o) {
   let merged = {};
   let fromOrphans = 0;
   let fromLegacy = 0;
+  let summary = '';
   if (o.carryOver) {
     const states = rsOrphans(storage, o.sheet, o.key, o.aliases)
       .filter((x) => !x.backup)
@@ -949,6 +1004,7 @@ function rsCarryAtBoot(storage, o) {
     const r = rsCarryOver(states, o.order);
     merged = r.cards;
     fromOrphans = r.n;
+    summary = r.summary;
   }
   if (o.legacy && o.legacy.key) {
     let raw = null;
@@ -958,14 +1014,16 @@ function rsCarryAtBoot(storage, o) {
       const c = ls.cards[id];
       if (!rsCarryable(c)) continue;
       const cur = merged[id];
-      if (!cur || (!cur.verdict && c.verdict)) {
+      // fills a card still undecided, but never one the rater cleared on this module (it has a rated_at)
+      if (!cur || (!cur.verdict && c.verdict && typeof cur.rated_at !== 'string')) {
         merged[id] = Object.assign({}, c);
         if (c.verdict) fromLegacy += 1;
       }
     }
   }
-  if (!Object.keys(merged).length) return null;
-  return {state: {cards: merged, review_notes: {summary: ''}}, fromOrphans, fromLegacy};
+  if (!Object.keys(merged).length && !summary) return null;
+  return {state: {cards: merged, review_notes: {summary}}, fromOrphans, fromLegacy,
+          notes: Object.values(merged).filter((c) => c.note).length, summary: !!summary};
 }
 
 /**
@@ -1106,26 +1164,33 @@ function rsMount(cfg) {
   let state = boot.state;
   // Nothing stored under this page's key yet: carry verdicts over from earlier versions of the page
   // (same sheet and bind) and from a legacy page, then write this key once. Other keys are only read.
+  // A failed write keeps the carried state in memory and takes the save-failed path, so the next
+  // successful save (rsUpdate, which replays onto it while the key is still empty) stores it.
   let carriedMsg = '';
+  let carryFailed = false;      // rsCarryAtBoot threw: the page starts empty, the earlier work is untouched
+  let carryUnsaved = false;     // carried, but writing this page's key failed
   if (boot.fresh && boot.writable && (cfg.carryOver || cfg.legacyImport)) {
     let c = null;
     try {
       c = rsCarryAtBoot(ls, {sheet: cfg.sheet, key, bindSha, carryOver: !!cfg.carryOver,
                              legacy: cfg.legacyImport || null, aliases, order});
-    } catch (e) { /* storage unreadable: start empty */ }
+    } catch (e) {
+      carryFailed = true;
+    }
     if (c) {
       const first = Object.assign({}, c.state, {bind_sha: bindSha});
+      state = first;
+      carriedMsg = rsCarryMessage(c);
       try {
         ls.setItem(key, JSON.stringify(first));
-        state = first;
-        const n = c.fromOrphans + c.fromLegacy;
-        carriedMsg = `Carried over ${n} verdict${n === 1 ? '' : 's'} from an earlier version of this page.`;
-      } catch (e) { /* not written: start empty, the earlier work stays where it is */ }
+      } catch (e) {
+        carryUnsaved = true;
+      }
     }
   }
-  let saveFailed = !boot.writable;
+  let saveFailed = !boot.writable || carryUnsaved;
   let pending = [];      // absolute actions not yet in storage (rsResolve, rsQueue)
-  let dirty = false;
+  let dirty = carryUnsaved;     // so closing the tab warns while the carried work is only in memory
   let active = null;
   let zoomId = null;
   let hideOn = false;
@@ -1197,6 +1262,11 @@ function rsMount(cfg) {
   else if (boot.backupKey) {
     banner(`Stored work for this sheet could not be read. It was kept unchanged as ${boot.backupKey} ` +
            '(download it below), and this sheet started empty.', false);
+  } else if (carryUnsaved) {
+    banner(`${carriedMsg} Saving it failed (storage full or blocked). ` + BLOCKED, true);
+  } else if (carryFailed) {
+    banner('Carrying verdicts over from an earlier version of this page failed, so this page started empty. ' +
+           'The earlier work is untouched: download it from the earlier-work notice below.', true);
   } else if (carriedMsg) {
     banner(carriedMsg, false);
     announce(carriedMsg);
@@ -1754,7 +1824,8 @@ function rsMount(cfg) {
     destroyViewer();
     const id = zoomId;
     zoomId = null;
-    const toExport = closeToExport;
+    // Export only if every card is still decided now (an undo, clear or card step since may have changed it).
+    const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;
     closeToExport = false;
     if (id == null) return;
     const target = rsCloseFocus(id, toExport, state, order, hidden);
@@ -1846,5 +1917,5 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
-                    rsLegacyState, rsCarryAtBoot, rsStepCard, rsZoomSrc};
+                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc};
 }

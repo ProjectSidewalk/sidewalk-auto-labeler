@@ -256,3 +256,59 @@ def test_vendor_copies_the_module_with_a_manifest(tmp_path):
         assert hashlib.sha256((tmp_path / 'rs' / name).read_bytes()).hexdigest() == sha, name
         assert (tmp_path / 'rs' / name).read_bytes() == (rs.HERE / name).read_bytes(), name
     assert {'source_repo', 'commit', 'clean'} <= set(m)
+
+
+def test_carry_over_keeps_a_later_clear_notes_and_the_summary(tmp_path):
+    """Review fixes: a verdict cleared in a later version is not resurrected by an older one (v1 a=yes at t1;
+    v2 carried it, then Jon cleared it at t2; the v3 rebuild starts a undecided, not carried); the winner's
+    note comes with it; the review summary comes from the newest state; the banner names what came."""
+    run_node(tmp_path, r'''
+const st = (cards, summary, bind) => ({cards, review_notes: {summary: summary || ''}, bind_sha: bind === undefined ? 'B' : bind});
+const v1 = st({a: {verdict: 'level', note: '', looked_around: false, rated_at: '2026-12-01T00:00:00.000Z'}}, 'first pass');
+// v2: carried from v1, then cleared by Jon (rsApply drops carried and stamps the clear)
+let v2 = st(rs.rsCarryOver([v1], ['a', 'b']).cards, '');
+assert.equal(v2.cards.a.carried, true);
+v2 = Object.assign(rs.rsApply(v2, {type: 'clear', id: 'a', at: '2026-12-02T00:00:00.000Z'}), {bind_sha: 'B'});
+v2 = rs.rsApply(v2, {type: 'note', id: 'b', text: 'kerb ramp?'});
+v2.review_notes.summary = 'second pass';
+// v3: the rebuild, orphans in either order
+for (const states of [[v1, v2], [v2, v1]]) {
+  const r = rs.rsCarryOver(states, ['a', 'b']);
+  assert.deepEqual(r.cards.a, {verdict: null, note: '', looked_around: false, rated_at: '2026-12-02T00:00:00.000Z'});
+  assert.equal(r.cards.b.note, 'kerb ramp?');
+  assert.equal(r.n, 0);
+  assert.equal(r.summary, 'second pass');                                    // the newest rated_at's state
+}
+// the winner's note goes with it: newer verdict without a note beats an older one with a note
+const old = st({a: {verdict: 'level', note: 'old note', looked_around: false, rated_at: '2026-12-01T00:00:00.000Z'}});
+const neu = st({a: {verdict: 'cant_tell', note: '', looked_around: false, rated_at: '2026-12-03T00:00:00.000Z'}});
+assert.deepEqual(rs.rsCarryOver([neu, old], ['a']).cards.a,
+                 {verdict: 'cant_tell', note: '', looked_around: false, rated_at: '2026-12-03T00:00:00.000Z', carried: true});
+// no rated_at anywhere: the summary of the state that won the most cards
+const s1 = st({a: {verdict: 'level'}}, 'one card');
+const s2 = st({a: {verdict: null, note: 'x'}, b: {verdict: 'level'}, c: {verdict: 'level'}}, 'two cards');
+assert.equal(rs.rsCarryOver([s2, s1], ['a', 'b', 'c']).summary, 'two cards');
+assert.equal(rs.rsCarryOver([st({a: {verdict: 'level'}})], ['a']).summary, '');
+// at boot: the summary comes over; a legacy verdict never fills a card cleared on the module
+const storage = fakeStorage({'reviewsheet:s:v2': JSON.stringify(v2),
+                             'cw274-rate-x': JSON.stringify({a: {verdict: 'level', note: '', rated_at: '2026-11-01T00:00:00Z'}})});
+const c = rs.rsCarryAtBoot(storage, {sheet: 's', key: 'reviewsheet:s:v3', bindSha: 'B', carryOver: true,
+                                     legacy: {key: 'cw274-rate-x', shape: 'cw274_v1'}, order: ['a', 'b']});
+assert.equal(c.state.cards.a.verdict, null);
+assert.equal(c.state.review_notes.summary, 'second pass');
+assert.deepEqual([c.fromOrphans, c.fromLegacy, c.notes, c.summary], [0, 0, 1, true]);
+// the banner
+assert.equal(rs.rsCarryMessage(c), 'Carried over 1 note and the review notes from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 2, fromLegacy: 1, notes: 0, summary: false}),
+             'Carried over 3 verdicts from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 1, fromLegacy: 0, notes: 2, summary: true}),
+             'Carried over 1 verdict, 2 notes and the review notes from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary: false}), '');
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    # a failed carry write keeps the state and takes the save-failed path; a failed read says so
+    assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
+    assert 'Carrying verdicts over from an earlier version of this page failed' in mount
+    # Export at close only if every card is still decided then
+    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
