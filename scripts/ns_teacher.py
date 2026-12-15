@@ -27,12 +27,12 @@ Subcommands::
 
     # Part 2: the teacher batch
     python scripts/ns_teacher.py fetch-panos     # each city's /adminapi/panos (public)
-    python scripts/ns_teacher.py plan --store-list <city pano_id per line> --target 44000
+    python scripts/ns_teacher.py plan --store-list <city pano_id per line> --target 40000 --oversample 1.2
     #   recycle: ns_teacher_render.py; tar back
     python scripts/ns_teacher.py register --run main --render-log <render_log.csv>
-    python scripts/ns_teacher.py batch --run main --limit 500 --no-wait   # the pilot
+    python scripts/ns_teacher.py batch --run main --order-seed 20261214 --limit 500 --no-wait   # the pilot
     python scripts/ns_teacher.py collect --run main
-    python scripts/ns_teacher.py batch --run main --max-usd <cap>  --no-wait
+    python scripts/ns_teacher.py batch --run main --order-seed 20261214 --max-usd <cap> --no-wait
     python scripts/ns_teacher.py export --run main
 
 Private data (pano ids, coordinates, views, answers) stays under WORK (gitignored ``runs/_teacher``);

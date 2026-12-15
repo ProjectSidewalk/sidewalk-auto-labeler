@@ -1221,12 +1221,12 @@ python scripts/nosidewalk_sides.py figures --img <dir>/img # docs/figures/noside
 # Private data (pano ids, views, answers) stays under NS_TEACHER_WORK (default runs/_teacher,
 # gitignored); the repo gets code, the rule, the batch-level ledger and aggregates.
 python scripts/ns_teacher.py fetch-panos                       # each city's /adminapi/panos (public)
-python scripts/ns_teacher.py plan --store-list <file> --target 44000   # no request; views_spec + jobs
+python scripts/ns_teacher.py plan --store-list <file> --target 40000 --oversample 1.2   # no request; views_spec + jobs
 nice -n 10 python3 scripts/ns_teacher_render.py --jobs jobs.csv --out /scratch/jonf/ns_teacher/<run> \
     --store-root <PS pano store> --workers 16   # on recycle; a 13312 x 6656 file is PADDED into
                                                 # 16384 x 8192 (top-left), views > 25% black skipped
 python scripts/ns_teacher.py register --run main --render-log <render_log.csv>
-python scripts/ns_teacher.py batch --run main --limit 500 --no-wait      # the pilot
+python scripts/ns_teacher.py batch --run main --order-seed 20261214 --limit 500 --no-wait      # the pilot
 python scripts/ns_teacher.py collect --run main [--wait]
 python scripts/ns_teacher.py export --run main                 # answers.csv
 # Unanswered requests (errored, expired, no result line) are listed per batch (`not_succeeded`) and
