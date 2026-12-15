@@ -42,3 +42,273 @@ def test_parity_features_are_wired():
         assert fn in mount, fn
     assert "$('rs-undo').addEventListener('click', doUndo)" in mount
     assert re.search(r"a\.type === 'undo'\) doUndo\(\)", mount)
+
+
+# --- #242 card-page parity: the crosswalk pages' features on the module -------------------------
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+
+import pytest  # noqa: E402
+from test_review_sheet import sheet  # noqa: E402
+
+
+def _cfg(page):
+    return json.loads(page.split('rsMount(')[-1].rsplit(');', 1)[0])
+
+
+def test_export_name_carries_task_and_time(tmp_path):
+    """The download names its task and when it was made (Jon: "verdicts_jonf is not good enough"); an old
+    caller's export_name still works, as the label; newest_export finds the latest by its timestamp."""
+    run_node(tmp_path, r'''
+const d = new Date(2026, 11, 5, 9, 7);
+assert.equal(rs.rsExportName('ns_stretch_220', 'jonf', d), 'ns_stretch_220__jonf__2026-12-05_0907.json');
+assert.equal(rs.rsExportName('tilt_check_223', null, d), 'tilt_check_223__2026-12-05_0907.json');
+assert.equal(rs.rsExportName('cw', 'a b/c:d', d), 'cw__a_b_c_d__2026-12-05_0907.json');
+assert.equal(rs.rsExportName('cw_earlier_work', '', new Date(2026, 0, 2, 23, 59)), 'cw_earlier_work__2026-01-02_2359.json');
+''')
+    assert _cfg(sheet(export_label='jonf'))['exportLabel'] == 'jonf'
+    assert _cfg(sheet())['exportLabel'] == 'v'                                  # export_name='v.json', deprecated
+    assert _cfg(sheet(export_name=None))['exportLabel'] is None
+    assert _cfg(sheet(export_name='verdicts__jonf.json'))['exportLabel'] == 'verdicts__jonf'   # 220-teacher-spotcheck
+    assert 'exportName' not in _cfg(sheet())
+    for n in ('ns__jonf__2026-12-05_0907.json', 'ns__jonf__2026-12-14_1010.json', 'ns__jonf__2026-12-14_1010 (1).json',
+              'ns__bob__2026-12-31_0000.json', 'ns_earlier_work__2026-12-31_0000.json', 'ns__jonf__x.json'):
+        (tmp_path / n).write_text('{}', encoding='utf-8')
+    assert rs.newest_export(tmp_path, 'ns', 'jonf').name == 'ns__jonf__2026-12-14_1010 (1).json'
+    assert rs.newest_export(tmp_path, 'ns', 'carol') is None
+
+
+def test_rated_at_is_stamped_exported_and_undone(tmp_path):
+    """rsCommit stamps rate and clear; undo puts the earlier time back exactly; the export carries rated_at
+    only when present (the pinned seven-key shape is checked in test_review_sheet.py)."""
+    run_node(tmp_path, r'''
+const st = fakeStorage(), K = 'reviewsheet:s:k';
+let m = {state: rs.rsEmptyState(), pending: [], writable: true, saveFailed: false, bindSha: null};
+m = rs.rsCommit(m, {type: 'rate', id: 'a', verdict: 'level', toggle: true, adjust: null}, st, K, '2026-12-15T10:00:00.000Z');
+assert.equal(m.state.cards.a.rated_at, '2026-12-15T10:00:00.000Z');
+assert.equal(JSON.parse(st.dump()[K]).bind_sha, null);                   // written on every save
+const before = m.state.cards.a;
+m = rs.rsCommit(m, {type: 'rate', id: 'a', verdict: 'level', toggle: true, adjust: null}, st, K, '2026-12-15T10:05:00.000Z');
+assert.deepEqual([m.state.cards.a.verdict, m.state.cards.a.rated_at], [null, '2026-12-15T10:05:00.000Z']);   // re-click clears
+const u = rs.rsUndoPush([], 'a', before, m.state.cards.a);
+const back = rs.rsApply(m.state, rs.rsUndoAction(u[0])).cards.a;
+assert.deepEqual(back, {verdict: 'level', note: '', looked_around: false, rated_at: '2026-12-15T10:00:00.000Z'});
+const cleared = rs.rsUndoPush([], 'a', m.state.cards.a, back);          // undo of a rate on a cleared card
+assert.deepEqual(rs.rsApply(rs.rsEmptyState(), rs.rsUndoAction(cleared[0])).cards.a.rated_at, '2026-12-15T10:05:00.000Z');
+m = rs.rsCommit(m, {type: 'note', id: 'b', text: 'x'}, st, K, 'T');
+assert.equal(m.state.cards.b.rated_at, undefined);                       // a note is not a verdict change
+const e = rs.rsExport(rs.rsApply(m.state, rs.rsUndoAction(u[0])), {sheet: 's', itemsSha: 'k', order: ['a', 'b'], adjustments: {}, now: 'T'});
+assert.equal(e.cards.a.rated_at, '2026-12-15T10:00:00.000Z');
+assert.equal('rated_at' in e.cards.b, false);
+''')
+
+
+def test_carry_over_and_legacy_import(tmp_path):
+    """A rebuilt page (same sheet and bind, other cards) starts from the earlier version's verdicts; another
+    bind or an old blob without bind_sha does not; nothing happens when the page's own key exists; the
+    legacy crosswalk key converts exactly and fills only undecided cards; no other key's bytes change;
+    cards not on the page are dropped; the carried flag survives undo and goes when the rater re-rates."""
+    run_node(tmp_path, r'''
+const old1 = {cards: {a: {verdict: 'level', note: '', looked_around: false, rated_at: '2026-12-01T00:00:00.000Z'},
+                      gone: {verdict: 'level', note: '', looked_around: false},
+                      b: {verdict: null, note: 'look again', looked_around: false}}, review_notes: {summary: ''}, bind_sha: 'B1'};
+const old2 = {cards: {a: {verdict: 'cant_tell', note: '', looked_around: false, rated_at: '2026-12-02T00:00:00.000Z'},
+                      b: {verdict: 'strong_tilt', note: '', looked_around: false}}, review_notes: {summary: ''}, bind_sha: 'B1'};
+const other = {cards: {c: {verdict: 'level', note: '', looked_around: false}}, review_notes: {summary: ''}, bind_sha: 'B2'};
+const noBind = {cards: {c: {verdict: 'level', note: '', looked_around: false}}, review_notes: {summary: ''}};
+const legacy = JSON.stringify({a: {verdict: 'slight_tilt', note: '', rated_at: '2026-12-03T00:00:00Z'},
+  c: {verdict: 'level', note: 'n', rated_at: 'prefill'}, d: {verdict: '', note: 'cleared', rated_at: '2026-12-03T01:00:00Z'},
+  e: {verdict: 'level', note: '', rated_at: 'whenever'}, f: 'junk'});
+// the exact conversion
+assert.deepEqual(rs.rsLegacyState(legacy, 'cw274_v1').cards, {
+  a: {verdict: 'slight_tilt', note: '', looked_around: false, rated_at: '2026-12-03T00:00:00.000Z'},
+  c: {verdict: 'level', note: 'n', looked_around: false, carried: true},
+  d: {verdict: null, note: 'cleared', looked_around: false, rated_at: '2026-12-03T01:00:00.000Z'},
+  e: {verdict: 'level', note: '', looked_around: false}});
+assert.equal(rs.rsLegacyState(legacy, 'other_shape'), null);
+assert.equal(rs.rsLegacyState('{bad', 'cw274_v1'), null);
+assert.equal(rs.rsLegacyState(null, 'cw274_v1'), null);
+assert.equal(rs.rsLegacyState('{"a":{"verdict":"level"}}', 'cw274_v1', {level: 'fine'}).cards.a.verdict, 'fine');   // aliases
+// merge: decided beats undecided, newer rated_at wins, cards not on the page dropped
+const r = rs.rsCarryOver([old1, old2], ['a', 'b', 'c']);
+assert.deepEqual(r.cards, {a: Object.assign({}, old2.cards.a, {carried: true}), b: Object.assign({}, old2.cards.b, {carried: true})});
+assert.equal(r.n, 2);
+assert.equal(rs.rsCarryOver([old2, old1], ['a']).cards.a.verdict, 'cant_tell');   // newer time wins in either order
+// at boot: only same-bind states (not an old blob without bind_sha), then legacy fills undecided cards
+const K = 'reviewsheet:s:new';
+const init = {'reviewsheet:s:o1': JSON.stringify(old1), 'reviewsheet:s:o2': JSON.stringify(old2),
+  'reviewsheet:s:o3': JSON.stringify(other), 'reviewsheet:s:o4': JSON.stringify(noBind),
+  'reviewsheet:s:o1:corrupt-T': '{bad', 'cw274-rate-x': legacy, 'reviewsheet:t:o5': JSON.stringify(old2)};
+const st = fakeStorage(init);
+assert.equal(rs.rsBootstrap(st, K, 'T').fresh, true);
+const o = {sheet: 's', key: K, bindSha: 'B1', carryOver: true, legacy: {key: 'cw274-rate-x', shape: 'cw274_v1'}, order: ['a', 'b', 'c', 'd']};
+const c = rs.rsCarryAtBoot(st, o);
+assert.deepEqual(Object.fromEntries(Object.entries(c.state.cards).map(([k, v]) => [k, [v.verdict, !!v.carried]])),
+                 {a: ['cant_tell', true], b: ['strong_tilt', true], c: ['level', true], d: [null, false]});
+assert.deepEqual([c.fromOrphans, c.fromLegacy], [2, 1]);
+assert.deepEqual(st.dump(), init);                                          // read only: every byte unchanged
+assert.equal(rs.rsCarryAtBoot(st, Object.assign({}, o, {bindSha: 'B9', legacy: null})), null);   // another bind
+assert.equal(rs.rsCarryAtBoot(st, Object.assign({}, o, {carryOver: false})).fromOrphans, 0);
+// no carry when the page's own key exists: rsBootstrap is not fresh, so the page never calls rsCarryAtBoot
+const st2 = fakeStorage(Object.assign({}, init, {[K]: JSON.stringify({cards: {}})}));
+assert.equal(rs.rsBootstrap(st2, K, 'T').fresh, undefined);
+assert.equal(rs.rsBootstrap(fakeStorage({[K]: '{bad'}), K, 'T').fresh, undefined);
+// the carried flag: shown, exported, kept through undo, gone once the rater changes the verdict
+let s = c.state;
+assert.match(rs.rsView(s, {id: 'a', label: 'A'}, 'card', CFG).stateText, /carried over/);
+const before = s.cards.a;
+s = rs.rsApply(s, {type: 'rate', id: 'a', verdict: 'level', at: 'T2'});
+assert.equal(s.cards.a.carried, undefined);
+s = rs.rsApply(s, rs.rsUndoAction(rs.rsUndoPush([], 'a', before, s.cards.a)[0]));
+assert.deepEqual(s.cards.a, before);
+assert.equal(rs.rsExport(s, {sheet: 's', itemsSha: 'k', order: ['a'], adjustments: {}, now: 'T'}).cards.a.carried, true);
+''')
+    plain = _cfg(sheet())
+    assert plain['carryOver'] is True and plain['bindSha'] is None and 'legacyImport' not in plain
+    assert _cfg(sheet(bind='x'))['bindSha'] == hashlib.sha256(b'x').hexdigest()[:16]
+    leg = {'key': 'cw274-rate-s7', 'shape': 'cw274_v1'}
+    assert _cfg(sheet(legacy_import=leg, carry_over=False))['legacyImport'] == leg
+    assert _cfg(sheet(carry_over=False))['carryOver'] is False
+    for bad in ({'key': '', 'shape': 'cw274_v1'}, {'key': 'k', 'shape': 'flat'}, 'cw274-rate-s7'):
+        with pytest.raises(ValueError):
+            sheet(legacy_import=bad)
+
+
+def test_hide_decided_key_is_never_an_orphan(tmp_path):
+    """Hide decided is remembered under reviewsheet-ui:<sheet>, outside the state prefix."""
+    run_node(tmp_path, r'''
+assert.equal(rs.rsUiKey('sh'), 'reviewsheet-ui:sh');
+const st = fakeStorage({'reviewsheet:sh:abc': '{"cards":{}}', [rs.rsUiKey('sh')]: '{"hideDecided":true}'});
+assert.deepEqual(rs.rsOrphans(st, 'sh', 'reviewsheet:sh:abc'), []);
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    assert 'JSON.stringify({hideDecided: hideOn})' in js and "$('rs-hide').checked = hideOn;" in js
+
+
+def test_zoom_view_steps_keys_and_images(tmp_path):
+    """Arrows step the shown cards in the zoom view and hold at the ends, but never while looking around or
+    on a slider; n is Next undecided; the zoom image prefers zoom_img, and the clean variant with marks off;
+    a zoom-view click that rates moves on, one that clears stays."""
+    run_node(tmp_path, r'''
+const ctx = {shortcuts: true, zoomOpen: true, current: 'b', verdicts: CFG.verdicts, cardStep: true, looking: false};
+const K = (key, extra, c) => rs.rsKeyAction(Object.assign({key, targetTag: 'DIV'}, extra), Object.assign({}, ctx, c));
+assert.deepEqual(K('ArrowLeft'), {type: 'card', step: -1});
+assert.deepEqual(K('ArrowRight'), {type: 'card', step: 1});
+assert.equal(K('ArrowRight', {}, {looking: true}), null);
+assert.equal(K('ArrowRight', {}, {zoomOpen: false}), null);
+assert.equal(K('ArrowRight', {targetTag: 'INPUT', targetType: 'range'}), null);
+assert.equal(K('ArrowRight', {targetTag: 'TEXTAREA'}), null);
+assert.equal(K('ArrowRight', {repeat: true}), null);
+assert.deepEqual(K('n'), {type: 'next'});
+assert.deepEqual(K('n', {}, {zoomOpen: false, current: null}), {type: 'next'});
+assert.equal(K('n', {targetTag: 'TEXTAREA'}), null);
+assert.equal(K('n', {ctrlKey: true}), null);
+const order = ['a', 'b', 'c', 'd'];
+assert.deepEqual(rs.rsStepCard(order, new Set(['c']), 'b', 1), {id: 'd', held: false});
+assert.deepEqual(rs.rsStepCard(order, new Set(['c']), 'c', -1), {id: 'b', held: false});   // the open card may be hidden
+assert.deepEqual(rs.rsStepCard(order, new Set(), 'a', -1), {id: 'a', held: true});
+assert.deepEqual(rs.rsStepCard(order, new Set(['d']), 'c', 1), {id: 'c', held: true});
+assert.equal(rs.rsZoomSrc({img: 'i'}, true), 'i');
+assert.equal(rs.rsZoomSrc({img: 'i', zoom_img: 'z'}, false), 'z');
+assert.equal(rs.rsZoomSrc({img: 'i', zoom_img: 'z', zoom_img_clean: 'c'}, true), 'z');
+assert.equal(rs.rsZoomSrc({img: 'i', zoom_img_clean: 'c'}, false), 'c');
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    assert 'if (rsDecided(state, id)) advance(id, true);' in mount           # rates, then moves; a clear stays
+    assert "else if (a.type === 'card') stepCard(a.step, false);" in mount
+    assert "else if (a.type === 'next') advance(" in mount
+    tpl = rs.TEMPLATE.read_text(encoding='utf-8')
+    assert 'id="rs-card-prev" aria-keyshortcuts="ArrowLeft"' in tpl and 'id="rs-card-next" aria-keyshortcuts="ArrowRight"' in tpl
+
+
+def test_caption_zoom_images_and_data_uri_dedup():
+    """A single-image card's caption sits under its image, tied by aria-describedby; zoom_img and
+    zoom_img_clean reach the config (clean turns on the m key); a data: URI image is not repeated."""
+    data = 'data:image/jpeg;base64,' + 'A' * 400
+    page = sheet(cards=[{'id': 'a', 'label': 'A', 'img': data, 'alt': 'a', 'caption': 'conf 0.62 <b>',
+                         'zoom_img': 'big/a.jpg', 'zoom_img_clean': 'big/a_clean.jpg'},
+                        {'id': 'b', 'label': 'B', 'img': 'b.jpg', 'alt': 'b'}])
+    assert 'id="open-a" data-id="a" aria-describedby="cap-a"' in page
+    assert '<p class="rs-caption" id="cap-a">conf 0.62 &lt;b&gt;</p>' in page
+    assert 'aria-describedby="cap-b"' not in page
+    assert page.count(data) == 1                                            # in the <img> only
+    cfg = _cfg(page)
+    a, b = cfg['cards']
+    assert 'img' not in a and b['img'] == 'b.jpg'
+    assert (a['caption'], a['zoom_img'], a['zoom_img_clean']) == ('conf 0.62 <b>', 'big/a.jpg', 'big/a_clean.jpg')
+    assert cfg['clean'] is True and '<kbd>m</kbd>' in page
+    assert 'clean' not in _cfg(sheet())
+    js = MODULE_JS.read_text(encoding='utf-8')
+    assert "if (c.img == null) c.img = document.getElementById('img-' + c.id).getAttribute('src');" in js
+    with pytest.raises(ValueError):
+        sheet(cards=[{'id': 'a', 'label': 'A', 'img': 'a.jpg', 'alt': 'a', 'zoom_img': ' '}])
+
+
+def test_vendor_copies_the_module_with_a_manifest(tmp_path):
+    """vendor DEST copies the four files in the layout the module needs; the manifest's hashes match."""
+    assert rs.main(['vendor', str(tmp_path / 'rs')]) == 0
+    m = json.loads((tmp_path / 'rs' / 'REVIEW_SHEET_VENDOR.json').read_text(encoding='utf-8'))
+    assert sorted(m['files']) == ['review_sheet.js', 'review_sheet.py', 'review_sheet_page.html',
+                                  'vendor/PanoImageAdjustments.js']
+    for name, sha in m['files'].items():
+        assert hashlib.sha256((tmp_path / 'rs' / name).read_bytes()).hexdigest() == sha, name
+        assert (tmp_path / 'rs' / name).read_bytes() == (rs.HERE / name).read_bytes(), name
+    assert {'source_repo', 'commit', 'clean'} <= set(m)
+
+
+def test_carry_over_keeps_a_later_clear_notes_and_the_summary(tmp_path):
+    """Review fixes: a verdict cleared in a later version is not resurrected by an older one (v1 a=yes at t1;
+    v2 carried it, then Jon cleared it at t2; the v3 rebuild starts a undecided, not carried); the winner's
+    note comes with it; the review summary comes from the newest state; the banner names what came."""
+    run_node(tmp_path, r'''
+const st = (cards, summary, bind) => ({cards, review_notes: {summary: summary || ''}, bind_sha: bind === undefined ? 'B' : bind});
+const v1 = st({a: {verdict: 'level', note: '', looked_around: false, rated_at: '2026-12-01T00:00:00.000Z'}}, 'first pass');
+// v2: carried from v1, then cleared by Jon (rsApply drops carried and stamps the clear)
+let v2 = st(rs.rsCarryOver([v1], ['a', 'b']).cards, '');
+assert.equal(v2.cards.a.carried, true);
+v2 = Object.assign(rs.rsApply(v2, {type: 'clear', id: 'a', at: '2026-12-02T00:00:00.000Z'}), {bind_sha: 'B'});
+v2 = rs.rsApply(v2, {type: 'note', id: 'b', text: 'kerb ramp?'});
+v2.review_notes.summary = 'second pass';
+// v3: the rebuild, orphans in either order
+for (const states of [[v1, v2], [v2, v1]]) {
+  const r = rs.rsCarryOver(states, ['a', 'b']);
+  assert.deepEqual(r.cards.a, {verdict: null, note: '', looked_around: false, rated_at: '2026-12-02T00:00:00.000Z'});
+  assert.equal(r.cards.b.note, 'kerb ramp?');
+  assert.equal(r.n, 0);
+  assert.equal(r.summary, 'second pass');                                    // the newest rated_at's state
+}
+// the winner's note goes with it: newer verdict without a note beats an older one with a note
+const old = st({a: {verdict: 'level', note: 'old note', looked_around: false, rated_at: '2026-12-01T00:00:00.000Z'}});
+const neu = st({a: {verdict: 'cant_tell', note: '', looked_around: false, rated_at: '2026-12-03T00:00:00.000Z'}});
+assert.deepEqual(rs.rsCarryOver([neu, old], ['a']).cards.a,
+                 {verdict: 'cant_tell', note: '', looked_around: false, rated_at: '2026-12-03T00:00:00.000Z', carried: true});
+// no rated_at anywhere: the summary of the state that won the most cards
+const s1 = st({a: {verdict: 'level'}}, 'one card');
+const s2 = st({a: {verdict: null, note: 'x'}, b: {verdict: 'level'}, c: {verdict: 'level'}}, 'two cards');
+assert.equal(rs.rsCarryOver([s2, s1], ['a', 'b', 'c']).summary, 'two cards');
+assert.equal(rs.rsCarryOver([st({a: {verdict: 'level'}})], ['a']).summary, '');
+// at boot: the summary comes over; a legacy verdict never fills a card cleared on the module
+const storage = fakeStorage({'reviewsheet:s:v2': JSON.stringify(v2),
+                             'cw274-rate-x': JSON.stringify({a: {verdict: 'level', note: '', rated_at: '2026-11-01T00:00:00Z'}})});
+const c = rs.rsCarryAtBoot(storage, {sheet: 's', key: 'reviewsheet:s:v3', bindSha: 'B', carryOver: true,
+                                     legacy: {key: 'cw274-rate-x', shape: 'cw274_v1'}, order: ['a', 'b']});
+assert.equal(c.state.cards.a.verdict, null);
+assert.equal(c.state.review_notes.summary, 'second pass');
+assert.deepEqual([c.fromOrphans, c.fromLegacy, c.notes, c.summary], [0, 0, 1, true]);
+// the banner
+assert.equal(rs.rsCarryMessage(c), 'Carried over 1 note and the review notes from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 2, fromLegacy: 1, notes: 0, summary: false}),
+             'Carried over 3 verdicts from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 1, fromLegacy: 0, notes: 2, summary: true}),
+             'Carried over 1 verdict, 2 notes and the review notes from an earlier version of this page.');
+assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary: false}), '');
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    # a failed carry write keeps the state and takes the save-failed path; a failed read says so
+    assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
+    assert 'Carrying verdicts over from an earlier version of this page failed' in mount
+    # Export at close only if every card is still decided then
+    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount

@@ -1349,6 +1349,55 @@ python scripts/review_order.py runs/richmond \
 # lines are on, the view's pitch is held at 0, since they are true only then) and
 # card_min_px (wider card columns). None of them touches the item list or the storage key.
 #
+# SCOPE (#242): the module is for card-based GT pages, one verdict per card (crosswalks, curb ramps,
+# NoSidewalk). Per card, optional: caption (under a single image, aria-describedby, also in the zoom
+# view), zoom_img (sharper zoom image), zoom_img_clean (the same without baked-in marks). A data: URI
+# img is kept only in its <img>, not repeated in the config.
+#
+# KEYS: 1-9 rate the card you are on and move to the next undecided; 0 clears; n = Next undecided;
+# Enter opens the zoom view, Esc closes it; in the zoom view a verdict click rates and moves on (a
+# click that clears stays; with nothing left undecided it stays and says so), ArrowLeft/ArrowRight
+# (or Previous/Next card) step the shown cards, held at the ends, except while the look-around is
+# up (its arrows turn the view); m shows/hides marks (overlay marks, or the clean image); [ and ]
+# step a card's photos; L loads the look-around (look_on_demand); Ctrl+Z (or Undo) undoes the
+# last verdict change. Hide decided is remembered per sheet (reviewsheet-ui:<sheet>).
+#
+# EXPORT: <sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json, local time (export_label=, e.g. the rater;
+# the old export_name= still works, its stem becomes the label). Every card carries rated_at (time
+# of its last verdict change) when it has one, and carried: true when its verdict came over
+# unchanged. review_sheet.newest_export(dir, sheet, label) finds the latest file.
+#
+# CARRY-OVER: saved verdicts live in the browser under reviewsheet:<sheet>:<items_sha>, so a page
+# rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
+# page), carry_over (default on) copies each of this page's cards from earlier versions of the
+# same sheet saved with the same bind (bind_sha, stored on every save): the newer rated_at wins
+# outright (a later clear beats an older verdict), else decided beats undecided; the card's note and
+# the newest version's review notes come along. The page starts EMPTY when: the bind differs (another rater, rubric or
+# image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
+# already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
+# fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
+# rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
+# are only read, never changed; the banner names what came. If writing the carried work fails, it
+# stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
+# Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
+# (location.origin is "file://"), so a new page opened from any folder can read an older page's
+# saves. Jon rates in Chrome; other browsers were not checked. Exporting before a rebuild stays the
+# safe habit.
+#
+# VENDOR into another repo (a copy, pinned by hash; no build-time self-check):
+python scripts/review_sheet.py vendor ../OtherRepo/tools/review_sheet
+#   copies review_sheet.py, review_sheet.js, review_sheet_page.html and vendor/PanoImageAdjustments.js
+#   and writes REVIEW_SHEET_VENDOR.json (source repo, HEAD commit, clean in git or not, sha256 per
+#   file; vendor from a clean checkout). In the consumer repo: add `tools/review_sheet/** text eol=lf`
+#   to .gitattributes (a CRLF checkout changes the hashes), and a test that re-hashes each file
+#   against the manifest, so a local edit fails CI instead of drifting; re-vendor to update.
+#
+# ARCHIVE a finished GT effort (Jon's rule: archive what cannot be rebuilt): copy the page bundle
+# (index.html, img/, pano/, the build or selection record) and Jon's exports into the archive
+# folder, then write a manifest beside them:
+#   cd <archive>/<effort> && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+#   sha256sum -c SHA256SUMS      # verify after the copy
+#
 # TILT SHEET (#223), the first sheet, a binary fallen-rig check: are Mapillary panos with a
 # placeholder (level to 1e-6 deg) or over-tilt pose clearly tilted or broken in the image? Verdicts
 # fine ("Looks fine"), tilted ("Clearly tilted or broken"), cant_tell; slight tilts are #225's
@@ -1415,7 +1464,9 @@ python scripts/ns_stretch_review.py render --ingest <the worker's --out, pulled 
 #   render checks every file before it changes the bundle. Other images void the pages; the same images
 #   (e.g. the same output ingested again) keep them.
 python scripts/ns_stretch_review.py page --rater jonf        # -> <bundle>/index__jonf.html
-python scripts/ns_stretch_review.py score --rater jonf [--interim]   # reads <bundle>/verdicts__jonf.json
+python scripts/ns_stretch_review.py score --rater jonf [--interim]
+#   reads the newest <bundle>/<sheet>__jonf__<YYYY-MM-DD_HHMM>.json (move the download there), else the
+#   older verdicts__jonf.json; --verdicts PATH overrides.
 python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]
 #   page refuses a cards.json, image set or rubric other than the ones plan and render recorded, missing
 #   planned images, and files the plan does not name (delete an OS file such as Thumbs.db). The items hash (the storage key) binds the rater, the rubric, cards.json and

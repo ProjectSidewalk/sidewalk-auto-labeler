@@ -547,7 +547,7 @@ def page(out=OUT):
     doc = review_sheet.build_card_sheet(
         sheet=SHEET, title='Clearly tilted or broken? (blind fallen-rig check, #223)', intro_html=INTRO,
         question='clearly tilted or broken?', verdicts=VERDICTS, verdict_aliases=VERDICT_ALIASES, cards=cards,
-        export_name=f'{SHEET}_verdicts.json', reference_html=reference_html(out),
+        reference_html=reference_html(out),
         reference_title='Reference examples: known rolls', level_grid=True,
         card_min_px=GRID_VIEW_PX * 4)
     (out / 'index.html').write_text(doc, encoding='utf-8', newline='\n')
