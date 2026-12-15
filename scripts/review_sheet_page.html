@@ -59,7 +59,7 @@
     .rs-views { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem;
                 grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
     .rs-view figure { margin: 0; }
-    .rs-view figcaption { font-size: 13px; margin-top: .2rem; }
+    .rs-view figcaption, .rs-caption { font-size: 13px; margin: .2rem 0 0; }
     .rs-viewbtn { position: relative; }
     .rs-imgwrap { position: relative; display: block; }
     .rs-badge { position: absolute; z-index: 2; top: .3rem; left: .3rem; min-width: 1.6rem; padding: .05rem .35rem;
@@ -111,7 +111,7 @@ __RS_REFERENCE__
   <header class="rs-bar">
     <span><b id="rs-count">0</b> of __RS_N__ decided</span>
     <label><input type="checkbox" id="rs-hide"> Hide decided</label>
-    <button type="button" id="rs-next">Next undecided</button>
+    <button type="button" id="rs-next" aria-keyshortcuts="N">Next undecided <kbd>n</kbd></button>
     <button type="button" id="rs-undo" aria-keyshortcuts="Control+Z" title="Undo the last verdict change (Ctrl+Z)" disabled>Undo <kbd>Ctrl+Z</kbd></button>
     <details class="rs-panel">
       <summary>Image adjustments</summary>
@@ -143,6 +143,8 @@ __RS_CARDS_HTML__
   <dialog id="rs-zoom" class="rs-zoom" aria-labelledby="rs-zoom-title">
     <div class="rs-zoom-bar">
       <h2 id="rs-zoom-title" tabindex="-1" style="font-size:1.05rem;margin:0">Zoom view</h2>
+      <button type="button" id="rs-card-prev" aria-keyshortcuts="ArrowLeft">Previous card <kbd>&larr;</kbd></button>
+      <button type="button" id="rs-card-next" aria-keyshortcuts="ArrowRight">Next card <kbd>&rarr;</kbd></button>
       <button type="button" id="rs-zoom-close" style="margin-left:auto">Close (Esc)</button>
     </div>
     <p id="rs-zoom-notice" class="rs-notice" hidden></p>
@@ -170,7 +172,7 @@ __RS_CARDS_HTML__
           <fieldset id="rs-zoom-verdicts"><legend id="rs-zoom-legend">Verdict</legend>
 __RS_ZOOM_VERDICTS__
           </fieldset>
-          <button type="button" id="rs-zoom-next">Next undecided</button>
+          <button type="button" id="rs-zoom-next" aria-keyshortcuts="N">Next undecided <kbd>n</kbd></button>
           <label id="rs-levelgrid-wrap" hidden><input type="checkbox" id="rs-levelgrid-toggle" checked> Level grid lines</label>
         </div>
         <p id="rs-zoom-state" class="rs-state"></p>

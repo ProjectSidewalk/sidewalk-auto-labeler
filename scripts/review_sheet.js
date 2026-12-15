@@ -12,7 +12,8 @@
  * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
- * rsLookStep.
+ * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey), and
+ * carry-over at boot (rsCarryOver, rsLegacyState, rsCarryAtBoot).
  *
  * Storage (all localStorage):
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
@@ -21,9 +22,25 @@
  *   reviewsheet-undo:<sheet>:<items_sha>             verdict undo stack (outside the state prefix, so
  *                                                    rsOrphans never reads it as earlier work)
  *   reviewsheet-prefs                                {shortcuts: bool, levelGrid?: bool}, for all sheets
+ *   reviewsheet-ui:<sheet>                           {hideDecided: bool}: this sheet's Hide decided box
+ *                                                    (outside the state prefix, so never an orphan)
+ *   <cfg.legacyImport.key>                           a legacy page's saves (cw274-rate-<label>): read once,
+ *                                                    never written or removed
  *
- * State: {cards: {id: {verdict, note, looked_around, adjust?}}, review_notes: {summary}}.
+ * State: {cards: {id: {verdict, note, looked_around, adjust?, verdict_was?, rated_at?, carried?}},
+ *         review_notes: {summary}, bind_sha?}.
+ *   rated_at  ISO time of the card's last verdict change (rate or clear), stamped by rsCommit.
+ *   carried   true when the verdict came from an earlier version of the page (rsCarryOver) or a legacy
+ *             prefill (rsLegacyState); cleared when the rater changes the verdict, restored by undo.
+ *   bind_sha  first 16 hex of sha256(bind), or null for a page without a bind; written on every save.
+ *             Only states carrying this page's bind_sha are carried over (an old blob without it is not).
  * Later versions may only add fields.
+ *
+ * Config (rsMount): sheet, itemsSha, exportLabel (null or a string, e.g. the rater; rsExportName),
+ * question, verdicts, panoDir, levelGrid, verdictAliases, bindSha, carryOver, legacyImport?
+ * ({key, shape}), views?, marks?, clean? (some photo has zoom_img_clean), lookOnDemand?, exportMeta?,
+ * and cards: {id, label, img? (absent for a data: URI: read from the page's <img>), alt, caption?,
+ * notice?, pano_id?, yaw?, pitch?, zoom_img?, zoom_img_clean?, views?}.
  *
  * Usage (node):
  *   const rs = require('./review_sheet.js');
@@ -128,8 +145,9 @@ function rsBackup(storage, key, raw, now) {
  * @param {Storage|null} storage
  * @param {string} key - rsStateKey(...).
  * @param {string} now - Timestamp for a backup key's suffix.
- * @returns {{state: object, writable: boolean, backupKey: string|null, error: string|null}}
- *   error is null, 'unavailable' (storage blocked), 'backup-failed' or 'save-failed'.
+ * @returns {{state: object, writable: boolean, backupKey: string|null, error: string|null, fresh?: true}}
+ *   error is null, 'unavailable' (storage blocked), 'backup-failed' or 'save-failed'; fresh is true
+ *   only when nothing was stored under the key (the one moment carry-over may run).
  */
 function rsBootstrap(storage, key, now, aliases) {
   const empty = rsEmptyState();
@@ -140,7 +158,7 @@ function rsBootstrap(storage, key, now, aliases) {
   } catch (e) {
     return {state: empty, writable: false, backupKey: null, error: 'unavailable'};
   }
-  if (raw === null) return {state: empty, writable: true, backupKey: null, error: null};
+  if (raw === null) return {state: empty, writable: true, backupKey: null, error: null, fresh: true};
   const parsed = rsParse(raw, aliases);
   if (parsed) return {state: parsed, writable: true, backupKey: null, error: null};
   let backupKey;
@@ -168,9 +186,10 @@ function rsBootstrap(storage, key, now, aliases) {
  */
 function rsResolve(state, action) {
   if (action.type !== 'rate') return action;
+  const at = action.at !== undefined ? {at: action.at} : {};   // rsCommit's stamp, kept through the resolve
   const cur = state.cards[action.id] && state.cards[action.id].verdict;
-  if (action.toggle && cur === action.verdict) return {type: 'clear', id: action.id};
-  return {type: 'rate', id: action.id, verdict: action.verdict, adjust: action.adjust || null};
+  if (action.toggle && cur === action.verdict) return Object.assign({type: 'clear', id: action.id}, at);
+  return Object.assign({type: 'rate', id: action.id, verdict: action.verdict, adjust: action.adjust || null}, at);
 }
 
 /**
@@ -206,9 +225,11 @@ function rsReplay(base, pending) {
  * @param {object[]} pending - Absolute actions not yet in storage (rsResolve, rsQueue).
  * @param {object} fallback - The page's in-memory state.
  * @param {string} now - Timestamp for a backup key's suffix.
+ * @param {Object<string, string>} [aliases]
+ * @param {string|null} [bindSha] - When given (null included), written as the state's bind_sha.
  * @returns {{ok: boolean, state: object}}
  */
-function rsUpdate(storage, key, pending, fallback, now, aliases) {
+function rsUpdate(storage, key, pending, fallback, now, aliases, bindSha) {
   try {
     const raw = storage.getItem(key);
     let base = fallback;
@@ -217,7 +238,8 @@ function rsUpdate(storage, key, pending, fallback, now, aliases) {
       if (parsed) base = parsed;
       else rsBackup(storage, key, raw, now);
     }
-    const next = rsReplay(base, pending);
+    let next = rsReplay(base, pending);
+    if (bindSha !== undefined) next = Object.assign({}, next, {bind_sha: bindSha});
     storage.setItem(key, JSON.stringify(next));
     return {ok: true, state: next};
   } catch (e) {
@@ -228,11 +250,13 @@ function rsUpdate(storage, key, pending, fallback, now, aliases) {
 /**
  * Applies one change to a state and returns a new state (the input is not modified).
  * Actions:
- *   {type: 'rate', id, verdict, toggle, adjust} - toggle (a click) clears a verdict already
+ *   {type: 'rate', id, verdict, toggle, adjust, at?} - toggle (a click) clears a verdict already
  *     set; adjust is the slider values when any is off default, else null. The values are
  *     stamped on the card, and removed when the verdict is made at defaults or cleared.
- *   {type: 'clear', id}, {type: 'note', id, text}, {type: 'looked', id},
- *   {type: 'restore', id, prev} - undo: verdict, adjust and verdict_was set back to prev's (null prev = undecided),
+ *     A rate or clear stores `at` as the card's rated_at (none without it) and drops `carried`.
+ *   {type: 'clear', id, at?}, {type: 'note', id, text}, {type: 'looked', id},
+ *   {type: 'restore', id, prev} - undo: verdict, adjust, verdict_was, rated_at and carried set back
+ *     to prev's (null prev = undecided, none of them),
  *   {type: 'summary', text}
  * @param {object} state
  * @param {object} action
@@ -247,6 +271,12 @@ function rsApply(state, action) {
   }
   const c = Object.assign({}, RS_CARD, s.cards[action.id]);
   if (action.type === 'rate' || action.type === 'clear' || action.type === 'restore') delete c.verdict_was;   // now a current answer
+  if (action.type === 'rate' || action.type === 'clear') {
+    // The rater's own verdict change: no longer a carried one; rated_at is the change's time (rsCommit's `at`).
+    delete c.carried;
+    if (typeof action.at === 'string') c.rated_at = action.at;
+    else delete c.rated_at;
+  }
   if (action.type === 'rate') {
     if (action.toggle && c.verdict === action.verdict) {
       c.verdict = null;
@@ -266,6 +296,10 @@ function rsApply(state, action) {
     if (c.verdict && rsIsObject(p.adjust)) c.adjust = Object.assign({}, p.adjust);
     else delete c.adjust;
     if (c.verdict && typeof p.verdict_was === 'string') c.verdict_was = p.verdict_was;
+    if (typeof p.rated_at === 'string') c.rated_at = p.rated_at;
+    else delete c.rated_at;
+    if (p.carried === true) c.carried = true;
+    else delete c.carried;
   } else if (action.type === 'note') {
     c.note = String(action.text);
   } else if (action.type === 'looked') {
@@ -295,6 +329,7 @@ function rsView(state, card, mode, config) {
   const c = Object.assign({}, RS_CARD, state.cards[card.id]);
   const labels = Object.fromEntries(config.verdicts);
   const words = [c.verdict ? `decided: ${labels[c.verdict] || c.verdict}` : 'undecided'];
+  if (c.verdict && c.carried) words.push('carried over');
   if (c.looked_around) words.push('looked around');
   if (c.verdict && c.adjust) words.push('rated with image adjustments on');
   const view = {
@@ -385,9 +420,14 @@ function rsUndoPush(stack, id, before, after, limit = RS_UNDO_LIMIT) {
   const was = (before && before.verdict) || null;
   const now = (after && after.verdict) || null;
   if (was === now) return stack;
-  const prev = was ? {verdict: was} : null;
-  if (prev && rsIsObject(before.adjust)) prev.adjust = Object.assign({}, before.adjust);
-  if (prev && typeof before.verdict_was === 'string') prev.verdict_was = before.verdict_was;
+  const time = before && typeof before.rated_at === 'string' ? before.rated_at : null;
+  const carried = !!(before && before.carried === true);
+  // null when there is nothing to put back; an undecided card that had a time or the flag records them too
+  const prev = was || time || carried ? {verdict: was} : null;
+  if (prev && was && rsIsObject(before.adjust)) prev.adjust = Object.assign({}, before.adjust);
+  if (prev && was && typeof before.verdict_was === 'string') prev.verdict_was = before.verdict_was;
+  if (time) prev.rated_at = time;
+  if (carried) prev.carried = true;
   return stack.concat([{id, prev}]).slice(-limit);
 }
 
@@ -438,13 +478,15 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
  * when there is no current card: the page passes the card that holds focus (and is shown),
  * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
  * Ctrl+Z (Cmd+Z, no Shift or Alt) is {type: 'undo'} outside text entry, shortcuts on or off.
+ * `n` is Next undecided; ArrowLeft / ArrowRight step cards in the zoom view when ctx.cardStep is set
+ * and no look-around is active (ctx.looking).
  * @param {{key: string, repeat?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean,
  *          targetTag?: string, targetType?: string, targetEditable?: boolean}} ev
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
- *          verdicts: Array<[string, string]>}} ctx
+ *          verdicts: Array<[string, string]>, cardStep?: boolean, looking?: boolean}} ctx
  * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
  *   {type: 'open', id}, {type: 'close'}, {type: 'marks'}, {type: 'view', step: -1|1},
- *   {type: 'look'}, {type: 'undo'} or null.
+ *   {type: 'look'}, {type: 'next'}, {type: 'card', step: -1|1}, {type: 'undo'} or null.
  */
 function rsKeyAction(ev, ctx) {
   if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
@@ -465,6 +507,13 @@ function rsKeyAction(ev, ctx) {
     return {type: 'view', step: ev.key === '[' ? -1 : 1};
   }
   if (ctx.look && ctx.zoomOpen && (ev.key === 'l' || ev.key === 'L')) return {type: 'look'};
+  // n: Next undecided, like the button. Arrows step cards in the zoom view (ctx.cardStep), but never
+  // while a look-around is up (its own arrows turn the view) or on a slider (its arrows move it).
+  if (ev.key === 'n' || ev.key === 'N') return {type: 'next'};
+  if (ctx.cardStep && ctx.zoomOpen && !ctx.looking && type !== 'range' &&
+      (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight')) {
+    return {type: 'card', step: ev.key === 'ArrowLeft' ? -1 : 1};
+  }
   if (ctx.current == null) return null;
   if (/^[0-9]$/.test(ev.key)) {
     const d = Number(ev.key);
@@ -478,7 +527,8 @@ function rsKeyAction(ev, ctx) {
 
 /**
  * The export: the seven keys of the NoSidewalk export on #221, in its order. A card has
- * verdict, note and looked_around, plus adjust when it was rated with a slider off default.
+ * verdict, note and looked_around, plus adjust when it was rated with a slider off default,
+ * rated_at when the card has one, and carried: true for a decided card carried over unchanged.
  * @param {object} state
  * @param {{sheet: string, itemsSha: string, order: string[], adjustments: object, now: string,
  *          verdictAliases?: object, exportMeta?: object}} meta  With aliases, the export adds
@@ -495,6 +545,8 @@ function rsExport(state, meta) {
     const out = {verdict: c.verdict || null, note: c.note || '', looked_around: !!c.looked_around};
     if (out.verdict && rsIsObject(c.adjust)) out.adjust = Object.assign({}, c.adjust);
     if (out.verdict && typeof c.verdict_was === 'string') out.verdict_was = c.verdict_was;
+    if (typeof c.rated_at === 'string') out.rated_at = c.rated_at;
+    if (out.verdict && c.carried === true) out.carried = true;
     cards[id] = out;
     verdicts[id] = out.verdict;
   }
@@ -620,20 +672,23 @@ function rsOrphans(storage, sheet, currentKey, aliases) {
  * One change, as the page commits it: resolve and queue the action, then save the queue
  * (replayed on the stored state) when storage is writable. The queue clears only when a
  * write succeeds; when storage is not writable it is kept, so a storage event can replay it.
- * @param {{state: object, pending: object[], writable: boolean, saveFailed: boolean}} model
+ * A rate or clear is stamped with `at: now`, which rsApply stores as the card's rated_at.
+ * @param {{state: object, pending: object[], writable: boolean, saveFailed: boolean,
+ *          aliases?: object, bindSha?: string|null}} model  bindSha, when given, is written on every save.
  * @param {object} action
  * @param {Storage|null} storage
  * @param {string} key
- * @param {string} now
+ * @param {string} now - ISO time.
  * @returns {{state: object, pending: object[], writable: boolean, saveFailed: boolean,
  *            failedNow: boolean, recovered: boolean}}
  */
 function rsCommit(model, action, storage, key, now) {
-  const pending = rsQueue(model.pending, rsResolve(model.state, action));
+  const stamped = action.type === 'rate' || action.type === 'clear' ? Object.assign({}, action, {at: now}) : action;
+  const pending = rsQueue(model.pending, rsResolve(model.state, stamped));
   if (!model.writable) {
     return Object.assign({}, model, {state: rsReplay(model.state, pending), pending, failedNow: false, recovered: false});
   }
-  const r = rsUpdate(storage, key, pending, model.state, now, model.aliases);
+  const r = rsUpdate(storage, key, pending, model.state, now, model.aliases, model.bindSha);
   return Object.assign({}, model, {
     state: r.state, pending: r.ok ? [] : pending, saveFailed: !r.ok,
     failedNow: !r.ok && !model.saveFailed, recovered: r.ok && model.saveFailed});
@@ -762,6 +817,185 @@ function rsHeldPitch(levelGrid, gridOn, pitch) {
   return levelGrid && gridOn && pitch !== 0 ? 0 : null;
 }
 
+/**
+ * The export's file name: `<sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json`, local time at export, so every
+ * download names its task and when it was made. Characters outside [A-Za-z0-9._-] become '_'.
+ * @param {string} sheet
+ * @param {string|null} label - e.g. the rater; null or '' leaves it out.
+ * @param {Date} date
+ * @returns {string}
+ * @example rsExportName('ns_stretch_220', 'jonf', new Date(2026, 11, 15, 9, 5))
+ * // 'ns_stretch_220__jonf__2026-12-15_0905.json'
+ */
+function rsExportName(sheet, label, date) {
+  const clean = (s) => String(s).replace(/[^A-Za-z0-9._-]/g, '_');
+  const p = (n) => String(n).padStart(2, '0');
+  const stamp = `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}_${p(date.getHours())}${p(date.getMinutes())}`;
+  return `${clean(sheet)}${label ? '__' + clean(label) : ''}__${stamp}.json`;
+}
+
+/**
+ * @param {string} sheet
+ * @returns {string} Where the sheet's Hide decided box is remembered: outside `reviewsheet:<sheet>:`, so
+ *   rsOrphans never reads it as earlier work.
+ */
+function rsUiKey(sheet) {
+  return `reviewsheet-ui:${sheet}`;
+}
+
+/** Whether a card is worth carrying: it has a verdict or a note. */
+function rsCarryable(c) {
+  return rsIsObject(c) && (!!c.verdict || (typeof c.note === 'string' && c.note !== ''));
+}
+
+/**
+ * Whether candidate b beats a (b comes later in the list): a decided card beats an undecided one;
+ * then the newer rated_at (a card with one beats a card without); then the later one.
+ */
+function rsCarryBeats(a, b) {
+  if (!!a.verdict !== !!b.verdict) return !!b.verdict;
+  const ta = typeof a.rated_at === 'string' ? a.rated_at : null;
+  const tb = typeof b.rated_at === 'string' ? b.rated_at : null;
+  if (ta && tb && ta !== tb) return tb > ta;
+  if (ta && !tb) return false;
+  return true;
+}
+
+/**
+ * Carries verdicts over from earlier versions of the same page (same sheet, same bind, another item
+ * list: a rebuild that added or dropped cards). Per card on this page, the best candidate across the
+ * states wins (rsCarryBeats; "later" is later in orphanStates); cards not on this page are dropped, and
+ * so are cards with neither a verdict nor a note. Every carried card is marked carried: true.
+ * @param {object[]} orphanStates - Parsed states (rsParse), in order.
+ * @param {string[]} cardIds - This page's card ids.
+ * @returns {{cards: Object<string, object>, n: number}} n counts the decided cards carried.
+ * @example rsCarryOver([{cards: {a: {verdict: 'yes'}, gone: {verdict: 'no'}}}], ['a', 'b']).cards
+ * // {a: {verdict: 'yes', carried: true}}
+ */
+function rsCarryOver(orphanStates, cardIds) {
+  const cards = {};
+  for (const id of cardIds) {
+    let best = null;
+    for (const s of orphanStates) {
+      const c = s && rsIsObject(s.cards) ? s.cards[id] : undefined;
+      if (!rsCarryable(c)) continue;
+      if (best === null || rsCarryBeats(best, c)) best = c;
+    }
+    if (best) cards[id] = Object.assign({}, best, {carried: true});
+  }
+  return {cards, n: Object.values(cards).filter((c) => c.verdict).length};
+}
+
+/**
+ * A legacy page's saved verdicts as a state. Shape 'cw274_v1' is RampNet score_274.py's crosswalk rating
+ * pages, saved under `cw274-rate-<label>` as {card_id: {verdict, note, rated_at}}: an empty verdict
+ * becomes null; rated_at "prefill" (a seeded, unconfirmed verdict) marks the card carried: true with no
+ * rated_at; another rated_at that parses as a time is kept (as ISO), anything else is dropped. Values
+ * pass through the verdict aliases as stored work does. The legacy undo stack is not read.
+ *
+ * Reachability (checked 2026-12-15 in Chrome 158 with a throwaway profile): file:// pages in different
+ * folders share one localStorage (location.origin is "file://"), so a new page opened from any folder
+ * can read an older page's saves. Jon rates in Chrome; other browsers were not checked.
+ * @param {string|null} raw - The legacy key's stored value.
+ * @param {string} shape - Only 'cw274_v1'.
+ * @param {Object<string, string>} [aliases]
+ * @returns {object|null} A state, or null for an unknown shape or an unreadable value.
+ * @example rsLegacyState('{"c1":{"verdict":"yes","note":"","rated_at":"prefill"}}', 'cw274_v1').cards.c1
+ * // {verdict: 'yes', note: '', looked_around: false, carried: true}
+ */
+function rsLegacyState(raw, shape, aliases) {
+  if (shape !== 'cw274_v1' || raw == null) return null;
+  let v;
+  try {
+    v = JSON.parse(raw);
+  } catch (e) {
+    return null;
+  }
+  if (!rsIsObject(v)) return null;
+  const cards = {};
+  for (const [id, e] of Object.entries(v)) {
+    if (!rsIsObject(e)) continue;
+    const c = {verdict: typeof e.verdict === 'string' && e.verdict ? e.verdict : null,
+               note: typeof e.note === 'string' ? e.note : '', looked_around: false};
+    if (e.rated_at === 'prefill') c.carried = true;
+    else if ((typeof e.rated_at === 'string' || typeof e.rated_at === 'number') && e.rated_at !== '' &&
+             !Number.isNaN(new Date(e.rated_at).getTime())) {
+      c.rated_at = new Date(e.rated_at).toISOString();
+    }
+    cards[id] = c;
+  }
+  return rsParse(JSON.stringify({cards, review_notes: {summary: ''}}), aliases);
+}
+
+/**
+ * The state a page starts from when nothing is stored under its own key yet: verdicts carried over from
+ * same-sheet states with this page's bind_sha (o.carryOver), then the legacy key's (o.legacy) filling
+ * cards still undecided. It only reads: the caller writes the result to its own key, once, and no other
+ * key is ever changed. Call it only when rsBootstrap reported fresh.
+ * @param {Storage} storage
+ * @param {{sheet: string, key: string, bindSha: string|null, carryOver: boolean,
+ *          legacy?: {key: string, shape: string}|null, aliases?: object, order: string[]}} o
+ * @returns {{state: object, fromOrphans: number, fromLegacy: number}|null} null when nothing is carried.
+ */
+function rsCarryAtBoot(storage, o) {
+  let merged = {};
+  let fromOrphans = 0;
+  let fromLegacy = 0;
+  if (o.carryOver) {
+    const states = rsOrphans(storage, o.sheet, o.key, o.aliases)
+      .filter((x) => !x.backup)
+      .map((x) => rsParse(x.raw, o.aliases))
+      .filter((s) => s && s.bind_sha !== undefined && s.bind_sha === o.bindSha);
+    const r = rsCarryOver(states, o.order);
+    merged = r.cards;
+    fromOrphans = r.n;
+  }
+  if (o.legacy && o.legacy.key) {
+    let raw = null;
+    try { raw = storage.getItem(o.legacy.key); } catch (e) { /* none */ }
+    const ls = rsLegacyState(raw, o.legacy.shape, o.aliases);
+    for (const id of ls ? o.order : []) {
+      const c = ls.cards[id];
+      if (!rsCarryable(c)) continue;
+      const cur = merged[id];
+      if (!cur || (!cur.verdict && c.verdict)) {
+        merged[id] = Object.assign({}, c);
+        if (c.verdict) fromLegacy += 1;
+      }
+    }
+  }
+  if (!Object.keys(merged).length) return null;
+  return {state: {cards: merged, review_notes: {summary: ''}}, fromOrphans, fromLegacy};
+}
+
+/**
+ * The card an arrow key (or Previous / Next card) moves the zoom view to: one step over the shown
+ * cards in page order (the open card counts even if hidden), held at the first and last.
+ * @param {string[]} order
+ * @param {Set<string>} hidden
+ * @param {string} id - The zoom view's card.
+ * @param {number} step - -1 or +1.
+ * @returns {{id: string, held: boolean}} held is true at an end (id unchanged).
+ */
+function rsStepCard(order, hidden, id, step) {
+  const vis = order.filter((x) => x === id || !hidden.has(x));
+  const i = vis.indexOf(id);
+  const j = Math.min(Math.max(i + step, 0), vis.length - 1);
+  return {id: vis[j], held: j === i};
+}
+
+/**
+ * The zoom view's image for a card or photo: the marks-free zoom_img_clean while marks are off (when
+ * there is one), else zoom_img (sharper, larger), else the card image.
+ * @param {{img: string, zoom_img?: string, zoom_img_clean?: string}} shown
+ * @param {boolean} marksOn
+ * @returns {string}
+ */
+function rsZoomSrc(shown, marksOn) {
+  if (!marksOn && shown.zoom_img_clean) return shown.zoom_img_clean;
+  return shown.zoom_img || shown.img;
+}
+
 // ---------------------------------------------------------------------------------------
 // DOM glue. Elements are found by getElementById and read through dataset only; no
 // selector is ever built from a card id (ids may hold ':' and '.').
@@ -836,16 +1070,25 @@ function rsLoadPano(dir, id) {
 
 /**
  * Wires a built page. Called once, from the page.
- * @param {{sheet: string, itemsSha: string, exportName: string, question: string,
+ * @param {{sheet: string, itemsSha: string, exportLabel: string|null, question: string,
  *          verdicts: Array<[string, string]>, panoDir: string, views?: boolean, marks?: boolean,
- *          lookOnDemand?: boolean, exportMeta?: object,
- *          cards: Array<{id: string, label: string, img: string, alt: string, notice?: string,
+ *          clean?: boolean, lookOnDemand?: boolean, exportMeta?: object, bindSha?: string|null,
+ *          carryOver?: boolean, legacyImport?: {key: string, shape: string},
+ *          cards: Array<{id: string, label: string, img?: string, alt: string, notice?: string,
+ *                        caption?: string, zoom_img?: string, zoom_img_clean?: string,
  *                        pano_id?: string, yaw?: number, pitch?: number,
  *                        views?: Array<{img: string, alt: string, caption: string, pano_id?: string,
  *                                       yaw?: number, pitch?: number, pins: object[]}>}>}} cfg
  */
 function rsMount(cfg) {
   const $ = (id) => document.getElementById(id);
+  // A data: URI image is in the page once, in its <img>, not repeated in the config: read it back.
+  for (const c of cfg.cards) {
+    if (c.img == null) c.img = document.getElementById('img-' + c.id).getAttribute('src');
+    (c.views || []).forEach((v, i) => {
+      if (v.img == null) v.img = document.getElementById(rsViewDomId('img-', c.id, i + 1)).getAttribute('src');
+    });
+  }
   const order = cfg.cards.map((c) => c.id);
   const byId = new Map(cfg.cards.map((c) => [c.id, c]));
   const labels = Object.fromEntries(cfg.verdicts);
@@ -858,8 +1101,28 @@ function rsMount(cfg) {
   const zimg = $('rs-zoom-img');
 
   const aliases = cfg.verdictAliases || {};
+  const bindSha = cfg.bindSha === undefined ? null : cfg.bindSha;
   const boot = rsBootstrap(ls, key, now(), aliases);
   let state = boot.state;
+  // Nothing stored under this page's key yet: carry verdicts over from earlier versions of the page
+  // (same sheet and bind) and from a legacy page, then write this key once. Other keys are only read.
+  let carriedMsg = '';
+  if (boot.fresh && boot.writable && (cfg.carryOver || cfg.legacyImport)) {
+    let c = null;
+    try {
+      c = rsCarryAtBoot(ls, {sheet: cfg.sheet, key, bindSha, carryOver: !!cfg.carryOver,
+                             legacy: cfg.legacyImport || null, aliases, order});
+    } catch (e) { /* storage unreadable: start empty */ }
+    if (c) {
+      const first = Object.assign({}, c.state, {bind_sha: bindSha});
+      try {
+        ls.setItem(key, JSON.stringify(first));
+        state = first;
+        const n = c.fromOrphans + c.fromLegacy;
+        carriedMsg = `Carried over ${n} verdict${n === 1 ? '' : 's'} from an earlier version of this page.`;
+      } catch (e) { /* not written: start empty, the earlier work stays where it is */ }
+    }
+  }
   let saveFailed = !boot.writable;
   let pending = [];      // absolute actions not yet in storage (rsResolve, rsQueue)
   let dirty = false;
@@ -934,6 +1197,9 @@ function rsMount(cfg) {
   else if (boot.backupKey) {
     banner(`Stored work for this sheet could not be read. It was kept unchanged as ${boot.backupKey} ` +
            '(download it below), and this sheet started empty.', false);
+  } else if (carriedMsg) {
+    banner(carriedMsg, false);
+    announce(carriedMsg);
   }
 
   function failSave() {
@@ -960,7 +1226,7 @@ function rsMount(cfg) {
   const adjStamp = () => (adjust.isDefault() ? null : adjust.values());
 
   function commit(action, msg) {
-    const m = rsCommit({state, pending, writable: boot.writable, saveFailed: saveFailed && boot.writable, aliases},
+    const m = rsCommit({state, pending, writable: boot.writable, saveFailed: saveFailed && boot.writable, aliases, bindSha},
                        action, ls, key, now());
     state = m.state;
     pending = m.pending;
@@ -1046,17 +1312,21 @@ function rsMount(cfg) {
     $('rs-export').focus();
   }
 
-  /** Next undecided, as a pass boundary: hide pass first, then move. */
-  function advance(fromId) {
+  /**
+   * Next undecided, as a pass boundary: hide pass first, then move. In the zoom view (a digit, a verdict
+   * click, n or the button) it opens the next undecided card; with none left it stays on this card and
+   * says so, and closing then goes to Export. keepFocus: the move came from a zoom-view control.
+   */
+  function advance(fromId, keepFocus) {
     const nx = rsNextUndecided(order, state, fromId);
     hidePass();
     if (dialog.open) {
-      if (nx != null) openZoom(nx);
-      else {
+      if (nx != null && nx !== zoomId) openZoom(nx, 1, keepFocus);
+      else if (nx == null) {
         closeToExport = true;
-        dialog.close();
-        allDone();
-      }
+        paintHeader();
+        announce(`Last card: all ${order.length} cards are decided. Export your verdicts.`);
+      } else announce('Last card: no other card is undecided.');
     } else if (nx != null) focusCard(nx);
     else allDone();
   }
@@ -1121,8 +1391,11 @@ function rsMount(cfg) {
   }
 
   // ---- header ----
+  // Hide decided is remembered per sheet (rsUiKey); a sheet never seen starts with it off.
+  const uiKey = rsUiKey(cfg.sheet);
   $('rs-hide').addEventListener('change', (e) => {
     hideOn = e.target.checked;
+    try { ls && ls.setItem(uiKey, JSON.stringify({hideDecided: hideOn})); } catch (err) { /* not remembered */ }
     hidePass();
     announce(hideOn ? `${hidden.size} decided cards hidden.` : 'All cards shown.');
   });
@@ -1144,7 +1417,12 @@ function rsMount(cfg) {
     });
   }
   keysBox.checked = prefs.shortcuts;
-  $('rs-hide').checked = false;   // a browser may restore the box on reload; hideOn starts false (N15)
+  // A browser may restore the box on reload (N15): the stored choice decides, not the browser.
+  try {
+    const ui = JSON.parse(ls && ls.getItem(uiKey));
+    hideOn = rsIsObject(ui) && ui.hideDecided === true;
+  } catch (e) { hideOn = false; }
+  $('rs-hide').checked = hideOn;
   keysBox.addEventListener('change', () => {
     prefs = Object.assign({}, prefs, {shortcuts: keysBox.checked});
     try { ls && ls.setItem('reviewsheet-prefs', JSON.stringify(prefs)); } catch (e) { /* not remembered */ }
@@ -1165,10 +1443,11 @@ function rsMount(cfg) {
     const out = rsExport(state, {sheet: cfg.sheet, itemsSha: cfg.itemsSha, order,
                                  adjustments: adjust.values(), now: now(), verdictAliases: aliases,
                                  exportMeta: cfg.exportMeta});
-    download(out, cfg.exportName);
+    const name = rsExportName(cfg.sheet, cfg.exportLabel, new Date());
+    download(out, name);
     dirty = false;
     paintHeader();
-    announce(`Exported ${Object.values(out.verdicts).filter(Boolean).length} decided cards as ${cfg.exportName}.`);
+    announce(`Exported ${Object.values(out.verdicts).filter(Boolean).length} decided cards as ${name}.`);
   });
 
   // ---- image adjustments: one model, two slider panels ----
@@ -1213,10 +1492,17 @@ function rsMount(cfg) {
     document.body.classList.toggle('rs-nomarks', !on);
     $('rs-marks-toggle').checked = on;
     $('rs-zmarks-toggle').checked = on;
+    // A photo with a marks-free variant (zoom_img_clean) swaps image in the zoom view (rsZoomSrc).
+    if (zoomId != null) {
+      const card = byId.get(zoomId);
+      const shown = card.views ? card.views[zoomK - 1] : card;
+      const src = rsZoomSrc(shown, on);
+      if (zimg.getAttribute('src') !== src) zimg.src = src;
+    }
     if (say) announce(on ? 'Marks shown.' : 'Marks hidden.');
   }
-  if (cfg.marks) {
-    $('rs-marks-wrap').hidden = false;
+  if (cfg.marks || cfg.clean) {
+    $('rs-marks-wrap').hidden = !cfg.marks;   // the grid box toggles overlay marks only
     $('rs-zmarks-wrap').hidden = false;
     $('rs-marks-toggle').addEventListener('change', (e) => setMarks(e.target.checked, true));
     $('rs-zmarks-toggle').addEventListener('change', (e) => setMarks(e.target.checked, true));
@@ -1299,7 +1585,7 @@ function rsMount(cfg) {
       openerK = zoomK;
     }
     const shown = views ? views[zoomK - 1] : card;
-    zimg.src = shown.img;
+    zimg.src = rsZoomSrc(shown, marksOn);
     zimg.alt = shown.alt;
     zimg.hidden = false;
     const aside = $('aside-' + id);
@@ -1307,8 +1593,9 @@ function rsMount(cfg) {
                               aside: !!aside, caption: !!shown.caption});
     viewerEl.tabIndex = lay.viewerTab;
     $('rs-zoom-viewbar').hidden = !lay.viewbar;
-    $('rs-zoom-caption').hidden = !lay.caption;
-    $('rs-zoom-caption').textContent = views ? `Photo ${zoomK}: ${shown.caption}` : '';
+    // A single-image card's own caption shows here too (rsZoomLayout's caption is a photo's).
+    $('rs-zoom-caption').hidden = !(lay.caption || (!views && card.caption));
+    $('rs-zoom-caption').textContent = views ? `Photo ${zoomK}: ${shown.caption}` : (card.caption || '');
     markbox.textContent = '';
     if (views) {
       $('rs-view-pos').textContent = `Photo ${zoomK} of ${views.length}`;
@@ -1419,12 +1706,16 @@ function rsMount(cfg) {
 
   for (const b of $('rs-zoom-verdicts').querySelectorAll('button[data-verdict]')) {
     b.addEventListener('click', () => {
-      rate(zoomId, b.dataset.verdict, true);
-      // The grid card hides now; the zoom view stays on it, and closing moves focus on (rsCloseFocus).
-      if (rsClickHides(state, zoomId, hideOn)) {
-        hidden.add(zoomId);
-        paintCard(zoomId);
+      const id = zoomId;
+      rate(id, b.dataset.verdict, true);
+      // The grid card hides now (rsCloseFocus moves focus on when the zoom view closes).
+      if (rsClickHides(state, id, hideOn)) {
+        hidden.add(id);
+        paintCard(id);
       }
+      // A click that rated moves on to the next undecided card, as a digit does, with focus kept on the
+      // verdict buttons; a click that cleared the verdict stays.
+      if (rsDecided(state, id)) advance(id, true);
     });
   }
   $('rs-zoom-note').addEventListener('input', (e) => commit({type: 'note', id: zoomId, text: e.target.value}));
@@ -1437,6 +1728,15 @@ function rsMount(cfg) {
   }
   $('rs-view-prev').addEventListener('click', () => stepView(-1));
   $('rs-view-next').addEventListener('click', () => stepView(1));
+  /** Previous / next shown card in the zoom view (arrow keys and the two buttons), held at the ends. */
+  function stepCard(step, keepFocus) {
+    if (zoomId == null) return;
+    const r = rsStepCard(order, hidden, zoomId, step);
+    if (r.held) announce(step < 0 ? 'First card.' : 'Last card.');
+    else openZoom(r.id, 1, keepFocus);
+  }
+  $('rs-card-prev').addEventListener('click', () => stepCard(-1, true));
+  $('rs-card-next').addEventListener('click', () => stepCard(1, true));
   /** On a look-on-demand sheet, l (or the button) loads the look-around, and again goes back to the photo. */
   function toggleLook() {
     if (zoomId == null) return;
@@ -1476,11 +1776,14 @@ function rsMount(cfg) {
                            shiftKey: e.shiftKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
                           {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts,
-                           marks: !!cfg.marks, views: !!cfg.views, look: !!cfg.lookOnDemand});
+                           marks: !!(cfg.marks || cfg.clean), views: !!cfg.views, look: !!cfg.lookOnDemand,
+                           cardStep: true, looking: !!viewer || lookPhase !== 'photo'});
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
     if (a.type === 'close') dialog.close();
+    else if (a.type === 'next') advance(dialog.open ? zoomId : active);
+    else if (a.type === 'card') stepCard(a.step, false);
     else if (a.type === 'marks') setMarks(!marksOn, true);
     else if (a.type === 'view') stepView(a.step);
     else if (a.type === 'look') toggleLook();
@@ -1523,9 +1826,10 @@ function rsMount(cfg) {
       ' Nothing is deleted; download a copy to keep it.';
     $('rs-orphans').hidden = false;
     $('rs-orphans-dl').addEventListener('click', () => download(
-      {sheet: cfg.sheet, exported_at: now(), entries: orphans}, `${cfg.sheet}_earlier_work.json`));
+      {sheet: cfg.sheet, exported_at: now(), entries: orphans}, rsExportName(`${cfg.sheet}_earlier_work`, null, new Date())));
   }
 
+  hidePass();
   paintAll();
   paintAdjust();
   paintUndo();
@@ -1541,5 +1845,6 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsUndoPop, rsUndoAction, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
-                    rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep};
+                    rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
+                    rsLegacyState, rsCarryAtBoot, rsStepCard, rsZoomSrc};
 }

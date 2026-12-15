@@ -16,18 +16,25 @@ Usage:
         verdicts=[('level', 'level'), ('slight_tilt', 'slight tilt'), ('cant_tell', "can't tell")],
         cards=[{'id': '1234', 'label': 'Card 1', 'img': 'img/1234.jpg',
                 'alt': 'Card 1: the whole panorama, flattened', 'pano_id': '1234'}],
-        export_name='tilt_check_223_verdicts.json')
+        export_label='jonf')
     (out / 'index.html').write_text(html, encoding='utf-8', newline='\\n')
     (out / 'pano' / '1234.js').write_text(pano_script('1234', jpeg_bytes), encoding='ascii')
 
-The export's items_sha256_16 is items_sha() of the card ids. (In the frozen NoSidewalk
-export on #221 the same key hashes card numbers 1 to 58 instead.)
+The export downloads as ``<sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json`` (local time); newest_export()
+finds the latest one in a folder. The export's items_sha256_16 is items_sha() of the card ids. (In the
+frozen NoSidewalk export on #221 the same key hashes card numbers 1 to 58 instead.)
+
+The module is for card-based GT pages: one verdict per card. ``python scripts/review_sheet.py vendor
+DEST`` copies it (with its manifest) into another repo; see docs/commands.md "Review sheets".
 """
 import base64
 import hashlib
 import html
 import json
 import re
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -45,6 +52,8 @@ JS_RESERVED = frozenset({'__proto__', 'constructor', 'hasOwnProperty', 'isProtot
 VERDICT_RE = re.compile(r'[a-z0-9_]+\Z')
 MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
 PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
+LEGACY_SHAPES = ('cw274_v1',)           # legacy_import shapes rsLegacyState reads
+EXPORT_LABEL_RE = re.compile(r'[^A-Za-z0-9._-]')   # rsExportName's twin: these become '_'
 
 
 def items_sha(ids, bind=None):
@@ -66,6 +75,35 @@ def items_sha(ids, bind=None):
     else:
         text = json.dumps({'bind': str(bind), 'ids': ids}, separators=(',', ':'), sort_keys=True)
     return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]
+
+
+def bind_sha(bind):
+    """First 16 hex of sha256(bind), or None without a bind: the page stores it in its state, and
+    carries verdicts over only from states with the same value.
+
+        >>> bind_sha(None) is None and len(bind_sha('rater=jonf')) == 16
+        True
+    """
+    return None if bind is None else hashlib.sha256(str(bind).encode('utf-8')).hexdigest()[:16]
+
+
+def newest_export(directory, sheet, label=None):
+    """The newest export of a sheet in a folder, or None: ``<sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json``,
+    names compared by their timestamp (a browser's ``... (1).json`` copy of the same minute counts as later).
+
+        >>> newest_export('.', 'no_such_sheet') is None
+        True
+    """
+    stem = re.escape(EXPORT_LABEL_RE.sub('_', str(sheet)))
+    if label:
+        stem += '__' + re.escape(EXPORT_LABEL_RE.sub('_', str(label)))
+    pat = re.compile(stem + r'__(\d{4}-\d{2}-\d{2}_\d{4})(?: \((\d+)\))?\.json\Z')
+    found = []
+    for p in Path(directory).glob('*.json'):
+        m = pat.match(p.name)
+        if m:
+            found.append(((m.group(1), int(m.group(2) or 0)), p))
+    return max(found)[1] if found else None
 
 
 def _check_id(value, what, pattern=ID_RE):
@@ -151,12 +189,25 @@ def _norm_marks(marks, where):
     return out
 
 
+def _zoom_imgs(d, where):
+    """The optional zoom-view images of a card or photo: zoom_img (sharper, larger) and zoom_img_clean
+    (the same without baked-in marks, shown while marks are off)."""
+    out = {}
+    for k in ('zoom_img', 'zoom_img_clean'):
+        if d.get(k) is not None:
+            if not str(d[k]).strip():
+                raise ValueError(f'{where} has an empty {k}')
+            out[k] = str(d[k])
+    return out
+
+
 def _norm_view(v, where):
     """One entry of a card's ``views``, checked and reduced to the keys the page uses."""
     for k in ('img', 'alt'):
         if not str(v.get(k) or '').strip():
             raise ValueError(f'{where} has no {k}')
     n = {'img': str(v['img']), 'alt': str(v['alt']), 'caption': str(v.get('caption') or '')}
+    n.update(_zoom_imgs(v, where))
     if v.get('pano_id') is not None:
         n['pano_id'] = _check_id(v['pano_id'], f'{where} pano_id', PANO_ID_RE)
     for k in ('yaw', 'pitch'):
@@ -225,9 +276,12 @@ def _card_html(c, question, verdicts, hints=None):
     if c.get('views'):
         media = _views_html(c)
     else:
-        media = f'''      <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}">
+        desc = f' aria-describedby="cap-{e(cid)}"' if c.get('caption') else ''
+        media = f'''      <button type="button" class="rs-imgbtn" id="open-{e(cid)}" data-id="{e(cid)}"{desc}>
         <img id="img-{e(cid)}" src="{e(c['img'])}" alt="{e(c['alt'])}" loading="lazy"><span class="rs-sr">: open the zoom view</span>
       </button>'''
+        if c.get('caption'):
+            media += f'\n      <p class="rs-caption" id="cap-{e(cid)}">{e(c["caption"])}</p>'
     controls = f'''      <fieldset><legend>{e(label)}: {e(question)}</legend>
 {_verdict_buttons(verdicts, cid, hints)}
       </fieldset>
@@ -244,9 +298,10 @@ def _card_html(c, question, verdicts, hints=None):
     </article>'''
 
 
-def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name, reference_html=None,
-                     reference_title='Reference examples', level_grid=False, card_min_px=460,
-                     verdict_aliases=None, bind=None, export_meta=None, look_on_demand=False):
+def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name=None, export_label=None,
+                     reference_html=None, reference_title='Reference examples', level_grid=False, card_min_px=460,
+                     verdict_aliases=None, bind=None, export_meta=None, look_on_demand=False, carry_over=True,
+                     legacy_import=None):
     """One self-contained review page, as a string.
 
     Args:
@@ -257,10 +312,23 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         verdicts: 2 to 9 (value, label) pairs, or (value, label, hint) triples; values are
             [a-z0-9_]+. A hint is a short line shown under the label inside the button.
         cards: dicts with id (the item's identity, e.g. a pano id; [A-Za-z0-9_.:-]+), label
-            (display text, e.g. 'Card 12'), img (URL of the card image), alt, and optional
-            notice, pano_id (enables look-around from pano/<pano_id>.js), yaw and pitch
-            (degrees, where look-around opens).
-        export_name: file name of the exported JSON.
+            (display text, e.g. 'Card 12'), img (URL of the card image; a data: URI is kept only in
+            the <img>, not repeated in the config), alt, and optional notice, caption (under the
+            image, tied to it by aria-describedby, and shown in the zoom view), pano_id (enables
+            look-around from pano/<pano_id>.js), yaw and pitch (degrees, where look-around opens),
+            zoom_img (a sharper image for the zoom view) and zoom_img_clean (the same without baked-in
+            marks: key m and the zoom view's Show marks box swap to it).
+        export_label: optional text in the export's file name, e.g. the rater: the download is
+            ``<sheet>__<label>__<YYYY-MM-DD_HHMM>.json`` (without a label ``<sheet>__<stamp>.json``).
+        export_name: deprecated; its stem (minus .json) becomes export_label when that is not given.
+        carry_over: when this page's own storage key holds nothing yet, start from the verdicts saved by
+            earlier versions of the page (same sheet and same bind, another card list, e.g. a rebuild with
+            added cards). Default on. Saves from before this field existed carry no bind_sha and are not
+            carried; nothing else is ever changed or deleted.
+        legacy_import: optional {'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'}: at the same moment,
+            read a legacy crosswalk page's saves (read only) to fill cards still undecided. Works when the
+            new page sees the old page's localStorage: in Chrome every file:// page shares one (checked
+            2026-12-15, Chrome 158); other browsers were not checked.
         reference_html: optional trusted HTML (like intro_html, not escaped) shown under the intro in a
             collapsible section, open by default: calibration examples, say. It is not part of the item
             list, so it never changes the storage key or the export.
@@ -282,7 +350,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
             (a button, key ``L``, Shift or not), instead of on opening.
 
     A card gives ``img`` and ``alt`` (one image, as before) or ``views``: a list of photos, each a dict
-    with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), marks
+    with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), zoom_img,
+    zoom_img_clean, marks
     (polylines and labels in percent of the image, drawn as an SVG overlay with a Show marks box and
     key ``m``) and pins (``{yaw, pitch, text}``: Pannellum hot spots). The zoom view opens on the photo
     clicked, and ``[`` / ``]`` step through the card's photos. A card may also give ``aside_html``:
@@ -334,6 +403,10 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         n = {'id': cid, 'label': str(c['label']), 'img': str(c['img']), 'alt': str(c['alt'])}
         if views is not None:
             n['views'] = views
+        else:
+            n.update(_zoom_imgs(c, f'card {cid!r}'))
+            if c.get('caption'):
+                n['caption'] = str(c['caption'])
         if c.get('aside_html'):
             n['aside_html'] = str(c['aside_html'])
         if c.get('notice'):
@@ -347,18 +420,37 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
 
     has_views = any('views' in c for c in norm)
     has_marks = any(v['marks'] for c in norm for v in c.get('views', []))
+    has_clean = any('zoom_img_clean' in x for c in norm for x in [c, *c.get('views', [])])
     if export_meta is not None and not isinstance(export_meta, dict):
         raise ValueError('export_meta must be a dict')
+    if export_label is None and export_name is not None:
+        name = Path(str(export_name)).name
+        export_label = name[:-len('.json')] if name.endswith('.json') else name
+    if legacy_import is not None:
+        if (not isinstance(legacy_import, dict) or not str(legacy_import.get('key') or '').strip()
+                or legacy_import.get('shape') not in LEGACY_SHAPES):
+            raise ValueError(f"legacy_import must be {{'key': <storage key>, 'shape': one of {LEGACY_SHAPES}}}")
+        legacy_import = {'key': str(legacy_import['key']), 'shape': legacy_import['shape']}
     keys = ', '.join(f'<kbd>{i}</kbd> {html.escape(t)}' for i, (_, t) in enumerate(verdicts, 1))
     # The page config: the static HTML already holds each card's aside and marks, so they are not repeated.
     cfg_cards = [{k: v for k, v in c.items() if k != 'aside_html'} for c in norm]
+    # A data: URI image stays only in its <img>: the page reads it back from there (rsMount).
+    is_data = lambda u: str(u).startswith('data:')                          # noqa: E731
     for c in cfg_cards:
         if 'views' in c:
-            c['views'] = [{k: v for k, v in vw.items() if k != 'marks'} for vw in c['views']]
-    config = {'sheet': sheet, 'itemsSha': items_sha(seen, bind), 'exportName': str(export_name),
+            c['views'] = [{k: v for k, v in vw.items() if k != 'marks' and not (k == 'img' and is_data(v))}
+                          for vw in c['views']]
+        if is_data(c['img']):
+            del c['img']
+    config = {'sheet': sheet, 'itemsSha': items_sha(seen, bind),
+              'exportLabel': None if export_label in (None, '') else str(export_label),
               'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
-              'verdictAliases': aliases,
+              'verdictAliases': aliases, 'bindSha': bind_sha(bind), 'carryOver': bool(carry_over),
               'cards': cfg_cards}
+    if legacy_import is not None:
+        config['legacyImport'] = legacy_import
+    if has_clean:
+        config['clean'] = True
     if has_views:
         config['views'] = True
         config['marks'] = has_marks
@@ -370,7 +462,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     extra_keys = ''
     if has_views:
         extra_keys += ' In the zoom view <kbd>[</kbd> and <kbd>]</kbd> step through the card\'s photos.'
-    if has_marks:
+    if has_marks or has_clean:
         extra_keys += ' <kbd>m</kbd> shows or hides the marks.'
     if look_on_demand:
         # Named as a capital L: a lower-case l reads as the digit 1, which rates a card (review 1 S8).
@@ -383,8 +475,11 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         'INTRO': intro_html,
         'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
-                      '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it. <kbd>Ctrl+Z</kbd> (or Undo) '
-                      'undoes the last verdict change. With Hide decided on, a card hides as soon as it is decided.' + extra_keys),
+                      '<kbd>Esc</kbd> closes it. <kbd>n</kbd> goes to the next undecided card. In the zoom view a verdict '
+                      'click also moves on to the next undecided card, and <kbd>&larr;</kbd> / <kbd>&rarr;</kbd> step '
+                      'through the cards (not while looking around). Clicking the chosen verdict again clears it. '
+                      '<kbd>Ctrl+Z</kbd> (or Undo) undoes the last verdict change. With Hide decided on (remembered '
+                      'for this sheet), a card hides as soon as it is decided.' + extra_keys),
         'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
                       f'</summary>\n{reference_html}\n  </details>' if reference_html else ''),
         'CARD_MIN': str(int(card_min_px)),
@@ -397,3 +492,53 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     }
     tpl = TEMPLATE.read_text(encoding='utf-8')
     return re.sub(r'__RS_([A-Z_]+)__', lambda m: fill[m.group(1)], tpl)
+
+
+def vendor(dest):
+    """Copies the module (review_sheet.py, .js, _page.html and vendor/PanoImageAdjustments.js, in the layout
+    it needs) into dest and writes dest/REVIEW_SHEET_VENDOR.json: the source repo, its HEAD commit, whether
+    the four files are clean in git there, and each file's sha256. A consumer repo re-hashes the files
+    against that manifest in a test of its own (docs/commands.md "Review sheets").
+
+    Returns:
+        The manifest, as a dict.
+    """
+    dest = Path(dest)
+    names = ['review_sheet.py', 'review_sheet.js', 'review_sheet_page.html', 'vendor/PanoImageAdjustments.js']
+
+    def git(*args):
+        try:
+            r = subprocess.run(['git', *args], cwd=HERE, capture_output=True, text=True, check=True)
+            return r.stdout.strip()
+        except (OSError, subprocess.CalledProcessError):
+            return None
+
+    status = git('status', '--porcelain', '--', *names)
+    manifest = {'source_repo': git('config', '--get', 'remote.origin.url') or str(HERE.parent),
+                'source_path': 'scripts/', 'commit': git('rev-parse', 'HEAD'),
+                'clean': None if status is None else status == '', 'files': {}}
+    for n in names:
+        out = dest / n
+        out.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(HERE / n, out)
+        manifest['files'][n] = hashlib.sha256(out.read_bytes()).hexdigest()
+    with open(dest / 'REVIEW_SHEET_VENDOR.json', 'w', encoding='utf-8', newline='\n') as f:
+        f.write(json.dumps(manifest, indent=1) + '\n')
+    return manifest
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split('\n', 1)[0])
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    p = sub.add_parser('vendor', help='copy the module and its manifest into another repo')
+    p.add_argument('dest')
+    a = ap.parse_args(argv)
+    m = vendor(a.dest)
+    print(f"vendored {len(m['files'])} files at {m['commit'] or '(no git)'}"
+          f"{'' if m['clean'] else ' (NOT clean: uncommitted changes in the source)'} -> {a.dest}")
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
