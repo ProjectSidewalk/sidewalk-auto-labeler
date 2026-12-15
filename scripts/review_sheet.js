@@ -7,7 +7,8 @@
  * no top-level side effects: the page calls rsMount(config) once.
  *
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
- * rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans, and
+ * rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
+ * the undo stack (rsUndoKey, rsUndoLoad, rsUndoPush, rsUndoPop, rsUndoAction), and
  * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
@@ -17,6 +18,8 @@
  *   reviewsheet:<sheet>:<items_sha>                  state for one item list
  *   reviewsheet:<sheet>:<items_sha>:corrupt-<time>   a stored value that could not be read
  *   reviewsheet-adjust:<sheet>                       slider values for this sheet
+ *   reviewsheet-undo:<sheet>:<items_sha>             verdict undo stack (outside the state prefix, so
+ *                                                    rsOrphans never reads it as earlier work)
  *   reviewsheet-prefs                                {shortcuts: bool, levelGrid?: bool}, for all sheets
  *
  * State: {cards: {id: {verdict, note, looked_around, adjust?}}, review_notes: {summary}}.
@@ -179,7 +182,7 @@ function rsResolve(state, action) {
  * @returns {object[]} A new list.
  */
 function rsQueue(pending, action) {
-  const kind = (a) => `${a.type === 'clear' ? 'rate' : a.type}:${a.id === undefined ? '' : a.id}`;
+  const kind = (a) => `${a.type === 'clear' || a.type === 'restore' ? 'rate' : a.type}:${a.id === undefined ? '' : a.id}`;
   return pending.filter((a) => kind(a) !== kind(action)).concat([action]);
 }
 
@@ -229,6 +232,7 @@ function rsUpdate(storage, key, pending, fallback, now, aliases) {
  *     set; adjust is the slider values when any is off default, else null. The values are
  *     stamped on the card, and removed when the verdict is made at defaults or cleared.
  *   {type: 'clear', id}, {type: 'note', id, text}, {type: 'looked', id},
+ *   {type: 'restore', id, prev} - undo: verdict, adjust and verdict_was set back to prev's (null prev = undecided),
  *   {type: 'summary', text}
  * @param {object} state
  * @param {object} action
@@ -242,7 +246,7 @@ function rsApply(state, action) {
     return s;
   }
   const c = Object.assign({}, RS_CARD, s.cards[action.id]);
-  if (action.type === 'rate' || action.type === 'clear') delete c.verdict_was;   // now a current answer
+  if (action.type === 'rate' || action.type === 'clear' || action.type === 'restore') delete c.verdict_was;   // now a current answer
   if (action.type === 'rate') {
     if (action.toggle && c.verdict === action.verdict) {
       c.verdict = null;
@@ -255,6 +259,13 @@ function rsApply(state, action) {
   } else if (action.type === 'clear') {
     c.verdict = null;
     delete c.adjust;
+  } else if (action.type === 'restore') {
+    // Undo: the card's verdict fields exactly as they were (note and looked_around are untouched).
+    const p = action.prev || {};
+    c.verdict = p.verdict || null;
+    if (c.verdict && rsIsObject(p.adjust)) c.adjust = Object.assign({}, p.adjust);
+    else delete c.adjust;
+    if (c.verdict && typeof p.verdict_was === 'string') c.verdict_was = p.verdict_was;
   } else if (action.type === 'note') {
     c.note = String(action.text);
   } else if (action.type === 'looked') {
@@ -305,8 +316,8 @@ function rsView(state, card, mode, config) {
 
 /**
  * The cards a hide pass hides: every decided card when Hide decided is on. The page runs a
- * pass when the box is ticked, on Next undecided and on a digit-key advance, never on a
- * mouse rating, so a card rated by click stays in view until the next pass.
+ * pass when the box is ticked, on Next undecided, on a digit-key advance and when a verdict
+ * click hides its card (rsClickHides).
  * @param {object} state
  * @param {string[]} order - Card ids in page order.
  * @param {boolean} hideOn
@@ -314,6 +325,88 @@ function rsView(state, card, mode, config) {
  */
 function rsHidePass(state, order, hideOn) {
   return hideOn ? order.filter((id) => rsDecided(state, id)) : [];
+}
+
+/**
+ * Whether a verdict click hides its card at once: Hide decided is on and the click left the card
+ * decided (a re-click that cleared it keeps it shown). The page then moves focus to the next
+ * undecided card, as a digit-key advance does.
+ * @param {object} state - The state after the click.
+ * @param {string} id
+ * @param {boolean} hideOn
+ * @returns {boolean}
+ */
+function rsClickHides(state, id, hideOn) {
+  return !!hideOn && rsDecided(state, id);
+}
+
+/** Most verdict changes the undo stack keeps. */
+const RS_UNDO_LIMIT = 500;
+
+/**
+ * @param {string} sheet
+ * @param {string} itemsSha
+ * @returns {string} The undo stack's storage key: outside `reviewsheet:<sheet>:`, so it is never an orphan.
+ */
+function rsUndoKey(sheet, itemsSha) {
+  return `reviewsheet-undo:${sheet}:${itemsSha}`;
+}
+
+/**
+ * Reads a stored undo stack; anything unreadable is an empty stack.
+ * @param {string|null} raw
+ * @returns {Array<{id: string, prev: object|null}>}
+ */
+function rsUndoLoad(raw) {
+  let v;
+  try {
+    v = JSON.parse(raw);
+  } catch (e) {
+    return [];
+  }
+  if (!Array.isArray(v)) return [];
+  return v.filter((u) => rsIsObject(u) && typeof u.id === 'string' && (u.prev === null || rsIsObject(u.prev)));
+}
+
+/**
+ * Records one verdict change: the card's verdict fields before it. A change that left the verdict
+ * as it was (a digit for the verdict already chosen) records nothing.
+ * @param {Array<object>} stack
+ * @param {string} id
+ * @param {object|undefined} before - The card before the change (state.cards[id]).
+ * @param {object|undefined} after - The card after it.
+ * @param {number} [limit]
+ * @returns {Array<object>} A new stack, the oldest entries dropped past limit.
+ *
+ * @example
+ * rsUndoPush([], 'c1', undefined, {verdict: 'yes'})   // [{id: 'c1', prev: null}]
+ */
+function rsUndoPush(stack, id, before, after, limit = RS_UNDO_LIMIT) {
+  const was = (before && before.verdict) || null;
+  const now = (after && after.verdict) || null;
+  if (was === now) return stack;
+  const prev = was ? {verdict: was} : null;
+  if (prev && rsIsObject(before.adjust)) prev.adjust = Object.assign({}, before.adjust);
+  if (prev && typeof before.verdict_was === 'string') prev.verdict_was = before.verdict_was;
+  return stack.concat([{id, prev}]).slice(-limit);
+}
+
+/**
+ * @param {Array<object>} stack
+ * @returns {{stack: Array<object>, entry: object|null}} entry is null when there is nothing to undo.
+ */
+function rsUndoPop(stack) {
+  if (!stack.length) return {stack, entry: null};
+  return {stack: stack.slice(0, -1), entry: stack[stack.length - 1]};
+}
+
+/**
+ * The absolute action that undoes an entry, committed like any other change.
+ * @param {{id: string, prev: object|null}} entry
+ * @returns {{type: 'restore', id: string, prev: object|null}}
+ */
+function rsUndoAction(entry) {
+  return {type: 'restore', id: entry.id, prev: entry.prev ? Object.assign({}, entry.prev) : null};
 }
 
 /**
@@ -344,21 +437,27 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
  * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted), and
  * when there is no current card: the page passes the card that holds focus (and is shown),
  * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
+ * Ctrl+Z (Cmd+Z, no Shift or Alt) is {type: 'undo'} outside text entry, shortcuts on or off.
  * @param {{key: string, repeat?: boolean, ctrlKey?: boolean, altKey?: boolean, metaKey?: boolean,
  *          targetTag?: string, targetType?: string, targetEditable?: boolean}} ev
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
  *          verdicts: Array<[string, string]>}} ctx
  * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
  *   {type: 'open', id}, {type: 'close'}, {type: 'marks'}, {type: 'view', step: -1|1},
- *   {type: 'look'} or null.
+ *   {type: 'look'}, {type: 'undo'} or null.
  */
 function rsKeyAction(ev, ctx) {
   if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
-  if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !ctx.shortcuts) return null;
   const tag = (ev.targetTag || '').toUpperCase();
   const type = (ev.targetType || '').toLowerCase();
   const textEntry = ev.targetEditable || tag === 'TEXTAREA' || tag === 'SELECT' ||
                     (tag === 'INPUT' && !RS_NOT_TEXT.includes(type));
+  // Ctrl+Z / Cmd+Z undoes the last verdict change, shortcuts on or off; in a text field it stays the
+  // browser's own undo.
+  if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z')) {
+    return textEntry ? null : {type: 'undo'};
+  }
+  if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !ctx.shortcuts) return null;
   if (textEntry) return null;
   // Sheets with several photos per card (ctx.marks / ctx.views / ctx.look); off for every other sheet.
   if (ctx.marks && (ev.key === 'm' || ev.key === 'M')) return {type: 'marks'};
@@ -773,6 +872,26 @@ function rsMount(cfg) {
   let zoomK = 1;          // the photo shown in the zoom view, on a card with views
   const markbox = $('rs-zoom-markbox');
 
+  // Verdict undo (Undo button, Ctrl+Z): kept in this browser beside the state, under its own key.
+  const undoKey = rsUndoKey(cfg.sheet, cfg.itemsSha);
+  let undo = [];
+  try { undo = rsUndoLoad(ls && ls.getItem(undoKey)); } catch (e) { /* empty */ }
+  function paintUndo() {
+    $('rs-undo').disabled = !undo.length;
+  }
+  function saveUndo() {
+    try { ls && ls.setItem(undoKey, JSON.stringify(undo)); } catch (e) { /* this tab still undoes */ }
+    paintUndo();
+  }
+  /** After a verdict change to id: remember the card as it was (before), if the verdict changed. */
+  function recordUndo(id, before) {
+    const next = rsUndoPush(undo, id, before, state.cards[id]);
+    if (next !== undo) {
+      undo = next;
+      saveUndo();
+    }
+  }
+
   // The reference section starts open, but folded away once there is saved work: the rater has
   // seen it, and the cards should come first.
   const refBox = document.querySelector('details.rs-reference');
@@ -943,9 +1062,31 @@ function rsMount(cfg) {
   }
 
   function rate(id, verdict, toggle) {
+    const before = state.cards[id];
     commit({type: 'rate', id, verdict, toggle, adjust: adjStamp()});
+    recordUndo(id, before);
     const v = state.cards[id].verdict;
     announce(`${byId.get(id).label}: ${v ? labels[v] : 'verdict cleared'}`);
+  }
+
+  /** Undoes the last verdict change: the card gets its verdict back, is shown again and takes focus. */
+  function doUndo() {
+    const r = rsUndoPop(undo);
+    if (!r.entry) {
+      announce('Nothing to undo.');
+      return;
+    }
+    undo = r.stack;
+    saveUndo();
+    const id = r.entry.id;
+    if (!byId.has(id)) return;
+    hidden.delete(id);          // shown until the next hide pass
+    commit(rsUndoAction(r.entry));
+    const v = state.cards[id] && state.cards[id].verdict;
+    announce(`Undone. ${byId.get(id).label}: ${v ? `back to ${labels[v] || v}` : 'back to undecided'}.`);
+    if (dialog.open) {
+      if (zoomId !== id) openZoom(id);
+    } else focusCard(id);
   }
 
   // ---- cards ----
@@ -971,7 +1112,10 @@ function rsMount(cfg) {
       $('open-' + id).addEventListener('click', () => openZoom(id));
     }
     for (const b of el.querySelectorAll('button[data-verdict]')) {
-      b.addEventListener('click', () => rate(id, b.dataset.verdict, true));   // focus stays on the button
+      b.addEventListener('click', () => {
+        rate(id, b.dataset.verdict, true);   // focus stays on the button...
+        if (rsClickHides(state, id, hideOn)) advance(id);   // ...unless the card hides: then the next undecided
+      });
     }
     $('note-' + id).addEventListener('input', (e) => commit({type: 'note', id, text: e.target.value}));
   }
@@ -983,6 +1127,7 @@ function rsMount(cfg) {
     announce(hideOn ? `${hidden.size} decided cards hidden.` : 'All cards shown.');
   });
   $('rs-next').addEventListener('click', () => advance(active));
+  $('rs-undo').addEventListener('click', doUndo);
   const keysBox = $('rs-keys');
   // Level grid over the look-around (cfg.levelGrid): on by default, remembered for all sheets.
   const gridBox = $('rs-levelgrid-toggle');
@@ -1273,7 +1418,14 @@ function rsMount(cfg) {
   }
 
   for (const b of $('rs-zoom-verdicts').querySelectorAll('button[data-verdict]')) {
-    b.addEventListener('click', () => rate(zoomId, b.dataset.verdict, true));
+    b.addEventListener('click', () => {
+      rate(zoomId, b.dataset.verdict, true);
+      // The grid card hides now; the zoom view stays on it, and closing moves focus on (rsCloseFocus).
+      if (rsClickHides(state, zoomId, hideOn)) {
+        hidden.add(zoomId);
+        paintCard(zoomId);
+      }
+    });
   }
   $('rs-zoom-note').addEventListener('input', (e) => commit({type: 'note', id: zoomId, text: e.target.value}));
   $('rs-zoom-next').addEventListener('click', () => advance(zoomId));
@@ -1321,6 +1473,7 @@ function rsMount(cfg) {
     const current = rsKeyTarget({zoomOpen: dialog.open, zoomId, focusCardId: cardEl ? cardEl.dataset.id : null,
                                  focusCardHidden: cardEl ? cardEl.hidden : false});
     const a = rsKeyAction({key: e.key, repeat: e.repeat, ctrlKey: e.ctrlKey, altKey: e.altKey, metaKey: e.metaKey,
+                           shiftKey: e.shiftKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
                           {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts,
                            marks: !!cfg.marks, views: !!cfg.views, look: !!cfg.lookOnDemand});
@@ -1332,8 +1485,11 @@ function rsMount(cfg) {
     else if (a.type === 'view') stepView(a.step);
     else if (a.type === 'look') toggleLook();
     else if (a.type === 'open') openZoom(a.id);
+    else if (a.type === 'undo') doUndo();
     else if (a.type === 'clear') {
+      const before = state.cards[a.id];
       commit({type: 'clear', id: a.id});
+      recordUndo(a.id, before);
       announce(`${byId.get(a.id).label}: verdict cleared`);
     } else if (a.type === 'rate') {
       rate(a.id, a.verdict, false);
@@ -1372,6 +1528,7 @@ function rsMount(cfg) {
 
   paintAll();
   paintAdjust();
+  paintUndo();
   setActive(rsNextUndecided(order, state, null));
   const restored = order.filter((id) => rsDecided(state, id)).length;
   $('rs-restore').textContent = `${restored} of ${order.length} restored from this browser.`;
@@ -1380,7 +1537,8 @@ function rsMount(cfg) {
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
-                    rsUpdate, rsApply, rsView, rsHidePass, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
+                    rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsUndoKey, rsUndoLoad, rsUndoPush,
+                    rsUndoPop, rsUndoAction, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep};
