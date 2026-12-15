@@ -1,7 +1,7 @@
 # NoSidewalk Phase 1 bake-off: pre-registration (#220)
 
 **Status: every decision of section 14 is DECIDED (Jon, 2026-12-15). Nothing below has run.**
-**Four new items for Jon are open (J1 to J4, section 15); training waits for his answers.**
+**Five new items for Jon are open (J1 to J5, section 15); training waits for his answers.**
 No arm has been trained, no DINO feature extracted, and no arm scored on any view named here. This doc fixes
 the arms, data, splits, metrics and decision rule first. Results go below the marker at the end. Revisions
 made while nothing has run are dated in the history below. Once the first step of section 11 runs, a changed
@@ -852,6 +852,24 @@ His answers go into a dated revision.
   find snow anywhere else. The pins stay. S1 reports Teaneck apart, as it does every city.
 - **The alternative:** drop the labelled views of the 36 streets from train and val (110 and 13), re-pin
   both lists, and read S1 with and without the 10 test views.
+
+**J5. Down-weight low-confidence "no" labels in B's training?** (from Jon's blind spot-check, 2026-12-15)
+
+- **Why it is open:** Jon rated 150 blind teacher views from the 30 training cities (branch
+  `220-teacher-spotcheck`, `docs/ns-teacher-spotcheck-220.md`; none from a test city). Weighted to the
+  36,775-view frame, Sonnet's error is 6.0% [2.9, 12.2]: 13.3% [6.7, 24.6] of its "no" answers and 2.7%
+  [0.7, 10.2] of its "yes" answers. Of its "no" answers below confidence 80, 8 of 18 rated cards were wrong;
+  at 80 or above, 2 of 46.
+- **What the doc already does:** B's target is Sonnet's `p_present` as a soft label (section 3), so a
+  low-confidence "no" already enters as a weak label. On the 132 rated yes/no cards (unweighted, median
+  cards left out), mean `p_present` tracks Jon's present rate in the bulk of the data (0.1 bin: 0.15 against
+  0.05; 0.2 bin: 0.28 against 0.25; 0.9 bin: 0.96 against 1.00); the 0.3 to 0.8 bins hold 12 cards in all
+  and run under Jon's rate.
+- **Recommendation: no change; keep the soft label as registered.** It already down-weights the uncertain
+  "no" labels, and 150 cards are too few to fit a recalibration without overfitting. S8 (hard labels)
+  already measures how much the soft label matters.
+- **The alternative:** drop or down-weight Sonnet "no" labels below confidence 80 in train and val, and
+  re-pin both lists.
 
 **Every review item, with the triage's verdict.** R1 to R6 are the review's findings. The D rows are the
 follow-up's "risky" calls, split where one call makes several points.
