@@ -138,3 +138,27 @@ face), not from the fix: Sonnet answered the mis-aimed, 22 deg-high views about 
 still show the same side of the street. No PR 231 or #234 conclusion changes. The B2 min-view numbers
 are point estimates, re-computed here from #234's definition (a side's lowest view score), not by #234's
 script.
+
+## Part 2 results (2026-12-15)
+
+**Rendered** (recycle, 16 workers under `nice`, about 65 min): 47,824 views from 23,942 panos of 32 US
+cities. 47,626 views from full-size store files, 198 padded and kept, 194 padded and skipped (> 25%
+black), 14 skipped for another size mismatch, 2 for PR 231's edge-band rule. Outside Columbus,
+truncated store files are rare (about 1% of panos).
+
+**Not in the batch:** Laurens IA, Juneau AK and Richmond VA, whose PS imagery is Mapillary (this batch is
+GSV only, as PR 231 was; Laurens's GSV teacher views already exist from #209), and Evansdale IA (no panos).
+
+**Sent:** 40,000 views, the first 40,000 of the seeded street order (whole streets; the ~500-view pilot is
+its start): 123 batches including Part 1, every request `succeeded`, every `stop_reason` `end_turn`.
+Answers: 27,639 yes, 12,204 no, 157 `cannot_tell` (83 of them in Teaneck). Splits of the sent views:
+train 32,150, val 3,978, test 3,872; 632 sent views are on `bench` streets. Largest city share 4.5%
+(about 1,600-1,790 views each for the 22 cities with enough streets; the smallest give 84-274).
+
+**Spend:** pilot (500 views) $0.924 measured, $0.00185 per view (PR 231's rate). **Total measured, Part 1
+included: $74.534** (70.5 M input tokens, 0.80 M output tokens, at batch prices), against the $87 cap.
+Per-city counts are in `docs/data/ns_teacher_220/teacher_summary.json`; the batch-level ledger is
+`batch_ledger.jsonl`.
+
+**Not sent:** 7,824 rendered views (the end of the street order). They keep their splits and can be sent
+later from `runs/_teacher/main` with `ns_teacher.py batch --run main --order-seed 20261214`.
