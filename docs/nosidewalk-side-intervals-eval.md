@@ -509,6 +509,9 @@ local page built by `scripts/ns_stretch_review.py` on the shared review-sheet mo
 to J9 as recommended. This amendment records what changes for B1's rule, and what does not. No card has been rated
 on the new page, and no B1 score exists.
 
+*Added 2026-12-14, after scoring:* all 98 cards have since been rated on the new page and scored. The result is in
+**B1 results** below.
+
 | B1 item | Change |
 |---|---|
 | Groups, draw, seed, stretches, card ids and order | **None.** The key is read as built, and pinned by sha256 (`e8724bb6...`). The builder's new `--key-only` mode reproduces it byte for byte. |
@@ -516,7 +519,7 @@ on the new page, and no B1 score exists.
 | Schematic, question | The schematic is zoomed to the stretch, turned so the rated side is at the top with A on the left, and labelled with each photo's sight line. The question is reworded with the same meaning: "Between line A and line B, is there a sidewalk along this side of the street?" |
 | Answers | The same four stored values (`present`, `missing_part`, `missing_all`, `cant_tell`). They get new labels and **rubric v1** (below), with its yardstick and its 2 m ignored beside each gate. |
 | Missing share, Wilson interval, the 0.5 rule, calibration at 0.7 and 0.3, the precision re-score | **None.** `score` computes them as registered. |
-| Added, descriptive (no effect on the reading) | The can't-tell count per group. Shares without flagged cards (`photo_missing`, `gate_missing`, `gate_far`). Shares without the cards seen before. |
+| Added, descriptive (no effect on the reading) | The can't-tell count per group. Shares without flagged cards (`photo_missing`, `gate_missing`, `gate_far`, and `padded_photo`: added with the padding commit, 77377b9, on 2026-12-14, before the 98 cards were rated). Shares without the cards seen before. |
 
 **Rubric v1** (its text and sha256, `77bba991f1e7...`, are in `RUBRIC` in the script, in `build.json` and in every export).
 The hashed text, verbatim (this block replaced a paraphrase on 2026-12-13, after review 1 of PR 236; the rubric
@@ -536,6 +539,10 @@ Question: between line A and line B, is there a sidewalk along this side of the 
 Jon had already opened are recorded in `build.json` as `seen_before`: **c001 and c002**. That list is the
 implementing session's assumption, since Jon saw only the first few cards. Replace it with his own list if it
 differs, by re-running `plan --seen-before`. `score` reports the shares with and without these cards.
+
+*Added 2026-12-14:* Jon confirmed that he rated very little on the artifact page, so the list stands as c001 and
+c002. The ratings he had started on the first new page (before the truncated store files were found, below) were
+made on photos that are now replaced, and are not in the score.
 
 **Practice first (J6).** Six stretches come from dev-split sides, which are never in B1:
 `nosidewalk_side_intervals_cards.py --practice`, seed 20261213, three D1-pool sides, one D2, one C1 and one C2,
@@ -568,3 +575,54 @@ black. `plan` takes a padded pano only after the full ones (each round of the ca
 first), never for a photo more than `PADDED_MAX_BLACK` = 25% black, records `source_kind` per pano in
 `render_jobs.json`, flags each card with a padded photo `padded_photo`, and says in the caption and the notice that
 the black is missing imagery. Every other size mismatch is still dropped.
+
+**Plan counts of the scored bundle** (*added 2026-12-14*; the committed `docs/data/ns_stretch_220/build.json`,
+planned at 77377b9 with the census and the padding): 320 aim points and 319 photos (one aim point has none). Cards
+have 2 / 3 / 4 / 5 photos: 9 / 62 / 20 / 7. 235 look-around panoramas, from 209 distinct panos; 95 cards show a
+pano the model used. Both gates are drawn on 84 cards, one on 13 and none on 1. 24 photos on 8 cards are padded.
+55 cards carry a flag: 1 `photo_missing`, 14 `gate_missing`, 41 `gate_far`, 8 `padded_photo` (a card can carry
+several); 52 carry one of the three flags registered first. The census of this plan is pinned in the script
+since closing check C2 of PR 236; `build.json` was written before that pin and records it as `"pinned": false`.
+
+## B1 results (2026-12-14, rated on the B3 sheet)
+
+**What ran.** Jon rated all 98 cards blind, once, on the page built from the plan above (rubric v1), in B1's order.
+`score` was run at 77377b9 on his export, and its output is committed as `docs/data/ns_stretch_220/score.json`
+(it records the export's, `cards.json`'s, the images' and the rubric's sha256). No card was left undecided. Every
+number below is read from that file. The missing share excludes can't-tell, as registered; the interval is
+Wilson's 95% score interval.
+
+| group | cards | present | missing (part / all) | can't tell | missing share | Wilson 95% |
+|---|---|---|---|---|---|---|
+| **D1** (primary) | 48 | 0 | 47 (8 / 39) | 1 | **47 / 47 = 1.00** | **0.924 - 1.000** |
+| D2 | 10 | 3 | 6 (1 / 5) | 1 | 6 / 9 = 0.67 | 0.354 - 0.879 |
+| C1 (positive control) | 20 | 0 | 20 (1 / 19) | 0 | 20 / 20 = 1.00 | 0.839 - 1.000 |
+| C2 (negative control) | 20 | 20 | 0 | 0 | 0 / 20 = 0.00 | 0.000 - 0.161 |
+
+**Calibration passes:** C1's missing share is 1.00 (needs >= 0.7) and C2's is 0.00 (needs <= 0.3), so the review is
+not flagged unreliable.
+
+**Reading (registered rule): D1's lower bound, 0.924, is above 0.5, so the D1 sides count as correct detections.**
+The `present_mixed` sides where the readout reported an interval really do lack a sidewalk along that interval:
+the side-level truth, not the readout, was wrong there.
+
+**Precision re-score** (the registered secondary result; Columbus test, partial vs present): every reviewed side
+Jon rated missing, in D1 or D2, counts as a true detection.
+
+| arm | flagged | precision (section 2) | false alarms rated missing | precision re-scored |
+|---|---|---|---|---|
+| R (readout) | 114 | 0.4912 | 53 of 58 | **0.9561** |
+| Q (q75 <= 0.28) | 24 | 0.75 | 6 of 6 | **1.00** |
+
+The 5 alarms of R that stay false are D2's 3 rated present and the 2 can't-tell cards (one in D1, one in D2).
+
+**Descriptive (no effect on the reading).**
+
+- Can't tell: 1 in D1, 1 in D2, none in C1 or C2.
+- Without flagged cards (the four flags of B3's row; 55 cards left out): D1 21 / 21 missing (Wilson 0.845 -
+  1.000), D2 2 / 4, C1 8 / 8, C2 0 / 10. Under the three flags registered first, 52 cards would be left out.
+- Without the cards seen before (c001, c002): D1 46 / 46 (0.923 - 1.000), D2 6 / 9, C1 19 / 19, C2 0 / 20.
+
+**Caveats.** One rater. The answers are about the stretch the readout picked, so they say the readout's intervals
+are right, not that it finds every missing stretch (recall is section 2's). D2 has only 9 decided cards, and its
+interval is wide.

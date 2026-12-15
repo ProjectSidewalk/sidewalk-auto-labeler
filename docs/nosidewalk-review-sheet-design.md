@@ -1,7 +1,8 @@
 # NoSidewalk stretch review sheet: design (#220)
 
-**Status: built (PR 236): `scripts/ns_stretch_review.py`, `scripts/ns_stretch_render.py`; rating in
-progress.** The sections below are the design as approved. Written by Claude Fable 5.2
+**Status: built (PR 236): `scripts/ns_stretch_review.py`, `scripts/ns_stretch_render.py`; all 98 cards rated
+and scored on 2026-12-14 (`docs/data/ns_stretch_220/score.json`; the result is "B1 results" in
+`docs/nosidewalk-side-intervals-eval.md`).** The sections below are the design as approved. Written by Claude Fable 5.2
 (`claude-fable-5-2`) on 2026-12-13, and revised that day after an independent review (Gemini 4 Neon; all 11
 findings acted on). Section 14 lists the decisions that are Jon's.
 
@@ -216,7 +217,7 @@ The implementation PR stacks on `220-side-intervals-eval` and adds **amendment B
 | Schematic, question | Schematic zoomed, turned and labelled; question reworded with the same meaning |
 | Answers | The same four values. New labels, and rubric v1 with its yardstick and its 2 m beside each gate. |
 | Missing share, Wilson interval, the 0.5 rule, calibration at 0.7 and 0.3, the precision re-score | None |
-| Added, descriptive | Can't-tell count per group; shares without flagged cards (a photo missing, `gate_missing`, `gate_far`); shares without the cards seen before |
+| Added, descriptive | Can't-tell count per group; shares without flagged cards (a photo missing, `gate_missing`, `gate_far`; `padded_photo` added with the padding, before rating); shares without the cards seen before |
 
 ## 12. Card 2, walked through
 
