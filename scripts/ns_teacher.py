@@ -147,6 +147,16 @@ def us_cities(cities_json):
     return sorted(out)
 
 
+def custom_id(view_id):
+    """The Batches API's custom_id (at most 64 of [A-Za-z0-9_-]): a hash of the view id, which
+    can be longer. The batch state keeps the view ids, so results map back.
+
+    >>> len(custom_id('west-chester-pa__gsv_' + 'x' * 22 + '_123456_right'))
+    41
+    """
+    return 'v' + hashlib.sha256(view_id.encode()).hexdigest()[:40]
+
+
 def usd_per_view(ledger_rows):
     """Measured batch USD per succeeded request over batch rows of the ledger, or None."""
     n = sum(r['n_succeeded'] for r in ledger_rows if r.get('kind') == 'batch')
@@ -306,13 +316,15 @@ def state_path(run):
 def collect(client, run, b):
     """Writes every result of an ended batch to the cache and one ledger row for the batch."""
     counts, tin, tout, usd, n_ok = Counter(), 0, 0, 0.0, 0
+    back = {custom_id(v): v for v in b.get('view_ids', [])}
     for res in client.messages.batches.results(b['id']):
         counts[res.result.type] += 1
         if res.result.type != 'succeeded':
             continue
-        rec = nc.record_from_message(res.result.message, view_id=res.custom_id, model_key=MK,
+        vid = back.get(res.custom_id, res.custom_id)      # the fix run used view ids directly
+        rec = nc.record_from_message(res.result.message, view_id=vid, model_key=MK,
                                      mode='batch', batch_id=b['id'])
-        nc.write_json_atomic(cache_path(run, res.custom_id), rec)
+        nc.write_json_atomic(cache_path(run, vid), rec)
         tin += rec['input_tokens'] + rec['cache_creation_input_tokens'] + rec['cache_read_input_tokens']
         tout += rec['output_tokens']
         usd += rec['usd']
@@ -385,7 +397,7 @@ def cmd_batch(args):
             break
         for v in chunk:
             assert hashlib.sha256((d / 'views' / f"{v['view_id']}.jpg").read_bytes()).hexdigest() == v['sha256']
-        reqs = [Request(custom_id=v['view_id'], params=MessageCreateParamsNonStreaming(
+        reqs = [Request(custom_id=custom_id(v['view_id']), params=MessageCreateParamsNonStreaming(
             **nc.request_params(MK, base64.standard_b64encode(
                 (d / 'views' / f"{v['view_id']}.jpg").read_bytes()).decode()))) for v in chunk]
         batch = client.messages.batches.create(requests=reqs)

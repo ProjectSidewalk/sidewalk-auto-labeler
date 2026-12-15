@@ -79,3 +79,12 @@ def test_usd_per_view_uses_measured_batch_rows_only():
 
 def test_teacher_view_id_carries_city():
     assert nt.teacher_view_id('seattle-wa', 'abc', 12, 'left') == 'seattle-wa__gsv_abc_12_left'
+
+
+def test_custom_id_fits_the_batches_api():
+    """Catches a long city + pano id + street id going over the API's 64-character custom_id."""
+    import re
+    v = 'west-chester-pa__gsv_' + 'A' * 22 + '_1234567_right'
+    c = nt.custom_id(v)
+    assert re.fullmatch(r'[A-Za-z0-9_-]{1,64}', c) and c == nt.custom_id(v)
+    assert c != nt.custom_id(v.replace('right', 'left'))
