@@ -169,3 +169,21 @@ def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         nt.collect(client, 'main', {'id': 'msgbatch_v', 'n': 1, 'view_ids': ['c__gsv_a_1_left']})
     assert nt.read_ledger() == []
+
+
+# --- one pano, one split (review 1, B1) -----------------------------------------------------
+
+def test_one_pano_one_split_keeps_the_highest_priority_split():
+    """Catches a pano left in two splits, or the wrong split kept: bake-off section 4, rule 3
+    (test, then val, then train). Panos are keyed with their city."""
+    def v(city, pano, split, i):
+        return {'city': city, 'pano_id': pano, 'split': split, 'view_id': f'{city}:{pano}:{split}:{i}'}
+    rows = [v('a', 'p', 'train', 0), v('a', 'p', 'train', 1), v('a', 'p', 'val', 0),   # val wins
+            v('a', 'q', 'train', 0), v('a', 'q', 'test', 0), v('a', 'q', 'val', 0),    # test wins
+            v('a', 'r', 'val', 0), v('a', 'r', 'val', 1),                              # one split
+            v('a', 's', 'train', 0), v('b', 's', 'test', 0)]                           # two cities
+    assert nt.one_pano_one_split_drops(rows) == {
+        'a:p:train:0', 'a:p:train:1', 'a:q:train:0', 'a:q:val:0'}
+    left = [r for r in rows if r['view_id'] not in nt.one_pano_one_split_drops(rows)]
+    assert all(len(s) == 1 for s in nt.pano_splits(left).values())
+    assert nt.pano_splits(rows)[('a', 'q')] == {'train', 'val', 'test'}

@@ -92,6 +92,20 @@ view and answer (`split` column). A `bench` column marks streets that are in #20
 #209's Laurens study or PR 231's Columbus sample, so a consumer can keep the existing benchmarks'
 streets out of training; this file does not decide that (Jon's call).
 
+### One panorama, one split (review 1 of PR 240, B1; added 2026-12-14, after the batch)
+
+The split is per street, and one pano can be selected for two streets (parallel or duplicated edges
+within 10 m of it), so a street-level split does not give a pano-level one. **15 sent panos (60 views:
+30 train, 18 val, 12 test) serve streets in two splits** (9 train and val, 6 train and test); in the
+rendered pool, 28 panos (112 views: 56 train, 24 val, 32 test). The split rule and every view's
+`split` stay as registered. The fix is downstream, in the bake-off's training-set build:
+`docs/nosidewalk-phase1-bakeoff.md` (branch `220-phase1-bakeoff`), section 4, "Exclusions from train
+and val", rule 3: a pano keeps only the views of its highest-priority split, test, then val, then
+train. `ns_teacher.one_pano_one_split_drops` implements that rule; on the sent views it drops **30 train
+views and nothing else** (the same 30 whether it runs before or after the bench and `cannot_tell`
+exclusions), on the pool 56 train views. `export` writes it as two derived columns,
+`pano_multi_split` and `drop_one_pano_one_split`; the existing columns are unchanged.
+
 ### Budget and batches
 
 - Spend is computed from each answer's `usage` at Sonnet 5.5 batch prices ($1 per M input tokens,

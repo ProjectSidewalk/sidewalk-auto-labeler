@@ -164,6 +164,35 @@ def usd_per_view(ledger_rows):
     return usd / n if n else None
 
 
+# One panorama, one split (docs/nosidewalk-phase1-bakeoff.md, section 4, "Exclusions from train
+# and val", rule 3): a pano selected for two streets whose splits differ keeps only the views of
+# its highest-priority split; test, then val, then train. The split rule itself is unchanged.
+SPLIT_PRIORITY = ('test', 'val', 'train')
+
+
+def pano_splits(rows):
+    """{(city, pano_id): set of splits} over view rows. A pano id is keyed with its city, like
+    every other id here."""
+    out = defaultdict(set)
+    for r in rows:
+        out[(r['city'], r['pano_id'])].add(r['split'])
+    return dict(out)
+
+
+def one_pano_one_split_drops(rows):
+    """View ids that rule 3 of the bake-off's section 4 drops: views of a pano that is in more
+    than one split, whose split is not the pano's highest-priority one (test > val > train).
+    Evaluated on the rows given (the bake-off counts it on the sent views).
+
+    >>> rows = [{'city': 'c', 'pano_id': 'p', 'split': s, 'view_id': s} for s in ('train', 'val')]
+    >>> sorted(one_pano_one_split_drops(rows + [{'city': 'c', 'pano_id': 'q', 'split': 'train',
+    ...                                          'view_id': 'q'}]))
+    ['train']
+    """
+    keep = {k: min(v, key=SPLIT_PRIORITY.index) for k, v in pano_splits(rows).items()}
+    return {r['view_id'] for r in rows if r['split'] != keep[(r['city'], r['pano_id'])]}
+
+
 # --- io ---------------------------------------------------------------------------------------
 
 def read_csv(path):
@@ -471,6 +500,14 @@ def cmd_export(args):
                      'p_present': ng.view_record_score(rec), 'input_tokens': rec['input_tokens'],
                      'output_tokens': rec['output_tokens'], 'usd': rec['usd'],
                      'batch_id': rec['batch_id']})
+    if rows and 'split' in rows[0]:                 # derived columns; existing ones unchanged
+        drops = one_pano_one_split_drops(rows)
+        multi = {k for k, v in pano_splits(rows).items() if len(v) > 1}
+        for r in rows:
+            r['pano_multi_split'] = (r['city'], r['pano_id']) in multi
+            r['drop_one_pano_one_split'] = r['view_id'] in drops
+        print(f'{len(multi)} panos in more than one split; {len(drops)} views dropped by '
+              f'one-pano-one-split')
     if rows:
         write_csv(d / 'answers.csv', rows, list(rows[0]))
     print(f'{len(rows)} of {len(views)} views answered -> {d / "answers.csv"}')
