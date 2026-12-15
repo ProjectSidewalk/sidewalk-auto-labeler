@@ -219,3 +219,19 @@ Per-city counts are in `docs/data/ns_teacher_220/teacher_summary.json`; the batc
 
 **Not sent:** 7,824 rendered views (the end of the street order). They keep their splits and can be sent
 later from `runs/_teacher/main` with `ns_teacher.py batch --run main --order-seed 20261214`.
+
+## Reserve (D12, 2026-12-15)
+
+Jon (D12): label the 7,824 rendered-but-unsent views with the same frozen request, as a reserve for a later
+round, without touching the 40,000-view pool. `ns_teacher.py reserve-plan` takes main's `views.csv` minus
+main's answered and sent views (split column unchanged); `batch --run reserve` sends them from
+`runs/_teacher/reserve/` (own `batches.json`, cache, `answers.csv` and `batch_ledger.jsonl`, cap $16),
+reading the JPEGs from main's `views/`.
+
+- **Answered:** 7,824 of 7,824 (train 6,435, val 562, test 827): 5,422 yes, 2,368 no, 34 `cannot_tell`;
+  every request succeeded, every `stop_reason` `end_turn`. 24 batches, listed in
+  `docs/data/ns_teacher_220/reserve_batch_ledger.jsonl`.
+- **Spend:** **$14.458** measured (13.7 M input, 0.15 M output tokens, batch prices). With main's ledger
+  ($74.534), this task's claude20 total is **$88.992**.
+- **Main unchanged:** sha256 of `main/answers.csv` (`0aa895a7…cfcc6`, the pinned value), `main/batches.json`,
+  `main/views.csv` and main's `batch_ledger.jsonl` are identical before and after the reserve run.
