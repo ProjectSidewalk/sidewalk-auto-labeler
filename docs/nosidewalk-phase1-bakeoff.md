@@ -1,7 +1,7 @@
 # NoSidewalk Phase 1 bake-off: pre-registration (#220)
 
 **Status: every decision of section 14 is DECIDED (Jon, 2026-12-15). Nothing below has run.**
-**Five new items for Jon are open (J1 to J5, section 15); training waits for his answers.**
+**J1 to J5 (section 15) were decided by Jon on 2026-12-15, each as recommended. Training may start once the pin amendment (section 11) is written.**
 No arm has been trained, no DINO feature extracted, and no arm scored on any view named here. This doc fixes
 the arms, data, splits, metrics and decision rule first. Results go below the marker at the end. Revisions
 made while nothing has run are dated in the history below. Once the first step of section 11 runs, a changed
@@ -788,12 +788,15 @@ sanity check of every decision of section 14. The triage checked each point agai
 carries a count, against the local data (read only). **This revision changes none of Jon's decisions.**
 Where the triage agrees that a decided choice carries a risk, the table says so and the choice stands.
 
-**Open items: for Jon, 2026-12-15, before training.** None of these is decided. Each is a new design choice
+**Items for Jon, 2026-12-15, before training. Decided by Jon on 2026-12-15: every item as recommended**
+(J1 yes, J2 yes, J3 yes, J4 keep, J5 no change). The text below keeps the question as it was put. Each is a new design choice
 that the review raised, with a recommendation. J1 and J4 change what B trains on; J2 and J3 change how the
-test is read. Until Jon answers, the doc stands as written in sections 1 to 14, and training does not start.
+test is read. Jon answered on 2026-12-15 (above); the answers bind sections 3 to 11 as each item states.
 His answers go into a dated revision.
 
 **J1. A black-frame mask in B's training?** (from D4)
+
+- **Decided (Jon, 2026-12-15): as recommended.**
 
 - **Why it is open:** 205 of P1's 1,767 test views (11.6%) and 75 of its 766 dev views are padded. The
   train list has 12 of 29,321 and the val list 2 of 3,718 (section 10). A head that has never seen the
@@ -816,6 +819,8 @@ His answers go into a dated revision.
 
 **J2. Clause 4: compare the two recalls at one test false-alarm rate?** (from D6)
 
+- **Decided (Jon, 2026-12-15): as recommended.**
+
 - **Why it is open:** as written, X is read at its dev tau and Sonnet at its own, and the two can land at
   different false-alarm rates on test. Sonnet's scores are a coarse grid: of its 12,204 "no" answers in
   the pool, 30% sit at exactly 0.12, 21% at 0.18 and 16% at 0.28. One step of that grid can move its
@@ -833,6 +838,8 @@ His answers go into a dated revision.
 
 **J3. If A is run after a B-v2 pass and does not pass, can B-v2 still be adopted?** (from D14)
 
+- **Decided (Jon, 2026-12-15): as recommended.**
+
 - **Why it is open:** D14 lets Jon run A when B does not pass and B-v2 does. Nothing says what follows if
   A then fails or is inconclusive, or if A passes as well.
 - **Recommendation: a pass stands.** B-v2 passed at its own level, on a read made before A existed. Section
@@ -842,6 +849,8 @@ His answers go into a dated revision.
 - **As the doc stands:** undefined.
 
 **J4. The 133 labelled views on Teaneck's snow streets.** (from D13)
+
+- **Decided (Jon, 2026-12-15): as recommended.**
 
 - **Why it is open:** D13 kept Teaneck's other views before the cause was known. It is snow (section 4). On
   those 36 streets Sonnet answered no on 82 of the 133 labelled views (62%), against 26% on Teaneck's
@@ -854,6 +863,8 @@ His answers go into a dated revision.
   both lists, and read S1 with and without the 10 test views.
 
 **J5. Down-weight low-confidence "no" labels in B's training?** (from Jon's blind spot-check, 2026-12-15)
+
+- **Decided (Jon, 2026-12-15): as recommended.**
 
 - **Why it is open:** Jon rated 150 blind teacher views from the 30 training cities (branch
   `220-teacher-spotcheck`, `docs/ns-teacher-spotcheck-220.md`; none from a test city). Weighted to the
