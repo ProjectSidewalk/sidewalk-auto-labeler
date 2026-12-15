@@ -25,7 +25,8 @@ Bundle files (``runs/_review/ns_stretch_220/``; ``..._practice/`` for ``--practi
 - ``img/<card>_<k>.jpg`` (photo k), ``pano/<card>_<c>.js`` (camera c's look-around), ``images.sha256``.
 - ``build.json``: each step's commit, input hashes, parameters, rubric, counts and flags (no pano id, no
   coordinate; a copy is committed in ``docs/data/ns_stretch_220/``), and ``score.json`` likewise.
-- ``index__<rater>.html``, and that rater's export ``verdicts__<rater>.json`` (moved here from downloads).
+- ``index__<rater>.html``, and that rater's exports ``<sheet>__<rater>__<YYYY-MM-DD_HHMM>.json`` (moved here
+  from downloads; ``score`` reads the newest, else the older fixed name ``verdicts__<rater>.json``).
 
 Blindness: ``plan`` reads the key's groups only to keep them out; nothing the page receives depends on a
 group or a model output (the camera rule's model-pano preference reads which panos the model's views used,
@@ -1282,7 +1283,7 @@ def cmd_page(args):
     title = ('PRACTICE: ' if build['practice'] else '') + 'NoSidewalk stretch review (#220)'
     doc = review_sheet.build_card_sheet(
         sheet=sheet, title=title, intro_html=MINIMAP_CSS + INTRO, question=QUESTION, verdicts=VERDICTS, cards=cards,
-        export_name=f'verdicts__{rater}.json', reference_html=rubric_html(), reference_title='Rubric v1',
+        export_label=rater, reference_html=rubric_html(), reference_title='Rubric v1',
         card_min_px=1100, bind=bind_for(meta), export_meta=meta, look_on_demand=True)
     build['pages'][rater].update({'items_sha256_16': review_sheet.items_sha([c['id'] for c in cards], bind_for(meta)),
                                   'export_meta': meta})
@@ -1379,6 +1380,19 @@ def precision_rescore_block(b1, arms):
             **arms}
 
 
+def default_verdicts(bundle, sheet, rater):
+    """The export score reads without --verdicts: the newest ``<sheet>__<rater>__<stamp>.json`` in the bundle,
+    else the fixed name pages wrote before #242 (``verdicts__<rater>.json``); exits when there is neither."""
+    p = review_sheet.newest_export(bundle, sheet, rater)
+    if p is None and (bundle / f'verdicts__{rater}.json').exists():
+        p = bundle / f'verdicts__{rater}.json'
+    if p is None:
+        sys.exit(f'no export for rater {rater!r} in {bundle}: move the page\'s download '
+                 f'({sheet}__{rater}__<YYYY-MM-DD_HHMM>.json) there, or pass --verdicts')
+    print(f'reading {p.name}')
+    return p
+
+
 def cmd_score(args):
     bundle = Path(args.bundle or DEFAULT_BUNDLE)
     build = read_json(bundle / 'build.json')
@@ -1388,7 +1402,7 @@ def cmd_score(args):
     page = (build.get('pages') or {}).get(rater)
     if not page:
         sys.exit(f'no page for rater {rater!r} in build.json')
-    vpath = Path(args.verdicts or bundle / f'verdicts__{rater}.json')
+    vpath = Path(args.verdicts) if args.verdicts else default_verdicts(bundle, build['sheet'], rater)
     v = read_json(vpath)
     key = read_json(bundle / 'cards_key.json')
     if sha256_file(bundle / 'cards_key.json') != build['inputs']['key']['sha256']:
@@ -1524,7 +1538,8 @@ def main(argv=None):
     p.add_argument('--bundle')
     p = sub.add_parser('score', help='B1\'s rule on one rater\'s export')
     p.add_argument('--rater', required=True)
-    p.add_argument('--verdicts', help='default: <bundle>/verdicts__<rater>.json')
+    p.add_argument('--verdicts', help='default: the newest <bundle>/<sheet>__<rater>__<YYYY-MM-DD_HHMM>.json, '
+                   'else <bundle>/verdicts__<rater>.json')
     p.add_argument('--interim', action='store_true', help='score a partial export (never published)')
     p.add_argument('--bundle')
     p = sub.add_parser('selftest', help='the worker renders the same bytes as the repo')
