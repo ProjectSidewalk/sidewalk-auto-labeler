@@ -153,13 +153,29 @@ def test_collect_counts_and_resends_errored_and_expired(tmp_path, monkeypatch, c
 
 def test_collect_never_double_counts_a_batch_in_the_ledger(tmp_path, monkeypatch):
     """Catches a re-collect (crash after the ledger row, before the state save) adding spend twice,
-    and a measured spend that ignores the ledger (the cap would never bind, M14)."""
+    a measured spend that ignores the ledger (the cap would never bind, M14), and a de-dup that
+    matches the ``batch_submitted`` row ``batch`` always writes first, so the spend row is never
+    written and measured spend stays 0 (review 2, A9)."""
     vids = ['c__gsv_a_1_left', 'c__gsv_a_1_right']
     client = _fake_batch_env(tmp_path, monkeypatch, [(nt.custom_id(v), 'succeeded') for v in vids])
+    nt.append_ledger({'kind': 'batch_submitted', 'batch_id': 'msgbatch_w', 'n_requests': 2,
+                      'estimate_usd': 0.6, 'usd': 0.0})
     nt.collect(client, 'main', {'id': 'msgbatch_w', 'n': 2, 'view_ids': vids})
     nt.collect(client, 'main', {'id': 'msgbatch_w', 'n': 2, 'view_ids': vids})
-    assert len(nt.read_ledger()) == 1
+    assert [r['kind'] for r in nt.read_ledger()] == ['batch_submitted', 'batch']
     assert nt.measured_usd() == 0.5
+
+
+def test_collect_accepts_a_raw_view_id_as_custom_id(tmp_path, monkeypatch):
+    """Catches the fix run's results refused: that run sent each view id itself as custom_id,
+    not its hash (review 2, A5)."""
+    import json
+    vid = 'columbus-oh__gsv_a_1_left'
+    client = _fake_batch_env(tmp_path, monkeypatch, [(vid, 'succeeded')])
+    b = {'id': 'msgbatch_f', 'n': 1, 'view_ids': [vid]}
+    nt.collect(client, 'main', b)
+    assert json.loads(nt.cache_path('main', vid).read_text(encoding='utf-8'))['view_id'] == vid
+    assert b['not_succeeded'] == [] and nt.measured_usd() == 0.25
 
 
 def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
@@ -169,6 +185,139 @@ def test_collect_refuses_an_unknown_custom_id(tmp_path, monkeypatch):
     with pytest.raises(SystemExit):
         nt.collect(client, 'main', {'id': 'msgbatch_v', 'n': 1, 'view_ids': ['c__gsv_a_1_left']})
     assert nt.read_ledger() == []
+
+
+# --- batch and export on a tmp run dir with a fake client (review 2, should-fix 2) -----------
+
+ANSWER = '{"sidewalk": "no", "confidence": 85}'
+
+
+def _run_dir(tmp_path, monkeypatch, views):
+    """A tmp run dir with views.csv and a small jpg per view ([(view_id, city, pano_id, split,
+    bench)]); the ledger under tmp_path; the benchmark panos stubbed. Returns the run dir."""
+    from PIL import Image
+    d = tmp_path / 'main'
+    (d / 'views').mkdir(parents=True)
+    monkeypatch.setattr(nt, 'RUNS', {'main': {'dir': d}})
+    monkeypatch.setattr(nt, 'LEDGER', tmp_path / 'ledger.jsonl')
+    monkeypatch.setattr(nt, 'benchmark_panos', lambda: {('c', 'B')})
+    rows = []
+    for i, (vid, city, pano, split, bench) in enumerate(views):
+        Image.new('RGB', (16, 16), (10 * i, 0, 0)).save(d / 'views' / f'{vid}.jpg', quality=90)
+        rows.append({'view_id': vid, 'city': city, 'pano_id': pano, 'street_edge_id': str(i),
+                     'split': split, 'bench': bench,
+                     'sha256': hashlib.sha256((d / 'views' / f'{vid}.jpg').read_bytes()).hexdigest()})
+    nt.write_csv(d / 'views.csv', rows, list(rows[0]))
+    return d
+
+
+def _answer(vid, batch_id='msgbatch_0'):
+    """A cached answer for ``vid``, in the record shape export reads."""
+    nt.nc.write_json_atomic(nt.cache_path('main', vid), {
+        'view_id': vid, 'text': ANSWER, 'finish_reason': 'STOP', 'model': 'm',
+        'stop_reason': 'end_turn', 'input_tokens': 1, 'output_tokens': 1, 'usd': 0.001,
+        'batch_id': batch_id})
+
+
+def _state(batches):
+    nt.nc.write_json_atomic(nt.state_path('main'), {'batches': batches})
+
+
+def test_export_writes_the_derived_columns_and_warns_about_unanswered_views(tmp_path, monkeypatch, capsys):
+    """Catches the three derived columns missing, ``drop_one_pano_one_split`` inverted,
+    ``bench_pano`` written as a copy of ``bench`` (review 2, A14 to A16), and the warning about a
+    collected batch's unanswered view removed (A19)."""
+    from types import SimpleNamespace
+    d = _run_dir(tmp_path, monkeypatch, [
+        ('vPt', 'c', 'P', 'train', 'False'), ('vPv', 'c', 'P', 'val', 'False'),   # two splits
+        ('vB', 'c', 'B', 'train', 'False'),          # a non-bench street of a benchmark pano
+        ('vQ', 'c', 'Q', 'train', 'True'),           # a bench street
+        ('vU', 'c', 'U', 'train', 'False')])         # sent, errored, never answered
+    for v in ('vPt', 'vPv', 'vB', 'vQ'):
+        _answer(v)
+    _state([{'id': 'msgbatch_0', 'n': 5, 'collected': True, 'not_succeeded': ['vU'],
+             'view_ids': ['vPt', 'vPv', 'vB', 'vQ', 'vU']}])
+    nt.cmd_export(SimpleNamespace(run='main'))
+    out = capsys.readouterr().out
+    got = {r['view_id']: (r['pano_multi_split'], r['drop_one_pano_one_split'], r['bench_pano'])
+           for r in nt.read_csv(d / 'answers.csv')}
+    assert got == {'vPt': ('True', 'True', 'False'), 'vPv': ('True', 'False', 'False'),
+                   'vB': ('False', 'False', 'True'), 'vQ': ('False', 'False', 'True')}
+    assert 'WARNING: 1 sent views have no answer' in out
+
+
+def test_benchmark_panos_counts_on_the_tracked_samples():
+    """Catches a human-truth sample left out of the bench-pano set, e.g. PR 231's Columbus panos
+    (review 2, A17): the counts are pinned on the tracked CSVs."""
+    from collections import Counter
+    assert Counter(c for c, _ in nt.benchmark_panos()) == {
+        'seattle-wa': 2358, 'columbus-oh': 1477, 'laurens-ia': 740}
+
+
+class _FakeBatches:
+    """A Batches client: ``create`` records the custom ids and returns a new id; ``retrieve``
+    says in progress (so ``batch`` collects nothing); no API, no key."""
+    def __init__(self):
+        from types import SimpleNamespace
+        self.created = []
+        self.messages = SimpleNamespace(batches=SimpleNamespace(
+            create=self.create, results=lambda bid: iter(()),
+            retrieve=lambda bid: SimpleNamespace(processing_status='in_progress', request_counts=SimpleNamespace(
+                processing=1, succeeded=0, errored=0))))
+
+    def create(self, requests):
+        from types import SimpleNamespace
+        self.created.append([r['custom_id'] for r in requests])
+        return SimpleNamespace(id=f'msgbatch_new{len(self.created)}')
+
+
+def _batch(monkeypatch, **kw):
+    """Runs cmd_batch with the fake client and the two ``anthropic`` type modules stubbed (the
+    package is not a test dependency). Returns the fake client."""
+    import types
+    for name in ('anthropic', 'anthropic.types', 'anthropic.types.message_create_params',
+                 'anthropic.types.messages', 'anthropic.types.messages.batch_create_params'):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    sys.modules['anthropic.types.message_create_params'].MessageCreateParamsNonStreaming = dict
+    sys.modules['anthropic.types.messages.batch_create_params'].Request = dict
+    fake = _FakeBatches()
+    monkeypatch.setattr(nt, 'make_client', lambda: fake)
+    monkeypatch.setattr(nt.nc, 'check_prompt', lambda: None)
+    from types import SimpleNamespace
+    a = dict(run='main', order_seed=None, limit=0, max_usd=nt.HARD_CAP_USD, no_wait=True,
+             prior_usd_per_view=0.001847, wait=False)
+    a.update(kw)
+    nt.cmd_batch(SimpleNamespace(**a))
+    return fake
+
+
+def test_batch_resends_unanswered_views_and_never_an_in_flight_one(tmp_path, monkeypatch):
+    """Catches ``cmd_batch`` skipping every view of every batch again (review 2, A11: S4 undone
+    at the call site), and an in-flight or answered view sent twice."""
+    _run_dir(tmp_path, monkeypatch, [(f'v{i}', 'c', f'p{i}', 'train', 'False') for i in range(4)])
+    _answer('v0')
+    _state([{'id': 'msgbatch_0', 'n': 2, 'collected': True, 'not_succeeded': ['v1'],
+             'view_ids': ['v0', 'v1']},                       # v1 errored: send it again
+            {'id': 'msgbatch_1', 'n': 1, 'view_ids': ['v2']}])  # in flight: do not
+    fake = _batch(monkeypatch)
+    assert fake.created == [[nt.custom_id('v1'), nt.custom_id('v3')]]
+
+
+def test_batch_cap_stops_a_chunk_before_it_is_created(tmp_path, monkeypatch, capsys):
+    """Catches the cap that never stops a chunk (C1), ``HARD_CAP_USD`` ignored (C2) and in-flight
+    batches left out of the committed spend (C3): review 2 of PR 240."""
+    _run_dir(tmp_path, monkeypatch, [('v0', 'c', 'p0', 'train', 'False')])
+    in_flight = {'id': 'msgbatch_0', 'n': 1000, 'view_ids': ['other']}   # est 1000 x 0.001847 x 1.15
+    _state([dict(in_flight, n=0)])
+    assert len(_batch(monkeypatch, max_usd=2.0).created) == 1            # control: it would send
+    _state([dict(in_flight, n=0)])
+    assert _batch(monkeypatch, max_usd=0.001).created == []              # C1: below one chunk
+    monkeypatch.setattr(nt, 'HARD_CAP_USD', 0.001)
+    assert _batch(monkeypatch, max_usd=1000.0).created == []             # C2: the hard cap binds
+    monkeypatch.setattr(nt, 'HARD_CAP_USD', 87.0)
+    _state([in_flight])
+    assert _batch(monkeypatch, max_usd=2.0).created == []                # C3: in flight counts
+    assert capsys.readouterr().out.count('STOP:') == 3
 
 
 # --- plan, one pano one split, bench by pano (review 1, B1, S1, S2) ---------------------------
@@ -254,11 +403,13 @@ def _dark_share(path):
 
 
 def test_render_pano_pads_a_truncated_file_at_the_top_left(tmp_path, monkeypatch):
-    """Catches the file pasted anywhere but (0, 0) of the black frame (M6): the black in each view
+    """Catches the file pasted anywhere but (0, 0) of the black frame (M6, and review 2's B5: 1/16
+    of the width to the right, which only a view at the band's edge sees): the black in each view
     must be where view_black_fraction predicts, the missing columns 112.5-180 deg right."""
-    rows, out = _render(tmp_path, monkeypatch, [('right', 146.25), ('left', 270.0)], max_black=1.0)
+    views = [('right', 146.25), ('left', 270.0), ('edge', 112.5)]   # 112.5: the band's edge (B5)
+    rows, out = _render(tmp_path, monkeypatch, views, max_black=1.0)
     assert {r['status'] for r in rows.values()} == {'ok'} and rows['left']['kind'] == 'padded'
-    for v, h in (('right', 146.25), ('left', 270.0)):
+    for v, h in views:
         assert abs(_dark_share(out / 'views' / f'{v}.jpg') - ntr.view_black_fraction(h)) < 0.05
 
 
