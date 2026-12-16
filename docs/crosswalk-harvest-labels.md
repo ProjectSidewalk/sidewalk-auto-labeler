@@ -66,11 +66,16 @@ largest Vistas paint piece near the projection. Vistas-blank positives stay igno
     multi-click components were probably not split. This is unchecked on its data.
 - **Cap** *(dated decision)*: cells within 9 m of the projection on flat ground. The distance is
   closed-form in the image frame (range `2.6 / tan(dip)`, azimuth `(x - 0.5) * 360 deg`), so no pose
-  enters. When the cap would empty the piece, the whole piece is kept.
+  enters. When the cap would empty the piece, the whole piece is kept. The manifest counts these as
+  `diagnostics.cap_fallback_pieces`. The cap comes before the clip.
 - **Clip:** the piece is clipped to the band last. Under 16 in-band cells, it is not a positive
-  (`paint_no_piece`).
+  (`paint_no_piece`). The manifest splits these by where the cells were lost:
+  `paint_no_piece_component_lt16` (the whole component has under 16 in-band cells),
+  `paint_no_piece_share_lt16` (the split share has) and `paint_no_piece_cap_lt16` (the cap cut it
+  below 16).
 - **Point** *(dated decision)*: the circular mean in x and mean in y of the piece's cell centres.
-  When that point is off the piece, it snaps to the nearest piece cell.
+  When that point is off the piece, it snaps to the nearest piece cell. Every x the builder writes is
+  in [0, 1), also after rounding to 6 places.
 
 Known differences from the piece Jon rated in the blind side-by-side (20 to 10 for the Vistas piece
 over SAM):
@@ -115,6 +120,9 @@ the negative into an ignore:
    candidate, or of any projection.
 3. `negative_disc_on_paint`: its trainer disc touches any paint.
 
+"Within 0.05" is compared with a 1e-6 margin. Without it, a negative just outside 0.05 on raw floats
+could round to just inside at 6 places and stop the export.
+
 The builder re-asserts that every det and vis card is more than 0.03 from every projection, using
 the full recomputed list. It uses the card builder's metric, which counts y in heights.
 
@@ -122,13 +130,18 @@ the full recomputed list. It uses the card builder's metric, which counts y in h
 
 - **`empty`**: `empty_ok` (no paint below the horizon, E strata), no Opus `crosswalk` card and no
   in-band projection. In RampNet this is `dense_ignore`, with these ignore boxes:
-  - one box for everything above the gate *(dated decision)*;
+  - one box for everything above the gate *(dated decision)*: `[0, 1, 0, 271/512]`. The trainer boxes
+    rows `floor(y_top * 512)` to `ceil(y_bottom * 512)`, so a `y_bottom` of the gate itself would also
+    ignore row 272, the first in-band row;
   - a box of half-size 0.05 widths (so 0.1 in heights) around each unsure, lane or stop card;
   - the same box around each uncarded in-band crosswalk_s4 detection at conf >= 0.23 *(dated
     decision)*.
 
   Other ignores on an empty pano get no box. Their count is `diagnostics.empty_unboxed_ignores` in
   the manifest.
+
+  A negative's disc overrides any box in the trainer. So a negative near an uncarded detection
+  trains background over that detection too. Opus's 0.05 circle around the negative card covers it.
 - **Demoted** *(dated decision)*: an `empty_ok` pano with an Opus `crosswalk` card or a projection
   becomes `sparse`, or `none` when it has no positive or negative.
 - **`sparse`**: every other pano with a positive or a negative. Only the discs around its points
@@ -143,9 +156,9 @@ the full recomputed list. It uses the card builder's metric, which counts y in h
 | `pieces/<pano>.png` | uint8, 512 x 1024. 0 is nothing, 1..n is positive piece n, 255 is other paint. One per exported pano. |
 | `held/<card>.png` | The candidate piece of each held card, 0 or 255, for sheet A. |
 | `rampnet/<pano>.json` | RampNet#274 schema, mapped as in the table below. `pano_coord`, `capture_date`, `supervision.city`, `label_type`, `sources`, `point_ids` (`mlyh:<card_id>`) and `negative_ids` are metadata. |
-| `items_mlyh.jsonl` | The DINOv3 pilot's items rows: `key` = `mlyh:<pano>`, `source` = `mly_harvest`, `role` = `harvest_pos` / `harvest_empty` / `harvest_neg`, `n_merged` = 1 per positive. |
+| `items_mlyh.jsonl` | The DINOv3 pilot's items rows: `key` = `mlyh:<pano>`, `source` = `mly_harvest`, `role` = `harvest_pos` / `harvest_empty` / `harvest_neg`, `n_merged` = 1 per positive. `role` takes the first that holds: any positive, then empty, then neg. It does not partition panos by content: `harvest_pos` and `harvest_empty` panos can carry negatives too, so read the `neg` list and never filter negatives on `role`. |
 | `next_stage_candidates.csv` | The `crosswalk_no_inventory` and `vistas_blank_positive` cards. |
-| `VISTAS_SHA256SUMS`, `MANIFEST.json`, `SHA256SUMS` | Grid hashes. The manifest holds the builder sha256 and commit, constants, input hashes, library versions, the trainer gate and the count table. `SHA256SUMS` covers every other output. |
+| `VISTAS_SHA256SUMS`, `MANIFEST.json`, `SHA256SUMS` | Grid hashes. The manifest holds the builder's sha256, the sha256 of every repo file that decides the output (`builder.code_sha256`: the builder, `geo.py`, `detectors/`, `review_sheet.py`; recorded even outside git, where `commit` is null), constants, input hashes, library versions, the trainer gate, the held pieces' hash and the count table. `SHA256SUMS` covers every other output. `--check` refuses a changed, missing or unlisted file. |
 
 RampNet field mapping:
 
@@ -153,7 +166,11 @@ RampNet field mapping:
 |---|---|---|
 | positive | `curb_ramp_points_normalized` | none |
 | negative | `supervision.negative_points` | `supervision.negative_points` |
-| ignore | `supervision.ignore_points`, only within 30 px of a positive point | `supervision.ignore_boxes` |
+| ignore | `supervision.ignore_points`, only within 60 px of a positive point | `supervision.ignore_boxes` |
+
+**60 px, not 30** *(dated amendment, 2026-12-16; the plan said 30 px)*. The trainer zeroes the cells of an
+ignore point's 30 px disc that are nearer it than every positive. An ignore up to twice the disc radius
+from a positive therefore still reaches into that positive's disc, and listing it costs nothing elsewhere.
 
 `x_left > x_right` means a box wraps the seam. The trainer's discs do not wrap, so a point within
 0.03 of x = 0 or 1 gets a truncated disc. Nothing special is done about this.
@@ -163,12 +180,18 @@ RampNet field mapping:
 Both sheets are offline pages built on the shared review-sheet module, with no look-around.
 
 - **Sheet A, `harvest_j2_244`**: the held inventory cards. Each card shows the candidate piece
-  outlined in magenta beside the same crop unmarked, with Opus's answer hidden. Its export feeds
-  `--ratings`. The builder checks the export's sheet slug and items hash against the held set.
+  outlined in magenta beside the same crop unmarked, with Opus's answer hidden. The crop is centred on
+  the piece and widened to hold all of it. Each sheet id is `<card_id>.<piece hash>` (12 hex characters
+  over the mask's bits). So the export's items hash, and every verdict's key, names the exact piece that
+  was shown. The export feeds `--ratings`, and the builder refuses it unless its sheet slug and items
+  hash match this build's held pieces (`counts.held_pieces_sha256_16`). A rating can therefore never
+  apply to a piece that changed after the sheet was made. `sheet-a` on a rated build lists the same
+  cards.
 - **Sheet B, `harvest_j4_244`**: a simple random 50 of the `crosswalk_no_inventory` cards, seed
   `20261216-j4`, with the ids written before rendering. Each card shows the Opus card and its wide
   view. It estimates Opus precision on that stratum, with a Wilson 95% interval, and changes no
-  label.
+  label. `score` counts precision over `crosswalk` and `not_crosswalk` only; `cant_tell` is reported
+  apart.
 
 ## Counts
 

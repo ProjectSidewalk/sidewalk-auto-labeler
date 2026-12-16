@@ -1643,7 +1643,8 @@ python scripts/harvest_labels.py --root <harvest root> --out <out>/smoke50 --lim
 # BUILD 1 (before Jon rates). --trainer-py runs the pinned RampNet trainer's own validators
 # (supervision_mode, supervision_ignore_boxes, supervision_negative_points, lifted out of train.py
 # with ast; train.py itself is never imported) over every rampnet/*.json and records its sha256.
-# --expect-sha256 NAME=HASH refuses a changed input (names as in MANIFEST.json "inputs").
+# --expect-sha256 NAME=HASH refuses a changed input (names as in MANIFEST.json "inputs", including
+# vistas, the hash of the grids' VISTAS_SHA256SUMS, checked once the grids are read).
 python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 \
     --trainer-py <RampNet>/stage_two/train.py --expect-projections 3445 \
     --expect-sha256 plan=<PLAN.md sha256>
@@ -1658,7 +1659,8 @@ python scripts/harvest_review_sheet.py draw-j4 --labels-dir <out>/build1 --out <
 python scripts/harvest_review_sheet.py sheet-b --draw <sheets>/b/draw_j4.json --opus-items <harvest root>/opus/items.jsonl --out <sheets>/b
 python scripts/harvest_review_sheet.py score --export <harvest_j4_244_verdicts.json>   # precision, Wilson 95%
 
-# BUILD 2: Jon's sheet A export. Its sheet slug and items hash must match the held cards;
+# BUILD 2: Jon's sheet A export. Its sheet slug and items hash must match this build's held pieces
+# (sheet ids are <card_id>.<piece hash>, so a changed piece refuses);
 # crosswalk -> positive (why jon_review), everything else stays ignore. New --out, own manifest.
 python scripts/harvest_labels.py --root <harvest root> --out <out>/build2 \
     --ratings <harvest_j2_244_verdicts.json> --trainer-py <...>
