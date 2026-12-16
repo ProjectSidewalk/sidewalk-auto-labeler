@@ -23,9 +23,13 @@ set -euo pipefail
 : "${B:?set B}" "${ARM:?set ARM}"
 PY_GPU=${PY_GPU:-/gscratch/makelab/jonf/envs/sidewalkcv2/bin/python}
 export HF_HOME=${HF_HOME:-/gscratch/scrubbed/$USER/hf}
+# HF_HOME moves the cache to scratch, and with it the default token location; the gated SAM 3
+# arm needs the token from the usual place (never copy it into scratch, which other jobs read).
+export HF_TOKEN_PATH=${HF_TOKEN_PATH:-$HOME/.cache/huggingface/token}
 SEA_VIEWS=${SEA_VIEWS:-/gscratch/scrubbed/$USER/nosidewalk-zeroshot-2026-11/work/views}
 LAU_VIEWS=${LAU_VIEWS:-/gscratch/scrubbed/$USER/nosidewalk-laurens-2026-12/work/views}
 LIMIT=${LIMIT:-0}
+BATCH=${BATCH:-4}     # OneFormer Swin-L needs BATCH=1 on an 11 GB card (OOM at 4 on a 2080 Ti)
 case "$ARM" in
   eomt-dinov3-ade) MAPS="eomt-dinov3-ade eomt-dinov3-ade-paths" ;;
   *) MAPS="$ARM" ;;
@@ -36,7 +40,7 @@ for city in seattle laurens; do
   if [ "$city" = seattle ]; then V=$SEA_VIEWS; else V=$LAU_VIEWS; fi
   find "$V" -name '._*' -delete
   N="$B/$ARM/$city/native"
-  "$PY_GPU" -u scripts/segmenter_bench.py segment --arm "$ARM" --in "$V" --out "$N" --limit "$LIMIT"
+  "$PY_GPU" -u scripts/segmenter_bench.py segment --arm "$ARM" --in "$V" --out "$N" --limit "$LIMIT" --batch-size "$BATCH"
   for map in $MAPS; do
     Wk="$B/$map/$city/work"
     "$PY_GPU" -u scripts/segmenter_bench.py remap --map "$map" --in "$N" --out "$Wk/labels"

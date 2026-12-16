@@ -319,15 +319,89 @@ def cmd_remap(args):
 
 # --- compare (Mac) -------------------------------------------------------------------------------
 
+#: The pre-registered rule (docs/segmenter-bench.md, section 1).
+RULE_LAURENS_DISC = 0.72
+RULE_LAURENS_DISC_CI_LO = 0.50
+RULE_NEAR_PRECISION_GAIN = 0.10
+RULE_MAX_AUC_LOSS = 0.02
+RULE_SWAP_MAX = 0.55
+
+
+def arm_readings(root, arm):
+    """The pre-registered readings of one arm from its two metrics.json files, or None if either
+    is missing. Laurens thresholded numbers are NOT read: nosidewalk_laurens.py freezes the
+    baseline's Seattle tau, which is not this arm's."""
+    sea_p, lau_p = root / arm / 'seattle' / 'metrics.json', root / arm / 'laurens' / 'metrics.json'
+    if not (sea_p.exists() and lau_p.exists()):
+        return None
+    sea = json.loads(sea_p.read_text(encoding='utf-8'))
+    lau = json.loads(lau_p.read_text(encoding='utf-8'))
+    pr, ci, var = sea['primary'], sea['ci95'], sea['variants']
+    desc, pt = lau['descriptive'], lau['populations']['all']['point']
+    return {
+        'arm': arm,
+        'sea_auc_w': pr['auc_w'], 'sea_auc_ci': ci['auc_w'],
+        'sea_disc_auc': pr['disc_auc'], 'sea_disc_ci': ci['disc_auc'],
+        'sea_precision_w': pr['precision_w'], 'sea_recall_w': pr['recall_w'],
+        'sea_swap_disc_auc': pr['swap_disc_auc'],
+        'sea_near_precision': var['gsv/q75/near/walk_share']['precision'],
+        'sea_sidewalk_only_auc': var['gsv/q75/all/sidewalk_share']['auc'],
+        'lau_gsv_auc': pt['truth|gsv|auc'], 'lau_mly_auc': pt['truth|mly|auc'],
+        'lau_gsv_disc_auc': desc['discordant|gsv']['auc'],
+        'lau_gsv_disc_ci': desc['discordant|gsv']['auc_ci95'],
+        'lau_mly_disc_auc': desc['discordant|mly']['auc'],
+    }
+
+
+def decide(base, r):
+    """(qualifies, reasons) under the pre-registered rule."""
+    a = (r['lau_gsv_disc_auc'] >= RULE_LAURENS_DISC
+         and r['lau_gsv_disc_ci'][0] > RULE_LAURENS_DISC_CI_LO)
+    b = r['sea_near_precision'] >= base['sea_near_precision'] + RULE_NEAR_PRECISION_GAIN
+    c = r['sea_auc_w'] >= base['sea_auc_w'] - RULE_MAX_AUC_LOSS
+    swap = r['sea_swap_disc_auc'] <= RULE_SWAP_MAX
+    return (a or b) and c and swap, {'laurens_disc': a, 'near_precision': b,
+                                     'no_auc_loss': c, 'swap_collapses': swap}
+
+
 def cmd_compare(args):
-    """Print one markdown table from each <root>/<arm>/<city>/metrics.json (paths as written by
-    the two score commands); missing files are reported, not skipped silently."""
+    """One markdown table across arms plus the rule's verdict; the baseline is `baseline`."""
     root = Path(args.root)
-    for metrics in sorted(root.glob('*/*/metrics.json')):
-        arm, city = metrics.parent.parent.name, metrics.parent.name
-        print(f'## {arm} / {city}\n{metrics}\n')
-    if not any(root.glob('*/*/metrics.json')):
-        print(f'no metrics.json under {root}')
+    arms = sorted(p.name for p in root.iterdir() if p.is_dir())
+    rows = {a: arm_readings(root, a) for a in arms}
+    missing = [a for a, r in rows.items() if r is None]
+    base = rows.get('baseline')
+    if base is None:
+        raise SystemExit('no baseline readings')
+
+    def f(x):
+        return f'{x:.3f}'
+
+    def fc(x, c):
+        return f'{x:.3f} [{c[0]:.2f}, {c[1]:.2f}]'
+
+    print('| arm | Sea AUC_w | Sea disc AUC | Sea P / R at dev tau | Sea near-band P | Sea swap disc '
+          '| Sea sidewalk-only AUC | Lau GSV AUC | Lau GSV disc AUC | Lau Mly AUC | Lau Mly disc '
+          '| replaces? |')
+    print('|' + '---|' * 12)
+    order = ['baseline'] + [a for a in arms if a != 'baseline' and rows[a]]
+    for a in order:
+        r = rows[a]
+        if a == 'baseline':
+            verdict = '—'
+        elif a.endswith('-paths'):
+            verdict = 'variant (not eligible)'
+        else:
+            ok, why = decide(base, r)
+            verdict = ('**yes**' if ok else 'no') + ' (' + ', '.join(
+                f'{k}={"y" if v else "n"}' for k, v in why.items()) + ')'
+        print(f"| {a} | {fc(r['sea_auc_w'], r['sea_auc_ci'])} | {fc(r['sea_disc_auc'], r['sea_disc_ci'])} "
+              f"| {f(r['sea_precision_w'])} / {f(r['sea_recall_w'])} | {f(r['sea_near_precision'])} "
+              f"| {f(r['sea_swap_disc_auc'])} | {f(r['sea_sidewalk_only_auc'])} | {f(r['lau_gsv_auc'])} "
+              f"| {fc(r['lau_gsv_disc_auc'], r['lau_gsv_disc_ci'])} | {f(r['lau_mly_auc'])} "
+              f"| {f(r['lau_mly_disc_auc'])} | {verdict} |")
+    if missing:
+        print(f'\nnot yet scored: {", ".join(missing)}')
 
 
 def main(argv=None):
