@@ -341,8 +341,14 @@ def test_empty_pano_has_one_far_band_box():
     rec = build(g, empty_ok=True).record
     assert rec['supervision'] == 'empty'
     assert [e['box'] for e in rec['ignores']] == [list(hl.FAR_BAND_BOX)]
-    # the trainer boxes rows floor(y_top * 512) .. ceil(y_bottom * 512): 0..271, never the first band row
-    assert math.ceil(hl.FAR_BAND_BOX[3] * H) == hl.BAND_ROWS[0] - 1
+    # the trainer boxes rows floor(y_top * 512) .. ceil(y_bottom * 512): 0..271, never the first band row,
+    # read from the value as exported (rounded to FLOAT_DP), not the constant
+    js = json.loads(json.dumps(hl.rampnet_json(rec, REC, 'dc')))
+    yb = js['supervision']['ignore_boxes'][0][3]
+    assert yb == round(yb, hl.FLOAT_DP)
+    assert math.ceil(yb * H) == hl.BAND_ROWS[0] - 1
+    lab = json.loads(json.dumps(hl.rounded(rec)))
+    assert math.ceil(lab['ignores'][0]['box'][3] * H) == hl.BAND_ROWS[0] - 1
 
 
 def test_empty_pano_boxes_unsure_and_lane_cards_and_uncarded_detections():
@@ -405,7 +411,7 @@ def test_rampnet_empty_mapping():
     js = hl.rampnet_json(rec, REC, 'dc')
     sup = js['supervision']
     assert sup['mode'] == 'dense_ignore' and js['curb_ramp_points_normalized'] == []
-    assert sup['ignore_boxes'][0] == [0.0, 1.0, 0.0, round(271 / 512, 6)]
+    assert sup['ignore_boxes'][0] == [0.0, 1.0, 0.0, 0.529296]
     assert sup['ignore_boxes'][1][0] > sup['ignore_boxes'][1][1]
     assert sup['negative_points'] == [[0.5, round(ry(330), 6)]]
     assert 'ignore_points' not in sup
@@ -557,6 +563,12 @@ def test_expect_sha256_refuses_a_changed_input(tmp_path):
     root = _write_root(tmp_path)
     with pytest.raises(SystemExit, match='plan'):
         hl.main(_args(root, tmp_path / 'o', '--expect-sha256', 'plan=' + '0' * 64))
+    with pytest.raises(SystemExit, match='more than once'):
+        hl.main(_args(root, tmp_path / 'o', '--expect-sha256', 'plan=' + '0' * 64, '--expect-sha256', 'plan=' + '1' * 64))
+    with pytest.raises(SystemExit, match='not inputs'):
+        hl.main(_args(root, tmp_path / 'o', '--expect-sha256', 'nosuch=' + '0' * 64))
+    with pytest.raises(SystemExit, match='at least 1'):
+        hl.main(_args(root, tmp_path / 'o', '--limit', '0'))
 
 
 @pytest.mark.parametrize('kw,match', [
@@ -573,6 +585,23 @@ def test_end_to_end_refusals(tmp_path, kw, match):
     root = _write_root(tmp_path, **kw)
     with pytest.raises((SystemExit, ValueError), match=match):
         hl.main(_args(root, tmp_path / 'o'))
+
+
+def test_score_refuses_a_non_string_verdict(tmp_path):
+    p = tmp_path / 'e.json'
+    p.write_text(json.dumps({'sheet': 'harvest_j4_244', 'verdicts': {'a': ['crosswalk'], 'b': 'crosswalk'}}))
+    with pytest.raises(SystemExit, match='not a string'):
+        hrs.main(['score', '--export', str(p)])
+
+
+def test_rating_ids_keep_a_dot_in_the_card_id(tmp_path):
+    held = {'mlyh.x_00003': 'a' * 12}
+    ids = [hl.sheet_a_id(c, h) for c, h in held.items()]
+    p = tmp_path / 'r.json'
+    p.write_text(json.dumps({'sheet': 'harvest_j2_244', 'items_sha256_16': review_sheet.items_sha(ids),
+                             'verdicts': {ids[0]: 'crosswalk'}}))
+    assert hl.load_ratings(p, held) == {'mlyh.x_00003': 'crosswalk'}
+    assert hl.parse_rating_verdicts(p)[1] == {'mlyh.x_00003': 'crosswalk'}
 
 
 def test_ratings_export_must_match_the_held_pieces(tmp_path):
@@ -612,6 +641,25 @@ def test_end_to_end_ratings_rebuild(tmp_path):
     hl.main(_args(root, tmp_path / 'b2', '--ratings', str(tmp_path / 'ex.json')))
     rec = [json.loads(x) for x in (tmp_path / 'b2/labels.jsonl').read_text().splitlines()][1]
     assert whys(rec, 'positives') == ['jon_review']
+    # sheet A on the rated build: the same held card (now a jon_review positive), the same items hash,
+    # each crop at the piece window's half-width
+    assert hrs.held_cards(tmp_path / 'b2/labels.jsonl') == [('mlyh_00000', '1002')]
+    (root / 'train/store/10').mkdir(parents=True, exist_ok=True)
+    Image.new('RGB', (2048, 1024), (90, 90, 90)).save(root / 'train/store/10/1002.jpg')
+    # this small piece's window is the default half-width, so widen it to see that the crop follows it
+    seen, real_crop, real_window = [], hrs.crop, hrs.piece_window
+    def spy(img, x, y, mask=None, half_w=hrs.CROP_HALF_W, **kw):
+        seen.append(half_w)
+        return real_crop(img, x, y, mask, half_w=half_w, **kw)
+    hrs.crop, hrs.piece_window = spy, lambda m: real_window(m, min_half=0.2)
+    try:
+        hrs.main(['sheet-a', '--labels-dir', str(tmp_path / 'b2'), '--store-dir', str(root / 'train/store'),
+                  '--out', str(tmp_path / 'sa')])
+    finally:
+        hrs.crop, hrs.piece_window = real_crop, real_window
+    items = json.loads((tmp_path / 'sa/sheet_items.json').read_text())
+    assert items['ids'] == [sid] and items['items_sha256_16'] == man['counts']['held_pieces_sha256_16']
+    assert seen == [0.2, 0.2]
     exp['verdicts'] = {'mlyh_00000.' + '0' * 12: 'crosswalk'}       # rated against another piece
     exp['items_sha256_16'] = review_sheet.items_sha(exp['verdicts'])
     (tmp_path / 'ex.json').write_text(json.dumps(exp))
@@ -867,6 +915,36 @@ def test_piece_window_holds_the_whole_piece():
     assert hrs.piece_window(small)[2] == hrs.CROP_HALF_W
 
 
+def test_piece_window_splits_at_the_largest_gap():
+    # columns 0..9 and 12..29: the first empty column (10) is inside the piece; the largest gap is 30..1023
+    m = np.zeros((H, W), bool)
+    m[300:310, 0:10] = True
+    m[300:310, 12:30] = True
+    x, y, half = hrs.piece_window(m)
+    assert half == hrs.CROP_HALF_W and x == pytest.approx(15 / W)
+    m = np.roll(m, -5, axis=1)                                 # the same piece across the seam
+    x, _, half = hrs.piece_window(m)
+    assert half == hrs.CROP_HALF_W and hl.wrap_dx(x, 10 / W) < 1e-9
+
+
+def test_piece_window_widens_for_a_tall_narrow_piece():
+    m = np.zeros((H, W), bool)
+    m[272:396, 500:504] = True                                 # the whole band, 124 rows, 4 columns
+    x, y, half = hrs.piece_window(m, margin=0.02)
+    assert half == pytest.approx(124 / H / 4 + 0.02) and half > hrs.CROP_HALF_W
+    assert y == pytest.approx(334 / H)
+
+
+def test_piece_hash_tells_masks_apart():
+    a = np.zeros((H, W), bool)
+    a[300:310, 500:520] = True
+    b = a.copy()
+    b[300, 500] = False
+    assert hl.piece_hash(a) == hl.piece_hash(a.copy()) == hl.piece_hash(a.astype(np.uint8) * 255)
+    assert hl.piece_hash(a) != hl.piece_hash(b)
+    assert hl.piece_hash(np.zeros((8, 16), bool)) != hl.piece_hash(np.zeros((16, 8), bool))
+
+
 # --- Jon's decisions, 2026-12-16 ----------------------------------------------------------------
 
 
@@ -879,11 +957,45 @@ def test_demotion_cascades_strictly_to_a_fixpoint():
     b = card(g, 'det', cx(540), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00002')
     c = card(g, 'det', cx(580), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00004')
     far = card(g, 'det', cx(700), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00005')
-    for order in ([u, a, b, c, far], [far, c, b, a, u]):
-        rec = build(g, [], order).record
-        assert [e['card_id'] for e in rec['negatives']] == ['mlyh_00005']
-        rounds = {e['card_id']: e.get('demotion_round', 0) for e in rec['ignores'] if e['why'].startswith('negative')}
-        assert rounds == {'mlyh_00003': 0, 'mlyh_00002': 1, 'mlyh_00004': 2}
+    # build_pano sorts cards by id, so vary the order by permuting the ids, not the list
+    names = ['u', 'a', 'b', 'c', 'far']
+    for perm in ([1, 3, 2, 4, 5], [5, 4, 3, 2, 1], [2, 5, 1, 3, 4]):
+        cs = [dict(x, card_id=f'mlyh_{i:05d}') for x, i in zip([u, a, b, c, far], perm)]
+        idn = {f'mlyh_{i:05d}': n for n, i in zip(names, perm)}
+        rec = build(g, [], cs).record
+        assert [idn[e['card_id']] for e in rec['negatives']] == ['far']
+        rounds = {idn[e['card_id']]: e.get('demotion_round', 0) for e in rec['ignores'] if e['why'].startswith('negative')}
+        assert rounds == {'a': 0, 'b': 1, 'c': 2}
+
+
+def test_cascade_is_seeded_by_every_demotion_rule():
+    # near positive: A is 38 px from the positive point; B is 40 px from A, 76 px from the piece
+    g = paint(grid(), range(300, 305), range(500, 505))
+    c, p = inv(g, cx(502), ry(302), 'crosswalk')
+    a = card(g, 'det', cx(540), ry(302), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    b = card(g, 'det', cx(580), ry(302), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00010')
+    rec = build(g, [p], [c, a, b]).record
+    got = {e['card_id']: (e['why'], e.get('demotion_round', 0)) for e in rec['ignores']}
+    assert rec['negatives'] == []
+    assert got['mlyh_00009'] == ('negative_near_positive', 0) and got['mlyh_00010'] == ('negative_near_unresolved', 1)
+    # disc on paint: A's 30 px disc touches the paint at 25 px; B is 40 px from A and 65 px from the paint
+    g = paint(grid(), [320], [525])
+    a = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00011')
+    b = card(g, 'det', cx(460), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00012')
+    rec = build(g, [], [a, b]).record
+    got = {e['card_id']: (e['why'], e.get('demotion_round', 0)) for e in rec['ignores']}
+    assert rec['negatives'] == []
+    assert got['mlyh_00011'] == ('negative_disc_on_paint', 0) and got['mlyh_00012'] == ('negative_near_unresolved', 1)
+
+
+def test_demotion_margin_covers_six_place_rounding():
+    # a negative 0.0500015 from a positive on raw floats can round to within 0.05; it must be demoted
+    assert hl.DEMOTE_EPS >= 2e-6
+    g = grid()
+    neg = card(g, 'det', 0.5 + 0.0500015, ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00021')
+    other = card(g, 'det', 0.5, ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00020')
+    rec = build(g, [], [neg, other]).record
+    assert rec['negatives'] == []
 
 
 def test_projection_match_wraps_the_seam():

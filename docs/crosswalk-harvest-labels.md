@@ -76,8 +76,9 @@ largest Vistas paint piece near the projection. Vistas-blank positives stay igno
   `paint_no_piece_share_lt16` (the split share has) and `paint_no_piece_cap_lt16` (the cap cut it
   below 16).
 - **Point** *(dated decision)*: the circular mean in x and mean in y of the piece's cell centres.
-  When that point is off the piece, it snaps to the nearest piece cell. Every x the builder writes is
-  in [0, 1), also after rounding to 6 places.
+  When that point is off the piece, it snaps to the nearest piece cell. Every piece point x and
+  ignore-box x edge is in [0, 1), also after rounding to 6 places. A card's own x is written as the
+  card builder gave it, so one within 5e-7 of the seam can round to 1.0 (the trainer clamps it).
 
 Known differences from the piece Jon rated in the blind side-by-side (20 to 10 for the Vistas piece
 over SAM):
@@ -126,7 +127,7 @@ the negative into an ignore:
    result is the one fixpoint. A cascaded demotion carries `demotion_round` (1, 2, ...).
 3. `negative_disc_on_paint`: its trainer disc touches any paint.
 
-"Within 0.05" is compared with a 1e-6 margin. Without it, a negative just outside 0.05 on raw floats
+"Within 0.05" is compared with a 2e-6 margin (rounding moves the metric by up to about 1.12e-6). Without it, a negative just outside 0.05 on raw floats
 could round to just inside at 6 places and stop the export.
 
 The builder re-asserts that every det and vis card is more than 0.03 from every projection, using
@@ -136,9 +137,10 @@ the full recomputed list. It uses the card builder's metric, which counts y in h
 
 - **`empty`**: `empty_ok` (no paint below the horizon, E strata), no Opus `crosswalk` card and no
   in-band projection. In RampNet this is `dense_ignore`, with these ignore boxes:
-  - one box for everything above the gate *(dated decision)*: `[0, 1, 0, 271/512]`. The trainer boxes
+  - one box for everything above the gate *(dated decision)*: `[0, 1, 0, 0.529296]`. The trainer boxes
     rows `floor(y_top * 512)` to `ceil(y_bottom * 512)`, so a `y_bottom` of the gate itself would also
-    ignore row 272, the first in-band row;
+    ignore row 272, the first in-band row. 271/512 rounds up to 0.529297 at 6 places, which reads as
+    row 272 too, so `y_bottom` is 271/512 rounded down (amendment, PR 245 review 2);
   - a box of half-size 0.05 widths (so 0.1 in heights) around each unsure, lane or stop card;
   - the same box around each uncarded in-band crosswalk_s4 detection at conf >= 0.23 *(dated
     decision)*.

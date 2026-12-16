@@ -94,17 +94,19 @@ RATING_VERDICTS = ('crosswalk', 'not_crosswalk', 'cant_tell')
 NEXT_STAGE_WHYS = ('crosswalk_no_inventory', 'vistas_blank_positive')
 BOXED_WHYS = ('unsure', 'lane_or_stop', 'uncarded_detection')
 # Everything above the gate. The trainer's box covers rows floor(y_top * 512) to ceil(y_bottom * 512)
-# inclusive, so the box ends at row 271 / 512: a y_bottom of GATE (row 272) would also ignore the
-# first in-band row.
-FAR_BAND_BOX = (0.0, 1.0, 0.0, (BAND_ROWS[0] - 1) / GRID_H)
+# inclusive, so the box must end at row 271: a y_bottom of GATE (row 272) would also ignore the first
+# in-band row. 271 / 512 = 0.529296875 itself rounds up to 0.529297 at FLOAT_DP places, which the
+# trainer reads as row 272 again (PR 245 review 2), so y_bottom is 271 / 512 rounded DOWN at FLOAT_DP.
+FAR_BAND_BOX = (0.0, 1.0, 0.0, math.floor((BAND_ROWS[0] - 1) / GRID_H * 10 ** FLOAT_DP) / 10 ** FLOAT_DP)
 # Sparse panos list the ignores within this many heatmap px of a positive point: an ignore point
 # zeroes the cells of its 30 px disc that are nearer it than every positive, so one up to twice the
 # disc radius away still reaches into a positive's disc. (Dated amendment 2026-12-16: the plan said
 # 30 px, PR 245 review finding 1.)
 IGNORE_POINT_PX = 2 * NEG_DISC_PX
 # Demotions compare raw floats; this margin keeps a negative that rounds to within R_OPUS of a
-# positive at FLOAT_DP places from reaching the export's refusal (about 1e-6 wide).
-DEMOTE_EPS = 1e-6
+# positive at FLOAT_DP places from reaching the export's refusal. Rounding moves this metric by up to
+# about 1.12e-6 (PR 245 review 2), so the margin is 2e-6.
+DEMOTE_EPS = 2e-6
 
 CONSTANTS = {k: globals()[k] for k in (
     'GATE', 'RIG', 'SEND_CONF', 'GRID_H', 'GRID_W', 'BAND_ROWS', 'PAINT_CLASSES', 'R_PAINT', 'R_OPUS',
@@ -697,7 +699,7 @@ def parse_rating_verdicts(path):
     for sid, v in verdicts.items():
         if v is not None and v not in RATING_VERDICTS:
             raise SystemExit(f'{path}: unknown verdict {v!r} for {sid}; known: {RATING_VERDICTS}')
-        out[str(sid).split('.', 1)[0]] = v
+        out[str(sid).rsplit('.', 1)[0]] = v
     return d, out
 
 
@@ -716,7 +718,7 @@ def load_ratings(path, held):
     extra = sorted(set(d['verdicts']) - ids)
     if extra:
         raise SystemExit(f'{path}: {len(extra)} rated ids are not held pieces of this build, e.g. {extra[0]}')
-    return {sid.split('.', 1)[0]: v for sid, v in d['verdicts'].items()}
+    return {sid.rsplit('.', 1)[0]: v for sid, v in d['verdicts'].items()}
 
 
 def read_jsonl(path):
@@ -934,6 +936,9 @@ def build(a, out):
             inventory[area] = []
     ratings = parse_rating_verdicts(a.ratings)[1] if a.ratings else None
     expect = dict(a.expect_sha256 or [])
+    names = [k for k, _ in a.expect_sha256 or []]
+    if len(names) != len(expect):
+        raise SystemExit(f'--expect-sha256 names {sorted({k for k in names if names.count(k) > 1})} more than once')
 
     def check_expected(names):
         for k in names:

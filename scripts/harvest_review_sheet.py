@@ -60,8 +60,11 @@ def piece_window(mask, min_half=CROP_HALF_W, margin=0.02):
     both axes (a square crop is 4 * half_w tall in pano heights). half_w is capped at 0.5."""
     h, w = mask.shape
     cols = mask.any(axis=0)
-    empty = np.flatnonzero(~cols)
-    shift = int(empty[0]) if len(empty) else 0
+    occ = np.flatnonzero(cols)
+    # Start the span just after the largest empty gap (circular), so a piece with an internal gap
+    # that touches column 0 is not read as spanning the pano (PR 245 review 2). Ties: the first gap.
+    gaps = np.diff(np.r_[occ, occ[0] + w])
+    shift = int(occ[(int(np.argmax(gaps)) + 1) % len(occ)])
     rc = np.flatnonzero(np.roll(cols, -shift))
     c0, c1 = int(rc[0]), int(rc[-1]) + 1
     rows = np.flatnonzero(mask.any(axis=1))
@@ -236,6 +239,8 @@ def cmd_score(a):
     if d.get('sheet') not in (SHEET_A, SHEET_B):
         raise SystemExit(f"{a.export}: sheet {d.get('sheet')!r} is not {SHEET_A} or {SHEET_B}")
     v = list((d.get('verdicts') or {}).values())
+    if any(x is not None and not isinstance(x, str) for x in v):
+        raise SystemExit(f'{a.export}: a verdict that is not a string')
     unknown = sorted({x for x in v if x is not None} - {k for k, _ in VERDICTS})
     if unknown:
         raise SystemExit(f'{a.export}: unknown verdicts {unknown}')
