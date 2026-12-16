@@ -1,0 +1,601 @@
+"""Crosswalk harvest training-label builder (#244): scripts/harvest_labels.py and the two rating
+sheets' draw (scripts/harvest_review_sheet.py).
+
+Synthetic Vistas grids only (512 x 1024, classes 1 and 2 are crosswalk paint), no network, GPU or
+model. Pixel helpers: column c has centre x = (c + 0.5) / 1024 and row r has centre
+y = (r + 0.5) / 512; the sendable band is rows 272..395.
+"""
+import csv
+import hashlib
+import json
+import math
+
+import numpy as np
+import pytest
+from PIL import Image
+
+import geo
+import harvest_labels as hl
+import harvest_review_sheet as hrs
+import review_sheet
+
+H, W = 512, 1024
+
+
+def cx(c):
+    return (c + 0.5) / W
+
+
+def ry(r):
+    return (r + 0.5) / H
+
+
+def grid():
+    return np.zeros((H, W), np.uint8)
+
+
+def paint(g, rows, cols, cls=1):
+    for r in rows:
+        for c in cols:
+            g[r, c % W] = cls
+    return g
+
+
+def card(g, kind, x, y, verdict, reason='none', card_id=None, feature='', conf=''):
+    return {'card_id': card_id or f'mlyh_{kind}_{int(x * 1e6)}_{int(y * 1e6)}', 'kind': kind,
+            'x': x, 'y': y, 'conf': conf, 'feature': feature,
+            'vistas_xw_002': hl.paint_near(g, x, y), 'verdict': verdict, 'reason_category': reason}
+
+
+def proj(x, y, feature, card_id=None):
+    return {'x': x, 'y': y, 'feature': feature, 'card_id': card_id}
+
+
+def inv(g, x, y, verdict, reason='none', feature='f1', card_id='mlyh_00001'):
+    c = card(g, 'inv', x, y, verdict, reason, card_id=card_id, feature=feature)
+    return c, proj(x, y, feature, card_id)
+
+
+def build(g, projections=(), cards=(), dets=(), empty_ok=False, ratings=None):
+    return hl.build_pano('p', g, list(projections), list(cards), dets=list(dets), empty_ok=empty_ok,
+                         ratings=ratings)
+
+
+def whys(rec, field):
+    return [e['why'] for e in rec[field]]
+
+
+# --- 11. constants frozen by prep_opus ------------------------------------------------------
+
+
+def test_gate_and_rig_equal_the_literals_prep_opus_froze():
+    assert hl.GATE == 0.5 + 5.625 / 180
+    assert hl.RIG == 0.5 + 49 / 180
+    assert hl.BAND_ROWS == (272, 396)
+    assert (hl.R_PAINT, hl.R_OPUS, hl.MIN_SEP, hl.MIN_PIECE_PX) == (0.02, 0.05, 0.03, 16)
+    assert (hl.PIECE_RADIUS_M, hl.CAMERA_HEIGHT_M, hl.NEG_DISC_PX) == (9.0, 2.6, 30)
+
+
+# --- 1. paint_near ------------------------------------------------------------------------
+
+
+def test_paint_near_radius_edge():
+    g = paint(grid(), [300], [520])           # centre 520.5: 20 px from 500.5
+    assert hl.paint_near(g, 500.5 / W, ry(300)) == 1
+    g = paint(grid(), [300], [521])           # 21 px > 20.48
+    assert hl.paint_near(g, 500.5 / W, ry(300)) == 0
+
+
+def test_paint_near_wraps_the_seam_and_counts_paint_above_the_gate():
+    g = paint(grid(), [300], [1023])
+    assert hl.paint_near(g, cx(0), ry(300)) == 1
+    g = paint(grid(), [262], [500])           # above the gate row (272), 10 rows from the point
+    assert hl.paint_near(g, cx(500), ry(272)) == 1
+
+
+def test_disc_mask_agrees_with_paint_near():
+    rng = np.random.default_rng(7)
+    for _ in range(40):
+        g = (rng.random((H, W)) < 0.0005).astype(np.uint8)
+        x, y = rng.random(), hl.GATE + rng.random() * (hl.RIG - hl.GATE)
+        assert int((hl.paint_mask(g) & hl.disc_mask(x, y, hl.R_PAINT)).any()) == hl.paint_near(g, x, y)
+
+
+# --- 2. components --------------------------------------------------------------------------
+
+
+def test_seam_straddling_paint_is_one_component():
+    g = paint(grid(), range(300, 304), list(range(1020, 1024)) + [0, 1, 2, 3])
+    lab, n = hl.label_components(hl.paint_mask(g))
+    assert n == 1
+
+
+def test_components_are_8_connected_including_across_the_seam():
+    g = grid()
+    g[300, 500] = g[301, 501] = 1                       # diagonal neighbours
+    g[310, 1023] = g[311, 0] = 2                        # diagonal across the seam
+    lab, n = hl.label_components(hl.paint_mask(g))
+    assert n == 2
+    assert lab[300, 500] == lab[301, 501] and lab[310, 1023] == lab[311, 0]
+
+
+def test_components_are_labelled_before_the_band_clip():
+    # A U: two bars in the band joined by a bar above the gate. One component, so one piece holds both bars.
+    g = paint(grid(), range(262, 290), [500, 501])
+    paint(g, range(262, 290), [510, 511])
+    paint(g, [262, 263], range(500, 512))
+    c, p = inv(g, cx(505), ry(280), 'crosswalk')
+    rec = build(g, [p], [c]).record
+    assert whys(rec, 'positives') == ['inventory_paint']
+    piece = build(g, [p], [c]).pieces == 1
+    assert piece[280, 500] and piece[280, 511] and not piece[262, 505]   # both bars; the bridge is clipped off
+
+
+@pytest.mark.parametrize('npx,positive', [(15, False), (16, True)])
+def test_piece_needs_16_in_band_pixels(npx, positive):
+    g = paint(grid(), range(260, 272), [500])           # 12 px above the gate never count
+    paint(g, range(272, 272 + npx), [500])
+    c, p = inv(g, cx(500), ry(280), 'crosswalk')
+    rec = build(g, [p], [c]).record
+    assert whys(rec, 'positives' if positive else 'ignores') == (['inventory_paint'] if positive
+                                                                  else ['paint_no_piece'])
+
+
+# --- 3. largest-near selection, snap, other paint -------------------------------------------
+
+
+def test_largest_near_component_wins_over_the_nearer_one():
+    g = paint(grid(), range(300, 305), range(503, 506))      # small, adjacent to the projection
+    paint(g, range(300, 320), range(512, 520))               # large, farther (still inside 20.48 px)
+    c, p = inv(g, cx(500), ry(302), 'crosswalk')
+    res = build(g, [p], [c])
+    assert res.pieces[310, 515] == 1 and res.pieces[302, 504] == 255
+
+
+def test_largest_tie_goes_to_the_nearer_then_the_lower_first_pixel():
+    g = paint(grid(), range(300, 304), range(504, 508))      # 16 px, 4 px away
+    paint(g, range(300, 304), range(489, 493))               # 16 px, 8 px away
+    c, p = inv(g, cx(500), ry(301), 'crosswalk')
+    assert build(g, [p], [c]).pieces[301, 505] == 1
+    g = paint(grid(), range(300, 304), range(504, 508))      # equidistant: 4 px each side
+    paint(g, range(300, 304), range(493, 497))
+    c, p = inv(g, 500.5 / W, ry(301), 'crosswalk')
+    lab, _ = hl.label_components(hl.paint_mask(g))
+    assert hl.choose_largest(lab, sorted({lab[301, 494], lab[301, 505]}), 500.5 / W, ry(301)) == lab[300, 493]
+
+
+def test_point_snaps_onto_the_piece_when_its_centre_is_off_the_paint():
+    # A ring: the centre is empty.
+    g = paint(grid(), [300, 301, 318, 319], range(500, 520))
+    paint(g, range(300, 320), [500, 501, 518, 519])
+    c, p = inv(g, cx(510), ry(302), 'crosswalk')
+    res = build(g, [p], [c])
+    pos = res.record['positives'][0]
+    assert res.pieces[int(pos['y'] * H), int(pos['x'] * W)] == 1
+
+
+def test_circular_mean_in_x_across_the_seam():
+    g = paint(grid(), range(300, 310), [1022, 1023, 0, 1])
+    pt = hl.piece_point(hl.paint_mask(g))
+    assert min(pt[0], 1 - pt[0]) < 1.0 / W
+
+
+# --- 4. split and cap -----------------------------------------------------------------------
+
+
+def test_split_between_two_projections_with_an_uncarded_seed():
+    g = paint(grid(), range(300, 304), range(400, 440))      # one bar
+    c, p = inv(g, cx(402), ry(301), 'crosswalk')
+    other = proj(cx(437), ry(301), 'f2')                       # uncarded: lost its card to the separation cap
+    res = build(g, [p, other], [c])
+    piece = res.pieces == 1
+    assert piece[301, 401] and not piece[301, 438]
+    assert res.pieces[301, 438] == 255
+    assert 'uncarded_projection' in whys(res.record, 'ignores')
+
+
+def _pose(heading):
+    return geo.pano_pose({'lat': 40.0, 'lng': -75.0, 'camera_heading': heading, 'camera_pitch': None,
+                          'camera_roll': None, 'source': 'mapillary'})
+
+
+@pytest.mark.parametrize('a,b', [((0.40, 0.62), (0.43, 0.60)), ((0.98, 0.70), (0.03, 0.66)),
+                                 ((0.55, 0.58), (0.50, 0.75))])
+def test_closed_form_ground_distance_matches_geo_on_a_nonzero_heading(a, b):
+    pose = _pose(73.0)
+    ga = geo.detection_ground_point(pose, *a, camera_height=2.6, apply_pose=False)
+    gb = geo.detection_ground_point(pose, *b, camera_height=2.6, apply_pose=False)
+    d_geo = geo.haversine_m(ga.lat, ga.lng, gb.lat, gb.lng)
+    assert abs(hl.ground_distance_m(*a, *b) - d_geo) < 0.01
+
+
+def test_cap_mask_is_the_9m_disc():
+    x, y = cx(600), ry(330)
+    m = hl.ground_cap_mask(x, y)
+    for r, c in [(330, 600), (300, 610), (390, 620), (280, 600), (330, 700)]:
+        assert m[r, c] == (hl.ground_distance_m(x, y, cx(c), ry(r)) <= 9.0)
+    assert not m[:256].any()                                    # at or above the horizon: never
+
+
+def test_cap_keeps_the_piece_whole_when_it_would_empty_it():
+    g = paint(grid(), range(272, 276), range(495, 505))        # 24.6 to 26.4 m out
+    c, p = inv(g, cx(500), ry(292), 'crosswalk')                # 15 m out: every paint cell > 9 m away
+    res = build(g, [p], [c])
+    assert whys(res.record, 'positives') == ['inventory_paint']
+    assert (res.pieces == 1).sum() == 40
+
+
+# --- 5. the 2.4 table ---------------------------------------------------------------------
+
+
+def _inv_case(painted, verdict, reason='none', ratings=None):
+    g = paint(grid(), range(300, 310), range(500, 510)) if painted else grid()
+    c, p = inv(g, cx(504), ry(304), verdict, reason)
+    rec = build(g, [p], [c], ratings=ratings).record
+    return whys(rec, 'positives'), whys(rec, 'ignores'), whys(rec, 'negatives')
+
+
+@pytest.mark.parametrize('painted,verdict,reason,ratings,want_pos,want_ign', [
+    (True, 'crosswalk', 'none', None, ['inventory_paint'], []),
+    (True, 'unsure', 'other', None, ['inventory_paint'], []),
+    (True, 'not_crosswalk', 'lane_marking', None, [], ['pending_review']),
+    (True, 'not_crosswalk', 'lane_marking', {'mlyh_00001': 'crosswalk'}, ['jon_review'], []),
+    (True, 'not_crosswalk', 'lane_marking', {'mlyh_00001': 'not_crosswalk'}, [], ['jon_not_crosswalk']),
+    (True, 'not_crosswalk', 'lane_marking', {'mlyh_00001': 'cant_tell'}, [], ['jon_cant_tell']),
+    (True, 'not_crosswalk', 'lane_marking', {'mlyh_00001': None}, [], ['pending_review']),
+    (False, 'crosswalk', 'none', None, [], ['vistas_blank_positive']),
+    (False, 'not_crosswalk', 'car_roof', None, [], ['inventory_unconfirmed']),
+    (False, 'unsure', 'other', None, [], ['inventory_unconfirmed']),
+])
+def test_inventory_card_outcomes(painted, verdict, reason, ratings, want_pos, want_ign):
+    pos, ign, neg = _inv_case(painted, verdict, reason, ratings)
+    assert (pos, ign, neg) == (want_pos, want_ign, [])     # an inv card never becomes a negative
+
+
+def test_inventory_card_with_paint_but_no_qualifying_piece():
+    g = paint(grid(), range(300, 303), range(500, 505))     # 15 px
+    c, p = inv(g, cx(502), ry(301), 'crosswalk')
+    assert whys(build(g, [p], [c]).record, 'ignores') == ['paint_no_piece']
+
+
+@pytest.mark.parametrize('kind,painted,verdict,reason,want', [
+    ('det', False, 'not_crosswalk', 'car_roof', 'negative'),
+    ('det', False, 'not_crosswalk', 'shadow', 'negative'),
+    ('vis', False, 'not_crosswalk', 'other', 'negative'),      # the hashed rule names det and vis
+    ('det', False, 'not_crosswalk', 'lane_marking', 'lane_or_stop'),
+    ('det', False, 'not_crosswalk', 'stop_line', 'lane_or_stop'),
+    ('vis', True, 'not_crosswalk', 'stop_line', 'lane_or_stop'),
+    ('det', True, 'not_crosswalk', 'car_roof', 'not_crosswalk_on_paint'),
+    ('vis', True, 'not_crosswalk', 'other', 'not_crosswalk_on_paint'),
+    ('det', True, 'crosswalk', 'none', 'crosswalk_no_inventory'),
+    ('vis', True, 'crosswalk', 'none', 'crosswalk_no_inventory'),
+    ('det', False, 'crosswalk', 'none', 'crosswalk_no_inventory'),
+    ('det', False, 'unsure', 'car_roof', 'unsure'),
+])
+def test_det_and_vis_card_outcomes(kind, painted, verdict, reason, want):
+    g = paint(grid(), range(300, 304), range(500, 504)) if painted else grid()
+    c = card(g, kind, cx(501), ry(301), verdict, reason, conf=0.5 if kind == 'det' else '')
+    rec = build(g, [], [c]).record
+    if want == 'negative':
+        assert whys(rec, 'negatives') == ['opus_not_crosswalk'] and rec['ignores'] == []
+    else:
+        assert whys(rec, 'ignores') == [want] and rec['negatives'] == []
+
+
+def test_det_card_on_a_positive_component_adds_no_rampnet_ignore():
+    g = paint(grid(), range(300, 320), range(500, 560))
+    c, p = inv(g, cx(505), ry(305), 'crosswalk')
+    d = card(g, 'det', cx(545), ry(310), 'crosswalk', conf=0.6, card_id='mlyh_00002')
+    rec = build(g, [p], [c, d]).record
+    ign = [e for e in rec['ignores'] if e['card_id'] == 'mlyh_00002'][0]
+    assert ign['why'] == 'crosswalk_no_inventory' and ign['on_positive_component']
+    js = hl.rampnet_json(rec, {'lat': 40.0, 'lng': -75.0, 'capture_date': '2021-01'}, 'dc')
+    assert js['supervision']['ignore_points'] == []
+
+
+# --- 6. negative demotions ----------------------------------------------------------------
+
+
+def test_negative_near_a_positive_point_is_demoted():
+    g = paint(grid(), range(300, 305), range(500, 505))
+    c, p = inv(g, cx(502), ry(302), 'crosswalk')
+    n = card(g, 'det', cx(540), ry(302), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    assert n['vistas_xw_002'] == 0
+    rec = build(g, [p], [c, n]).record
+    assert rec['negatives'] == [] and 'negative_near_positive' in whys(rec, 'ignores')
+
+
+def test_negative_near_an_unresolved_card_or_projection_is_demoted():
+    g = grid()
+    n = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    u = card(g, 'det', cx(540), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00010')
+    rec = build(g, [], [n, u]).record
+    assert rec['negatives'] == [] and 'negative_near_unresolved' in whys(rec, 'ignores')
+    q = proj(cx(540), ry(330), 'f7')                          # uncarded in-band projection
+    rec = build(g, [q], [n]).record
+    assert rec['negatives'] == [] and 'negative_near_unresolved' in whys(rec, 'ignores')
+
+
+def test_negative_whose_trainer_disc_touches_paint_is_demoted():
+    g = paint(grid(), [320], [525])                           # 25 px: outside 0.02, inside the 30 px disc
+    n = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4)
+    assert n['vistas_xw_002'] == 0
+    rec = build(g, [], [n]).record
+    assert rec['negatives'] == [] and whys(rec, 'ignores') == ['negative_disc_on_paint']
+
+
+def test_two_negatives_side_by_side_both_stay():
+    g = grid()
+    a = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00011')
+    b = card(g, 'det', cx(540), ry(320), 'not_crosswalk', 'shadow', conf=0.4, card_id='mlyh_00012')
+    assert len(build(g, [], [a, b]).record['negatives']) == 2
+
+
+# --- 7. empty panos -------------------------------------------------------------------------
+
+
+def test_empty_pano_has_one_far_band_box():
+    g = paint(grid(), [100], [10])                            # paint above the horizon is allowed
+    rec = build(g, empty_ok=True).record
+    assert rec['supervision'] == 'empty'
+    assert [e['box'] for e in rec['ignores']] == [[0.0, 1.0, 0.0, hl.GATE]]
+
+
+def test_empty_pano_boxes_unsure_and_lane_cards_and_uncarded_detections():
+    g = grid()
+    u = card(g, 'det', 0.99, ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00020')
+    lane = card(g, 'det', 0.5, ry(330), 'not_crosswalk', 'lane_marking', conf=0.3, card_id='mlyh_00021')
+    dets = [[0.25, ry(340), 0.30],            # uncarded, in band, conf >= 0.23: boxed
+            [0.30, ry(340), 0.10],            # below the send threshold: not boxed
+            [0.35, ry(200), 0.90],            # above the gate: not boxed
+            [0.99, ry(320), 0.30]]            # has its card (the unsure one): no second box
+    rec = build(g, [], [u, lane], dets=dets, empty_ok=True).record
+    assert rec['supervision'] == 'empty'
+    boxes = {e['why']: e['box'] for e in rec['ignores'] if 'box' in e and e['why'] != 'far_band'}
+    assert sorted(boxes) == ['lane_or_stop', 'uncarded_detection', 'unsure']
+    xl, xr, yt, yb = boxes['unsure']
+    assert xl > xr and math.isclose(xl, 0.94) and math.isclose(xr, 0.04)    # wraps the seam
+    assert math.isclose(yb - yt, 0.2)                                          # 0.05 widths = 0.1 heights
+    assert boxes['uncarded_detection'][0] == pytest.approx(0.20)
+
+
+def test_empty_pano_with_a_crosswalk_card_or_a_projection_is_demoted():
+    g = grid()
+    xw = card(g, 'det', 0.3, ry(320), 'crosswalk', conf=0.5, card_id='mlyh_00030')
+    neg = card(g, 'det', 0.7, ry(320), 'not_crosswalk', 'car_roof', conf=0.5, card_id='mlyh_00031')
+    assert build(g, [], [xw, neg], empty_ok=True).record['supervision'] == 'sparse'
+    assert build(g, [], [xw], empty_ok=True).record['supervision'] == 'none'
+    q = proj(0.5, ry(320), 'f1')
+    assert build(g, [q], [neg], empty_ok=True).record['supervision'] == 'sparse'
+
+
+# --- 8. RampNet export ----------------------------------------------------------------------
+
+
+REC = {'lat': 40.0, 'lng': -75.0, 'capture_date': '2021-01'}
+
+
+def test_rampnet_sparse_mapping():
+    g = paint(grid(), range(300, 310), range(500, 510))
+    c, p = inv(g, cx(504), ry(304), 'crosswalk')
+    near = card(g, 'det', cx(522), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00040')   # ~24 px away
+    far = card(g, 'det', cx(700), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00041')
+    neg = card(g, 'det', cx(900), ry(330), 'not_crosswalk', 'car_roof', conf=0.3, card_id='mlyh_00042')
+    rec = build(g, [p], [c, near, far, neg]).record
+    js = hl.rampnet_json(rec, REC, 'dc')
+    sup = js['supervision']
+    assert sup['mode'] == 'sparse' and sup['label_type'] == 'Crosswalk'
+    assert len(js['curb_ramp_points_normalized']) == 1 and sup['point_ids'] == ['mlyh:mlyh_00001']
+    assert sup['negative_points'] == [[round(cx(900), 6), round(ry(330), 6)]]
+    assert sup['negative_ids'] == ['mlyh:mlyh_00042']
+    assert sup['ignore_points'] == [[round(cx(522), 6), round(ry(320), 6)]]
+    assert 'ignore_boxes' not in sup
+
+
+def test_rampnet_empty_mapping():
+    g = grid()
+    u = card(g, 'det', 0.99, ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00050')
+    neg = card(g, 'det', 0.5, ry(330), 'not_crosswalk', 'car_roof', conf=0.3, card_id='mlyh_00051')
+    rec = build(g, [], [u, neg], empty_ok=True).record
+    js = hl.rampnet_json(rec, REC, 'dc')
+    sup = js['supervision']
+    assert sup['mode'] == 'dense_ignore' and js['curb_ramp_points_normalized'] == []
+    assert sup['ignore_boxes'][0] == [0.0, 1.0, 0.0, round(hl.GATE, 6)]
+    assert sup['ignore_boxes'][1][0] > sup['ignore_boxes'][1][1]
+    assert sup['negative_points'] == [[0.5, round(ry(330), 6)]]
+    assert 'ignore_points' not in sup
+
+
+def test_rampnet_refuses_a_negative_within_the_trainer_distance():
+    rec = {'pano_id': 'p', 'supervision': 'sparse',
+           'positives': [{'x': 0.5, 'y': 0.6, 'card_id': 'a', 'why': 'inventory_paint'}],
+           'negatives': [{'x': 0.52, 'y': 0.6, 'card_id': 'b', 'why': 'opus_not_crosswalk'}], 'ignores': []}
+    with pytest.raises(ValueError, match='within'):
+        hl.rampnet_json(rec, REC, 'dc')
+
+
+# --- 9. refusals ----------------------------------------------------------------------------
+
+
+def test_refuses_a_sealed_path_component_but_not_the_id_list():
+    with pytest.raises(SystemExit, match='sealed'):
+        hl.check_not_sealed_path('/x/mly_harvest/sealed/records.jsonl')
+    hl.check_not_sealed_path('/x/mly_harvest/selection/sealed_ids.txt')
+
+
+def test_refuses_a_det_card_within_min_sep_of_any_projection():
+    g = grid()
+    d = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4)
+    q = proj(cx(510), ry(320), 'f1')                          # uncarded, 0.01 away
+    with pytest.raises(ValueError, match='0.03'):
+        build(g, [q], [d])
+
+
+def test_refuses_a_flag_mismatch():
+    g = paint(grid(), [320], [505])
+    d = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4)
+    d['vistas_xw_002'] = 0
+    with pytest.raises(ValueError, match='vistas_xw_002'):
+        build(g, [], [d])
+
+
+# --- 10. end to end on a synthetic harvest root ---------------------------------------------
+
+
+PANOS = [('1001', 'areaa', 'E', 1), ('1002', 'areaa', 'C', 0), ('1003', 'areab', 'E', 1)]
+
+
+def _write_root(tmp_path, *, sealed=(), split='train', drop_result=None, dup_result=None,
+                bad_verdict=None, bad_reason=None, flip_flag=None, bad_n_proj=False):
+    root = tmp_path / 'root'
+    for d in ('opus/results', 'train/vistas/train', 'vectors/areaa', 'vectors/areab', 'selection', 'train/store'):
+        (root / d).mkdir(parents=True, exist_ok=True)
+    (root / 'PLAN.md').write_text('plan\n')
+    (root / 'selection/sealed_ids.txt').write_text(''.join(f'{s}\n' for s in ['9999', *sealed]))
+    pose = {'lat': 40.0, 'lng': -75.0, 'camera_heading': 30.0, 'camera_pitch': None, 'camera_roll': None,
+            'source': 'mapillary', 'capture_date': '2021-01'}
+    recs, dets, cards, panos = [], [], [], []
+    # pano 1002 carries one inventory feature with paint under it, a negative det and an unsure det
+    g2 = grid()
+    gp = geo.detection_ground_point(geo.pano_pose(pose), cx(300), ry(330), camera_height=2.6, apply_pose=False)
+    feats = {'type': 'FeatureCollection', 'features': [
+        {'type': 'Feature', 'id': 77, 'geometry': {'type': 'Point', 'coordinates': [gp.lng, gp.lat]},
+         'properties': {}}]}
+    (root / 'vectors/areaa/inventory.geojson').write_text(json.dumps(feats))
+    q = geo.ground_point_to_pano(geo.pano_pose(pose), gp.lat, gp.lng)
+    px, py = q.x_norm % 1.0, q.y_norm
+    paint(g2, range(int(py * H) - 4, int(py * H) + 6), range(int(px * W) - 5, int(px * W) + 6))
+    grids = {'1001': paint(grid(), [100], [5]), '1002': g2, '1003': grid()}
+    n = 0
+    for pid, area, stratum, empty_ok in PANOS:
+        recs.append({'pano_id': pid, 'split': split, 'area': area, 'rig': 'Make|Model|someone', 'seq': 's' + pid,
+                     'stratum': stratum, 'pano': dict(pose, panorama_id=pid)})
+        Image.fromarray(grids[pid]).save(root / 'train/vistas/train' / f'{pid}.png')
+        d = [[cx(800), ry(320), 0.4], [cx(100), ry(330), 0.3]] if pid == '1002' else []
+        if pid == '1003':
+            d = [[0.6, ry(320), 0.5]]
+        dets.append({'pano_id': pid, 'detections': d})
+        pc = []
+        if pid == '1002':
+            pc = [('inv', px, py, '', '77'), ('det', cx(800), ry(320), 0.4, ''), ('det', cx(100), ry(330), 0.3, '')]
+        for kind, x, y, conf, feat in pc:
+            cid = f'mlyh_{n:05d}'
+            cards.append({'n': f'{n:05d}', 'card_id': cid, 'pano_id': pid, 'kind': kind, 'x': x, 'y': y,
+                          'conf': conf, 'feature': feat, 'vistas_xw_002': hl.paint_near(grids[pid], x, y),
+                          'area': area, 'rig': 'Make|Model|someone', 'seq': 's' + pid})
+            n += 1
+        panos.append({'pano_id': pid, 'area': area, 'rig': 'Make|Model|someone', 'seq': 's' + pid,
+                      'stratum': stratum, 'n_inv_proj': (1 + bad_n_proj) if pid == '1002' else 0,
+                      'n_det_send': len(d), 'n_paint_pieces': 0, 'empty_ok': empty_ok})
+    if flip_flag:
+        cards[flip_flag]['vistas_xw_002'] = 1 - cards[flip_flag]['vistas_xw_002']
+    with open(root / 'opus/cards.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(cards[0]))
+        w.writeheader()
+        w.writerows(cards)
+    with open(root / 'opus/panos.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(panos[0]))
+        w.writeheader()
+        w.writerows(panos)
+    verdicts = [('crosswalk', 'none'), ('not_crosswalk', 'car_roof'), ('unsure', 'other')]
+    res = [{'id': c['card_id'], 'type': 'succeeded', 'verdict': v, 'reason_category': r, 'reason': '...'}
+           for c, (v, r) in zip(cards, verdicts)]
+    # the unsure det at x=100 px is 700 px from the negative at 800 px, so the negative stays
+    if bad_verdict:
+        res[1]['verdict'] = 'maybe'
+    if bad_reason:
+        res[1]['reason_category'] = 'pothole'
+    if dup_result:
+        res.append(dict(res[0]))
+    if drop_result is not None:
+        res.pop(drop_result)
+    (root / 'opus/results/r.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in res))
+    (root / 'train/records.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in recs))
+    (root / 'train/dets_s4.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in dets))
+    return root
+
+
+def _args(root, out, *extra):
+    return ['--root', str(root), '--opus-results', str(root / 'opus/results/r.jsonl'), '--out', str(out), *extra]
+
+
+def test_end_to_end_build_is_deterministic_and_fully_hashed(tmp_path):
+    root = _write_root(tmp_path)
+    a, b = tmp_path / 'a', tmp_path / 'b'
+    hl.main(_args(root, a))
+    hl.main(_args(root, b))
+    files_a = sorted(p.relative_to(a).as_posix() for p in a.rglob('*') if p.is_file())
+    files_b = sorted(p.relative_to(b).as_posix() for p in b.rglob('*') if p.is_file())
+    assert files_a == files_b
+    for f in files_a:
+        assert (a / f).read_bytes() == (b / f).read_bytes(), f
+    sums = dict(reversed(line.split('  ', 1)) for line in (a / 'SHA256SUMS').read_text().splitlines())
+    assert set(sums) == set(files_a) - {'SHA256SUMS'}
+    for f, h in sums.items():
+        assert hashlib.sha256((a / f).read_bytes()).hexdigest() == h
+    man = json.loads((a / 'MANIFEST.json').read_text())
+    assert {'cards', 'panos', 'opus_results', 'records', 'dets_s4', 'sealed_ids', 'plan',
+            'inventory:areaa', 'vistas'} <= set(man['inputs'])
+    labels = [json.loads(x) for x in (a / 'labels.jsonl').read_text().splitlines()]
+    assert [r['pano_id'] for r in labels] == ['1001', '1002', '1003']
+    sup = {r['pano_id']: r['supervision'] for r in labels}
+    assert sup == {'1001': 'empty', '1002': 'sparse', '1003': 'empty'}
+    r2 = labels[1]
+    assert whys(r2, 'positives') == ['inventory_paint'] and whys(r2, 'negatives') == ['opus_not_crosswalk']
+    assert (a / 'rampnet/1002.json').exists() and (a / 'pieces/1002.png').exists()
+    assert man['counts']['supervision'] == {'empty': 2, 'sparse': 1}
+    hl.main(_args(root, a, '--check'))                        # rebuilds and compares
+
+
+def test_expect_sha256_refuses_a_changed_input(tmp_path):
+    root = _write_root(tmp_path)
+    with pytest.raises(SystemExit, match='plan'):
+        hl.main(_args(root, tmp_path / 'o', '--expect-sha256', 'plan=' + '0' * 64))
+
+
+@pytest.mark.parametrize('kw,match', [
+    ({'sealed': ['1002']}, 'sealed'),
+    ({'split': 'val'}, 'split'),
+    ({'drop_result': 1}, 'no Opus result'),
+    ({'dup_result': True}, 'duplicate'),
+    ({'bad_verdict': True}, 'verdict'),
+    ({'bad_reason': True}, 'reason'),
+    ({'flip_flag': 1}, 'vistas_xw_002'),
+    ({'bad_n_proj': True}, 'projections'),
+])
+def test_end_to_end_refusals(tmp_path, kw, match):
+    root = _write_root(tmp_path, **kw)
+    with pytest.raises((SystemExit, ValueError), match=match):
+        hl.main(_args(root, tmp_path / 'o'))
+
+
+def test_ratings_export_must_match_the_held_set(tmp_path):
+    held = ['mlyh_00003', 'mlyh_00007']
+    ok = {'sheet': 'harvest_j2_244', 'items_sha256_16': review_sheet.items_sha(held),
+          'verdicts': {'mlyh_00003': 'crosswalk', 'mlyh_00007': None}}
+    p = tmp_path / 'r.json'
+    p.write_text(json.dumps(ok))
+    assert hl.load_ratings(p, held) == {'mlyh_00003': 'crosswalk', 'mlyh_00007': None}
+    for bad in ({'sheet': 'other'}, {'items_sha256_16': 'x' * 16},
+                {'verdicts': {'mlyh_00003': 'maybe', 'mlyh_00007': None}},
+                {'verdicts': {'mlyh_00003': 'crosswalk', 'mlyh_00099': 'crosswalk'}}):
+        p.write_text(json.dumps(dict(ok, **bad)))
+        with pytest.raises(SystemExit):
+            hl.load_ratings(p, held)
+
+
+# --- 12. sheets -----------------------------------------------------------------------------
+
+
+def test_j4_draw_is_seeded_and_stable():
+    pool = [f'mlyh_{i:05d}' for i in range(0, 3000, 3)]
+    a = hrs.draw_j4(pool)
+    assert a == hrs.draw_j4(list(reversed(pool)))              # order of the pool does not matter
+    assert len(a) == 50 and len(set(a)) == 50 and set(a) <= set(pool)
+    assert hrs.J4_SEED == '20261216-j4'
+    assert hashlib.sha256(','.join(a).encode()).hexdigest()[:16] == 'PIN_AFTER_FIRST_DRAW'
+
+
+def test_sheet_card_ids_pass_the_module_rule():
+    for cid in ('mlyh_00000', 'mlyh_07531'):
+        assert review_sheet._check_id(hrs.sheet_card_id(cid), 'card id') == cid
