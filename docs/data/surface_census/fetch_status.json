@@ -1,0 +1,490 @@
+{
+ "amsterdam|SurfaceProblem": {
+  "base": "https://sidewalk-amsterdam.cs.washington.edu",
+  "status": "ok"
+ },
+ "amsterdam|Obstacle": {
+  "base": "https://sidewalk-amsterdam.cs.washington.edu",
+  "status": "ok"
+ },
+ "auckland|SurfaceProblem": {
+  "base": "https://sidewalk-auckland.cs.washington.edu",
+  "status": "ok"
+ },
+ "auckland|Obstacle": {
+  "base": "https://sidewalk-auckland.cs.washington.edu",
+  "status": "ok"
+ },
+ "bayonne-fr|SurfaceProblem": {
+  "base": "https://sidewalk-bayonne.cs.washington.edu",
+  "status": "ok"
+ },
+ "bayonne-fr|Obstacle": {
+  "base": "https://sidewalk-bayonne.cs.washington.edu",
+  "status": "ok"
+ },
+ "blackhawk-hills-il|SurfaceProblem": {
+  "base": "https://sidewalk-blackhawk-hills.cs.washington.edu",
+  "status": "ok"
+ },
+ "blackhawk-hills-il|Obstacle": {
+  "base": "https://sidewalk-blackhawk-hills.cs.washington.edu",
+  "status": "ok"
+ },
+ "burnaby|SurfaceProblem": {
+  "base": "https://sidewalk-burnaby.cs.washington.edu",
+  "status": "ok"
+ },
+ "burnaby|Obstacle": {
+  "base": "https://sidewalk-burnaby.cs.washington.edu",
+  "status": "ok"
+ },
+ "cdmx|SurfaceProblem": {
+  "base": "https://sidewalk-cdmx.cs.washington.edu",
+  "status": "ok"
+ },
+ "cdmx|Obstacle": {
+  "base": "https://sidewalk-cdmx.cs.washington.edu",
+  "status": "ok"
+ },
+ "chandigarh-india|SurfaceProblem": {
+  "base": "https://sidewalk-chandigarh.cs.washington.edu",
+  "status": "ok"
+ },
+ "chandigarh-india|Obstacle": {
+  "base": "https://sidewalk-chandigarh.cs.washington.edu",
+  "status": "ok"
+ },
+ "chicago-il|SurfaceProblem": {
+  "base": "https://sidewalk-chicago.cs.washington.edu",
+  "status": "ok"
+ },
+ "chicago-il|Obstacle": {
+  "base": "https://sidewalk-chicago.cs.washington.edu",
+  "status": "ok"
+ },
+ "cliffside-park-nj|SurfaceProblem": {
+  "base": "https://sidewalk-cliffside-park.cs.washington.edu",
+  "status": "ok"
+ },
+ "cliffside-park-nj|Obstacle": {
+  "base": "https://sidewalk-cliffside-park.cs.washington.edu",
+  "status": "ok"
+ },
+ "clifton-nj|SurfaceProblem": {
+  "base": "https://sidewalk-clifton.cs.washington.edu",
+  "status": "ok"
+ },
+ "clifton-nj|Obstacle": {
+  "base": "https://sidewalk-clifton.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:columbia|SurfaceProblem": {
+  "base": "https://sidewalk-columbia.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:columbia|Obstacle": {
+  "base": "https://sidewalk-columbia.cs.washington.edu",
+  "status": "ok"
+ },
+ "columbus-oh|SurfaceProblem": {
+  "base": "https://sidewalk-columbus.cs.washington.edu",
+  "status": "ok"
+ },
+ "columbus-oh|Obstacle": {
+  "base": "https://sidewalk-columbus.cs.washington.edu",
+  "status": "ok"
+ },
+ "cuenca|SurfaceProblem": {
+  "base": "https://sidewalk-cuenca.cs.washington.edu",
+  "status": "ok"
+ },
+ "cuenca|Obstacle": {
+  "base": "https://sidewalk-cuenca.cs.washington.edu",
+  "status": "ok"
+ },
+ "danville-il|SurfaceProblem": {
+  "base": "https://sidewalk-danville.cs.washington.edu",
+  "status": "ok"
+ },
+ "danville-il|Obstacle": {
+  "base": "https://sidewalk-danville.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:dc|SurfaceProblem": {
+  "base": "https://sidewalk-dc.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:dc|Obstacle": {
+  "base": "https://sidewalk-dc.cs.washington.edu",
+  "status": "ok"
+ },
+ "detroit-mi|SurfaceProblem": {
+  "base": "https://sidewalk-detroit.cs.washington.edu",
+  "status": "ok"
+ },
+ "detroit-mi|Obstacle": {
+  "base": "https://sidewalk-detroit.cs.washington.edu",
+  "status": "ok"
+ },
+ "evansdale-ia|SurfaceProblem": {
+  "base": "https://sidewalk-evansdale.cs.washington.edu",
+  "status": "refused: https://sidewalk-evansdale.cs.washington.edu/v3/api/rawLabels?labelType=SurfaceProblem&filetype=geojson&utm_source=team: zero features \u2014 refusing to cache an empty pull"
+ },
+ "evansdale-ia|Obstacle": {
+  "base": "https://sidewalk-evansdale.cs.washington.edu",
+  "status": "refused: https://sidewalk-evansdale.cs.washington.edu/v3/api/rawLabels?labelType=Obstacle&filetype=geojson&utm_source=team: zero features \u2014 refusing to cache an empty pull"
+ },
+ "fort-wayne-in|SurfaceProblem": {
+  "base": "https://sidewalk-fort-wayne.cs.washington.edu",
+  "status": "ok"
+ },
+ "fort-wayne-in|Obstacle": {
+  "base": "https://sidewalk-fort-wayne.cs.washington.edu",
+  "status": "ok"
+ },
+ "gainesville-fl|SurfaceProblem": {
+  "base": "https://sidewalk-gainesville.cs.washington.edu",
+  "status": "ok"
+ },
+ "gainesville-fl|Obstacle": {
+  "base": "https://sidewalk-gainesville.cs.washington.edu",
+  "status": "ok"
+ },
+ "hackensack-nj|SurfaceProblem": {
+  "base": "https://sidewalk-hackensack.cs.washington.edu",
+  "status": "ok"
+ },
+ "hackensack-nj|Obstacle": {
+  "base": "https://sidewalk-hackensack.cs.washington.edu",
+  "status": "ok"
+ },
+ "houston-tx|SurfaceProblem": {
+  "base": "https://sidewalk-houston.cs.washington.edu",
+  "status": "ok"
+ },
+ "houston-tx|Obstacle": {
+  "base": "https://sidewalk-houston.cs.washington.edu",
+  "status": "ok"
+ },
+ "juneau-ak|SurfaceProblem": {
+  "base": "https://sidewalk-juneau.cs.washington.edu",
+  "status": "refused: https://sidewalk-juneau.cs.washington.edu/v3/api/rawLabels?labelType=SurfaceProblem&filetype=geojson&utm_source=team: zero features \u2014 refusing to cache an empty pull"
+ },
+ "juneau-ak|Obstacle": {
+  "base": "https://sidewalk-juneau.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:kaohsiung|SurfaceProblem": {
+  "base": "https://sidewalk-kaohsiung.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:kaohsiung|Obstacle": {
+  "base": "https://sidewalk-kaohsiung.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:keelung|SurfaceProblem": {
+  "base": "https://sidewalk-keelung.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:keelung|Obstacle": {
+  "base": "https://sidewalk-keelung.cs.washington.edu",
+  "status": "ok"
+ },
+ "knox-oh|SurfaceProblem": {
+  "base": "https://sidewalk-knox.cs.washington.edu",
+  "status": "ok"
+ },
+ "knox-oh|Obstacle": {
+  "base": "https://sidewalk-knox.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:la-piedad-old|SurfaceProblem": {
+  "base": "https://sidewalk-la-piedad-old.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:la-piedad-old|Obstacle": {
+  "base": "https://sidewalk-la-piedad-old.cs.washington.edu",
+  "status": "ok"
+ },
+ "la-piedad|SurfaceProblem": {
+  "base": "https://sidewalk-la-piedad.cs.washington.edu",
+  "status": "ok"
+ },
+ "la-piedad|Obstacle": {
+  "base": "https://sidewalk-la-piedad.cs.washington.edu",
+  "status": "ok"
+ },
+ "la-ca|SurfaceProblem": {
+  "base": "https://sidewalk-la.cs.washington.edu",
+  "status": "ok"
+ },
+ "la-ca|Obstacle": {
+  "base": "https://sidewalk-la.cs.washington.edu",
+  "status": "ok"
+ },
+ "laurens-ia|SurfaceProblem": {
+  "base": "https://sidewalk-laurens.cs.washington.edu",
+  "status": "ok"
+ },
+ "laurens-ia|Obstacle": {
+  "base": "https://sidewalk-laurens.cs.washington.edu",
+  "status": "ok"
+ },
+ "madison-wi|SurfaceProblem": {
+  "base": "https://sidewalk-madison.cs.washington.edu",
+  "status": "ok"
+ },
+ "madison-wi|Obstacle": {
+  "base": "https://sidewalk-madison.cs.washington.edu",
+  "status": "ok"
+ },
+ "maywood-nj|SurfaceProblem": {
+  "base": "https://sidewalk-maywood.cs.washington.edu",
+  "status": "ok"
+ },
+ "maywood-nj|Obstacle": {
+  "base": "https://sidewalk-maywood.cs.washington.edu",
+  "status": "ok"
+ },
+ "mendota-il|SurfaceProblem": {
+  "base": "https://sidewalk-mendota.cs.washington.edu",
+  "status": "ok"
+ },
+ "mendota-il|Obstacle": {
+  "base": "https://sidewalk-mendota.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:new-taipei|SurfaceProblem": {
+  "base": "https://sidewalk-new-taipei.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:new-taipei|Obstacle": {
+  "base": "https://sidewalk-new-taipei.cs.washington.edu",
+  "status": "ok"
+ },
+ "newberg-or|SurfaceProblem": {
+  "base": "https://sidewalk-newberg.cs.washington.edu",
+  "status": "ok"
+ },
+ "newberg-or|Obstacle": {
+  "base": "https://sidewalk-newberg.cs.washington.edu",
+  "status": "ok"
+ },
+ "newport-ky|SurfaceProblem": {
+  "base": "https://sidewalk-newport-ky.cs.washington.edu",
+  "status": "ok"
+ },
+ "newport-ky|Obstacle": {
+  "base": "https://sidewalk-newport-ky.cs.washington.edu",
+  "status": "ok"
+ },
+ "niagara-falls-ny|SurfaceProblem": {
+  "base": "https://sidewalk-niagara-falls.cs.washington.edu",
+  "status": "ok"
+ },
+ "niagara-falls-ny|Obstacle": {
+  "base": "https://sidewalk-niagara-falls.cs.washington.edu",
+  "status": "ok"
+ },
+ "oradell-nj|SurfaceProblem": {
+  "base": "https://sidewalk-oradell.cs.washington.edu",
+  "status": "ok"
+ },
+ "oradell-nj|Obstacle": {
+  "base": "https://sidewalk-oradell.cs.washington.edu",
+  "status": "ok"
+ },
+ "paterson-nj|SurfaceProblem": {
+  "base": "https://sidewalk-paterson.cs.washington.edu",
+  "status": "ok"
+ },
+ "paterson-nj|Obstacle": {
+  "base": "https://sidewalk-paterson.cs.washington.edu",
+  "status": "ok"
+ },
+ "pittsburgh-pa|SurfaceProblem": {
+  "base": "https://sidewalk-pittsburgh.cs.washington.edu",
+  "status": "ok"
+ },
+ "pittsburgh-pa|Obstacle": {
+  "base": "https://sidewalk-pittsburgh.cs.washington.edu",
+  "status": "ok"
+ },
+ "rancagua-chile|SurfaceProblem": {
+  "base": "https://sidewalk-rancagua.cs.washington.edu",
+  "status": "ok"
+ },
+ "rancagua-chile|Obstacle": {
+  "base": "https://sidewalk-rancagua.cs.washington.edu",
+  "status": "ok"
+ },
+ "richmond-va|SurfaceProblem": {
+  "base": "https://sidewalk-richmond.cs.washington.edu",
+  "status": "ok"
+ },
+ "richmond-va|Obstacle": {
+  "base": "https://sidewalk-richmond.cs.washington.edu",
+  "status": "ok"
+ },
+ "rio-linda-ca|SurfaceProblem": {
+  "base": "https://sidewalk-rio-linda.cs.washington.edu",
+  "status": "ok"
+ },
+ "rio-linda-ca|Obstacle": {
+  "base": "https://sidewalk-rio-linda.cs.washington.edu",
+  "status": "ok"
+ },
+ "santiago-chile|SurfaceProblem": {
+  "base": "https://sidewalk-santiago.cs.washington.edu",
+  "status": "ok"
+ },
+ "santiago-chile|Obstacle": {
+  "base": "https://sidewalk-santiago.cs.washington.edu",
+  "status": "ok"
+ },
+ "sao-paulo-brazil|SurfaceProblem": {
+  "base": "https://sidewalk-sao-paulo.cs.washington.edu",
+  "status": "ok"
+ },
+ "sao-paulo-brazil|Obstacle": {
+  "base": "https://sidewalk-sao-paulo.cs.washington.edu",
+  "status": "ok"
+ },
+ "seattle-wa|SurfaceProblem": {
+  "base": "https://sidewalk-sea.cs.washington.edu",
+  "status": "ok"
+ },
+ "seattle-wa|Obstacle": {
+  "base": "https://sidewalk-sea.cs.washington.edu",
+  "status": "ok"
+ },
+ "spgg|SurfaceProblem": {
+  "base": "https://sidewalk-spgg.cs.washington.edu",
+  "status": "ok"
+ },
+ "spgg|Obstacle": {
+  "base": "https://sidewalk-spgg.cs.washington.edu",
+  "status": "ok"
+ },
+ "st-louis-mo|SurfaceProblem": {
+  "base": "https://sidewalk-st-louis.cs.washington.edu",
+  "status": "ok"
+ },
+ "st-louis-mo|Obstacle": {
+  "base": "https://sidewalk-st-louis.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:taichung|SurfaceProblem": {
+  "base": "https://sidewalk-taichung.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:taichung|Obstacle": {
+  "base": "https://sidewalk-taichung.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:tainan|SurfaceProblem": {
+  "base": "https://sidewalk-tainan.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:tainan|Obstacle": {
+  "base": "https://sidewalk-tainan.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:taipei|SurfaceProblem": {
+  "base": "https://sidewalk-taipei.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:taipei|Obstacle": {
+  "base": "https://sidewalk-taipei.cs.washington.edu",
+  "status": "ok"
+ },
+ "teaneck-nj|SurfaceProblem": {
+  "base": "https://sidewalk-teaneck.cs.washington.edu",
+  "status": "ok"
+ },
+ "teaneck-nj|Obstacle": {
+  "base": "https://sidewalk-teaneck.cs.washington.edu",
+  "status": "ok"
+ },
+ "tucson-az|SurfaceProblem": {
+  "base": "https://sidewalk-tucson.cs.washington.edu",
+  "status": "ok"
+ },
+ "tucson-az|Obstacle": {
+  "base": "https://sidewalk-tucson.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:validation-study|SurfaceProblem": {
+  "base": "https://sidewalk-validation-study.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:validation-study|Obstacle": {
+  "base": "https://sidewalk-validation-study.cs.washington.edu",
+  "status": "ok"
+ },
+ "vancouver-wa|SurfaceProblem": {
+  "base": "https://sidewalk-vancouver.cs.washington.edu",
+  "status": "ok"
+ },
+ "vancouver-wa|Obstacle": {
+  "base": "https://sidewalk-vancouver.cs.washington.edu",
+  "status": "ok"
+ },
+ "virden-il|SurfaceProblem": {
+  "base": "https://sidewalk-virden.cs.washington.edu",
+  "status": "ok"
+ },
+ "virden-il|Obstacle": {
+  "base": "https://sidewalk-virden.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:walla-walla|SurfaceProblem": {
+  "base": "https://sidewalk-walla-walla.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:walla-walla|Obstacle": {
+  "base": "https://sidewalk-walla-walla.cs.washington.edu",
+  "status": "ok"
+ },
+ "waltham-ma|SurfaceProblem": {
+  "base": "https://sidewalk-waltham.cs.washington.edu",
+  "status": "ok"
+ },
+ "waltham-ma|Obstacle": {
+  "base": "https://sidewalk-waltham.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:west-chester|SurfaceProblem": {
+  "base": "https://sidewalk-west-chester.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:west-chester|Obstacle": {
+  "base": "https://sidewalk-west-chester.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:winterthur-infra3d|SurfaceProblem": {
+  "base": "https://sidewalk-winterthur-infra3d.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:winterthur-infra3d|Obstacle": {
+  "base": "https://sidewalk-winterthur-infra3d.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:zurich-infra3d|SurfaceProblem": {
+  "base": "https://sidewalk-zurich-infra3d.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:zurich-infra3d|Obstacle": {
+  "base": "https://sidewalk-zurich-infra3d.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:zurich|SurfaceProblem": {
+  "base": "https://sidewalk-zurich.cs.washington.edu",
+  "status": "ok"
+ },
+ "private:zurich|Obstacle": {
+  "base": "https://sidewalk-zurich.cs.washington.edu",
+  "status": "ok"
+ }
+}

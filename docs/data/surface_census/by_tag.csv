@@ -1,0 +1,111 @@
+label_type,status,tag,n
+Obstacle,agreed,bollard,2
+Obstacle,agreed,cart,2
+Obstacle,agreed,construction,2710
+Obstacle,agreed,drainage,77
+Obstacle,agreed,electrical box,5
+Obstacle,agreed,fire hydrant,1557
+Obstacle,agreed,garage entrance,913
+Obstacle,agreed,height difference,585
+Obstacle,agreed,litter/garbage,1449
+Obstacle,agreed,mailbox,183
+Obstacle,agreed,narrow,5197
+Obstacle,agreed,outdoor dining area,89
+Obstacle,agreed,parked bike,986
+Obstacle,agreed,parked car,6181
+Obstacle,agreed,parked scooter/motorcycle,3265
+Obstacle,agreed,pole,14508
+Obstacle,agreed,sign,2904
+Obstacle,agreed,stairs,609
+Obstacle,agreed,street vendor,1092
+Obstacle,agreed,trash/recycling can,5199
+Obstacle,agreed,tree,5893
+Obstacle,agreed,utility cabinet,1279
+Obstacle,agreed,vegetation,6381
+Obstacle,disagreed,bollard,3
+Obstacle,disagreed,construction,504
+Obstacle,disagreed,drainage,33
+Obstacle,disagreed,electrical box,2
+Obstacle,disagreed,fire hydrant,672
+Obstacle,disagreed,garage entrance,618
+Obstacle,disagreed,height difference,217
+Obstacle,disagreed,litter/garbage,379
+Obstacle,disagreed,mailbox,66
+Obstacle,disagreed,narrow,1209
+Obstacle,disagreed,outdoor dining area,216
+Obstacle,disagreed,parked bike,486
+Obstacle,disagreed,parked car,2437
+Obstacle,disagreed,parked scooter/motorcycle,838
+Obstacle,disagreed,pole,5190
+Obstacle,disagreed,sign,1243
+Obstacle,disagreed,stairs,213
+Obstacle,disagreed,street vendor,190
+Obstacle,disagreed,trash/recycling can,1371
+Obstacle,disagreed,tree,2376
+Obstacle,disagreed,utility cabinet,128
+Obstacle,disagreed,vegetation,1948
+Obstacle,unvalidated,bollard,33
+Obstacle,unvalidated,cart,13
+Obstacle,unvalidated,construction,2298
+Obstacle,unvalidated,drainage,62
+Obstacle,unvalidated,electrical box,1
+Obstacle,unvalidated,fire hydrant,1081
+Obstacle,unvalidated,garage entrance,8110
+Obstacle,unvalidated,height difference,2971
+Obstacle,unvalidated,litter/garbage,2089
+Obstacle,unvalidated,mailbox,125
+Obstacle,unvalidated,narrow,7557
+Obstacle,unvalidated,outdoor dining area,199
+Obstacle,unvalidated,parked bike,1521
+Obstacle,unvalidated,parked car,7215
+Obstacle,unvalidated,parked scooter/motorcycle,3851
+Obstacle,unvalidated,pole,31811
+Obstacle,unvalidated,sign,6043
+Obstacle,unvalidated,stairs,3212
+Obstacle,unvalidated,street vendor,2062
+Obstacle,unvalidated,trash/recycling can,6060
+Obstacle,unvalidated,tree,19216
+Obstacle,unvalidated,utility cabinet,704
+Obstacle,unvalidated,vegetation,10643
+SurfaceProblem,agreed,brick/cobblestone,2335
+SurfaceProblem,agreed,bumpy,16839
+SurfaceProblem,agreed,construction,687
+SurfaceProblem,agreed,cracks,39768
+SurfaceProblem,agreed,debris,1338
+SurfaceProblem,agreed,grass,32162
+SurfaceProblem,agreed,height difference,11100
+SurfaceProblem,agreed,narrow sidewalk,13487
+SurfaceProblem,agreed,rail/tram track,322
+SurfaceProblem,agreed,sand/gravel,3113
+SurfaceProblem,agreed,uncovered manhole,27
+SurfaceProblem,agreed,uneven/slanted,17841
+SurfaceProblem,agreed,utility panel,7252
+SurfaceProblem,agreed,very broken,8151
+SurfaceProblem,disagreed,brick/cobblestone,1188
+SurfaceProblem,disagreed,bumpy,3785
+SurfaceProblem,disagreed,construction,158
+SurfaceProblem,disagreed,cracks,5170
+SurfaceProblem,disagreed,debris,175
+SurfaceProblem,disagreed,grass,4153
+SurfaceProblem,disagreed,height difference,1157
+SurfaceProblem,disagreed,narrow sidewalk,3298
+SurfaceProblem,disagreed,rail/tram track,78
+SurfaceProblem,disagreed,sand/gravel,745
+SurfaceProblem,disagreed,uncovered manhole,5
+SurfaceProblem,disagreed,uneven/slanted,2634
+SurfaceProblem,disagreed,utility panel,2524
+SurfaceProblem,disagreed,very broken,707
+SurfaceProblem,unvalidated,brick/cobblestone,2873
+SurfaceProblem,unvalidated,bumpy,13875
+SurfaceProblem,unvalidated,construction,413
+SurfaceProblem,unvalidated,cracks,37830
+SurfaceProblem,unvalidated,debris,2055
+SurfaceProblem,unvalidated,grass,32686
+SurfaceProblem,unvalidated,height difference,11091
+SurfaceProblem,unvalidated,narrow sidewalk,11375
+SurfaceProblem,unvalidated,rail/tram track,502
+SurfaceProblem,unvalidated,sand/gravel,3311
+SurfaceProblem,unvalidated,uncovered manhole,97
+SurfaceProblem,unvalidated,uneven/slanted,12851
+SurfaceProblem,unvalidated,utility panel,7513
+SurfaceProblem,unvalidated,very broken,8257

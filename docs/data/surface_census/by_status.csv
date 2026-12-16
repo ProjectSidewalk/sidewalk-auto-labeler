@@ -1,0 +1,7 @@
+label_type,status,n
+Obstacle,agreed,59510
+Obstacle,disagreed,22455
+Obstacle,unvalidated,131526
+SurfaceProblem,agreed,108352
+SurfaceProblem,disagreed,23476
+SurfaceProblem,unvalidated,109388
