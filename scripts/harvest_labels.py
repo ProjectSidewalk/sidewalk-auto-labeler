@@ -459,16 +459,23 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
             share = shares[seeds.index(i)]
             capped, fallback = cap_piece(share, projections[i]['x'], projections[i]['y'])
             piece = clip_band(capped)                              # the cap first, then the clip
-            if int(piece.sum()) >= MIN_PIECE_PX:
+            n_piece, n_share = int(piece.sum()), int(clip_band(share).sum())
+            if 1 <= n_piece < MIN_PIECE_PX <= n_share:
+                # The cap left a 1-15 cell in-band sliver: keep the whole band-clipped share, as
+                # when the cap empties the piece (Jon's blind rating, 2026-12-16). A cap with no
+                # in-band cell was not rated and still gives no piece.
+                piece, n_piece = clip_band(share), n_share
+                diag['cap_sliver_fallback_pieces'] += 1
+            if n_piece >= MIN_PIECE_PX:
                 pieces_of[cid] = piece
                 if fallback:
                     diag['cap_fallback_pieces'] += 1
             elif int(clip_band(lab == comp_label).sum()) < MIN_PIECE_PX:
                 no_piece_why[cid] = 'component_lt16'
-            elif int(clip_band(share).sum()) < MIN_PIECE_PX:
+            elif n_share < MIN_PIECE_PX:
                 no_piece_why[cid] = 'share_lt16'
             else:
-                no_piece_why[cid] = 'cap_lt16'
+                no_piece_why[cid] = 'cap_out_of_band'              # the cap kept no in-band cell
 
     positives, negatives, ignores, cand, held = [], [], [], [], {}
     for c in cards:

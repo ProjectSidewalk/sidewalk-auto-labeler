@@ -798,7 +798,9 @@ def test_cap_comes_before_the_clip():
     paint(g, range(266, 396), range(700, 703))
     paint(g, range(380, 396), range(500, 703))
     c, p = inv(g, cx(500), ry(276), 'crosswalk')
-    assert whys(build(g, [p], [c]).record, 'ignores') == ['paint_no_piece']
+    res = build(g, [p], [c])
+    assert whys(res.record, 'ignores') == ['paint_no_piece']
+    assert res.diag['paint_no_piece_cap_out_of_band'] == 1      # no in-band cell: no sliver fallback
 
 
 def test_paint_no_piece_and_cap_fallback_diagnostics():
@@ -808,6 +810,21 @@ def test_paint_no_piece_and_cap_fallback_diagnostics():
     g = paint(grid(), range(272, 276), range(495, 505))       # every cell > 9 m away: fallback
     c, p = inv(g, cx(500), ry(292), 'crosswalk')
     assert build(g, [p], [c]).diag['cap_fallback_pieces'] == 1
+
+
+def test_cap_sliver_falls_back_to_the_whole_share():
+    # A column of 29 in-band cells; the 9 m cap around a projection at the gate keeps only the 9
+    # nearest the gate (rows 272-280). That 1-15 px sliver now falls back to the whole band-clipped
+    # share, as when the cap empties the piece (Jon's blind rating, 2026-12-16).
+    g = paint(grid(), range(272, 301), [500])
+    c, p = inv(g, cx(500), ry(272), 'crosswalk')
+    share = g.astype(bool)
+    capped = hl.clip_band(share & hl.ground_cap_mask(cx(500), ry(272)))
+    assert 1 <= int(capped.sum()) < hl.MIN_PIECE_PX <= int(hl.clip_band(share).sum())
+    res = build(g, [p], [c])
+    assert whys(res.record, 'positives') == ['inventory_paint']
+    assert ((res.pieces == 1) == hl.clip_band(share)).all()
+    assert res.diag['cap_sliver_fallback_pieces'] == 1 and res.diag['cap_fallback_pieces'] == 0
 
 
 def test_negative_whose_disc_touches_a_positive_piece_is_near_positive():
