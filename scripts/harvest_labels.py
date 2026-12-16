@@ -85,6 +85,7 @@ MIN_DIP_RAD = 1e-3      # rays at or above this dip never reach the ground (prep
 FLOAT_DP = 6
 
 VERDICTS = ('crosswalk', 'not_crosswalk', 'unsure')
+KINDS = ('inv', 'det', 'vis')
 REASONS = ('none', 'brick_sidewalk', 'car_roof', 'curb_ramp', 'driveway', 'lane_marking', 'other',
            'shadow', 'stop_line')
 LANE_STOP = ('lane_marking', 'stop_line')
@@ -92,11 +93,23 @@ SHEET_A = 'harvest_j2_244'
 RATING_VERDICTS = ('crosswalk', 'not_crosswalk', 'cant_tell')
 NEXT_STAGE_WHYS = ('crosswalk_no_inventory', 'vistas_blank_positive')
 BOXED_WHYS = ('unsure', 'lane_or_stop', 'uncarded_detection')
+# Everything above the gate. The trainer's box covers rows floor(y_top * 512) to ceil(y_bottom * 512)
+# inclusive, so the box ends at row 271 / 512: a y_bottom of GATE (row 272) would also ignore the
+# first in-band row.
+FAR_BAND_BOX = (0.0, 1.0, 0.0, (BAND_ROWS[0] - 1) / GRID_H)
+# Sparse panos list the ignores within this many heatmap px of a positive point: an ignore point
+# zeroes the cells of its 30 px disc that are nearer it than every positive, so one up to twice the
+# disc radius away still reaches into a positive's disc. (Dated amendment 2026-12-16: the plan said
+# 30 px, PR 245 review finding 1.)
+IGNORE_POINT_PX = 2 * NEG_DISC_PX
+# Demotions compare raw floats; this margin keeps a negative that rounds to within R_OPUS of a
+# positive at FLOAT_DP places from reaching the export's refusal (about 1e-6 wide).
+DEMOTE_EPS = 1e-6
 
 CONSTANTS = {k: globals()[k] for k in (
     'GATE', 'RIG', 'SEND_CONF', 'GRID_H', 'GRID_W', 'BAND_ROWS', 'PAINT_CLASSES', 'R_PAINT', 'R_OPUS',
     'MIN_SEP', 'MIN_PIECE_PX', 'PIECE_RADIUS_M', 'CAMERA_HEIGHT_M', 'INV_RADIUS_M', 'NEG_DISC_PX',
-    'MIN_DIP_RAD', 'FLOAT_DP')}
+    'MIN_DIP_RAD', 'FLOAT_DP', 'FAR_BAND_BOX', 'IGNORE_POINT_PX', 'DEMOTE_EPS')}
 
 # Input layout under --root (each overridable by its own flag).
 LAYOUT = {
@@ -319,9 +332,10 @@ def ground_cap_mask(x, y, radius_m=PIECE_RADIUS_M, shape=(GRID_H, GRID_W)):
 
 
 def cap_piece(piece, x, y):
-    """The piece cut to PIECE_RADIUS_M around (x, y); the whole piece when the cut would empty it."""
+    """The piece cut to PIECE_RADIUS_M around (x, y); the whole piece when the cut would empty it.
+    Returns (piece, fallback), fallback True when the whole piece was kept."""
     out = piece & ground_cap_mask(x, y, shape=piece.shape)
-    return out if out.any() else piece
+    return (out, False) if out.any() or not piece.any() else (piece, True)
 
 
 def clip_band(piece):
@@ -336,7 +350,7 @@ def piece_point(piece):
     h, w = piece.shape
     ys, xs = np.nonzero(piece)
     ang = (xs + 0.5) / w * 2 * math.pi
-    x = (math.atan2(np.sin(ang).mean(), np.cos(ang).mean()) / (2 * math.pi)) % 1.0
+    x = wrap01(math.atan2(np.sin(ang).mean(), np.cos(ang).mean()) / (2 * math.pi))
     y = (ys.mean() + 0.5) / h
     if piece[min(int(y * h), h - 1), int(x * w) % w]:
         return x, y
@@ -344,10 +358,20 @@ def piece_point(piece):
     return (c + 0.5) / w, (r + 0.5) / h
 
 
+def wrap01(x):
+    """x folded into [0, 1), and still below 1 after rounding to FLOAT_DP places (so 0.9999999 -> 0.0).
+
+        >>> wrap01(1.0), wrap01(-0.25), wrap01(0.9999999)
+        (0.0, 0.75, 0.0)
+    """
+    x = x % 1.0
+    return 0.0 if round(x, FLOAT_DP) >= 1.0 else x
+
+
 def ignore_box(x, y, half=R_OPUS):
     """[x_left, x_right, y_top, y_bottom] around (x, y): half widths on both axes (so 2 * half in
     heights), x seam-wrapped (x_left > x_right wraps), y clamped to [0, 1]."""
-    return [(x - half) % 1.0, (x + half) % 1.0, max(0.0, y - 2 * half), min(1.0, y + 2 * half)]
+    return [wrap01(x - half), wrap01(x + half), max(0.0, y - 2 * half), min(1.0, y + 2 * half)]
 
 
 # --- one pano -------------------------------------------------------------------------------
@@ -389,6 +413,8 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
     projections = sorted(projections, key=lambda p: (p['x'], p['y'], str(p['feature'])))
     cards = sorted(cards, key=lambda c: c['card_id'])
     for c in cards:
+        if c['kind'] not in KINDS:
+            raise ValueError(f"{c['card_id']}: unknown card kind {c['kind']!r}; known: {KINDS}")
         if c['verdict'] not in VERDICTS or c['reason_category'] not in REASONS:
             raise ValueError(f"{c['card_id']}: unknown verdict / reason_category "
                              f"{c['verdict']!r} / {c['reason_category']!r}")
@@ -420,7 +446,7 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
             if not near[i]:
                 raise ValueError(f"{c['card_id']}: flag 1 but no component in its disc")
             chosen[c['card_id']] = choose_largest(lab, near[i], projections[i]['x'], projections[i]['y'])
-    pieces_of = {}
+    pieces_of, no_piece_why, diag = {}, {}, Counter()
     for comp_label in sorted(set(chosen.values())):
         seeds = [j for j, nr in enumerate(near) if comp_label in nr]
         shares = split_component(lab == comp_label, [(projections[j]['x'], projections[j]['y']) for j in seeds])
@@ -429,12 +455,20 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
                 continue
             i = proj_of[cid]
             share = shares[seeds.index(i)]
-            piece = clip_band(cap_piece(share, projections[i]['x'], projections[i]['y'])) if share.any() else share
+            capped, fallback = cap_piece(share, projections[i]['x'], projections[i]['y'])
+            piece = clip_band(capped)                              # the cap first, then the clip
             if int(piece.sum()) >= MIN_PIECE_PX:
                 pieces_of[cid] = piece
+                if fallback:
+                    diag['cap_fallback_pieces'] += 1
+            elif int(clip_band(lab == comp_label).sum()) < MIN_PIECE_PX:
+                no_piece_why[cid] = 'component_lt16'
+            elif int(clip_band(share).sum()) < MIN_PIECE_PX:
+                no_piece_why[cid] = 'share_lt16'
+            else:
+                no_piece_why[cid] = 'cap_lt16'
 
     positives, negatives, ignores, cand, held = [], [], [], [], {}
-    diag = Counter()
     for c in cards:
         v, why = c['verdict'], None
         if c['kind'] == 'inv':
@@ -444,6 +478,7 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
                     diag['inv_paint_002_005'] += 1
             elif c['card_id'] not in pieces_of:
                 why = 'paint_no_piece'
+                diag['paint_no_piece_' + no_piece_why[c['card_id']]] += 1
             elif v in ('crosswalk', 'unsure'):
                 positives.append(_entry(c, 'inventory_paint'))
             else:
@@ -489,9 +524,10 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
                  [(p['x'], p['y']) for p in projections]
     for c in cand:
         disc = trainer_disc(c['x'], c['y'])
-        if any(dist_w(c['x'], c['y'], e['x'], e['y']) <= R_OPUS for e in positives) or (disc & pos_mask).any():
+        if any(dist_w(c['x'], c['y'], e['x'], e['y']) <= R_OPUS + DEMOTE_EPS for e in positives) or \
+                (disc & pos_mask).any():
             ignores.append(_entry(c, 'negative_near_positive'))
-        elif any(dist_w(c['x'], c['y'], x, y) <= R_OPUS for x, y in unresolved):
+        elif any(dist_w(c['x'], c['y'], x, y) <= R_OPUS + DEMOTE_EPS for x, y in unresolved):
             ignores.append(_entry(c, 'negative_near_unresolved'))
         elif (disc & pm).any():
             ignores.append(_entry(c, 'negative_disc_on_paint'))
@@ -519,7 +555,7 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
                 e['box'] = ignore_box(e['x'], e['y'])
             else:
                 diag['empty_unboxed_ignores'] += 1
-        ignores.insert(0, {'kind': 'band', 'why': 'far_band', 'box': [0.0, 1.0, 0.0, GATE]})
+        ignores.insert(0, {'kind': 'band', 'why': 'far_band', 'box': list(FAR_BAND_BOX)})
     else:
         if empty_ok:
             diag['empty_ok_demoted'] += 1
@@ -551,7 +587,7 @@ def rampnet_json(rec, pano, area):
     """The RampNet#274 pano JSON for a labels record (sparse -> 'sparse', empty -> 'dense_ignore').
 
     Positives go to curb_ramp_points_normalized, negatives to supervision.negative_points. In a
-    sparse pano only the ignores within NEG_DISC_PX of a positive point are listed (nothing else
+    sparse pano only the ignores within IGNORE_POINT_PX of a positive point are listed (nothing else
     trains there), minus det / vis cards on a positive's component; in an empty pano the ignores
     are its boxes. Raises ValueError on a negative within the trainer's NEGATIVE_MIN_DIST of a
     positive, and on a record that trains nothing.
@@ -570,7 +606,7 @@ def rampnet_json(rec, pano, area):
         sup['mode'] = 'sparse'
         sup['ignore_points'] = [[e['x'], e['y']] for e in rec['ignores']
                                 if 'box' not in e and not e.get('on_positive_component')
-                                and any(_px_dist(e['x'], e['y'], px, py) <= NEG_DISC_PX for px, py in pos)]
+                                and any(_px_dist(e['x'], e['y'], px, py) <= IGNORE_POINT_PX for px, py in pos)]
     elif rec['supervision'] == 'empty':
         if pos:
             raise ValueError(f"{rec['pano_id']}: an empty pano with positives")
@@ -618,30 +654,50 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def piece_hash(mask):
+    """12 hex characters of sha256 over a piece mask's bits and shape: the same for the mask in
+    memory and the mask read back from held/<card>.png, whatever the PNG encoder."""
+    m = np.asarray(mask, bool)
+    return hashlib.sha256(np.packbits(m).tobytes() + repr(m.shape).encode()).hexdigest()[:12]
+
+
+def sheet_a_id(card_id, phash):
+    """Sheet A's card id: the card id and its piece hash, so the export's items hash (and each
+    verdict's key) binds a rating to the exact piece that was shown."""
+    return f'{card_id}.{phash}'
+
+
 def parse_rating_verdicts(path):
-    """The verdicts of a sheet A export, values checked; the held set is checked by load_ratings."""
+    """A sheet A export's verdicts {card_id: verdict or None}, values checked. The binding to the
+    held pieces is checked by load_ratings once the build knows them."""
     d = json.loads(Path(path).read_text(encoding='utf-8'))
     verdicts = d.get('verdicts')
     if not isinstance(verdicts, dict):
         raise SystemExit(f'{path}: no verdicts object')
-    for cid, v in verdicts.items():
+    out = {}
+    for sid, v in verdicts.items():
         if v is not None and v not in RATING_VERDICTS:
-            raise SystemExit(f'{path}: unknown verdict {v!r} for {cid}; known: {RATING_VERDICTS}')
-    return d, dict(verdicts)
+            raise SystemExit(f'{path}: unknown verdict {v!r} for {sid}; known: {RATING_VERDICTS}')
+        out[str(sid).split('.', 1)[0]] = v
+    return d, out
 
 
 def load_ratings(path, held):
-    """Jon's sheet A export, checked against the held cards: its sheet slug, its items hash (the
-    review-sheet module's items_sha of the held card ids), every rated id held, every verdict known."""
-    d, verdicts = parse_rating_verdicts(path)
+    """Jon's sheet A export, checked against this build's held pieces ({card_id: piece_hash}): its
+    sheet slug, its items hash (the review-sheet module's items_sha of the sheet ids, which carry
+    the piece hashes), every rated id a held card with the same piece, every verdict known.
+    Returns {card_id: verdict or None}."""
+    d, _ = parse_rating_verdicts(path)
+    ids = {sheet_a_id(c, h) for c, h in held.items()}
     if d.get('sheet') != SHEET_A:
         raise SystemExit(f"{path}: sheet {d.get('sheet')!r}, not {SHEET_A}")
-    if d.get('items_sha256_16') != review_sheet.items_sha(held):
-        raise SystemExit(f'{path}: items_sha256_16 does not match the {len(held)} held cards')
-    extra = sorted(set(verdicts) - set(held))
+    if d.get('items_sha256_16') != review_sheet.items_sha(ids):
+        raise SystemExit(f'{path}: items_sha256_16 does not match the {len(held)} held pieces of this build '
+                         '(a held card or its piece differs from the build the sheet was made from)')
+    extra = sorted(set(d['verdicts']) - ids)
     if extra:
-        raise SystemExit(f'{path}: {len(extra)} rated ids are not held cards, e.g. {extra[0]}')
-    return verdicts
+        raise SystemExit(f'{path}: {len(extra)} rated ids are not held pieces of this build, e.g. {extra[0]}')
+    return {sid.split('.', 1)[0]: v for sid, v in d['verdicts'].items()}
 
 
 def read_jsonl(path):
@@ -711,15 +767,26 @@ def _rig_make_model(rig):
 # --- build ----------------------------------------------------------------------------------
 
 
+CODE_FILES = ('scripts/harvest_labels.py', 'geo.py', 'detectors/__init__.py', 'detectors/registry.py',
+              'scripts/review_sheet.py')
+
+
+def _code_hashes():
+    """sha256 of every repo file whose code decides the output: the builder, geo (projections),
+    detectors (the band, the send threshold) and review_sheet (the ratings hash). Recorded even
+    outside a git checkout, where the commit is None."""
+    return {f: sha256_file(REPO / f) for f in CODE_FILES}
+
+
 def _repo_state():
     try:
         commit = subprocess.run(['git', '-C', str(REPO), 'rev-parse', 'HEAD'], capture_output=True,
                                 text=True, check=True).stdout.strip()
-        dirty = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', 'scripts/harvest_labels.py'],
+        dirty = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', *CODE_FILES],
                                capture_output=True, text=True, check=True).stdout.strip()
-        return {'commit': commit, 'builder_modified': bool(dirty)}
+        return {'commit': commit, 'code_modified': bool(dirty)}
     except (OSError, subprocess.CalledProcessError):
-        return {'commit': None, 'builder_modified': None}
+        return {'commit': None, 'code_modified': None}
 
 
 def _versions():
@@ -797,7 +864,10 @@ def build(a, out):
     if len({r['pano_id'] for r in recs}) != len(recs):
         raise SystemExit('duplicate pano_id in records')
     with open(paths['panos'], newline='', encoding='utf-8') as f:
-        panos = {row['pano_id']: row for row in csv.DictReader(f)}
+        rows = list(csv.DictReader(f))
+    panos = {row['pano_id']: row for row in rows}
+    if len(panos) != len(rows):
+        raise SystemExit('duplicate pano_id in panos.csv')
     if set(panos) != {r['pano_id'] for r in recs}:
         raise SystemExit('panos.csv and records.jsonl list different panos')
     with open(paths['cards'], newline='', encoding='utf-8') as f:
@@ -831,7 +901,10 @@ def build(a, out):
             'conf': float(c['conf']) if c['conf'] not in ('', None) else '', 'feature': c['feature'],
             'vistas_xw_002': int(c['vistas_xw_002']), 'verdict': r['verdict'],
             'reason_category': r['reason_category'], 'rig': c['rig'], 'seq': c['seq']})
-    dets = {d['pano_id']: d['detections'] for d in read_jsonl(paths['dets_s4'])}
+    det_rows = read_jsonl(paths['dets_s4'])
+    dets = {d['pano_id']: d['detections'] for d in det_rows}
+    if len(dets) != len(det_rows) or set(dets) != set(panos):
+        raise SystemExit('dets_s4.jsonl must list every training pano exactly once')
     inventory = {}
     for area in sorted({r['area'] for r in recs}):
         p = paths['vectors_dir'] / area / 'inventory.geojson'
@@ -841,19 +914,27 @@ def build(a, out):
         else:
             inventory[area] = []
     ratings = parse_rating_verdicts(a.ratings)[1] if a.ratings else None
-    for k, v in a.expect_sha256 or []:
-        if k not in inputs:
-            raise SystemExit(f'--expect-sha256 names {k!r}, which is not an input: {sorted(inputs)}')
-        if inputs[k]['sha256'] != v:
-            raise SystemExit(f"input {k} hashes to {inputs[k]['sha256']}, expected {v}")
-    if a.limit:
+    expect = dict(a.expect_sha256 or [])
+
+    def check_expected(names):
+        for k in names:
+            if k in expect and inputs[k]['sha256'] != expect[k]:
+                raise SystemExit(f"input {k} hashes to {inputs[k]['sha256']}, expected {expect[k]}")
+
+    unknown = sorted(set(expect) - set(inputs) - {'vistas'})
+    if unknown:
+        raise SystemExit(f'--expect-sha256 names {unknown}, not inputs: {sorted(inputs) + ["vistas"]}')
+    check_expected(sorted(inputs))
+    if a.limit is not None:
+        if a.limit < 1:
+            raise SystemExit('--limit must be at least 1')
         recs = recs[:a.limit]
 
     out.mkdir(parents=True)
     for d in ('pieces', 'rampnet', 'held'):
         (out / d).mkdir()
     counts = defaultdict(Counter)
-    vistas_sums, held_ids, items, next_rows = [], [], [], []
+    vistas_sums, held_ids, items, next_rows, held_hash = [], [], [], [], {}
     neg_seq = Counter()
     n_proj_total = 0
     with open(out / 'labels.jsonl', 'w', encoding='utf-8', newline='\n') as lf:
@@ -881,6 +962,7 @@ def build(a, out):
             meta = {c['card_id']: c for c in pcards}
             for cid, mask in sorted(res.held.items()):
                 held_ids.append(cid)
+                held_hash[cid] = piece_hash(mask)
                 Image.fromarray(np.where(mask, 255, 0).astype(np.uint8)).save(out / 'held' / f'{cid}.png')
             counts['supervision'][rec['supervision']] += 1
             for k, v in res.diag.items():
@@ -916,8 +998,9 @@ def build(a, out):
             counts['totals']['negatives'] += len(rec['negatives'])
     counts['totals']['projections'] = n_proj_total
     counts['totals']['held_for_review'] = len(held_ids)
+    counts['held_pieces_sha256_16'] = review_sheet.items_sha(sheet_a_id(c, h) for c, h in held_hash.items())
     if ratings is not None:
-        verdicts = load_ratings(a.ratings, sorted(held_ids))
+        verdicts = load_ratings(a.ratings, held_hash)
         counts['ratings'] = Counter(str(verdicts.get(c)) for c in held_ids)
     counts['negative_sequences'] = {'sequences': len(neg_seq),
                                     'max_per_sequence': max(neg_seq.values(), default=0),
@@ -937,9 +1020,10 @@ def build(a, out):
     (out / 'VISTAS_SHA256SUMS').write_text(''.join(s + '\n' for s in vistas_sums), encoding='utf-8')
     inputs['vistas'] = {'sha256': sha256_file(out / 'VISTAS_SHA256SUMS'), 'grids': len(vistas_sums),
                         'path': str(paths['vistas_dir'])}
+    check_expected(['vistas'])
     gate = trainer_gate(a.trainer_py, out / 'rampnet') if a.trainer_py else None
     manifest = {
-        'builder': {'sha256': sha256_file(Path(__file__)), **_repo_state()},
+        'builder': {'sha256': sha256_file(Path(__file__)), 'code_sha256': _code_hashes(), **_repo_state()},
         'constants': CONSTANTS, 'inputs': dict(sorted(inputs.items())), 'limit': a.limit,
         'versions': _versions(), 'trainer_gate': gate,
         'counts': {k: (dict(sorted(v.items())) if isinstance(v, Counter) else v) for k, v in sorted(counts.items())},
@@ -985,10 +1069,15 @@ def main(argv=None):
             if want != got:
                 diff = sorted(set(want.splitlines()) ^ set(got.splitlines()))
                 raise SystemExit(f'--check: rebuild differs in {len(diff)} lines, e.g. {diff[:3]}')
+            listed = set()
             for line in want.splitlines():
                 h, f = line.split('  ', 1)
-                if sha256_file(out / f) != h:
+                listed.add(f)
+                if not (out / f).is_file() or sha256_file(out / f) != h:
                     raise SystemExit(f'--check: {f} no longer matches SHA256SUMS')
+            present = {p.relative_to(out).as_posix() for p in out.rglob('*') if p.is_file()} - {'SHA256SUMS'}
+            if present != listed:
+                raise SystemExit(f'--check: files not in SHA256SUMS: {sorted(present - listed)[:3]}')
         finally:
             shutil.rmtree(tmp)
         print(f'--check: {out} reproduces')

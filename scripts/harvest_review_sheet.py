@@ -34,6 +34,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
+import harvest_labels  # noqa: E402  (puts the repo root on the path too)
 import review_sheet  # noqa: E402
 
 SHEET_A, SHEET_B = 'harvest_j2_244', 'harvest_j4_244'
@@ -46,9 +47,29 @@ CROP_PX = 480
 OUTLINE = (255, 0, 255)               # magenta: reads on grey asphalt and white paint alike
 
 
-def sheet_card_id(card_id):
-    """The sheet's card id: the harvest card id, checked against the module's id rule."""
-    return review_sheet._check_id(card_id, 'card id')
+def sheet_card_id(card_id, phash=None):
+    """A sheet's card id, checked against the module's id rule. Sheet A passes the piece hash, so
+    the id (and the export's items hash) names the exact piece shown: harvest_labels.sheet_a_id."""
+    sid = card_id if phash is None else harvest_labels.sheet_a_id(card_id, phash)
+    return review_sheet._check_id(sid, 'card id')
+
+
+def piece_window(mask, min_half=CROP_HALF_W, margin=0.02):
+    """(x, y, half_w) of a square crop that holds the whole piece: centred on the piece's extent
+    (seam-aware in x), half_w at least min_half and at least the piece's half-extent plus margin on
+    both axes (a square crop is 4 * half_w tall in pano heights). half_w is capped at 0.5."""
+    h, w = mask.shape
+    cols = mask.any(axis=0)
+    empty = np.flatnonzero(~cols)
+    shift = int(empty[0]) if len(empty) else 0
+    rc = np.flatnonzero(np.roll(cols, -shift))
+    c0, c1 = int(rc[0]), int(rc[-1]) + 1
+    rows = np.flatnonzero(mask.any(axis=1))
+    r0, r1 = int(rows[0]), int(rows[-1]) + 1
+    x = ((c0 + c1) / 2 + shift) / w % 1.0
+    y = (r0 + r1) / 2 / h
+    half = max(min_half, (c1 - c0) / w / 2 + margin, (r1 - r0) / h / 4 + margin)
+    return x, y, min(half, 0.5)
 
 
 def draw_j4(pool, n=J4_N, seed=J4_SEED):
@@ -119,19 +140,19 @@ def _jpeg(img, quality=88):
 
 
 def held_cards(labels_path):
-    """[(card_id, pano_id, x, y)] of every held inventory card in a build's labels.jsonl."""
+    """[(card_id, pano_id)] of every held inventory card in a build's labels.jsonl: the unrated and
+    rated ignores, and (in a rated build) the cards Jon's `crosswalk` turned into positives."""
     out = []
     with open(labels_path, encoding='utf-8') as f:
         for line in f:
             rec = json.loads(line)
-            for e in rec['ignores']:
-                if e['why'] in HELD_WHYS:
-                    out.append((e['card_id'], rec['pano_id'], e['x'], e['y']))
+            out += [(e['card_id'], rec['pano_id']) for e in rec['ignores'] if e['why'] in HELD_WHYS]
+            out += [(e['card_id'], rec['pano_id']) for e in rec['positives'] if e['why'] == 'jon_review']
     return sorted(out)
 
 
 INTRO_A = '''<p><b>One question per card: is the outlined piece a crosswalk?</b> Each card is a crop of a
-Mapillary panorama around a mapped crosswalk. On the left, the Vistas paint piece that would become the
+Mapillary panorama around a mapped crosswalk, wide enough to hold the whole piece. On the left, the Vistas paint piece that would become the
 training label is outlined in magenta; on the right is the same crop without marks. Answer for the
 outlined piece: <i>Crosswalk</i> when it is crosswalk paint (any part of a marked crossing),
 <i>Not a crosswalk</i> when it is something else (a lane line, a stop line, a car, a shadow),
@@ -179,11 +200,13 @@ def cmd_sheet_a(a):
     held = held_cards(labels_dir / 'labels.jsonl')
     random.Random(A_ORDER_SEED).shuffle(held)
     cards, images = [], {}
-    for n, (cid, pid, x, y) in enumerate(held, start=1):
+    for n, (cid, pid) in enumerate(held, start=1):
         img = Image.open(Path(a.store_dir) / pid[:2] / f'{pid}.jpg')
         mask = np.array(Image.open(labels_dir / 'held' / f'{cid}.png')) > 0
-        images[cid] = _jpeg(side_by_side(crop(img, x, y, mask), crop(img, x, y)))
-        cards.append({'id': sheet_card_id(cid), 'label': f'Card {n}', 'img': f'img/{cid}.jpg',
+        x, y, half = piece_window(mask)
+        images[cid] = _jpeg(side_by_side(crop(img, x, y, mask, half_w=half), crop(img, x, y, half_w=half)))
+        cards.append({'id': sheet_card_id(cid, harvest_labels.piece_hash(mask)), 'label': f'Card {n}',
+                      'img': f'img/{cid}.jpg',
                       'alt': f'Card {n}: left, a street crop with the candidate paint piece outlined in magenta; '
                              'right, the same crop unmarked'})
     write_sheet(a.out, SHEET_A, 'Harvest: is the outlined piece a crosswalk?', INTRO_A,
@@ -195,7 +218,7 @@ def cmd_sheet_b(a):
     if draw.get('sheet') != SHEET_B or draw.get('seed') != J4_SEED:
         raise SystemExit(f'{a.draw} is not a {SHEET_B} draw')
     with open(a.opus_items, encoding='utf-8') as f:
-        items = {d['id']: d for d in map(json.loads, f)}
+        items = {d['id']: d for d in map(json.loads, filter(str.strip, f))}
     cards, images = [], {}
     for n, cid in enumerate(draw['ids'], start=1):
         it = items[cid]
@@ -210,12 +233,18 @@ def cmd_sheet_b(a):
 
 def cmd_score(a):
     d = json.loads(Path(a.export).read_text(encoding='utf-8'))
+    if d.get('sheet') not in (SHEET_A, SHEET_B):
+        raise SystemExit(f"{a.export}: sheet {d.get('sheet')!r} is not {SHEET_A} or {SHEET_B}")
     v = list((d.get('verdicts') or {}).values())
+    unknown = sorted({x for x in v if x is not None} - {k for k, _ in VERDICTS})
+    if unknown:
+        raise SystemExit(f'{a.export}: unknown verdicts {unknown}')
     k, no, ct = v.count('crosswalk'), v.count('not_crosswalk'), v.count('cant_tell')
     lo, hi = wilson(k, k + no)
     print(json.dumps({'sheet': d.get('sheet'), 'items_sha256_16': d.get('items_sha256_16'), 'crosswalk': k,
                       'not_crosswalk': no, 'cant_tell': ct, 'unrated': v.count(None),
                       'precision': round(k / (k + no), 4) if k + no else None,
+                      'precision_excludes_cant_tell': True,
                       'wilson95': [round(lo, 4), round(hi, 4)]}, indent=1))
 
 

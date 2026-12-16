@@ -177,7 +177,9 @@ def test_point_snaps_onto_the_piece_when_its_centre_is_off_the_paint():
 def test_circular_mean_in_x_across_the_seam():
     g = paint(grid(), range(300, 310), [1022, 1023, 0, 1])
     pt = hl.piece_point(hl.paint_mask(g))
+    assert 0.0 <= pt[0] < 1.0 and round(pt[0], 6) < 1.0       # never x == 1.0 (review: Gemini 1)
     assert min(pt[0], 1 - pt[0]) < 1.0 / W
+    assert hl.ignore_box(0.05 - 1e-12, 0.6)[0] == 0.0 and hl.wrap01(1.0) == 0.0
 
 
 # --- 4. split and cap -----------------------------------------------------------------------
@@ -338,7 +340,9 @@ def test_empty_pano_has_one_far_band_box():
     g = paint(grid(), [100], [10])                            # paint above the horizon is allowed
     rec = build(g, empty_ok=True).record
     assert rec['supervision'] == 'empty'
-    assert [e['box'] for e in rec['ignores']] == [[0.0, 1.0, 0.0, hl.GATE]]
+    assert [e['box'] for e in rec['ignores']] == [list(hl.FAR_BAND_BOX)]
+    # the trainer boxes rows floor(y_top * 512) .. ceil(y_bottom * 512): 0..271, never the first band row
+    assert math.ceil(hl.FAR_BAND_BOX[3] * H) == hl.BAND_ROWS[0] - 1
 
 
 def test_empty_pano_boxes_unsure_and_lane_cards_and_uncarded_detections():
@@ -401,7 +405,7 @@ def test_rampnet_empty_mapping():
     js = hl.rampnet_json(rec, REC, 'dc')
     sup = js['supervision']
     assert sup['mode'] == 'dense_ignore' and js['curb_ramp_points_normalized'] == []
-    assert sup['ignore_boxes'][0] == [0.0, 1.0, 0.0, round(hl.GATE, 6)]
+    assert sup['ignore_boxes'][0] == [0.0, 1.0, 0.0, round(271 / 512, 6)]
     assert sup['ignore_boxes'][1][0] > sup['ignore_boxes'][1][1]
     assert sup['negative_points'] == [[0.5, round(ry(330), 6)]]
     assert 'ignore_points' not in sup
@@ -571,19 +575,89 @@ def test_end_to_end_refusals(tmp_path, kw, match):
         hl.main(_args(root, tmp_path / 'o'))
 
 
-def test_ratings_export_must_match_the_held_set(tmp_path):
-    held = ['mlyh_00003', 'mlyh_00007']
-    ok = {'sheet': 'harvest_j2_244', 'items_sha256_16': review_sheet.items_sha(held),
-          'verdicts': {'mlyh_00003': 'crosswalk', 'mlyh_00007': None}}
+def test_ratings_export_must_match_the_held_pieces(tmp_path):
+    held = {'mlyh_00003': 'a' * 12, 'mlyh_00007': 'b' * 12}
+    ids = [hl.sheet_a_id(c, h) for c, h in held.items()]
+    ok = {'sheet': 'harvest_j2_244', 'items_sha256_16': review_sheet.items_sha(ids),
+          'verdicts': {ids[0]: 'crosswalk', ids[1]: None}}
     p = tmp_path / 'r.json'
     p.write_text(json.dumps(ok))
     assert hl.load_ratings(p, held) == {'mlyh_00003': 'crosswalk', 'mlyh_00007': None}
+    other_piece = dict(held, mlyh_00003='c' * 12)                  # same card, a different piece
+    with pytest.raises(SystemExit, match='piece'):
+        hl.load_ratings(p, other_piece)
     for bad in ({'sheet': 'other'}, {'items_sha256_16': 'x' * 16},
-                {'verdicts': {'mlyh_00003': 'maybe', 'mlyh_00007': None}},
-                {'verdicts': {'mlyh_00003': 'crosswalk', 'mlyh_00099': 'crosswalk'}}):
+                {'verdicts': {ids[0]: 'maybe', ids[1]: None}},
+                {'verdicts': {ids[0]: 'crosswalk', 'mlyh_00099.' + 'a' * 12: 'crosswalk'}}):
         p.write_text(json.dumps(dict(ok, **bad)))
         with pytest.raises(SystemExit):
             hl.load_ratings(p, held)
+
+
+def test_end_to_end_ratings_rebuild(tmp_path):
+    root = _write_root(tmp_path)
+    p = root / 'opus/results/r.jsonl'
+    rows = [json.loads(x) for x in p.read_text().splitlines()]
+    rows[0]['verdict'], rows[0]['reason_category'] = 'not_crosswalk', 'lane_marking'   # the inv card: held
+    p.write_text(''.join(json.dumps(r) + '\n' for r in rows))
+    hl.main(_args(root, tmp_path / 'b1'))
+    mask = np.array(Image.open(tmp_path / 'b1/held/mlyh_00000.png')) > 0
+    assert mask.sum() > 0
+    man = json.loads((tmp_path / 'b1/MANIFEST.json').read_text())
+    assert man['counts']['totals']['held_for_review'] == 1
+    sid = hl.sheet_a_id('mlyh_00000', hl.piece_hash(mask))
+    exp = {'sheet': 'harvest_j2_244', 'items_sha256_16': review_sheet.items_sha([sid]), 'verdicts': {sid: 'crosswalk'}}
+    assert man['counts']['held_pieces_sha256_16'] == exp['items_sha256_16']
+    (tmp_path / 'ex.json').write_text(json.dumps(exp))
+    hl.main(_args(root, tmp_path / 'b2', '--ratings', str(tmp_path / 'ex.json')))
+    rec = [json.loads(x) for x in (tmp_path / 'b2/labels.jsonl').read_text().splitlines()][1]
+    assert whys(rec, 'positives') == ['jon_review']
+    exp['verdicts'] = {'mlyh_00000.' + '0' * 12: 'crosswalk'}       # rated against another piece
+    exp['items_sha256_16'] = review_sheet.items_sha(exp['verdicts'])
+    (tmp_path / 'ex.json').write_text(json.dumps(exp))
+    with pytest.raises(SystemExit, match='piece'):
+        hl.main(_args(root, tmp_path / 'b3', '--ratings', str(tmp_path / 'ex.json')))
+
+
+def test_check_detects_a_changed_output_a_stray_file_and_a_changed_input(tmp_path):
+    root = _write_root(tmp_path)
+    out = tmp_path / 'a'
+    hl.main(_args(root, out))
+    lab = out / 'labels.jsonl'
+    good = lab.read_bytes()
+    lab.write_bytes(good + b'\n')
+    with pytest.raises(SystemExit, match='labels.jsonl'):
+        hl.main(_args(root, out, '--check'))
+    lab.write_bytes(good)
+    (out / 'stray.txt').write_text('x')
+    with pytest.raises(SystemExit, match='stray'):
+        hl.main(_args(root, out, '--check'))
+    (out / 'stray.txt').unlink()
+    hl.main(_args(root, out, '--check'))
+    dets = root / 'train/dets_s4.jsonl'
+    dets.write_text(dets.read_text().replace('0.5]', '0.45]'))
+    with pytest.raises(SystemExit, match='differs'):
+        hl.main(_args(root, out, '--check'))
+
+
+def test_expect_projections_and_expect_vistas(tmp_path):
+    root = _write_root(tmp_path)
+    with pytest.raises(SystemExit, match='expected 2'):
+        hl.main(_args(root, tmp_path / 'o1', '--expect-projections', '2'))
+    hl.main(_args(root, tmp_path / 'o2', '--expect-projections', '1'))
+    vs = json.loads((tmp_path / 'o2/MANIFEST.json').read_text())['inputs']['vistas']['sha256']
+    hl.main(_args(root, tmp_path / 'o3', '--expect-sha256', 'vistas=' + vs))     # review: Gemini 3
+    with pytest.raises(SystemExit, match='vistas'):
+        hl.main(_args(root, tmp_path / 'o4', '--expect-sha256', 'vistas=' + '0' * 64))
+
+
+def test_manifest_hashes_every_code_file_that_decides_the_output(tmp_path):
+    root = _write_root(tmp_path)
+    hl.main(_args(root, tmp_path / 'o'))
+    code = json.loads((tmp_path / 'o/MANIFEST.json').read_text())['builder']['code_sha256']
+    assert set(code) == {'scripts/harvest_labels.py', 'geo.py', 'detectors/__init__.py', 'detectors/registry.py',
+                         'scripts/review_sheet.py'}
+    assert code['geo.py'] == hashlib.sha256((hl.REPO / 'geo.py').read_bytes()).hexdigest()
 
 
 # --- 12. sheets -----------------------------------------------------------------------------
@@ -601,6 +675,8 @@ def test_j4_draw_is_seeded_and_stable():
 def test_sheet_card_ids_pass_the_module_rule():
     for cid in ('mlyh_00000', 'mlyh_07531'):
         assert review_sheet._check_id(hrs.sheet_card_id(cid), 'card id') == cid
+        sid = hrs.sheet_card_id(cid, 'ab12cd34ef56')
+        assert sid == f'{cid}.ab12cd34ef56' and review_sheet._check_id(sid, 'card id') == sid
 
 
 def test_trainer_gate_lifts_the_validators_without_importing_train_py(tmp_path):
@@ -627,3 +703,165 @@ def supervision_negative_points(data, points):
                                                     'supervision': {'mode': 'sparse', 'negative_points': [[0.1, 0.6]]}}))
     with pytest.raises(SystemExit, match='b.json'):
         hl.trainer_gate(fake, tmp_path / 'rn')
+
+
+# --- review round 1: rules that survived mutation --------------------------------------------
+
+
+def test_sparse_ignore_points_reach_twice_the_disc_radius():
+    rec = {'pano_id': 'p', 'supervision': 'sparse', 'negatives': [],
+           'positives': [{'x': 0.5, 'y': 0.6, 'card_id': 'a', 'why': 'inventory_paint'}],
+           'ignores': [{'card_id': 'b', 'kind': 'det', 'x': 0.5 + 59 / W, 'y': 0.6, 'why': 'unsure',
+                        'on_positive_component': False},
+                       {'card_id': 'c', 'kind': 'det', 'x': 0.5 - 61 / W, 'y': 0.6, 'why': 'unsure',
+                        'on_positive_component': False}]}
+    assert hl.IGNORE_POINT_PX == 60
+    js = hl.rampnet_json(rec, REC, 'dc')
+    assert js['supervision']['ignore_points'] == [[round(0.5 + 59 / W, 6), 0.6]]
+
+
+def test_rampnet_refuses_an_empty_pano_with_positives():
+    rec = {'pano_id': 'p', 'supervision': 'empty', 'negatives': [], 'ignores': [],
+           'positives': [{'x': 0.5, 'y': 0.6, 'card_id': 'a', 'why': 'inventory_paint'}]}
+    with pytest.raises(ValueError, match='empty pano'):
+        hl.rampnet_json(rec, REC, 'dc')
+
+
+def test_the_9m_cap_cuts_the_piece():
+    g = paint(grid(), range(272, 396), [500])                 # one stripe from 26 m out to 2 m
+    c, p = inv(g, cx(500), ry(330), 'crosswalk')               # 5.3 m out
+    res = build(g, [p], [c])
+    assert res.pieces[330, 500] == 1 and res.pieces[395, 500] == 1
+    assert res.pieces[273, 500] == 255                         # 24 m out: beyond 9 m, other paint
+
+
+def test_largest_counts_in_band_pixels_only():
+    g = paint(grid(), range(200, 276), [495])                 # 76 px, only 4 in the band
+    paint(g, range(300, 310), range(505, 508))                # 30 px, all in the band
+    c, p = inv(g, cx(500), ry(285), 'crosswalk')
+    assert build(g, [p], [c]).pieces[305, 506] == 1
+
+
+def test_cap_comes_before_the_clip():
+    # One component: a bar above the gate (inside 9 m), a column far to the side and a bar at the
+    # camera (outside 9 m). Cap then clip leaves nothing in the band; clip then cap would empty and
+    # fall back to the whole in-band paint.
+    g = paint(grid(), range(266, 272), range(500, 701))
+    paint(g, range(266, 396), range(700, 703))
+    paint(g, range(380, 396), range(500, 703))
+    c, p = inv(g, cx(500), ry(276), 'crosswalk')
+    assert whys(build(g, [p], [c]).record, 'ignores') == ['paint_no_piece']
+
+
+def test_paint_no_piece_and_cap_fallback_diagnostics():
+    g = paint(grid(), range(300, 303), range(500, 505))       # 15 px component
+    c, p = inv(g, cx(502), ry(301), 'crosswalk')
+    assert build(g, [p], [c]).diag['paint_no_piece_component_lt16'] == 1
+    g = paint(grid(), range(272, 276), range(495, 505))       # every cell > 9 m away: fallback
+    c, p = inv(g, cx(500), ry(292), 'crosswalk')
+    assert build(g, [p], [c]).diag['cap_fallback_pieces'] == 1
+
+
+def test_negative_whose_disc_touches_a_positive_piece_is_near_positive():
+    g = paint(grid(), range(300, 381), range(500, 504))       # a long piece; its point is near row 340
+    c, p = inv(g, cx(502), ry(340), 'crosswalk')
+    n = card(g, 'det', cx(530), ry(290), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    assert n['vistas_xw_002'] == 0
+    rec = build(g, [p], [c, n]).record
+    pos = rec['positives'][0]
+    assert hl.dist_w(n['x'], n['y'], pos['x'], pos['y']) > hl.R_OPUS      # only the disc touches
+    assert [e['why'] for e in rec['ignores'] if e['card_id'] == 'mlyh_00009'] == ['negative_near_positive']
+
+
+def test_distances_halve_y_and_wrap_the_seam():
+    g = grid()
+    n = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    u = card(g, 'det', cx(500), ry(361), 'unsure', 'other', conf=0.3, card_id='mlyh_00010')   # 0.08 heights
+    assert whys(build(g, [], [n, u]).record, 'negatives') == []
+    n = card(g, 'det', cx(1), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00009')
+    u = card(g, 'det', cx(1020), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00010')  # 5 px across
+    assert whys(build(g, [], [n, u]).record, 'negatives') == []
+    assert hl.dist_w(0.999, 0.5, 0.001, 0.6) == pytest.approx(math.hypot(0.002, 0.05))
+
+
+@pytest.mark.parametrize('col,demoted', [(530, True), (531, False)])
+def test_trainer_disc_radius_is_30_px(col, demoted):
+    g = paint(grid(), [320], [col])
+    n = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4)
+    rec = build(g, [], [n]).record
+    assert whys(rec, 'ignores') == (['negative_disc_on_paint'] if demoted else [])
+
+
+def test_split_wraps_the_seam():
+    g = paint(grid(), range(300, 304), list(range(1000, 1024)) + list(range(0, 41)))
+    c, p = inv(g, cx(5), ry(301), 'crosswalk')                 # col 1020 is 9 steps away across the seam
+    other = proj(cx(1000), ry(301), 'f2')                       # and 20 steps from this seed
+    res = build(g, [p, other], [c])
+    assert res.pieces[301, 1020] == 1 and res.pieces[301, 1001] == 255
+
+
+def test_split_is_8_connected():
+    g = paint(grid(), range(300, 306), range(500, 506))       # A, the carded seed's block
+    paint(g, range(306, 310), range(506, 561))                # B touches A only diagonally, then a bar
+    c, p = inv(g, cx(502), ry(302), 'crosswalk')
+    other = proj(cx(558), ry(308), 'f2')
+    res = build(g, [p, other], [c])
+    assert res.pieces[307, 507] == 1                           # B is nearer A's seed through the diagonal
+
+
+def test_unknown_kind_and_verdict_refused_in_build_pano():
+    g = grid()
+    d = card(g, 'INV', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4)
+    with pytest.raises(ValueError, match='kind'):
+        build(g, [], [d])
+    d = card(g, 'det', cx(500), ry(320), 'maybe', 'car_roof', conf=0.4)
+    with pytest.raises(ValueError, match='verdict'):
+        build(g, [], [d])
+
+
+def test_loader_refuses_an_unknown_opus_verdict(tmp_path):
+    root = _write_root(tmp_path, bad_verdict=True)
+    with pytest.raises(SystemExit, match='unknown Opus verdict'):
+        hl.main(_args(root, tmp_path / 'o'))
+
+
+def test_items_role_precedence():
+    pos = {'x': 0.5, 'y': 0.6, 'card_id': 'a', 'why': 'inventory_paint'}
+    neg = {'x': 0.1, 'y': 0.6, 'card_id': 'b', 'why': 'opus_not_crosswalk'}
+    row = lambda sup, p, n: hl.items_row({'pano_id': 'q', 'supervision': sup, 'positives': p, 'negatives': n,
+                                          'ignores': []}, 'dc', 'x.jpg')['role']
+    assert row('sparse', [pos], [neg]) == 'harvest_pos'
+    assert row('empty', [], [neg]) == 'harvest_empty'
+    assert row('sparse', [], [neg]) == 'harvest_neg'
+
+
+def test_project_inventory_keeps_the_band_and_25_m():
+    pano = {'lat': 40.0, 'lng': -75.0, 'camera_heading': 0.0, 'camera_pitch': None, 'camera_roll': None,
+            'source': 'mapillary'}
+    m = 1 / 111320.0
+    pts = [(40.0 + 22 * m, -75.0, 'd22'),       # 22 m: in the band (dip 6.7 deg)
+           (40.0 + 1.5 * m, -75.0, 'd1.5'),     # 1.5 m: past the rig mask (dip 60 deg)
+           (40.0 + 30 * m, -75.0, 'd30'),       # 30 m: beyond 25 m
+           (40.0 + 10 * m, -75.0, 'd10')]
+    got = sorted(p['feature'] for p in hl.project_inventory(pano, pts))
+    assert got == ['d10', 'd22']
+    assert hl.INV_RADIUS_M == 25.0
+
+
+def test_match_projections_uses_the_feature_id():
+    projs = [{'x': 0.5, 'y': 0.6, 'feature': 'a', 'card_id': None},
+             {'x': 0.5, 'y': 0.6, 'feature': 'b', 'card_id': None}]
+    hl.match_projections('p', projs, [{'card_id': 'mlyh_1', 'feature': 'b', 'x': 0.5, 'y': 0.6}])
+    assert [p['card_id'] for p in projs] == [None, 'mlyh_1']
+
+
+def test_piece_window_holds_the_whole_piece():
+    m = np.zeros((H, W), bool)
+    m[280:390, 1000:1024] = True
+    m[280:390, 0:200] = True                                   # 224 px wide across the seam, 110 rows tall
+    x, y, half = hrs.piece_window(m)
+    assert half >= 224 / W / 2 and 4 * half >= 110 / H
+    assert hl.wrap_dx(x, (1000 + 1224) / 2 / W % 1.0) < 1e-9 and y == pytest.approx(335 / H)
+    small = np.zeros((H, W), bool)
+    small[300:304, 500:504] = True
+    assert hrs.piece_window(small)[2] == hrs.CROP_HALF_W
