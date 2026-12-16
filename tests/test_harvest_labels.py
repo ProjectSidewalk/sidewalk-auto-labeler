@@ -827,6 +827,23 @@ def test_cap_sliver_falls_back_to_the_whole_share():
     assert res.diag['cap_sliver_fallback_pieces'] == 1 and res.diag['cap_fallback_pieces'] == 0
 
 
+def test_sliver_fallback_clips_the_share_to_the_band():
+    # The share runs from row 250, above the gate (row 272), down to row 300; the cap around a
+    # projection at the gate keeps a 1-15 cell in-band sliver. The fallback piece is the share
+    # clipped to the band: none of the 22 cells above the gate may enter it.
+    g = paint(grid(), range(250, 301), [500])
+    c, p = inv(g, cx(500), ry(272), 'crosswalk')
+    share = g.astype(bool)
+    capped = hl.clip_band(share & hl.ground_cap_mask(cx(500), ry(272)))
+    assert 1 <= int(capped.sum()) < hl.MIN_PIECE_PX <= int(hl.clip_band(share).sum())
+    assert int(share.sum()) > int(hl.clip_band(share).sum())          # the share leaves the band
+    res = build(g, [p], [c])
+    assert whys(res.record, 'positives') == ['inventory_paint']
+    assert res.diag['cap_sliver_fallback_pieces'] == 1
+    assert ((res.pieces == 1) == hl.clip_band(share)).all()
+    assert not (res.pieces[:hl.BAND_ROWS[0]] == 1).any()
+    assert res.record['positives'][0]['piece_px'] == int(hl.clip_band(share).sum())
+
 def test_negative_whose_disc_touches_a_positive_piece_is_near_positive():
     g = paint(grid(), range(300, 381), range(500, 504))       # a long piece; its point is near row 340
     c, p = inv(g, cx(502), ry(340), 'crosswalk')

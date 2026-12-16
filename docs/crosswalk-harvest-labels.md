@@ -71,11 +71,13 @@ largest Vistas paint piece near the projection. Vistas-blank positives stay igno
   enters. When the cap would empty the piece, the whole piece is kept. The manifest counts these as
   `diagnostics.cap_fallback_pieces`. The cap comes before the clip. A piece is a partial
   localisation of a crosswalk, not its extent: the Vistas paint usually covers only part of it.
-- **Sliver fallback** *(dated decision, 2026-12-16)*: when the cap leaves 1 to 15 in-band cells of a
+- **Sliver fallback** *(dated amendment, Jon, 2026-12-16, after a blind image rating; under the
+  earlier cap rule these cards were dropped)*: when the cap leaves 1 to 15 in-band cells of a
   share that has at least 16, the whole band-clipped share is kept instead, as for an emptied piece.
-  The manifest counts these as `diagnostics.cap_sliver_fallback_pieces`. A blind rating of both
-  fallbacks found every rated card on the same crosswalk. A cap that keeps cells but none in the
-  band was not rated and still gives no piece.
+  The manifest counts these as `diagnostics.cap_sliver_fallback_pieces`. The blind rating covered
+  54 of 88 cards across both fallbacks: emptied cap, whole piece kept, 38 of 38 on the same
+  crosswalk; 1 to 15 cell in-band sliver, 16 of 16. A cap that keeps cells but none in the band was
+  not rated and still gives no piece.
 - **Clip:** the piece is clipped to the band last. Under 16 in-band cells, it is not a positive
   (`paint_no_piece`). The manifest splits these by where the cells were lost:
   `paint_no_piece_component_lt16` (the whole component has under 16 in-band cells),
