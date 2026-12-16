@@ -865,3 +865,31 @@ def test_piece_window_holds_the_whole_piece():
     small = np.zeros((H, W), bool)
     small[300:304, 500:504] = True
     assert hrs.piece_window(small)[2] == hrs.CROP_HALF_W
+
+
+# --- Jon's decisions, 2026-12-16 ----------------------------------------------------------------
+
+
+def test_demotion_cascades_strictly_to_a_fixpoint():
+    # A is demoted (near the unsure card U); B is 0.039 from A only; C is 0.039 from B only. Under the
+    # strict reading a demoted candidate is not a negative, so B then C go too, whatever the card order.
+    g = grid()
+    u = card(g, 'det', cx(460), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00001')
+    a = card(g, 'det', cx(500), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00003')
+    b = card(g, 'det', cx(540), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00002')
+    c = card(g, 'det', cx(580), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00004')
+    far = card(g, 'det', cx(700), ry(320), 'not_crosswalk', 'car_roof', conf=0.4, card_id='mlyh_00005')
+    for order in ([u, a, b, c, far], [far, c, b, a, u]):
+        rec = build(g, [], order).record
+        assert [e['card_id'] for e in rec['negatives']] == ['mlyh_00005']
+        rounds = {e['card_id']: e.get('demotion_round', 0) for e in rec['ignores'] if e['why'].startswith('negative')}
+        assert rounds == {'mlyh_00003': 0, 'mlyh_00002': 1, 'mlyh_00004': 2}
+
+
+def test_projection_match_wraps_the_seam():
+    projs = [{'x': 1.0 - 1e-12, 'y': ry(320), 'feature': 'a', 'card_id': None}]
+    hl.match_projections('p', projs, [{'card_id': 'mlyh_1', 'feature': 'a', 'x': 0.0, 'y': ry(320)}])
+    assert projs[0]['card_id'] == 'mlyh_1'
+    g = grid()
+    c = card(g, 'inv', 0.0, ry(320), 'crosswalk', card_id='mlyh_1', feature='a')
+    build(g, [dict(projs[0])], [c])                            # the build_pano check wraps too

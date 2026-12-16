@@ -47,7 +47,9 @@ largest Vistas paint piece near the projection. Vistas-blank positives stay igno
 
 - **Projections** are recomputed as the card builder made them: centroids within 25 m,
   `geo.ground_point_to_pano`, flat ground, 2.6 m, kept in the band. The builder refuses if the
-  per-pano count differs from `panos.csv`, or if a carded projection's (x, y) differs from its card.
+  per-pano count differs from `panos.csv`, or if a carded projection's (x, y) differs from its card
+  by more than 1e-9. The x difference wraps the seam (Jon, 2026-12-16), so 0.0 and 0.9999999999
+  match.
   Projections that lost their card to the separation cap become ignore discs and seeds.
 - **Paint within 0.02** means a paint cell centre within 20.48 grid px, on any row, as the frozen
   `vistas_xw_002` flag was computed. The builder recomputes the flag for every card and refuses on
@@ -116,8 +118,12 @@ the negative into an ignore:
 
 1. `negative_near_positive`: the negative is within 0.05 of a positive point, or its trainer disc
    (30 heatmap px, rounded centre, no wrap) touches a positive piece.
-2. `negative_near_unresolved`: it is within 0.05 of any card that is not itself a negative
-   candidate, or of any projection.
+2. `negative_near_unresolved`: it is within 0.05 of any card that is not a final negative, or of
+   any projection. *(Dated amendment, Jon, 2026-12-16: the strict reading.)* A candidate that one of
+   these three rules demotes counts as "not a negative", so it demotes its own neighbours in turn.
+   The builder repeats this in rounds until nothing changes. Each round tests every remaining
+   candidate against the cards demoted before that round, so card order never matters, and the
+   result is the one fixpoint. A cascaded demotion carries `demotion_round` (1, 2, ...).
 3. `negative_disc_on_paint`: its trainer disc touches any paint.
 
 "Within 0.05" is compared with a 1e-6 margin. Without it, a negative just outside 0.05 on raw floats

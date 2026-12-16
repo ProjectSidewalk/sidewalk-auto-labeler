@@ -429,7 +429,7 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
     for c in cards:
         if c['kind'] == 'inv':
             i = proj_of.get(c['card_id'])
-            if i is None or abs(projections[i]['x'] - c['x']) > 1e-9 or abs(projections[i]['y'] - c['y']) > 1e-9:
+            if i is None or wrap_dx(projections[i]['x'], c['x']) > 1e-9 or abs(projections[i]['y'] - c['y']) > 1e-9:
                 raise ValueError(f"{c['card_id']}: inv card has no projection at its (x, y)")
         else:
             for p in projections:
@@ -522,15 +522,34 @@ def build_pano(pano_id, grid, projections, cards, dets=(), empty_ok=False, ratin
     cand_ids = {c['card_id'] for c in cand}
     unresolved = [(c['x'], c['y']) for c in cards if c['card_id'] not in cand_ids] + \
                  [(p['x'], p['y']) for p in projections]
+    demoted = {}                           # card_id -> (why, round)
     for c in cand:
         disc = trainer_disc(c['x'], c['y'])
         if any(dist_w(c['x'], c['y'], e['x'], e['y']) <= R_OPUS + DEMOTE_EPS for e in positives) or \
                 (disc & pos_mask).any():
-            ignores.append(_entry(c, 'negative_near_positive'))
+            demoted[c['card_id']] = ('negative_near_positive', 0)
         elif any(dist_w(c['x'], c['y'], x, y) <= R_OPUS + DEMOTE_EPS for x, y in unresolved):
-            ignores.append(_entry(c, 'negative_near_unresolved'))
+            demoted[c['card_id']] = ('negative_near_unresolved', 0)
         elif (disc & pm).any():
-            ignores.append(_entry(c, 'negative_disc_on_paint'))
+            demoted[c['card_id']] = ('negative_disc_on_paint', 0)
+    # Strict demotion 2 (Jon, 2026-12-16): a demoted candidate is a card that is not a negative, so it
+    # demotes the candidates within R_OPUS of it in turn. Each round tests every remaining candidate
+    # against the set demoted before the round, so the order of cards never matters; the set of
+    # negatives only shrinks, so the rounds reach the one fixpoint.
+    rnd = 0
+    while True:
+        rnd += 1
+        gone = [c for c in cand if c['card_id'] in demoted]
+        new = [c for c in cand if c['card_id'] not in demoted
+               and any(dist_w(c['x'], c['y'], d['x'], d['y']) <= R_OPUS + DEMOTE_EPS for d in gone)]
+        if not new:
+            break
+        for c in new:
+            demoted[c['card_id']] = ('negative_near_unresolved', rnd)
+    for c in cand:
+        if c['card_id'] in demoted:
+            why, r = demoted[c['card_id']]
+            ignores.append(_entry(c, why, **({'demotion_round': r} if r else {})))
         else:
             negatives.append(_entry(c, 'opus_not_crosswalk'))
     for e in ignores:
@@ -738,7 +757,7 @@ def match_projections(pid, projs, inv_cards):
     """Attach each inv card to its recomputed projection (same feature, same x and y)."""
     for c in inv_cards:
         hit = [p for p in projs if p['card_id'] is None and p['feature'] == str(c['feature'])
-               and abs(p['x'] - c['x']) <= 1e-9 and abs(p['y'] - c['y']) <= 1e-9]
+               and wrap_dx(p['x'], c['x']) <= 1e-9 and abs(p['y'] - c['y']) <= 1e-9]
         if not hit:
             raise SystemExit(f"pano {pid}: inv card {c['card_id']} has no recomputed projection at its (x, y)")
         hit[0]['card_id'] = c['card_id']
