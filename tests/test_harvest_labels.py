@@ -135,7 +135,7 @@ def test_components_are_labelled_before_the_band_clip():
 def test_piece_needs_16_in_band_pixels(npx, positive):
     g = paint(grid(), range(260, 272), [500])           # 12 px above the gate never count
     paint(g, range(272, 272 + npx), [500])
-    c, p = inv(g, cx(500), ry(280), 'crosswalk')
+    c, p = inv(g, cx(500), ry(276), 'crosswalk')            # 20.6 m out: rows 272..287 are within 9 m
     rec = build(g, [p], [c]).record
     assert whys(rec, 'positives' if positive else 'ignores') == (['inventory_paint'] if positive
                                                                   else ['paint_no_piece'])
@@ -219,7 +219,7 @@ def test_cap_mask_is_the_9m_disc():
 
 def test_cap_keeps_the_piece_whole_when_it_would_empty_it():
     g = paint(grid(), range(272, 276), range(495, 505))        # 24.6 to 26.4 m out
-    c, p = inv(g, cx(500), ry(292), 'crosswalk')                # 15 m out: every paint cell > 9 m away
+    c, p = inv(g, cx(500), ry(292), 'crosswalk')                # 11.4 m out: every paint cell > 9 m away
     res = build(g, [p], [c])
     assert whys(res.record, 'positives') == ['inventory_paint']
     assert (res.pieces == 1).sum() == 40
@@ -378,7 +378,8 @@ REC = {'lat': 40.0, 'lng': -75.0, 'capture_date': '2021-01'}
 def test_rampnet_sparse_mapping():
     g = paint(grid(), range(300, 310), range(500, 510))
     c, p = inv(g, cx(504), ry(304), 'crosswalk')
-    near = card(g, 'det', cx(522), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00040')   # ~24 px away
+    # 27 px from the positive point, 20.7 px from the nearest paint (so not on the positive's component)
+    near = card(g, 'det', cx(527), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00040')
     far = card(g, 'det', cx(700), ry(320), 'unsure', 'other', conf=0.3, card_id='mlyh_00041')
     neg = card(g, 'det', cx(900), ry(330), 'not_crosswalk', 'car_roof', conf=0.3, card_id='mlyh_00042')
     rec = build(g, [p], [c, near, far, neg]).record
@@ -388,7 +389,7 @@ def test_rampnet_sparse_mapping():
     assert len(js['curb_ramp_points_normalized']) == 1 and sup['point_ids'] == ['mlyh:mlyh_00001']
     assert sup['negative_points'] == [[round(cx(900), 6), round(ry(330), 6)]]
     assert sup['negative_ids'] == ['mlyh:mlyh_00042']
-    assert sup['ignore_points'] == [[round(cx(522), 6), round(ry(320), 6)]]
+    assert sup['ignore_points'] == [[round(cx(527), 6), round(ry(320), 6)]]
     assert 'ignore_boxes' not in sup
 
 
@@ -469,7 +470,8 @@ def _write_root(tmp_path, *, sealed=(), split='train', drop_result=None, dup_res
     n = 0
     for pid, area, stratum, empty_ok in PANOS:
         recs.append({'pano_id': pid, 'split': split, 'area': area, 'rig': 'Make|Model|someone', 'seq': 's' + pid,
-                     'stratum': stratum, 'pano': dict(pose, panorama_id=pid)})
+                     'stratum': stratum,
+                     'pano': dict(pose, panorama_id=pid, lat=40.0 if pid == '1002' else 40.01)})   # 1 km apart
         Image.fromarray(grids[pid]).save(root / 'train/vistas/train' / f'{pid}.png')
         d = [[cx(800), ry(320), 0.4], [cx(100), ry(330), 0.3]] if pid == '1002' else []
         if pid == '1003':
@@ -593,9 +595,35 @@ def test_j4_draw_is_seeded_and_stable():
     assert a == hrs.draw_j4(list(reversed(pool)))              # order of the pool does not matter
     assert len(a) == 50 and len(set(a)) == 50 and set(a) <= set(pool)
     assert hrs.J4_SEED == '20261216-j4'
-    assert hashlib.sha256(','.join(a).encode()).hexdigest()[:16] == 'PIN_AFTER_FIRST_DRAW'
+    assert hashlib.sha256(','.join(a).encode()).hexdigest()[:16] == 'ac8ea5ac7d78ad50'
 
 
 def test_sheet_card_ids_pass_the_module_rule():
     for cid in ('mlyh_00000', 'mlyh_07531'):
         assert review_sheet._check_id(hrs.sheet_card_id(cid), 'card id') == cid
+
+
+def test_trainer_gate_lifts_the_validators_without_importing_train_py(tmp_path):
+    fake = tmp_path / 'train.py'
+    fake.write_text('''import torch_that_is_not_installed
+args = parse_args()
+SUPERVISION_MODES = ('sparse', 'verified_empty', 'dense_ignore')
+NEGATIVE_MIN_DIST = 0.05
+def _point_list(raw, what):
+    return [tuple(p) for p in raw]
+def supervision_mode(data, points):
+    return data['supervision']['mode'], []
+def supervision_ignore_boxes(data):
+    return data['supervision'].get('ignore_boxes', [])
+def supervision_negative_points(data, points):
+    raise ValueError('negative too close')
+''')
+    (tmp_path / 'rn').mkdir()
+    (tmp_path / 'rn/a.json').write_text(json.dumps({'curb_ramp_points_normalized': [[0.5, 0.6]],
+                                                    'supervision': {'mode': 'sparse'}}))
+    got = hl.trainer_gate(fake, tmp_path / 'rn')
+    assert got['checked'] == {'sparse': 1} and len(got['train_py_sha256']) == 64
+    (tmp_path / 'rn/b.json').write_text(json.dumps({'curb_ramp_points_normalized': [],
+                                                    'supervision': {'mode': 'sparse', 'negative_points': [[0.1, 0.6]]}}))
+    with pytest.raises(SystemExit, match='b.json'):
+        hl.trainer_gate(fake, tmp_path / 'rn')
