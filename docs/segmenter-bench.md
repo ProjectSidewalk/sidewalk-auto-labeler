@@ -32,6 +32,7 @@ Its weak points are the ones measured below: side resolution outside a dense cit
 | `eomt-dinov3-ade` | `tue-mps/eomt-dinov3-ade-semantic-large-512` | `sidewalk` |
 | `eomt-cityscapes` | `tue-mps/cityscapes_semantic_eomt_large_1024` | `sidewalk` |
 | `oneformer-cityscapes` | `shi-labs/oneformer_cityscapes_swin_large` | `sidewalk` |
+| `sam3` | `facebook/sam3`, text prompts (amendment below) | `sidewalk` prompt |
 | `eomt-dinov3-ade-paths` (reported variant, never decides) | as `eomt-dinov3-ade` | + `path`, `dirt track` |
 
 - Occluders map to Vistas occluder classes: vehicles, persons, riders and animals.
@@ -68,8 +69,13 @@ If no arm qualifies, Mask2Former-Vistas stays. If several do, the one with the h
 **Also reported, no decision.**
 - Gallery counts of false `present` (the driveway-apron and lawn modes).
 - The `-paths` variant.
-- SAM 3 is not in this round: `facebook/sam3` is gated, and access from klone returned 403 on 2026-12-16. It joins
-  as a later arm under this same rule.
+- **Amendment, 2026-12-16, before any score:** SAM 3 (`facebook/sam3`) joins this round as arm `sam3`, under the
+  same rule. An earlier access check from klone returned 403; the same token returned 200 later the same day.
+  - SAM 3 has no label set, so the arm prompts each view with the fixed list `segmenter_bench.SAM3_PROMPTS`
+    (sidewalk, road, car, truck, bus, person, bicycle, motorcycle, grass, tree, building).
+  - Each pixel takes the prompt whose semantic-head sigmoid score is highest, if that score is ≥ 0.5 (the
+    processor's default). Otherwise the pixel is `none`, which counts as observed and not walkway.
+  - The prompts map to Vistas classes through `SAM3_MAP`.
 
 ## 2. What ran
 

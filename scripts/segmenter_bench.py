@@ -89,7 +89,20 @@ ADE_OUTDOOR = {
 ADE_MAP = {name: ADE_OUTDOOR.get(name) for name in ADE20K}
 ADE_PATHS_MAP = dict(ADE_MAP, **{'path': 'Sidewalk', 'dirt track': 'Sidewalk'})
 
+# SAM 3 has no label set: it segments one text concept at a time. The arm prompts each view with
+# a fixed list (one shared vision pass, one decoder pass per prompt), takes the semantic head's
+# sigmoid score per pixel, and labels a pixel with the highest-scoring prompt if that score is at
+# least SAM3_THRESHOLD (the processor's default), else 'none' (observed, not walkway).
+SAM3_PROMPTS = ['sidewalk', 'road', 'car', 'truck', 'bus', 'person', 'bicycle', 'motorcycle',
+                'grass', 'tree', 'building']
+SAM3_LABELS = SAM3_PROMPTS + ['none']
+SAM3_THRESHOLD = 0.5
+SAM3_MAP = {'sidewalk': 'Sidewalk', 'road': 'Road', 'car': 'Car', 'truck': 'Truck', 'bus': 'Bus',
+            'person': 'Person', 'bicycle': 'Bicycle', 'motorcycle': 'Motorcycle',
+            'grass': 'Terrain', 'tree': 'Vegetation', 'building': 'Building', 'none': None}
+
 ARMS = {
+    'sam3': {'model': 'facebook/sam3', 'kind': 'sam3', 'labels': SAM3_LABELS},
     'eomt-dinov3-ade': {'model': 'tue-mps/eomt-dinov3-ade-semantic-large-512', 'kind': 'eomt',
                         'labels': ADE20K},
     'eomt-cityscapes': {'model': 'tue-mps/cityscapes_semantic_eomt_large_1024', 'kind': 'eomt',
@@ -102,6 +115,7 @@ ARM_CLASS_MAP = {
     'eomt-dinov3-ade-paths': ADE_PATHS_MAP,   # reported variant, never the primary
     'eomt-cityscapes': CITYSCAPES_MAP,
     'oneformer-cityscapes': CITYSCAPES_MAP,
+    'sam3': SAM3_MAP,
 }
 
 
@@ -152,6 +166,8 @@ def cmd_segment(args):
     from PIL import Image
     spec = ARMS[args.arm]
     device = 'cuda' if torch.cuda.is_available() else 'cpu'
+    if spec['kind'] == 'sam3':
+        return segment_sam3(args, spec, device)
     if spec['kind'] == 'eomt':
         from transformers import AutoImageProcessor, AutoModelForUniversalSegmentation
         processor = AutoImageProcessor.from_pretrained(spec['model'], revision=args.revision)
@@ -210,7 +226,66 @@ def cmd_segment(args):
     print(f'segment: {len(outs)} native label maps -> {out}', flush=True)
 
 
-# --- remap (CPU) ---------------------------------------------------------------------------------
+def segment_sam3(args, spec, device):
+    import torch
+    import torch.nn.functional as F
+    import transformers
+    from PIL import Image
+    from transformers import Sam3Model, Sam3Processor
+    processor = Sam3Processor.from_pretrained(spec['model'], revision=args.revision)
+    model = Sam3Model.from_pretrained(spec['model'], revision=args.revision).to(device).eval()
+    revision = getattr(model.config, '_commit_hash', None) or args.revision
+    with torch.inference_mode():
+        text = []
+        for p in SAM3_PROMPTS:
+            ti = processor(text=p, return_tensors='pt').to(device)
+            text.append(model.get_text_features(**ti).pooler_output)
+    files = sorted(p for p in Path(args.inp).rglob('*.jpg') if not p.name.startswith('._'))
+    if args.limit:
+        files = files[:args.limit]
+    out = Path(args.out)
+    todo = [p for p in files
+            if not (out / p.relative_to(args.inp)).with_suffix('.png').exists()]
+    print(f'segment sam3: {len(files)} images, {len(todo)} to do, {device}, revision {revision}, '
+          f'{len(SAM3_PROMPTS)} prompts', flush=True)
+    none_id = SAM3_LABELS.index('none')
+    t0 = time.time()
+    for n, path in enumerate(todo, 1):
+        im = Image.open(path).convert('RGB')
+        with torch.inference_mode():
+            pv = processor(images=im, return_tensors='pt').pixel_values.to(device)
+            vision = model.get_vision_features(pixel_values=pv)
+            scores = []
+            for te in text:
+                o = model(vision_embeds=vision, text_embeds=te)
+                scores.append(o.semantic_seg[0, 0].float().sigmoid())
+            s = torch.stack(scores)[None]                                   # (1, P, h, w)
+            s = F.interpolate(s, size=(im.height, im.width), mode='bilinear',
+                              align_corners=False)[0]
+            best, lab = s.max(0)
+            lab[best < SAM3_THRESHOLD] = none_id
+        dst = (out / path.relative_to(args.inp)).with_suffix('.png')
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(lab.to(torch.uint8).cpu().numpy()).save(dst)
+        if n % 200 == 0 or n == len(todo):
+            print(f'  {n}/{len(todo)} ({n / max(1e-9, time.time() - t0):.2f} img/s)', flush=True)
+    elapsed = time.time() - t0
+    outs = sorted(out.rglob('*.png'))
+    manifest = {'arm': args.arm, 'model_id': spec['model'], 'model_revision': revision,
+                'native_id2label': dict(enumerate(SAM3_LABELS)), 'prompts': SAM3_PROMPTS,
+                'threshold': SAM3_THRESHOLD,
+                'torch': torch.__version__, 'transformers': transformers.__version__,
+                'device': torch.cuda.get_device_name(0) if device == 'cuda' else 'cpu',
+                'inference': 'one vision pass; per prompt the semantic head sigmoid, bilinear to '
+                             'view size; argmax over prompts, below threshold -> none',
+                'n_inputs': len(files), 'n_outputs': len(outs),
+                'images_per_second': (len(todo) / elapsed) if todo and elapsed > 0 else None}
+    out.mkdir(parents=True, exist_ok=True)
+    (out / 'native_manifest.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
+    print(f'segment: {len(outs)} native label maps -> {out}', flush=True)
+
+
+# --- remap (CPU)---------------------------------------------------------------------------------
 
 def cmd_remap(args):
     from PIL import Image
