@@ -62,7 +62,11 @@ tests):
 2. **Windows.** For each 1.5 m lateral window inside the band, take the fraction of observed columns
    that hold such walkway. A column is observed if half the window's samples in it are in frame and
    unoccluded.
-3. **View value.** The view's value is the best window with at least 8 m of observed columns.
+3. **View value.** The view's value is the best window whose observed columns span at least 4 m and
+   at least half of the window's in-frame columns. The second clause matters near the camera: at
+   d = 3–4.25 m the 90° view is only about 9 m wide, so a fixed 8 m would let one parked car void
+   the sidewalk window and hand the view to a far lawn window. Known limit: a car parked right beside
+   a sidewalk leaves that run unclosed in its columns, so cars lower the score where they sit.
 4. **Occlusion gate.** The view is unobserved unless it also passes #201's gate: at least 50% of the
    band's in-frame samples unoccluded. That is the same gate `share` uses.
 
@@ -76,11 +80,14 @@ cross-street sidewalks cross few columns.
 - **Seattle, left out of every metric:** 0.1 ≤ built_frac < 0.9. Leaving these out removes the
   paradox in which flagging a partial face counts as a false alarm.
 
-**Threshold (one per config).** It is anchored on present faces. The baseline at #201's frozen tau
-(0.0305) has some weighted full-face specificity on Seattle-dev GSV. That fixes the target
-(`spec_target`). Each config's tau is then the largest Seattle-dev GSV score that still holds this
-specificity (`tau_at_spec`), so a feature that lowers absent faces' scores gains recall instead of
-dragging tau down with them. As in #208, the Seattle GSV tau applies to Laurens' GSV and Mapillary
+**Threshold (one per config).** It is read from present faces only. The baseline at #201's frozen
+tau (0.0305) has a weighted full-face specificity on Seattle-dev GSV of 0.9958: one present face, at
+0.014 (weight 15.3), falls below it. That fixes the target (`spec_target`). Each config's tau lets the
+fewest lowest-scoring present faces fall that still hold the target, and sits midway between the last
+of them and the next present score (`tau_at_spec`). Absent faces never move it, so a feature that
+lowers their scores gains recall instead of dragging tau down with them. The same rule sets the
+baseline's tau, 0.0443 rather than 0.0305, so both arms are thresholded alike; Laurens numbers at
+0.0305 are reported for continuity with #208. As in #208, the Seattle GSV tau applies to Laurens' GSV and Mapillary
 alike. Seattle's own Mapillary tau is about 15× off Laurens' scale and is not used.
 
 **Guards on Seattle dev** (`guards`), each against the baseline:
@@ -88,12 +95,24 @@ alike. Seattle's own Mapillary tau is about 15× off Laurens' scale and is not u
 - discordant-street full-face AUC ≥ −0.05, which is the side-resolution check. The old ≤ 0.55 swap
   bound was vacuous: a side-blind score gets 0.50;
 - recall at tau ≥ −0.05;
-- coverage ≥ −0.02, on Seattle GSV and both Laurens sources.
+- coverage ≥ −0.02, on Seattle GSV and both Laurens sources;
+- Laurens-dev specificity ≥ −0.05 on both sources at the transferred tau, so the winner's tau does
+  not fail bar 2 by construction.
 
 **Rule** (`select`). Among configs that pass every guard, take the highest mean Laurens-dev full-face
 AUC (GSV + Mapillary, unweighted). Any config within 0.02 of the best goes to the one with the fewest
 changes from the baseline. The baseline is a candidate. `dev` writes `dev_grid.json` and
-`selection.json`; `power` writes `power.json`. All three are committed before any held-out score.
+`selection.json`, which records both arms' taus and the truth-overrides file with its sha256;
+`power` writes `power.json`. All three are committed before any held-out score.
+
+**Seattle truth drops, counted.** Dev: 44 full absent, 43 full present; dropped are 1 `none` face with
+built_frac in [0.1, 0.2) and 3 partial faces. Test: 255 absent, 232 present, 22 partial dropped, none
+in [0.1, 0.2).
+
+**A cheaper feature, considered and left out.** Dropping Pedestrian Area and Curb Cut from the
+walkway classes (`sidewalk_share`) would need no new constants. But on the dev misses, the false
+walkway is 80% Sidewalk on Laurens and 93% on Seattle (Pedestrian Area 18% and 5%, Curb Cut 3% and
+2%), so it cannot remove most of them.
 
 ## 4. Held-out test (scored once: baseline vs the selected config)
 
@@ -101,8 +120,11 @@ changes from the baseline. The baseline is a candidate. `dev` writes `dev_grid.j
 
 **Locks.** It refuses to run unless these are committed and unmodified, and it records their
 sha256: `selection.json`, `dev_grid.json`, `power.json`, this doc (no longer marked draft),
-`scripts/whole_face.py` and the hold-out's `face_sample.csv`. Each arm's tau comes from Seattle dev as
-in section 3.
+`scripts/whole_face.py`, `scripts/nosidewalk_zeroshot.py`, the hold-out's `face_sample.csv` and
+`population.json`, and the truth-overrides file if dev used one. It applies the same overrides dev
+did (read from `selection.json`, sha-checked), refuses an SDOT table other than the one the hold-out
+was drawn from, and refuses if either recomputed tau differs from `selection.json`. The hold-out
+grid and views are needed only once dev picks a challenger.
 
 **Bars.** Laurens bars apply per source. The bootstraps are paired and street-clustered (2,000 reps,
 seed 20261217).
@@ -119,7 +141,8 @@ seed 20261217).
 
 **Reading, per source:**
 - **adopt** if 1–4 all hold;
-- **partial** if 1 and 4 hold but 2 or 3 does not: the ranking improved, the operating point did not;
+- **partial** if 1, 3, 4 and bar 2's coverage clause hold but its recall or specificity clause does
+  not: the ranking improved, the operating point did not;
 - **not adopted** otherwise.
 
 **The fresh Seattle hold-out.**
@@ -138,9 +161,11 @@ seed 20261217).
 - Calibration: each source's own Laurens-dev tau at the same specificity target, and Laurens test at
   that tau. This is a ceiling on how much of what remains is threshold.
 
-**Power.** `power` runs before the held-out run. It takes the dev split's paired bootstrap SD of the
-AUC gain, scaled by √(dev streets / test streets). From that it records the expected CI half-width
-and the gain detectable at 80% power. Baseline full-face AUC is already about 0.90, so a real gain
+**Power.** `power` runs before the held-out run, per source, with dev's truth overrides. It takes the
+dev split's paired bootstrap SD of the AUC gain (reps where either AUC is undefined are dropped and
+counted), scaled by √(scored dev streets / scored test streets). From that it records the expected CI
+half-width and the gain detectable at 80% power. The dev gain of the selected config is biased up by
+selection among 8, so the MDE is also read against a plain +0.03 to +0.05. Baseline full-face AUC is already about 0.90, so a real gain
 of a few hundredths may still fail bar 1. A "not adopted" with a detectable gain above the dev gain
 reads as underpowered, not as no effect.
 
@@ -166,13 +191,22 @@ one plain photo, with no segmentation and no hint of what the segmenter saw. His
 |---|---|---|
 | laurens:99:right | GSV yes ×5; Mapillary some, some, yes, yes, yes | present |
 | laurens:116:right | yes or some in all 10; his notes: trees, driveways and parked cars interrupt it | present |
-| laurens:134:left | some in all 10; Mapillary s = 99 m yes (a walk running away from the street) | partial |
+| laurens:134:left | some in all 10; Mapillary s = 99 m yes (a walk running away from the street) | full absent: on prod Jon re-checked all 9 expert labels on this face and confirmed each one; truth unchanged |
 | seattle:5922:left | no, no, no, yes, yes | partial |
 | seattle:186:left | can't tell, no, yes, yes, yes | partial |
 | seattle:25678:left | no, then can't tell ×4 | undetermined (unchanged) |
 
-So two Laurens-dev faces labeled full absent have a sidewalk along the whole face, and three more are
-partial. Laurens has 21 dev full-absent faces in all, so that is 3 of them. `--truth-overrides`
+So two Laurens-dev faces labeled full absent have a sidewalk along the whole face: 2 of the 23 Laurens
+dev full-absent faces (21 of them scored on GSV, all 23 on Mapillary).
+
+**Why 99:right was labeled absent.** Its one sided label, laurens:3645 (Jon's), is correct but points
+at the other face. It was placed from a Mapillary pano 6.6 m right of the centerline, looking back
+and left; PS placed it short, 1.2 m right of the centerline, and so stored it as `right`. #208's
+`truth_dropdis` sensitivity drops it as a direction-disagreeing label. The left face has a set-back
+walk for its first ~60 m and none after, so the label belongs there. Nothing to fix on prod.
+
+**laurens:134:left.** Jon's views show some walkway along it, but on prod he re-checked all 9 expert
+NoSidewalk labels on the face and confirmed each, so its truth stays full absent. Two Seattle faces are partial. `--truth-overrides`
 applies these verdicts:
 - `present` makes a face full present;
 - `partial` drops it from full-face metrics.

@@ -99,7 +99,10 @@ def cmd_grid(args):
 
 def load_grid(path):
     z = np.load(path, allow_pickle=False)
-    return {k: z[k] for k in z.files}
+    g = {k: z[k] for k in z.files}
+    if len(set(g['view_id'].tolist())) != len(g['view_id']):
+        raise SystemExit(f'{path}: duplicate view_id')
+    return g
 
 
 def histograms(labels, mask, n_cls):
@@ -154,7 +157,8 @@ def cmd_check(args):
 
 STRIP_WIDTH_M = (0.75, 3.0)    # a closed walkway run across d this wide is sidewalk-like
 STRIP_WINDOW_M = 1.5           # lateral window the strip must stay inside
-STRIP_MIN_ALONG_M = 8.0        # observed along-street extent a window needs to count
+STRIP_MIN_ALONG_M = 4.0        # observed along-street extent a window needs to count...
+STRIP_MIN_OBS_FRAC = 0.5       # ...and at least this share of its in-frame columns
 
 
 def runs(x):
@@ -203,7 +207,10 @@ def strip_scores(labels, d, a, walk_ids, occ_ids, lateral, along, step=nz.BAND_S
     whose walkway, inside one STRIP_WINDOW_M lateral window of the band, belongs to a closed
     run across d of sidewalk width (STRIP_WIDTH_M). Sidewalks run along the street in a narrow
     band; driveway aprons, door walks, cross-street sidewalks, roads, lots and pads do not.
-    A view is observed only if #201's band gate passes and some window sees >= min_along.
+    A window counts when its observed columns span >= min_along and >= STRIP_MIN_OBS_FRAC of
+    its in-frame columns (near windows are narrow in the frustum). A view is observed only if
+    #201's band gate passes and some window counts. Known limit: a car parked right beside a
+    sidewalk leaves its run unclosed in those columns, so cars lower the score where they sit.
     Returns (score [n], nan = unobserved; observed [n] bool).
 
     >>> d, a = np.arange(1, 5.01, .25), np.arange(-2, 2.01, .25)
@@ -234,7 +241,9 @@ def strip_scores(labels, d, a, walk_ids, occ_ids, lateral, along, step=nz.BAND_S
         col_obs = obs[:, sl][:, :, cols].sum(1) * 2 >= k        # [n, n_cols]
         hit = narrow[:, sl][:, :, cols].any(1) & col_obs
         n_obs = col_obs.sum(1)
-        frac = np.where(n_obs >= min_cols, hit.sum(1) / np.maximum(n_obs, 1), np.nan)
+        n_in = (inframe[:, sl][:, :, cols].sum(1) * 2 >= k).sum(1)
+        enough = (n_obs >= min_cols) & (n_obs >= STRIP_MIN_OBS_FRAC * n_in)
+        frac = np.where(enough, hit.sum(1) / np.maximum(n_obs, 1), np.nan)
         best = np.fmax(best, frac)
     best[~band_observed(labels, d, a, occ_ids, lateral, along)] = np.nan
     return best, ~np.isnan(best)
@@ -288,6 +297,7 @@ GUARD_AUC = 0.02
 GUARD_DISC_AUC = 0.05
 GUARD_RECALL = 0.05
 GUARD_COVERAGE = 0.02
+GUARD_SPEC = 0.05
 BAR_RECALL_GAIN = 0.10
 BAR_SPEC_LOSS = 0.05
 BAR_HOLD_AUC = 0.02
@@ -328,7 +338,7 @@ def load_laurens():
     faces = []
     for r in nz.read_csv(LAU_DATA / 'face_scores.csv'):
         faces.append({'face_uid': r['face_uid'], 'street_edge_id': int(r['street_edge_id']),
-                      'split': r['split'], 'stratum': 'D' if r['pattern'] == 'AP' else 'O',
+                      'split': r['split'], 'stratum': r['pattern'], 'disc': r['pattern'] == 'AP',
                       'weight': 1.0, 'pattern': r['pattern'],
                       'tfull': r['truth_full'] if r['truth_full'] in ('absent', 'present') else None,
                       'truth': r['truth'],
@@ -358,7 +368,8 @@ def load_seattle(sp_face, data=nz.DATA_DIR, work=None, sources=('gsv', 'mly')):
         built = float(sp[r['face_uid']]['built_frac'])
         rr = ref.get(r['face_uid'], {})
         faces.append({'face_uid': r['face_uid'], 'street_edge_id': int(r['street_edge_id']),
-                      'split': r['split'], 'stratum': r['stratum'], 'weight': float(r['weight']),
+                      'split': r['split'], 'stratum': r['stratum'], 'disc': r['stratum'] == 'D',
+                      'weight': float(r['weight']),
                       'tfull': seattle_tfull(r['truth2'], built),
                       'truth': 'absent' if r['truth2'] == 'none' else 'present',
                       'built_frac': built,
@@ -386,19 +397,34 @@ def specificity(faces, sc, tau, weighted=True):
 
 
 def tau_at_spec(faces, sc, target, weighted=True):
-    """The largest tau whose (weighted) full-face specificity on `faces` is still >= target:
-    anchored on present faces, so a feature that lowers absent faces' scores gains recall
-    instead of moving the threshold down with them.
+    """tau from present faces only: let the fewest low-scoring present faces fall at or below
+    tau that keep (weighted) full-face specificity >= target, and put tau midway between the
+    last of them and the next present score (just below the lowest present score if none may
+    fall). Absent faces never move it, so a feature that lowers their scores gains recall.
 
     >>> T = {'a': 'absent', 'p': 'present'}
     >>> fs = [{'face_uid': str(i), 'tfull': T[t], 'weight': 1.0} for i, t in enumerate('aapppp')]
     >>> sc = {'0': .0, '1': .3, '2': .1, '3': .5, '4': .6, '5': .7}
-    >>> tau_at_spec(fs, sc, 0.75)          # one present face (0.1) may fall at or below tau
+    >>> round(tau_at_spec(fs, sc, 0.75), 6)            # 0.1 may fall: midway to 0.5
     0.3
+    >>> sc.update({'0': .0, '1': .0})                  # cleaner absent faces: tau unchanged
+    >>> round(tau_at_spec(fs, sc, 0.75), 6), round(tau_at_spec(fs, sc, 1.0), 6)
+    (0.3, 0.1)
     """
-    s = sorted({sc[f['face_uid']] for f in _full(faces, sc)})
-    ok = [t for t in s if specificity(faces, sc, t, weighted) >= target - 1e-12]
-    return max(ok) if ok else min(s) - 1.0
+    pres = sorted((sc[f['face_uid']], f['weight'] if weighted else 1.0)
+                  for f in _full(faces, sc) if f['tfull'] == 'present')
+    if not pres:
+        return None
+    total = sum(w for _, w in pres)
+    vals = sorted({v for v, _ in pres})
+    below = 0.0
+    tau = vals[0] - 1e-9
+    for i, v in enumerate(vals):
+        below += sum(w for x, w in pres if x == v)
+        if (total - below) / total < target - 1e-12:
+            break
+        tau = (v + vals[i + 1]) / 2 if i + 1 < len(vals) else v
+    return tau
 
 
 def spec_target(sea, grids):
@@ -434,7 +460,7 @@ def block(faces, sc, tau=None, truth='tfull', weighted=False):
 def disc_auc(faces, sc, weighted, swap=False):
     """Full-face AUC on discordant streets only (side resolution); swap=True scores each face
     with its other face's score (the side-swap null)."""
-    d = [f for f in faces if f['stratum'] == 'D']
+    d = [f for f in faces if f['disc']]
     s = {f['face_uid']: sc.get(nz.other_face(f['face_uid']) if swap else f['face_uid']) for f in d}
     return block(d, s, weighted=weighted).get('auc')
 
@@ -463,6 +489,9 @@ def apply_overrides(faces, path):
     """Jon's truth check (section 6): 'present' flips a face to full present, 'partial' drops it
     from full-face metrics, 'undetermined' leaves it. Only dev faces may be overridden."""
     o = json.loads(Path(path).read_text())['faces']
+    bad = [k for k, v in o.items() if v not in ('present', 'absent', 'partial', 'undetermined')]
+    if bad:
+        raise SystemExit(f'truth override with an unknown verdict: {bad}')
     for f in faces:
         v = o.get(f['face_uid'])
         if v is None or v == 'undetermined':
@@ -474,15 +503,23 @@ def apply_overrides(faces, path):
     return faces
 
 
-def load_all(args):
+def load_all(args, overrides=None):
+    """Seattle and Laurens faces and views plus both grids; `overrides` (a truth_overrides.json
+    path) is applied to dev faces, and every face it names must exist in one of the two cities."""
     grids = {'seattle': load_grid(args.grid_seattle), 'laurens': load_grid(args.grid_laurens)}
-    for g in grids.values():
-        assert len(set(g['view_id'].tolist())) == len(g['view_id']), 'duplicate view_id in a grid'
     sea, lau = load_seattle(args.sp_face), load_laurens()
-    if getattr(args, 'truth_overrides', None):
-        apply_overrides(sea[0], args.truth_overrides)
-        apply_overrides(lau[0], args.truth_overrides)
+    if overrides:
+        apply_overrides(sea[0], overrides)
+        apply_overrides(lau[0], overrides)
+        known = {f['face_uid'] for f in sea[0] + lau[0]}
+        missing = set(json.loads(Path(overrides).read_text())['faces']) - known
+        if missing:
+            raise SystemExit(f'truth overrides name unknown faces: {sorted(missing)}')
     return sea, lau, grids
+
+
+def rel(p):
+    return str(Path(p).resolve().relative_to(REPO))
 
 
 def cmd_reproduce(args):
@@ -520,6 +557,8 @@ def guards(m, base):
     return {'auc': ge(s.get('auc'), b.get('auc'), GUARD_AUC),
             'disc_auc': ge(m['seattle|gsv|disc_auc'], base['seattle|gsv|disc_auc'], GUARD_DISC_AUC),
             'recall': ge(s.get('recall'), b.get('recall'), GUARD_RECALL),
+            'laurens_specificity': all(ge(m[k].get('specificity'), base[k].get('specificity'), GUARD_SPEC)
+                                       for k in ('laurens|gsv', 'laurens|mly')),
             'coverage': all(ge(m[k]['coverage'], base[k]['coverage'], GUARD_COVERAGE)
                             for k in ('seattle|gsv', 'laurens|gsv', 'laurens|mly'))}
 
@@ -535,7 +574,7 @@ def select(results, base):
 
 
 def cmd_dev(args):
-    sea, lau, grids = load_all(args)
+    sea, lau, grids = load_all(args, args.truth_overrides)
     target = spec_target(sea, grids)
     print(f'specificity target (baseline, Seattle dev GSV, tau {TAU_201:.4f}): {target:.4f}')
     res = []
@@ -553,10 +592,13 @@ def cmd_dev(args):
     out = Path(args.out)
     nz.write_json(out / 'dev_grid.json', {'spec_target': target, 'configs': res,
                                           'baseline': base['config']})
-    nz.write_json(out / 'selection.json', {'selected': final['config'], 'cfg': final['cfg'],
-                                           'baseline': base['config'], 'spec_target': target,
-                                           'objective': objective(final),
-                                           'baseline_objective': objective(base)})
+    ov = args.truth_overrides
+    nz.write_json(out / 'selection.json', {
+        'selected': final['config'], 'cfg': final['cfg'], 'baseline': base['config'],
+        'spec_target': target, 'tau': {'baseline': base['tau'], 'selected': final['tau']},
+        'objective': objective(final), 'baseline_objective': objective(base),
+        'truth_overrides': rel(ov) if ov else None,
+        'truth_overrides_sha256': nz.sha256_file(ov) if ov else None})
     print(f"selected {final['config']} (objective {objective(final):.3f} vs baseline {objective(base):.3f})")
 
 
@@ -572,31 +614,55 @@ def paired(faces, b_sc, a_sc, tau_b, tau_a, weighted, n_boot):
                 for k in keys}
     rr = [f for f in faces if f['tfull']]
     reps = nz.bootstrap(rr, fn, n_boot, SEED)
+    common = [f for f in rr if b_sc.get(f['face_uid']) is not None and a_sc.get(f['face_uid']) is not None]
     return {'diff': fn(rr), 'ci95': {k: nz.ci(reps, k) for k in keys},
+            'diff_common_faces': fn(common), 'n_common': len(common),
             'baseline': block(rr, b_sc, tau_b, weighted=weighted),
             'arm': block(rr, a_sc, tau_a, weighted=weighted)}
 
 
+def selection_overrides(sel):
+    """The truth-overrides file dev used (recorded in selection.json), checked by sha256."""
+    ov = sel.get('truth_overrides')
+    if not ov:
+        return None
+    path = REPO / ov
+    if nz.sha256_file(path) != sel['truth_overrides_sha256']:
+        raise SystemExit(f'{ov} changed since dev selection')
+    return path
+
+
 def cmd_power(args):
-    """Expected CI half-width and 80%-power detectable AUC gain on Laurens test, from the dev
-    split's paired street-cluster bootstrap SD scaled by sqrt(dev streets / test streets)."""
+    """Expected CI half-width and 80%-power detectable AUC gain on Laurens test, per source,
+    from the dev split's paired street-cluster bootstrap SD of the selected config's gain,
+    scaled by sqrt(scored dev streets / scored test streets). Uses dev's truth overrides."""
     sel = json.loads((Path(args.out) / 'selection.json').read_text())
-    sea, lau, grids = load_all(args)
+    if sel['selected'] == sel['baseline']:
+        nz.write_json(Path(args.out) / 'power.json', {'selected': sel['selected'], 'result': 'baseline retained; no power computed'})
+        print('baseline retained on dev: no power to compute')
+        return
+    sea, lau, grids = load_all(args, selection_overrides(sel))
     arm = norm(sel['cfg'])
-    dev = [f for f in lau[0] if f['split'] == 'dev']
-    n_dev = len({f['street_edge_id'] for f in dev if f['tfull']})
-    n_test = len({f['street_edge_id'] for f in lau[0] if f['split'] == 'test' and f['tfull']})
-    out = {'selected': sel['selected'], 'n_dev_streets': n_dev, 'n_test_streets': n_test}
+    out = {'selected': sel['selected'], 'truth_overrides': sel.get('truth_overrides')}
     for src in ('gsv', 'mly'):
         b = scores_for(BASELINE, grids['laurens'], {src: lau[1][src]})[src]
         a = scores_for(arm, grids['laurens'], {src: lau[1][src]})[src]
-        rr = [f for f in dev if f['tfull']]
-        reps = nz.bootstrap(rr, lambda rows: {'d': (block(rows, a).get('auc') or 0)
-                                                    - (block(rows, b).get('auc') or 0)},
-                            args.n_boot, SEED)
-        sd = float(np.std([r['d'] for r in reps])) * (n_dev / n_test) ** 0.5
-        out[src] = {'dev_auc_gain': block(rr, a)['auc'] - block(rr, b)['auc'],
-                    'expected_ci_halfwidth': 1.96 * sd, 'mde_80': (1.96 + 0.84) * sd}
+
+        def scored(split):
+            return [f for f in lau[0] if f['split'] == split and f['tfull']
+                    and b.get(f['face_uid']) is not None and a.get(f['face_uid']) is not None]
+        dev, test = scored('dev'), scored('test')
+        n_dev = len({f['street_edge_id'] for f in dev})
+        n_test = len({f['street_edge_id'] for f in test})
+
+        def gain(rows):
+            x, y = block(rows, a).get('auc'), block(rows, b).get('auc')
+            return {'d': None if x is None or y is None else x - y}
+        reps = [r['d'] for r in nz.bootstrap(dev, gain, args.n_boot, SEED) if r['d'] is not None]
+        sd = float(np.std(reps)) * (n_dev / n_test) ** 0.5
+        out[src] = {'n_dev_streets': n_dev, 'n_test_streets': n_test, 'n_valid_reps': len(reps),
+                    'dev_auc_gain': gain(dev)['d'], 'expected_ci_halfwidth': 1.96 * sd,
+                    'mde_80': (1.96 + 0.84) * sd}
     nz.write_json(Path(args.out) / 'power.json', out)
     print(json.dumps(out, indent=1))
 
@@ -607,30 +673,40 @@ BAND_ORACLE_CARDS = REPO / 'docs' / 'data' / 'band_oracle' / 'cards.csv'
 def committed_sha(path):
     """sha256 of a file that must be committed and unmodified (refuses otherwise)."""
     import subprocess
-    rel = str(Path(path).resolve().relative_to(REPO))
-    st = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', rel],
+    rp = rel(path)
+    st = subprocess.run(['git', '-C', str(REPO), 'status', '--porcelain', '--', rp],
                         capture_output=True, text=True, check=True).stdout.strip()
-    tracked = subprocess.run(['git', '-C', str(REPO), 'ls-files', '--error-unmatch', rel],
+    tracked = subprocess.run(['git', '-C', str(REPO), 'ls-files', '--error-unmatch', rp],
                              capture_output=True, text=True).returncode == 0
     if st or not tracked:
-        raise SystemExit(f'{rel} must be committed and unmodified before held-out scoring')
+        raise SystemExit(f'{rp} must be committed and unmodified before held-out scoring')
     return nz.sha256_file(path)
 
 
 def cmd_heldout(args):
-    out = Path(args.out)
-    locks = {str(p.relative_to(REPO)): committed_sha(p) for p in (
-        out / 'selection.json', out / 'dev_grid.json', out / 'power.json', PREREG,
-        Path(__file__).resolve(), OUT_DIR / 'seattle_holdout' / 'face_sample.csv')}
+    out = Path(args.out).resolve()
+    sel = json.loads((out / 'selection.json').read_text())
     if 'DRAFT pre-registration' in PREREG.read_text():
         raise SystemExit('docs/whole-face.md is still a draft: freeze it first')
-    sel = json.loads((out / 'selection.json').read_text())
     if sel['selected'] == sel['baseline']:
-        nz.write_json(out / 'heldout_metrics.json', {'locks': locks, 'result': 'baseline retained on dev; no held-out run'})
+        nz.write_json(out / 'heldout_metrics.json', {
+            'locks': {rel(out / 'selection.json'): committed_sha(out / 'selection.json')},
+            'result': 'baseline retained on dev; no held-out run'})
         print('baseline retained on dev: the held-out sets stay unscored')
         return
+    if not (args.grid_holdout and args.holdout_work):
+        raise SystemExit('--grid-holdout and --holdout-work are required once dev selects a challenger')
+    ov = selection_overrides(sel)
+    lock_paths = [out / 'selection.json', out / 'dev_grid.json', out / 'power.json', PREREG,
+                  Path(__file__).resolve(), Path(nz.__file__).resolve(),
+                  OUT_DIR / 'seattle_holdout' / 'face_sample.csv',
+                  OUT_DIR / 'seattle_holdout' / 'population.json'] + ([ov] if ov else [])
+    locks = {rel(p): committed_sha(p) for p in lock_paths}
+    pop = json.loads((OUT_DIR / 'seattle_holdout' / 'population.json').read_text())
+    if nz.sha256_file(args.sp_face) != pop['inputs']['sp_face_sha256']:
+        raise SystemExit('--sp-face is not the SDOT table the hold-out was drawn from')
     arm = norm(sel['cfg'])
-    sea, lau, grids = load_all(args)
+    sea, lau, grids = load_all(args, ov)
     grids['holdout'] = load_grid(args.grid_holdout)
     hold = load_seattle(args.sp_face, data=OUT_DIR / 'seattle_holdout', work=args.holdout_work,
                         sources=('gsv',))
@@ -643,6 +719,9 @@ def cmd_heldout(args):
         sc[name] = {'sea': s, 'lau': scores_for(cfg, grids['laurens'], lau[1]),
                     'hold': scores_for(cfg, grids['holdout'], hold[1]), 'tau': tau}
     B, A = sc['baseline'], sc['arm']
+    for k, X in (('baseline', B), ('selected', A)):
+        if abs(X['tau'] - sel['tau'][k]) > 1e-12:
+            raise SystemExit(f'{k} tau {X["tau"]} differs from dev selection {sel["tau"][k]}')
     res = {'locks': locks, 'selected': sel['selected'], 'baseline': sel['baseline'],
            'spec_target': target, 'tau': {'baseline': B['tau'], 'arm': A['tau']}}
     lt = [f for f in lau[0] if f['split'] == 'test']
@@ -691,7 +770,8 @@ def passes(res):
         all_hold = all(hold.values())
         if all(bars.values()) and all_hold:
             reading = 'adopt'
-        elif bars['auc_gain_ci_above_0'] and all_hold:
+        elif (bars['auc_gain_ci_above_0'] and bars['no_oracle_auc_gain_positive']
+              and bars['coverage'] and all_hold):
             reading = 'partial (ranking better, operating point not)'
         else:
             reading = 'not adopted'
@@ -765,6 +845,11 @@ TRUTH_CHECK = [
     ('seattle:25678:left', 'Is the wide paved strip behind the road edge (s = 20 and 102 m) a sidewalk, or an asphalt shoulder?'),
     ('seattle:186:left', 'Is the narrow strip at the foot of the retaining wall a walk, or a ledge?'),
 ]
+# Neon's symmetric check: the 5 lowest-scoring (baseline, min over sources) dev faces labeled
+# full present in each city, rated the same way, so dev truth is not corrected on one side only.
+TRUTH_CHECK_PRESENT = ['seattle:6199:left', 'seattle:11723:right', 'seattle:18595:left',
+                       'seattle:16973:left', 'seattle:25049:right', 'laurens:82:left',
+                       'laurens:46:left', 'laurens:98:right', 'laurens:67:left', 'laurens:131:right']
 TRUTH_VERDICTS = [
     ('yes', 'yes', 'sidewalk runs along this side across most of the view'),
     ('some', 'some', 'a piece: it starts, ends, or is a short stretch'),
@@ -792,7 +877,15 @@ def cmd_truth_sheet(args):
     csvs = {'laurens': [LAU_DATA / 'views_gsv.csv', LAU_DATA / 'views_mly.csv'],
             'seattle': [nz.DATA_DIR / 'views_gsv.csv']}
     cards = []
-    for i, (fu, _q) in enumerate(TRUTH_CHECK, 1):     # _q describes the segmenter: never shown
+    if args.set == 'present':
+        import random
+        faces = list(TRUTH_CHECK_PRESENT)
+        random.Random(SEED).shuffle(faces)     # city and score order hidden
+        sheet, export = 'whole_face_truth_present_246', 'whole_face_truth_present_246_verdicts.json'
+    else:
+        faces = [fu for fu, _q in TRUTH_CHECK]   # the questions describe the segmenter: never shown
+        sheet, export = 'whole_face_truth_views_246', 'whole_face_truth_246_verdicts.json'
+    for i, fu in enumerate(faces, 1):
         vv = [v for f in csvs[fu.split(':')[0]] for v in nz.read_csv(f) if v['face_uid'] == fu]
         vv.sort(key=lambda v: (v['source'], float(v['s_m'])))
         for v in vv:
@@ -802,11 +895,11 @@ def cmd_truth_sheet(args):
             lab = f"Face {i} ({fu}), {name}, s = {float(v['s_m']):.0f} m, {v['date']}"
             cards.append({'id': v['view_id'], 'label': lab, 'img': f'img/{src.name}',
                           'alt': f'{lab}: a plain view toward this side of the street'})
-    html = build_card_sheet(sheet='whole_face_truth_views_246',
+    html = build_card_sheet(sheet=sheet,
                             title='Sidewalk along this side? (whole-face truth check, issue 246)',
                             intro_html=TRUTH_INTRO, question='is there sidewalk along this side?',
                             verdicts=TRUTH_VERDICTS, cards=cards,
-                            export_name='whole_face_truth_246_verdicts.json', card_min_px=520)
+                            export_name=export, card_min_px=520)
     (out / 'index.html').write_text(html, encoding='utf-8', newline='\n')
     print(f'{out / "index.html"}: {len(cards)} cards')
 
@@ -870,8 +963,8 @@ def main(argv=None):
     s = sub.add_parser('heldout')
     s.add_argument('--grid-seattle', required=True)
     s.add_argument('--grid-laurens', required=True)
-    s.add_argument('--grid-holdout', required=True)
-    s.add_argument('--holdout-work', required=True, help='dir with the hold-out views_gsv.csv')
+    s.add_argument('--grid-holdout', help='required unless dev kept the baseline')
+    s.add_argument('--holdout-work', help='dir with the hold-out views_gsv.csv (required unless dev kept the baseline)')
     s.add_argument('--sp-face', required=True)
     s.add_argument('--out', default=str(OUT_DIR))
     s.add_argument('--n-boot', type=int, default=N_BOOT)
@@ -884,6 +977,8 @@ def main(argv=None):
     s = sub.add_parser('truth-sheet')
     s.add_argument('--views', required=True, help='dir holding the raw view JPEGs (searched recursively)')
     s.add_argument('--out', required=True)
+    s.add_argument('--set', choices=('misses', 'present'), default='misses',
+                   help="misses: the baseline's possible truth errors; present: the symmetric check")
     s = sub.add_parser('holdout')
     s.add_argument('--sp-face', required=True)
     s.add_argument('--streets', required=True)

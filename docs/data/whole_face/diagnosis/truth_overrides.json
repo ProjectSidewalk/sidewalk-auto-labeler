@@ -4,9 +4,12 @@
  "faces": {
   "laurens:99:right": "present",
   "laurens:116:right": "present",
-  "laurens:134:left": "partial",
+  "laurens:134:left": "undetermined",
   "seattle:5922:left": "partial",
   "seattle:186:left": "partial",
   "seattle:25678:left": "undetermined"
+ },
+ "notes": {
+  "laurens:134:left": "Jon re-checked all 9 expert NoSidewalk labels on this face on prod (gallery, 2026-12-17) and confirmed every one correct; the face keeps its labeled truth (full absent)."
  }
 }
