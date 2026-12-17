@@ -249,8 +249,12 @@ nearer than 3 m, or off to one side).</li>
 <li><strong>can't tell</strong>: the band is blocked (car, tree, hedge), blurred or too dark to judge.</li>
 </ul>
 <p>Edge cases: a walk from the street to a front door, and a driveway apron, are <em>not</em> sidewalk.
-Cracked, weathered or grass-edged concrete sidewalk <em>is</em>. Gravel or dirt paths are not. A sidewalk
-that only grazes the band's edge counts as <strong>some</strong>.</p>'''
+Cracked, weathered or grass-edged concrete sidewalk <em>is</em>. Gravel or dirt paths are not. Judge
+width left to right: a sidewalk running across the band counts by how much of the band's width it
+spans, even if the band's top or bottom edge cuts it lengthwise (a curb-tight sidewalk half below the
+3 m edge is still <strong>yes</strong> if it spans most of the width). A sidewalk that enters the band
+only at one end or a corner counts as <strong>some</strong>. Use the note for any card where the band
+edge cuts the sidewalk.</p>'''
 
 
 def cmd_sheet(args):

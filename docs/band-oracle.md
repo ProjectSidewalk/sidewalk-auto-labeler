@@ -132,3 +132,17 @@ python scripts/band_oracle.py render --views <dir> --out <page>
 python scripts/band_oracle.py sheet --out <page>
 python scripts/band_oracle.py score --export band_oracle_246_verdicts.json
 ```
+
+## 6. Clarification, 2026-12-17, after warm-up card 5 and before any scored card
+
+On warm-up 5 (GSV), a sidewalk tight against the curb ran the full width of the band, but the band's
+3 m near edge cut it lengthwise, so only its far half was inside. The rubric said a sidewalk that
+"grazes the band's edge" is **some**, which could be read to cover this. That line now says width is
+judged left to right: a sidewalk cut lengthwise by the top or bottom edge counts by its width (here
+**yes**), and **some** is for a sidewalk entering only at one end or a corner. Jon notes cards where
+the band edge cuts a sidewalk. No value, reading or analysis changed. The card ids, and so the page's
+storage key, are unchanged.
+
+Not pre-registered, noted for later: a curb-tight sidewalk on a narrow street sits partly nearer than
+the band's 3 m edge, so its `walk_share` counts only part of it. A band from 2 m, re-scored from the
+existing label maps (CPU only), would be an exploratory follow-up.
