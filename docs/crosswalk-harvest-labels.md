@@ -211,28 +211,239 @@ Both sheets are offline pages built on the shared review-sheet module, with no l
 
 ## Counts
 
-> **TODO (after the klone run, plan section 8):** fill from build 1's and build 2's
-> `MANIFEST.json` `counts`.
-> - Supervision per mode.
-> - Positives and the panos that carry them.
-> - Outcomes by `why` per kind, including each negative demotion's count and `paint_no_piece`.
-> - The held cards that keep a qualifying piece.
-> - Negatives by reason, by rig (make and model only) and by sequence concentration.
-> - Unboxed ignores on empty panos.
-> - The 0.02 to 0.05 paint diagnostic for flag-0 inventory cards.
+From the two builds' `MANIFEST.json` `counts`. Both read the same 3,608 training panos, 7,532 cards
+and 3,445 in-band projections. Build 2 differs from build 1 only by the sheet A ratings (`--ratings`).
+
+**Supervision:**
+
+| Mode | Build 1 | Build 2 |
+|---|---|---|
+| `sparse` | 1,344 | 1,375 |
+| `empty` | 1,264 | 1,264 |
+| `none` | 1,000 | 969 |
+
+The `empty_ok` panos demoted to `sparse` or `none` (an Opus `crosswalk` card or a projection): 5.
+
+**Positives:** build 1 has 1,850 (`inventory_paint`) on 1,142 panos. Build 2 has 1,926 (1,850
+`inventory_paint` plus 76 `jon_review`) on 1,186 panos.
+
+**Outcomes by `why` and kind (build 2):**
+
+| Kind | Outcome | Count |
+|---|---|---|
+| inv | positive `inventory_paint` | 1,850 |
+| inv | positive `jon_review` | 76 |
+| inv | ignore `inventory_unconfirmed` | 796 |
+| inv | ignore `vistas_blank_positive` | 447 |
+| inv | ignore `paint_no_piece` | 255 |
+| inv | ignore `jon_cant_tell` | 5 |
+| inv | ignore `jon_not_crosswalk` | 2 |
+| det | negative `opus_not_crosswalk` | 955 |
+| det | ignore `crosswalk_no_inventory` | 1,824 |
+| det | ignore `lane_or_stop` | 315 |
+| det | ignore `unsure` | 89 |
+| det | ignore `negative_near_unresolved` | 34 |
+| det | ignore `not_crosswalk_on_paint` | 11 |
+| det | ignore `negative_near_positive` | 2 |
+| det | ignore `negative_disc_on_paint` | 2 |
+| vis | ignore `crosswalk_no_inventory` | 689 |
+| vis | ignore `lane_or_stop` | 81 |
+| vis | ignore `not_crosswalk_on_paint` | 52 |
+| vis | ignore `unsure` | 47 |
+| uncarded projection | ignore `uncarded_projection` | 14 |
+| uncarded detection | ignore `uncarded_detection` | 57 |
+| band | ignore `far_band` | 1,264 |
+
+In build 1 the 83 held inventory cards were `pending_review`; build 2's 76 + 5 + 2 replace them.
+
+**Pieces:** `paint_no_piece` splits into `component_lt16` 240 and `share_lt16` 15
+(`cap_out_of_band` 0). The emptied-cap fallback kept 60 pieces whole and the sliver fallback 28. Of
+the flag-0 inventory cards, 563 have paint between 0.02 and 0.05 widths
+(`diagnostics.inv_paint_002_005`). No ignore on an empty pano went unboxed.
+
+**Held cards:** 83 inventory cards kept a qualifying piece under an Opus `not_crosswalk`.
+
+**Negatives (955):**
+
+- By reason: car roof 742, brick sidewalk 94, other 81, shadow 22, curb ramp 8, driveway 8.
+- By rig (make and model): Point Grey Research Ladybug 517, GoPro Max 223, GoPro MAX2 138, Garmin
+  VIRB 360 23, unknown 23, LG Electronics LG-R105 9, NCTECH iSTAR Pulsar 9, Trimble mx50 9, GoPro
+  Fusion 2, MADV QJXJ01FJ 2.
+- By sequence: 401 sequences, at most 20 negatives in one; the top five hold 20, 17, 16, 12 and 12.
+
+**Trainer gate** (build 2): the pinned `train.py` validators accepted all 2,639 exported JSONs
+(1,375 sparse, 1,264 `dense_ignore`).
 
 ## Hashes
 
-> **TODO (after the klone run):**
-> - `PLAN.md` sha256 and the `PLAN_HASHES.txt` entry for this builder.
-> - Builder sha256 and repo commit.
-> - Pinned `train.py` sha256.
-> - `SHA256SUMS` sha256 for build 1 and build 2.
-> - Sheet export sha256s.
-> - Where the archive lives.
+| What | sha256 |
+|---|---|
+| `PLAN.md` | `06b37a9ab02c05513c9c8063d617edfdc545ece04ae13d60f71bc13f8db406ee` |
+| `scripts/harvest_labels.py` (commit 19d7e79, merged as 15aa053) | `10636e89b679dc620b9052d0cc887c27b935af4da11b12fef379dea8d4d7a2ef` |
+| Pinned RampNet `stage_two/train.py` | `476c56f77514735ac2a9d78faf40492378d24fda799e0dd4c723af5db501e7a6` |
+| Build 1 `SHA256SUMS` | `cb7e272dcfd49f5e66dcbcebc22c02c56f8eb69033b4430a200278927783ca8a` |
+| Build 2 `SHA256SUMS` | `d9c9f63501d907a389f455cb2ffa09075ec749624fa941d48989490cd097ee69` |
+| Grids (`VISTAS_SHA256SUMS`, 3,608 grids) | `e088967bb7c96d0bd4a582e89309d3f7fbb2d04ac8041cfc76729d6eb6dd08cb` |
+| Sheet A export (`harvest_j2_244`, items `f939ef72bef38545`) | `cc474dd6fe65416fd4b2b37a83b79cdbde70aef3f0423b92249843673ae0bc9b` |
+| Sheet B export (`harvest_j4_244`, items `406e245835a5e8fc`) | `fb587b7306cae8abc09e066d2afaf9a37a005737b8d4ea2315158c9d906e8209` |
+| Sheet B draw (`draw_j4.json`, pool `840f6e3d01f09c36`) | `ee33529a52b1cb5451a9e8169dfd18b6fba2b14853c8cf6c596c15e00428c74a` |
+
+The builds ran from a `git archive` of 19d7e79, so each manifest's `builder.commit` is null; the
+builder's sha256 and `builder.code_sha256` identify the code. `PLAN.md` was pinned on the command
+line (`--expect-sha256 plan=...`). The input hashes (cards, panos, Opus results, records,
+detections, each area's inventory, the sealed id list) are in each `MANIFEST.json`.
+
+Archive: the lab file server, `crosswalk_gt/labels_244_2026-12-16`.
 
 ## Ratings
 
-> **TODO (after Jon rates):**
-> - Sheet A: verdict counts, and how many held cards became positives.
-> - Sheet B: crosswalk / not / can't tell, and Opus precision with its Wilson 95% interval.
+**Sheet A** (`harvest_j2_244`, the 83 held cards): crosswalk 76, not a crosswalk 2, can't tell 5. The
+76 became positives (`jon_review`) in build 2.
+
+**Sheet B** (`harvest_j4_244`, a seeded 50 of the 2,513 `crosswalk_no_inventory` cards): crosswalk
+46, not a crosswalk 3, can't tell 1. Opus precision on that stratum is 46 / 49 = **0.939, Wilson 95%
+[0.835, 0.979]**, with can't tell left out.
+
+## Amendment L2 (dated 2026-12-16): promoting the paint-backed `crosswalk_no_inventory` cards (#247)
+
+`scripts/harvest_promote.py` is a post-pass over a finished build. It writes label set **L2** = L1 plus
+the cards it promotes. **L1** is build 2, unchanged. L2 is a second set, never a replacement, so the
+two can be compared on the same held-out data. The rule was written down and hashed before any
+promoted build existed. The clarifications below were settled after a review of the first spec and of
+count tables only (no image, no per-card outcome). Commands:
+[commands.md](commands.md#crosswalk-harvest-label-set-l2).
+
+**Why a post-pass.** The builder's `MANIFEST.json` records the builder's own sha256 and `SHA256SUMS`
+lists the manifest, so any edit to `harvest_labels.py` fails `--check` on every existing build. The
+post-pass imports the builder's geometry and leaves it byte-identical; it refuses to run if the
+builder file differs from the one that made the base build, or if the builder's constants differ from
+the base manifest's.
+
+### Rule
+
+A det or vis card is promoted (`why` `opus_no_inventory`) when all of these hold:
+
+- (a) its L1 outcome is ignore `crosswalk_no_inventory`;
+- (b) its frozen `vistas_xw_002` is 1 (paint within 0.02 widths of the card point);
+- (c) it is not `on_positive_component` in L1 (read from the build, never recomputed);
+- (d) the rater did not answer `not_crosswalk` or `cant_tell` for it on sheet B;
+- (e) it yields a qualifying piece (below);
+- (f) its piece is not near an L1 negative (below).
+
+The detector's peak is never the label, and a detection is never required (a vis card has none).
+
+**Localisation** is the builder's positive rule with the card point in place of the projection: the
+component with the most in-band cells among those touching the card's 0.02 disc, split by the same
+flat-cost watershed, the 9 m cap with both fallbacks, the band clip and the 16-cell floor. The positive
+point is the piece's circular-mean centre, snapped onto the piece.
+
+**Clarifications** (dated, before any promoted build):
+
+- **Seeds.** A component's seeds are every L1 projection whose 0.02 disc touches it (as in L1), then
+  every card meeting (a) to (c) whose disc touches it, the rater's rejected cards included. Projections
+  come first in the builder's order, then cards by id; the order only breaks watershed ties. The
+  shares of seeds that are not promoted are discarded, so no card inherits paint the rater rejected.
+  (e) is evaluated after the split.
+- **Near a negative.** A card whose piece point is within 0.05 (plus the builder's 2e-6 margin,
+  seam-wrapped) of an L1 negative, or whose piece an L1 negative's trainer disc touches (tested with
+  and without the seam wrap), stays ignore and is counted as `promotion_near_negative`. L1's
+  separation tests the card point, not the piece centre, and the trainer disc (0.0293 widths) is
+  smaller than 0.05, so without this an L1 negative could end up within the trainer's distance of a
+  new positive. With it, the builder's `negative_near_positive` rule re-run over the L2 positives
+  demotes nothing, which the post-pass asserts.
+- **Order.** Promoted positives follow all L1 positives, in card id order. L1 positives keep their
+  index, piece number and mask.
+- **`on_promoted_component`.** `on_positive_component` keeps its L1 value. The new field marks det
+  and vis ignores on a touched pano whose 0.02 disc touches a promoted piece's component; the RampNet
+  export lists no ignore point for them, so an `unsure` card on a promoted crosswalk cannot carve into
+  its disc.
+- **Window.** The pre-registered 900 to 1,208 counts promoted cards, not merged positives. Outside it
+  the build stops.
+- **Labels file.** A card that is not promoted keeps every L1 field (only `on_promoted_component` is
+  added on touched panos). Its post-pass outcome is a row in `promotion_outcomes.csv`.
+
+**Duplicates on one crosswalk: rule pending.** 177 pairs of promotable cards lie within 0.05 of each
+other (about 105 are a det and a vis card on the same paint), and 44 promotable cards lie within 0.05
+of an L1 positive on another paint fragment. The proposal sits behind two flags:
+
+- `--merge-radius 0.05`: promoted cards on one component whose piece points chain within 0.05 become
+  one positive (the union of their pieces, its point, `merged_card_ids` listing all; `n_merged` in
+  the items row);
+- `--l1-positive-radius 0.05`: a card whose piece point is within 0.05 of an L1 positive point stays
+  ignore (`promotion_near_l1_positive`).
+
+Both default to 0, the plain split. **That default is provisional** until the rule is decided on the
+`--counts-only` run. Every run reports the counts under both readings (`counts.promotion.scenarios`
+`plain` and `proposed`), plus four diagnostics: promoted pairs within 0.05 (and how many share a
+component), promoted points within 0.05 of an L1 positive, components split among two or more
+candidate seeds, and candidates sharing a component with a rejected seed. A merged point that would
+land near an L1 negative is counted (`merged_points_near_negative`); a build refuses on it, because
+the rule does not settle that case.
+
+### New outcomes
+
+| Item | Condition | Outcome |
+|---|---|---|
+| det / vis card | (a) to (f) hold | positive (`opus_no_inventory`), appended after the L1 positives |
+| det / vis card | (a) to (c), rated not a crosswalk / can't tell on sheet B | stays ignore; `jon_not_crosswalk` / `jon_cant_tell` in `promotion_outcomes.csv` |
+| det / vis card | (a) to (d), no qualifying piece | stays ignore; `paint_no_piece` |
+| det / vis card | (a) to (e), piece near an L1 negative | stays ignore; `promotion_near_negative` |
+| det / vis card | (a) to (f), within the L1-positive radius (pending rule) | stays ignore; `promotion_near_l1_positive` |
+| det / vis card | Opus `unsure`, `lane_or_stop`, `not_crosswalk_on_paint`, flag 0, or on an L1 positive's component | unchanged |
+| pano | `none` with a promoted card | `sparse` |
+
+### Inputs and assertions
+
+Every input is pinned with `--expect-sha256` and recorded in L2's `MANIFEST.json`:
+
+- the base build, by its `SHA256SUMS`, verified file by file before anything else is read;
+- the sheet B export (file sha256) and its draw. The export must be `harvest_j4_244`, its items hash
+  must equal its own ids' and the draw's, the draw's pool hash must equal the base build's own
+  `crosswalk_no_inventory` ids, and its ids must be the seeded draw from that pool. A rated id outside
+  the pool refuses;
+- the dated amendment and clarification texts;
+- `cards.csv`, `records.jsonl` and the sealed id list, which must hash to what the base build read;
+  the grids are checked against the base build's `VISTAS_SHA256SUMS`.
+
+The builder's sealed-split refusals stay. The post-pass refuses on any of these:
+
+- an untouched pano whose labels line, piece map or RampNet JSON is not byte-identical to the base;
+- an L1 positive whose fields, position in the list or piece mask changed;
+- negatives that changed, or a negative the `negative_near_positive` rule would demote;
+- a non-promoted card whose L1 fields changed beyond `on_promoted_component`;
+- a supervision change other than `none` to `sparse` on a pano with a promoted card, or a changed
+  `empty` set;
+- a changed held-piece hash (sheet A would no longer bind);
+- a `next_stage_candidates.csv` that is not the base's minus exactly the promoted cards;
+- promoted cards outside the window.
+
+Outputs are the builder's, plus `promotion_outcomes.csv`, `BASE_MANIFEST.json` and `BASE_SHA256SUMS`.
+The manifest has `label_set: "L2"`, the post-pass's sha256 and `code_sha256` (itself plus every file the
+builder lists), the base build's hashes, the rule constants in their own block and
+`counts.promotion` (by kind, area and rig make and model). `--check` rebuilds and compares.
+
+### Base build counts (build 2)
+
+- `crosswalk_no_inventory` cards: 2,513.
+- Promotable under (a) to (c): 1,195 (750 det, 445 vis) on 610 panos (416 `sparse`, 194 `none`); 1,191
+  after the rater's 4 sheet B rejections.
+- Not promotable: 1,148 on an L1 positive's component (904 det, 244 vis), 170 det cards with no paint.
+- L1 has 1,926 positives.
+
+### Sheet B by stratum
+
+Split after the verdicts were seen (post hoc, small n):
+
+| Stratum | Rated | Crosswalk | Not | Can't tell | Precision |
+|---|---|---|---|---|---|
+| Promotable, det | 16 | 14 | 2 | 0 | |
+| Promotable, vis | 8 | 6 | 1 | 1 | |
+| Promotable, total | 24 | 20 | 3 | 1 | 20 / 23 = 0.870, Wilson 95% [0.679, 0.955] |
+| On an L1 positive's component | 25 | 25 | 0 | 0 | 1.0 |
+| No paint (flag 0) | 1 | 1 | 0 | 0 | |
+
+The amendment file's sha256 is `bac8ed6d1009a572037538b4138cc24c289e1fc8b0c14b6cf1112601ae517794`. The
+clarification text is pinned at build time and recorded in L2's manifest.
+
+> **TODO (after the `--counts-only` run and build 3):** the duplicate rule as decided, the promoted
+> counts, L2's `SHA256SUMS` sha256 and its archive.
