@@ -156,3 +156,63 @@ the band's width it covers (usually **some**), with "cross street" in the note. 
 comparison of the same pixels the segmenter scores. **Added, descriptive only:** the number of scored
 cards noted "cross street", by source and truth class, as a count of corner spill-over (the band
 reaches ±15 m along the street, past the 12 m end buffer). No value, reading or other analysis changed.
+
+## 8. Results (scored 2026-12-17; nothing in sections 1–4 changed)
+
+Export `docs/data/band_oracle/verdicts_jonf_2026-12-17.json` (all 372 cards); metrics in
+`metrics.json`, console output in `score.log`.
+
+**Reliability: passes.** The 24 repeats agree at weighted kappa 0.85 (20 of 24 exact; the 4 misses are
+one step apart). The verdict mix is steady across the session.
+
+**What Jon saw.** On present faces 152 of 171 views are **yes** and 5 are **no**. On absent faces only 48
+of 171 are **no**; 84 are **yes** and 32 **some**. Most absent faces are partial, and most of their views
+show sidewalk inside the band.
+
+**R1, per view: undetermined, close to the upper bar.** Baseline `walk_share` vs Jon's yes / no
+(both sources) has AUC **0.828 [0.74, 0.91]** (bar: ≥ 0.85 with lower bound ≥ 0.75). By source:
+GSV 0.888 [0.79, 0.96], Mapillary 0.774 [0.64, 0.91]. At its tau, the segmenter misses 10% of Jon's
+**yes** views and reports walkway on 27% of his **no** views. Its errors are mostly false walkway, not
+missed sidewalk. `sidewalk_share` reads the same (0.829). 48 of 236 yes views are found by every arm.
+Only 5 are missed by all five.
+
+**R2, per face: the loss is not in the segmenter.** Oracle − baseline at q75: GSV +0.077 [−0.09, 0.23],
+Mapillary +0.057 [−0.19, 0.32]; both CIs hold 0. The oracle's own q75 AUC is 0.667 (GSV) and 0.640
+(Mapillary), below 0.75. Pooled like the segmenter, a person cannot separate these faces either.
+
+**Where it is lost (decomposition, descriptive):**
+
+| oracle pooling | GSV disc AUC | Mly disc AUC | partial streets W/T/L (GSV) |
+|---|---|---|---|
+| q75 (as scored) | 0.667 | 0.640 | 2 / 11 / 0 |
+| mean | **0.864** [0.73, 0.98] | **0.824** [0.69, 0.94] | 9 / 3 / 1 |
+| q25 | 0.846 | 0.812 | 8 / 4 / 1 |
+| min | 0.810 | 0.796 | 9 / 3 / 1 |
+
+- **Pooling is the largest single loss.** q75 needs only 2 of 5 views to show sidewalk. A partial
+  face nearly always has that, so 11 of 13 partial streets tie. Mean pooling recovers 9 of them.
+- **Geometry is small.** Counting **outside band** as sidewalk moves nothing at q75, and the mean moves
+  only from 0.864 to 0.877 (GSV). Only 3 of 342 views were rated **outside**.
+- **Corner spill-over is real and one-sided:** 12 cross-street notes on absent-face views vs 1 on
+  present.
+- **Views and labels, where even the mean fails** (6 streets, the diagnostic table):
+  - On 4 streets (`laurens:46`, `:128`, `:151`, `:164`), most of the absent face's labels sit on Project
+    Sidewalk panos that are not in the run records. The sampled panos do not show the gap.
+  - On 2 (`laurens:130`, `:140`), the labels are near the block ends. `:140` has none mid-block, and
+    the 12 m end buffer keeps those panos out.
+- With mean pooling, oracle − baseline is GSV +0.269 [0.10, 0.41], Mapillary +0.201 [−0.00, 0.42]. Once
+  pooling is fixed, segmenter error becomes the remaining limit.
+
+**Exploratory (not pre-registered):** the baseline thresholded per view at its tau, then mean-pooled, reaches
+discordant AUC **0.767** on GSV (partial 8 / 5 / 0, clean 4 / 1 / 0) and 0.679 on Mapillary, vs 0.590 /
+0.583 as scored. EoMT-DINOv3-ADE GSV does the same (0.761). The segmenter's raw share varies from
+street to street, and q75 over it is what scores at chance. A per-view presence call pooled by mean
+recovers most of what a person gets. This needs a pre-registered test on Seattle (dev/test) and the
+#208 Laurens test split before any adoption.
+
+**Answer to section 1.** Mostly pooling, then pano sampling and labels; geometry is minor, and the
+segmenter matters only once pooling is fixed. Swapping segmenters (#246 R2a) could not have fixed
+this.
+
+**Limits.** One rater, who made many of these labels and knew every street was discordant. 18 streets.
+The exploratory row is post hoc.

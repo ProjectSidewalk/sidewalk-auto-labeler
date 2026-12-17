@@ -1,0 +1,3804 @@
+{
+ "sheet": "band_oracle_246",
+ "items_sha256_16": "71cfb71ccfc6852a",
+ "exported_at": "2026-12-17T14:23:23.536Z",
+ "image_adjustments": {
+  "shadows": 32,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "w01": "no",
+  "w02": "yes",
+  "w03": "yes",
+  "w04": "yes",
+  "w05": "yes",
+  "w06": "yes",
+  "c001": "yes",
+  "c002": "yes",
+  "c003": "yes",
+  "c004": "yes",
+  "c005": "no",
+  "c006": "yes",
+  "c007": "yes",
+  "c008": "no",
+  "c009": "yes",
+  "c010": "yes",
+  "c011": "yes",
+  "c012": "yes",
+  "c013": "no",
+  "c014": "cant_tell",
+  "c015": "yes",
+  "c016": "yes",
+  "c017": "yes",
+  "c018": "yes",
+  "c019": "yes",
+  "c020": "yes",
+  "c021": "some",
+  "c022": "yes",
+  "c023": "some",
+  "c024": "no",
+  "c025": "cant_tell",
+  "c026": "some",
+  "c027": "yes",
+  "c028": "no",
+  "c029": "yes",
+  "c030": "yes",
+  "c031": "yes",
+  "c032": "yes",
+  "c033": "yes",
+  "c034": "yes",
+  "c035": "no",
+  "c036": "some",
+  "c037": "yes",
+  "c038": "yes",
+  "c039": "cant_tell",
+  "c040": "yes",
+  "c041": "no",
+  "c042": "yes",
+  "c043": "no",
+  "c044": "no",
+  "c045": "cant_tell",
+  "c046": "no",
+  "c047": "yes",
+  "c048": "yes",
+  "c049": "yes",
+  "c050": "yes",
+  "c051": "yes",
+  "c052": "some",
+  "c053": "yes",
+  "c054": "cant_tell",
+  "c055": "yes",
+  "c056": "yes",
+  "c057": "no",
+  "c058": "yes",
+  "c059": "yes",
+  "c060": "yes",
+  "c061": "no",
+  "c062": "yes",
+  "c063": "yes",
+  "c064": "yes",
+  "c065": "yes",
+  "c066": "some",
+  "c067": "yes",
+  "c068": "yes",
+  "c069": "some",
+  "c070": "yes",
+  "c071": "yes",
+  "c072": "yes",
+  "c073": "no",
+  "c074": "yes",
+  "c075": "yes",
+  "c076": "no",
+  "c077": "yes",
+  "c078": "yes",
+  "c079": "yes",
+  "c080": "yes",
+  "c081": "yes",
+  "c082": "yes",
+  "c083": "no",
+  "c084": "yes",
+  "c085": "no",
+  "c086": "some",
+  "c087": "no",
+  "c088": "no",
+  "c089": "yes",
+  "c090": "no",
+  "c091": "yes",
+  "c092": "yes",
+  "c093": "yes",
+  "c094": "yes",
+  "c095": "some",
+  "c096": "yes",
+  "c097": "yes",
+  "c098": "yes",
+  "c099": "yes",
+  "c100": "yes",
+  "c101": "some",
+  "c102": "yes",
+  "c103": "yes",
+  "c104": "yes",
+  "c105": "some",
+  "c106": "some",
+  "c107": "yes",
+  "c108": "yes",
+  "c109": "yes",
+  "c110": "some",
+  "c111": "outside",
+  "c112": "yes",
+  "c113": "some",
+  "c114": "yes",
+  "c115": "no",
+  "c116": "yes",
+  "c117": "some",
+  "c118": "yes",
+  "c119": "yes",
+  "c120": "some",
+  "c121": "yes",
+  "c122": "no",
+  "c123": "no",
+  "c124": "yes",
+  "c125": "yes",
+  "c126": "yes",
+  "c127": "no",
+  "c128": "yes",
+  "c129": "yes",
+  "c130": "some",
+  "c131": "cant_tell",
+  "c132": "yes",
+  "c133": "yes",
+  "c134": "yes",
+  "c135": "yes",
+  "c136": "yes",
+  "c137": "yes",
+  "c138": "yes",
+  "c139": "yes",
+  "c140": "yes",
+  "c141": "yes",
+  "c142": "yes",
+  "c143": "no",
+  "c144": "yes",
+  "c145": "some",
+  "c146": "yes",
+  "c147": "some",
+  "c148": "yes",
+  "c149": "yes",
+  "c150": "some",
+  "c151": "some",
+  "c152": "some",
+  "c153": "no",
+  "c154": "no",
+  "c155": "yes",
+  "c156": "yes",
+  "c157": "no",
+  "c158": "some",
+  "c159": "yes",
+  "c160": "yes",
+  "c161": "no",
+  "c162": "yes",
+  "c163": "yes",
+  "c164": "some",
+  "c165": "yes",
+  "c166": "no",
+  "c167": "yes",
+  "c168": "yes",
+  "c169": "yes",
+  "c170": "yes",
+  "c171": "no",
+  "c172": "yes",
+  "c173": "no",
+  "c174": "yes",
+  "c175": "yes",
+  "c176": "some",
+  "c177": "yes",
+  "c178": "cant_tell",
+  "c179": "yes",
+  "c180": "some",
+  "c181": "no",
+  "c182": "yes",
+  "c183": "yes",
+  "c184": "yes",
+  "c185": "some",
+  "c186": "yes",
+  "c187": "yes",
+  "c188": "yes",
+  "c189": "yes",
+  "c190": "yes",
+  "c191": "yes",
+  "c192": "yes",
+  "c193": "yes",
+  "c194": "no",
+  "c195": "yes",
+  "c196": "yes",
+  "c197": "yes",
+  "c198": "yes",
+  "c199": "yes",
+  "c200": "yes",
+  "c201": "yes",
+  "c202": "yes",
+  "c203": "some",
+  "c204": "no",
+  "c205": "cant_tell",
+  "c206": "yes",
+  "c207": "yes",
+  "c208": "yes",
+  "c209": "yes",
+  "c210": "no",
+  "c211": "yes",
+  "c212": "yes",
+  "c213": "yes",
+  "c214": "yes",
+  "c215": "yes",
+  "c216": "no",
+  "c217": "yes",
+  "c218": "yes",
+  "c219": "no",
+  "c220": "some",
+  "c221": "some",
+  "c222": "yes",
+  "c223": "yes",
+  "c224": "yes",
+  "c225": "yes",
+  "c226": "yes",
+  "c227": "yes",
+  "c228": "yes",
+  "c229": "some",
+  "c230": "yes",
+  "c231": "cant_tell",
+  "c232": "some",
+  "c233": "some",
+  "c234": "some",
+  "c235": "no",
+  "c236": "yes",
+  "c237": "yes",
+  "c238": "yes",
+  "c239": "yes",
+  "c240": "yes",
+  "c241": "no",
+  "c242": "yes",
+  "c243": "yes",
+  "c244": "yes",
+  "c245": "yes",
+  "c246": "yes",
+  "c247": "yes",
+  "c248": "yes",
+  "c249": "yes",
+  "c250": "yes",
+  "c251": "yes",
+  "c252": "yes",
+  "c253": "yes",
+  "c254": "yes",
+  "c255": "yes",
+  "c256": "cant_tell",
+  "c257": "yes",
+  "c258": "no",
+  "c259": "yes",
+  "c260": "yes",
+  "c261": "yes",
+  "c262": "no",
+  "c263": "yes",
+  "c264": "yes",
+  "c265": "yes",
+  "c266": "yes",
+  "c267": "some",
+  "c268": "yes",
+  "c269": "no",
+  "c270": "yes",
+  "c271": "some",
+  "c272": "yes",
+  "c273": "yes",
+  "c274": "no",
+  "c275": "yes",
+  "c276": "yes",
+  "c277": "yes",
+  "c278": "some",
+  "c279": "no",
+  "c280": "yes",
+  "c281": "no",
+  "c282": "yes",
+  "c283": "yes",
+  "c284": "yes",
+  "c285": "outside",
+  "c286": "yes",
+  "c287": "yes",
+  "c288": "no",
+  "c289": "some",
+  "c290": "outside",
+  "c291": "yes",
+  "c292": "yes",
+  "c293": "some",
+  "c294": "some",
+  "c295": "yes",
+  "c296": "no",
+  "c297": "no",
+  "c298": "yes",
+  "c299": "yes",
+  "c300": "yes",
+  "c301": "no",
+  "c302": "yes",
+  "c303": "yes",
+  "c304": "yes",
+  "c305": "some",
+  "c306": "no",
+  "c307": "yes",
+  "c308": "yes",
+  "c309": "yes",
+  "c310": "yes",
+  "c311": "yes",
+  "c312": "yes",
+  "c313": "no",
+  "c314": "yes",
+  "c315": "yes",
+  "c316": "yes",
+  "c317": "yes",
+  "c318": "yes",
+  "c319": "yes",
+  "c320": "yes",
+  "c321": "yes",
+  "c322": "no",
+  "c323": "yes",
+  "c324": "yes",
+  "c325": "some",
+  "c326": "yes",
+  "c327": "yes",
+  "c328": "yes",
+  "c329": "yes",
+  "c330": "some",
+  "c331": "yes",
+  "c332": "yes",
+  "c333": "yes",
+  "c334": "yes",
+  "c335": "yes",
+  "c336": "yes",
+  "c337": "no",
+  "c338": "yes",
+  "c339": "no",
+  "c340": "yes",
+  "c341": "no",
+  "c342": "yes",
+  "c343": "yes",
+  "c344": "no",
+  "c345": "yes",
+  "c346": "yes",
+  "c347": "yes",
+  "c348": "yes",
+  "c349": "yes",
+  "c350": "yes",
+  "c351": "no",
+  "c352": "yes",
+  "c353": "some",
+  "c354": "no",
+  "c355": "some",
+  "c356": "yes",
+  "c357": "yes",
+  "c358": "some",
+  "c359": "some",
+  "c360": "yes",
+  "c361": "yes",
+  "c362": "yes",
+  "c363": "yes",
+  "c364": "yes",
+  "c365": "no",
+  "c366": "yes"
+ },
+ "cards": {
+  "w01": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "w02": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "w03": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "w04": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "w05": {
+   "verdict": "yes",
+   "note": "The sidewalk is right against the road here (no buffer) and the top part is only barely captured by the band",
+   "looked_around": false
+  },
+  "w06": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c001": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c002": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c003": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c004": {
+   "verdict": "yes",
+   "note": "This is an intersection (well, at least has a drivway in middle)",
+   "looked_around": false
+  },
+  "c005": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c006": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c007": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c008": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c009": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c010": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c011": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c012": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c013": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c014": {
+   "verdict": "cant_tell",
+   "note": "The sidewalk goes top-to-bottom (cross street) rather than left-to-right here... or there might be a sidewalk left-to-right right on street edge (but outside band?). Lighting makes it hard.",
+   "looked_around": false
+  },
+  "c015": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c016": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c017": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c018": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c019": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c020": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c021": {
+   "verdict": "some",
+   "note": "There is a sidewalk going top-to-bottom (cross street) here but not left-to-right like the band highlights",
+   "looked_around": false
+  },
+  "c022": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c023": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "c024": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c025": {
+   "verdict": "cant_tell",
+   "note": "I believe there is a sidewalk here along the face but it's directly along the road edge (no buffer). Can't be 100% certain with this lighting. Hmm, after adjusting image, maybe it's not a isdewalk.",
+   "looked_around": false
+  },
+  "c026": {
+   "verdict": "some",
+   "note": "There is no left-to-right sidewalk here (along the face) but there is one perpendicular that is visible in the band (cross street)",
+   "looked_around": false
+  },
+  "c027": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c028": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c029": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c030": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c031": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c032": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c033": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c034": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c035": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c036": {
+   "verdict": "some",
+   "note": "Lots of occlusions but I believe there is a sidewalk behind all the vegetation and trees",
+   "looked_around": false
+  },
+  "c037": {
+   "verdict": "yes",
+   "note": "There are two sidewalk tiles missing at the driveway (then its dirt for a bit then returns to sidewalk)",
+   "looked_around": false
+  },
+  "c038": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c039": {
+   "verdict": "cant_tell",
+   "note": "I believe there is a sidewalk here but it matches the parking lot directly so not sure",
+   "looked_around": false
+  },
+  "c040": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c041": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c042": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c043": {
+   "verdict": "no",
+   "note": "There is a residential walkway pointed directly towards camera but no sidewalk",
+   "looked_around": false
+  },
+  "c044": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c045": {
+   "verdict": "cant_tell",
+   "note": "Fully occluded by a car",
+   "looked_around": false
+  },
+  "c046": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "c047": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c048": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c049": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c050": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c051": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c052": {
+   "verdict": "some",
+   "note": "There is some sidewalk visible along the band but it might just be for a residence? Very ambiguous",
+   "looked_around": false
+  },
+  "c053": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c054": {
+   "verdict": "cant_tell",
+   "note": "Parking lot might have same material as sidewalk so not clear",
+   "looked_around": false
+  },
+  "c055": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "c056": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c057": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c058": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c059": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c060": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c061": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c062": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c063": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c064": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c065": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c066": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c067": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c068": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c069": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c070": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c071": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c072": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c073": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c074": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c075": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c076": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c077": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c078": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c079": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c080": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c081": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c082": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c083": {
+   "verdict": "no",
+   "note": "Parking lot",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c084": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c085": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c086": {
+   "verdict": "some",
+   "note": "Blur obscures part of the image",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c087": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c088": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c089": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c090": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c091": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c092": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c093": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c094": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c095": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c096": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c097": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c098": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c099": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c100": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c101": {
+   "verdict": "some",
+   "note": "Cross street",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c102": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c103": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c104": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c105": {
+   "verdict": "some",
+   "note": "Cross street (going away from camera)",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c106": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c107": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c108": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c109": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c110": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c111": {
+   "verdict": "outside",
+   "note": "Residential walkway and just a very tiny cross street visible",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c112": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c113": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c114": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c115": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c116": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c117": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c118": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c119": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c120": {
+   "verdict": "some",
+   "note": "Cross street",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c121": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c122": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c123": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c124": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c125": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c126": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c127": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c128": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c129": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c130": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c131": {
+   "verdict": "cant_tell",
+   "note": "Parking lot... not sure",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c132": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c133": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c134": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c135": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c136": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c137": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c138": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c139": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c140": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c141": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c142": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c143": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c144": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c145": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c146": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c147": {
+   "verdict": "some",
+   "note": "Lots of occlusion",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c148": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c149": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c150": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c151": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c152": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c153": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c154": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c155": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c156": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c157": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c158": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c159": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c160": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c161": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c162": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c163": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c164": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c165": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c166": {
+   "verdict": "no",
+   "note": "Parking lot",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c167": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c168": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c169": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c170": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c171": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c172": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c173": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c174": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c175": {
+   "verdict": "yes",
+   "note": "Lots of debris",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c176": {
+   "verdict": "some",
+   "note": "Cross street only",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c177": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c178": {
+   "verdict": "cant_tell",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c179": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c180": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c181": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c182": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c183": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c184": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c185": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c186": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c187": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c188": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c189": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c190": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c191": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c192": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c193": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c194": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c195": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c196": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c197": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c198": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c199": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c200": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c201": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c202": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c203": {
+   "verdict": "some",
+   "note": "Cross street only",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c204": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c205": {
+   "verdict": "cant_tell",
+   "note": "Camera too far to tell clearly. I don't think so though. Maybe partial on right side",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c206": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c207": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c208": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c209": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c210": {
+   "verdict": "no",
+   "note": "Parking lot",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c211": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c212": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c213": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c214": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c215": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c216": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c217": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c218": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c219": {
+   "verdict": "no",
+   "note": "Parking lot. No explicit walkway",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c220": {
+   "verdict": "some",
+   "note": "Very broken up sidewalk with lots of debris and then a gravel driveway between",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c221": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c222": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c223": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c224": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c225": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c226": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c227": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c228": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c229": {
+   "verdict": "some",
+   "note": "Cross street only",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c230": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c231": {
+   "verdict": "cant_tell",
+   "note": "Parking lot",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c232": {
+   "verdict": "some",
+   "note": "Cross street only",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c233": {
+   "verdict": "some",
+   "note": "Sidewalk with an alley between",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c234": {
+   "verdict": "some",
+   "note": "Cross street",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c235": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c236": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c237": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c238": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c239": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c240": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c241": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c242": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c243": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c244": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c245": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c246": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c247": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c248": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c249": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c250": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c251": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c252": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c253": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c254": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c255": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c256": {
+   "verdict": "cant_tell",
+   "note": "Too far from camera",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c257": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c258": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c259": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c260": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c261": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c262": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c263": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c264": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c265": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c266": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c267": {
+   "verdict": "some",
+   "note": "Could be a residential walkway? Either way, ends at driveway",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c268": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c269": {
+   "verdict": "no",
+   "note": "PArking lot. No explicit pedestrian walkway visible though",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c270": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c271": {
+   "verdict": "some",
+   "note": "Mostly looks down the street but has sidewalk on both sdies",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c272": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c273": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c274": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c275": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c276": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c277": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c278": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c279": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c280": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c281": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c282": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c283": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c284": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c285": {
+   "verdict": "outside",
+   "note": "Looks like a sidewalk closer to camera/capture car",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c286": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c287": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c288": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c289": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c290": {
+   "verdict": "outside",
+   "note": "Sidewalk is above the band",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c291": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c292": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c293": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c294": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c295": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c296": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c297": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c298": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c299": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c300": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c301": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c302": {
+   "verdict": "yes",
+   "note": "Sidewalk is clearly there but band only captures part of it",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c303": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c304": {
+   "verdict": "yes",
+   "note": "Cross street",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c305": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c306": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c307": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c308": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c309": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c310": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c311": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c312": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c313": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c314": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c315": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c316": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c317": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c318": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c319": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c320": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c321": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c322": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c323": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c324": {
+   "verdict": "yes",
+   "note": "Tons of debris",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c325": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c326": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c327": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c328": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c329": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c330": {
+   "verdict": "some",
+   "note": "Cross street",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c331": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c332": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c333": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c334": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c335": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c336": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c337": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c338": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c339": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c340": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c341": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c342": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c343": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c344": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c345": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c346": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c347": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c348": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c349": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c350": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c351": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c352": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c353": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c354": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c355": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c356": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c357": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c358": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c359": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c360": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c361": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c362": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c363": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c364": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c365": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  },
+  "c366": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false,
+   "adjust": {
+    "shadows": 32,
+    "brightness": 100,
+    "contrast": 100
+   }
+  }
+ }
+}
