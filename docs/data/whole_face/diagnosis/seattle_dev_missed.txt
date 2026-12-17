@@ -1,0 +1,15 @@
+seattle:186:left
+seattle:5922:left
+seattle:13202:right
+seattle:17776:left
+seattle:25678:left
+seattle:3064:right
+seattle:4995:left
+seattle:6599:left
+seattle:6851:left
+seattle:13890:right
+seattle:16037:left
+seattle:16487:left
+seattle:16903:right
+seattle:20367:right
+seattle:21697:right

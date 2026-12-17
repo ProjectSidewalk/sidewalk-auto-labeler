@@ -1,0 +1,21 @@
+{
+ "inputs": {
+  "exclude_sha256": "680b8f551c69ab32d4d0e06e2c4076362a867318abe2d0db2d7c7b4ceceba4bf",
+  "sp_face_sha256": "3768d98ad538d81dbda20c8502649e4755a03a156f64277cb888bb555416a259",
+  "streets_sha256": "7444c199f3c7e9c99aa99b57eb0c7e68d6ccc3a0dbae50c04c11284d68a7ae5a"
+ },
+ "n_eligible_faces_after_exclusion": 30974,
+ "n_excluded_streets": 504,
+ "n_sampled_streets": 505,
+ "population_by_stratum": {
+  "A": 3780,
+  "D": 2568,
+  "P": 24626
+ },
+ "sample_by_stratum": {
+  "A": 210,
+  "D": 180,
+  "P": 210
+ },
+ "seed": 20261217
+}
