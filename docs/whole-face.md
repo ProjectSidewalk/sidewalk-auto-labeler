@@ -1,7 +1,9 @@
 # Whole-face NoSidewalk: fixing q75's misses (issue 246)
 
 **Status: DRAFT pre-registration, 2026-12-17. Not frozen; nothing is pre-registered until this line
-says so.** Written by Claude Opus 5.5 (`claude-opus-5-5`) for Jon. Script: `scripts/whole_face.py`
+says so.** Written by Claude Opus 5.5 (`claude-opus-5-5`) for Jon, revised after Gemini 4 Neon (xhigh) reviewed
+the first draft (`docs/data/whole_face/neon_review_2026-12-17_prereg.json`: 5 fatal, 7 major; all
+addressed below). Script: `scripts/whole_face.py`
 (+ `whole_face_klone.sh`).
 
 ## 1. Why
@@ -20,127 +22,145 @@ Seattle. It needs no new segmentation: every label map of #201 and #208 is archi
 
 ## 2. Miss diagnosis (dev only, done before any candidate was scored)
 
-`docs/data/whole_face/diagnosis/tags.md` tags every full-absent face that the baseline misses in the
-dev splits: Laurens 11 GSV and 14 Mapillary, Seattle 15 GSV. The primary causes, out of 40:
+`docs/data/whole_face/diagnosis/tags.md` tags every full-absent dev face the baseline misses. That is
+Laurens 11 GSV and 14 Mapillary, and Seattle 15 GSV. The Mapillary count was taken at Seattle's
+Mapillary tau. At the GSV tau, which #208 applies to both sources, only 7 of the 14 are misses.
+Primary causes, out of 40:
 
-| cause | faces |
+| primary cause | faces |
 |---|---|
 | driveway aprons, pads, roads or lots | 20 |
-| cross streets, door walks, thin lines | 9 |
+| cross streets, door walks, thin lines | 8 |
 | setback strips parallel to the street | 9 |
-| threshold effect | 5 Mapillary faces with no view above 0.05 |
+| real sidewalk on part of the face; other | 3 |
 
-Six faces may have wrong truth (a real sidewalk may be visible); section 6 says how they are handled.
-The candidates in section 3 come from this table: the parallel-strip feature targets the first two
-rows, and the narrower and nearer bands target corner spill-over and curb-tight walks.
+The tags were made by eye (a Claude subagent, 10 checked by Claude). They are not measured, and Jon
+has not checked them. Six faces may have wrong truth (section 6). The parallel-strip feature targets
+the first two rows. The narrower along-street band targets the corner spill-over that 12 of Jon's 13
+"cross street" notes describe.
 
 ## 3. Candidates and the selection rule (dev only)
 
-**Geometries.** Six, each at the baseline's q75:
-- lateral 3–15 m or 2–15 m;
-- along-street ±15 m, ±10 m or ±8 m.
+**Eight configs, one stage**, all at lateral 3–15 m. They cross three choices:
+- **Feature:** `share` (#201's walk_share: walkway / observed band) or `strip`.
+- **Along-street band:** ±15 m or ±8 m.
+- **Pooling:** q75 or median.
 
-The 90° view clips the nominal band to a trapezoid. The baseline's 5,929 ground samples include
-3,545 in frame, and only in-frame samples count.
+The baseline is `share` / ±15 / q75. The 90° view clips the band to a trapezoid (3,545 of 5,929
+ground samples in frame at ±15 m), and only in-frame samples count.
 
-**View features.**
-- `share`: #201's walk_share, which is walkway / observed band.
-- `strip` (new): the parallel-strip score.
-  1. Along each along-street column, measure the run of walkway samples across d. Keep walkway only
-     where its run is 0.75–4.0 m wide. That is sidewalk-like: it removes roads, lots, pads and
-     driveways that fill many metres, and lines thinner than a walk.
-  2. For each 1.5 m lateral window inside the band, take the fraction of observed columns (at least
-     half of the window's samples in frame and not occluded) holding such walkway.
-  3. The view's value is the best window, given at least 4 m of observed columns.
+**What was cut, and why** (Neon's review): a 2–15 m lateral band, because only 3 of 342 band-oracle
+views had sidewalk outside 3–15 m; a ±10 m band; and a capped mean. Small dev sets cannot support
+more choices.
 
-  A sidewalk runs along the street at one setback, so it scores near 1. Driveway aprons, door walks
-  and cross-street sidewalks cross only a few columns.
-  The constants are fixed here: 0.75/4.0 m, 1.5 m, 4 m. Their unit tests are the doctests in
-  `strip_scores`.
+**The `strip` feature** (`strip_scores`; the constants are fixed here, and the doctests are its unit
+tests):
+1. **Closed runs.** Along each along-street column, find each run of walkway samples across d. Keep
+   only runs that are closed at both ends by a clean sample (in frame, unoccluded, not walkway) and
+   are 0.75–3.0 m wide. A run cut by the frame, an occluder or the grid edge has an unknown width, so
+   it does not count. This removes roads, lots, pads, driveway aprons and thin lines.
+2. **Windows.** For each 1.5 m lateral window inside the band, take the fraction of observed columns
+   that hold such walkway. A column is observed if half the window's samples in it are in frame and
+   unoccluded.
+3. **View value.** The view's value is the best window with at least 8 m of observed columns.
+4. **Occlusion gate.** The view is unobserved unless it also passes #201's gate: at least 50% of the
+   band's in-frame samples unoccluded. That is the same gate `share` uses.
 
-**Stage 1.** 6 geometries × 2 features, at q75 (12 configs, baseline included).
-
-**Stage 2.** On stage 1's winner:
-- q75;
-- median;
-- `capmean`: the mean of min(value, cap), where cap is the median view value over Seattle-dev
-  full-present faces' GSV views, for that geometry and feature.
+A sidewalk runs along the street at one setback, so it scores near 1. Driveways, door walks and
+cross-street sidewalks cross few columns.
 
 **Truth.**
-- Laurens: `truth_full` (full-absent vs present).
-- Seattle: SDOT `truth2 = none` is absent, and built_frac ≥ 0.9 is full present.
-- Seattle faces with 0.2 ≤ built_frac < 0.9 (partial) are left out of every metric. That removes the
-  paradox in which a pooler that flags partial faces would lose precision.
+- **Laurens:** `truth_full`.
+- **Seattle, full absent:** SDOT `truth2 = none` and built_frac < 0.1.
+- **Seattle, full present:** built_frac ≥ 0.9.
+- **Seattle, left out of every metric:** 0.1 ≤ built_frac < 0.9. Leaving these out removes the
+  paradox in which flagging a partial face counts as a false alarm.
 
-**Thresholds.** Each config refits tau per source on Seattle dev. The fit uses Seattle's full-face
-truth, HT-weighted, with #201's recall target 0.67 (`nz.threshold_for_recall`).
+**Threshold (one per config).** It is anchored on present faces. The baseline at #201's frozen tau
+(0.0305) has some weighted full-face specificity on Seattle-dev GSV. That fixes the target
+(`spec_target`). Each config's tau is then the largest Seattle-dev GSV score that still holds this
+specificity (`tau_at_spec`), so a feature that lowers absent faces' scores gains recall instead of
+dragging tau down with them. As in #208, the Seattle GSV tau applies to Laurens' GSV and Mapillary
+alike. Seattle's own Mapillary tau is about 15× off Laurens' scale and is not used.
 
-**Selection rule** (`whole_face.select`). Among configs that pass both guards:
-- Seattle-dev GSV full-face AUC (weighted) ≥ baseline − 0.02;
-- Seattle-dev side-swap AUC on discordant streets ≤ 0.55;
+**Guards on Seattle dev** (`guards`), each against the baseline:
+- GSV full-face AUC ≥ −0.02;
+- discordant-street full-face AUC ≥ −0.05, which is the side-resolution check. The old ≤ 0.55 swap
+  bound was vacuous: a side-blind score gets 0.50;
+- recall at tau ≥ −0.05;
+- coverage ≥ −0.02, on Seattle GSV and both Laurens sources.
 
-pick the highest mean of the Laurens-dev full-face AUCs (GSV and Mapillary, unweighted). Any config
-within 0.01 of the best goes to the one with the fewest changes from the baseline. Stage 2 includes
-the baseline among its choices, so the rule can keep it.
-
-`dev` writes `docs/data/whole_face/dev_grid.json` (every config's numbers) and `selection.json`. Both
-are committed before any held-out score.
+**Rule** (`select`). Among configs that pass every guard, take the highest mean Laurens-dev full-face
+AUC (GSV + Mapillary, unweighted). Any config within 0.02 of the best goes to the one with the fewest
+changes from the baseline. The baseline is a candidate. `dev` writes `dev_grid.json` and
+`selection.json`; `power` writes `power.json`. All three are committed before any held-out score.
 
 ## 4. Held-out test (scored once: baseline vs the selected config)
 
-`whole_face.py heldout` refuses to run unless `selection.json` and this doc are committed and
-unmodified, and it records both files' sha256. Every tau is the Seattle-dev tau of that arm.
+**Stop rule.** If dev keeps the baseline, `heldout` records that and scores nothing.
 
-**Pass bars, per source:**
-1. **Laurens test, full-face AUC gain.** The paired street-cluster bootstrap 95% CI (2,000 reps,
-   seed 20261217) of arm − baseline lies above 0.
-2. **Laurens test, recall at the arm's Seattle-dev tau.** At least +0.10 over the baseline at its
-   own tau, with specificity no worse than −0.05.
-3. **Fresh Seattle hold-out, GSV (non-regression).** Full-face weighted AUC ≥ baseline − 0.02,
-   precision at tau ≥ baseline − 0.05, and side-swap AUC ≤ 0.55.
+**Locks.** It refuses to run unless these are committed and unmodified, and it records their
+sha256: `selection.json`, `dev_grid.json`, `power.json`, this doc (no longer marked draft),
+`scripts/whole_face.py` and the hold-out's `face_sample.csv`. Each arm's tau comes from Seattle dev as
+in section 3.
 
-**Reading.**
-- **Adopt** for a source: all three hold.
-- **Partial:** 1 holds but 2 does not. The ranking improved and the operating point did not, so
-  calibration is the next problem.
-- **Not adopted:** otherwise.
+**Bars.** Laurens bars apply per source. The bootstraps are paired and street-clustered (2,000 reps,
+seed 20261217).
+1. **Laurens test, AUC gain.** The 95% CI of arm − baseline full-face AUC lies above 0.
+2. **Laurens test, operating point.** Recall rises by at least 0.10, specificity falls by no more
+   than 0.05, and coverage falls by no more than 0.02.
+3. **Laurens test without the band-oracle streets.** The point AUC gain is above 0 (direction only).
+4. **Fresh Seattle hold-out, GSV, non-regression.** Each arm − baseline difference must be:
+   - weighted full-face AUC ≥ −0.02;
+   - precision ≥ −0.05;
+   - recall ≥ −0.05;
+   - discordant-street AUC ≥ −0.03;
+   - coverage ≥ −0.02.
+
+**Reading, per source:**
+- **adopt** if 1–4 all hold;
+- **partial** if 1 and 4 hold but 2 or 3 does not: the ranking improved, the operating point did not;
+- **not adopted** otherwise.
 
 **The fresh Seattle hold-out.**
-- `whole_face.py holdout` reruns #201's sampler with seed 20261217 and the same strata (90
-  discordant streets, 210 A and 210 P faces).
-- It first removes every street #201 sampled (504 streets).
-- Truth is the same SDOT table (sp_face sha256 `3768d98a…`).
-- Streets come from a fresh PS API pull, whose sha256 is in `population.json`.
-- The sample is 600 faces on 505 streets, of which 21 are partial and therefore dropped.
-- GSV views only, with #201's view pipeline, segmenter and settings on klone. Mapillary is covered
-  by Laurens.
+- **Sampler.** `whole_face.py holdout` reruns #201's sampler with seed 20261217 and #201's strata: 90
+  discordant streets, plus 210 absent (A) and 210 present (P) faces on other streets.
+- **Exclusions.** It first removes every street #201 sampled, 504 streets.
+- **Truth.** The same SDOT table (sp_face sha256 `3768d98a…`).
+- **Streets.** A fresh PS API pull, whose sha256 is in `population.json`.
+- **Size.** 600 faces on 505 streets. After removing #201's streets, stratum D's population is 2,568
+  vs #201's 2,748 (−6.6%). The HT weights describe the remaining population, and that is the estimand.
+- **Imagery.** GSV only, through #201's view pipeline, segmenter and settings. Mapillary is covered by
+  Laurens.
 
 **Reported, not bars:**
-- Laurens test without the 18 band-oracle streets, whose views Jon has seen.
-- Seattle test, which was scored many times, for continuity.
-- Mapillary calibration: the arm's Seattle tau vs a Laurens-dev tau, as a ceiling on how much of the
-  miss is threshold.
+- Seattle test, continuity only.
+- Calibration: each source's own Laurens-dev tau at the same specificity target, and Laurens test at
+  that tau. This is a ceiling on how much of what remains is threshold.
 
-**Power.** Before the held-out run, a bootstrap on dev variance gives the expected CI half-width of
-the Laurens test AUC gain. It is recorded in section 7 but does not move the bars.
+**Power.** `power` runs before the held-out run. It takes the dev split's paired bootstrap SD of the
+AUC gain, scaled by √(dev streets / test streets). From that it records the expected CI half-width
+and the gain detectable at 80% power. Baseline full-face AUC is already about 0.90, so a real gain
+of a few hundredths may still fail bar 1. A "not adopted" with a detectable gain above the dev gain
+reads as underpowered, not as no effect.
 
 ## 5. Contamination, stated
 
-- **Laurens test.** Jon rated views from 13 of its 18 discordant streets in the band oracle, and the
-  candidate list above was inspired partly by those ratings ("cross street" notes). The
-  no-band-oracle sensitivity addresses this.
-- **Seattle test.** It was scored by #201, the segmenter bench and earlier pooling variants, so it is
-  continuity only.
-- **Clean sets.** The fresh Seattle hold-out and the sealed Laurens confirmation set (about 49
-  streets) are untouched. The confirmation set stays sealed until the final freeze, after
-  calibration.
-- **Dev splits.** The diagnosis in section 2 looked at dev-split faces only.
+- **Laurens test is semi-contaminated.** Its discordant streets are 13, and all 13 are among the 18
+  band-oracle streets whose views Jon rated. His "cross street" notes partly motivated the ±8 m band.
+  Bar 3 is the clean-subset check. The final word is the sealed confirmation set (about 49 streets),
+  spent once at the final freeze, after calibration.
+- **Seattle test** was scored by #201, the segmenter bench and earlier variants, so it is continuity
+  only. The fresh hold-out is clean.
+- **Dev only.** The diagnosis in section 2 looked at dev-split faces only.
 
 ## 6. Possible truth errors
 
-Six faces in the diagnosis may have wrong truth (`tags.md`): laurens:99:right, laurens:116:right,
-laurens:134:left, seattle:5922:left, seattle:25678:left and seattle:186:left. The primary truth stays
-as labeled. If Jon re-rates them before the freeze, his verdicts run as a sensitivity only.
+Six dev faces may have wrong truth (`tags.md`): laurens:99:right, laurens:116:right,
+laurens:134:left, seattle:5922:left, seattle:25678:left and seattle:186:left. Three are Laurens-dev
+full-absent faces, about 14% of that set's positives. The primary truth stays as labeled. If Jon
+re-rates them before the freeze, `dev` is re-run with his verdicts as a sensitivity. A selection that
+changes under them is reported as unstable.
 
 ## 7. Results
 
@@ -160,6 +180,7 @@ python scripts/whole_face.py check --grid grid_seattle.npz --bands docs/overnigh
 python scripts/whole_face.py check --grid grid_laurens.npz --bands docs/data/nosidewalk_laurens/view_bands.jsonl.gz
 python scripts/whole_face.py reproduce --grid-seattle grid_seattle.npz --grid-laurens grid_laurens.npz --sp-face $SP
 python scripts/whole_face.py dev --grid-seattle grid_seattle.npz --grid-laurens grid_laurens.npz --sp-face $SP
+python scripts/whole_face.py power --grid-seattle grid_seattle.npz --grid-laurens grid_laurens.npz --sp-face $SP
 python scripts/whole_face.py heldout --grid-seattle grid_seattle.npz --grid-laurens grid_laurens.npz \
     --grid-holdout grid_holdout.npz --holdout-work <holdout work dir> --sp-face $SP
 ```

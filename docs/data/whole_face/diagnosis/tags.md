@@ -1,7 +1,11 @@
 # Miss diagnosis, dev splits only (issue 246, docs/whole-face.md section 2)
 
-The baseline (#201's q75 walk_share) misses these full-absent faces at Seattle's thresholds:
-Laurens dev 11 on GSV and 14 on Mapillary, Seattle dev 15 on GSV. The face lists are in
+The baseline (#201's q75 walk_share) misses these full-absent dev faces: Laurens 11 on GSV and
+Seattle 15 on GSV, at Seattle's GSV tau 0.0305; and Laurens 14 on Mapillary at Seattle's *Mapillary*
+tau 0.002. **Correction (Neon review):** #208's headline applies Seattle's GSV tau to both sources,
+and at that tau only 7 of 23 Laurens-dev Mapillary full-absent faces are missed (45:left, 73:left,
+99:right, 116:right, 134:left, 152:right, 157:left). The other 7 Mapillary rows below are misses
+only at the miscalibrated Mapillary tau. The face lists are in
 `laurens_dev_missed.txt` and `seattle_dev_missed.txt`. The contact sheets come from
 `whole_face.py diagnose` and are not committed, because they hold imagery; they are on klone at
 `/gscratch/makelab/jfroehli/whole-face-246/diag/`.
@@ -28,16 +32,17 @@ here is measured. **Jon has not spot-checked these tags yet.**
 - **Driveways, pads and paved surfaces** are the primary cause on 20 of 40. Neither driveways nor
   pads have a sidewalk's shape: a driveway runs across the street direction, and a pad is many metres
   deep. The parallel-strip feature targets this.
-- **Cross streets, door walks and thin lines** are the primary cause on 9 of 40. The strip's width
+- **Cross streets, door walks and thin lines** are the primary cause on 8 of 40. The strip's width
   bounds and its along-street coverage target these.
 - **Setback strips** are the primary cause on 9 of 40, and the strip feature will not fix them,
   since they run parallel to the street. They are of two kinds:
   - building-front walks behind a lot, or unpaved shoulders: laurens:157 (both sources),
     seattle:13202, seattle:13890, seattle:21697;
   - strips that may be real sidewalks, which may make the truth wrong (next section).
-- **Threshold effect:** five faces have no view above about 0.05 walk_share: laurens:61:right,
-  laurens:73:right, laurens:123:left, laurens:136:right (all Mapillary) and seattle:13890:right. They
-  are missed because Seattle's Mapillary tau, 0.002, sits about 15x below Laurens' score scale.
+- **Threshold effect** (a note, not a primary-cause row): five faces have no view above about 0.05 walk_share: laurens:61:right,
+  laurens:73:right, laurens:123:left, laurens:136:right (Mapillary) and seattle:13890:right (GSV). The
+  four Mapillary ones are missed only at Seattle's Mapillary tau, 0.002, which sits about 15x below
+  Laurens' score scale; at the GSV tau they are caught.
 
 ## Possible truth errors (for Jon)
 

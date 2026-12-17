@@ -152,16 +152,17 @@ def cmd_check(args):
 
 # --- per-view features --------------------------------------------------------------------------
 
-STRIP_WIDTH_M = (0.75, 4.0)    # a walkway run across d this wide is sidewalk-like
+STRIP_WIDTH_M = (0.75, 3.0)    # a closed walkway run across d this wide is sidewalk-like
 STRIP_WINDOW_M = 1.5           # lateral window the strip must stay inside
-STRIP_MIN_ALONG_M = 4.0        # observed along-street extent a window needs to count
+STRIP_MIN_ALONG_M = 8.0        # observed along-street extent a window needs to count
 
 
-def run_lengths(x):
-    """Length (in samples) of the run of True that each True element belongs to, along axis 1.
+def runs(x):
+    """Per True element of x (axis 1): its run's length, first index and last index.
 
-    >>> run_lengths(np.array([[[1], [1], [0], [1]]], bool))[0, :, 0].tolist()
-    [2, 2, 0, 1]
+    >>> L, s, e = runs(np.array([[[1], [1], [0], [1]]], bool))
+    >>> L[0, :, 0].tolist(), s[0, :, 0].tolist()[:2], e[0, :, 0].tolist()[:2]
+    ([2, 2, 0, 1], [0, 0], [1, 1])
     """
     n = x.shape[1]
     fwd = np.zeros(x.shape, np.int32)
@@ -170,34 +171,64 @@ def run_lengths(x):
         fwd[:, i] = np.where(x[:, i], (fwd[:, i - 1] if i else 0) + 1, 0)
     for i in range(n - 1, -1, -1):
         bwd[:, i] = np.where(x[:, i], (bwd[:, i + 1] if i < n - 1 else 0) + 1, 0)
-    return np.where(x, fwd + bwd - 1, 0)
+    idx = np.arange(n).reshape(1, n, *([1] * (x.ndim - 2)))
+    return np.where(x, fwd + bwd - 1, 0), idx - fwd + 1, idx + bwd - 1
 
 
-def strip_scores(labels, d, a, walk_ids, occ_ids, lateral, along, step=nz.BAND_STEP_M):
+def closed_runs(walk, clean):
+    """(run length, closed) per sample: closed where the walkway run is bounded at both ends,
+    along d, by a clean sample (in frame, unoccluded, not walkway). A run cut by the frame, an
+    occluder or the grid edge has an unknown width, so it is not closed."""
+    length, start, end = runs(walk)
+    n = walk.shape[1]
+    lo = np.broadcast_to(np.clip(start - 1, 0, n - 1), walk.shape)
+    hi = np.broadcast_to(np.clip(end + 1, 0, n - 1), walk.shape)
+    ok = (start > 0) & np.take_along_axis(clean, lo, 1) & (end < n - 1) & np.take_along_axis(clean, hi, 1)
+    return length, walk & ok
+
+
+def band_observed(labels, d, a, occ_ids, lateral, along):
+    """#201's view gate on any band: in-frame samples exist and >= OBSERVED_MIN_FRAC unoccluded."""
+    m = band_mask(d, a, lateral, along)
+    v = labels[:, m]
+    n_in = (v != OUTSIDE).sum(1)
+    n_occ = np.isin(v, occ_ids).sum(1)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        return (n_in > 0) & ((n_in - n_occ) / np.maximum(n_in, 1) >= nz.OBSERVED_MIN_FRAC)
+
+
+def strip_scores(labels, d, a, walk_ids, occ_ids, lateral, along, step=nz.BAND_STEP_M,
+                 min_along=STRIP_MIN_ALONG_M):
     """Parallel-strip score per view: the largest fraction of observed along-street columns
-    whose walkway, inside one STRIP_WINDOW_M lateral window of the band, belongs to a run
-    across d of sidewalk width (STRIP_WIDTH_M). Sidewalks run along the street in a narrow
-    band; driveway aprons, cross-street sidewalks, roads and pads labeled walkway do not.
-    Returns (score [n] float with nan = unobserved, observed [n] bool).
+    whose walkway, inside one STRIP_WINDOW_M lateral window of the band, belongs to a closed
+    run across d of sidewalk width (STRIP_WIDTH_M). Sidewalks run along the street in a narrow
+    band; driveway aprons, door walks, cross-street sidewalks, roads, lots and pads do not.
+    A view is observed only if #201's band gate passes and some window sees >= min_along.
+    Returns (score [n], nan = unobserved; observed [n] bool).
 
     >>> d, a = np.arange(1, 5.01, .25), np.arange(-2, 2.01, .25)
-    >>> lab = np.zeros((2, len(d), len(a)), np.uint8)
-    >>> lab[0, 8:13, :] = 1                      # a 1.25 m strip along the whole street
-    >>> lab[1, :, 6:10] = 1                      # a 1 m apron across all of d
-    >>> s, ok = strip_scores(lab, d, a, [1], [], (1, 5), 2, .25)
-    >>> [round(float(v), 2) for v in s]
-    [1.0, 0.0]
+    >>> lab = np.zeros((4, len(d), len(a)), np.uint8)
+    >>> lab[0, 8:13, :] = 1          # a 1.25 m strip along the whole street, grass both sides
+    >>> lab[1, :, 6:10] = 1          # an apron across all of d: runs reach the grid edge
+    >>> lab[2, 4:16, :] = 1          # a 3 m-deep pad cut by the frame on its far side
+    >>> lab[2, 16:, :] = OUTSIDE
+    >>> lab[3, 8:13, :] = 1; lab[3, 2:15, :12] = 9      # strip mostly hidden by a car (class 9)
+    >>> s, ok = strip_scores(lab, d, a, [1], [9], (1, 5), 2, .25, min_along=2)
+    >>> [None if not o else round(float(v), 2) for v, o in zip(s, ok)]
+    [1.0, 0.0, 0.0, None]
     """
     walk = np.isin(labels, walk_ids)
+    occ = np.isin(labels, occ_ids)
     inframe = labels != OUTSIDE
-    obs = inframe & ~np.isin(labels, occ_ids)
-    w = run_lengths(walk) * step
-    narrow = walk & (w >= STRIP_WIDTH_M[0] - 1e-9) & (w <= STRIP_WIDTH_M[1] + 1e-9)
+    obs = inframe & ~occ
+    w, closed = closed_runs(walk, obs & ~walk)
+    w = w * step
+    narrow = closed & (w >= STRIP_WIDTH_M[0] - 1e-9) & (w <= STRIP_WIDTH_M[1] + 1e-9)
     cols = np.abs(a) <= along + 1e-9
     k = int(round(STRIP_WINDOW_M / step))
     rows = np.where((d >= lateral[0] - 1e-9) & (d <= lateral[1] + 1e-9))[0]
     best = np.full(labels.shape[0], np.nan)
-    min_cols = STRIP_MIN_ALONG_M / step
+    min_cols = min_along / step
     for r0 in range(rows[0], rows[-1] - k + 2):
         sl = slice(r0, r0 + k)
         col_obs = obs[:, sl][:, :, cols].sum(1) * 2 >= k        # [n, n_cols]
@@ -205,6 +236,7 @@ def strip_scores(labels, d, a, walk_ids, occ_ids, lateral, along, step=nz.BAND_S
         n_obs = col_obs.sum(1)
         frac = np.where(n_obs >= min_cols, hit.sum(1) / np.maximum(n_obs, 1), np.nan)
         best = np.fmax(best, frac)
+    best[~band_observed(labels, d, a, occ_ids, lateral, along)] = np.nan
     return best, ~np.isnan(best)
 
 
@@ -229,22 +261,14 @@ def view_values(g, cfg):
     raise ValueError(cfg['feature'])
 
 
-def pool_face(vals, how, cap=None):
-    """nz.pool, plus 'capmean': the mean of min(value, cap)."""
-    if how == 'capmean':
-        v = [min(x, cap) for x in vals if x is not None]
-        return nz.pool(v, 'mean')
-    return nz.pool(vals, how)
-
-
-def face_scores(views, vals, how, cap=None):
-    """{face_uid: pooled score} from view rows (face_uid, view_id) and per-view values."""
+def face_scores(views, vals, how):
+    """{face_uid: pooled score (nz.pool, >= 2 observed views)} from view rows and values."""
     per = {}
     for v in views:
         if v['view_id'] not in vals:
             raise ValueError(f"{v['view_id']} has no grid row")
         per.setdefault(v['face_uid'], []).append(vals[v['view_id']])
-    return {fu: pool_face(x, how, cap) for fu, x in per.items()}
+    return {fu: nz.pool(x, how) for fu, x in per.items()}
 
 
 # --- cities, configs, metrics -------------------------------------------------------------------
@@ -252,31 +276,47 @@ def face_scores(views, vals, how, cap=None):
 REPO = Path(__file__).resolve().parents[1]
 LAU_DATA = REPO / 'docs' / 'data' / 'nosidewalk_laurens'
 OUT_DIR = REPO / 'docs' / 'data' / 'whole_face'
+PREREG = REPO / 'docs' / 'whole-face.md'
 SEATTLE_FULL_PRESENT_BUILT = 0.9   # SDOT built_frac at or above this = full present
-TARGET_RECALL = nz.TARGET_RECALL
-SWAP_MAX = nz.SWAP_COLLAPSED_MAX
-DEV_AUC_GUARD = 0.02
-SELECT_TIE = 0.01
+SEATTLE_FULL_ABSENT_BUILT = 0.1    # truth2 'none' and built_frac below this = full absent
+TAU_201 = 0.030465444287729196     # #201's Seattle-dev GSV tau; fixes the specificity target
 SEED = 20261217
 N_BOOT = nz.N_BOOT
+# selection (section 3) and held-out bars (section 4)
+SELECT_TIE = 0.02
+GUARD_AUC = 0.02
+GUARD_DISC_AUC = 0.05
+GUARD_RECALL = 0.05
+GUARD_COVERAGE = 0.02
+BAR_RECALL_GAIN = 0.10
+BAR_SPEC_LOSS = 0.05
+BAR_HOLD_AUC = 0.02
+BAR_HOLD_PRECISION = 0.05
+BAR_HOLD_RECALL = 0.05
+BAR_HOLD_DISC_AUC = 0.03
+BAR_HOLD_COVERAGE = 0.02
 
 BASELINE = {'lateral': (3.0, 15.0), 'along': 15.0, 'feature': 'share', 'pool': 'q75'}
-GEOMETRIES = [((3.0, 15.0), 15.0), ((3.0, 15.0), 10.0), ((3.0, 15.0), 8.0),
-              ((2.0, 15.0), 15.0), ((2.0, 15.0), 10.0), ((2.0, 15.0), 8.0)]
-FEATURES = ('share', 'strip')
-POOLS = ('q75', 'median', 'capmean')
+CONFIGS = [{'lateral': (3.0, 15.0), 'along': al, 'feature': f, 'pool': p}
+           for f in ('share', 'strip') for al in (15.0, 8.0) for p in ('q75', 'median')]
+
+
+def norm(cfg):
+    """A config with lateral as a tuple (JSON gives lists).
+
+    >>> n_changes(norm({**BASELINE, 'lateral': [3.0, 15.0]})), n_changes({**BASELINE, 'pool': 'median'})
+    (0, 1)
+    """
+    return {**cfg, 'lateral': tuple(cfg['lateral'])}
 
 
 def cfg_name(c):
     return f"lat{c['lateral'][0]:g}-{c['lateral'][1]:g}_al{c['along']:g}_{c['feature']}_{c['pool']}"
 
 
-def stage_configs(stage, best=None):
-    """Stage 1: geometry x feature at q75 (12 configs). Stage 2: pools on stage 1's winner."""
-    if stage == 1:
-        return [{'lateral': lat, 'along': al, 'feature': f, 'pool': 'q75'}
-                for f in FEATURES for lat, al in GEOMETRIES]
-    return [dict(best, pool=p) for p in POOLS]
+def n_changes(cfg):
+    cfg = norm(cfg)
+    return sum(cfg[k] != BASELINE[k] for k in BASELINE)
 
 
 def _f(v):
@@ -297,6 +337,17 @@ def load_laurens():
     return faces, views
 
 
+def seattle_tfull(truth2, built):
+    """Seattle's full-face truth from SDOT: absent, present, or None (partial: left out).
+
+    >>> [seattle_tfull(t, b) for t, b in (('none', 0.0), ('none', 0.15), ('present', 0.5), ('present', 0.95))]
+    ['absent', None, None, 'present']
+    """
+    if truth2 == 'none':
+        return 'absent' if built < SEATTLE_FULL_ABSENT_BUILT else None
+    return 'present' if built >= SEATTLE_FULL_PRESENT_BUILT else None
+
+
 def load_seattle(sp_face, data=nz.DATA_DIR, work=None, sources=('gsv', 'mly')):
     work = Path(work or data)
     sp = {nz.face_uid(r['street_edge_id'], r['ps_side']): r for r in nz.read_csv(sp_face)}
@@ -305,12 +356,11 @@ def load_seattle(sp_face, data=nz.DATA_DIR, work=None, sources=('gsv', 'mly')):
     faces = []
     for r in nz.read_csv(Path(data) / 'face_sample.csv'):
         built = float(sp[r['face_uid']]['built_frac'])
-        t = ('absent' if r['truth2'] == 'none' else
-             'present' if built >= SEATTLE_FULL_PRESENT_BUILT else None)
         rr = ref.get(r['face_uid'], {})
         faces.append({'face_uid': r['face_uid'], 'street_edge_id': int(r['street_edge_id']),
                       'split': r['split'], 'stratum': r['stratum'], 'weight': float(r['weight']),
-                      'tfull': t, 'truth': 'absent' if r['truth2'] == 'none' else 'present',
+                      'tfull': seattle_tfull(r['truth2'], built),
+                      'truth': 'absent' if r['truth2'] == 'none' else 'present',
                       'built_frac': built,
                       'ref': {'gsv': _f(rr.get('score')), 'mly': _f(rr.get('mly_score'))}})
     views = {src: nz.read_csv(work / f'views_{src}.csv') for src in sources
@@ -318,29 +368,52 @@ def load_seattle(sp_face, data=nz.DATA_DIR, work=None, sources=('gsv', 'mly')):
     return faces, views
 
 
-def scores_for(cfg, grid, views, cap=None):
+def scores_for(cfg, grid, views):
     vals = view_values(grid, cfg)
-    return {src: face_scores(vv, vals, cfg['pool'], cap) for src, vv in views.items()}, vals
+    return {src: face_scores(vv, vals, cfg['pool']) for src, vv in views.items()}
 
 
-def capmean_cap(seattle_dev_present_vals):
-    """capmean's cap: the median view value over Seattle-dev full-present faces' views."""
-    v = [x for x in seattle_dev_present_vals if x is not None]
-    return float(np.median(v)) if v else None
+def _full(faces, sc):
+    return [f for f in faces if f['tfull'] and sc.get(f['face_uid']) is not None]
 
 
-def fit_tau(faces, sc):
-    """Seattle-dev tau for one source's scores: weighted, full-face truth, recall target 0.67."""
-    rr = [f for f in faces if f['split'] == 'dev' and f['tfull'] and sc.get(f['face_uid']) is not None]
-    return nz.threshold_for_recall([sc[f['face_uid']] for f in rr],
-                                   [f['tfull'] == 'absent' for f in rr],
-                                   [f['weight'] for f in rr])
+def specificity(faces, sc, tau, weighted=True):
+    rr = [f for f in _full(faces, sc) if f['tfull'] == 'present']
+    w = [f['weight'] if weighted else 1.0 for f in rr]
+    if not rr:
+        return None
+    return sum(wi for wi, f in zip(w, rr) if sc[f['face_uid']] > tau) / sum(w)
+
+
+def tau_at_spec(faces, sc, target, weighted=True):
+    """The largest tau whose (weighted) full-face specificity on `faces` is still >= target:
+    anchored on present faces, so a feature that lowers absent faces' scores gains recall
+    instead of moving the threshold down with them.
+
+    >>> T = {'a': 'absent', 'p': 'present'}
+    >>> fs = [{'face_uid': str(i), 'tfull': T[t], 'weight': 1.0} for i, t in enumerate('aapppp')]
+    >>> sc = {'0': .0, '1': .3, '2': .1, '3': .5, '4': .6, '5': .7}
+    >>> tau_at_spec(fs, sc, 0.75)          # one present face (0.1) may fall at or below tau
+    0.3
+    """
+    s = sorted({sc[f['face_uid']] for f in _full(faces, sc)})
+    ok = [t for t in s if specificity(faces, sc, t, weighted) >= target - 1e-12]
+    return max(ok) if ok else min(s) - 1.0
+
+
+def spec_target(sea, grids):
+    """Seattle-dev GSV full-face specificity of the baseline at #201's frozen tau: every
+    config's tau is set to hold this operating point on Seattle dev."""
+    faces, views = sea
+    dev = [f for f in faces if f['split'] == 'dev']
+    return specificity(dev, scores_for(BASELINE, grids['seattle'], {'gsv': views['gsv']})['gsv'], TAU_201)
 
 
 def block(faces, sc, tau=None, truth='tfull', weighted=False):
-    """AUC (lower score = absent) and, at tau, recall, specificity, precision."""
-    rr = [f for f in faces if f[truth] in ('absent', 'present') and sc.get(f['face_uid']) is not None]
-    out = {'n': len(rr)}
+    """AUC (lower score = absent), coverage and, at tau, recall, specificity, precision."""
+    known = [f for f in faces if f[truth] in ('absent', 'present')]
+    rr = [f for f in known if sc.get(f['face_uid']) is not None]
+    out = {'n': len(rr), 'coverage': (len(rr) / len(known)) if known else None}
     if not rr:
         return out
     s = [sc[f['face_uid']] for f in rr]
@@ -358,34 +431,38 @@ def block(faces, sc, tau=None, truth='tfull', weighted=False):
     return out
 
 
-def swap_auc(faces, sc, weighted=True):
-    """Side-swap null on discordant streets: score each D face with its OTHER face's score."""
+def disc_auc(faces, sc, weighted, swap=False):
+    """Full-face AUC on discordant streets only (side resolution); swap=True scores each face
+    with its other face's score (the side-swap null)."""
     d = [f for f in faces if f['stratum'] == 'D']
-    sw = {f['face_uid']: sc.get(nz.other_face(f['face_uid'])) for f in d}
-    return block(d, sw, truth='truth', weighted=weighted).get('auc')
+    s = {f['face_uid']: sc.get(nz.other_face(f['face_uid']) if swap else f['face_uid']) for f in d}
+    return block(d, s, weighted=weighted).get('auc')
 
 
-def evaluate(cfg, sea, lau, grids, split, cap=None, sea_split=None):
-    """Metrics of one config: Seattle (weighted) and Laurens (unweighted), per source."""
-    sea_faces, sea_views = sea
-    lau_faces, lau_views = lau
-    s_sc, s_vals = scores_for(cfg, grids['seattle'], sea_views, cap)
-    l_sc, _ = scores_for(cfg, grids['laurens'], lau_views, cap)
-    taus = {src: fit_tau(sea_faces, s_sc[src]) for src in s_sc}
-    ss = sea_split or split
-    sf = [f for f in sea_faces if f['split'] == ss]
-    lf = [f for f in lau_faces if f['split'] == split]
-    out = {'config': cfg_name(cfg), 'cfg': {**cfg, 'lateral': list(cfg['lateral'])},
-           'cap': cap, 'taus': taus}
-    for src in s_sc:
-        out[f'seattle|{src}'] = block(sf, s_sc[src], taus[src], weighted=True)
-        out[f'seattle|{src}|swap_auc'] = swap_auc(sf, s_sc[src])
-        out[f'laurens|{src}'] = block(lf, l_sc[src], taus[src])
+def evaluate(cfg, sea, lau, grids, target, split='dev'):
+    """One config on one split: tau from Seattle dev at the specificity target (GSV), applied
+    to Seattle GSV and to both Laurens sources (as #208 applied Seattle's GSV tau to both)."""
+    cfg = norm(cfg)
+    s_sc = scores_for(cfg, grids['seattle'], sea[1])
+    l_sc = scores_for(cfg, grids['laurens'], lau[1])
+    tau = tau_at_spec([f for f in sea[0] if f['split'] == 'dev'], s_sc['gsv'], target)
+    sf = [f for f in sea[0] if f['split'] == split]
+    lf = [f for f in lau[0] if f['split'] == split]
+    out = {'config': cfg_name(cfg), 'cfg': {**cfg, 'lateral': list(cfg['lateral'])}, 'tau': tau,
+           'seattle|gsv': block(sf, s_sc['gsv'], tau, weighted=True),
+           'seattle|gsv|disc_auc': disc_auc(sf, s_sc['gsv'], True),
+           'seattle|gsv|swap_auc': disc_auc(sf, s_sc['gsv'], True, swap=True),
+           'seattle|mly': block(sf, s_sc['mly'], weighted=True)}
+    for src in ('gsv', 'mly'):
+        out[f'laurens|{src}'] = block(lf, l_sc[src], tau)
+        out[f'laurens|{src}|disc_auc'] = disc_auc(lf, l_sc[src], False)
     return out, s_sc, l_sc
 
 
 def load_all(args):
     grids = {'seattle': load_grid(args.grid_seattle), 'laurens': load_grid(args.grid_laurens)}
+    for g in grids.values():
+        assert len(set(g['view_id'].tolist())) == len(g['view_id']), 'duplicate view_id in a grid'
     return load_seattle(args.sp_face), load_laurens(), grids
 
 
@@ -395,12 +472,12 @@ def cmd_reproduce(args):
     sea, lau, grids = load_all(args)
     bad = 0
     for city, (faces, views) in (('seattle', sea), ('laurens', lau)):
-        sc, _ = scores_for(BASELINE, grids[city], views)
+        sc = scores_for(BASELINE, grids[city], views)
         for src in sc:
             n = 0
             for f in faces:
                 a, b = sc[src].get(f['face_uid']), f['ref'][src]
-                if (a is None) != (b is None) or (a is not None and abs(a - b) > 1e-5 * 1.0001):
+                if (a is None) != (b is None) or (a is not None and abs(a - b) > 1.0001e-5):
                     bad += 1
                     if bad <= 5:
                         print('MISMATCH', city, src, f['face_uid'], a, b)
@@ -411,32 +488,28 @@ def cmd_reproduce(args):
     print('reproduce: OK, baseline matches the committed face scores')
 
 
-def cap_for(cfg, sea, grids):
-    """capmean's cap for cfg's geometry and feature, from Seattle-dev full-present GSV views."""
-    faces, views = sea
-    vals = view_values(grids['seattle'], cfg)
-    present = {f['face_uid'] for f in faces if f['split'] == 'dev' and f['tfull'] == 'present'}
-    return capmean_cap([vals[v['view_id']] for v in views['gsv'] if v['face_uid'] in present])
-
-
 def objective(m):
     v = [m[f'laurens|{s}'].get('auc') for s in ('gsv', 'mly')]
     return None if None in v else sum(v) / 2
 
 
-def n_changes(cfg):
-    return sum(cfg[k] != BASELINE[k] for k in BASELINE)
+def guards(m, base):
+    """Section 3's guards against the baseline on Seattle dev (and coverage on both cities)."""
+    def ge(x, y, tol):
+        return x is not None and y is not None and x >= y - tol - 1e-12
+    s, b = m['seattle|gsv'], base['seattle|gsv']
+    return {'auc': ge(s.get('auc'), b.get('auc'), GUARD_AUC),
+            'disc_auc': ge(m['seattle|gsv|disc_auc'], base['seattle|gsv|disc_auc'], GUARD_DISC_AUC),
+            'recall': ge(s.get('recall'), b.get('recall'), GUARD_RECALL),
+            'coverage': all(ge(m[k]['coverage'], base[k]['coverage'], GUARD_COVERAGE)
+                            for k in ('seattle|gsv', 'laurens|gsv', 'laurens|mly'))}
 
 
 def select(results, base):
-    """The pre-registered rule (docs/whole-face.md section 3): highest Laurens-dev full-face AUC
-    (mean of GSV and Mapillary) among configs that keep Seattle-dev GSV full-face AUC within
-    DEV_AUC_GUARD of the baseline and keep the side-swap null collapsed; a config within
-    SELECT_TIE of the best goes to the one with fewer changes from the baseline."""
-    floor = base['seattle|gsv']['auc'] - DEV_AUC_GUARD
-    ok = [m for m in results if m['seattle|gsv']['auc'] >= floor - 1e-12
-          and (m['seattle|gsv|swap_auc'] is None or m['seattle|gsv|swap_auc'] <= SWAP_MAX)
-          and objective(m) is not None]
+    """Section 3's rule: among configs passing every guard, the highest Laurens-dev full-face
+    AUC (mean of GSV and Mapillary); any config within SELECT_TIE of the best goes to the one
+    with the fewest changes from the baseline (the baseline is always a candidate)."""
+    ok = [m for m in results if all(guards(m, base).values()) and objective(m) is not None]
     top = max(objective(m) for m in ok)
     near = [m for m in ok if objective(m) >= top - SELECT_TIE - 1e-12]
     return min(near, key=lambda m: (n_changes(m['cfg']), -objective(m)))
@@ -444,32 +517,69 @@ def select(results, base):
 
 def cmd_dev(args):
     sea, lau, grids = load_all(args)
-    stage1 = []
-    for cfg in stage_configs(1):
-        m, _, _ = evaluate(cfg, sea, lau, grids, 'dev')
-        stage1.append(m)
-        print(f"{m['config']:40s} obj {objective(m):.3f}  sea-gsv {m['seattle|gsv']['auc']:.3f}  "
-              f"swap {m['seattle|gsv|swap_auc']}")
-    base = next(m for m in stage1 if m['config'] == cfg_name(BASELINE))
-    best1 = select(stage1, base)
-    b = {k: best1['cfg'][k] for k in BASELINE}
-    b['lateral'] = tuple(b['lateral'])
-    stage2 = []
-    for cfg in stage_configs(2, b):
-        cap = cap_for(cfg, sea, grids) if cfg['pool'] == 'capmean' else None
-        m, _, _ = evaluate(cfg, sea, lau, grids, 'dev', cap)
-        stage2.append(m)
-        print(f"{m['config']:40s} obj {objective(m):.3f}  sea-gsv {m['seattle|gsv']['auc']:.3f}  cap {cap}")
-    final = select(stage2 + [base], base)
+    target = spec_target(sea, grids)
+    print(f'specificity target (baseline, Seattle dev GSV, tau {TAU_201:.4f}): {target:.4f}')
+    res = []
+    for cfg in CONFIGS:
+        m, _, _ = evaluate(cfg, sea, lau, grids, target)
+        res.append(m)
+    base = next(m for m in res if m['config'] == cfg_name(BASELINE))
+    for m in res:
+        m['guards'] = guards(m, base)
+        print(f"{m['config']:32s} obj {objective(m):.3f} lau-gsv {m['laurens|gsv']['auc']:.3f} "
+              f"lau-mly {m['laurens|mly']['auc']:.3f} sea {m['seattle|gsv']['auc']:.3f} "
+              f"disc {m['seattle|gsv|disc_auc']:.3f} tau {m['tau']:.4f} "
+              f"guards {'ok' if all(m['guards'].values()) else m['guards']}")
+    final = select(res, base)
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=True)
-    nz.write_json(out / 'dev_grid.json', {'stage1': stage1, 'stage2': stage2,
-                                          'baseline': base['config'], 'stage1_winner': best1['config']})
+    nz.write_json(out / 'dev_grid.json', {'spec_target': target, 'configs': res,
+                                          'baseline': base['config']})
     nz.write_json(out / 'selection.json', {'selected': final['config'], 'cfg': final['cfg'],
-                                           'cap': final['cap'], 'baseline': base['config'],
+                                           'baseline': base['config'], 'spec_target': target,
                                            'objective': objective(final),
                                            'baseline_objective': objective(base)})
     print(f"selected {final['config']} (objective {objective(final):.3f} vs baseline {objective(base):.3f})")
+
+
+def paired(faces, b_sc, a_sc, tau_b, tau_a, weighted, n_boot):
+    """Arm minus baseline (full-face truth, faces either arm scores): point and street-cluster
+    bootstrap 95% CI of AUC, recall, specificity, precision; plus each arm's coverage."""
+    keys = ('auc', 'recall', 'specificity', 'precision')
+
+    def fn(rows):
+        b = block(rows, b_sc, tau_b, weighted=weighted)
+        a = block(rows, a_sc, tau_a, weighted=weighted)
+        return {k: (a[k] - b[k]) if a.get(k) is not None and b.get(k) is not None else None
+                for k in keys}
+    rr = [f for f in faces if f['tfull']]
+    reps = nz.bootstrap(rr, fn, n_boot, SEED)
+    return {'diff': fn(rr), 'ci95': {k: nz.ci(reps, k) for k in keys},
+            'baseline': block(rr, b_sc, tau_b, weighted=weighted),
+            'arm': block(rr, a_sc, tau_a, weighted=weighted)}
+
+
+def cmd_power(args):
+    """Expected CI half-width and 80%-power detectable AUC gain on Laurens test, from the dev
+    split's paired street-cluster bootstrap SD scaled by sqrt(dev streets / test streets)."""
+    sel = json.loads((Path(args.out) / 'selection.json').read_text())
+    sea, lau, grids = load_all(args)
+    arm = norm(sel['cfg'])
+    dev = [f for f in lau[0] if f['split'] == 'dev']
+    n_dev = len({f['street_edge_id'] for f in dev if f['tfull']})
+    n_test = len({f['street_edge_id'] for f in lau[0] if f['split'] == 'test' and f['tfull']})
+    out = {'selected': sel['selected'], 'n_dev_streets': n_dev, 'n_test_streets': n_test}
+    for src in ('gsv', 'mly'):
+        b = scores_for(BASELINE, grids['laurens'], {src: lau[1][src]})[src]
+        a = scores_for(arm, grids['laurens'], {src: lau[1][src]})[src]
+        rr = [f for f in dev if f['tfull']]
+        reps = nz.bootstrap(rr, lambda rows: {'d': (block(rows, a).get('auc') or 0)
+                                                    - (block(rows, b).get('auc') or 0)},
+                            args.n_boot, SEED)
+        sd = float(np.std([r['d'] for r in reps])) * (n_dev / n_test) ** 0.5
+        out[src] = {'dev_auc_gain': block(rr, a)['auc'] - block(rr, b)['auc'],
+                    'expected_ci_halfwidth': 1.96 * sd, 'mde_80': (1.96 + 0.84) * sd}
+    nz.write_json(Path(args.out) / 'power.json', out)
+    print(json.dumps(out, indent=1))
 
 
 BAND_ORACLE_CARDS = REPO / 'docs' / 'data' / 'band_oracle' / 'cards.csv'
@@ -488,78 +598,85 @@ def committed_sha(path):
     return nz.sha256_file(path)
 
 
-def paired(faces, base_sc, arm_sc, tau_b, tau_a, weighted, n_boot):
-    """Point and street-cluster bootstrap CI of arm minus baseline: AUC, recall, specificity,
-    precision (full-face truth). One street resample feeds both arms."""
-    def fn(rows):
-        b = block(rows, base_sc, tau_b, weighted=weighted)
-        a = block(rows, arm_sc, tau_a, weighted=weighted)
-        return {k: (a[k] - b[k]) if a.get(k) is not None and b.get(k) is not None else None
-                for k in ('auc', 'recall', 'specificity', 'precision')}
-    rr = [f for f in faces if f['tfull']]
-    point = fn(rr)
-    reps = nz.bootstrap(rr, fn, n_boot, SEED)
-    return {'diff': point, 'ci95': {k: nz.ci(reps, k) for k in point},
-            'baseline': block(rr, base_sc, tau_b, weighted=weighted),
-            'arm': block(rr, arm_sc, tau_a, weighted=weighted)}
-
-
 def cmd_heldout(args):
-    sel_path = Path(args.out) / 'selection.json'
-    sel_sha = committed_sha(sel_path)
-    prereg_sha = committed_sha(REPO / 'docs' / 'whole-face.md')
-    sel = json.loads(sel_path.read_text())
-    arm = {**sel['cfg'], 'lateral': tuple(sel['cfg']['lateral'])}
+    out = Path(args.out)
+    locks = {str(p.relative_to(REPO)): committed_sha(p) for p in (
+        out / 'selection.json', out / 'dev_grid.json', out / 'power.json', PREREG,
+        Path(__file__).resolve(), OUT_DIR / 'seattle_holdout' / 'face_sample.csv')}
+    if 'DRAFT pre-registration' in PREREG.read_text():
+        raise SystemExit('docs/whole-face.md is still a draft: freeze it first')
+    sel = json.loads((out / 'selection.json').read_text())
+    if sel['selected'] == sel['baseline']:
+        nz.write_json(out / 'heldout_metrics.json', {'locks': locks, 'result': 'baseline retained on dev; no held-out run'})
+        print('baseline retained on dev: the held-out sets stay unscored')
+        return
+    arm = norm(sel['cfg'])
     sea, lau, grids = load_all(args)
     grids['holdout'] = load_grid(args.grid_holdout)
     hold = load_seattle(args.sp_face, data=OUT_DIR / 'seattle_holdout', work=args.holdout_work,
                         sources=('gsv',))
-    oracle_streets = {int(r['face_uid'].split(':')[1]) for r in nz.read_csv(BAND_ORACLE_CARDS)
-                      if r.get('face_uid')}
-    res = {'selection_sha256': sel_sha, 'prereg_sha256': prereg_sha, 'selected': sel['selected'],
-           'baseline': cfg_name(BASELINE)}
+    oracle = {int(r['face_uid'].split(':')[1]) for r in nz.read_csv(BAND_ORACLE_CARDS)}
+    target = sel['spec_target']
     sc = {}
-    for name, cfg, cap in (('baseline', BASELINE, None), ('arm', arm, sel.get('cap'))):
-        s_sc, _ = scores_for(cfg, grids['seattle'], sea[1], cap)
-        l_sc, _ = scores_for(cfg, grids['laurens'], lau[1], cap)
-        h_sc, _ = scores_for(cfg, grids['holdout'], hold[1], cap)
-        taus = {src: fit_tau(sea[0], s_sc[src]) for src in s_sc}
-        sc[name] = (s_sc, l_sc, h_sc, taus)
-    (sb, lb, hb, tb), (sa, la, ha, ta) = sc['baseline'], sc['arm']
-    res['taus'] = {'baseline': tb, 'arm': ta}
+    for name, cfg in (('baseline', BASELINE), ('arm', arm)):
+        s = scores_for(cfg, grids['seattle'], sea[1])
+        tau = tau_at_spec([f for f in sea[0] if f['split'] == 'dev'], s['gsv'], target)
+        sc[name] = {'sea': s, 'lau': scores_for(cfg, grids['laurens'], lau[1]),
+                    'hold': scores_for(cfg, grids['holdout'], hold[1]), 'tau': tau}
+    B, A = sc['baseline'], sc['arm']
+    res = {'locks': locks, 'selected': sel['selected'], 'baseline': sel['baseline'],
+           'spec_target': target, 'tau': {'baseline': B['tau'], 'arm': A['tau']}}
     lt = [f for f in lau[0] if f['split'] == 'test']
-    lt_no = [f for f in lt if f['street_edge_id'] not in oracle_streets]
-    for src in ('gsv', 'mly'):
-        res[f'laurens_test|{src}'] = paired(lt, lb[src], la[src], tb[src], ta[src], False, args.n_boot)
-        res[f'laurens_test_no_oracle|{src}'] = paired(lt_no, lb[src], la[src], tb[src], ta[src],
-                                                      False, args.n_boot)
-        res[f'seattle_test|{src}'] = paired([f for f in sea[0] if f['split'] == 'test'],
-                                            sb[src], sa[src], tb[src], ta[src], True, args.n_boot)
-    res['seattle_holdout|gsv'] = paired(hold[0], hb['gsv'], ha['gsv'], tb['gsv'], ta['gsv'],
-                                        True, args.n_boot)
-    res['seattle_holdout|gsv|swap_auc'] = {'baseline': swap_auc(hold[0], hb['gsv']),
-                                           'arm': swap_auc(hold[0], ha['gsv'])}
+    groups = {'laurens_test': lt, 'laurens_test_no_oracle': [f for f in lt if f['street_edge_id'] not in oracle]}
+    for g, faces in groups.items():
+        for src in ('gsv', 'mly'):
+            res[f'{g}|{src}'] = paired(faces, B['lau'][src], A['lau'][src], B['tau'], A['tau'], False, args.n_boot)
+    st = [f for f in sea[0] if f['split'] == 'test']
+    res['seattle_test|gsv'] = paired(st, B['sea']['gsv'], A['sea']['gsv'], B['tau'], A['tau'], True, args.n_boot)
+    res['seattle_holdout|gsv'] = paired(hold[0], B['hold']['gsv'], A['hold']['gsv'], B['tau'], A['tau'], True, args.n_boot)
+    for name, X in (('baseline', B), ('arm', A)):
+        res[f'seattle_holdout|gsv|disc_auc|{name}'] = disc_auc(hold[0], X['hold']['gsv'], True)
+        res[f'seattle_holdout|gsv|swap_auc|{name}'] = disc_auc(hold[0], X['hold']['gsv'], True, swap=True)
+        # calibration (reported): each source's own Laurens-dev tau at the same specificity target
+        for src in ('gsv', 'mly'):
+            ld = [f for f in lau[0] if f['split'] == 'dev']
+            t = tau_at_spec(ld, X['lau'][src], target, weighted=False)
+            res[f'calibration|{src}|{name}'] = {'laurens_dev_tau': t, 'seattle_tau': X['tau'],
+                                                'laurens_test_at_dev_tau': block(lt, X['lau'][src], t)}
     res['passes'] = passes(res)
-    nz.write_json(Path(args.out) / 'heldout_metrics.json', res)
+    nz.write_json(out / 'heldout_metrics.json', res)
     print(json.dumps(res['passes'], indent=1))
 
 
 def passes(res):
-    """The pre-registered held-out bars (docs/whole-face.md section 4), per source."""
-    out = {}
+    """Section 4's bars, per source; 'adopt' when every bar for that source holds."""
+    def ge(x, t):
+        return x is not None and x >= t - 1e-12
+    h = res['seattle_holdout|gsv']
+    hold = {'auc': ge(h['diff']['auc'], -BAR_HOLD_AUC),
+            'precision': ge(h['diff']['precision'], -BAR_HOLD_PRECISION),
+            'recall': ge(h['diff']['recall'], -BAR_HOLD_RECALL),
+            'disc_auc': (res['seattle_holdout|gsv|disc_auc|arm'] is not None
+                         and res['seattle_holdout|gsv|disc_auc|baseline'] is not None
+                         and res['seattle_holdout|gsv|disc_auc|arm']
+                         >= res['seattle_holdout|gsv|disc_auc|baseline'] - BAR_HOLD_DISC_AUC - 1e-12),
+            'coverage': ge(h['arm']['coverage'] - h['baseline']['coverage'], -BAR_HOLD_COVERAGE)}
+    out = {'seattle_holdout': hold}
     for src in ('gsv', 'mly'):
-        m = res[f'laurens_test|{src}']
-        c = m['ci95']
-        out[f'laurens|{src}|auc_gain'] = c['auc'] is not None and c['auc'][0] > 0
-        out[f'laurens|{src}|recall'] = (m['diff']['recall'] is not None and m['diff']['recall'] >= 0.10
-                                        and m['diff']['specificity'] is not None
-                                        and m['diff']['specificity'] >= -0.05)
-    h = res['seattle_holdout|gsv']['diff']
-    out['seattle_holdout|gsv|auc_noninferior'] = h['auc'] is not None and h['auc'] >= -0.02
-    out['seattle_holdout|gsv|precision_noninferior'] = (h['precision'] is not None
-                                                        and h['precision'] >= -0.05)
-    sw = res['seattle_holdout|gsv|swap_auc']['arm']
-    out['seattle_holdout|gsv|swap_collapsed'] = sw is not None and sw <= SWAP_MAX
+        m, n = res[f'laurens_test|{src}'], res[f'laurens_test_no_oracle|{src}']
+        bars = {'auc_gain_ci_above_0': m['ci95']['auc'] is not None and m['ci95']['auc'][0] > 0,
+                'recall_gain': ge(m['diff']['recall'], BAR_RECALL_GAIN),
+                'specificity': ge(m['diff']['specificity'], -BAR_SPEC_LOSS),
+                'coverage': ge(m['arm']['coverage'] - m['baseline']['coverage'], -BAR_HOLD_COVERAGE),
+                'no_oracle_auc_gain_positive': n['diff']['auc'] is not None and n['diff']['auc'] > 0}
+        all_hold = all(hold.values())
+        if all(bars.values()) and all_hold:
+            reading = 'adopt'
+        elif bars['auc_gain_ci_above_0'] and all_hold:
+            reading = 'partial (ranking better, operating point not)'
+        else:
+            reading = 'not adopted'
+        out[src] = {**bars, 'reading': reading}
     return out
 
 
@@ -669,12 +786,13 @@ def main(argv=None):
     s = sub.add_parser('check')
     s.add_argument('--grid', required=True)
     s.add_argument('--bands', required=True)
-    for name in ('reproduce', 'dev'):
+    for name in ('reproduce', 'dev', 'power'):
         s = sub.add_parser(name)
         s.add_argument('--grid-seattle', required=True)
         s.add_argument('--grid-laurens', required=True)
         s.add_argument('--sp-face', required=True)
         s.add_argument('--out', default=str(OUT_DIR))
+        s.add_argument('--n-boot', type=int, default=N_BOOT)
     s = sub.add_parser('heldout')
     s.add_argument('--grid-seattle', required=True)
     s.add_argument('--grid-laurens', required=True)
@@ -695,7 +813,7 @@ def main(argv=None):
     s.add_argument('--exclude', default=str(nz.DATA_DIR / 'face_sample.csv'))
     s.add_argument('--out', default=str(HOLDOUT_DIR))
     args = p.parse_args(argv)
-    {'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout}[args.cmd](args)
+    {'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'power': cmd_power, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout}[args.cmd](args)
 
 
 if __name__ == '__main__':
