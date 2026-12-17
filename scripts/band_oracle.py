@@ -434,6 +434,7 @@ def load_export(args, plan):
     from review_sheet import items_sha
     if exp.get('sheet') != SHEET or exp.get('items_sha256_16') != items_sha([r['card_id'] for r in plan]):
         raise SystemExit('export does not match this card plan (sheet or items_sha256_16)')
+    args.notes = {k: (c.get('note') or '') for k, c in exp.get('cards', {}).items()}
     return exp['verdicts'], hashlib.sha256(Path(args.export).read_bytes()).hexdigest()
 
 
@@ -532,6 +533,10 @@ def cmd_score(args):
     M['reliability']['first_half'] = dict(Counter(r['verdict'] for r in main if pos[r['card_id']] < half))
     M['reliability']['second_half'] = dict(Counter(r['verdict'] for r in main if pos[r['card_id']] >= half))
     M['diagnostic'] = diagnostic(main, fs)
+    notes = getattr(args, 'notes', {})          # descriptive (doc section 7): corner spill-over
+    cross = [r for r in main if 'cross street' in notes.get(r['card_id'], '').lower()]
+    M['cross_street_notes'] = {f"{src}|{t}": sum(1 for r in cross if r['source'] == src and fs[r['face_uid']]['truth'] == t)
+                               for src in ('gsv', 'mly') for t in ('absent', 'present')}
     name = 'metrics_mock.json' if args.mock else 'metrics.json'
     (OUT / name).write_text(json.dumps(M, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     report(M)
