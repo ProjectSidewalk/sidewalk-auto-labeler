@@ -581,7 +581,7 @@ def report(M):
     print('\nStage 1, per view (AUC: segmenter share, Jon yes vs no+outside)')
     for k, v in M['per_view'].items():
         if isinstance(v, dict) and 'auc_yes_vs_no' in v:
-            print(f"  {k:42s} n={v['n']:3d} AUC {f(v['auc_yes_vs_no'])}{ci(v['auc_ci95'])} rho {f(v['spearman'])}"
+            print(f"  {k:42s} n={v['n']:3d} (yes {v['n_yes']}, no {v['n_no']}) AUC {f(v['auc_yes_vs_no'])}{ci(v['auc_ci95'])} rho {f(v['spearman'])}"
                   f" miss|yes {f(v['miss_rate_on_yes'])} false|no {f(v['false_rate_on_no'])}")
     print('  yes views missed by k arms:', M['per_view']['yes_views_missed_by_k_arms'])
     print('\nStage 2, per face (18 discordant streets)')

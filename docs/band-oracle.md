@@ -163,7 +163,7 @@ Export `docs/data/band_oracle/verdicts_jonf_2026-12-17.json` (all 372 cards); me
 `metrics.json`, console output in `score.log`.
 
 **Reliability: passes.** The 24 repeats agree at weighted kappa 0.85 (20 of 24 exact; the 4 misses are
-one step apart). The verdict mix is steady across the session.
+one step apart). *(Corrected in section 9: the mix is not steady; **yes** rises in the second half.)*
 
 **What Jon saw.** On present faces 152 of 171 views are **yes** and 5 are **no**. On absent faces only 48
 of 171 are **no**; 84 are **yes** and 32 **some**. Most absent faces are partial, and most of their views
@@ -176,7 +176,7 @@ GSV 0.888 [0.79, 0.96], Mapillary 0.774 [0.64, 0.91]. At its tau, the segmenter 
 missed sidewalk. `sidewalk_share` reads the same (0.829). 48 of 236 yes views are found by every arm.
 Only 5 are missed by all five.
 
-**R2, per face: the loss is not in the segmenter.** Oracle − baseline at q75: GSV +0.077 [−0.09, 0.23],
+**R2, per face: under q75, the loss is not in the segmenter** *(narrowed in section 9)*. Oracle − baseline at q75: GSV +0.077 [−0.09, 0.23],
 Mapillary +0.057 [−0.19, 0.32]; both CIs hold 0. The oracle's own q75 AUC is 0.667 (GSV) and 0.640
 (Mapillary), below 0.75. Pooled like the segmenter, a person cannot separate these faces either.
 
@@ -195,7 +195,7 @@ Mapillary +0.057 [−0.19, 0.32]; both CIs hold 0. The oracle's own q75 AUC is 0
   only from 0.864 to 0.877 (GSV). Only 3 of 342 views were rated **outside**.
 - **Corner spill-over is real and one-sided:** 12 cross-street notes on absent-face views vs 1 on
   present.
-- **Views and labels, where even the mean fails** (6 streets, the diagnostic table):
+- **Views and labels, where even the mean fails** (6 streets, the diagnostic table) *(the pano reading below is withdrawn in section 9)*:
   - On 4 streets (`laurens:46`, `:128`, `:151`, `:164`), most of the absent face's labels sit on Project
     Sidewalk panos that are not in the run records. The sampled panos do not show the gap.
   - On 2 (`laurens:130`, `:140`), the labels are near the block ends. `:140` has none mid-block, and
@@ -216,3 +216,41 @@ this.
 
 **Limits.** One rater, who made many of these labels and knew every street was discordant. 18 streets.
 The exploratory row is post hoc.
+
+## 9. Review of the results (Gemini 4 Neon, xhigh, 2026-12-17) and corrections
+
+Neon's points were checked against the data. Withdrawn or corrected:
+
+1. **"The loss is not in the segmenter" is too broad.** It holds as pre-registered, at q75: pooled that way,
+   a person does no better. With the mean, Jon reaches 0.864 (GSV) while the baseline's mean of raw shares stays
+   at 0.596. So once pooling changes, the segmenter's continuous share is the limit. Its per-view errors are
+   larger on Mapillary (AUC 0.774, 13% misses) than on GSV (0.888, 7%). Read: *swapping segmenters under q75
+   cannot fix the Laurens partial faces; the segmenter's per-view output then limits any better pooler.*
+2. **The pano-sampling diagnosis is withdrawn.** Labels on panos outside the run records are just as common on the
+   12 streets the oracle gets right (for example `laurens:110`, 19 of 19; `:56`, 4 of 4) as on the 4 it misses.
+   PS labels sit on PS's own pano ids, which rarely match ours even at the same spot. The diagnostic has no base
+   rate and shows nothing. The end-buffer reading for `laurens:130` / `:140` (no or few mid-block labels)
+   stands.
+3. **The verdict mix drifts toward yes.** Within each truth class, **yes** rises from the first half to the
+   second: absent faces 0.45 → 0.54, present 0.85 → 0.92. **some** on absent faces falls from 22 to 10. Two of the
+   four repeat disagreements are also some → yes. Neither shift is significant within its class, but "steady"
+   was wrong.
+4. **The exploratory result is weaker than written.**
+   - Most of the GSV gain from 0.590 to 0.767 comes from losses becoming ties: strict wins go from 11 to
+     12 of 18, with 6 ties.
+   - On Mapillary it recovers 40% of the gap to the oracle.
+   - The threshold-free **q25 of the raw share** (pre-registered, `seg q25`) already reaches 0.719 (GSV) and
+     **0.705** (Mapillary), beating it there with no second threshold.
+5. **The Laurens test split cannot confirm a pooling rule.** 13 of the 18 discordant streets are in #208's
+   test split, and they are the streets the rule was found on.
+
+**Kept:** q75 hides partial absent faces from any pooler, human or machine (11 of 13 partial streets tie
+for the oracle at q75). The negative result for #246 stands.
+
+**Open decision, not a statistics question.** Under Jon's truth rule, a face with any gap is absent. 68% of the
+absent-face views here show sidewalk. Moving pooling from q75 toward q25/mean/min makes the detector a *gap*
+detector, and that trades away tolerance of occlusion on present faces. Whether NoSidewalk should find
+partial faces at all is a product decision.
+
+`score.log`'s per-view `n` counts views with any verdict; the AUC is on yes vs no + outside only (292 views,
+56 negative). `report()` now prints both.

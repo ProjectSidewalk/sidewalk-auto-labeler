@@ -1,24 +1,24 @@
 verdicts: {'gsv': {'yes': 124, 'no': 28, 'some': 18, 'cant_tell': 2, 'outside': 2}, 'gsv_by_truth': {'absent': {'no': 26, 'yes': 44, 'some': 16, 'outside': 1}, 'present': {'yes': 80, 'no': 2, 'cant_tell': 2, 'some': 2, 'outside': 1}}, 'mly': {'yes': 112, 'no': 25, 'cant_tell': 8, 'some': 22, 'outside': 1}, 'mly_by_truth': {'absent': {'yes': 40, 'no': 22, 'cant_tell': 5, 'some': 16, 'outside': 1}, 'present': {'yes': 72, 'no': 3, 'cant_tell': 3, 'some': 6}}, 'all': {'yes': 236, 'no': 53, 'cant_tell': 10, 'some': 40, 'outside': 3}, 'all_by_truth': {'absent': {'yes': 84, 'no': 48, 'cant_tell': 5, 'some': 32, 'outside': 2}, 'present': {'yes': 152, 'no': 5, 'cant_tell': 5, 'some': 8, 'outside': 1}}}
 
 Stage 1, per view (AUC: segmenter share, Jon yes vs no+outside)
-  baseline|walk_share|gsv                    n=172 AUC 0.888 [0.79, 0.96] rho 0.476 miss|yes 0.065 false|no 0.267
-  baseline|walk_share|mly                    n=160 AUC 0.774 [0.64, 0.91] rho 0.401 miss|yes 0.134 false|no 0.269
-  baseline|walk_share|all                    n=332 AUC 0.828 [0.74, 0.91] rho 0.438 miss|yes 0.097 false|no 0.268
-  baseline|sidewalk_share|gsv                n=172 AUC 0.897 [0.80, 0.97] rho 0.495 miss|yes 0.073 false|no 0.233
-  baseline|sidewalk_share|mly                n=160 AUC 0.762 [0.63, 0.90] rho 0.391 miss|yes 0.134 false|no 0.269
-  baseline|sidewalk_share|all                n=332 AUC 0.829 [0.75, 0.90] rho 0.444 miss|yes 0.102 false|no 0.250
-  eomt-cityscapes|walk_share|gsv             n=172 AUC 0.804 [0.67, 0.94] rho 0.396 miss|yes 0.266 false|no 0.233
-  eomt-cityscapes|walk_share|mly             n=160 AUC 0.846 [0.72, 0.97] rho 0.423 miss|yes 0.562 false|no 0.077
-  eomt-cityscapes|walk_share|all             n=332 AUC 0.820 [0.73, 0.93] rho 0.414 miss|yes 0.407 false|no 0.161
-  eomt-dinov3-ade|walk_share|gsv             n=172 AUC 0.833 [0.73, 0.95] rho 0.449 miss|yes 0.242 false|no 0.200
-  eomt-dinov3-ade|walk_share|mly             n=160 AUC 0.740 [0.58, 0.89] rho 0.310 miss|yes 0.277 false|no 0.269
-  eomt-dinov3-ade|walk_share|all             n=332 AUC 0.787 [0.70, 0.89] rho 0.380 miss|yes 0.258 false|no 0.232
-  oneformer-cityscapes|walk_share|gsv        n=172 AUC 0.908 [0.82, 0.96] rho 0.481 miss|yes 0.145 false|no 0.267
-  oneformer-cityscapes|walk_share|mly        n=160 AUC 0.676 [0.50, 0.84] rho 0.239 miss|yes 0.295 false|no 0.423
-  oneformer-cityscapes|walk_share|all        n=332 AUC 0.798 [0.72, 0.88] rho 0.367 miss|yes 0.216 false|no 0.339
-  sam3|walk_share|gsv                        n=171 AUC 0.832 [0.73, 0.93] rho 0.468 miss|yes 0.516 false|no 0.133
-  sam3|walk_share|mly                        n=160 AUC 0.660 [0.51, 0.81] rho 0.209 miss|yes 0.750 false|no 0.308
-  sam3|walk_share|all                        n=331 AUC 0.750 [0.64, 0.85] rho 0.346 miss|yes 0.627 false|no 0.214
+  baseline|walk_share|gsv                    n=172 (yes 124, no 30) AUC 0.888 [0.79, 0.96] rho 0.476 miss|yes 0.065 false|no 0.267
+  baseline|walk_share|mly                    n=160 (yes 112, no 26) AUC 0.774 [0.64, 0.91] rho 0.401 miss|yes 0.134 false|no 0.269
+  baseline|walk_share|all                    n=332 (yes 236, no 56) AUC 0.828 [0.74, 0.91] rho 0.438 miss|yes 0.097 false|no 0.268
+  baseline|sidewalk_share|gsv                n=172 (yes 124, no 30) AUC 0.897 [0.80, 0.97] rho 0.495 miss|yes 0.073 false|no 0.233
+  baseline|sidewalk_share|mly                n=160 (yes 112, no 26) AUC 0.762 [0.63, 0.90] rho 0.391 miss|yes 0.134 false|no 0.269
+  baseline|sidewalk_share|all                n=332 (yes 236, no 56) AUC 0.829 [0.75, 0.90] rho 0.444 miss|yes 0.102 false|no 0.250
+  eomt-cityscapes|walk_share|gsv             n=172 (yes 124, no 30) AUC 0.804 [0.67, 0.94] rho 0.396 miss|yes 0.266 false|no 0.233
+  eomt-cityscapes|walk_share|mly             n=160 (yes 112, no 26) AUC 0.846 [0.72, 0.97] rho 0.423 miss|yes 0.562 false|no 0.077
+  eomt-cityscapes|walk_share|all             n=332 (yes 236, no 56) AUC 0.820 [0.73, 0.93] rho 0.414 miss|yes 0.407 false|no 0.161
+  eomt-dinov3-ade|walk_share|gsv             n=172 (yes 124, no 30) AUC 0.833 [0.73, 0.95] rho 0.449 miss|yes 0.242 false|no 0.200
+  eomt-dinov3-ade|walk_share|mly             n=160 (yes 112, no 26) AUC 0.740 [0.58, 0.89] rho 0.310 miss|yes 0.277 false|no 0.269
+  eomt-dinov3-ade|walk_share|all             n=332 (yes 236, no 56) AUC 0.787 [0.70, 0.89] rho 0.380 miss|yes 0.258 false|no 0.232
+  oneformer-cityscapes|walk_share|gsv        n=172 (yes 124, no 30) AUC 0.908 [0.82, 0.96] rho 0.481 miss|yes 0.145 false|no 0.267
+  oneformer-cityscapes|walk_share|mly        n=160 (yes 112, no 26) AUC 0.676 [0.50, 0.84] rho 0.239 miss|yes 0.295 false|no 0.423
+  oneformer-cityscapes|walk_share|all        n=332 (yes 236, no 56) AUC 0.798 [0.72, 0.88] rho 0.367 miss|yes 0.216 false|no 0.339
+  sam3|walk_share|gsv                        n=171 (yes 124, no 30) AUC 0.832 [0.73, 0.93] rho 0.468 miss|yes 0.516 false|no 0.133
+  sam3|walk_share|mly                        n=160 (yes 112, no 26) AUC 0.660 [0.51, 0.81] rho 0.209 miss|yes 0.750 false|no 0.308
+  sam3|walk_share|all                        n=331 (yes 236, no 56) AUC 0.750 [0.64, 0.85] rho 0.346 miss|yes 0.627 false|no 0.214
   yes views missed by k arms: {0: 48, 1: 76, 2: 59, 3: 32, 4: 16, 5: 5}
 
 Stage 2, per face (18 discordant streets)
