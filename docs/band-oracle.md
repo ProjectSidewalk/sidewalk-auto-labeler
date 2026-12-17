@@ -1,0 +1,134 @@
+# Band oracle: does a person see the sidewalk the segmenters miss? (issue 246)
+
+**Issue:** [#246](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/246). Follows
+`docs/segmenter-bench.md` and [#208](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/208)
+(`docs/nosidewalk-laurens.md`). **Code:** `scripts/band_oracle.py`. **Data:** `docs/data/band_oracle/`.
+Written by Claude Opus 5.5 (`claude-opus-5-5`). The plan was reviewed by Gemini 4 Neon (xhigh, via agy),
+and this design takes in its findings.
+
+**Status: pre-registered 2026-12-17, before any card was rated.** This section, the script and
+`cards.csv` are committed before the page is opened. Nothing below is changed after rating; notes made
+after scoring go in a dated section at the end.
+
+## 1. Why
+
+On the 18 Laurens streets with one absent and one present face, five segmenters rank the two faces
+at about chance (discordant AUC 0.55–0.68). 13 of the 18 absent faces are partial (the sidewalk ends
+partway along the block), and on those the baseline wins 6 of 13 streets; on the 5 clean streets it
+wins 5 of 5. The question is where the signal is lost:
+
+- **the segmenter**: there is sidewalk in the band and the model does not label it;
+- **the geometry**: the sidewalk is in view but outside the scored band (camera height, heading, GPS);
+- **the pooling**: q75 over a face's views hides a partial face;
+- **the views or labels**: no view of the absent face shows its gap, or the label does not match what
+  the views show.
+
+## 2. Design (frozen)
+
+**Rater:** Jon only (single-rater policy). He made many of these labels himself and knows every rated
+street is discordant. Both are limits of this study and cannot be removed here.
+
+**Cards** (`band_oracle.py plan`, seed `20261217`, `cards.csv`):
+- **342 main cards:** every view of the 36 faces on the 18 discordant streets (174 GSV, 168 Mapillary).
+- **24 silent repeats** of main cards, each at least 100 cards after its original, to measure
+  intra-rater agreement.
+- **6 unscored warm-up cards** first, one view each from six faces on agreeing (AA or PP) study streets.
+- **Order:** shuffled across faces and sources. Two main cards of one street are always at least 11
+  cards apart, and any two cards of one street at least 6 (checked on the frozen plan).
+- **Opaque ids** (`c001`…, `w01`…): the page shows no street, side, pano, source, label, score or
+  segmentation.
+
+**Images** (`render`): each view at its native 1024 px, checked by sha256 against #208's
+`input_manifest.json.gz` (all 348 matched).
+- Outside the scored band, pixels are dimmed to 45% brightness.
+- The band is the per-row column span of `nosidewalk_zeroshot.band_pixels()`: rows 320–600, 3–15 m at
+  camera height 2.5 m. The script asserts that every scored pixel lies inside it.
+- Short ticks at both edges mark 8 m (row 397).
+
+**Question:** is there sidewalk inside the undimmed band? Number keys 1–5:
+
+| verdict | meaning | primary value |
+|---|---|---|
+| yes | a sidewalk runs through more than half the band's width | 1 |
+| some | sidewalk in the band over half its width or less (ends, starts, stub, grazes the edge) | 0.5 |
+| no | no sidewalk anywhere in view | 0 |
+| outside band | a sidewalk is visible but does not enter the band | 0 |
+| can't tell | band blocked, blurred or too dark | unobserved |
+
+The page's rubric adds the edge cases:
+- not sidewalk: a walk to a front door, a driveway apron, a gravel or dirt path;
+- sidewalk: cracked, weathered or grass-edged concrete.
+
+**Primary rating:** the first time a view appears. Its repeat is used only for agreement.
+
+## 3. Analysis (frozen; `band_oracle.py score`, dry-run on a seeded mock export before rating)
+
+**Stage 1: per view (the powered test).** For each view Jon rated yes, some, no or outside, and the
+segmenter observed (its occlusion rule), the segmenter's band share is compared with Jon's verdict.
+- **Primary:** baseline Mask2Former-Vistas `walk_share`, both sources pooled. It is the AUC of `yes` vs
+  `no` + `outside`, with a street-cluster bootstrap 95% CI (2,000 replicates, seed 20261208).
+- **Also reported:**
+  - per source;
+  - the baseline's `sidewalk_share` (no Curb Cut or Pedestrian Area, which can pick up driveway aprons);
+  - each challenger's `walk_share`;
+  - Spearman's rho against no/outside < some < yes, with its CI;
+  - AUC of `yes` + `some` vs `no` + `outside`;
+  - miss rate on `yes` views and false rate on `no`/`outside` views, at each arm's own Seattle dev tau;
+  - how many `yes` views 0–5 arms miss.
+
+**Stage 2: per face, the 18 discordant streets, per source.**
+- Jon's values are pooled per face with q75 (at least 2 observed views), as the segmenters are.
+- **Primary:** discordant AUC(oracle) − AUC(baseline) as a paired difference, with a street-cluster
+  bootstrap CI.
+- Within-street win/tie/loss counts for oracle and baseline, split into the 5 clean and 13 partial
+  streets (raw counts, no CIs).
+- **Decomposition, all reported:**
+  - oracle pooled by mean, q25 and min (the pooling cost);
+  - the baseline restricted to the views Jon could judge (`common`);
+  - the baseline binarised per view at its tau, then q75;
+  - the same paired difference against each challenger.
+- **Sensitivities** (q75 and mean):
+  - `outside` = 1 (the geometry cost);
+  - `some` = 0, 0.25 or 1;
+  - `can't tell` = 0;
+  - minimum observed views = 1.
+- **Diagnostic table:** each street and source where Jon's mean does not rank the present face above the
+  absent one. It lists the absent face's tier, label and mid-block counts, and how many of its labels
+  sit on panos outside the run records.
+
+**Reliability:** linear-weighted kappa between originals and repeats (outside counted as no, can't
+tell dropped), exact agreement, and the verdict mix in the first vs second half.
+
+## 4. Readings (fixed now)
+
+**R1, per view (baseline `walk_share`, both sources):**
+- AUC ≥ 0.85 with CI lower bound ≥ 0.75: the segmenter sees the sidewalk Jon sees in the band.
+- AUC ≤ 0.70: segmenter misses are material.
+- Otherwise undetermined.
+
+**R2, per face (per source):**
+- CI of AUC(oracle) − AUC(baseline) wholly above 0: the segmenter loses face-level information a
+  person has.
+- CI holds 0 and the oracle's q75 AUC is below 0.75: a person pooled the same way cannot separate the
+  faces either, so the loss is in the band, the pooling, the views or the labels.
+  - In that case, the mean/min pooling rows, the `outside` = 1 sensitivity and the diagnostic table say
+    which. That split is descriptive, not a decision.
+- Anything else: undetermined.
+
+**Reliability gate:** if the repeats' weighted kappa is below 0.40, both readings are reported as
+unreliable and not acted on.
+
+The two readings can disagree, for example a good per-view segmenter on faces nobody can separate.
+That pattern is itself the answer to the question in section 1, and it is reported as such.
+
+## 5. Replication
+
+```bash
+python scripts/band_oracle.py plan            # rewrites cards.csv; must be byte-identical
+# fetch the 348 views listed in docs/data/band_oracle/views_needed.txt from #208's work dir
+# (archived: /projects/makeabilitylab/RampNet/archives/nosidewalk_inputs_201_208_2026-12/
+#  nslaurens_inputs_2026-12.tar, views under nosidewalk-laurens-2026-12/work/views/<source>/)
+python scripts/band_oracle.py render --views <dir> --out <page>
+python scripts/band_oracle.py sheet --out <page>
+python scripts/band_oracle.py score --export band_oracle_246_verdicts.json
+```
