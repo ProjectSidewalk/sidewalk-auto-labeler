@@ -254,7 +254,10 @@ width left to right: a sidewalk running across the band counts by how much of th
 spans, even if the band's top or bottom edge cuts it lengthwise (a curb-tight sidewalk half below the
 3 m edge is still <strong>yes</strong> if it spans most of the width). A sidewalk that enters the band
 only at one end or a corner counts as <strong>some</strong>. Use the note for any card where the band
-edge cuts the sidewalk.</p>'''
+edge cuts the sidewalk.</p>
+<p>Any street's sidewalk counts, including a cross street's sidewalk running away from the camera near an
+intersection; rate it by the share of the band's width it covers (usually <strong>some</strong>) and write
+"cross street" in the note.</p>'''
 
 
 def cmd_sheet(args):

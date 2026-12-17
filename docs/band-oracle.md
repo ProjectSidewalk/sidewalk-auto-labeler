@@ -146,3 +146,13 @@ storage key, are unchanged.
 Not pre-registered, noted for later: a curb-tight sidewalk on a narrow street sits partly nearer than
 the band's 3 m edge, so its `walk_share` counts only part of it. A band from 2 m, re-scored from the
 existing label maps (CPU only), would be an exploratory follow-up.
+
+## 7. Clarification, 2026-12-17, at main card 21
+
+Card 21 (Mapillary, near an intersection) shows a cross street's sidewalk running away from the
+camera through the band, with no sidewalk along the face. "Paved walkway along the street" could be
+read as this face's street only. Clarified: **any street's sidewalk counts**, rated by the share of
+the band's width it covers (usually **some**), with "cross street" in the note. That keeps Stage 1 a
+comparison of the same pixels the segmenter scores. **Added, descriptive only:** the number of scored
+cards noted "cross street", by source and truth class, as a count of corner spill-over (the band
+reaches ±15 m along the street, past the 12 m end buffer). No value, reading or other analysis changed.
