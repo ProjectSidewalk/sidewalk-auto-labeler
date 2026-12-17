@@ -268,6 +268,14 @@ for (const extra of [{ctrlKey: true}, {altKey: true}, {metaKey: true}, {repeat: 
 assert.equal(K('2', {}, {shortcuts: false}), null);
 assert.equal(K('Enter', {targetTag: 'DIV'}, {shortcuts: false}), null);
 assert.equal(K('2', {}, {current: null}), null);
+assert.deepEqual(K('Backspace'), {type: 'back'});
+assert.deepEqual(K('z', {}, {current: null}), {type: 'back'});      // back needs no current card
+assert.deepEqual(K('z', {}, {zoomOpen: true}), {type: 'back'});
+for (const extra of [{targetTag: 'TEXTAREA'}, {targetTag: 'INPUT', targetType: 'text'}, {ctrlKey: true}, {metaKey: true}, {repeat: true}]) {
+  assert.equal(K('Backspace', extra), null, JSON.stringify(extra));  // never steals a text edit or an OS shortcut
+  assert.equal(K('z', extra), null, JSON.stringify(extra));
+}
+assert.equal(K('z', {}, {shortcuts: false}), null);
 assert.deepEqual(K('2', {targetTag: 'INPUT', targetType: 'checkbox'}), {type: 'rate', id: 'b', verdict: 'slight_tilt', advance: true});
 assert.deepEqual(K('Enter', {targetTag: 'DIV'}), {type: 'open', id: 'b'});
 assert.equal(K('Enter', {targetTag: 'BUTTON'}), null);                // the button's own Enter

@@ -335,7 +335,8 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
 
 /**
  * What a key press does. A digit sets a verdict (1 = first) and asks to advance; 0 clears;
- * Enter opens the zoom view; Esc closes it. A digit never toggles. Keys are ignored in text
+ * Backspace or z goes back to the card last rated by key (even one Hide decided hid), keeping
+ * its verdict for a re-rate; Enter opens the zoom view; Esc closes it. A digit never toggles. Keys are ignored in text
  * entry, with Ctrl/Alt/Meta, on key repeat and when shortcuts are off (Esc excepted), and
  * when there is no current card: the page passes the card that holds focus (and is shown),
  * or the zoom view's card, never a remembered one, so a key cannot change a hidden card.
@@ -344,7 +345,7 @@ const RS_CONTROLS = ['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'SUMMARY'];
  * @param {{shortcuts: boolean, zoomOpen: boolean, current: string|null,
  *          verdicts: Array<[string, string]>}} ctx
  * @returns {object|null} {type: 'rate', id, verdict, advance: true}, {type: 'clear', id},
- *   {type: 'open', id}, {type: 'close'} or null.
+ *   {type: 'back'}, {type: 'open', id}, {type: 'close'} or null.
  */
 function rsKeyAction(ev, ctx) {
   if (ev.key === 'Escape') return ctx.zoomOpen ? {type: 'close'} : null;
@@ -353,7 +354,9 @@ function rsKeyAction(ev, ctx) {
   const type = (ev.targetType || '').toLowerCase();
   const textEntry = ev.targetEditable || tag === 'TEXTAREA' || tag === 'SELECT' ||
                     (tag === 'INPUT' && !RS_NOT_TEXT.includes(type));
-  if (textEntry || ctx.current == null) return null;
+  if (textEntry) return null;
+  if (ev.key === 'Backspace' || ev.key === 'z') return {type: 'back'};   // needs no current card
+  if (ctx.current == null) return null;
   if (/^[0-9]$/.test(ev.key)) {
     const d = Number(ev.key);
     if (d === 0) return {type: 'clear', id: ctx.current};
@@ -604,6 +607,7 @@ function rsMount(cfg) {
   let zoomId = null;
   let hideOn = false;
   let hidden = new Set();
+  const keyHistory = [];          // cards rated by key, newest last: what Backspace/z steps back through
   let viewer = null;
   let gen = 0;
 
@@ -985,7 +989,19 @@ function rsMount(cfg) {
       announce(`${byId.get(a.id).label}: verdict cleared`);
     } else if (a.type === 'rate') {
       rate(a.id, a.verdict, false);
+      keyHistory.push(a.id);
       advance(a.id);
+    } else if (a.type === 'back') {
+      const id = keyHistory.pop();
+      if (id == null) {
+        announce('Nothing to go back to.');
+        return;
+      }
+      hidden.delete(id);                 // shown until the next hide pass, so it can be re-rated
+      $('card-' + id).hidden = false;
+      if (dialog.open) openZoom(id);
+      else focusCard(id);
+      announce(`Back to ${byId.get(id).label}; press a number to re-rate it.`);
     }
   }, true);
 

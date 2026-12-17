@@ -194,7 +194,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     fill = {
         'TITLE': html.escape(str(title)),
         'INTRO': intro_html,
-        'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears. They rate the card '
+        'KEYS_HELP': (f'Keys (when number-key shortcuts are on): {keys}; <kbd>0</kbd> clears; <kbd>Backspace</kbd> or <kbd>z</kbd> goes back to the card you last rated by key, even a hidden one. They rate the card '
                       'you are on, then move to the next undecided one. <kbd>Enter</kbd> opens the zoom view and '
                       '<kbd>Esc</kbd> closes it. Clicking the chosen verdict again clears it.'),
         'REFERENCE': (f'  <details class="rs-panel rs-reference" open>\n    <summary>{html.escape(str(reference_title))}'
