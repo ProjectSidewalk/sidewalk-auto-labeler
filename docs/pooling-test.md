@@ -1,6 +1,12 @@
 # Pooling test: can a face score other than q75 find partial NoSidewalk faces without breaking Seattle? (issue 246)
 
-**Status: DRAFT for Jon, 2026-12-17. Not frozen: nothing here is pre-registered until this line says so.**
+**Status: SUPERSEDED, 2026-12-17. Never frozen, never scored.** Jon chose target (a), whole faces only, after
+Gemini 4 Neon (high) checked the three decisions below (`docs/data/band_oracle/neon_review_2026-12-17_decisions.json`).
+That review found two fatal problems with this draft. Gap localization is ill-posed on the 5-pano, ±15 m band
+geometry, and reusing Seattle's 509 test faces as held-out partial-face truth breaks held-out discipline. It
+also found that this draft's Seattle non-regression bar would fail a pooler for flagging partial faces, because
+SDOT truth counts them as present. The follow-up is the whole-face study, `docs/whole-face.md`. The text below is
+kept as written.
 It follows `docs/band-oracle.md` (sections 8 and 9) and takes in Gemini 4 Neon's review of those results.
 Written by Claude Opus 5.5 (`claude-opus-5-5`).
 
