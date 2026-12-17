@@ -10,6 +10,7 @@ y = (r + 0.5) / 512; the sendable band is rows 272..395.
 import csv
 import hashlib
 import json
+import pathlib
 import random
 
 import numpy as np
@@ -26,11 +27,11 @@ H, W = 512, 1024
 POSE = {'lat': 40.0, 'lng': -75.0, 'camera_heading': 30.0, 'camera_pitch': None, 'camera_roll': None,
         'source': 'mapillary', 'capture_date': '2021-01'}
 
-#: sha256 of scripts/harvest_labels.py as merged in 15aa053 (PR 245). The post-pass must never edit it:
-#: every existing build's MANIFEST.json records this hash, so any edit fails their --check.
 #: a build must name both duplicate radii; the plain split is 0 0
 PLAIN = ('--merge-radius', '0', '--l1-positive-radius', '0')
 
+#: sha256 of scripts/harvest_labels.py as merged in 15aa053 (PR 245). The post-pass must never edit it:
+#: every existing build's MANIFEST.json records this hash, so any edit fails their --check.
 BUILDER_SHA256_AT_MERGE = '10636e89b679dc620b9052d0cc887c27b935af4da11b12fef379dea8d4d7a2ef'
 
 
@@ -181,7 +182,7 @@ class Fx:
 
     def run(self, out='l2', *extra, window=('1', '50'), pins=None):
         o = self.tmp / out
-        if '--merge-radius' not in extra:
+        if '--merge-radius' not in extra and '--l1-positive-radius' not in extra:
             extra = (*PLAIN, *extra)
         hp.main(self.args('--out', str(o), '--count-window', *window, *extra, pins=pins))
         return o
@@ -634,6 +635,7 @@ def test_merged_point_near_an_l1_positive_or_a_negative_is_counted():
     sc = hp.scenario_counts({'p': plan}, 0.05, 0.05)
     assert sc['merged_groups'] == 1 and sc['merged_points_near_l1_positive'] == 1
     assert hp.scenario_counts({'p': plan}, 0.0, 0.0)['merged_points_near_l1_positive'] == 0
+    assert hp.scenario_counts({'p': plan}, 0.05, 0.04)['merged_points_near_l1_positive'] == 0   # its own radius
     plan, _ = _merge_plan(negatives=[(near[0], near[1], 'n')])
     assert hp.scenario_counts({'p': plan}, 0.05, 0.05)['merged_points_near_negative'] == 1
 
@@ -650,6 +652,9 @@ def test_build_refuses_a_merged_point_the_rule_does_not_settle(tmp_path, monkeyp
         return o, groups
 
     monkeypatch.setattr(hp, 'apply_duplicates', fake)
+    ctx = hp.load_context(hp.parse_args(fx.args('--counts-only')))
+    promo = hp.promotion_counts(ctx, hp.plan_all(ctx.work, ctx.rejected), 0.05, 0.05, (1, 50))
+    assert promo['outcomes']['merged_points_' + flag] >= 1
     with pytest.raises(SystemExit, match='does not settle'):
         fx.run('m', '--merge-radius', '0.05', '--l1-positive-radius', '0.05')
 
@@ -661,24 +666,33 @@ def test_a_build_needs_both_radii_explicitly(tmp_path, capsys):
             hp.main(fx.args('--out', str(tmp_path / 'o'), '--count-window', '1', '50', *extra))
         assert 'explicitly' in capsys.readouterr().err
     assert not (tmp_path / 'o').exists()
-    for bad in ('nan', 'inf', '-0.1'):
-        with pytest.raises(SystemExit):
-            hp.main(fx.args('--counts-only', '--merge-radius', bad))
-        assert 'finite' in capsys.readouterr().err
+    for flag in ('--merge-radius', '--l1-positive-radius'):
+        for bad in ('nan', 'inf', '-0.1'):
+            with pytest.raises(SystemExit):
+                hp.main(fx.args('--counts-only', flag, bad))
+            assert 'finite' in capsys.readouterr().err
+    a = hp.parse_args(fx.args('--counts-only', '--merge-radius', '-0.0', '--l1-positive-radius', '-0.0'))
+    assert str(a.merge_radius) == str(a.l1_positive_radius) == '0.0'
+    with pytest.raises(SystemExit):
+        hp.main(fx.args('--out', '', *PLAIN))
+    assert 'must name a directory' in capsys.readouterr().err
 
 
-@pytest.mark.parametrize('what', ['builder_code', 'constants', 'cards', 'grid', 'draw', 'unrated', 'draw_n'])
+@pytest.mark.parametrize('what', ['builder_code', 'constants', 'cards', 'records', 'sealed_ids', 'grid', 'draw',
+                                  'unrated', 'draw_n', 'draw_n_big'])
 def test_input_refusals(tmp_path, monkeypatch, what):
     fx = Fx(tmp_path, _scenario_a())
     match = {'builder_code': 'geo.py', 'constants': 'constants', 'cards': 'cards', 'grid': 'Vistas',
-             'draw': 'seeded draw', 'unrated': 'unrated', 'draw_n': 'draw size'}[what]
+             'draw': 'seeded draw', 'unrated': 'unrated', 'draw_n': 'draw size', 'draw_n_big': 'draw size',
+             'records': 'input records', 'sealed_ids': 'input sealed_ids'}[what]
     if what == 'builder_code':
         real = hl._code_hashes
         monkeypatch.setattr(hl, '_code_hashes', lambda: dict(real(), **{'geo.py': '0' * 64}))
     elif what == 'constants':
         monkeypatch.setitem(hl.CONSTANTS, 'R_OPUS', 0.06)
-    elif what == 'cards':
-        p = fx.root / 'opus/cards.csv'
+    elif what in ('cards', 'records', 'sealed_ids'):
+        p = fx.root / {'cards': 'opus/cards.csv', 'records': 'train/records.jsonl',
+                       'sealed_ids': 'selection/sealed_ids.txt'}[what]
         p.write_text(p.read_text() + '\n')
     elif what == 'grid':
         p = fx.root / 'train/vistas/train/2002.png'
@@ -691,9 +705,12 @@ def test_input_refusals(tmp_path, monkeypatch, what):
         fx.draw.write_text(json.dumps(d))
     elif what == 'unrated':
         fx.write_sheet_b({'mlyh_00003': None})
-    elif what == 'draw_n':
+    elif what in ('draw_n', 'draw_n_big'):
         d = json.loads(fx.draw.read_text())
-        del d['n']
+        if what == 'draw_n':
+            del d['n']
+        else:
+            d['n'] = d['pool_size'] + 1
         fx.draw.write_text(json.dumps(d))
     with pytest.raises(SystemExit, match=match):
         fx.run()
@@ -705,11 +722,67 @@ def test_an_existing_partial_is_refused_not_deleted(tmp_path):
     with pytest.raises(SystemExit, match='partial'):
         fx.run('o')
     assert (tmp_path / 'o.partial').read_text() == 'not mine'
+    (tmp_path / 'd.partial').mkdir()                                     # a plain directory, outside sealed/
+    (tmp_path / 'd.partial' / 'f').write_text('x')
+    with pytest.raises(SystemExit, match='partial'):
+        fx.run('d')
+    assert (tmp_path / 'd.partial' / 'f').read_text() == 'x'
+    (tmp_path / 'link').symlink_to(tmp_path / 'nowhere')                # a dangling link at --out
+    with pytest.raises(SystemExit, match='exists; pick a new --out'):
+        fx.run('link')
     sealed = tmp_path / 'sealed'
     (sealed / 'o.partial').mkdir(parents=True)
-    with pytest.raises(SystemExit, match='sealed'):
+    with pytest.raises(SystemExit, match='refusing a path inside a sealed directory'):
         hp.main(fx.args('--out', str(sealed / 'o'), *PLAIN))
     assert (sealed / 'o.partial').is_dir()
+
+
+def test_a_partial_that_appears_during_the_run_is_not_deleted(tmp_path, monkeypatch):
+    # another build creates o.partial between this run's existence check and its own mkdir
+    fx = Fx(tmp_path, _scenario_a())
+    real_mkdir = pathlib.Path.mkdir
+
+    def mkdir(self, *a, **k):
+        if self == tmp_path and k.get('exist_ok'):
+            real_mkdir(tmp_path / 'o.partial')
+            (tmp_path / 'o.partial' / 'theirs').write_text('x')
+        return real_mkdir(self, *a, **k)
+
+    monkeypatch.setattr(pathlib.Path, 'mkdir', mkdir)
+    with pytest.raises(SystemExit, match='appeared meanwhile'):
+        fx.run('o')
+    assert (tmp_path / 'o.partial' / 'theirs').read_text() == 'x'
+
+
+def test_build_acts_on_the_rule1_rerun(tmp_path, monkeypatch):
+    # with step 3 switched off, the near-negative card is promoted and the build's rule-1 re-run refuses
+    fx = Fx(tmp_path, _bar_negative(0))
+    monkeypatch.setattr(hp, 'near_negative', lambda *a: False)
+    with pytest.raises(SystemExit, match='negative_near_positive'):
+        fx.run(window=('0', '50'))
+
+
+def test_near_negative_uses_the_builders_margin():
+    piece = np.zeros((H, W), bool)
+    piece[300:304, 500:504] = True
+    px, py = hl.piece_point(piece)
+    assert hp.near_negative(px, py, piece, [(px + 0.0500015, py, 'n')])
+    assert not hp.near_negative(px, py, piece, [(px + 0.0501, py, 'n')])
+
+
+def test_held_hash_and_next_stage_are_asserted(tmp_path, monkeypatch):
+    held = pano('2005', paint(grid(), range(330, 340), range(100, 111)),
+                [inv('mlyh_00050', 105, 334, 'f5', 'not_crosswalk', 'lane_marking')])     # held for sheet A
+    fx = Fx(tmp_path, _scenario_a() + [held])
+    assert list((fx.base / 'held').iterdir())
+    with monkeypatch.context() as m:
+        m.setattr(hp, 'next_stage_lines', lambda lines, promoted: lines[:1])
+        with pytest.raises(SystemExit, match='next_stage_candidates'):
+            fx.run('n1')
+    with monkeypatch.context() as m:
+        m.setattr(hl, 'piece_hash', lambda mask: '0' * 12)
+        with pytest.raises(SystemExit, match='held pieces'):
+            fx.run('n2')
 
 
 def test_rule1_rerun_uses_the_builders_margin():
@@ -721,6 +794,13 @@ def test_rule1_rerun_uses_the_builders_margin():
     assert hp.rule1_demotes(ctx, rec, img) == ['n']
     ctx.cards['n']['x'] = str(px + 0.0501)
     assert hp.rule1_demotes(ctx, rec, img) == []
+    # the trainer-disc half: 0.054 from the point, but 25 px from the end of a long piece
+    img[300:304, 504:561] = 1
+    px, py = hl.piece_point(img == 1)
+    rec = {'positives': [{'x': px, 'y': py}], 'negatives': [{'card_id': 'n'}]}
+    ctx.cards['n'] = {'x': str(cx(585)), 'y': str(ry(301))}
+    assert hl.dist_w(cx(585), ry(301), px, py) > hl.R_OPUS + hl.DEMOTE_EPS
+    assert hp.rule1_demotes(ctx, rec, img) == ['n']
 
 
 def types_ns(**kw):

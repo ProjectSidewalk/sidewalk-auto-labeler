@@ -71,7 +71,8 @@ CAND_KINDS = ('det', 'vis')
 REJECT_WHYS = {'not_crosswalk': 'jon_not_crosswalk', 'cant_tell': 'jon_cant_tell'}
 #: the pre-registered window on promoted CARDS (not merged positives); outside it the build stops
 COUNT_WINDOW = (900, 1208)
-#: the proposed duplicate rule's radii (pending); --merge-radius / --l1-positive-radius default to 0
+#: the proposed duplicate rule's radii (pending). A build must pass --merge-radius and --l1-positive-radius
+#: explicitly; only --counts-only reads a missing one as 0
 PROPOSED_MERGE_RADIUS = hl.R_OPUS
 PROPOSED_L1_POSITIVE_RADIUS = hl.R_OPUS
 DUPLICATE_RULE = 'provisional'          # becomes the decided rule's name once it is hashed
@@ -320,6 +321,8 @@ def parse_args(argv=None):
     a = ap.parse_args(argv)
     if a.check and not a.out:
         ap.error('--check needs --out')
+    if a.out is not None and not a.out.strip():
+        ap.error('--out must name a directory')
     if a.out and (a.merge_radius is None or a.l1_positive_radius is None):
         ap.error('--out needs both --merge-radius and --l1-positive-radius given explicitly (the duplicate '
                  'rule is pending; 0 0 is the plain split, 0.05 0.05 the proposal)')
@@ -328,6 +331,8 @@ def parse_args(argv=None):
     for r in (a.merge_radius, a.l1_positive_radius):
         if not math.isfinite(r) or r < 0:
             ap.error(f'radii must be finite and >= 0, not {r}')
+    a.merge_radius += 0.0                 # -0.0 -> 0.0, so the manifest and --check see one value
+    a.l1_positive_radius += 0.0
     return a
 
 
@@ -657,6 +662,11 @@ def assemble(ctx, w, base_rec, groups):
     return rec, img, base_png, promoted
 
 
+def next_stage_lines(lines, promoted):
+    """The base next_stage_candidates.csv lines (header first) without the promoted cards' rows."""
+    return [lines[0]] + [line for line in lines[1:] if next(csv.reader([line]))[0] not in promoted]
+
+
 def rule1_demotes(ctx, rec, img):
     """The builder's negative_near_positive rule over the L2 positives: the card ids it would demote."""
     n = len(rec['positives'])
@@ -697,7 +707,11 @@ def build(ctx, plans, promo, out):
                                  'the rule does not settle this case')
         if groups:
             touched[pid] = groups
-    out.mkdir(parents=True)
+    if out.is_dir():
+        if any(out.iterdir()):
+            raise SystemExit(f'{out} is not empty')
+    else:
+        out.mkdir(parents=True)
     for d in ('pieces', 'rampnet', 'held'):
         (out / d).mkdir()
     base_items = {}
@@ -756,7 +770,7 @@ def build(ctx, plans, promo, out):
     shutil.copyfile(ctx.base / 'MANIFEST.json', out / 'BASE_MANIFEST.json')
     shutil.copyfile(ctx.base / 'SHA256SUMS', out / 'BASE_SHA256SUMS')
     ns = (ctx.base / 'next_stage_candidates.csv').read_text(encoding='utf-8').splitlines()
-    kept = [ns[0]] + [line for line in ns[1:] if next(csv.reader([line]))[0] not in all_promoted]
+    kept = next_stage_lines(ns, all_promoted)
     (out / 'next_stage_candidates.csv').write_text(''.join(x + '\n' for x in kept), encoding='utf-8')
 
     # outcomes per candidate
@@ -875,11 +889,16 @@ def main(argv=None):
             shutil.rmtree(tmp)
         print(f'--check: {out} reproduces')
         return
-    if out.exists():
+    if out.exists() or out.is_symlink():
         raise SystemExit(f'{out} exists; pick a new --out (builds are never overwritten)')
     tmp = out.with_name(out.name + '.partial')
     if tmp.exists() or tmp.is_symlink():
         raise SystemExit(f'{tmp} exists (a failed or running build?); remove it by hand after checking')
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        tmp.mkdir()                       # claimed now: the cleanup below only ever removes this run's own
+    except FileExistsError:
+        raise SystemExit(f'{tmp} appeared meanwhile (another build?); not touching it') from None
     try:
         manifest = run(a, tmp)
     except BaseException:

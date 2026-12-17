@@ -386,8 +386,8 @@ negative, or within the L1-positive radius of an L1 positive, is counted
 (`merged_points_near_negative`, `merged_points_near_l1_positive`), and a build refuses on either,
 because the rule does not settle those cases.
 
-`--counts-only` on build 2 (post-pass at commit 2204b43, before the two `merged_points_near_l1_positive`
-counts existed): 1,191 eligible cards, 35 `paint_no_piece` (28 component, 7 share), 0
+`--counts-only` on build 2 (post-pass at commit 052fbce; every count was identical at 2204b43, which
+lacked `merged_points_near_l1_positive`): 1,191 eligible cards, 35 `paint_no_piece` (28 component, 7 share), 0
 `promotion_near_negative`, 0 candidates sharing a component with a rejected seed, 206 components split
 among two or more candidate seeds.
 
@@ -398,7 +398,10 @@ among two or more candidate seeds.
 | Merged groups | 0 | 91 (208 cards) |
 | `promotion_near_l1_positive` | 0 | 48 |
 | Merged points near a negative | 0 | 0 |
+| Merged points near an L1 positive | 0 | 0 |
 | Panos touched | 595 | 581 |
+
+Neither merged-point refusal would fire on build 2 under either reading.
 
 ### New outcomes
 
@@ -434,7 +437,8 @@ The builder's sealed-split refusals stay. The post-pass refuses on any of these:
 - a supervision change other than `none` to `sparse` on a pano with a promoted card, or a changed
   `empty` set;
 - a merged point near an L1 negative or an L1 positive;
-- an existing `<out>.partial` (it is never deleted);
+- an existing `--out` (a dangling link included) or `<out>.partial`. The run claims `<out>.partial`
+  with its own `mkdir` before reading anything, and on failure removes only that directory;
 - a changed held-piece hash (sheet A would no longer bind);
 - a `next_stage_candidates.csv` that is not the base's minus exactly the promoted cards;
 - promoted cards outside the window.
@@ -467,5 +471,5 @@ Split after the verdicts were seen (post hoc, small n):
 The amendment file's sha256 is `bac8ed6d1009a572037538b4138cc24c289e1fc8b0c14b6cf1112601ae517794`. The
 clarification text is pinned at build time and recorded in L2's manifest.
 
-> **TODO (after build 3):** the duplicate rule as decided, `merged_points_near_l1_positive` under the
-> proposal, the promoted counts, L2's `SHA256SUMS` sha256 and its archive.
+> **TODO (after build 3):** the duplicate rule as decided, the promoted counts, L2's `SHA256SUMS`
+> sha256 and its archive.
