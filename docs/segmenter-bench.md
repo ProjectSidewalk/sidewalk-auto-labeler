@@ -118,16 +118,23 @@ What the table says beyond the rule (descriptive, not a decision):
   set (18 streets, 36 observed faces). That points away from the segmenter as the reason #208's gate failed, and toward what
   the discordant streets are (the labels, the visible extent, or the face geometry).
 - **EoMT-DINOv3-ADE trades precision for recall** in Seattle (P 0.896, R 0.817 vs 0.924 / 0.721
-  at the frozen tau) with the same AUC. The tau was set on the baseline, so this is a calibration
-  shift, not a better ranking.
+  at each arm's own dev tau) with the same AUC. Each arm's tau is refit on the same 89 dev faces
+  (0.062 vs the baseline's 0.030), so this is a different operating point, not a better ranking.
+  *(Corrected 2026-12-17: this said "at the frozen tau ... set on the baseline", which is wrong;
+  `nosidewalk_zeroshot.py score` refits tau per arm, as section 1 registered.)*
 - **Counting ADE `path` and `dirt track` as walkway changes nothing** (AUC equal to 3 places),
   so unpaved paths are not where the Laurens misses are.
 - **EoMT-Cityscapes ranks the Laurens Mapillary faces best** (AUC 0.850, disc 0.657), but the
   rule reads GSV, and one unplanned bright spot among ten columns is not evidence.
 - **SAM 3 open-vocabulary prompts are the worst Seattle arm** (AUC 0.871, near-band precision
-  0.32, precision 0.49 at the frozen tau) while posting the highest Laurens discordant AUC (0.676,
+  0.32, precision 0.49 at its own dev tau) while posting the highest Laurens discordant AUC (0.676,
   CI 0.46–0.85). A per-prompt sigmoid threshold of 0.5 with an argmax over 11 nouns is a crude
   semantic segmenter; where its false walkway comes from was not inspected. Its Laurens number is
   inside every other arm's CI and is not read as a signal.
-- The Cityscapes taxonomy costs near-band precision (0.50 vs 0.65). Vistas' fine walkway classes
-  (Curb Cut, Pedestrian Area, Crosswalk - Plain) earn their keep in the 3–8 m band.
+- Both Cityscapes-trained arms lose near-band precision (0.50 / 0.51 vs 0.65), but EoMT-DINOv3-ADE,
+  which also has only a `sidewalk` class, does not (0.67). So the loss is not shown to come from Vistas'
+  finer walkway classes (Curb Cut, Pedestrian Area). *(Corrected 2026-12-17: this said those classes
+  "earn their keep" and listed Crosswalk - Plain, which `walk_share` does not count.)* Near-band
+  precision is read at each arm's own dev tau, so arms sit at different recalls (0.60 baseline, 0.62–0.73
+  challengers); near-band AUC (baseline 0.893, EoMT-DINOv3-ADE 0.907, others 0.76–0.86) gives the
+  same verdict.
