@@ -1692,13 +1692,15 @@ IN="--base-build <L1> --root <harvest root> --sheet-b <harvest_j4_244_verdicts.j
 # (plain split and the proposed merge). Writes nothing.
 python scripts/harvest_promote.py $IN $PINS --counts-only
 
-# Build L2. --merge-radius / --l1-positive-radius default to 0 (plain split): PROVISIONAL until the
-# duplicate rule is decided; pass 0.05 0.05 for the proposed rule. --count-window defaults to the
-# pre-registered 900 1208 promoted cards. --trainer-py as in the builder.
-python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --trainer-py <RampNet>/stage_two/train.py
+# Build L2. --out refuses unless both radii are given (the duplicate rule is pending): 0 0 is the
+# plain split, 0.05 0.05 the proposal. --count-window defaults to the pre-registered 900 1208
+# promoted cards. --trainer-py as in the builder. An existing <out>.partial refuses (never deleted).
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <RampNet>/stage_two/train.py
 
-# Rebuild and compare:
-python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --trainer-py <...> --check
+# Rebuild and compare (same radii):
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <...> --check
 ```
 
 ## Tests

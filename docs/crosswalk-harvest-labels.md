@@ -315,9 +315,9 @@ count tables only (no image, no per-card outcome). Commands:
 
 **Why a post-pass.** The builder's `MANIFEST.json` records the builder's own sha256 and `SHA256SUMS`
 lists the manifest, so any edit to `harvest_labels.py` fails `--check` on every existing build. The
-post-pass imports the builder's geometry and leaves it byte-identical; it refuses to run if the
-builder file differs from the one that made the base build, or if the builder's constants differ from
-the base manifest's.
+post-pass imports the builder's geometry and leaves it byte-identical. It refuses to run if any file in
+the base's `builder.code_sha256` (the builder, `geo.py`, `detectors/`, `review_sheet.py`) differs from
+the one that made the base build, or if the builder's constants differ from the base manifest's.
 
 ### Rule
 
@@ -359,12 +359,16 @@ point is the piece's circular-mean centre, snapped onto the piece.
   its disc.
 - **Window.** The pre-registered 900 to 1,208 counts promoted cards, not merged positives. Outside it
   the build stops.
-- **Labels file.** A card that is not promoted keeps every L1 field (only `on_promoted_component` is
-  added on touched panos). Its post-pass outcome is a row in `promotion_outcomes.csv`.
+- **Labels file.** A card that is not promoted keeps every L1 field, `why` included (only
+  `on_promoted_component` is added on touched panos). Its post-pass outcome is a row in
+  `promotion_outcomes.csv`. So L2's `next_stage_candidates.csv` still lists the rejected and
+  `paint_no_piece` candidates; a later stage joins it with `promotion_outcomes.csv`.
+- **Sheet B.** Every drawn card must be rated; an unrated verdict refuses.
 
-**Duplicates on one crosswalk: rule pending.** 177 pairs of promotable cards lie within 0.05 of each
-other (about 105 are a det and a vis card on the same paint), and 44 promotable cards lie within 0.05
-of an L1 positive on another paint fragment. The proposal sits behind two flags:
+**Duplicates on one crosswalk: rule pending.** Measured on card points before the post-pass existed,
+177 pairs of promotable cards lay within 0.05 of each other and 44 cards within 0.05 of an L1 positive.
+On piece points (the `--counts-only` run below) these are 182 pairs (136 on one component) and 48
+cards. The proposal sits behind two flags:
 
 - `--merge-radius 0.05`: promoted cards on one component whose piece points chain within 0.05 become
   one positive (the union of their pieces, its point, `merged_card_ids` listing all; `n_merged` in
@@ -372,13 +376,29 @@ of an L1 positive on another paint fragment. The proposal sits behind two flags:
 - `--l1-positive-radius 0.05`: a card whose piece point is within 0.05 of an L1 positive point stays
   ignore (`promotion_near_l1_positive`).
 
-Both default to 0, the plain split. **That default is provisional** until the rule is decided on the
-`--counts-only` run. Every run reports the counts under both readings (`counts.promotion.scenarios`
-`plain` and `proposed`), plus four diagnostics: promoted pairs within 0.05 (and how many share a
-component), promoted points within 0.05 of an L1 positive, components split among two or more
-candidate seeds, and candidates sharing a component with a rejected seed. A merged point that would
-land near an L1 negative is counted (`merged_points_near_negative`); a build refuses on it, because
-the rule does not settle that case.
+A build (`--out`) refuses unless both are given explicitly (`0 0` is the plain split), so no L2 is
+made under a default while the rule is pending. `--counts-only` reads a missing radius as 0 and
+reports the counts under both readings (`counts.promotion.scenarios` `plain` and `proposed`), plus four
+diagnostics: promoted pairs within 0.05 (and how many share a component), promoted points within 0.05
+of an L1 positive, components split among two or more candidate seeds, and candidates sharing a
+component with a rejected seed. A merged point can move: one that lands within 0.05 (+2e-6) of an L1
+negative, or within the L1-positive radius of an L1 positive, is counted
+(`merged_points_near_negative`, `merged_points_near_l1_positive`), and a build refuses on either,
+because the rule does not settle those cases.
+
+`--counts-only` on build 2 (post-pass at commit 2204b43, before the two `merged_points_near_l1_positive`
+counts existed): 1,191 eligible cards, 35 `paint_no_piece` (28 component, 7 share), 0
+`promotion_near_negative`, 0 candidates sharing a component with a rejected seed, 206 components split
+among two or more candidate seeds.
+
+| | Plain split | Proposed (0.05 / 0.05) |
+|---|---|---|
+| Promoted cards | 1,156 (716 det, 440 vis) | 1,108 |
+| Promoted positives | 1,156 | 991 |
+| Merged groups | 0 | 91 (208 cards) |
+| `promotion_near_l1_positive` | 0 | 48 |
+| Merged points near a negative | 0 | 0 |
+| Panos touched | 595 | 581 |
 
 ### New outcomes
 
@@ -413,6 +433,8 @@ The builder's sealed-split refusals stay. The post-pass refuses on any of these:
 - a non-promoted card whose L1 fields changed beyond `on_promoted_component`;
 - a supervision change other than `none` to `sparse` on a pano with a promoted card, or a changed
   `empty` set;
+- a merged point near an L1 negative or an L1 positive;
+- an existing `<out>.partial` (it is never deleted);
 - a changed held-piece hash (sheet A would no longer bind);
 - a `next_stage_candidates.csv` that is not the base's minus exactly the promoted cards;
 - promoted cards outside the window.
@@ -445,5 +467,5 @@ Split after the verdicts were seen (post hoc, small n):
 The amendment file's sha256 is `bac8ed6d1009a572037538b4138cc24c289e1fc8b0c14b6cf1112601ae517794`. The
 clarification text is pinned at build time and recorded in L2's manifest.
 
-> **TODO (after the `--counts-only` run and build 3):** the duplicate rule as decided, the promoted
-> counts, L2's `SHA256SUMS` sha256 and its archive.
+> **TODO (after build 3):** the duplicate rule as decided, `merged_points_near_l1_positive` under the
+> proposal, the promoted counts, L2's `SHA256SUMS` sha256 and its archive.

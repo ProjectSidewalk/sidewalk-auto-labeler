@@ -20,9 +20,9 @@ the builder file differs from the one that made the base build.
 
 Duplicates on one crosswalk (decision PENDING): `--merge-radius R` merges promoted cards on one
 component whose piece points chain within R into one positive; `--l1-positive-radius R` keeps a card
-ignore (`promotion_near_l1_positive`) when its piece point is within R of an L1 positive point. Both
-default to 0 (off, the plain split). That default is PROVISIONAL until the rule is decided; the
-manifest records both values, and every run reports the counts under both readings.
+ignore (`promotion_near_l1_positive`) when its piece point is within R of an L1 positive point. A
+build (--out) needs both given explicitly (0 = off, the plain split); --counts-only reads a missing one
+as 0 and always reports the counts under both readings. The manifest records both values.
 
 Outputs (--out): labels.jsonl, pieces/, rampnet/, held/, items_mlyh.jsonl, next_stage_candidates.csv,
 VISTAS_SHA256SUMS (as the builder's), plus promotion_outcomes.csv (one row per candidate),
@@ -36,7 +36,8 @@ Usage:
         --expect-sha256 base=<sha256 of the base SHA256SUMS> --expect-sha256 sheet_b=<...> \\
         --expect-sha256 sheet_b_draw=<...> --expect-sha256 amendment=<...> \\
         --expect-sha256 clarifications=<...> --counts-only
-    ... the same with --out <dir> to build, and --out <dir> --check to rebuild and compare.
+    ... the same with --out <dir> --merge-radius R --l1-positive-radius R to build (both required),
+    and that plus --check to rebuild and compare.
 """
 import argparse
 import csv
@@ -226,8 +227,9 @@ def canonical(plans):
 
 def apply_duplicates(plan, merge_radius, l1_radius):
     """Step 4 on one planned pano. Returns (outcome by card_id, groups), groups ordered by their lowest
-    card id: dicts lead, members, piece, x, y, near_negative (a merged point that moved near an L1
-    negative; a build refuses on it, counts report it)."""
+    card id: dicts lead, members, piece, x, y, near_negative and near_l1_positive (a merged point
+    that moved within R_OPUS (+margin) of an L1 negative, or within l1_radius of an L1 positive point;
+    the rule settles neither, so a build refuses on them and the counts report them)."""
     res = plan['res']
     outcome = {cid: r['outcome'] for cid, r in res.items()}
     surv = [cid for cid in sorted(res) if outcome[cid] == 'promoted']
@@ -260,7 +262,9 @@ def apply_duplicates(plan, merge_radius, l1_radius):
         piece = np.logical_or.reduce([res[m]['piece'] for m in ms])
         x, y = (res[lead]['x'], res[lead]['y']) if len(ms) == 1 else hl.piece_point(piece)
         nn = len(ms) > 1 and near_negative(x, y, piece, plan['negatives'])
-        groups.append({'lead': lead, 'members': ms, 'piece': piece, 'x': x, 'y': y, 'near_negative': nn})
+        nl = len(ms) > 1 and l1_radius > 0 and any(hl.dist_w(x, y, lx, ly) <= l1_radius for lx, ly in plan['l1_points'])
+        groups.append({'lead': lead, 'members': ms, 'piece': piece, 'x': x, 'y': y, 'near_negative': nn,
+                       'near_l1_positive': nl})
     return outcome, groups
 
 
@@ -274,9 +278,10 @@ def scenario_counts(plans, merge_radius, l1_radius):
         c['merged_groups'] += sum(len(g['members']) > 1 for g in groups)
         c['merged_cards'] += sum(len(g['members']) for g in groups if len(g['members']) > 1)
         c['merged_points_near_negative'] += sum(g['near_negative'] for g in groups)
+        c['merged_points_near_l1_positive'] += sum(g['near_l1_positive'] for g in groups)
         c['panos_touched'] += bool(groups)
     keys = ('promoted_cards', 'promoted_positives', 'merged_groups', 'merged_cards', 'promotion_near_l1_positive',
-            'merged_points_near_negative', 'panos_touched')
+            'merged_points_near_negative', 'merged_points_near_l1_positive', 'panos_touched')
     return {'merge_radius': merge_radius, 'l1_positive_radius': l1_radius, **{k: c[k] for k in keys}}
 
 
@@ -300,10 +305,11 @@ def parse_args(argv=None):
     ap.add_argument('--clarifications', required=True, help='the dated clarifications (DECISIONS.md)')
     ap.add_argument('--expect-sha256', action='append', type=_expect, metavar='NAME=HASH',
                     help=f'required for {", ".join(REQUIRED_PINS)}; optional for {", ".join(OPTIONAL_PINS)}')
-    ap.add_argument('--merge-radius', type=float, default=0.0,
-                    help=f'PROVISIONAL default 0 (off); proposed {PROPOSED_MERGE_RADIUS}')
-    ap.add_argument('--l1-positive-radius', type=float, default=0.0,
-                    help=f'PROVISIONAL default 0 (off); proposed {PROPOSED_L1_POSITIVE_RADIUS}')
+    ap.add_argument('--merge-radius', type=float,
+                    help=f'0 = off; proposed {PROPOSED_MERGE_RADIUS}. Required with --out (the rule is '
+                         'pending, so a build never takes a default); --counts-only reads a missing one as 0')
+    ap.add_argument('--l1-positive-radius', type=float,
+                    help=f'0 = off; proposed {PROPOSED_L1_POSITIVE_RADIUS}. Required with --out, as --merge-radius')
     ap.add_argument('--count-window', type=int, nargs=2, default=list(COUNT_WINDOW), metavar=('MIN', 'MAX'),
                     help='promoted-card window outside which the build stops (default: the hashed 900 1208)')
     ap.add_argument('--trainer-py', help='RampNet stage_two/train.py to validate every exported JSON with')
@@ -314,8 +320,14 @@ def parse_args(argv=None):
     a = ap.parse_args(argv)
     if a.check and not a.out:
         ap.error('--check needs --out')
-    if a.merge_radius < 0 or a.l1_positive_radius < 0:
-        ap.error('radii must be >= 0')
+    if a.out and (a.merge_radius is None or a.l1_positive_radius is None):
+        ap.error('--out needs both --merge-radius and --l1-positive-radius given explicitly (the duplicate '
+                 'rule is pending; 0 0 is the plain split, 0.05 0.05 the proposal)')
+    a.merge_radius = 0.0 if a.merge_radius is None else a.merge_radius
+    a.l1_positive_radius = 0.0 if a.l1_positive_radius is None else a.l1_positive_radius
+    for r in (a.merge_radius, a.l1_positive_radius):
+        if not math.isfinite(r) or r < 0:
+            ap.error(f'radii must be finite and >= 0, not {r}')
     return a
 
 
@@ -385,6 +397,12 @@ def load_context(a):
     if man['builder']['sha256'] != builder_now:
         raise SystemExit(f"scripts/harvest_labels.py is {builder_now}, but the base build was made by "
                          f"{man['builder']['sha256']}: run this from the builder's commit")
+    code_now = hl._code_hashes()
+    changed = sorted(f for f in set(code_now) | set(man['builder']['code_sha256'])
+                     if code_now.get(f) != man['builder']['code_sha256'].get(f))
+    if changed:
+        raise SystemExit(f"{changed} differ from the files that made the base build (builder.code_sha256): "
+                         "run this from the builder's commit")
     if json.loads(json.dumps(hl.CONSTANTS)) != man['constants']:
         raise SystemExit("the builder's constants differ from the base build's")
     if man.get('limit') is not None:
@@ -489,13 +507,17 @@ def load_context(a):
     if outside:
         raise SystemExit(f'sheet B: {len(outside)} ids are not a {SOURCE_WHY} card of the base build, e.g. {outside[0]}')
     for cid, v in verdicts.items():
-        if v is not None and v not in hl.RATING_VERDICTS:
-            raise SystemExit(f'sheet B: unknown verdict {v!r} for {cid}')
+        if v not in hl.RATING_VERDICTS:
+            raise SystemExit(f'sheet B: verdict {v!r} for {cid} is not one of {hl.RATING_VERDICTS} '
+                             '(an unrated card is refused: the rule needs every drawn card rated)')
     if ex.get('items_sha256_16') != review_sheet.items_sha(verdicts):
         raise SystemExit("sheet B: items_sha256_16 does not match the export's own ids")
     if draw.get('pool_items_sha256_16') != review_sheet.items_sha(pool):
         raise SystemExit(f'sheet B draw: pool hash differs from the base build\'s {SOURCE_WHY} ids')
-    if draw.get('seed') != hrs.J4_SEED or draw.get('ids') != hrs.draw_j4(pool, n=draw.get('n'), seed=draw['seed']):
+    n = draw.get('n')
+    if not isinstance(n, int) or isinstance(n, bool) or not 1 <= n <= len(pool_set):
+        raise SystemExit(f'sheet B draw: n = {n!r} is not a draw size for a pool of {len(pool_set)}')
+    if draw.get('seed') != hrs.J4_SEED or draw.get('ids') != hrs.draw_j4(pool, n=n, seed=draw['seed']):
         raise SystemExit('sheet B draw: its ids are not the seeded draw from this pool')
     if review_sheet.items_sha(draw['ids']) != ex['items_sha256_16']:
         raise SystemExit('sheet B: the export rates other cards than the draw')
@@ -530,6 +552,7 @@ def promotion_counts(ctx, plans, merge_radius, l1_radius, window):
         c['promoted_positives'] += len(groups)
         c['merged_groups'] += sum(len(g['members']) > 1 for g in groups)
         c['merged_points_near_negative'] += sum(g['near_negative'] for g in groups)
+        c['merged_points_near_l1_positive'] += sum(g['near_l1_positive'] for g in groups)
         c['panos_touched'] += bool(groups)
     promoted = sum(v for k, v in c.items() if k.startswith('promoted|'))
     for k in CAND_KINDS:
@@ -667,10 +690,11 @@ def build(ctx, plans, promo, out):
     touched = {}
     for pid, p in plans.items():
         _, groups = apply_duplicates(p, a.merge_radius, a.l1_positive_radius)
-        bad = [g['lead'] for g in groups if g['near_negative']]
-        if bad:
-            raise SystemExit(f'pano {pid}: a merged positive point lies near an L1 negative ({bad[0]}); '
-                             'the rule does not settle this case')
+        for flag, what in (('near_negative', 'an L1 negative'), ('near_l1_positive', 'an L1 positive')):
+            bad = [g['lead'] for g in groups if g[flag]]
+            if bad:
+                raise SystemExit(f'pano {pid}: a merged positive point lies near {what} ({bad[0]}); '
+                                 'the rule does not settle this case')
         if groups:
             touched[pid] = groups
     out.mkdir(parents=True)
@@ -827,10 +851,11 @@ def main(argv=None):
         print(json.dumps(promo, indent=1, sort_keys=True))
         return
     out = Path(a.out)
+    hl.check_not_sealed_path(out)
     if a.check:
         if not (out / 'SHA256SUMS').exists():
             raise SystemExit(f'--check: {out} has no SHA256SUMS')
-        tmp = Path(tempfile.mkdtemp(prefix='promote_check_', dir=out.parent))
+        tmp = Path(tempfile.mkdtemp(prefix='promote_check_', dir=out.resolve().parent))
         try:
             run(a, tmp / 'out')
             want, got = (out / 'SHA256SUMS').read_text(), (tmp / 'out' / 'SHA256SUMS').read_text()
@@ -853,8 +878,8 @@ def main(argv=None):
     if out.exists():
         raise SystemExit(f'{out} exists; pick a new --out (builds are never overwritten)')
     tmp = out.with_name(out.name + '.partial')
-    if tmp.exists():
-        shutil.rmtree(tmp)
+    if tmp.exists() or tmp.is_symlink():
+        raise SystemExit(f'{tmp} exists (a failed or running build?); remove it by hand after checking')
     try:
         manifest = run(a, tmp)
     except BaseException:

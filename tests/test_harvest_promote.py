@@ -28,6 +28,9 @@ POSE = {'lat': 40.0, 'lng': -75.0, 'camera_heading': 30.0, 'camera_pitch': None,
 
 #: sha256 of scripts/harvest_labels.py as merged in 15aa053 (PR 245). The post-pass must never edit it:
 #: every existing build's MANIFEST.json records this hash, so any edit fails their --check.
+#: a build must name both duplicate radii; the plain split is 0 0
+PLAIN = ('--merge-radius', '0', '--l1-positive-radius', '0')
+
 BUILDER_SHA256_AT_MERGE = '10636e89b679dc620b9052d0cc887c27b935af4da11b12fef379dea8d4d7a2ef'
 
 
@@ -178,6 +181,8 @@ class Fx:
 
     def run(self, out='l2', *extra, window=('1', '50'), pins=None):
         o = self.tmp / out
+        if '--merge-radius' not in extra:
+            extra = (*PLAIN, *extra)
         hp.main(self.args('--out', str(o), '--count-window', *window, *extra, pins=pins))
         return o
 
@@ -264,7 +269,7 @@ def test_lone_components_promote_and_the_rest_stays(tmp_path):
     hl.main(['--root', str(fx.root), '--opus-results', str(fx.root / 'opus/results/r.jsonl'),
              '--out', str(fx.base), '--check'])
     # and the L2 build verifies too
-    hp.main(fx.args('--out', str(out), '--count-window', '1', '50', '--check'))
+    hp.main(fx.args('--out', str(out), '--count-window', '1', '50', *PLAIN, '--check'))
 
 
 def test_manifest_records_code_pins_and_rule(tmp_path):
@@ -315,13 +320,14 @@ def _scenario_rejected(with_projections):
     return [pano('2020', g, cards, unc)]
 
 
-@pytest.mark.parametrize('with_projections', [False, True])
-def test_rejected_seed_keeps_its_share_and_nobody_inherits_it(tmp_path, with_projections):
+@pytest.mark.parametrize('with_projections,verdict', [(False, 'not_crosswalk'), (True, 'not_crosswalk'),
+                                                      (False, 'cant_tell')])
+def test_rejected_seed_keeps_its_share_and_nobody_inherits_it(tmp_path, with_projections, verdict):
     fx = Fx(tmp_path, _scenario_rejected(with_projections))
     base_rec = labels(fx.base)['2020']
     if with_projections:
         assert by_card(base_rec)['mlyh_00202'][1]['why'] == 'paint_no_piece'
-    fx.write_sheet_b({'mlyh_00201': 'not_crosswalk'})
+    fx.write_sheet_b({'mlyh_00201': verdict})
     out = fx.run()
     rec = labels(out)['2020']
     assert [e['card_id'] for e in rec['positives']] == ['mlyh_00200']
@@ -333,7 +339,7 @@ def test_rejected_seed_keeps_its_share_and_nobody_inherits_it(tmp_path, with_pro
     else:
         assert cols.min() < 340
     oc = outcomes(out)
-    assert oc['mlyh_00201']['outcome'] == 'jon_not_crosswalk'
+    assert oc['mlyh_00201']['outcome'] == hp.REJECT_WHYS[verdict]
     rej = by_card(rec)['mlyh_00201'][1]
     assert rej['why'] == 'crosswalk_no_inventory' and rej['on_promoted_component'] is True
     diag = json.loads((out / 'MANIFEST.json').read_text())['counts']['promotion']['diagnostics']
@@ -476,7 +482,7 @@ def test_sheet_b_with_a_changed_verdict_is_refused_by_the_file_pin(tmp_path):
     pins = fx.args()
     fx.write_sheet_b({'mlyh_00003': 'not_crosswalk'})                   # same ids, one verdict changed
     with pytest.raises(SystemExit, match='sheet_b'):
-        hp.main(pins + ['--out', str(tmp_path / 'o'), '--count-window', '1', '50'])
+        hp.main(pins + ['--out', str(tmp_path / 'o'), '--count-window', '1', '50', *PLAIN])
 
 
 def test_sheet_b_id_outside_the_pool_is_refused(tmp_path):
@@ -498,26 +504,26 @@ def test_sheet_b_draw_must_come_from_this_base(tmp_path):
 def test_a_changed_base_file_is_refused_before_anything_is_read(tmp_path):
     fx = Fx(tmp_path, _scenario_a())
     pins = fx.args()
-    p = fx.base / 'rampnet/2004.json'
+    p = fx.base / 'labels.jsonl'
     p.write_text(p.read_text() + ' ')
-    with pytest.raises(SystemExit, match='2004.json'):
-        hp.main(pins + ['--out', str(tmp_path / 'o'), '--count-window', '1', '50'])
+    with pytest.raises(SystemExit, match='labels.jsonl does not match its SHA256SUMS'):
+        hp.main(pins + ['--out', str(tmp_path / 'o'), '--count-window', '1', '50', *PLAIN])
 
 
 def test_missing_pin_and_sealed_path_are_refused(tmp_path):
     fx = Fx(tmp_path, _scenario_a())
-    a = fx.args('--out', str(tmp_path / 'o'))
+    a = fx.args('--out', str(tmp_path / 'o'), *PLAIN)
     i = a.index('--expect-sha256')
     with pytest.raises(SystemExit, match='amendment|base|sheet_b|clarifications'):
         hp.main(a[:i] + a[i + 2:])
     with pytest.raises(SystemExit, match='sealed'):
-        hp.main(fx.args('--out', str(tmp_path / 'sealed' / 'o')))
+        hp.main(fx.args('--out', str(tmp_path / 'sealed' / 'o'), *PLAIN))
 
 
 def test_count_window_stops_the_build(tmp_path):
     fx = Fx(tmp_path, _scenario_a())
     with pytest.raises(SystemExit, match='window'):
-        hp.main(fx.args('--out', str(tmp_path / 'o')))                 # the hashed 900 to 1,208
+        hp.main(fx.args('--out', str(tmp_path / 'o'), *PLAIN))         # the hashed 900 to 1,208
     assert not (tmp_path / 'o').exists() and not (tmp_path / 'o.partial').exists()
 
 
@@ -550,4 +556,186 @@ def test_identity_check_refuses_a_moved_l1_positive():
         hp.check_pano_identity(base, new, png, moved, set())
     new['ignores'] = [{'card_id': 'z', 'kind': 'det', 'why': 'unsure', 'x': 0.3, 'y': 0.6}]
     with pytest.raises(SystemExit, match='z'):
+        hp.check_pano_identity(base, new, png, png, set())
+
+
+# --- review 1 ---------------------------------------------------------------------------------------
+
+
+def _work(g, cands, projections=(), negatives=(), l1=()):
+    return {'pid': 'p', 'area': 'a', 'grid': g, 'cands': list(cands), 'projections': list(projections),
+            'negatives': list(negatives), 'l1_points': list(l1)}
+
+
+def _cand(cid, x, y, kind='det'):
+    return {'card_id': cid, 'kind': kind, 'x': x, 'y': y}
+
+
+@pytest.mark.parametrize('rows,cols,col,row,extra', [
+    (range(272, 396), [500], 500, 330, None),               # the 9 m cap cuts the stripe
+    (range(272, 301), [500], 500, 272, None),               # sliver fallback
+    (range(250, 301), [500], 500, 272, None),               # sliver fallback, clipped to the band
+    (range(272, 276), range(495, 505), 500, 292, None),     # emptied cap: the whole piece
+    (range(262, 283), range(495, 506), 500, 276, None),     # the cap keeps cells above the gate: the clip cuts them
+    (range(300, 305), range(503, 506), 500, 302, (range(300, 320), range(512, 520))),   # largest, not nearest
+])
+def test_piece_rule_equals_the_builders(rows, cols, col, row, extra):
+    """The post-pass's localisation is the builder's: one card point as an inv projection through
+    harvest_labels.build_pano and as a det card through plan_pano give the same piece."""
+    g = paint(grid(), rows, cols)
+    if extra:
+        paint(g, *extra)
+    x, y = cx(col), ry(row)
+    c = {'card_id': 'mlyh_1', 'kind': 'inv', 'x': x, 'y': y, 'conf': '', 'feature': 'f',
+         'vistas_xw_002': hl.paint_near(g, x, y), 'verdict': 'crosswalk', 'reason_category': 'none'}
+    res = hl.build_pano('p', g, [{'x': x, 'y': y, 'feature': 'f', 'card_id': 'mlyh_1'}], [c])
+    want = res.pieces == 1
+    assert want.any()
+    got = hp.plan_pano(_work(g, [_cand('mlyh_2', x, y)]), {})['res']['mlyh_2']
+    assert got['outcome'] == 'promoted' and (got['piece'] == want).all()
+
+
+def test_projections_seed_before_cards():
+    # column 740 is as far from the projection (720) as from the card (760): the tie goes to the projection
+    g = paint(grid(), range(300, 304), range(700, 781))
+    r = hp.plan_pano(_work(g, [_cand('c', cx(760), ry(301))], projections=[(cx(720), ry(301), 'f')]), {})
+    piece = r['res']['c']['piece']
+    assert not piece[301, 740] and piece[301, 741]
+
+
+def test_negative_distance_wraps_the_seam():
+    # piece point near x = 1, negative at x ~ 0.01: 0.040 apart only across the seam, disc off the piece
+    g = paint(grid(), range(330, 340), range(1004, 1024))
+    neg = (cx(10), ry(370), 'n')
+    piece = g.astype(bool)
+    px, py = hl.piece_point(piece)
+    assert hl.dist_w(px, py, neg[0], neg[1]) < hl.R_OPUS and not hp.disc_touches(neg[0], neg[1], piece)
+    r = hp.plan_pano(_work(g, [_cand('c', cx(1013), ry(334))], negatives=[neg]), {})
+    assert r['res']['c']['outcome'] == 'promotion_near_negative'
+
+
+def _merge_plan(l1=(), negatives=()):
+    a = np.zeros((H, W), bool)
+    a[300:304, 400:421] = True
+    b = np.zeros((H, W), bool)
+    b[300:304, 421:442] = True
+    res = {k: {'outcome': 'promoted', 'comp': 1, 'piece': m, 'x': hl.piece_point(m)[0], 'y': hl.piece_point(m)[1]}
+           for k, m in (('a', a), ('b', b))}
+    return {'pid': 'p', 'res': res, 'negatives': list(negatives), 'l1_points': list(l1), 'diag': {}}, a | b
+
+
+def test_merged_point_near_an_l1_positive_or_a_negative_is_counted():
+    plan, union = _merge_plan()
+    ux, uy = hl.piece_point(union)
+    near = (ux, uy + 2 * 0.0495)                                  # 0.0495 from the union's point
+    plan, _ = _merge_plan(l1=[near])
+    for k in ('a', 'b'):                                          # but more than 0.05 from each card's
+        assert hl.dist_w(plan['res'][k]['x'], plan['res'][k]['y'], *near) > 0.05
+    sc = hp.scenario_counts({'p': plan}, 0.05, 0.05)
+    assert sc['merged_groups'] == 1 and sc['merged_points_near_l1_positive'] == 1
+    assert hp.scenario_counts({'p': plan}, 0.0, 0.0)['merged_points_near_l1_positive'] == 0
+    plan, _ = _merge_plan(negatives=[(near[0], near[1], 'n')])
+    assert hp.scenario_counts({'p': plan}, 0.05, 0.05)['merged_points_near_negative'] == 1
+
+
+@pytest.mark.parametrize('flag', ['near_negative', 'near_l1_positive'])
+def test_build_refuses_a_merged_point_the_rule_does_not_settle(tmp_path, monkeypatch, flag):
+    fx = Fx(tmp_path, _scenario_duplicates())
+    real = hp.apply_duplicates
+
+    def fake(plan, m, l1):
+        o, groups = real(plan, m, l1)
+        for g in groups:
+            g[flag] = len(g['members']) > 1
+        return o, groups
+
+    monkeypatch.setattr(hp, 'apply_duplicates', fake)
+    with pytest.raises(SystemExit, match='does not settle'):
+        fx.run('m', '--merge-radius', '0.05', '--l1-positive-radius', '0.05')
+
+
+def test_a_build_needs_both_radii_explicitly(tmp_path, capsys):
+    fx = Fx(tmp_path, _scenario_a())
+    for extra in ((), ('--merge-radius', '0'), ('--l1-positive-radius', '0')):
+        with pytest.raises(SystemExit):
+            hp.main(fx.args('--out', str(tmp_path / 'o'), '--count-window', '1', '50', *extra))
+        assert 'explicitly' in capsys.readouterr().err
+    assert not (tmp_path / 'o').exists()
+    for bad in ('nan', 'inf', '-0.1'):
+        with pytest.raises(SystemExit):
+            hp.main(fx.args('--counts-only', '--merge-radius', bad))
+        assert 'finite' in capsys.readouterr().err
+
+
+@pytest.mark.parametrize('what', ['builder_code', 'constants', 'cards', 'grid', 'draw', 'unrated', 'draw_n'])
+def test_input_refusals(tmp_path, monkeypatch, what):
+    fx = Fx(tmp_path, _scenario_a())
+    match = {'builder_code': 'geo.py', 'constants': 'constants', 'cards': 'cards', 'grid': 'Vistas',
+             'draw': 'seeded draw', 'unrated': 'unrated', 'draw_n': 'draw size'}[what]
+    if what == 'builder_code':
+        real = hl._code_hashes
+        monkeypatch.setattr(hl, '_code_hashes', lambda: dict(real(), **{'geo.py': '0' * 64}))
+    elif what == 'constants':
+        monkeypatch.setitem(hl.CONSTANTS, 'R_OPUS', 0.06)
+    elif what == 'cards':
+        p = fx.root / 'opus/cards.csv'
+        p.write_text(p.read_text() + '\n')
+    elif what == 'grid':
+        p = fx.root / 'train/vistas/train/2002.png'
+        g = np.array(Image.open(p))
+        g[0, 0] = 1
+        Image.fromarray(g).save(p)
+    elif what == 'draw':
+        d = json.loads(fx.draw.read_text())
+        d['ids'] = list(reversed(d['ids']))
+        fx.draw.write_text(json.dumps(d))
+    elif what == 'unrated':
+        fx.write_sheet_b({'mlyh_00003': None})
+    elif what == 'draw_n':
+        d = json.loads(fx.draw.read_text())
+        del d['n']
+        fx.draw.write_text(json.dumps(d))
+    with pytest.raises(SystemExit, match=match):
+        fx.run()
+
+
+def test_an_existing_partial_is_refused_not_deleted(tmp_path):
+    fx = Fx(tmp_path, _scenario_a())
+    (tmp_path / 'o.partial').write_text('not mine')
+    with pytest.raises(SystemExit, match='partial'):
+        fx.run('o')
+    assert (tmp_path / 'o.partial').read_text() == 'not mine'
+    sealed = tmp_path / 'sealed'
+    (sealed / 'o.partial').mkdir(parents=True)
+    with pytest.raises(SystemExit, match='sealed'):
+        hp.main(fx.args('--out', str(sealed / 'o'), *PLAIN))
+    assert (sealed / 'o.partial').is_dir()
+
+
+def test_rule1_rerun_uses_the_builders_margin():
+    img = np.zeros((H, W), np.uint8)
+    img[300:304, 500:504] = 1
+    px, py = hl.piece_point(img == 1)
+    ctx = types_ns(cards={'n': {'x': str(px + 0.0500015), 'y': str(py)}})
+    rec = {'positives': [{'x': px, 'y': py}], 'negatives': [{'card_id': 'n'}]}
+    assert hp.rule1_demotes(ctx, rec, img) == ['n']
+    ctx.cards['n']['x'] = str(px + 0.0501)
+    assert hp.rule1_demotes(ctx, rec, img) == []
+
+
+def types_ns(**kw):
+    import types
+    return types.SimpleNamespace(**kw)
+
+
+def test_identity_check_refuses_changed_negatives_and_supervision():
+    base = {'pano_id': 'p', 'supervision': 'sparse', 'positives': [], 'ignores': [],
+            'negatives': [{'card_id': 'n', 'x': 0.2, 'y': 0.6, 'why': 'opus_not_crosswalk'}]}
+    png = np.zeros((H, W), np.uint8)
+    new = json.loads(json.dumps(base))
+    new['negatives'][0]['x'] = 0.21
+    with pytest.raises(SystemExit, match='negatives'):
+        hp.check_pano_identity(base, new, png, png, set())
+    new = dict(json.loads(json.dumps(base)), supervision='empty')
+    with pytest.raises(SystemExit, match='supervision'):
         hp.check_pano_identity(base, new, png, png, set())
