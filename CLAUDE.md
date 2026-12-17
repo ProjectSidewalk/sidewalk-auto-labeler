@@ -109,6 +109,8 @@ named here. Verdicts are summarised only where they set a production default.
 | `nosidewalk_zeroshot.py` | zero-shot NoSidewalk per face, Seattle vs SDOT | `docs/overnight/nosidewalk_zeroshot.md`; CONTINUE |
 | `nosidewalk_laurens.py` | #201's arm on Laurens vs expert labels, Mapillary + GSV (#208) | `docs/nosidewalk-laurens.md`; AUC 0.82 Mly / 0.84 GSV, R2 fails (recall 0.44), full faces transfer; discordant AUC 0.58/0.59 (CI holds 0.5), so #201's gate is not met |
 | `nosidewalk_sides.py` | hand sides for sideless NoSidewalk labels (PS: none within 1 m) | `docs/nosidewalk-laurens-sides.md`; blind re-rate: heading rule 36/38 vs Jon (first pass 155/159 NOT independent: page drew the rule's side); #209 barely moves |
+| `segmenter_bench.py` (+`_klone.sh`) | other segmenters for #201's arm (#246 R2a) | `docs/segmenter-bench.md`; EoMT ×2, OneFormer: none replaces Mask2Former-Vistas (Laurens disc 0.55–0.63) |
+| `surface_census.py` | SurfaceProblem/Obstacle supervision census (#246 R0) | `docs/surface-census.md`; rubric draft awaits Jon |
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |

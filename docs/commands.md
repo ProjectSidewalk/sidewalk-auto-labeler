@@ -1208,6 +1208,29 @@ python scripts/nosidewalk_sides.py score                   # COMMITTED files onl
 python scripts/nosidewalk_sides.py figures --img <dir>/img # docs/figures/nosidewalk-laurens-sides/misses.jpg
 ```
 
+## Segmenter bench for the NoSidewalk arm (issue 246, R2a)
+
+```bash
+# SEGMENTER BENCH -- a STUDY; docs/segmenter-bench.md (pre-registered rule there). Each arm's native label maps
+# are remapped into Mapillary Vistas ids (+ one "Unlabeled (bench)" id) so #201's bands and both scorers run
+# unchanged. The Laurens scorer freezes the BASELINE's Seattle tau, so only its AUC / discordant AUC are read.
+# GPU on klone (one job per arm; resumes past existing PNGs). OneFormer needs BATCH=1 on an 11 GB card.
+# sam3 is gated: the token stays at ~/.cache/huggingface/token (HF_TOKEN_PATH), never in scratch.
+sbatch --export=ALL,B=<bench dir>,ARM=eomt-dinov3-ade scripts/segmenter_bench_klone.sh   # LIMIT=8 smoke-tests
+#   arms: sam3 eomt-dinov3-ade (also writes the -paths remap) eomt-cityscapes oneformer-cityscapes
+# Mac: per-arm data dirs and re-score recipe in docs/data/segmenter_bench/README.md, then
+python scripts/segmenter_bench.py compare        # the table + the pre-registered verdict per arm
+```
+
+## R0 census of SurfaceProblem / Obstacle supervision (issue 246)
+
+```bash
+# SURFACE CENSUS -- a STUDY; docs/surface-census.md. fetch runs on klone (CPU; cache stays there): rawLabels
+# for both types from every deployment (public cities API + RampNet's private-host list), utm_source=team + UA.
+python scripts/surface_census.py fetch --cache <dir>
+python scripts/surface_census.py report --cache <dir> --out docs/data/surface_census   # refuses duplicate city:label_id
+```
+
 ## Position check and reposition
 
 ```bash

@@ -1,0 +1,48 @@
+score: all done (220 faces)
+score: test done (154 faces)
+{
+ "readings": {
+  "all": {
+   "truth": {
+    "R1_mly": "undetermined",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "no detectable gap at this n"
+   },
+   "truth_full": {
+    "R1_mly": "transfers",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "no detectable gap at this n"
+   }
+  },
+  "test": {
+   "truth": {
+    "R1_mly": "undetermined",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "no detectable gap at this n"
+   },
+   "truth_full": {
+    "R1_mly": "transfers",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "transfers",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "no detectable gap at this n"
+   }
+  }
+ },
+ "frozen_taus": {
+  "seattle_gsv": 0.030465444287729196,
+  "seattle_mly": 0.0019746121297602257,
+  "refit_gsv": 0.19774330042313118,
+  "refit_mly": 0.1156558533145275
+ }
+}

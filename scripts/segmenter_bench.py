@@ -160,6 +160,19 @@ def vistas_id2label_with_unlabeled(vistas):
 
 # --- segment (GPU) -------------------------------------------------------------------------------
 
+def resolved_revision(model, model_id, requested):
+    """The HF commit SHA actually loaded. Sam3Model leaves config._commit_hash unset, so fall
+    back to the cached snapshot's directory name, which is the commit SHA."""
+    sha = getattr(model.config, '_commit_hash', None)
+    if sha:
+        return sha
+    try:
+        from huggingface_hub import snapshot_download
+        return Path(snapshot_download(model_id, revision=requested, local_files_only=True)).name
+    except Exception:
+        return requested
+
+
 def cmd_segment(args):
     import torch
     import transformers
@@ -181,7 +194,7 @@ def cmd_segment(args):
     native = [model.config.id2label[i] for i in range(len(model.config.id2label))]
     if native != spec['labels']:
         raise SystemExit(f'{args.arm}: the model\'s labels differ from the pre-registered list')
-    revision = getattr(model.config, '_commit_hash', None) or args.revision
+    revision = resolved_revision(model, spec['model'], args.revision)
     files = sorted(p for p in Path(args.inp).rglob('*.jpg') if not p.name.startswith('._'))
     if args.limit:
         files = files[:args.limit]
@@ -234,12 +247,16 @@ def segment_sam3(args, spec, device):
     from transformers import Sam3Model, Sam3Processor
     processor = Sam3Processor.from_pretrained(spec['model'], revision=args.revision)
     model = Sam3Model.from_pretrained(spec['model'], revision=args.revision).to(device).eval()
-    revision = getattr(model.config, '_commit_hash', None) or args.revision
+    revision = resolved_revision(model, spec['model'], args.revision)
     with torch.inference_mode():
         text = []
         for p in SAM3_PROMPTS:
             ti = processor(text=p, return_tensors='pt').to(device)
-            text.append(model.get_text_features(**ti).pooler_output)
+            # forward() reads text_embeds.pooler_output, so keep the output object, and the
+            # prompt's attention mask, which forward() takes separately (transformers 5.15)
+            te = model.get_text_features(input_ids=ti.input_ids, attention_mask=ti.attention_mask,
+                                         return_dict=True)
+            text.append((te, ti.attention_mask))
     files = sorted(p for p in Path(args.inp).rglob('*.jpg') if not p.name.startswith('._'))
     if args.limit:
         files = files[:args.limit]
@@ -256,8 +273,8 @@ def segment_sam3(args, spec, device):
             pv = processor(images=im, return_tensors='pt').pixel_values.to(device)
             vision = model.get_vision_features(pixel_values=pv)
             scores = []
-            for te in text:
-                o = model(vision_embeds=vision, text_embeds=te)
+            for te, am in text:
+                o = model(vision_embeds=vision, text_embeds=te, attention_mask=am)
                 scores.append(o.semantic_seg[0, 0].float().sigmoid())
             s = torch.stack(scores)[None]                                   # (1, P, h, w)
             s = F.interpolate(s, size=(im.height, im.width), mode='bilinear',

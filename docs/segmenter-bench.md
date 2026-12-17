@@ -79,8 +79,50 @@ If no arm qualifies, Mask2Former-Vistas stays. If several do, the one with the h
 
 ## 2. What ran
 
-*(to be filled after the runs)*
+On klone `ckpt-all`, 2026-12-16, one sbatch per arm (`scripts/segmenter_bench_klone.sh`), env
+`sidewalkcv2` (transformers 5.15.0, torch 2.6.0). The inputs are the same views #201 and #208 used:
+5,776 Seattle and 3,006 Laurens. Every arm wrote one label map per view and one bands row per view.
+
+| arm | HF revision | GPU | img/s (Seattle / Laurens) | notes |
+|---|---|---|---|---|
+| eomt-dinov3-ade (+ `-paths` remap) | `1d1f1727` | Quadro RTX 6000 | 1.69 / 1.88 | |
+| eomt-cityscapes | `8d6b6d1a` | RTX 2080 Ti | 0.99 / 1.11 | |
+| oneformer-cityscapes | `8ed649db` | RTX 2080 Ti | 1.16 / 1.08 | batch 4 ran out of memory on the 11 GB card; re-run at `BATCH=1`, which resumed past 12 maps made at batch 4. The load report lists the Swin backbone's final `layernorm` as MISSING. OneFormer's pixel decoder reads the per-stage feature maps, not that norm, so it is unused. |
+| sam3 | *(running)* | | ~0.4 (smoke, RTX 2080 Ti) | 11 prompt passes per image |
+
+The first three smoke tests of SAM 3 failed on API details (gated-token path under `HF_HOME`,
+and `forward()` wanting the text output object plus its attention mask). None of them produced a
+score.
 
 ## 3. Results
 
-*(to be filled after the runs)*
+`python scripts/segmenter_bench.py compare` (data in `docs/data/segmenter_bench/<arm>/`):
+
+| arm | Sea AUC_w | Sea disc AUC | Sea P / R at dev tau | Sea near-band P | Sea swap disc | Sea sidewalk-only AUC | Lau GSV AUC | Lau GSV disc AUC | Lau Mly AUC | Lau Mly disc | replaces? |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.947 [0.92, 0.97] | 0.844 [0.78, 0.90] | 0.924 / 0.721 | 0.647 | 0.158 | 0.949 | 0.838 | 0.590 [0.44, 0.73] | 0.822 | 0.583 | — |
+| eomt-cityscapes | 0.937 [0.91, 0.96] | 0.825 [0.76, 0.89] | 0.901 / 0.780 | 0.496 | 0.177 | 0.937 | 0.818 | 0.549 [0.39, 0.71] | 0.850 | 0.657 | no |
+| eomt-dinov3-ade | 0.954 [0.93, 0.97] | 0.817 [0.75, 0.88] | 0.896 / 0.817 | 0.667 | 0.185 | 0.954 | 0.779 | 0.630 [0.45, 0.80] | 0.831 | 0.509 | no |
+| eomt-dinov3-ade-paths | 0.954 [0.93, 0.97] | 0.818 [0.75, 0.88] | 0.871 / 0.817 | 0.636 | 0.183 | 0.954 | 0.780 | 0.633 [0.44, 0.81] | 0.837 | 0.515 | variant (not eligible) |
+| oneformer-cityscapes | 0.900 [0.87, 0.93] | 0.803 [0.74, 0.86] | 0.716 / 0.642 | 0.511 | 0.199 | 0.900 | 0.802 | 0.577 [0.39, 0.76] | 0.716 | 0.460 | no (also loses Seattle AUC) |
+| sam3 | *(running)* | | | | | | | | | | |
+
+**Verdict so far: no arm replaces Mask2Former-Vistas.** None reaches the Laurens GSV discordant
+AUC of 0.72; every CI still holds 0.5. None lifts Seattle near-band precision by 0.10; the best,
+EoMT-DINOv3-ADE, adds 0.02. Every arm passes the swap control.
+
+What the table says beyond the rule (descriptive, not a decision):
+
+- **Backbones move the Laurens discordant number only inside its noise.** Four quite different
+  segmenters (two taxonomies, three architectures) land at 0.55–0.63 on the same small discordant
+  set (18 streets, 36 observed faces). That points away from the segmenter as the reason #208's gate failed, and toward what
+  the discordant streets are (the labels, the visible extent, or the face geometry).
+- **EoMT-DINOv3-ADE trades precision for recall** in Seattle (P 0.896, R 0.817 vs 0.924 / 0.721
+  at the frozen tau) with the same AUC. The tau was set on the baseline, so this is a calibration
+  shift, not a better ranking.
+- **Counting ADE `path` and `dirt track` as walkway changes nothing** (AUC equal to 3 places),
+  so unpaved paths are not where the Laurens misses are.
+- **EoMT-Cityscapes ranks the Laurens Mapillary faces best** (AUC 0.850, disc 0.657), but the
+  rule reads GSV, and one unplanned bright spot among ten columns is not evidence.
+- The Cityscapes taxonomy costs near-band precision (0.50 vs 0.65). Vistas' fine walkway classes
+  (Curb Cut, Pedestrian Area, Crosswalk - Plain) earn their keep in the 3–8 m band.

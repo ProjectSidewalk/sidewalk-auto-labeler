@@ -1,0 +1,48 @@
+score: all done (220 faces)
+score: test done (154 faces)
+{
+ "readings": {
+  "all": {
+   "truth": {
+    "R1_mly": "does not",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   },
+   "truth_full": {
+    "R1_mly": "undetermined",
+    "R2_mly": "fails",
+    "R1_gsv": "transfers",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   }
+  },
+  "test": {
+   "truth": {
+    "R1_mly": "does not",
+    "R2_mly": "fails",
+    "R1_gsv": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   },
+   "truth_full": {
+    "R1_mly": "undetermined",
+    "R2_mly": "fails",
+    "R1_gsv": "transfers",
+    "R2_gsv": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   }
+  }
+ },
+ "frozen_taus": {
+  "seattle_gsv": 0.030465444287729196,
+  "seattle_mly": 0.0019746121297602257,
+  "refit_gsv": 0.11650211565585332,
+  "refit_mly": 0.12134831460674157
+ }
+}

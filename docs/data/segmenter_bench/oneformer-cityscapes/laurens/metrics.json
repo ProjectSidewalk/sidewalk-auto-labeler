@@ -1,0 +1,3319 @@
+{
+ "descriptive": {
+  "discordant|gsv": {
+   "auc": 0.5771604938271605,
+   "auc_ci95": [
+    0.38580246913580246,
+    0.7592592592592593
+   ],
+   "n_observed": 36,
+   "n_streets": 18,
+   "swap_auc": 0.4228395061728395
+  },
+  "discordant|mly": {
+   "auc": 0.45987654320987653,
+   "auc_ci95": [
+    0.23765432098765432,
+    0.6697530864197531
+   ],
+   "n_observed": 36,
+   "n_streets": 18,
+   "swap_auc": 0.5401234567901234
+  },
+  "score_distribution|gsv": {
+   "absent_full": {
+    "median": 0.057578323454699404,
+    "n": 81,
+    "q25": 0.020310296191819465,
+    "q75": 0.09231296939861708,
+    "share_at_or_below_tau": 0.345679012345679
+   },
+   "absent_partial": {
+    "median": 0.11377752682100509,
+    "n": 57,
+    "q25": 0.06403385049365304,
+    "q75": 0.17235543018335683,
+    "share_at_or_below_tau": 0.14035087719298245
+   },
+   "present": {
+    "median": 0.15528927986528737,
+    "n": 68,
+    "q25": 0.11833568406205924,
+    "q75": 0.24180531326553337,
+    "share_at_or_below_tau": 0.014705882352941176
+   },
+   "unknown": {
+    "median": 0.09337919434054515,
+    "n": 8,
+    "q25": 0.04929478138222849,
+    "q75": 0.12719817370188882,
+    "share_at_or_below_tau": 0.25
+   }
+  },
+  "score_distribution|mly": {
+   "absent_full": {
+    "median": 0.05237366003062787,
+    "n": 83,
+    "q25": 0.02221026401271795,
+    "q75": 0.14216471199203704,
+    "share_at_or_below_tau": 0.3132530120481928
+   },
+   "absent_partial": {
+    "median": 0.10465444287729196,
+    "n": 61,
+    "q25": 0.06539351851851852,
+    "q75": 0.16699576868829338,
+    "share_at_or_below_tau": 0.08196721311475409
+   },
+   "present": {
+    "median": 0.1313395774061072,
+    "n": 68,
+    "q25": 0.10036267531798622,
+    "q75": 0.21418230294858248,
+    "share_at_or_below_tau": 0.0
+   },
+   "unknown": {
+    "median": 0.07362482369534556,
+    "n": 8,
+    "q25": 0.04442877291960508,
+    "q75": 0.12722143864598026,
+    "share_at_or_below_tau": 0.25
+   }
+  },
+  "slices": {
+   "gsv": {
+    "n_observed": {
+     "0": {
+      "n": 0,
+      "n_absent": 0,
+      "n_faces": 6,
+      "n_present": 0
+     },
+     "2": {
+      "auc": 1.0,
+      "baseline_precision": 0.5,
+      "n": 2,
+      "n_absent": 1,
+      "n_faces": 2,
+      "n_present": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "specificity": 1.0
+     },
+     "3": {
+      "auc": null,
+      "baseline_precision": 1.0,
+      "n": 2,
+      "n_absent": 2,
+      "n_faces": 2,
+      "n_present": 0,
+      "precision": null,
+      "recall": 0.0,
+      "specificity": null
+     },
+     "4": {
+      "auc": 0.8095238095238095,
+      "baseline_precision": 0.7,
+      "n": 10,
+      "n_absent": 7,
+      "n_faces": 10,
+      "n_present": 3,
+      "precision": 1.0,
+      "recall": 0.14285714285714285,
+      "specificity": 1.0
+     },
+     "5": {
+      "auc": 0.79486083984375,
+      "baseline_precision": 0.6666666666666666,
+      "n": 192,
+      "n_absent": 128,
+      "n_faces": 200,
+      "n_present": 64,
+      "precision": 0.9714285714285714,
+      "recall": 0.265625,
+      "specificity": 0.984375
+     }
+    },
+    "occlusion": {
+     "0.2-0.4": {
+      "auc": 1.0,
+      "baseline_precision": 0.5,
+      "n": 4,
+      "n_absent": 2,
+      "n_faces": 4,
+      "n_present": 2,
+      "precision": null,
+      "recall": 0.0,
+      "specificity": 1.0
+     },
+     "<0.2": {
+      "auc": 0.7970699643493762,
+      "baseline_precision": 0.6732673267326733,
+      "n": 202,
+      "n_absent": 136,
+      "n_faces": 210,
+      "n_present": 66,
+      "precision": 0.972972972972973,
+      "recall": 0.2647058823529412,
+      "specificity": 0.9848484848484849
+     },
+     "n/a": {
+      "n": 0,
+      "n_absent": 0,
+      "n_faces": 6,
+      "n_present": 0
+     }
+    },
+    "way_type": {
+     "residential": {
+      "auc": 0.7727458180334558,
+      "baseline_precision": 0.7261146496815286,
+      "n": 157,
+      "n_absent": 114,
+      "n_faces": 168,
+      "n_present": 43,
+      "precision": 1.0,
+      "recall": 0.23684210526315788,
+      "specificity": 1.0
+     },
+     "tertiary": {
+      "auc": 0.855,
+      "baseline_precision": 0.4897959183673469,
+      "n": 49,
+      "n_absent": 24,
+      "n_faces": 52,
+      "n_present": 25,
+      "precision": 0.9,
+      "recall": 0.375,
+      "specificity": 0.96
+     }
+    }
+   },
+   "mly": {
+    "n_observed": {
+     "2": {
+      "auc": 0.8333333333333334,
+      "baseline_precision": 0.5714285714285714,
+      "n": 7,
+      "n_absent": 4,
+      "n_faces": 7,
+      "n_present": 3,
+      "precision": 1.0,
+      "recall": 0.5,
+      "specificity": 1.0
+     },
+     "3": {
+      "auc": 0.5,
+      "baseline_precision": 0.8,
+      "n": 5,
+      "n_absent": 4,
+      "n_faces": 5,
+      "n_present": 1,
+      "precision": 1.0,
+      "recall": 0.5,
+      "specificity": 1.0
+     },
+     "4": {
+      "auc": 0.5714285714285714,
+      "baseline_precision": 0.6363636363636364,
+      "n": 11,
+      "n_absent": 7,
+      "n_faces": 11,
+      "n_present": 4,
+      "precision": 1.0,
+      "recall": 0.14285714285714285,
+      "specificity": 1.0
+     },
+     "5": {
+      "auc": 0.7213178294573643,
+      "baseline_precision": 0.6825396825396826,
+      "n": 189,
+      "n_absent": 129,
+      "n_faces": 197,
+      "n_present": 60,
+      "precision": 1.0,
+      "recall": 0.20155038759689922,
+      "specificity": 1.0
+     }
+    },
+    "occlusion": {
+     "<0.2": {
+      "auc": 0.7160947712418301,
+      "baseline_precision": 0.6792452830188679,
+      "n": 212,
+      "n_absent": 144,
+      "n_faces": 220,
+      "n_present": 68,
+      "precision": 1.0,
+      "recall": 0.2152777777777778,
+      "specificity": 1.0
+     }
+    },
+    "way_type": {
+     "residential": {
+      "auc": 0.647910918407568,
+      "baseline_precision": 0.7329192546583851,
+      "n": 161,
+      "n_absent": 118,
+      "n_faces": 168,
+      "n_present": 43,
+      "precision": 1.0,
+      "recall": 0.1864406779661017,
+      "specificity": 1.0
+     },
+     "tertiary": {
+      "auc": 0.8415384615384616,
+      "baseline_precision": 0.5098039215686274,
+      "n": 51,
+      "n_absent": 26,
+      "n_faces": 52,
+      "n_present": 25,
+      "precision": 1.0,
+      "recall": 0.34615384615384615,
+      "specificity": 1.0
+     }
+    }
+   }
+  },
+  "variants_auc": {
+   "gsv/max/all/walk_share": {
+    "auc": 0.7352408354646206,
+    "n": 206
+   },
+   "gsv/mean/all/walk_share": {
+    "auc": 0.8507033248081841,
+    "n": 206
+   },
+   "gsv/median/all/walk_share": {
+    "auc": 0.869192242114237,
+    "n": 206
+   },
+   "gsv/q75/all/curb_share": {
+    "auc": 0.5,
+    "n": 206
+   },
+   "gsv/q75/all/sidewalk_share": {
+    "auc": 0.8021632566069906,
+    "n": 206
+   },
+   "gsv/q75/all/walk_share": {
+    "auc": 0.8021632566069906,
+    "n": 206
+   },
+   "gsv/q75/all/walk_share_vegocc": {
+    "auc": 0.803388746803069,
+    "n": 206
+   },
+   "gsv/q75/all/walkcurb_share": {
+    "auc": 0.8021632566069906,
+    "n": 206
+   },
+   "gsv/q75/far/walk_share": {
+    "auc": 0.80807757885763,
+    "n": 206
+   },
+   "gsv/q75/near/walk_share": {
+    "auc": 0.5257352941176471,
+    "n": 206
+   },
+   "mly/max/all/walk_share": {
+    "auc": 0.6502757352941176,
+    "n": 212
+   },
+   "mly/mean/all/walk_share": {
+    "auc": 0.7404003267973857,
+    "n": 212
+   },
+   "mly/median/all/walk_share": {
+    "auc": 0.7680759803921569,
+    "n": 212
+   },
+   "mly/q75/all/curb_share": {
+    "auc": 0.5,
+    "n": 212
+   },
+   "mly/q75/all/sidewalk_share": {
+    "auc": 0.7160947712418301,
+    "n": 212
+   },
+   "mly/q75/all/walk_share": {
+    "auc": 0.7160947712418301,
+    "n": 212
+   },
+   "mly/q75/all/walk_share_vegocc": {
+    "auc": 0.7096873714520774,
+    "n": 211
+   },
+   "mly/q75/all/walkcurb_share": {
+    "auc": 0.7160947712418301,
+    "n": 212
+   },
+   "mly/q75/far/walk_share": {
+    "auc": 0.717626633986928,
+    "n": 212
+   },
+   "mly/q75/near/walk_share": {
+    "auc": 0.6345996732026143,
+    "n": 212
+   }
+  }
+ },
+ "frozen_taus": {
+  "refit_gsv": 0.11650211565585332,
+  "refit_mly": 0.12134831460674157,
+  "seattle_gsv": 0.030465444287729196,
+  "seattle_mly": 0.0019746121297602257
+ },
+ "gallery_rows": {
+  "gsv|false_absent": 5,
+  "gsv|false_present": 98,
+  "mly|false_present": 96
+ },
+ "model": {
+  "model_id": "shi-labs/oneformer_cityscapes_swin_large [remap oneformer-cityscapes]",
+  "model_revision": "8ed649db2cc1756b8bc36f0cad00b0812e333027",
+  "segment_device": "NVIDIA GeForce RTX 2080 Ti"
+ },
+ "populations": {
+  "all": {
+   "ci95": {
+    "control|street_mean_gsv|auc": [
+     0.779516296724356,
+     0.885664291159136
+    ],
+    "control|street_mean_mly|auc": [
+     0.689070551668654,
+     0.8421572086024921
+    ],
+    "control|swap_gsv|auc": [
+     0.7010892844173294,
+     0.8294628732174688
+    ],
+    "control|swap_mly|auc": [
+     0.6510666675170783,
+     0.7922228318041165
+    ],
+    "control|waytype_prior|auc": [
+     0.5104723078930997,
+     0.6785978835978835
+    ],
+    "coverage|both": [
+     0.9342723004694836,
+     1.0
+    ],
+    "coverage|gsv": [
+     0.9342723004694836,
+     1.0
+    ],
+    "coverage|mly": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|gsv|auc": [
+     0.7498900389637707,
+     0.8631511393349017
+    ],
+    "truth_2lab|gsv|baseline_precision": [
+     0.5763479867209252,
+     0.7368553960659223
+    ],
+    "truth_2lab|gsv|n": [
+     188.0,
+     207.0
+    ],
+    "truth_2lab|gsv|n_absent": [
+     112.0,
+     147.0
+    ],
+    "truth_2lab|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_2lab|gsv|precision": [
+     0.9069585755813953,
+     1.0
+    ],
+    "truth_2lab|gsv|precision_at_seattle_prevalence": [
+     0.5289422065179504,
+     1.0
+    ],
+    "truth_2lab|gsv|recall": [
+     0.19696671438797422,
+     0.36090747702589804
+    ],
+    "truth_2lab|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|recall": [
+     0.007633587786259542,
+     0.07317073170731707
+    ],
+    "truth_2lab|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|auc": [
+     0.6502140590815403,
+     0.7817785343341799
+    ],
+    "truth_2lab|mly|baseline_precision": [
+     0.5858585858585859,
+     0.7440963826288809
+    ],
+    "truth_2lab|mly|n": [
+     195.0,
+     210.0
+    ],
+    "truth_2lab|mly|n_absent": [
+     118.0,
+     151.02499999999986
+    ],
+    "truth_2lab|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_2lab|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|recall": [
+     0.15439762443438915,
+     0.2928665413533834
+    ],
+    "truth_2lab|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|paired|auc_gsv": [
+     0.7498900389637707,
+     0.8631511393349017
+    ],
+    "truth_2lab|paired|auc_gsv_minus_mly": [
+     0.012239696250686364,
+     0.16532412814850014
+    ],
+    "truth_2lab|paired|auc_mly": [
+     0.6465799538519634,
+     0.7815223653992334
+    ],
+    "truth_2lab|paired|n": [
+     188.0,
+     207.0
+    ],
+    "truth_2lab|paired|recall_gsv": [
+     0.19696671438797422,
+     0.36090747702589804
+    ],
+    "truth_2lab|paired|recall_gsv_minus_mly": [
+     -0.03125,
+     0.1484546326754385
+    ],
+    "truth_2lab|paired|recall_mly": [
+     0.14727597983411939,
+     0.2846167883211679
+    ],
+    "truth_2lab|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth_2lab|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth_2lab|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|gsv|auc": [
+     0.739676391683434,
+     0.8545364842454395
+    ],
+    "truth_dir|gsv|baseline_precision": [
+     0.5870646766169154,
+     0.7403846153846154
+    ],
+    "truth_dir|gsv|n": [
+     200.975,
+     216.0
+    ],
+    "truth_dir|gsv|n_absent": [
+     122.0,
+     156.0
+    ],
+    "truth_dir|gsv|n_present": [
+     54.0,
+     86.0
+    ],
+    "truth_dir|gsv|precision": [
+     0.9069585755813953,
+     1.0
+    ],
+    "truth_dir|gsv|precision_at_seattle_prevalence": [
+     0.5184870214513035,
+     1.0
+    ],
+    "truth_dir|gsv|recall": [
+     0.18308461882405544,
+     0.3380281690140845
+    ],
+    "truth_dir|gsv|specificity": [
+     0.9512195121951219,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|recall": [
+     0.0070921985815602835,
+     0.06757905865048716
+    ],
+    "truth_dir|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|auc": [
+     0.6465017449060002,
+     0.7772341936536739
+    ],
+    "truth_dir|mly|baseline_precision": [
+     0.5981308411214953,
+     0.75
+    ],
+    "truth_dir|mly|n": [
+     210.0,
+     219.0
+    ],
+    "truth_dir|mly|n_absent": [
+     128.0,
+     161.0
+    ],
+    "truth_dir|mly|n_present": [
+     54.0,
+     86.0
+    ],
+    "truth_dir|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|recall": [
+     0.1547531512605042,
+     0.28776978417266186
+    ],
+    "truth_dir|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|paired|auc_gsv": [
+     0.739676391683434,
+     0.8545364842454395
+    ],
+    "truth_dir|paired|auc_gsv_minus_mly": [
+     0.006786365435118899,
+     0.16431219047665283
+    ],
+    "truth_dir|paired|auc_mly": [
+     0.6402006619454291,
+     0.7766330056235472
+    ],
+    "truth_dir|paired|n": [
+     200.975,
+     216.0
+    ],
+    "truth_dir|paired|recall_gsv": [
+     0.18308461882405544,
+     0.3380281690140845
+    ],
+    "truth_dir|paired|recall_gsv_minus_mly": [
+     -0.035467325227963524,
+     0.1349259974259974
+    ],
+    "truth_dir|paired|recall_mly": [
+     0.14189189189189189,
+     0.2740924512298557
+    ],
+    "truth_dir|paired|specificity_gsv": [
+     0.9512195121951219,
+     1.0
+    ],
+    "truth_dir|paired|specificity_gsv_minus_mly": [
+     -0.04878048780487809,
+     0.0
+    ],
+    "truth_dir|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|gsv|auc": [
+     0.7463913255360624,
+     0.857469573032465
+    ],
+    "truth_dropdis|gsv|baseline_precision": [
+     0.5902439024390244,
+     0.7449029611844739
+    ],
+    "truth_dropdis|gsv|n": [
+     196.0,
+     213.0
+    ],
+    "truth_dropdis|gsv|n_absent": [
+     120.0,
+     154.0
+    ],
+    "truth_dropdis|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_dropdis|gsv|precision": [
+     0.9069585755813953,
+     1.0
+    ],
+    "truth_dropdis|gsv|precision_at_seattle_prevalence": [
+     0.5150801782235167,
+     1.0
+    ],
+    "truth_dropdis|gsv|recall": [
+     0.18603820598006646,
+     0.3428623566214807
+    ],
+    "truth_dropdis|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|recall": [
+     0.007194244604316547,
+     0.06897214854111403
+    ],
+    "truth_dropdis|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|auc": [
+     0.6466161168312282,
+     0.7766047216590695
+    ],
+    "truth_dropdis|mly|baseline_precision": [
+     0.6018518518518519,
+     0.7523809523809524
+    ],
+    "truth_dropdis|mly|n": [
+     205.0,
+     216.0
+    ],
+    "truth_dropdis|mly|n_absent": [
+     127.0,
+     159.0
+    ],
+    "truth_dropdis|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_dropdis|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|recall": [
+     0.1527514367816092,
+     0.2838045738045737
+    ],
+    "truth_dropdis|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|paired|auc_gsv": [
+     0.7463913255360624,
+     0.857469573032465
+    ],
+    "truth_dropdis|paired|auc_gsv_minus_mly": [
+     0.015116551184727916,
+     0.1652669047819305
+    ],
+    "truth_dropdis|paired|auc_mly": [
+     0.6402601381461676,
+     0.77660069145195
+    ],
+    "truth_dropdis|paired|n": [
+     196.0,
+     213.0
+    ],
+    "truth_dropdis|paired|recall_gsv": [
+     0.18603820598006646,
+     0.3428623566214807
+    ],
+    "truth_dropdis|paired|recall_gsv_minus_mly": [
+     -0.02941176470588233,
+     0.14179356595401366
+    ],
+    "truth_dropdis|paired|recall_mly": [
+     0.13951366491257852,
+     0.27144432773109234
+    ],
+    "truth_dropdis|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth_dropdis|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth_dropdis|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_full|gsv|auc": [
+     0.8081480686243497,
+     0.9281332888719511
+    ],
+    "truth_full|gsv|baseline_precision": [
+     0.4421768707482993,
+     0.64
+    ],
+    "truth_full|gsv|n": [
+     133.0,
+     164.0
+    ],
+    "truth_full|gsv|n_absent": [
+     64.0,
+     97.02499999999986
+    ],
+    "truth_full|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_full|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth_full|gsv|precision_at_seattle_prevalence": [
+     0.5677713773851993,
+     1.0
+    ],
+    "truth_full|gsv|recall": [
+     0.2368238304093567,
+     0.45681615350290034
+    ],
+    "truth_full|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth_full|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly@mlytau|recall": [
+     0.01282051282051282,
+     0.11595045500505556
+    ],
+    "truth_full|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|auc": [
+     0.6881373002833846,
+     0.8365773144700918
+    ],
+    "truth_full|mly|baseline_precision": [
+     0.45203391246241226,
+     0.6456068503350705
+    ],
+    "truth_full|mly|n": [
+     135.0,
+     165.02499999999986
+    ],
+    "truth_full|mly|n_absent": [
+     66.0,
+     100.0
+    ],
+    "truth_full|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_full|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|recall": [
+     0.21685118853793553,
+     0.4134698275862068
+    ],
+    "truth_full|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_full|paired|auc_gsv": [
+     0.8081480686243497,
+     0.9281332888719511
+    ],
+    "truth_full|paired|auc_gsv_minus_mly": [
+     0.02497389434889437,
+     0.2007868788819874
+    ],
+    "truth_full|paired|auc_mly": [
+     0.6813080959858494,
+     0.832319413287506
+    ],
+    "truth_full|paired|n": [
+     133.0,
+     164.0
+    ],
+    "truth_full|paired|recall_gsv": [
+     0.2368238304093567,
+     0.45681615350290034
+    ],
+    "truth_full|paired|recall_gsv_minus_mly": [
+     -0.08335843373493974,
+     0.18311882790998857
+    ],
+    "truth_full|paired|recall_mly": [
+     0.20252787823990356,
+     0.3950810185185184
+    ],
+    "truth_full|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth_full|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth_full|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|gsv|auc": [
+     0.7534443627978111,
+     0.8642889728884254
+    ],
+    "truth_mid|gsv|baseline_precision": [
+     0.5794871794871795,
+     0.7395937499999999
+    ],
+    "truth_mid|gsv|n": [
+     191.0,
+     208.0
+    ],
+    "truth_mid|gsv|n_absent": [
+     115.0,
+     149.0
+    ],
+    "truth_mid|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_mid|gsv|precision": [
+     0.9069585755813953,
+     1.0
+    ],
+    "truth_mid|gsv|precision_at_seattle_prevalence": [
+     0.523026008402316,
+     1.0
+    ],
+    "truth_mid|gsv|recall": [
+     0.1940110372507212,
+     0.3550845410628019
+    ],
+    "truth_mid|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|recall": [
+     0.007518796992481203,
+     0.07142857142857142
+    ],
+    "truth_mid|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|auc": [
+     0.6498026391203353,
+     0.7816276619598463
+    ],
+    "truth_mid|mly|baseline_precision": [
+     0.5942028985507246,
+     0.7463414634146341
+    ],
+    "truth_mid|mly|n": [
+     199.0,
+     213.0
+    ],
+    "truth_mid|mly|n_absent": [
+     122.0,
+     154.0
+    ],
+    "truth_mid|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_mid|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|recall": [
+     0.1510615567696219,
+     0.2907867577008574
+    ],
+    "truth_mid|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|paired|auc_gsv": [
+     0.7534443627978111,
+     0.8642889728884254
+    ],
+    "truth_mid|paired|auc_gsv_minus_mly": [
+     0.016033272151284705,
+     0.17067887165831244
+    ],
+    "truth_mid|paired|auc_mly": [
+     0.6450565645292208,
+     0.781873688203524
+    ],
+    "truth_mid|paired|n": [
+     191.0,
+     208.0
+    ],
+    "truth_mid|paired|recall_gsv": [
+     0.1940110372507212,
+     0.3550845410628019
+    ],
+    "truth_mid|paired|recall_gsv_minus_mly": [
+     -0.023260356104651148,
+     0.15604557002222919
+    ],
+    "truth_mid|paired|recall_mly": [
+     0.13866100708769702,
+     0.275
+    ],
+    "truth_mid|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth_mid|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth_mid|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|gsv|auc": [
+     0.7484686960221499,
+     0.8568260733456415
+    ],
+    "truth_unk_absent|gsv|baseline_precision": [
+     0.6055045871559633,
+     0.7592592592592593
+    ],
+    "truth_unk_absent|gsv|n": [
+     206.0,
+     220.0
+    ],
+    "truth_unk_absent|gsv|n_absent": [
+     128.0,
+     162.0
+    ],
+    "truth_unk_absent|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_unk_absent|gsv|precision": [
+     0.9142857142857143,
+     1.0
+    ],
+    "truth_unk_absent|gsv|precision_at_seattle_prevalence": [
+     0.5135311644258733,
+     1.0
+    ],
+    "truth_unk_absent|gsv|recall": [
+     0.1875,
+     0.33783783783783783
+    ],
+    "truth_unk_absent|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|recall": [
+     0.01282051282051282,
+     0.07229113823715914
+    ],
+    "truth_unk_absent|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|auc": [
+     0.647986477841899,
+     0.7762415981887227
+    ],
+    "truth_unk_absent|mly|baseline_precision": [
+     0.6181818181818182,
+     0.7636363636363637
+    ],
+    "truth_unk_absent|mly|n": [
+     220.0,
+     220.0
+    ],
+    "truth_unk_absent|mly|n_absent": [
+     136.0,
+     168.0
+    ],
+    "truth_unk_absent|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth_unk_absent|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|recall": [
+     0.15668364259782172,
+     0.28002054794520537
+    ],
+    "truth_unk_absent|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|paired|auc_gsv": [
+     0.7484686960221499,
+     0.8568260733456415
+    ],
+    "truth_unk_absent|paired|auc_gsv_minus_mly": [
+     0.01581537649782139,
+     0.1619518147502903
+    ],
+    "truth_unk_absent|paired|auc_mly": [
+     0.6429787951620615,
+     0.7750519579453402
+    ],
+    "truth_unk_absent|paired|n": [
+     206.0,
+     220.0
+    ],
+    "truth_unk_absent|paired|recall_gsv": [
+     0.1875,
+     0.33783783783783783
+    ],
+    "truth_unk_absent|paired|recall_gsv_minus_mly": [
+     -0.02741655411923596,
+     0.1346283783783783
+    ],
+    "truth_unk_absent|paired|recall_mly": [
+     0.14283509700176367,
+     0.26811594202898553
+    ],
+    "truth_unk_absent|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth_unk_absent|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth_unk_absent|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_present|gsv|auc": [
+     0.7100101364992784,
+     0.8328565705952994
+    ],
+    "truth_unk_present|gsv|baseline_precision": [
+     0.5688073394495413,
+     0.7201834862385321
+    ],
+    "truth_unk_present|gsv|n": [
+     206.0,
+     220.0
+    ],
+    "truth_unk_present|gsv|n_absent": [
+     121.0,
+     155.0
+    ],
+    "truth_unk_present|gsv|n_present": [
+     60.0,
+     92.0
+    ],
+    "truth_unk_present|gsv|precision": [
+     0.8235294117647058,
+     1.0
+    ],
+    "truth_unk_present|gsv|precision_at_seattle_prevalence": [
+     0.35745743051481144,
+     1.0
+    ],
+    "truth_unk_present|gsv|recall": [
+     0.18439716312056736,
+     0.33850694444444424
+    ],
+    "truth_unk_present|gsv|specificity": [
+     0.9076923076923077,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|precision": [
+     0.5,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|precision_at_seattle_prevalence": [
+     0.08379391821876994,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|recall": [
+     0.007142857142857143,
+     0.06870887075546193
+    ],
+    "truth_unk_present|mly@mlytau|specificity": [
+     0.9565217391304348,
+     1.0
+    ],
+    "truth_unk_present|mly|auc": [
+     0.6206431289462465,
+     0.7537124408837121
+    ],
+    "truth_unk_present|mly|baseline_precision": [
+     0.5818181818181818,
+     0.7272727272727273
+    ],
+    "truth_unk_present|mly|n": [
+     220.0,
+     220.0
+    ],
+    "truth_unk_present|mly|n_absent": [
+     128.0,
+     160.0
+    ],
+    "truth_unk_present|mly|n_present": [
+     60.0,
+     92.0
+    ],
+    "truth_unk_present|mly|precision": [
+     0.84375,
+     1.0
+    ],
+    "truth_unk_present|mly|precision_at_seattle_prevalence": [
+     0.3770836842921688,
+     1.0
+    ],
+    "truth_unk_present|mly|recall": [
+     0.1510615567696219,
+     0.2826124437781109
+    ],
+    "truth_unk_present|mly|specificity": [
+     0.9314950401511572,
+     1.0
+    ],
+    "truth_unk_present|paired|auc_gsv": [
+     0.7100101364992784,
+     0.8328565705952994
+    ],
+    "truth_unk_present|paired|auc_gsv_minus_mly": [
+     0.009856565021008285,
+     0.170134921816102
+    ],
+    "truth_unk_present|paired|auc_mly": [
+     0.6145710108031899,
+     0.7514274576332989
+    ],
+    "truth_unk_present|paired|n": [
+     206.0,
+     220.0
+    ],
+    "truth_unk_present|paired|recall_gsv": [
+     0.18439716312056736,
+     0.33850694444444424
+    ],
+    "truth_unk_present|paired|recall_gsv_minus_mly": [
+     -0.028787480964133815,
+     0.1407433489827856
+    ],
+    "truth_unk_present|paired|recall_mly": [
+     0.13768115942028986,
+     0.27007792463996844
+    ],
+    "truth_unk_present|paired|specificity_gsv": [
+     0.9076923076923077,
+     1.0
+    ],
+    "truth_unk_present|paired|specificity_gsv_minus_mly": [
+     -0.06329113924050633,
+     0.030781249999999937
+    ],
+    "truth_unk_present|paired|specificity_mly": [
+     0.9314950401511572,
+     1.0
+    ],
+    "truth|gsv|auc": [
+     0.7465039514474957,
+     0.8572073131802823
+    ],
+    "truth|gsv|baseline_precision": [
+     0.5922330097087378,
+     0.7474747474747475
+    ],
+    "truth|gsv|n": [
+     197.0,
+     214.0
+    ],
+    "truth|gsv|n_absent": [
+     121.0,
+     155.0
+    ],
+    "truth|gsv|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth|gsv|precision": [
+     0.9069585755813953,
+     1.0
+    ],
+    "truth|gsv|precision_at_seattle_prevalence": [
+     0.5142887566313576,
+     1.0
+    ],
+    "truth|gsv|recall": [
+     0.18439716312056736,
+     0.33850694444444424
+    ],
+    "truth|gsv|specificity": [
+     0.95,
+     1.0
+    ],
+    "truth|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth|mly@mlytau|recall": [
+     0.007142857142857143,
+     0.06870887075546193
+    ],
+    "truth|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|auc": [
+     0.6449697905477981,
+     0.7748451634237924
+    ],
+    "truth|mly|baseline_precision": [
+     0.6018957345971564,
+     0.7535545023696683
+    ],
+    "truth|mly|n": [
+     206.0,
+     217.0
+    ],
+    "truth|mly|n_absent": [
+     128.0,
+     160.0
+    ],
+    "truth|mly|n_present": [
+     52.0,
+     84.0
+    ],
+    "truth|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|recall": [
+     0.1510615567696219,
+     0.2826124437781109
+    ],
+    "truth|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth|paired|auc_gsv": [
+     0.7465039514474957,
+     0.8572073131802823
+    ],
+    "truth|paired|auc_gsv_minus_mly": [
+     0.016238522364548345,
+     0.1676685374001271
+    ],
+    "truth|paired|auc_mly": [
+     0.6374896560802096,
+     0.7743546964452137
+    ],
+    "truth|paired|n": [
+     197.0,
+     214.0
+    ],
+    "truth|paired|recall_gsv": [
+     0.18439716312056736,
+     0.33850694444444424
+    ],
+    "truth|paired|recall_gsv_minus_mly": [
+     -0.028787480964133815,
+     0.1407433489827856
+    ],
+    "truth|paired|recall_mly": [
+     0.13768115942028986,
+     0.27007792463996844
+    ],
+    "truth|paired|specificity_gsv": [
+     0.95,
+     1.0
+    ],
+    "truth|paired|specificity_gsv_minus_mly": [
+     -0.050000000000000044,
+     0.0
+    ],
+    "truth|paired|specificity_mly": [
+     1.0,
+     1.0
+    ]
+   },
+   "n_faces": 220,
+   "n_streets": 110,
+   "point": {
+    "control|street_mean_gsv|auc": 0.8366368286445013,
+    "control|street_mean_mly|auc": 0.7734885620915033,
+    "control|swap_gsv|auc": 0.7663576300085252,
+    "control|swap_mly|auc": 0.7246221405228758,
+    "control|waytype_prior|auc": 0.5935457516339869,
+    "coverage|both": 0.9716981132075472,
+    "coverage|gsv": 0.9716981132075472,
+    "coverage|mly": 1.0,
+    "truth_2lab|gsv|auc": 0.8070701357466064,
+    "truth_2lab|gsv|baseline_precision": 0.6565656565656566,
+    "truth_2lab|gsv|n": 198,
+    "truth_2lab|gsv|n_absent": 130,
+    "truth_2lab|gsv|n_present": 68,
+    "truth_2lab|gsv|precision": 0.972972972972973,
+    "truth_2lab|gsv|precision_at_seattle_prevalence": 0.7984351920729427,
+    "truth_2lab|gsv|recall": 0.27692307692307694,
+    "truth_2lab|gsv|specificity": 0.9852941176470589,
+    "truth_2lab|mly@mlytau|precision": 1.0,
+    "truth_2lab|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_2lab|mly@mlytau|recall": 0.037037037037037035,
+    "truth_2lab|mly@mlytau|specificity": 1.0,
+    "truth_2lab|mly|auc": 0.7206971677559912,
+    "truth_2lab|mly|baseline_precision": 0.6650246305418719,
+    "truth_2lab|mly|n": 203,
+    "truth_2lab|mly|n_absent": 135,
+    "truth_2lab|mly|n_present": 68,
+    "truth_2lab|mly|precision": 1.0,
+    "truth_2lab|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_2lab|mly|recall": 0.2222222222222222,
+    "truth_2lab|mly|specificity": 1.0,
+    "truth_2lab|paired|auc_gsv": 0.8070701357466064,
+    "truth_2lab|paired|auc_gsv_minus_mly": 0.08738687782805432,
+    "truth_2lab|paired|auc_mly": 0.719683257918552,
+    "truth_2lab|paired|n": 198,
+    "truth_2lab|paired|recall_gsv": 0.27692307692307694,
+    "truth_2lab|paired|recall_gsv_minus_mly": 0.06153846153846154,
+    "truth_2lab|paired|recall_mly": 0.2153846153846154,
+    "truth_2lab|paired|specificity_gsv": 0.9852941176470589,
+    "truth_2lab|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth_2lab|paired|specificity_mly": 1.0,
+    "truth_dir|gsv|auc": 0.7972764645426516,
+    "truth_dir|gsv|baseline_precision": 0.6650717703349283,
+    "truth_dir|gsv|n": 209,
+    "truth_dir|gsv|n_absent": 139,
+    "truth_dir|gsv|n_present": 70,
+    "truth_dir|gsv|precision": 0.972972972972973,
+    "truth_dir|gsv|precision_at_seattle_prevalence": 0.7922581198502824,
+    "truth_dir|gsv|recall": 0.2589928057553957,
+    "truth_dir|gsv|specificity": 0.9857142857142858,
+    "truth_dir|mly@mlytau|precision": 1.0,
+    "truth_dir|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_dir|mly@mlytau|recall": 0.034482758620689655,
+    "truth_dir|mly@mlytau|specificity": 1.0,
+    "truth_dir|mly|auc": 0.7163546798029556,
+    "truth_dir|mly|baseline_precision": 0.6744186046511628,
+    "truth_dir|mly|n": 215,
+    "truth_dir|mly|n_absent": 145,
+    "truth_dir|mly|n_present": 70,
+    "truth_dir|mly|precision": 1.0,
+    "truth_dir|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_dir|mly|recall": 0.2206896551724138,
+    "truth_dir|mly|specificity": 1.0,
+    "truth_dir|paired|auc_gsv": 0.7972764645426516,
+    "truth_dir|paired|auc_gsv_minus_mly": 0.08401849948612539,
+    "truth_dir|paired|auc_mly": 0.7132579650565262,
+    "truth_dir|paired|n": 209,
+    "truth_dir|paired|recall_gsv": 0.2589928057553957,
+    "truth_dir|paired|recall_gsv_minus_mly": 0.05035971223021582,
+    "truth_dir|paired|recall_mly": 0.20863309352517986,
+    "truth_dir|paired|specificity_gsv": 0.9857142857142858,
+    "truth_dir|paired|specificity_gsv_minus_mly": -0.014285714285714235,
+    "truth_dir|paired|specificity_mly": 1.0,
+    "truth_dropdis|gsv|auc": 0.802436668097896,
+    "truth_dropdis|gsv|baseline_precision": 0.6682926829268293,
+    "truth_dropdis|gsv|n": 205,
+    "truth_dropdis|gsv|n_absent": 137,
+    "truth_dropdis|gsv|n_present": 68,
+    "truth_dropdis|gsv|precision": 0.972972972972973,
+    "truth_dropdis|gsv|precision_at_seattle_prevalence": 0.7898624283756324,
+    "truth_dropdis|gsv|recall": 0.26277372262773724,
+    "truth_dropdis|gsv|specificity": 0.9852941176470589,
+    "truth_dropdis|mly@mlytau|precision": 1.0,
+    "truth_dropdis|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_dropdis|mly@mlytau|recall": 0.03496503496503497,
+    "truth_dropdis|mly@mlytau|specificity": 1.0,
+    "truth_dropdis|mly|auc": 0.7177087618264089,
+    "truth_dropdis|mly|baseline_precision": 0.6777251184834123,
+    "truth_dropdis|mly|n": 211,
+    "truth_dropdis|mly|n_absent": 143,
+    "truth_dropdis|mly|n_present": 68,
+    "truth_dropdis|mly|precision": 1.0,
+    "truth_dropdis|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_dropdis|mly|recall": 0.21678321678321677,
+    "truth_dropdis|mly|specificity": 1.0,
+    "truth_dropdis|paired|auc_gsv": 0.802436668097896,
+    "truth_dropdis|paired|auc_gsv_minus_mly": 0.08785959639330176,
+    "truth_dropdis|paired|auc_mly": 0.7145770717045943,
+    "truth_dropdis|paired|n": 205,
+    "truth_dropdis|paired|recall_gsv": 0.26277372262773724,
+    "truth_dropdis|paired|recall_gsv_minus_mly": 0.05839416058394162,
+    "truth_dropdis|paired|recall_mly": 0.20437956204379562,
+    "truth_dropdis|paired|specificity_gsv": 0.9852941176470589,
+    "truth_dropdis|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth_dropdis|paired|specificity_mly": 1.0,
+    "truth_full|gsv|auc": 0.8733660130718954,
+    "truth_full|gsv|baseline_precision": 0.5436241610738255,
+    "truth_full|gsv|n": 149,
+    "truth_full|gsv|n_absent": 81,
+    "truth_full|gsv|n_present": 68,
+    "truth_full|gsv|precision": 0.9655172413793104,
+    "truth_full|gsv|precision_at_seattle_prevalence": 0.8317825712512401,
+    "truth_full|gsv|recall": 0.345679012345679,
+    "truth_full|gsv|specificity": 0.9852941176470589,
+    "truth_full|mly@mlytau|precision": 1.0,
+    "truth_full|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_full|mly@mlytau|recall": 0.060240963855421686,
+    "truth_full|mly@mlytau|specificity": 1.0,
+    "truth_full|mly|auc": 0.7677179305457122,
+    "truth_full|mly|baseline_precision": 0.5496688741721855,
+    "truth_full|mly|n": 151,
+    "truth_full|mly|n_absent": 83,
+    "truth_full|mly|n_present": 68,
+    "truth_full|mly|precision": 1.0,
+    "truth_full|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_full|mly|recall": 0.3132530120481928,
+    "truth_full|mly|specificity": 1.0,
+    "truth_full|paired|auc_gsv": 0.8733660130718954,
+    "truth_full|paired|auc_gsv_minus_mly": 0.11138344226579522,
+    "truth_full|paired|auc_mly": 0.7619825708061002,
+    "truth_full|paired|n": 149,
+    "truth_full|paired|recall_gsv": 0.345679012345679,
+    "truth_full|paired|recall_gsv_minus_mly": 0.04938271604938271,
+    "truth_full|paired|recall_mly": 0.2962962962962963,
+    "truth_full|paired|specificity_gsv": 0.9852941176470589,
+    "truth_full|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth_full|paired|specificity_mly": 1.0,
+    "truth_mid|gsv|auc": 0.8095476827094474,
+    "truth_mid|gsv|baseline_precision": 0.66,
+    "truth_mid|gsv|n": 200,
+    "truth_mid|gsv|n_absent": 132,
+    "truth_mid|gsv|n_present": 68,
+    "truth_mid|gsv|precision": 0.972972972972973,
+    "truth_mid|gsv|precision_at_seattle_prevalence": 0.7959669010647976,
+    "truth_mid|gsv|recall": 0.2727272727272727,
+    "truth_mid|gsv|specificity": 0.9852941176470589,
+    "truth_mid|mly@mlytau|precision": 1.0,
+    "truth_mid|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_mid|mly@mlytau|recall": 0.036231884057971016,
+    "truth_mid|mly@mlytau|specificity": 1.0,
+    "truth_mid|mly|auc": 0.7210144927536232,
+    "truth_mid|mly|baseline_precision": 0.6699029126213593,
+    "truth_mid|mly|n": 206,
+    "truth_mid|mly|n_absent": 138,
+    "truth_mid|mly|n_present": 68,
+    "truth_mid|mly|precision": 1.0,
+    "truth_mid|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_mid|mly|recall": 0.21739130434782608,
+    "truth_mid|mly|specificity": 1.0,
+    "truth_mid|paired|auc_gsv": 0.8095476827094474,
+    "truth_mid|paired|auc_gsv_minus_mly": 0.09163324420677366,
+    "truth_mid|paired|auc_mly": 0.7179144385026738,
+    "truth_mid|paired|n": 200,
+    "truth_mid|paired|recall_gsv": 0.2727272727272727,
+    "truth_mid|paired|recall_gsv_minus_mly": 0.06818181818181815,
+    "truth_mid|paired|recall_mly": 0.20454545454545456,
+    "truth_mid|paired|specificity_gsv": 0.9852941176470589,
+    "truth_mid|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth_mid|paired|specificity_mly": 1.0,
+    "truth_unk_absent|gsv|auc": 0.8027296535052377,
+    "truth_unk_absent|gsv|baseline_precision": 0.6822429906542056,
+    "truth_unk_absent|gsv|n": 214,
+    "truth_unk_absent|gsv|n_absent": 146,
+    "truth_unk_absent|gsv|n_present": 68,
+    "truth_unk_absent|gsv|precision": 0.9743589743589743,
+    "truth_unk_absent|gsv|precision_at_seattle_prevalence": 0.7882715192051902,
+    "truth_unk_absent|gsv|recall": 0.2602739726027397,
+    "truth_unk_absent|gsv|specificity": 0.9852941176470589,
+    "truth_unk_absent|mly@mlytau|precision": 1.0,
+    "truth_unk_absent|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_unk_absent|mly@mlytau|recall": 0.039473684210526314,
+    "truth_unk_absent|mly@mlytau|specificity": 1.0,
+    "truth_unk_absent|mly|auc": 0.7186532507739938,
+    "truth_unk_absent|mly|baseline_precision": 0.6909090909090909,
+    "truth_unk_absent|mly|n": 220,
+    "truth_unk_absent|mly|n_absent": 152,
+    "truth_unk_absent|mly|n_present": 68,
+    "truth_unk_absent|mly|precision": 1.0,
+    "truth_unk_absent|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_unk_absent|mly|recall": 0.21710526315789475,
+    "truth_unk_absent|mly|specificity": 1.0,
+    "truth_unk_absent|paired|auc_gsv": 0.8027296535052377,
+    "truth_unk_absent|paired|auc_gsv_minus_mly": 0.08697622884770351,
+    "truth_unk_absent|paired|auc_mly": 0.7157534246575342,
+    "truth_unk_absent|paired|n": 214,
+    "truth_unk_absent|paired|recall_gsv": 0.2602739726027397,
+    "truth_unk_absent|paired|recall_gsv_minus_mly": 0.0547945205479452,
+    "truth_unk_absent|paired|recall_mly": 0.2054794520547945,
+    "truth_unk_absent|paired|specificity_gsv": 0.9852941176470589,
+    "truth_unk_absent|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth_unk_absent|paired|specificity_mly": 1.0,
+    "truth_unk_present|gsv|auc": 0.7729309687261632,
+    "truth_unk_present|gsv|baseline_precision": 0.6448598130841121,
+    "truth_unk_present|gsv|n": 214,
+    "truth_unk_present|gsv|n_absent": 138,
+    "truth_unk_present|gsv|n_present": 76,
+    "truth_unk_present|gsv|precision": 0.9230769230769231,
+    "truth_unk_present|gsv|precision_at_seattle_prevalence": 0.5816223734812412,
+    "truth_unk_present|gsv|recall": 0.2608695652173913,
+    "truth_unk_present|gsv|specificity": 0.9605263157894737,
+    "truth_unk_present|mly@mlytau|precision": 0.8333333333333334,
+    "truth_unk_present|mly@mlytau|precision_at_seattle_prevalence": 0.35695811896057,
+    "truth_unk_present|mly@mlytau|recall": 0.034722222222222224,
+    "truth_unk_present|mly@mlytau|specificity": 0.9868421052631579,
+    "truth_unk_present|mly|auc": 0.6895102339181286,
+    "truth_unk_present|mly|baseline_precision": 0.6545454545454545,
+    "truth_unk_present|mly|n": 220,
+    "truth_unk_present|mly|n_absent": 144,
+    "truth_unk_present|mly|n_present": 76,
+    "truth_unk_present|mly|precision": 0.9393939393939394,
+    "truth_unk_present|mly|precision_at_seattle_prevalence": 0.6324660194775096,
+    "truth_unk_present|mly|recall": 0.2152777777777778,
+    "truth_unk_present|mly|specificity": 0.9736842105263158,
+    "truth_unk_present|paired|auc_gsv": 0.7729309687261632,
+    "truth_unk_present|paired|auc_gsv_minus_mly": 0.08690884820747513,
+    "truth_unk_present|paired|auc_mly": 0.686022120518688,
+    "truth_unk_present|paired|n": 214,
+    "truth_unk_present|paired|recall_gsv": 0.2608695652173913,
+    "truth_unk_present|paired|recall_gsv_minus_mly": 0.0579710144927536,
+    "truth_unk_present|paired|recall_mly": 0.2028985507246377,
+    "truth_unk_present|paired|specificity_gsv": 0.9605263157894737,
+    "truth_unk_present|paired|specificity_gsv_minus_mly": -0.013157894736842146,
+    "truth_unk_present|paired|specificity_mly": 0.9736842105263158,
+    "truth|gsv|auc": 0.8021632566069906,
+    "truth|gsv|baseline_precision": 0.6699029126213593,
+    "truth|gsv|n": 206,
+    "truth|gsv|n_absent": 138,
+    "truth|gsv|n_present": 68,
+    "truth|gsv|precision": 0.972972972972973,
+    "truth|gsv|precision_at_seattle_prevalence": 0.7886527526508373,
+    "truth|gsv|recall": 0.2608695652173913,
+    "truth|gsv|specificity": 0.9852941176470589,
+    "truth|mly@mlytau|precision": 1.0,
+    "truth|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth|mly@mlytau|recall": 0.034722222222222224,
+    "truth|mly@mlytau|specificity": 1.0,
+    "truth|mly|auc": 0.7160947712418301,
+    "truth|mly|baseline_precision": 0.6792452830188679,
+    "truth|mly|n": 212,
+    "truth|mly|n_absent": 144,
+    "truth|mly|n_present": 68,
+    "truth|mly|precision": 1.0,
+    "truth|mly|precision_at_seattle_prevalence": 1.0,
+    "truth|mly|recall": 0.2152777777777778,
+    "truth|mly|specificity": 1.0,
+    "truth|paired|auc_gsv": 0.8021632566069906,
+    "truth|paired|auc_gsv_minus_mly": 0.08924765558397274,
+    "truth|paired|auc_mly": 0.7129156010230179,
+    "truth|paired|n": 206,
+    "truth|paired|recall_gsv": 0.2608695652173913,
+    "truth|paired|recall_gsv_minus_mly": 0.0579710144927536,
+    "truth|paired|recall_mly": 0.2028985507246377,
+    "truth|paired|specificity_gsv": 0.9852941176470589,
+    "truth|paired|specificity_gsv_minus_mly": -0.014705882352941124,
+    "truth|paired|specificity_mly": 1.0
+   },
+   "refit_on_test_streets": {
+    "truth_2lab|gsv@refit|auc": 0.7984505087881592,
+    "truth_2lab|gsv@refit|n": 139,
+    "truth_2lab|gsv@refit|precision": 0.85,
+    "truth_2lab|gsv@refit|recall": 0.7391304347826086,
+    "truth_2lab|gsv@refit|specificity": 0.7446808510638298,
+    "truth_2lab|mly@refit|auc": 0.6903695408734603,
+    "truth_2lab|mly@refit|n": 142,
+    "truth_2lab|mly@refit|precision": 0.7532467532467533,
+    "truth_2lab|mly@refit|recall": 0.6105263157894737,
+    "truth_2lab|mly@refit|specificity": 0.5957446808510638,
+    "truth_dir|gsv@refit|auc": 0.784777176176593,
+    "truth_dir|gsv@refit|n": 147,
+    "truth_dir|gsv@refit|precision": 0.8372093023255814,
+    "truth_dir|gsv@refit|recall": 0.7346938775510204,
+    "truth_dir|gsv@refit|specificity": 0.7142857142857143,
+    "truth_dir|mly@refit|auc": 0.6929771908763506,
+    "truth_dir|mly@refit|n": 151,
+    "truth_dir|mly@refit|precision": 0.7619047619047619,
+    "truth_dir|mly@refit|recall": 0.6274509803921569,
+    "truth_dir|mly@refit|specificity": 0.5918367346938775,
+    "truth_dropdis|gsv@refit|auc": 0.7897565255538496,
+    "truth_dropdis|gsv@refit|n": 144,
+    "truth_dropdis|gsv@refit|precision": 0.8554216867469879,
+    "truth_dropdis|gsv@refit|recall": 0.7319587628865979,
+    "truth_dropdis|gsv@refit|specificity": 0.7446808510638298,
+    "truth_dropdis|mly@refit|auc": 0.6917000210659364,
+    "truth_dropdis|mly@refit|n": 148,
+    "truth_dropdis|mly@refit|precision": 0.7682926829268293,
+    "truth_dropdis|mly@refit|recall": 0.6237623762376238,
+    "truth_dropdis|mly@refit|specificity": 0.5957446808510638,
+    "truth_full|gsv@refit|auc": 0.8856382978723404,
+    "truth_full|gsv@refit|n": 107,
+    "truth_full|gsv@refit|precision": 0.8125,
+    "truth_full|gsv@refit|recall": 0.8666666666666667,
+    "truth_full|gsv@refit|specificity": 0.7446808510638298,
+    "truth_full|mly@refit|auc": 0.7462765957446809,
+    "truth_full|mly@refit|n": 107,
+    "truth_full|mly@refit|precision": 0.6779661016949152,
+    "truth_full|mly@refit|recall": 0.6666666666666666,
+    "truth_full|mly@refit|specificity": 0.5957446808510638,
+    "truth_mid|gsv@refit|auc": 0.7983299016243423,
+    "truth_mid|gsv@refit|n": 140,
+    "truth_mid|gsv@refit|precision": 0.8518518518518519,
+    "truth_mid|gsv@refit|recall": 0.7419354838709677,
+    "truth_mid|gsv@refit|specificity": 0.7446808510638298,
+    "truth_mid|mly@refit|auc": 0.70026321561746,
+    "truth_mid|mly@refit|n": 144,
+    "truth_mid|mly@refit|precision": 0.7654320987654321,
+    "truth_mid|mly@refit|recall": 0.6391752577319587,
+    "truth_mid|mly@refit|specificity": 0.5957446808510638,
+    "truth_unk_absent|gsv@refit|auc": 0.7912621359223301,
+    "truth_unk_absent|gsv@refit|n": 150,
+    "truth_unk_absent|gsv@refit|precision": 0.8620689655172413,
+    "truth_unk_absent|gsv@refit|recall": 0.7281553398058253,
+    "truth_unk_absent|gsv@refit|specificity": 0.7446808510638298,
+    "truth_unk_absent|mly@refit|auc": 0.6954662954861801,
+    "truth_unk_absent|mly@refit|n": 154,
+    "truth_unk_absent|mly@refit|precision": 0.7790697674418605,
+    "truth_unk_absent|mly@refit|recall": 0.6261682242990654,
+    "truth_unk_absent|mly@refit|specificity": 0.5957446808510638,
+    "truth_unk_present|gsv@refit|auc": 0.7625948259093561,
+    "truth_unk_present|gsv@refit|n": 150,
+    "truth_unk_present|gsv@refit|precision": 0.8160919540229885,
+    "truth_unk_present|gsv@refit|recall": 0.7319587628865979,
+    "truth_unk_present|gsv@refit|specificity": 0.6981132075471698,
+    "truth_unk_present|mly@refit|auc": 0.6690640762189426,
+    "truth_unk_present|mly@refit|n": 154,
+    "truth_unk_present|mly@refit|precision": 0.7325581395348837,
+    "truth_unk_present|mly@refit|recall": 0.6237623762376238,
+    "truth_unk_present|mly@refit|specificity": 0.5660377358490566,
+    "truth|gsv@refit|auc": 0.7897565255538496,
+    "truth|gsv@refit|n": 144,
+    "truth|gsv@refit|precision": 0.8554216867469879,
+    "truth|gsv@refit|recall": 0.7319587628865979,
+    "truth|gsv@refit|specificity": 0.7446808510638298,
+    "truth|mly@refit|auc": 0.6917000210659364,
+    "truth|mly@refit|n": 148,
+    "truth|mly@refit|precision": 0.7682926829268293,
+    "truth|mly@refit|recall": 0.6237623762376238,
+    "truth|mly@refit|specificity": 0.5957446808510638
+   },
+   "seattle_tau_on_same_test_faces": {
+    "truth|gsv|auc": 0.7897565255538496,
+    "truth|gsv|baseline_precision": 0.6736111111111112,
+    "truth|gsv|n": 144,
+    "truth|gsv|n_absent": 97,
+    "truth|gsv|n_present": 47,
+    "truth|gsv|precision": 0.9642857142857143,
+    "truth|gsv|precision_at_seattle_prevalence": 0.7334747410155015,
+    "truth|gsv|recall": 0.27835051546391754,
+    "truth|gsv|specificity": 0.9787234042553191,
+    "truth|mly@mlytau|precision": 1.0,
+    "truth|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth|mly@mlytau|recall": 0.0297029702970297,
+    "truth|mly@mlytau|specificity": 1.0,
+    "truth|mly|auc": 0.6917000210659364,
+    "truth|mly|baseline_precision": 0.6824324324324325,
+    "truth|mly|n": 148,
+    "truth|mly|n_absent": 101,
+    "truth|mly|n_present": 47,
+    "truth|mly|precision": 1.0,
+    "truth|mly|precision_at_seattle_prevalence": 1.0,
+    "truth|mly|recall": 0.19801980198019803,
+    "truth|mly|specificity": 1.0,
+    "truth|paired|auc_gsv": 0.7897565255538496,
+    "truth|paired|auc_gsv_minus_mly": 0.0973897784601887,
+    "truth|paired|auc_mly": 0.6923667470936609,
+    "truth|paired|n": 144,
+    "truth|paired|recall_gsv": 0.27835051546391754,
+    "truth|paired|recall_gsv_minus_mly": 0.08247422680412372,
+    "truth|paired|recall_mly": 0.1958762886597938,
+    "truth|paired|specificity_gsv": 0.9787234042553191,
+    "truth|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth|paired|specificity_mly": 1.0
+   }
+  },
+  "test": {
+   "ci95": {
+    "control|street_mean_gsv|auc": [
+     0.7465463709863426,
+     0.880843696556008
+    ],
+    "control|street_mean_mly|auc": [
+     0.6130141195155754,
+     0.817708998849987
+    ],
+    "control|swap_gsv|auc": [
+     0.6490267302573203,
+     0.8039227357609711
+    ],
+    "control|swap_mly|auc": [
+     0.5759061298344682,
+     0.7451029924164788
+    ],
+    "control|waytype_prior|auc": [
+     0.4563773601197329,
+     0.6440231249732596
+    ],
+    "coverage|both": [
+     0.9319727891156463,
+     1.0
+    ],
+    "coverage|gsv": [
+     0.9319727891156463,
+     1.0
+    ],
+    "coverage|mly": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|gsv|auc": [
+     0.7245676357968537,
+     0.8684233963935265
+    ],
+    "truth_2lab|gsv|baseline_precision": [
+     0.5611510791366906,
+     0.7552525252525252
+    ],
+    "truth_2lab|gsv|n": [
+     130.0,
+     147.0
+    ],
+    "truth_2lab|gsv|n_absent": [
+     78.0,
+     106.0
+    ],
+    "truth_2lab|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_2lab|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth_2lab|gsv|precision_at_seattle_prevalence": [
+     0.4245329924020099,
+     1.0
+    ],
+    "truth_2lab|gsv|recall": [
+     0.2022415162864601,
+     0.38711323238973
+    ],
+    "truth_2lab|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly@mlytau|recall": [
+     0.0,
+     0.07142857142857142
+    ],
+    "truth_2lab|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|auc": [
+     0.5999475689086919,
+     0.7701827842945774
+    ],
+    "truth_2lab|mly|baseline_precision": [
+     0.5714034205231387,
+     0.760288862418106
+    ],
+    "truth_2lab|mly|n": [
+     135.0,
+     148.0
+    ],
+    "truth_2lab|mly|n_absent": [
+     81.0,
+     109.0
+    ],
+    "truth_2lab|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_2lab|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|mly|recall": [
+     0.11701782260292899,
+     0.29130381484750395
+    ],
+    "truth_2lab|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_2lab|paired|auc_gsv": [
+     0.7245676357968537,
+     0.8684233963935265
+    ],
+    "truth_2lab|paired|auc_gsv_minus_mly": [
+     0.009824045407636811,
+     0.2052692178024296
+    ],
+    "truth_2lab|paired|auc_mly": [
+     0.6031704083748903,
+     0.7733782572921233
+    ],
+    "truth_2lab|paired|n": [
+     130.0,
+     147.0
+    ],
+    "truth_2lab|paired|recall_gsv": [
+     0.2022415162864601,
+     0.38711323238973
+    ],
+    "truth_2lab|paired|recall_gsv_minus_mly": [
+     -0.01284246575342464,
+     0.1919191919191919
+    ],
+    "truth_2lab|paired|recall_mly": [
+     0.12086919104991395,
+     0.3010752688172043
+    ],
+    "truth_2lab|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_2lab|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth_2lab|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|gsv|auc": [
+     0.7106218515074013,
+     0.8565030874172367
+    ],
+    "truth_dir|gsv|baseline_precision": [
+     0.570398082942097,
+     0.7567614489489489
+    ],
+    "truth_dir|gsv|n": [
+     140.0,
+     152.0
+    ],
+    "truth_dir|gsv|n_absent": [
+     83.0,
+     112.0
+    ],
+    "truth_dir|gsv|n_present": [
+     36.0,
+     63.0
+    ],
+    "truth_dir|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth_dir|gsv|precision_at_seattle_prevalence": [
+     0.4180529026620071,
+     1.0
+    ],
+    "truth_dir|gsv|recall": [
+     0.18888364779874214,
+     0.36843671679197987
+    ],
+    "truth_dir|gsv|specificity": [
+     0.9272727272727272,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly@mlytau|recall": [
+     0.0,
+     0.0660377358490566
+    ],
+    "truth_dir|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|auc": [
+     0.6046093181156255,
+     0.7716825955743778
+    ],
+    "truth_dir|mly|baseline_precision": [
+     0.5816838897721252,
+     0.761628616242593
+    ],
+    "truth_dir|mly|n": [
+     147.0,
+     154.0
+    ],
+    "truth_dir|mly|n_absent": [
+     88.0,
+     115.0
+    ],
+    "truth_dir|mly|n_present": [
+     36.0,
+     63.0
+    ],
+    "truth_dir|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|mly|recall": [
+     0.12631323454266735,
+     0.2920378840608531
+    ],
+    "truth_dir|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dir|paired|auc_gsv": [
+     0.7106218515074013,
+     0.8565030874172367
+    ],
+    "truth_dir|paired|auc_gsv_minus_mly": [
+     -0.005500316637066712,
+     0.193681471074987
+    ],
+    "truth_dir|paired|auc_mly": [
+     0.604268207439248,
+     0.7740432403747621
+    ],
+    "truth_dir|paired|n": [
+     140.0,
+     152.0
+    ],
+    "truth_dir|paired|recall_gsv": [
+     0.18888364779874214,
+     0.36843671679197987
+    ],
+    "truth_dir|paired|recall_gsv_minus_mly": [
+     -0.030023195876288683,
+     0.1717511655011653
+    ],
+    "truth_dir|paired|recall_mly": [
+     0.125,
+     0.29347826086956524
+    ],
+    "truth_dir|paired|specificity_gsv": [
+     0.9272727272727272,
+     1.0
+    ],
+    "truth_dir|paired|specificity_gsv_minus_mly": [
+     -0.07272727272727275,
+     0.0
+    ],
+    "truth_dir|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|gsv|auc": [
+     0.7164173817300338,
+     0.8585716516103715
+    ],
+    "truth_dropdis|gsv|baseline_precision": [
+     0.5755395683453237,
+     0.7651220905326288
+    ],
+    "truth_dropdis|gsv|n": [
+     136.0,
+     150.0
+    ],
+    "truth_dropdis|gsv|n_absent": [
+     82.0,
+     111.0
+    ],
+    "truth_dropdis|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_dropdis|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth_dropdis|gsv|precision_at_seattle_prevalence": [
+     0.41070075416398905,
+     1.0
+    ],
+    "truth_dropdis|gsv|recall": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth_dropdis|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly@mlytau|recall": [
+     0.0,
+     0.06666666666666667
+    ],
+    "truth_dropdis|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|auc": [
+     0.6049987725040916,
+     0.7696957851008215
+    ],
+    "truth_dropdis|mly|baseline_precision": [
+     0.5855140082348729,
+     0.770872844827586
+    ],
+    "truth_dropdis|mly|n": [
+     143.0,
+     152.0
+    ],
+    "truth_dropdis|mly|n_absent": [
+     87.0,
+     115.0
+    ],
+    "truth_dropdis|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_dropdis|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|mly|recall": [
+     0.11827956989247312,
+     0.2857142857142857
+    ],
+    "truth_dropdis|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_dropdis|paired|auc_gsv": [
+     0.7164173817300338,
+     0.8585716516103715
+    ],
+    "truth_dropdis|paired|auc_gsv_minus_mly": [
+     0.00565689607003172,
+     0.19800614851989742
+    ],
+    "truth_dropdis|paired|auc_mly": [
+     0.6045492272832784,
+     0.7715716386941588
+    ],
+    "truth_dropdis|paired|n": [
+     136.0,
+     150.0
+    ],
+    "truth_dropdis|paired|recall_gsv": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth_dropdis|paired|recall_gsv_minus_mly": [
+     -0.011775466284074618,
+     0.18181818181818182
+    ],
+    "truth_dropdis|paired|recall_mly": [
+     0.11494252873563218,
+     0.2871287128712871
+    ],
+    "truth_dropdis|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_dropdis|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth_dropdis|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_full|gsv|auc": [
+     0.815175567200215,
+     0.9468162100149677
+    ],
+    "truth_full|gsv|baseline_precision": [
+     0.43563210487715437,
+     0.6788990825688074
+    ],
+    "truth_full|gsv|n": [
+     93.0,
+     120.0
+    ],
+    "truth_full|gsv|n_absent": [
+     45.0,
+     75.0
+    ],
+    "truth_full|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_full|gsv|precision": [
+     0.85,
+     1.0
+    ],
+    "truth_full|gsv|precision_at_seattle_prevalence": [
+     0.4684932452756824,
+     1.0
+    ],
+    "truth_full|gsv|recall": [
+     0.24657037919396466,
+     0.4918097840228987
+    ],
+    "truth_full|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_full|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly@mlytau|recall": [
+     0.0,
+     0.109375
+    ],
+    "truth_full|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|auc": [
+     0.6515448771057719,
+     0.8312772369172506
+    ],
+    "truth_full|mly|baseline_precision": [
+     0.43563210487715437,
+     0.6788990825688074
+    ],
+    "truth_full|mly|n": [
+     93.0,
+     120.0
+    ],
+    "truth_full|mly|n_absent": [
+     45.0,
+     75.0
+    ],
+    "truth_full|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_full|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_full|mly|recall": [
+     0.1694915254237288,
+     0.4074074074074074
+    ],
+    "truth_full|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_full|paired|auc_gsv": [
+     0.815175567200215,
+     0.9468162100149677
+    ],
+    "truth_full|paired|auc_gsv_minus_mly": [
+     0.03843224155160537,
+     0.24787296383999743
+    ],
+    "truth_full|paired|auc_mly": [
+     0.6515448771057719,
+     0.8312772369172506
+    ],
+    "truth_full|paired|n": [
+     93.0,
+     120.0
+    ],
+    "truth_full|paired|recall_gsv": [
+     0.24657037919396466,
+     0.4918097840228987
+    ],
+    "truth_full|paired|recall_gsv_minus_mly": [
+     -0.06522630078403423,
+     0.23288812785388122
+    ],
+    "truth_full|paired|recall_mly": [
+     0.1694915254237288,
+     0.4074074074074074
+    ],
+    "truth_full|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_full|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth_full|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|gsv|auc": [
+     0.724019849319038,
+     0.8648526597241768
+    ],
+    "truth_mid|gsv|baseline_precision": [
+     0.5625,
+     0.7586206896551724
+    ],
+    "truth_mid|gsv|n": [
+     132.0,
+     147.0
+    ],
+    "truth_mid|gsv|n_absent": [
+     78.0,
+     108.0
+    ],
+    "truth_mid|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_mid|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth_mid|gsv|precision_at_seattle_prevalence": [
+     0.4240458722597103,
+     1.0
+    ],
+    "truth_mid|gsv|recall": [
+     0.20202020202020202,
+     0.38555707980436593
+    ],
+    "truth_mid|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly@mlytau|recall": [
+     0.0,
+     0.06931844347225415
+    ],
+    "truth_mid|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|auc": [
+     0.6146970403305815,
+     0.7782128688628962
+    ],
+    "truth_mid|mly|baseline_precision": [
+     0.5763676558752997,
+     0.7642857142857142
+    ],
+    "truth_mid|mly|n": [
+     138.0,
+     149.0
+    ],
+    "truth_mid|mly|n_absent": [
+     83.0,
+     111.0
+    ],
+    "truth_mid|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_mid|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|mly|recall": [
+     0.12359550561797752,
+     0.29592781557067266
+    ],
+    "truth_mid|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_mid|paired|auc_gsv": [
+     0.724019849319038,
+     0.8648526597241768
+    ],
+    "truth_mid|paired|auc_gsv_minus_mly": [
+     0.0037505696222842975,
+     0.1994326704824112
+    ],
+    "truth_mid|paired|auc_mly": [
+     0.614877810970044,
+     0.7822853328323198
+    ],
+    "truth_mid|paired|n": [
+     132.0,
+     147.0
+    ],
+    "truth_mid|paired|recall_gsv": [
+     0.20202020202020202,
+     0.38555707980436593
+    ],
+    "truth_mid|paired|recall_gsv_minus_mly": [
+     -0.012503955696202542,
+     0.18948684210526306
+    ],
+    "truth_mid|paired|recall_mly": [
+     0.11827956989247312,
+     0.29546614100185525
+    ],
+    "truth_mid|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_mid|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth_mid|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|gsv|auc": [
+     0.7201426024955436,
+     0.8581359044995407
+    ],
+    "truth_unk_absent|gsv|baseline_precision": [
+     0.5878378378378378,
+     0.773972602739726
+    ],
+    "truth_unk_absent|gsv|n": [
+     144.0,
+     154.0
+    ],
+    "truth_unk_absent|gsv|n_absent": [
+     87.0,
+     117.0
+    ],
+    "truth_unk_absent|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_unk_absent|gsv|precision": [
+     0.8845588235294117,
+     1.0
+    ],
+    "truth_unk_absent|gsv|precision_at_seattle_prevalence": [
+     0.4039037304749264,
+     1.0
+    ],
+    "truth_unk_absent|gsv|recall": [
+     0.1891891891891892,
+     0.36036036036036034
+    ],
+    "truth_unk_absent|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly@mlytau|recall": [
+     0.0,
+     0.06306306306306306
+    ],
+    "truth_unk_absent|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|auc": [
+     0.6141861030126335,
+     0.7723435718526713
+    ],
+    "truth_unk_absent|mly|baseline_precision": [
+     0.6038961038961039,
+     0.7857142857142857
+    ],
+    "truth_unk_absent|mly|n": [
+     154.0,
+     154.0
+    ],
+    "truth_unk_absent|mly|n_absent": [
+     93.0,
+     121.0
+    ],
+    "truth_unk_absent|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth_unk_absent|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|mly|recall": [
+     0.12149532710280374,
+     0.27722772277227725
+    ],
+    "truth_unk_absent|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_absent|paired|auc_gsv": [
+     0.7201426024955436,
+     0.8581359044995407
+    ],
+    "truth_unk_absent|paired|auc_gsv_minus_mly": [
+     0.008473829382627297,
+     0.18964537330083545
+    ],
+    "truth_unk_absent|paired|auc_mly": [
+     0.6129654421528651,
+     0.7738580976470664
+    ],
+    "truth_unk_absent|paired|n": [
+     144.0,
+     154.0
+    ],
+    "truth_unk_absent|paired|recall_gsv": [
+     0.1891891891891892,
+     0.36036036036036034
+    ],
+    "truth_unk_absent|paired|recall_gsv_minus_mly": [
+     -0.01801801801801803,
+     0.17171717171717174
+    ],
+    "truth_unk_absent|paired|recall_mly": [
+     0.11650485436893204,
+     0.27722772277227725
+    ],
+    "truth_unk_absent|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth_unk_absent|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth_unk_absent|paired|specificity_mly": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_present|gsv|auc": [
+     0.6839653009414597,
+     0.8347625473484848
+    ],
+    "truth_unk_present|gsv|baseline_precision": [
+     0.5533333333333333,
+     0.7368421052631579
+    ],
+    "truth_unk_present|gsv|n": [
+     144.0,
+     154.0
+    ],
+    "truth_unk_present|gsv|n_absent": [
+     82.0,
+     111.0
+    ],
+    "truth_unk_present|gsv|n_present": [
+     39.0,
+     67.0
+    ],
+    "truth_unk_present|gsv|precision": [
+     0.8181818181818182,
+     1.0
+    ],
+    "truth_unk_present|gsv|precision_at_seattle_prevalence": [
+     0.34951920415716875,
+     1.0
+    ],
+    "truth_unk_present|gsv|recall": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth_unk_present|gsv|specificity": [
+     0.8979591836734694,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_present|mly@mlytau|recall": [
+     0.0,
+     0.06666666666666667
+    ],
+    "truth_unk_present|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth_unk_present|mly|auc": [
+     0.5831193274582188,
+     0.7467107660733466
+    ],
+    "truth_unk_present|mly|baseline_precision": [
+     0.564935064935065,
+     0.7467532467532467
+    ],
+    "truth_unk_present|mly|n": [
+     154.0,
+     154.0
+    ],
+    "truth_unk_present|mly|n_absent": [
+     87.0,
+     115.0
+    ],
+    "truth_unk_present|mly|n_present": [
+     39.0,
+     67.0
+    ],
+    "truth_unk_present|mly|precision": [
+     0.8333333333333334,
+     1.0
+    ],
+    "truth_unk_present|mly|precision_at_seattle_prevalence": [
+     0.3593171674415549,
+     1.0
+    ],
+    "truth_unk_present|mly|recall": [
+     0.11827956989247312,
+     0.2857142857142857
+    ],
+    "truth_unk_present|mly|specificity": [
+     0.9374751984126984,
+     1.0
+    ],
+    "truth_unk_present|paired|auc_gsv": [
+     0.6839653009414597,
+     0.8347625473484848
+    ],
+    "truth_unk_present|paired|auc_gsv_minus_mly": [
+     -0.008827383880604382,
+     0.1965882352941174
+    ],
+    "truth_unk_present|paired|auc_mly": [
+     0.5811402794121933,
+     0.7492906132718534
+    ],
+    "truth_unk_present|paired|n": [
+     144.0,
+     154.0
+    ],
+    "truth_unk_present|paired|recall_gsv": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth_unk_present|paired|recall_gsv_minus_mly": [
+     -0.011775466284074618,
+     0.18181818181818182
+    ],
+    "truth_unk_present|paired|recall_mly": [
+     0.11494252873563218,
+     0.2871287128712871
+    ],
+    "truth_unk_present|paired|specificity_gsv": [
+     0.8979591836734694,
+     1.0
+    ],
+    "truth_unk_present|paired|specificity_gsv_minus_mly": [
+     -0.09090909090909094,
+     0.04166666666666663
+    ],
+    "truth_unk_present|paired|specificity_mly": [
+     0.9374751984126984,
+     1.0
+    ],
+    "truth|gsv|auc": [
+     0.7164173817300338,
+     0.8585716516103715
+    ],
+    "truth|gsv|baseline_precision": [
+     0.5755395683453237,
+     0.7651220905326288
+    ],
+    "truth|gsv|n": [
+     136.0,
+     150.0
+    ],
+    "truth|gsv|n_absent": [
+     82.0,
+     111.0
+    ],
+    "truth|gsv|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth|gsv|precision": [
+     0.88,
+     1.0
+    ],
+    "truth|gsv|precision_at_seattle_prevalence": [
+     0.41070075416398905,
+     1.0
+    ],
+    "truth|gsv|recall": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth|gsv|specificity": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth|mly@mlytau|precision": [
+     1.0,
+     1.0
+    ],
+    "truth|mly@mlytau|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth|mly@mlytau|recall": [
+     0.0,
+     0.06666666666666667
+    ],
+    "truth|mly@mlytau|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|auc": [
+     0.6049987725040916,
+     0.7696957851008215
+    ],
+    "truth|mly|baseline_precision": [
+     0.5855140082348729,
+     0.770872844827586
+    ],
+    "truth|mly|n": [
+     143.0,
+     152.0
+    ],
+    "truth|mly|n_absent": [
+     87.0,
+     115.0
+    ],
+    "truth|mly|n_present": [
+     33.0,
+     61.0
+    ],
+    "truth|mly|precision": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|precision_at_seattle_prevalence": [
+     1.0,
+     1.0
+    ],
+    "truth|mly|recall": [
+     0.11827956989247312,
+     0.2857142857142857
+    ],
+    "truth|mly|specificity": [
+     1.0,
+     1.0
+    ],
+    "truth|paired|auc_gsv": [
+     0.7164173817300338,
+     0.8585716516103715
+    ],
+    "truth|paired|auc_gsv_minus_mly": [
+     0.00565689607003172,
+     0.19800614851989742
+    ],
+    "truth|paired|auc_mly": [
+     0.6045492272832784,
+     0.7715716386941588
+    ],
+    "truth|paired|n": [
+     136.0,
+     150.0
+    ],
+    "truth|paired|recall_gsv": [
+     0.19148936170212766,
+     0.3711641807413905
+    ],
+    "truth|paired|recall_gsv_minus_mly": [
+     -0.011775466284074618,
+     0.18181818181818182
+    ],
+    "truth|paired|recall_mly": [
+     0.11494252873563218,
+     0.2871287128712871
+    ],
+    "truth|paired|specificity_gsv": [
+     0.9244920174165457,
+     1.0
+    ],
+    "truth|paired|specificity_gsv_minus_mly": [
+     -0.07550798258345426,
+     0.0
+    ],
+    "truth|paired|specificity_mly": [
+     1.0,
+     1.0
+    ]
+   },
+   "n_faces": 154,
+   "n_streets": 77,
+   "point": {
+    "control|street_mean_gsv|auc": 0.8209037069532792,
+    "control|street_mean_mly|auc": 0.7247735411839056,
+    "control|swap_gsv|auc": 0.7305330116253564,
+    "control|swap_mly|auc": 0.6678955129555508,
+    "control|waytype_prior|auc": 0.543501158626501,
+    "coverage|both": 0.972972972972973,
+    "coverage|gsv": 0.972972972972973,
+    "coverage|mly": 1.0,
+    "truth_2lab|gsv|auc": 0.7984505087881592,
+    "truth_2lab|gsv|baseline_precision": 0.6618705035971223,
+    "truth_2lab|gsv|n": 139,
+    "truth_2lab|gsv|n_absent": 92,
+    "truth_2lab|gsv|n_present": 47,
+    "truth_2lab|gsv|precision": 0.9642857142857143,
+    "truth_2lab|gsv|precision_at_seattle_prevalence": 0.7436918891265387,
+    "truth_2lab|gsv|recall": 0.29347826086956524,
+    "truth_2lab|gsv|specificity": 0.9787234042553191,
+    "truth_2lab|mly@mlytau|precision": 1.0,
+    "truth_2lab|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_2lab|mly@mlytau|recall": 0.031578947368421054,
+    "truth_2lab|mly@mlytau|specificity": 1.0,
+    "truth_2lab|mly|auc": 0.6903695408734603,
+    "truth_2lab|mly|baseline_precision": 0.6690140845070423,
+    "truth_2lab|mly|n": 142,
+    "truth_2lab|mly|n_absent": 95,
+    "truth_2lab|mly|n_present": 47,
+    "truth_2lab|mly|precision": 1.0,
+    "truth_2lab|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_2lab|mly|recall": 0.2,
+    "truth_2lab|mly|specificity": 1.0,
+    "truth_2lab|paired|auc_gsv": 0.7984505087881592,
+    "truth_2lab|paired|auc_gsv_minus_mly": 0.10407030527289551,
+    "truth_2lab|paired|auc_mly": 0.6943802035152636,
+    "truth_2lab|paired|n": 139,
+    "truth_2lab|paired|recall_gsv": 0.29347826086956524,
+    "truth_2lab|paired|recall_gsv_minus_mly": 0.08695652173913046,
+    "truth_2lab|paired|recall_mly": 0.20652173913043478,
+    "truth_2lab|paired|specificity_gsv": 0.9787234042553191,
+    "truth_2lab|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth_2lab|paired|specificity_mly": 1.0,
+    "truth_dir|gsv|auc": 0.784777176176593,
+    "truth_dir|gsv|baseline_precision": 0.6666666666666666,
+    "truth_dir|gsv|n": 147,
+    "truth_dir|gsv|n_absent": 98,
+    "truth_dir|gsv|n_present": 49,
+    "truth_dir|gsv|precision": 0.9642857142857143,
+    "truth_dir|gsv|precision_at_seattle_prevalence": 0.739571061698698,
+    "truth_dir|gsv|recall": 0.2755102040816326,
+    "truth_dir|gsv|specificity": 0.9795918367346939,
+    "truth_dir|mly@mlytau|precision": 1.0,
+    "truth_dir|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_dir|mly@mlytau|recall": 0.029411764705882353,
+    "truth_dir|mly@mlytau|specificity": 1.0,
+    "truth_dir|mly|auc": 0.6929771908763506,
+    "truth_dir|mly|baseline_precision": 0.6754966887417219,
+    "truth_dir|mly|n": 151,
+    "truth_dir|mly|n_absent": 102,
+    "truth_dir|mly|n_present": 49,
+    "truth_dir|mly|precision": 1.0,
+    "truth_dir|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_dir|mly|recall": 0.20588235294117646,
+    "truth_dir|mly|specificity": 1.0,
+    "truth_dir|paired|auc_gsv": 0.784777176176593,
+    "truth_dir|paired|auc_gsv_minus_mly": 0.09100374843815073,
+    "truth_dir|paired|auc_mly": 0.6937734277384423,
+    "truth_dir|paired|n": 147,
+    "truth_dir|paired|recall_gsv": 0.2755102040816326,
+    "truth_dir|paired|recall_gsv_minus_mly": 0.0714285714285714,
+    "truth_dir|paired|recall_mly": 0.20408163265306123,
+    "truth_dir|paired|specificity_gsv": 0.9795918367346939,
+    "truth_dir|paired|specificity_gsv_minus_mly": -0.020408163265306145,
+    "truth_dir|paired|specificity_mly": 1.0,
+    "truth_dropdis|gsv|auc": 0.7897565255538496,
+    "truth_dropdis|gsv|baseline_precision": 0.6736111111111112,
+    "truth_dropdis|gsv|n": 144,
+    "truth_dropdis|gsv|n_absent": 97,
+    "truth_dropdis|gsv|n_present": 47,
+    "truth_dropdis|gsv|precision": 0.9642857142857143,
+    "truth_dropdis|gsv|precision_at_seattle_prevalence": 0.7334747410155015,
+    "truth_dropdis|gsv|recall": 0.27835051546391754,
+    "truth_dropdis|gsv|specificity": 0.9787234042553191,
+    "truth_dropdis|mly@mlytau|precision": 1.0,
+    "truth_dropdis|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_dropdis|mly@mlytau|recall": 0.0297029702970297,
+    "truth_dropdis|mly@mlytau|specificity": 1.0,
+    "truth_dropdis|mly|auc": 0.6917000210659364,
+    "truth_dropdis|mly|baseline_precision": 0.6824324324324325,
+    "truth_dropdis|mly|n": 148,
+    "truth_dropdis|mly|n_absent": 101,
+    "truth_dropdis|mly|n_present": 47,
+    "truth_dropdis|mly|precision": 1.0,
+    "truth_dropdis|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_dropdis|mly|recall": 0.19801980198019803,
+    "truth_dropdis|mly|specificity": 1.0,
+    "truth_dropdis|paired|auc_gsv": 0.7897565255538496,
+    "truth_dropdis|paired|auc_gsv_minus_mly": 0.0973897784601887,
+    "truth_dropdis|paired|auc_mly": 0.6923667470936609,
+    "truth_dropdis|paired|n": 144,
+    "truth_dropdis|paired|recall_gsv": 0.27835051546391754,
+    "truth_dropdis|paired|recall_gsv_minus_mly": 0.08247422680412372,
+    "truth_dropdis|paired|recall_mly": 0.1958762886597938,
+    "truth_dropdis|paired|specificity_gsv": 0.9787234042553191,
+    "truth_dropdis|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth_dropdis|paired|specificity_mly": 1.0,
+    "truth_full|gsv|auc": 0.8856382978723404,
+    "truth_full|gsv|baseline_precision": 0.5607476635514018,
+    "truth_full|gsv|n": 107,
+    "truth_full|gsv|n_absent": 60,
+    "truth_full|gsv|n_present": 47,
+    "truth_full|gsv|precision": 0.9565217391304348,
+    "truth_full|gsv|precision_at_seattle_prevalence": 0.7837908769904285,
+    "truth_full|gsv|recall": 0.36666666666666664,
+    "truth_full|gsv|specificity": 0.9787234042553191,
+    "truth_full|mly@mlytau|precision": 1.0,
+    "truth_full|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_full|mly@mlytau|recall": 0.05,
+    "truth_full|mly@mlytau|specificity": 1.0,
+    "truth_full|mly|auc": 0.7462765957446809,
+    "truth_full|mly|baseline_precision": 0.5607476635514018,
+    "truth_full|mly|n": 107,
+    "truth_full|mly|n_absent": 60,
+    "truth_full|mly|n_present": 47,
+    "truth_full|mly|precision": 1.0,
+    "truth_full|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_full|mly|recall": 0.2833333333333333,
+    "truth_full|mly|specificity": 1.0,
+    "truth_full|paired|auc_gsv": 0.8856382978723404,
+    "truth_full|paired|auc_gsv_minus_mly": 0.13936170212765953,
+    "truth_full|paired|auc_mly": 0.7462765957446809,
+    "truth_full|paired|n": 107,
+    "truth_full|paired|recall_gsv": 0.36666666666666664,
+    "truth_full|paired|recall_gsv_minus_mly": 0.08333333333333331,
+    "truth_full|paired|recall_mly": 0.2833333333333333,
+    "truth_full|paired|specificity_gsv": 0.9787234042553191,
+    "truth_full|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth_full|paired|specificity_mly": 1.0,
+    "truth_mid|gsv|auc": 0.7983299016243423,
+    "truth_mid|gsv|baseline_precision": 0.6642857142857143,
+    "truth_mid|gsv|n": 140,
+    "truth_mid|gsv|n_absent": 93,
+    "truth_mid|gsv|n_present": 47,
+    "truth_mid|gsv|precision": 0.9642857142857143,
+    "truth_mid|gsv|precision_at_seattle_prevalence": 0.7416257511347077,
+    "truth_mid|gsv|recall": 0.2903225806451613,
+    "truth_mid|gsv|specificity": 0.9787234042553191,
+    "truth_mid|mly@mlytau|precision": 1.0,
+    "truth_mid|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_mid|mly@mlytau|recall": 0.030927835051546393,
+    "truth_mid|mly@mlytau|specificity": 1.0,
+    "truth_mid|mly|auc": 0.70026321561746,
+    "truth_mid|mly|baseline_precision": 0.6736111111111112,
+    "truth_mid|mly|n": 144,
+    "truth_mid|mly|n_absent": 97,
+    "truth_mid|mly|n_present": 47,
+    "truth_mid|mly|precision": 1.0,
+    "truth_mid|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_mid|mly|recall": 0.20618556701030927,
+    "truth_mid|mly|specificity": 1.0,
+    "truth_mid|paired|auc_gsv": 0.7983299016243423,
+    "truth_mid|paired|auc_gsv_minus_mly": 0.09700297414779224,
+    "truth_mid|paired|auc_mly": 0.70132692747655,
+    "truth_mid|paired|n": 140,
+    "truth_mid|paired|recall_gsv": 0.2903225806451613,
+    "truth_mid|paired|recall_gsv_minus_mly": 0.08602150537634409,
+    "truth_mid|paired|recall_mly": 0.20430107526881722,
+    "truth_mid|paired|specificity_gsv": 0.9787234042553191,
+    "truth_mid|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth_mid|paired|specificity_mly": 1.0,
+    "truth_unk_absent|gsv|auc": 0.7912621359223301,
+    "truth_unk_absent|gsv|baseline_precision": 0.6866666666666666,
+    "truth_unk_absent|gsv|n": 150,
+    "truth_unk_absent|gsv|n_absent": 103,
+    "truth_unk_absent|gsv|n_present": 47,
+    "truth_unk_absent|gsv|precision": 0.9655172413793104,
+    "truth_unk_absent|gsv|precision_at_seattle_prevalence": 0.7288258886344307,
+    "truth_unk_absent|gsv|recall": 0.27184466019417475,
+    "truth_unk_absent|gsv|specificity": 0.9787234042553191,
+    "truth_unk_absent|mly@mlytau|precision": 1.0,
+    "truth_unk_absent|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_unk_absent|mly@mlytau|recall": 0.028037383177570093,
+    "truth_unk_absent|mly@mlytau|specificity": 1.0,
+    "truth_unk_absent|mly|auc": 0.6954662954861801,
+    "truth_unk_absent|mly|baseline_precision": 0.6948051948051948,
+    "truth_unk_absent|mly|n": 154,
+    "truth_unk_absent|mly|n_absent": 107,
+    "truth_unk_absent|mly|n_present": 47,
+    "truth_unk_absent|mly|precision": 1.0,
+    "truth_unk_absent|mly|precision_at_seattle_prevalence": 1.0,
+    "truth_unk_absent|mly|recall": 0.19626168224299065,
+    "truth_unk_absent|mly|specificity": 1.0,
+    "truth_unk_absent|paired|auc_gsv": 0.7912621359223301,
+    "truth_unk_absent|paired|auc_gsv_minus_mly": 0.0950216897335261,
+    "truth_unk_absent|paired|auc_mly": 0.696240446188804,
+    "truth_unk_absent|paired|n": 150,
+    "truth_unk_absent|paired|recall_gsv": 0.27184466019417475,
+    "truth_unk_absent|paired|recall_gsv_minus_mly": 0.07766990291262135,
+    "truth_unk_absent|paired|recall_mly": 0.1941747572815534,
+    "truth_unk_absent|paired|specificity_gsv": 0.9787234042553191,
+    "truth_unk_absent|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth_unk_absent|paired|specificity_mly": 1.0,
+    "truth_unk_present|gsv|auc": 0.7625948259093561,
+    "truth_unk_present|gsv|baseline_precision": 0.6466666666666666,
+    "truth_unk_present|gsv|n": 150,
+    "truth_unk_present|gsv|n_absent": 97,
+    "truth_unk_present|gsv|n_present": 53,
+    "truth_unk_present|gsv|precision": 0.9310344827586207,
+    "truth_unk_present|gsv|precision_at_seattle_prevalence": 0.6080972916880943,
+    "truth_unk_present|gsv|recall": 0.27835051546391754,
+    "truth_unk_present|gsv|specificity": 0.9622641509433962,
+    "truth_unk_present|mly@mlytau|precision": 1.0,
+    "truth_unk_present|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth_unk_present|mly@mlytau|recall": 0.0297029702970297,
+    "truth_unk_present|mly@mlytau|specificity": 1.0,
+    "truth_unk_present|mly|auc": 0.6690640762189426,
+    "truth_unk_present|mly|baseline_precision": 0.6558441558441559,
+    "truth_unk_present|mly|n": 154,
+    "truth_unk_present|mly|n_absent": 101,
+    "truth_unk_present|mly|n_present": 53,
+    "truth_unk_present|mly|precision": 0.9523809523809523,
+    "truth_unk_present|mly|precision_at_seattle_prevalence": 0.6882508073517706,
+    "truth_unk_present|mly|recall": 0.19801980198019803,
+    "truth_unk_present|mly|specificity": 0.9811320754716981,
+    "truth_unk_present|paired|auc_gsv": 0.7625948259093561,
+    "truth_unk_present|paired|auc_gsv_minus_mly": 0.09278350515463918,
+    "truth_unk_present|paired|auc_mly": 0.6698113207547169,
+    "truth_unk_present|paired|n": 150,
+    "truth_unk_present|paired|recall_gsv": 0.27835051546391754,
+    "truth_unk_present|paired|recall_gsv_minus_mly": 0.08247422680412372,
+    "truth_unk_present|paired|recall_mly": 0.1958762886597938,
+    "truth_unk_present|paired|specificity_gsv": 0.9622641509433962,
+    "truth_unk_present|paired|specificity_gsv_minus_mly": -0.018867924528301883,
+    "truth_unk_present|paired|specificity_mly": 0.9811320754716981,
+    "truth|gsv|auc": 0.7897565255538496,
+    "truth|gsv|baseline_precision": 0.6736111111111112,
+    "truth|gsv|n": 144,
+    "truth|gsv|n_absent": 97,
+    "truth|gsv|n_present": 47,
+    "truth|gsv|precision": 0.9642857142857143,
+    "truth|gsv|precision_at_seattle_prevalence": 0.7334747410155015,
+    "truth|gsv|recall": 0.27835051546391754,
+    "truth|gsv|specificity": 0.9787234042553191,
+    "truth|mly@mlytau|precision": 1.0,
+    "truth|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth|mly@mlytau|recall": 0.0297029702970297,
+    "truth|mly@mlytau|specificity": 1.0,
+    "truth|mly|auc": 0.6917000210659364,
+    "truth|mly|baseline_precision": 0.6824324324324325,
+    "truth|mly|n": 148,
+    "truth|mly|n_absent": 101,
+    "truth|mly|n_present": 47,
+    "truth|mly|precision": 1.0,
+    "truth|mly|precision_at_seattle_prevalence": 1.0,
+    "truth|mly|recall": 0.19801980198019803,
+    "truth|mly|specificity": 1.0,
+    "truth|paired|auc_gsv": 0.7897565255538496,
+    "truth|paired|auc_gsv_minus_mly": 0.0973897784601887,
+    "truth|paired|auc_mly": 0.6923667470936609,
+    "truth|paired|n": 144,
+    "truth|paired|recall_gsv": 0.27835051546391754,
+    "truth|paired|recall_gsv_minus_mly": 0.08247422680412372,
+    "truth|paired|recall_mly": 0.1958762886597938,
+    "truth|paired|specificity_gsv": 0.9787234042553191,
+    "truth|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth|paired|specificity_mly": 1.0
+   },
+   "refit_on_test_streets": {
+    "truth_2lab|gsv@refit|auc": 0.7984505087881592,
+    "truth_2lab|gsv@refit|n": 139,
+    "truth_2lab|gsv@refit|precision": 0.85,
+    "truth_2lab|gsv@refit|recall": 0.7391304347826086,
+    "truth_2lab|gsv@refit|specificity": 0.7446808510638298,
+    "truth_2lab|mly@refit|auc": 0.6903695408734603,
+    "truth_2lab|mly@refit|n": 142,
+    "truth_2lab|mly@refit|precision": 0.7532467532467533,
+    "truth_2lab|mly@refit|recall": 0.6105263157894737,
+    "truth_2lab|mly@refit|specificity": 0.5957446808510638,
+    "truth_dir|gsv@refit|auc": 0.784777176176593,
+    "truth_dir|gsv@refit|n": 147,
+    "truth_dir|gsv@refit|precision": 0.8372093023255814,
+    "truth_dir|gsv@refit|recall": 0.7346938775510204,
+    "truth_dir|gsv@refit|specificity": 0.7142857142857143,
+    "truth_dir|mly@refit|auc": 0.6929771908763506,
+    "truth_dir|mly@refit|n": 151,
+    "truth_dir|mly@refit|precision": 0.7619047619047619,
+    "truth_dir|mly@refit|recall": 0.6274509803921569,
+    "truth_dir|mly@refit|specificity": 0.5918367346938775,
+    "truth_dropdis|gsv@refit|auc": 0.7897565255538496,
+    "truth_dropdis|gsv@refit|n": 144,
+    "truth_dropdis|gsv@refit|precision": 0.8554216867469879,
+    "truth_dropdis|gsv@refit|recall": 0.7319587628865979,
+    "truth_dropdis|gsv@refit|specificity": 0.7446808510638298,
+    "truth_dropdis|mly@refit|auc": 0.6917000210659364,
+    "truth_dropdis|mly@refit|n": 148,
+    "truth_dropdis|mly@refit|precision": 0.7682926829268293,
+    "truth_dropdis|mly@refit|recall": 0.6237623762376238,
+    "truth_dropdis|mly@refit|specificity": 0.5957446808510638,
+    "truth_full|gsv@refit|auc": 0.8856382978723404,
+    "truth_full|gsv@refit|n": 107,
+    "truth_full|gsv@refit|precision": 0.8125,
+    "truth_full|gsv@refit|recall": 0.8666666666666667,
+    "truth_full|gsv@refit|specificity": 0.7446808510638298,
+    "truth_full|mly@refit|auc": 0.7462765957446809,
+    "truth_full|mly@refit|n": 107,
+    "truth_full|mly@refit|precision": 0.6779661016949152,
+    "truth_full|mly@refit|recall": 0.6666666666666666,
+    "truth_full|mly@refit|specificity": 0.5957446808510638,
+    "truth_mid|gsv@refit|auc": 0.7983299016243423,
+    "truth_mid|gsv@refit|n": 140,
+    "truth_mid|gsv@refit|precision": 0.8518518518518519,
+    "truth_mid|gsv@refit|recall": 0.7419354838709677,
+    "truth_mid|gsv@refit|specificity": 0.7446808510638298,
+    "truth_mid|mly@refit|auc": 0.70026321561746,
+    "truth_mid|mly@refit|n": 144,
+    "truth_mid|mly@refit|precision": 0.7654320987654321,
+    "truth_mid|mly@refit|recall": 0.6391752577319587,
+    "truth_mid|mly@refit|specificity": 0.5957446808510638,
+    "truth_unk_absent|gsv@refit|auc": 0.7912621359223301,
+    "truth_unk_absent|gsv@refit|n": 150,
+    "truth_unk_absent|gsv@refit|precision": 0.8620689655172413,
+    "truth_unk_absent|gsv@refit|recall": 0.7281553398058253,
+    "truth_unk_absent|gsv@refit|specificity": 0.7446808510638298,
+    "truth_unk_absent|mly@refit|auc": 0.6954662954861801,
+    "truth_unk_absent|mly@refit|n": 154,
+    "truth_unk_absent|mly@refit|precision": 0.7790697674418605,
+    "truth_unk_absent|mly@refit|recall": 0.6261682242990654,
+    "truth_unk_absent|mly@refit|specificity": 0.5957446808510638,
+    "truth_unk_present|gsv@refit|auc": 0.7625948259093561,
+    "truth_unk_present|gsv@refit|n": 150,
+    "truth_unk_present|gsv@refit|precision": 0.8160919540229885,
+    "truth_unk_present|gsv@refit|recall": 0.7319587628865979,
+    "truth_unk_present|gsv@refit|specificity": 0.6981132075471698,
+    "truth_unk_present|mly@refit|auc": 0.6690640762189426,
+    "truth_unk_present|mly@refit|n": 154,
+    "truth_unk_present|mly@refit|precision": 0.7325581395348837,
+    "truth_unk_present|mly@refit|recall": 0.6237623762376238,
+    "truth_unk_present|mly@refit|specificity": 0.5660377358490566,
+    "truth|gsv@refit|auc": 0.7897565255538496,
+    "truth|gsv@refit|n": 144,
+    "truth|gsv@refit|precision": 0.8554216867469879,
+    "truth|gsv@refit|recall": 0.7319587628865979,
+    "truth|gsv@refit|specificity": 0.7446808510638298,
+    "truth|mly@refit|auc": 0.6917000210659364,
+    "truth|mly@refit|n": 148,
+    "truth|mly@refit|precision": 0.7682926829268293,
+    "truth|mly@refit|recall": 0.6237623762376238,
+    "truth|mly@refit|specificity": 0.5957446808510638
+   },
+   "seattle_tau_on_same_test_faces": {
+    "truth|gsv|auc": 0.7897565255538496,
+    "truth|gsv|baseline_precision": 0.6736111111111112,
+    "truth|gsv|n": 144,
+    "truth|gsv|n_absent": 97,
+    "truth|gsv|n_present": 47,
+    "truth|gsv|precision": 0.9642857142857143,
+    "truth|gsv|precision_at_seattle_prevalence": 0.7334747410155015,
+    "truth|gsv|recall": 0.27835051546391754,
+    "truth|gsv|specificity": 0.9787234042553191,
+    "truth|mly@mlytau|precision": 1.0,
+    "truth|mly@mlytau|precision_at_seattle_prevalence": 1.0,
+    "truth|mly@mlytau|recall": 0.0297029702970297,
+    "truth|mly@mlytau|specificity": 1.0,
+    "truth|mly|auc": 0.6917000210659364,
+    "truth|mly|baseline_precision": 0.6824324324324325,
+    "truth|mly|n": 148,
+    "truth|mly|n_absent": 101,
+    "truth|mly|n_present": 47,
+    "truth|mly|precision": 1.0,
+    "truth|mly|precision_at_seattle_prevalence": 1.0,
+    "truth|mly|recall": 0.19801980198019803,
+    "truth|mly|specificity": 1.0,
+    "truth|paired|auc_gsv": 0.7897565255538496,
+    "truth|paired|auc_gsv_minus_mly": 0.0973897784601887,
+    "truth|paired|auc_mly": 0.6923667470936609,
+    "truth|paired|n": 144,
+    "truth|paired|recall_gsv": 0.27835051546391754,
+    "truth|paired|recall_gsv_minus_mly": 0.08247422680412372,
+    "truth|paired|recall_mly": 0.1958762886597938,
+    "truth|paired|specificity_gsv": 0.9787234042553191,
+    "truth|paired|specificity_gsv_minus_mly": -0.021276595744680882,
+    "truth|paired|specificity_mly": 1.0
+   }
+  }
+ },
+ "pre_registered": {
+  "dev_fraction": 0.3,
+  "n_boot": 2000,
+  "pin_commit": "b90b8c1",
+  "pin_nz_sha256_lf": "493bc85cb2f8acd44a920dbcf3b4ab821ac48a6f8ed2cad45c2606e1d7607feb",
+  "r1_auc": 0.8,
+  "r2_recall": 0.5,
+  "r2_specificity": 0.9,
+  "seattle_prevalence": 0.17379746043660474,
+  "seattle_tau_gsv": 0.030465444287729196,
+  "seattle_tau_mly": 0.0019746121297602257,
+  "seed": 20261208,
+  "target_recall": 0.67
+ },
+ "readings": {
+  "all": {
+   "truth": {
+    "R1_gsv": "undetermined",
+    "R1_mly": "does not",
+    "R2_gsv": "fails",
+    "R2_mly": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   },
+   "truth_full": {
+    "R1_gsv": "transfers",
+    "R1_mly": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   }
+  },
+  "test": {
+   "truth": {
+    "R1_gsv": "undetermined",
+    "R1_mly": "does not",
+    "R2_gsv": "fails",
+    "R2_mly": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   },
+   "truth_full": {
+    "R1_gsv": "transfers",
+    "R1_mly": "undetermined",
+    "R2_gsv": "fails",
+    "R2_mly": "fails",
+    "R2_mly_at_seattle_mly_tau": "fails",
+    "R3": "GSV better"
+   }
+  }
+ }
+}
