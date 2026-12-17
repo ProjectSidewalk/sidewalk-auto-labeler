@@ -1,15 +1,34 @@
 {
- "rule": "per-view verdicts -> face: all no = absent; all yes or some interrupted only by driveways/trees/cars per Jon notes = present; mix of no and yes/some, or some throughout = partial; can't tell ignored; fewer than 2 determinate views = undetermined (truth unchanged)",
- "source": "truth_check_jonf_2026-12-17.json",
+ "rule": "per-view verdicts -> face. A 'some' counts as yes only when Jon's note blames occlusion (cars, trees, trailers) or a crossing (driveway, alley, the corner's curb ramps); can't tell is ignored. All yes = present; all no = absent; anything else (a 'some' with no such note, or yes and no mixed) = partial; fewer than 2 determinate views = undetermined (truth unchanged). Applied identically to both sheets.",
+ "source": [
+  "truth_check_jonf_2026-12-17.json",
+  "truth_check_present_jonf_2026-12-17.json"
+ ],
  "faces": {
-  "laurens:99:right": "present",
+  "laurens:99:right": "partial",
   "laurens:116:right": "present",
   "laurens:134:left": "undetermined",
   "seattle:5922:left": "partial",
   "seattle:186:left": "partial",
-  "seattle:25678:left": "undetermined"
+  "seattle:25678:left": "undetermined",
+  "seattle:6199:left": "present",
+  "seattle:11723:right": "present",
+  "seattle:18595:left": "present",
+  "seattle:16973:left": "present",
+  "seattle:25049:right": "present",
+  "laurens:131:right": "present",
+  "laurens:98:right": "present",
+  "laurens:82:left": "partial",
+  "laurens:46:left": "partial",
+  "laurens:67:left": "partial"
  },
  "notes": {
-  "laurens:134:left": "Jon re-checked all 9 expert NoSidewalk labels on this face on prod (gallery, 2026-12-17) and confirmed every one correct; the face keeps its labeled truth (full absent)."
+  "laurens:134:left": "Jon re-checked all 9 expert NoSidewalk labels on this face on prod (gallery, 2026-12-17) and confirmed every one correct; the face keeps its labeled truth (full absent).",
+  "laurens:99:right": "was 'present' in the first derivation; Mapillary s=17 and 42 m are 'some' with no note, so the written rule gives partial",
+  "laurens:82:left": "Mapillary s=89 'some' with no note; four can't-tell views at a concrete lot ('might be a sidewalk')",
+  "laurens:46:left": "GSV s=18-38 'some': the walk there runs away from the street (a cross-street walk), no sidewalk along the face",
+  "laurens:67:left": "GSV s=19 'some': sidewalk turns into a concrete parking lot; Mapillary s=65 'some' with no note",
+  "laurens:98:right": "GSV s=20 can't tell (a vehicle); Mapillary s=94 'some' ends at the corner's curb ramps = a crossing",
+  "seattle:25049:right": "four 'some' all noted 'cars partially occlude'"
  }
 }

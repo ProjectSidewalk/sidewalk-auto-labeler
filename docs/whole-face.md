@@ -189,15 +189,39 @@ one plain photo, with no segmentation and no hint of what the segmenter saw. His
 
 | face | Jon's views (along the block) | derived |
 |---|---|---|
-| laurens:99:right | GSV yes ×5; Mapillary some, some, yes, yes, yes | present |
+| laurens:99:right | GSV yes ×5; Mapillary some, some (no note), yes, yes, yes | partial |
 | laurens:116:right | yes or some in all 10; his notes: trees, driveways and parked cars interrupt it | present |
 | laurens:134:left | some in all 10; Mapillary s = 99 m yes (a walk running away from the street) | full absent: on prod Jon re-checked all 9 expert labels on this face and confirmed each one; truth unchanged |
 | seattle:5922:left | no, no, no, yes, yes | partial |
 | seattle:186:left | can't tell, no, yes, yes, yes | partial |
 | seattle:25678:left | no, then can't tell ×4 | undetermined (unchanged) |
 
-So two Laurens-dev faces labeled full absent have a sidewalk along the whole face: 2 of the 23 Laurens
-dev full-absent faces (21 of them scored on GSV, all 23 on Mapillary).
+So of the 23 Laurens-dev full-absent faces (21 scored on GSV, all 23 on Mapillary), one has a
+sidewalk along the whole face and one is partial.
+
+**The symmetric check.** Correcting only the baseline's misses would favour the baseline, because it
+scored those faces high (Neon's second review). So Jon rated, on a second sheet built the same way
+(`truth-sheet --set present`, random face order, no labels or scores shown), the 10 lowest-scoring dev
+faces labeled full present: 5 per city, by the baseline's lowest score over sources. That sheet also
+stated the occlusion convention: answer yes when cars or trees hide part of a sidewalk that runs on
+behind them. His export is `diagnosis/truth_check_present_jonf_2026-12-17.json`.
+
+| face | Jon's views | derived |
+|---|---|---|
+| seattle:6199:left, 11723:right, 18595:left, 16973:left | yes in every view | present |
+| seattle:25049:right | yes, yes, then some ×3, all noted "cars partially occlude" | present |
+| laurens:131:right | yes ×10 | present |
+| laurens:98:right | yes but one can't tell (a vehicle) and one some (ends at the corner's ramps) | present |
+| laurens:82:left | GSV yes; Mapillary some (no note) and four can't tell at a concrete lot | partial |
+| laurens:46:left | GSV some ×3 (the walk there runs away from the street), then yes ×2; Mapillary mostly some | partial |
+| laurens:67:left | some where the sidewalk becomes a concrete lot, and once with no note | partial |
+
+**One rule for both sheets** (`truth_overrides.json`): a `some` counts as yes only when Jon's note
+blames occlusion or a crossing (driveway, alley, the corner's ramps); can't tell is ignored; all yes =
+present, all no = absent, anything else = partial; fewer than two determinate views = undetermined.
+Written down after the second sheet, it moves laurens:99:right from the first derivation's present
+to partial (two Mapillary `some` with no note). Net: of 16 checked dev faces, 1 absent → present, 1
+absent → partial, 3 present → partial, 2 Seattle absent → partial, 9 unchanged or undetermined.
 
 **Why 99:right was labeled absent.** Its one sided label, laurens:3645 (Jon's), is correct but points
 at the other face. It was placed from a Mapillary pano 6.6 m right of the centerline, looking back
@@ -216,7 +240,9 @@ Overrides refuse any face outside dev. Jon also noted the Mapillary views of lau
 
 **Which truth selects is Jon's decision, still open.** The alternatives are as-labeled truth or his
 corrected truth, with the other run as a sensitivity. A selection that differs between the two is
-reported as unstable either way.
+reported as unstable either way. Laurens test and the Seattle hold-out are never corrected. If dev's
+label-error rate (5 of 16 checked faces, chosen as the likeliest errors) holds anywhere near it in
+Laurens test, it caps the gains bars 1 and 2 can show.
 
 ## 7. Results
 

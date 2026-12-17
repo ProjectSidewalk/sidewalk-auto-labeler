@@ -866,6 +866,17 @@ paved road shoulder do not count. A face's verdict is derived from its views (al
 present, otherwise partial). The labeled truth stays as it is; your verdicts only test whether dev's
 selection is stable (docs/whole-face.md section 6).</p>'''
 
+TRUTH_INTRO_PRESENT = '''<p>Ten dev faces, in random order. Each card is one plain view toward one side of a
+block, from GSV or Mapillary, grouped by face and ordered along the block by <code>s</code> (metres from
+the block's start).</p>
+<p>For each view: is there a sidewalk (a paved walkway) running along <em>this</em> side of the street?
+A cross street's sidewalk, a walk to a door, a driveway, a building-front walk behind a parking lot and a
+paved road shoulder do not count.</p>
+<p><strong>Occlusion:</strong> if parked cars, trees or bins hide part of a sidewalk that clearly runs
+on behind them, answer <strong>yes</strong>. Use <strong>some</strong> only when the sidewalk itself
+starts, ends or is a short stretch in the view, and <strong>can't tell</strong> when too much is hidden
+to know.</p>'''
+
 
 def cmd_truth_sheet(args):
     """A review page for Jon's check of the possible truth errors (dev faces only): one card
@@ -897,7 +908,8 @@ def cmd_truth_sheet(args):
                           'alt': f'{lab}: a plain view toward this side of the street'})
     html = build_card_sheet(sheet=sheet,
                             title='Sidewalk along this side? (whole-face truth check, issue 246)',
-                            intro_html=TRUTH_INTRO, question='is there sidewalk along this side?',
+                            intro_html=TRUTH_INTRO_PRESENT if args.set == 'present' else TRUTH_INTRO,
+                            question='is there sidewalk along this side?',
                             verdicts=TRUTH_VERDICTS, cards=cards,
                             export_name=export, card_min_px=520)
     (out / 'index.html').write_text(html, encoding='utf-8', newline='\n')
