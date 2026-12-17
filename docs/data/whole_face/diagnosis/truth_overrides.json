@@ -1,0 +1,12 @@
+{
+ "rule": "per-view verdicts -> face: all no = absent; all yes or some interrupted only by driveways/trees/cars per Jon notes = present; mix of no and yes/some, or some throughout = partial; can't tell ignored; fewer than 2 determinate views = undetermined (truth unchanged)",
+ "source": "truth_check_jonf_2026-12-17.json",
+ "faces": {
+  "laurens:99:right": "present",
+  "laurens:116:right": "present",
+  "laurens:134:left": "partial",
+  "seattle:5922:left": "partial",
+  "seattle:186:left": "partial",
+  "seattle:25678:left": "undetermined"
+ }
+}

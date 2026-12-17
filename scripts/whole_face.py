@@ -459,11 +459,30 @@ def evaluate(cfg, sea, lau, grids, target, split='dev'):
     return out, s_sc, l_sc
 
 
+def apply_overrides(faces, path):
+    """Jon's truth check (section 6): 'present' flips a face to full present, 'partial' drops it
+    from full-face metrics, 'undetermined' leaves it. Only dev faces may be overridden."""
+    o = json.loads(Path(path).read_text())['faces']
+    for f in faces:
+        v = o.get(f['face_uid'])
+        if v is None or v == 'undetermined':
+            continue
+        if f['split'] != 'dev':
+            raise SystemExit(f"truth override on a non-dev face {f['face_uid']}")
+        f['tfull'] = {'present': 'present', 'absent': 'absent', 'partial': None}[v]
+        f['truth'] = 'present' if v in ('present', 'partial') else 'absent'
+    return faces
+
+
 def load_all(args):
     grids = {'seattle': load_grid(args.grid_seattle), 'laurens': load_grid(args.grid_laurens)}
     for g in grids.values():
         assert len(set(g['view_id'].tolist())) == len(g['view_id']), 'duplicate view_id in a grid'
-    return load_seattle(args.sp_face), load_laurens(), grids
+    sea, lau = load_seattle(args.sp_face), load_laurens()
+    if getattr(args, 'truth_overrides', None):
+        apply_overrides(sea[0], args.truth_overrides)
+        apply_overrides(lau[0], args.truth_overrides)
+    return sea, lau, grids
 
 
 def cmd_reproduce(args):
@@ -738,6 +757,60 @@ def cmd_diagnose(args):
     print(f'diagnose: {len(by_face)} face sheets -> {out}')
 
 
+TRUTH_CHECK = [
+    ('laurens:99:right', 'Is the thin strip about 4-5 m behind the curb, at the same depth in every view, a real sidewalk?'),
+    ('laurens:116:right', 'Is the parallel strip showing through the gravel and lawn (among the driveways) a real sidewalk?'),
+    ('laurens:134:left', 'Mainly the Mapillary view at s = 99 m: only the cross street\'s corner walk, or does sidewalk run along this face at its end?'),
+    ('seattle:5922:left', 'Is the paved curb-side strip at s = 61 and 71 m a sidewalk? (Nothing at s = 21-41 m, so partial at most.)'),
+    ('seattle:25678:left', 'Is the wide paved strip behind the road edge (s = 20 and 102 m) a sidewalk, or an asphalt shoulder?'),
+    ('seattle:186:left', 'Is the narrow strip at the foot of the retaining wall a walk, or a ledge?'),
+]
+TRUTH_VERDICTS = [
+    ('yes', 'yes', 'sidewalk runs along this side across most of the view'),
+    ('some', 'some', 'a piece: it starts, ends, or is a short stretch'),
+    ('no', 'no', 'no sidewalk along this side in this view'),
+    ('cant_tell', "can't tell", 'blocked, blurry, or not enough to judge'),
+]
+TRUTH_INTRO = '''<p>Six dev faces labeled <strong>full absent</strong> whose views may show a real sidewalk
+(<code>docs/data/whole_face/diagnosis/tags.md</code>). Each card is one plain view toward one side of a
+block, from GSV or Mapillary, grouped by face and ordered along the block by <code>s</code> (metres from
+the block's start).</p>
+<p>For each view: is there a sidewalk (a paved walkway) running along <em>this</em> side of the street?
+A cross street's sidewalk, a walk to a door, a driveway, a building-front walk behind a parking lot and a
+paved road shoulder do not count. A face's verdict is derived from its views (all no = absent, all yes =
+present, otherwise partial). The labeled truth stays as it is; your verdicts only test whether dev's
+selection is stable (docs/whole-face.md section 6).</p>'''
+
+
+def cmd_truth_sheet(args):
+    """A review page for Jon's check of the possible truth errors (dev faces only): one card
+    per plain view, so the segmenter's output never steers the rating."""
+    from review_sheet import build_card_sheet
+    import shutil
+    raw, out = Path(args.views), Path(args.out)
+    (out / 'img').mkdir(parents=True, exist_ok=True)
+    csvs = {'laurens': [LAU_DATA / 'views_gsv.csv', LAU_DATA / 'views_mly.csv'],
+            'seattle': [nz.DATA_DIR / 'views_gsv.csv']}
+    cards = []
+    for i, (fu, _q) in enumerate(TRUTH_CHECK, 1):     # _q describes the segmenter: never shown
+        vv = [v for f in csvs[fu.split(':')[0]] for v in nz.read_csv(f) if v['face_uid'] == fu]
+        vv.sort(key=lambda v: (v['source'], float(v['s_m'])))
+        for v in vv:
+            src = next(raw.rglob(v['view_id'] + '.jpg'))
+            shutil.copyfile(src, out / 'img' / src.name)
+            name = 'GSV' if v['source'] == 'gsv' else 'Mapillary'
+            lab = f"Face {i} ({fu}), {name}, s = {float(v['s_m']):.0f} m, {v['date']}"
+            cards.append({'id': v['view_id'], 'label': lab, 'img': f'img/{src.name}',
+                          'alt': f'{lab}: a plain view toward this side of the street'})
+    html = build_card_sheet(sheet='whole_face_truth_views_246',
+                            title='Sidewalk along this side? (whole-face truth check, issue 246)',
+                            intro_html=TRUTH_INTRO, question='is there sidewalk along this side?',
+                            verdicts=TRUTH_VERDICTS, cards=cards,
+                            export_name='whole_face_truth_246_verdicts.json', card_min_px=520)
+    (out / 'index.html').write_text(html, encoding='utf-8', newline='\n')
+    print(f'{out / "index.html"}: {len(cards)} cards')
+
+
 HOLDOUT_SEED = 20261217
 HOLDOUT_DIR = Path(__file__).resolve().parents[1] / 'docs' / 'data' / 'whole_face' / 'seattle_holdout'
 
@@ -793,6 +866,7 @@ def main(argv=None):
         s.add_argument('--sp-face', required=True)
         s.add_argument('--out', default=str(OUT_DIR))
         s.add_argument('--n-boot', type=int, default=N_BOOT)
+        s.add_argument('--truth-overrides', help='diagnosis/truth_overrides.json (dev faces only)')
     s = sub.add_parser('heldout')
     s.add_argument('--grid-seattle', required=True)
     s.add_argument('--grid-laurens', required=True)
@@ -807,13 +881,16 @@ def main(argv=None):
     s.add_argument('--views', required=True)
     s.add_argument('--labels', required=True)
     s.add_argument('--out', required=True)
+    s = sub.add_parser('truth-sheet')
+    s.add_argument('--views', required=True, help='dir holding the raw view JPEGs (searched recursively)')
+    s.add_argument('--out', required=True)
     s = sub.add_parser('holdout')
     s.add_argument('--sp-face', required=True)
     s.add_argument('--streets', required=True)
     s.add_argument('--exclude', default=str(nz.DATA_DIR / 'face_sample.csv'))
     s.add_argument('--out', default=str(HOLDOUT_DIR))
     args = p.parse_args(argv)
-    {'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'power': cmd_power, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout}[args.cmd](args)
+    {'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'power': cmd_power, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout, 'truth-sheet': cmd_truth_sheet}[args.cmd](args)
 
 
 if __name__ == '__main__':

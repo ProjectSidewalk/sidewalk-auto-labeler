@@ -1,0 +1,287 @@
+{
+ "sheet": "whole_face_truth_views_246",
+ "items_sha256_16": "5adcd38f6494815a",
+ "exported_at": "2026-12-17T18:01:18.782Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "gsv_rty6oaVYLxJqcfzdopQ2NQ_99_right": "yes",
+  "gsv_hy_OlTgtbM0sVEFmQS1q0A_99_right": "yes",
+  "gsv_mIgbh0vAd2auM5XjFLRkFQ_99_right": "yes",
+  "gsv_iQCgjlRnnOv97eNO0lYG1Q_99_right": "yes",
+  "gsv_kul6IgW6lOqtaJXXM2HmzA_99_right": "yes",
+  "mly_740131685102095_99_right": "some",
+  "mly_705964578787421_99_right": "some",
+  "mly_2327140534398326_99_right": "yes",
+  "mly_788748154250307_99_right": "yes",
+  "mly_605517215952055_99_right": "yes",
+  "gsv_sn8lnYb8QAVb3vMSaJGVTA_116_right": "yes",
+  "gsv_kEY7okmo-5qkaFZhUCHqeA_116_right": "some",
+  "gsv_d73W45DKXKdh60g4UOvlPA_116_right": "yes",
+  "gsv_gLSDBBfZFzyhl3qeztvfyw_116_right": "yes",
+  "gsv_fuJOya4lvrGqot-sJdvhVg_116_right": "yes",
+  "mly_831788459259491_116_right": "some",
+  "mly_813596328242712_116_right": "some",
+  "mly_810551338524097_116_right": "some",
+  "mly_843226948644482_116_right": "yes",
+  "mly_859291723292026_116_right": "yes",
+  "gsv_TlcdrFgCSQQI5ilc2yWsVw_134_left": "some",
+  "gsv_fEtc6KzUZo0_Xf3jNXtmzA_134_left": "some",
+  "gsv_n_tEFF82rlZ-uKGun-QpvA_134_left": "some",
+  "gsv_jg98x0jhdYr3ct74dKbNgw_134_left": "some",
+  "gsv_xi0aalJnGU9rNIkzxv_3lw_134_left": "some",
+  "mly_838773262444126_134_left": "some",
+  "mly_877490461606078_134_left": "some",
+  "mly_872929675070513_134_left": "some",
+  "mly_821762357485670_134_left": "some",
+  "mly_851034860992104_134_left": "yes",
+  "gsv_GLgP5TllTcO_W_7uGh45jA_5922_left": "no",
+  "gsv_jWxgI0bjA2KFs5QEMPNfYA_5922_left": "no",
+  "gsv_vdZjf4-_g83r0si8w3NTLQ_5922_left": "no",
+  "gsv_cKGRXw628t-C2JRmB-MQOw_5922_left": "yes",
+  "gsv_rlWRoO3mEPWzKKzzX-0AjA_5922_left": "yes",
+  "gsv_mOzDFVsaetc2l7AcoCKuGg_25678_left": "no",
+  "gsv_rU5JVUEkMBGO94ZpYNOJMw_25678_left": "cant_tell",
+  "gsv_yCrw4GvIzm7E61qWP19FMQ_25678_left": "cant_tell",
+  "gsv_yvGhujLBam2PPkzycYjwXg_25678_left": "cant_tell",
+  "gsv_rZtncPaIG0qKX1hHyUQV-g_25678_left": "cant_tell",
+  "gsv_gUr5foRdIA7Psha8aeeuWw_186_left": "cant_tell",
+  "gsv_k-MJFAdlo63R55gzX-q5ug_186_left": "no",
+  "gsv_uID16pIhirC2NdFMljniRQ_186_left": "yes",
+  "gsv_z6Kt3PL6HujeJ7WYVPWoTQ_186_left": "yes",
+  "gsv_rWCzNmWKtJ_ga2PgBY6MbA_186_left": "yes"
+ },
+ "cards": {
+  "gsv_rty6oaVYLxJqcfzdopQ2NQ_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_hy_OlTgtbM0sVEFmQS1q0A_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_mIgbh0vAd2auM5XjFLRkFQ_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_iQCgjlRnnOv97eNO0lYG1Q_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_kul6IgW6lOqtaJXXM2HmzA_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_740131685102095_99_right": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_705964578787421_99_right": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_2327140534398326_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_788748154250307_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_605517215952055_99_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_sn8lnYb8QAVb3vMSaJGVTA_116_right": {
+   "verdict": "yes",
+   "note": "There is a tree that partially occludes",
+   "looked_around": false
+  },
+  "gsv_kEY7okmo-5qkaFZhUCHqeA_116_right": {
+   "verdict": "some",
+   "note": "There is a tree that partially occludes",
+   "looked_around": false
+  },
+  "gsv_d73W45DKXKdh60g4UOvlPA_116_right": {
+   "verdict": "yes",
+   "note": "There is a driveway and a car that sort of interrupts that sidewalk",
+   "looked_around": false
+  },
+  "gsv_gLSDBBfZFzyhl3qeztvfyw_116_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_fuJOya4lvrGqot-sJdvhVg_116_right": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_831788459259491_116_right": {
+   "verdict": "some",
+   "note": "Car and multiple driveways interrupt the flow",
+   "looked_around": false
+  },
+  "mly_813596328242712_116_right": {
+   "verdict": "some",
+   "note": "Multiple driveways and a car parked on street interrupts the flow",
+   "looked_around": false
+  },
+  "mly_810551338524097_116_right": {
+   "verdict": "some",
+   "note": "Image is massively rotated! Car on street plus driveway interrupts flow",
+   "looked_around": false
+  },
+  "mly_843226948644482_116_right": {
+   "verdict": "yes",
+   "note": "Image massively rotated!",
+   "looked_around": false
+  },
+  "mly_859291723292026_116_right": {
+   "verdict": "yes",
+   "note": "Image massively rotated!",
+   "looked_around": false
+  },
+  "gsv_TlcdrFgCSQQI5ilc2yWsVw_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_fEtc6KzUZo0_Xf3jNXtmzA_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_n_tEFF82rlZ-uKGun-QpvA_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_jg98x0jhdYr3ct74dKbNgw_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_xi0aalJnGU9rNIkzxv_3lw_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_838773262444126_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_877490461606078_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_872929675070513_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_821762357485670_134_left": {
+   "verdict": "some",
+   "note": "",
+   "looked_around": false
+  },
+  "mly_851034860992104_134_left": {
+   "verdict": "yes",
+   "note": "Sidewalk runs from bottom of image to top of image (so like \"north-south\" if you will rather than left-to-right)",
+   "looked_around": false
+  },
+  "gsv_GLgP5TllTcO_W_7uGh45jA_5922_left": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_jWxgI0bjA2KFs5QEMPNfYA_5922_left": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_vdZjf4-_g83r0si8w3NTLQ_5922_left": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_cKGRXw628t-C2JRmB-MQOw_5922_left": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_rlWRoO3mEPWzKKzzX-0AjA_5922_left": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_mOzDFVsaetc2l7AcoCKuGg_25678_left": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_rU5JVUEkMBGO94ZpYNOJMw_25678_left": {
+   "verdict": "cant_tell",
+   "note": "There might be a paved pathway just above the road here? Hard to tell",
+   "looked_around": false
+  },
+  "gsv_yCrw4GvIzm7E61qWP19FMQ_25678_left": {
+   "verdict": "cant_tell",
+   "note": "There might be a paved pathway just above the road here? Hard to tell",
+   "looked_around": false
+  },
+  "gsv_yvGhujLBam2PPkzycYjwXg_25678_left": {
+   "verdict": "cant_tell",
+   "note": "There might be a paved pathway just above the road here? Hard to tell",
+   "looked_around": false
+  },
+  "gsv_rZtncPaIG0qKX1hHyUQV-g_25678_left": {
+   "verdict": "cant_tell",
+   "note": "There might be a paved pathway just above the road here? Hard to tell",
+   "looked_around": false
+  },
+  "gsv_gUr5foRdIA7Psha8aeeuWw_186_left": {
+   "verdict": "cant_tell",
+   "note": "It's blurry and so much debris. Can't tell",
+   "looked_around": false
+  },
+  "gsv_k-MJFAdlo63R55gzX-q5ug_186_left": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_uID16pIhirC2NdFMljniRQ_186_left": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_z6Kt3PL6HujeJ7WYVPWoTQ_186_left": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "gsv_rWCzNmWKtJ_ga2PgBY6MbA_186_left": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  }
+ }
+}

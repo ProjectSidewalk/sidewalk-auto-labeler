@@ -156,11 +156,33 @@ reads as underpowered, not as no effect.
 
 ## 6. Possible truth errors
 
-Six dev faces may have wrong truth (`tags.md`): laurens:99:right, laurens:116:right,
-laurens:134:left, seattle:5922:left, seattle:25678:left and seattle:186:left. Three are Laurens-dev
-full-absent faces, about 14% of that set's positives. The primary truth stays as labeled. If Jon
-re-rates them before the freeze, `dev` is re-run with his verdicts as a sensitivity. A selection that
-changes under them is reported as unstable.
+Six dev faces in the diagnosis might have wrong truth (`tags.md`). Jon rated all 45 of their views on
+2026-12-17. The ratings went into a review page built by `whole_face.py truth-sheet`. Each card showed
+one plain photo, with no segmentation and no hint of what the segmenter saw. His export is
+`diagnosis/truth_check_jonf_2026-12-17.json`, and the face verdicts derived from it are in
+`diagnosis/truth_overrides.json`.
+
+| face | Jon's views (along the block) | derived |
+|---|---|---|
+| laurens:99:right | GSV yes ×5; Mapillary some, some, yes, yes, yes | present |
+| laurens:116:right | yes or some in all 10; his notes: trees, driveways and parked cars interrupt it | present |
+| laurens:134:left | some in all 10; Mapillary s = 99 m yes (a walk running away from the street) | partial |
+| seattle:5922:left | no, no, no, yes, yes | partial |
+| seattle:186:left | can't tell, no, yes, yes, yes | partial |
+| seattle:25678:left | no, then can't tell ×4 | undetermined (unchanged) |
+
+So two Laurens-dev faces labeled full absent have a sidewalk along the whole face, and three more are
+partial. Laurens has 21 dev full-absent faces in all, so that is 3 of them. `--truth-overrides`
+applies these verdicts:
+- `present` makes a face full present;
+- `partial` drops it from full-face metrics.
+
+Overrides refuse any face outside dev. Jon also noted the Mapillary views of laurens:116:right are
+"massively rotated", which is the GoPro tilt problem.
+
+**Which truth selects is Jon's decision, still open.** The alternatives are as-labeled truth or his
+corrected truth, with the other run as a sensitivity. A selection that differs between the two is
+reported as unstable either way.
 
 ## 7. Results
 
