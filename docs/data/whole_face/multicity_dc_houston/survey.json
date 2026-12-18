@@ -1,0 +1,1553 @@
+{
+ "generated": "2026-12-18",
+ "notes": {
+  "tracker": "streetscape-tracker published catalog copy ~/Git/labeler-wt/whole-face-246/cities/cities.json.gz (generated 2026-12-17); coverage_rate_percent = share of 20 m grid points over the city bbox search area with imagery (includes non-street land, so it is a relative, not a street-coverage, number)",
+  "ps": "/v3/api/overallStats per city, fetched 2026-12-18 with utm_source=team; raw in ps_overallstats/",
+  "population": "approximate 2020 Census figures from memory; verify before citing"
+ },
+ "cities": [
+  {
+   "ps_city_id": "washington-dc",
+   "name": "Washington, DC",
+   "ps_url": "https://sidewalk-dc.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 689545,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~11k/sq mi, national capital",
+   "ps": {
+    "labels": 249174,
+    "labels_from_ai": 0,
+    "nosidewalk": 45281,
+    "km_explored_no_overlap": 1714.5,
+    "km_explorable": 1776.1,
+    "launch_date": "2015-10-17"
+   },
+   "tracker": {
+    "city_id": "washington--district-of-columbia--united-states",
+    "gsv": {
+     "run_date": "2026-12-14",
+     "coverage_rate_percent": 74.5,
+     "unique_panos": 407370,
+     "search_area_km2": 414.09642
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-21",
+     "coverage_rate_percent": 12.6,
+     "unique_panos": 1229461,
+     "search_area_km2": 414.09642
+    }
+   },
+   "gis": {
+    "status": "found",
+    "url": "https://opendata.dc.gov/datasets/DCGIS::sidewalks-2023 (REST: https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Planimetrics_2023/MapServer/11)",
+    "format": "polygons (planimetric; FEATURECODE sidewalk/hidden sidewalk/stairs/crosswalk; CAPTUREYEAR)",
+    "license": "CC BY 4.0 (per data.gov metadata)",
+    "updated": "2023 capture; published Feb 2026; vintages 2005-2021 also online",
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "no side attribute; per side derivable geometrically (as SDOT built_frac was)",
+    "caveats": "aerial photogrammetry: tree canopy / hidden segments interpolated; private walks excluded by design; campuses and apartment common walks counted as sidewalk"
+   }
+  },
+  {
+   "ps_city_id": "seattle-wa",
+   "name": "Seattle, WA",
+   "ps_url": "https://sidewalk-sea.cs.washington.edu",
+   "excluded": "existing SDOT truth",
+   "population_2020_approx": 737015,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~8.8k/sq mi",
+   "ps": {
+    "labels": 263468,
+    "labels_from_ai": 0,
+    "nosidewalk": 51727,
+    "km_explored_no_overlap": 2248.8,
+    "km_explorable": 2253.8,
+    "launch_date": "2019-03-12"
+   },
+   "tracker": {
+    "city_id": "seattle--washington--united-states",
+    "gsv": {
+     "run_date": "2026-12-05",
+     "coverage_rate_percent": 49.3,
+     "unique_panos": 283912,
+     "search_area_km2": 497.856905
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-11",
+     "coverage_rate_percent": 5.6,
+     "unique_panos": 3208565,
+     "search_area_km2": 497.856905
+    }
+   },
+   "gis": {
+    "status": "found (in use)",
+    "url": "SDOT sidewalks (data.seattle.gov)",
+    "format": "lines with per-side attributes",
+    "license": "public",
+    "updated": null,
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "yes",
+    "caveats": "already the study truth; excluded"
+   }
+  },
+  {
+   "ps_city_id": "columbus-oh",
+   "name": "Columbus, OH",
+   "ps_url": "https://sidewalk-columbus.cs.washington.edu",
+   "excluded": "human truth (bakeoff)",
+   "population_2020_approx": 905748,
+   "urban_form": "suburban",
+   "urban_form_basis": "large but ~4k/sq mi, auto-oriented",
+   "ps": {
+    "labels": 41242,
+    "labels_from_ai": 0,
+    "nosidewalk": 9375,
+    "km_explored_no_overlap": 246.0,
+    "km_explorable": 287.4,
+    "launch_date": "2019-11-12"
+   },
+   "tracker": {
+    "city_id": "columbus--ohio--united-states",
+    "gsv": {
+     "run_date": "2026-10-13",
+     "coverage_rate_percent": 50.4,
+     "unique_panos": 802452,
+     "search_area_km2": 1450.96938
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-13",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 4586,
+     "search_area_km2": 1450.96938
+    }
+   },
+   "gis": {
+    "status": "found",
+    "url": "https://gis.columbus.gov/arcgis/rest/services/Schemas/RegionalLayers/MapServer/3",
+    "format": "lines (MORPC/TranSystems; status S, MC, UC, WP, MUP, X = no sidewalk)",
+    "license": "not stated",
+    "updated": "not stated",
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "gaps encoded explicitly (X)",
+    "caveats": "\"planning only\", not field verified; excluded city"
+   }
+  },
+  {
+   "ps_city_id": "pittsburgh-pa",
+   "name": "Pittsburgh, PA",
+   "ps_url": "https://sidewalk-pittsburgh.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 302971,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~5.5k/sq mi, old rowhouse core",
+   "ps": {
+    "labels": 25827,
+    "labels_from_ai": 0,
+    "nosidewalk": 3509,
+    "km_explored_no_overlap": 206.4,
+    "km_explorable": 826.3,
+    "launch_date": "2020-07-30"
+   },
+   "tracker": {
+    "city_id": "pittsburgh--pennsylvania--united-states",
+    "gsv": {
+     "run_date": "2026-11-02",
+     "coverage_rate_percent": 71.7,
+     "unique_panos": 297865,
+     "search_area_km2": 302.41398
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-02",
+     "coverage_rate_percent": 0.4,
+     "unique_panos": 16596,
+     "search_area_km2": 302.41398
+    }
+   },
+   "gis": {
+    "status": "partial lead",
+    "url": "WPRDC \"Sidewalk to Street Walkability Ratio\" dataset bundles a sidewalk+steps shapefile (data.wprdc.org)",
+    "format": "lines, aggregated by block group",
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "no standalone city sidewalk inventory found; source year/method of the bundled lines not confirmed"
+   }
+  },
+  {
+   "ps_city_id": "newberg-or",
+   "name": "Newberg, OR",
+   "ps_url": "https://sidewalk-newberg.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 25138,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~25k",
+   "ps": {
+    "labels": 17453,
+    "labels_from_ai": 0,
+    "nosidewalk": 7039,
+    "km_explored_no_overlap": 146.5,
+    "km_explorable": 151.8,
+    "launch_date": "2019-01-31"
+   },
+   "tracker": {
+    "city_id": "newberg--oregon--united-states",
+    "gsv": {
+     "run_date": "2026-11-26",
+     "coverage_rate_percent": 46.0,
+     "unique_panos": 11439,
+     "search_area_km2": 27.524601
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-03",
+     "coverage_rate_percent": 0.9,
+     "unique_panos": 1014,
+     "search_area_km2": 27.524601
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "only a historic sidewalk-features inventory; contact NewbergGIS@newbergoregon.gov"
+   }
+  },
+  {
+   "ps_city_id": "chicago-il",
+   "name": "Chicago, IL",
+   "ps_url": "https://sidewalk-chicago.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 2746388,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~12k/sq mi",
+   "ps": {
+    "labels": 180862,
+    "labels_from_ai": 0,
+    "nosidewalk": 14987,
+    "km_explored_no_overlap": 2567.9,
+    "km_explorable": 14727.9,
+    "launch_date": "2021-09-03"
+   },
+   "tracker": {
+    "city_id": "chicago--illinois--united-states",
+    "gsv": {
+     "run_date": "2026-10-09",
+     "coverage_rate_percent": 62.5,
+     "unique_panos": 1031742,
+     "search_area_km2": 1452.6922
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-09",
+     "coverage_rate_percent": 1.1,
+     "unique_panos": 194405,
+     "search_area_km2": 1452.6922
+    }
+   },
+   "gis": {
+    "status": "found",
+    "url": "CMAP Regional Sidewalk Inventory: https://datahub.cmap.illinois.gov/dataset/regional-sidewalk-inventory ; also City \"Sidewalks\" 77cn-6x4c (2012 polygons)",
+    "format": "road segments coded sidewalk on both / one / neither side (IRIS roads + Nearmap Mar 2018)",
+    "license": "not confirmed (datahub page did not render)",
+    "updated": "2018 imagery; City layer 2012",
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "both/one/neither per segment; \"one\" does not say which side",
+    "caveats": "presence only, no condition; freeways excluded; 2018 vs current imagery; Chicago is near-100% sidewalk so few absent faces"
+   }
+  },
+  {
+   "ps_city_id": "oradell-nj",
+   "name": "Oradell, NJ",
+   "ps_url": "https://sidewalk-oradell.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 8244,
+   "urban_form": "suburban",
+   "urban_form_basis": "NJ commuter borough ~3.4k/sq mi",
+   "ps": {
+    "labels": 13613,
+    "labels_from_ai": 0,
+    "nosidewalk": 5696,
+    "km_explored_no_overlap": 56.8,
+    "km_explorable": 56.8,
+    "launch_date": "2022-03-17"
+   },
+   "tracker": {
+    "city_id": "oradell--new-jersey--united-states",
+    "gsv": {
+     "run_date": "2026-11-27",
+     "coverage_rate_percent": 68.7,
+     "unique_panos": 10092,
+     "search_area_km2": 13.893474
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-04",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 13.893474
+    }
+   },
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07"
+   }
+  },
+  {
+   "ps_city_id": "teaneck-nj",
+   "name": "Teaneck, NJ",
+   "ps_url": "https://sidewalk-teaneck.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 41246,
+   "urban_form": "suburban",
+   "urban_form_basis": "~6.8k/sq mi inner-ring suburb",
+   "ps": {
+    "labels": 23399,
+    "labels_from_ai": 0,
+    "nosidewalk": 7226,
+    "km_explored_no_overlap": 194.8,
+    "km_explorable": 195.5,
+    "launch_date": "2023-08-24"
+   },
+   "tracker": {
+    "city_id": "teaneck-township--new-jersey--united-states",
+    "gsv": {
+     "run_date": "2026-12-09",
+     "coverage_rate_percent": 81.2,
+     "unique_panos": 28482,
+     "search_area_km2": 26.735698
+    },
+    "mapillary_360": {
+     "run_date": "2026-12-09",
+     "coverage_rate_percent": 1.3,
+     "unique_panos": 1919,
+     "search_area_km2": 26.735698
+    }
+   },
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07; Teaneck 2011 ped master plan has an inventory section (PDF)"
+   }
+  },
+  {
+   "ps_city_id": "walla-walla-wa",
+   "name": "Walla Walla, WA",
+   "ps_url": "https://sidewalk-walla-walla.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 34060,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~34k",
+   "ps": {
+    "labels": 20734,
+    "labels_from_ai": 0,
+    "nosidewalk": 9920,
+    "km_explored_no_overlap": 276.0,
+    "km_explorable": 415.2,
+    "launch_date": "2023-10-05"
+   },
+   "tracker": {
+    "city_id": "walla-walla--washington--united-states",
+    "gsv": {
+     "run_date": "2026-10-26",
+     "coverage_rate_percent": 31.9,
+     "unique_panos": 32437,
+     "search_area_km2": 109.262612
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-26",
+     "coverage_rate_percent": 2.3,
+     "unique_panos": 25184,
+     "search_area_km2": 109.262612
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "2014 city sidewalk survey digitized lines; not public"
+   }
+  },
+  {
+   "ps_city_id": "st-louis-mo",
+   "name": "St. Louis, MO",
+   "ps_url": "https://sidewalk-st-louis.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 301578,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~4.9k/sq mi, pre-war grid",
+   "ps": {
+    "labels": 109494,
+    "labels_from_ai": 0,
+    "nosidewalk": 21091,
+    "km_explored_no_overlap": 1299.1,
+    "km_explorable": 1766.1,
+    "launch_date": "2024-04-10"
+   },
+   "tracker": {
+    "city_id": "st.-louis--missouri--united-states",
+    "gsv": {
+     "run_date": "2026-12-07",
+     "coverage_rate_percent": 63.3,
+     "unique_panos": 317174,
+     "search_area_km2": 366.528147
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-13",
+     "coverage_rate_percent": 0.7,
+     "unique_panos": 31991,
+     "search_area_km2": 366.528147
+    }
+   },
+   "gis": {
+    "status": "partial lead",
+    "url": "https://maps8.stlouis-mo.gov/arcgis/rest/services/BPS/Curb_Ramps_and_Sidewalks/MapServer (layer 1 Sidewalks_Project)",
+    "format": "polylines",
+    "license": "not stated",
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "name and sibling ADA_Access_Upgrades service suggest a project-scoped (ADA) layer, not a complete inventory; unverified"
+   }
+  },
+  {
+   "ps_city_id": "la-ca",
+   "name": "Los Angeles, CA",
+   "ps_url": "https://sidewalk-la.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 3898747,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~8.3k/sq mi (PS area small)",
+   "ps": {
+    "labels": 1146,
+    "labels_from_ai": 0,
+    "nosidewalk": 1,
+    "km_explored_no_overlap": 21.3,
+    "km_explorable": 54.2,
+    "launch_date": "2024-09-16"
+   },
+   "tracker": {
+    "city_id": "los-angeles--california--united-states",
+    "gsv": {
+     "run_date": "2026-11-20",
+     "coverage_rate_percent": 68.0,
+     "unique_panos": 1251140,
+     "search_area_km2": 1600.0
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-24",
+     "coverage_rate_percent": 4.4,
+     "unique_panos": 1313026,
+     "search_area_km2": 1600.0
+    }
+   },
+   "gis": {
+    "status": "partial lead",
+    "url": "City of LA GeoHub sidewalk polygons (cited by UCLA Lewis Center); exact item not located",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "StreetsLA citywide Pedestrian Facility Inventory only at pilot stage (council file 21-1469-S1); PS LA area is tiny"
+   }
+  },
+  {
+   "ps_city_id": "mendota-il",
+   "name": "Mendota, IL",
+   "ps_url": "https://sidewalk-mendota.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 7000,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~7k",
+   "ps": {
+    "labels": 18259,
+    "labels_from_ai": 0,
+    "nosidewalk": 12412,
+    "km_explored_no_overlap": 75.4,
+    "km_explorable": 75.7,
+    "launch_date": "2024-09-16"
+   },
+   "tracker": {
+    "city_id": "mendota--illinois--united-states",
+    "gsv": {
+     "run_date": "2026-11-22",
+     "coverage_rate_percent": 18.8,
+     "unique_panos": 7942,
+     "search_area_km2": 56.857234
+    },
+    "mapillary_360": {
+     "run_date": "2026-12-01",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 56.857234
+    }
+   },
+   "gis": {
+    "status": "not searched individually",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "small IL town; nothing surfaced in IL searches"
+   }
+  },
+  {
+   "ps_city_id": "knox-oh",
+   "name": "Knox County, OH",
+   "ps_url": "https://sidewalk-knox.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 62721,
+   "urban_form": "small town / rural",
+   "urban_form_basis": "county; tracker has Mount Vernon only",
+   "ps": {
+    "labels": 15590,
+    "labels_from_ai": 0,
+    "nosidewalk": 12621,
+    "km_explored_no_overlap": 223.8,
+    "km_explorable": 1728.3,
+    "launch_date": "2024-11-11"
+   },
+   "tracker": {
+    "city_id": "mount-vernon--ohio--united-states",
+    "gsv": {
+     "run_date": "2026-11-25",
+     "coverage_rate_percent": 31.1,
+     "unique_panos": 29042,
+     "search_area_km2": 66.736592
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-30",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 66.736592
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "MORPC inventory does not cover Knox County"
+   }
+  },
+  {
+   "ps_city_id": "cliffside-park-nj",
+   "name": "Cliffside Park, NJ",
+   "ps_url": "https://sidewalk-cliffside-park.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 25693,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~26k/sq mi borough",
+   "ps": {
+    "labels": 1051,
+    "labels_from_ai": 0,
+    "nosidewalk": 41,
+    "km_explored_no_overlap": 10.6,
+    "km_explorable": 39.5,
+    "launch_date": "2024-11-22"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07"
+   }
+  },
+  {
+   "ps_city_id": "blackhawk-hills-il",
+   "name": "Blackhawk Hills, IL",
+   "ps_url": "https://sidewalk-blackhawk-hills.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": null,
+   "urban_form": "small town / rural",
+   "urban_form_basis": "NW Illinois rural region",
+   "ps": {
+    "labels": 206,
+    "labels_from_ai": 0,
+    "nosidewalk": 37,
+    "km_explored_no_overlap": 4.6,
+    "km_explorable": 128.7,
+    "launch_date": "2024-11-22"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "not searched individually",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "columbia-sc",
+   "name": "Columbia, SC",
+   "ps_url": null,
+   "excluded": "sealed held-out city",
+   "population_2020_approx": 136632,
+   "urban_form": "suburban",
+   "urban_form_basis": "~1.0k/sq mi",
+   "ps": null,
+   "tracker": {
+    "city_id": "columbia--south-carolina--united-states",
+    "gsv": {
+     "run_date": "2026-10-06",
+     "coverage_rate_percent": 33.1,
+     "unique_panos": 337416,
+     "search_area_km2": 835.68
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-06",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 835.68
+    }
+   },
+   "gis": {
+    "status": "not searched (sealed)",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "west-chester-pa",
+   "name": "West Chester, PA",
+   "ps_url": "https://sidewalk-west-chester.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 18671,
+   "urban_form": "small town (dense core)",
+   "urban_form_basis": "~10k/sq mi borough, pop ~19k",
+   "ps": {
+    "labels": 1241,
+    "labels_from_ai": 0,
+    "nosidewalk": 137,
+    "km_explored_no_overlap": 24.4,
+    "km_explorable": 61.1,
+    "launch_date": "2025-01-10"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "found (regional)",
+    "url": "DVRPC Pedestrian Network: https://catalog.dvrpc.org/dataset/dvrpc-pedestrian-network (GeoParquet/Shapefile/GeoJSON); DVRPC Sidewalk Gap Analysis",
+    "format": "polylines (sidewalk/crosswalk/trail subtypes)",
+    "license": "\"No License Provided\"; use limitation \"Unrestricted\"",
+    "updated": "suburban PA counties digitized from 2017 imagery; catalog record 2026",
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "no side attribute; gap analysis gives per-segment coverage",
+    "caveats": "2017 capture; West Chester not in streetscape-tracker"
+   }
+  },
+  {
+   "ps_city_id": "danville-il",
+   "name": "Danville, IL",
+   "ps_url": "https://sidewalk-danville.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 29204,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~29k",
+   "ps": {
+    "labels": 14867,
+    "labels_from_ai": 0,
+    "nosidewalk": 5890,
+    "km_explored_no_overlap": 126.9,
+    "km_explorable": 127.4,
+    "launch_date": "2025-01-23"
+   },
+   "tracker": {
+    "city_id": "danville--illinois--united-states",
+    "gsv": {
+     "run_date": "2026-10-06",
+     "coverage_rate_percent": 27.7,
+     "unique_panos": 29326,
+     "search_area_km2": 127.570464
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-06",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 127.570464
+    }
+   },
+   "gis": {
+    "status": "exists, not public",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "DeepWalk vendor survey produced GIS layers (146 mi); no public release found"
+   }
+  },
+  {
+   "ps_city_id": "detroit-mi",
+   "name": "Detroit, MI",
+   "ps_url": "https://sidewalk-detroit.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 639111,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~4.6k/sq mi, high vacancy",
+   "ps": {
+    "labels": 2067,
+    "labels_from_ai": 0,
+    "nosidewalk": 23,
+    "km_explored_no_overlap": 18.9,
+    "km_explorable": 208.0,
+    "launch_date": "2025-02-07"
+   },
+   "tracker": {
+    "city_id": "detroit--michigan--united-states",
+    "gsv": {
+     "run_date": "2026-10-20",
+     "coverage_rate_percent": 74.9,
+     "unique_panos": 596048,
+     "search_area_km2": 674.428032
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-12",
+     "coverage_rate_percent": 25.3,
+     "unique_panos": 15980083,
+     "search_area_km2": 674.428032
+    }
+   },
+   "gis": {
+    "status": "found (regional)",
+    "url": "SEMCOG Sidewalks and Crosswalks: https://gis.semcog.org/server/rest/services/Hosted/Sidewalks_and_Crosswalks_2019/FeatureServer/24 (detroitdata.org/dataset/sidewalks-and-crosswalks)",
+    "format": "lines (GeoJSON/Shapefile/CSV)",
+    "license": "\"No License Provided\"",
+    "updated": "created 2019 from aerial imagery; quarterly updates claimed; modified 2025-11",
+    "whole_city": true,
+    "complete_inventory": null,
+    "sides": "no side attribute; derivable geometrically",
+    "caveats": "completeness/accuracy undocumented; vacant-lot sidewalks may be overgrown (construct ambiguity)"
+   }
+  },
+  {
+   "ps_city_id": "hackensack-nj",
+   "name": "Hackensack, NJ",
+   "ps_url": "https://sidewalk-hackensack.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 46030,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~11k/sq mi",
+   "ps": {
+    "labels": 425,
+    "labels_from_ai": 0,
+    "nosidewalk": 81,
+    "km_explored_no_overlap": 4.7,
+    "km_explorable": 4.7,
+    "launch_date": "2025-03-07"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07"
+   }
+  },
+  {
+   "ps_city_id": "clifton-nj",
+   "name": "Clifton, NJ",
+   "ps_url": "https://sidewalk-clifton.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 90296,
+   "urban_form": "suburban",
+   "urban_form_basis": "~7.9k/sq mi",
+   "ps": {
+    "labels": 267,
+    "labels_from_ai": 0,
+    "nosidewalk": 72,
+    "km_explored_no_overlap": 5.5,
+    "km_explorable": 8.8,
+    "launch_date": "2025-03-07"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07"
+   }
+  },
+  {
+   "ps_city_id": "maywood-nj",
+   "name": "Maywood, NJ",
+   "ps_url": "https://sidewalk-maywood.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 10080,
+   "urban_form": "suburban",
+   "urban_form_basis": "~7.7k/sq mi borough",
+   "ps": {
+    "labels": 3892,
+    "labels_from_ai": 0,
+    "nosidewalk": 1524,
+    "km_explored_no_overlap": 42.0,
+    "km_explorable": 42.4,
+    "launch_date": "2025-04-04"
+   },
+   "tracker": null,
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07"
+   }
+  },
+  {
+   "ps_city_id": "madison-wi",
+   "name": "Madison, WI",
+   "ps_url": "https://sidewalk-madison.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 269840,
+   "urban_form": "suburban",
+   "urban_form_basis": "~3.0k/sq mi",
+   "ps": {
+    "labels": 1614,
+    "labels_from_ai": 0,
+    "nosidewalk": 297,
+    "km_explored_no_overlap": 26.4,
+    "km_explorable": 43.5,
+    "launch_date": "2025-05-23"
+   },
+   "tracker": {
+    "city_id": "madison--wisconsin--united-states",
+    "gsv": {
+     "run_date": "2026-11-21",
+     "coverage_rate_percent": 40.3,
+     "unique_panos": 224285,
+     "search_area_km2": 533.774904
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-30",
+     "coverage_rate_percent": 3.1,
+     "unique_panos": 128361,
+     "search_area_km2": 533.774904
+    }
+   },
+   "gis": {
+    "status": "found (access unclear)",
+    "url": "Greater Madison MPO pedestrian network; \"Sidewalks City of Madison, WI 2023\" polygons (geo.btaa.org 3F00BB18...); city portal data-cityofmadison.opendata.arcgis.com",
+    "format": "sidewalk centerlines + road centerlines with sidewalk coverage (both/one/none); 2023 polygons",
+    "license": "public (per BTAA); MPO terms not stated",
+    "updated": "2023 polygons published 2024-06-18",
+    "whole_city": true,
+    "complete_inventory": true,
+    "sides": "road-level both/one/none in MPO data (field names unconfirmed)",
+    "caveats": "MPO says it shares with partner communities; public download of the coverage attribute not confirmed; PS Madison area small"
+   }
+  },
+  {
+   "ps_city_id": "niagara-falls-ny",
+   "name": "Niagara Falls, NY",
+   "ps_url": "https://sidewalk-niagara-falls.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 48671,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~49k, ~3.4k/sq mi",
+   "ps": {
+    "labels": 1601,
+    "labels_from_ai": 0,
+    "nosidewalk": 120,
+    "km_explored_no_overlap": 24.5,
+    "km_explorable": 345.9,
+    "launch_date": "2025-05-23"
+   },
+   "tracker": {
+    "city_id": "city-of-niagara-falls--new-york--united-states",
+    "gsv": {
+     "run_date": "2026-10-20",
+     "coverage_rate_percent": 47.0,
+     "unique_panos": 41452,
+     "search_area_km2": 86.656
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-10",
+     "coverage_rate_percent": 1.0,
+     "unique_panos": 14926,
+     "search_area_km2": 86.656
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "search hits were Niagara Falls, Ontario"
+   }
+  },
+  {
+   "ps_city_id": "vancouver-wa",
+   "name": "Vancouver, WA",
+   "ps_url": "https://sidewalk-vancouver.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 190915,
+   "urban_form": "suburban",
+   "urban_form_basis": "~3.9k/sq mi",
+   "ps": {
+    "labels": 65041,
+    "labels_from_ai": 64814,
+    "nosidewalk": 116,
+    "km_explored_no_overlap": 4.5,
+    "km_explorable": 1074.5,
+    "launch_date": "2025-09-05"
+   },
+   "tracker": {
+    "city_id": "vancouver--washington--united-states",
+    "gsv": {
+     "run_date": "2026-12-12",
+     "coverage_rate_percent": 42.8,
+     "unique_panos": 152970,
+     "search_area_km2": 323.99885
+    },
+    "mapillary_360": {
+     "run_date": "2026-12-12",
+     "coverage_rate_percent": 0.3,
+     "unique_panos": 26171,
+     "search_area_km2": 323.99885
+    }
+   },
+   "gis": {
+    "status": "found (unverified detail)",
+    "url": "City of Vancouver Sidewalks (View), Open Data Hub, from Clark County GIS; Clark County MapCatalog/Transportation MapServer",
+    "format": "not confirmed",
+    "license": "city open data license (not confirmed for this item)",
+    "updated": "refreshed weekly; modified 2025-06-17",
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "could not open the item metadata (BTAA page behind a bot check); PS Vancouver labels are 99.7% AI"
+   }
+  },
+  {
+   "ps_city_id": "tucson-az",
+   "name": "Tucson, AZ",
+   "ps_url": "https://sidewalk-tucson.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 542629,
+   "urban_form": "suburban",
+   "urban_form_basis": "~2.3k/sq mi, sprawl",
+   "ps": {
+    "labels": 6125,
+    "labels_from_ai": 0,
+    "nosidewalk": 1216,
+    "km_explored_no_overlap": 40.1,
+    "km_explorable": 41.3,
+    "launch_date": "2025-11-23"
+   },
+   "tracker": {
+    "city_id": "tucson--arizona--united-states",
+    "gsv": {
+     "run_date": "2026-12-12",
+     "coverage_rate_percent": 31.9,
+     "unique_panos": 503797,
+     "search_area_km2": 1600.0
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-17",
+     "coverage_rate_percent": 0.1,
+     "unique_panos": 6824,
+     "search_area_km2": 1600.0
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "PAG 2012 sidewalk inventory covers major roadways only, no public download found; City open data has crosswalks only"
+   }
+  },
+  {
+   "ps_city_id": "paterson-nj",
+   "name": "Paterson, NJ",
+   "ps_url": "https://sidewalk-paterson.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 159732,
+   "urban_form": "dense urban",
+   "urban_form_basis": "~19k/sq mi",
+   "ps": {
+    "labels": 30652,
+    "labels_from_ai": 0,
+    "nosidewalk": 1576,
+    "km_explored_no_overlap": 347.5,
+    "km_explorable": 347.6,
+    "launch_date": "2025-12-08"
+   },
+   "tracker": {
+    "city_id": "paterson--new-jersey--united-states",
+    "gsv": {
+     "run_date": "2026-11-28",
+     "coverage_rate_percent": 82.1,
+     "unique_panos": 40616,
+     "search_area_km2": 38.087625
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-05",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 38.087625
+    }
+   },
+   "gis": {
+    "status": "partial",
+    "url": "NJDOT County Road Sidewalk Inventory (https://www.nj.gov/transportation/refdata/countysidewalks/)",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "county routes only, 2006-07 capture"
+   }
+  },
+  {
+   "ps_city_id": "richmond-va",
+   "name": "Richmond, VA",
+   "ps_url": "https://sidewalk-richmond.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 226610,
+   "urban_form": "suburban",
+   "urban_form_basis": "~3.6k/sq mi; dense core",
+   "ps": {
+    "labels": 13566,
+    "labels_from_ai": 12962,
+    "nosidewalk": 8,
+    "km_explored_no_overlap": 4.8,
+    "km_explorable": 46.7,
+    "launch_date": "2026-03-09"
+   },
+   "tracker": {
+    "city_id": "richmond--virginia--united-states",
+    "gsv": {
+     "run_date": "2026-12-02",
+     "coverage_rate_percent": 62.3,
+     "unique_panos": 267621,
+     "search_area_km2": 330.209286
+    },
+    "mapillary_360": {
+     "run_date": "2026-12-01",
+     "coverage_rate_percent": 6.1,
+     "unique_panos": 324412,
+     "search_area_km2": 330.209286
+    }
+   },
+   "gis": {
+    "status": "not found (municipal)",
+    "url": "MapRVA OSM-derived sidewalks GeoJSON",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "OSM-derived and admittedly incomplete; not municipal truth"
+   }
+  },
+  {
+   "ps_city_id": "fort-wayne-in",
+   "name": "Fort Wayne, IN",
+   "ps_url": "https://sidewalk-fort-wayne.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 263886,
+   "urban_form": "suburban",
+   "urban_form_basis": "~2.4k/sq mi",
+   "ps": {
+    "labels": 1115,
+    "labels_from_ai": 0,
+    "nosidewalk": 249,
+    "km_explored_no_overlap": 6.7,
+    "km_explorable": 89.0,
+    "launch_date": "2026-03-09"
+   },
+   "tracker": {
+    "city_id": "fort-wayne--indiana--united-states",
+    "gsv": {
+     "run_date": "2026-10-14",
+     "coverage_rate_percent": 39.5,
+     "unique_panos": 251795,
+     "search_area_km2": 665.10336
+    },
+    "mapillary_360": {
+     "run_date": "2026-10-14",
+     "coverage_rate_percent": 0.3,
+     "unique_panos": 27709,
+     "search_area_km2": 665.10336
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "virden-il",
+   "name": "Virden, IL",
+   "ps_url": "https://sidewalk-virden.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 3231,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~3k",
+   "ps": {
+    "labels": 641,
+    "labels_from_ai": 0,
+    "nosidewalk": 400,
+    "km_explored_no_overlap": 13.9,
+    "km_explorable": 43.9,
+    "launch_date": "2026-04-28"
+   },
+   "tracker": {
+    "city_id": "virden--illinois--united-states",
+    "gsv": {
+     "run_date": "2026-12-13",
+     "coverage_rate_percent": 33.9,
+     "unique_panos": 3372,
+     "search_area_km2": 11.571764
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-19",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 0,
+     "search_area_km2": 11.571764
+    }
+   },
+   "gis": {
+    "status": "not searched individually",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "gainesville-fl",
+   "name": "Gainesville, FL",
+   "ps_url": "https://sidewalk-gainesville.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 141085,
+   "urban_form": "suburban",
+   "urban_form_basis": "~2.2k/sq mi",
+   "ps": {
+    "labels": 16894,
+    "labels_from_ai": 0,
+    "nosidewalk": 8311,
+    "km_explored_no_overlap": 323.2,
+    "km_explorable": 564.5,
+    "launch_date": "2026-04-27"
+   },
+   "tracker": {
+    "city_id": "gainesville--florida--united-states",
+    "gsv": {
+     "run_date": "2026-10-20",
+     "coverage_rate_percent": 26.8,
+     "unique_panos": 103878,
+     "search_area_km2": 387.074105
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-16",
+     "coverage_rate_percent": 0.0,
+     "unique_panos": 1572,
+     "search_area_km2": 387.074105
+    }
+   },
+   "gis": {
+    "status": "exists, not public",
+    "url": "City Public Works GIS sidewalk inventory (per ADA transition plan); contact gis@gainesvillefl.gov",
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "no public download found; FDOT statewide layer covers state roads only"
+   }
+  },
+  {
+   "ps_city_id": "waltham-ma",
+   "name": "Waltham, MA",
+   "ps_url": "https://sidewalk-waltham.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 65218,
+   "urban_form": "suburban",
+   "urban_form_basis": "~5.1k/sq mi",
+   "ps": {
+    "labels": 4218,
+    "labels_from_ai": 0,
+    "nosidewalk": 353,
+    "km_explored_no_overlap": 64.4,
+    "km_explorable": 236.7,
+    "launch_date": "2026-05-12"
+   },
+   "tracker": {
+    "city_id": "waltham--massachusetts--united-states",
+    "gsv": {
+     "run_date": "2026-12-14",
+     "coverage_rate_percent": 66.5,
+     "unique_panos": 49239,
+     "search_area_km2": 59.49086
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-19",
+     "coverage_rate_percent": 4.2,
+     "unique_panos": 38400,
+     "search_area_km2": 59.49086
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "houston-tx",
+   "name": "Houston, TX",
+   "ps_url": "https://sidewalk-houston.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 2304580,
+   "urban_form": "suburban",
+   "urban_form_basis": "~3.6k/sq mi, sprawl; many open-ditch streets",
+   "ps": {
+    "labels": 1525,
+    "labels_from_ai": 0,
+    "nosidewalk": 399,
+    "km_explored_no_overlap": 22.6,
+    "km_explorable": 207.6,
+    "launch_date": "2026-07-17"
+   },
+   "tracker": {
+    "city_id": "houston--texas--united-states",
+    "gsv": {
+     "run_date": "2026-10-21",
+     "coverage_rate_percent": 63.3,
+     "unique_panos": 1096001,
+     "search_area_km2": 1600.0
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-13",
+     "coverage_rate_percent": 12.4,
+     "unique_panos": 2510015,
+     "search_area_km2": 1600.0
+    }
+   },
+   "gis": {
+    "status": "found",
+    "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/0 (also layer 1 HGAC 2018 Lidar Sidewalks; COHGIS Data Hub)",
+    "format": "polylines (ASSETID, STREETNAME, CONDITION, WIDTH)",
+    "license": "COHGIS public domain; layer copyright text \"Data Transfer Solutions, 2023\"",
+    "updated": "vehicle collection 2022-06-03..09-01",
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": "no side attribute; derivable geometrically",
+    "caveats": "2,342 mi driven, 1,601 mi of sidewalk extracted, \"along roadways owned and maintained by the City\"; whether every city street was driven is not stated; QA 10% sample"
+   }
+  },
+  {
+   "ps_city_id": "newport-ky",
+   "name": "Newport, KY",
+   "ps_url": "https://sidewalk-newport-ky.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 14150,
+   "urban_form": "small town (dense core)",
+   "urban_form_basis": "pop ~14k, ~5k/sq mi",
+   "ps": {
+    "labels": 427,
+    "labels_from_ai": 0,
+    "nosidewalk": 119,
+    "km_explored_no_overlap": 2.3,
+    "km_explorable": 79.5,
+    "launch_date": "2026-08-28"
+   },
+   "tracker": {
+    "city_id": "newport--kentucky--united-states",
+    "gsv": {
+     "run_date": "2026-11-26",
+     "coverage_rate_percent": 73.7,
+     "unique_panos": 17288,
+     "search_area_km2": 16.276344
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-03",
+     "coverage_rate_percent": 17.0,
+     "unique_panos": 32481,
+     "search_area_km2": 16.276344
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "a statewide KYTC \"Bike Pedestrian Facilities\" layer covers state roads and some local roads only"
+   }
+  },
+  {
+   "ps_city_id": "laurens-ia",
+   "name": "Laurens, IA",
+   "ps_url": "https://sidewalk-laurens.cs.washington.edu",
+   "excluded": "expert-label truth",
+   "population_2020_approx": 1476,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~1.5k",
+   "ps": {
+    "labels": 6241,
+    "labels_from_ai": 1575,
+    "nosidewalk": 2617,
+    "km_explored_no_overlap": 21.0,
+    "km_explorable": 21.4,
+    "launch_date": "2026-09-17"
+   },
+   "tracker": {
+    "city_id": "laurens--iowa--united-states",
+    "gsv": {
+     "run_date": "2026-11-06",
+     "coverage_rate_percent": 51.6,
+     "unique_panos": 1543,
+     "search_area_km2": 3.30925
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-06",
+     "coverage_rate_percent": 19.8,
+     "unique_panos": 5709,
+     "search_area_km2": 3.30925
+    }
+   },
+   "gis": {
+    "status": "not needed (excluded)",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "juneau-ak",
+   "name": "Juneau, AK",
+   "ps_url": "https://sidewalk-juneau.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 32255,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~32k, sprawling borough",
+   "ps": {
+    "labels": 4985,
+    "labels_from_ai": 4932,
+    "nosidewalk": 0,
+    "km_explored_no_overlap": 0.5,
+    "km_explorable": 27.0,
+    "launch_date": "2026-10-16"
+   },
+   "tracker": {
+    "city_id": "juneau--alaska--united-states",
+    "gsv": {
+     "run_date": "2026-10-21",
+     "coverage_rate_percent": 3.3,
+     "unique_panos": 12945,
+     "search_area_km2": 341.135172
+    },
+    "mapillary_360": {
+     "run_date": "2026-09-29",
+     "coverage_rate_percent": 0.6,
+     "unique_panos": 25973,
+     "search_area_km2": 341.135172
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "evansdale-ia",
+   "name": "Evansdale, IA",
+   "ps_url": "https://sidewalk-evansdale.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 4561,
+   "urban_form": "small town",
+   "urban_form_basis": "pop ~4.6k",
+   "ps": {
+    "labels": 159,
+    "labels_from_ai": 0,
+    "nosidewalk": 159,
+    "km_explored_no_overlap": 0.5,
+    "km_explorable": 53.3,
+    "launch_date": "2026-12-04"
+   },
+   "tracker": {
+    "city_id": "evansdale--iowa--united-states",
+    "gsv": {
+     "run_date": "2026-11-10",
+     "coverage_rate_percent": 39.6,
+     "unique_panos": 8726,
+     "search_area_km2": 21.547716
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-10",
+     "coverage_rate_percent": 9.9,
+     "unique_panos": 51410,
+     "search_area_km2": 21.547716
+    }
+   },
+   "gis": {
+    "status": "not searched individually",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": null
+   }
+  },
+  {
+   "ps_city_id": "rio-linda-ca",
+   "name": "Rio Linda, CA",
+   "ps_url": "https://sidewalk-rio-linda.cs.washington.edu",
+   "excluded": null,
+   "population_2020_approx": 15944,
+   "urban_form": "suburban / semi-rural",
+   "urban_form_basis": "unincorporated CDP ~16k",
+   "ps": {
+    "labels": 347,
+    "labels_from_ai": 0,
+    "nosidewalk": 297,
+    "km_explored_no_overlap": 1.3,
+    "km_explorable": 83.3,
+    "launch_date": "2026-11-30"
+   },
+   "tracker": {
+    "city_id": "rio-linda--california--united-states",
+    "gsv": {
+     "run_date": "2026-11-10",
+     "coverage_rate_percent": 45.0,
+     "unique_panos": 5424,
+     "search_area_km2": 15.502944
+    },
+    "mapillary_360": {
+     "run_date": "2026-11-10",
+     "coverage_rate_percent": 11.6,
+     "unique_panos": 22055,
+     "search_area_km2": 15.502944
+    }
+   },
+   "gis": {
+    "status": "not found",
+    "url": null,
+    "format": null,
+    "license": null,
+    "updated": null,
+    "whole_city": null,
+    "complete_inventory": null,
+    "sides": null,
+    "caveats": "Sacramento County publishes centerlines, no sidewalk layer found"
+   }
+  }
+ ]
+}
