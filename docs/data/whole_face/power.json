@@ -1,0 +1,20 @@
+{
+ "gsv": {
+  "dev_auc_gain": 0.09695290858725769,
+  "expected_ci_halfwidth": 0.0803154206346191,
+  "mde_80": 0.11473631519231299,
+  "n_dev_streets": 26,
+  "n_test_streets": 64,
+  "n_valid_reps": 2000
+ },
+ "mly": {
+  "dev_auc_gain": 0.052631578947368474,
+  "expected_ci_halfwidth": 0.057959196334930144,
+  "mde_80": 0.08279885190704306,
+  "n_dev_streets": 27,
+  "n_test_streets": 64,
+  "n_valid_reps": 2000
+ },
+ "selected": "lat3-15_al15_strip_q75",
+ "truth_overrides": "docs/data/whole_face/diagnosis/truth_overrides.json"
+}

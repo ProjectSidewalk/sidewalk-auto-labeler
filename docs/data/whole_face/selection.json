@@ -1,0 +1,22 @@
+{
+ "baseline": "lat3-15_al15_share_q75",
+ "baseline_objective": 0.903310908851075,
+ "cfg": {
+  "along": 15.0,
+  "feature": "strip",
+  "lateral": [
+   3.0,
+   15.0
+  ],
+  "pool": "q75"
+ },
+ "objective": 0.9781031526183881,
+ "selected": "lat3-15_al15_strip_q75",
+ "spec_target": 0.9958251131295374,
+ "tau": {
+  "baseline": 0.04433890677910647,
+  "selected": 0.038834951456310676
+ },
+ "truth_overrides": "docs/data/whole_face/diagnosis/truth_overrides.json",
+ "truth_overrides_sha256": "3c560b696862969115dbc33ac228f4938964d25cc71aee3583f301b08ffdb2b5"
+}

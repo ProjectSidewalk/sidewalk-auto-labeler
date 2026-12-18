@@ -1,0 +1,22 @@
+{
+ "baseline": "lat3-15_al15_share_q75",
+ "baseline_objective": 0.8592625455979493,
+ "cfg": {
+  "along": 15.0,
+  "feature": "strip",
+  "lateral": [
+   3.0,
+   15.0
+  ],
+  "pool": "q75"
+ },
+ "objective": 0.9282510105491472,
+ "selected": "lat3-15_al15_strip_q75",
+ "spec_target": 0.9958251131295374,
+ "tau": {
+  "baseline": 0.04433890677910647,
+  "selected": 0.038834951456310676
+ },
+ "truth_overrides": null,
+ "truth_overrides_sha256": null
+}

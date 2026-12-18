@@ -1,0 +1,462 @@
+{
+ "baseline": "lat3-15_al15_share_q75",
+ "configs": [
+  {
+   "cfg": {
+    "along": 15.0,
+    "feature": "share",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "q75"
+   },
+   "config": "lat3-15_al15_share_q75",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.8642659279778393,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.5263157894736842,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.25,
+   "laurens|mly": {
+    "auc": 0.9423558897243107,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.8095238095238095,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9651576380506671,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9748138139081794,
+    "recall": 0.7567973066930141,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.8910256410256409,
+   "seattle|gsv|swap_auc": 0.17948717948717943,
+   "seattle|mly": {
+    "auc": 0.8062380224111607,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.04433890677910647
+  },
+  {
+   "cfg": {
+    "along": 15.0,
+    "feature": "share",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "median"
+   },
+   "config": "lat3-15_al15_share_median",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.9335180055401662,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.7368421052631579,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.0,
+   "laurens|mly": {
+    "auc": 1.0,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.9047619047619048,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9899503559785386,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9795239281357583,
+    "recall": 0.9353813688537591,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.9743589743589745,
+   "seattle|gsv|swap_auc": 0.05769230769230768,
+   "seattle|mly": {
+    "auc": 0.8150751058472698,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.021297602256699577
+  },
+  {
+   "cfg": {
+    "along": 8.0,
+    "feature": "share",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "q75"
+   },
+   "config": "lat3-15_al8_share_q75",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.8601108033240997,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.5789473684210527,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.5,
+   "laurens|mly": {
+    "auc": 0.9523809523809523,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.9047619047619048,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9668783514110666,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9770739625717778,
+    "recall": 0.8333333333333334,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.9038461538461535,
+   "seattle|gsv|swap_auc": 0.17307692307692304,
+   "seattle|mly": {
+    "auc": 0.8026137613294521,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.05105624342021871
+  },
+  {
+   "cfg": {
+    "along": 8.0,
+    "feature": "share",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "median"
+   },
+   "config": "lat3-15_al8_share_median",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.9224376731301939,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.7368421052631579,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.25,
+   "laurens|mly": {
+    "auc": 0.9974937343358395,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.9047619047619048,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 0.75,
+   "seattle|gsv": {
+    "auc": 0.9923350047334033,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9789618741387229,
+    "recall": 0.9098693599736527,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.9807692307692306,
+   "seattle|gsv|swap_auc": 0.03846153846153845,
+   "seattle|mly": {
+    "auc": 0.7910466938842856,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.021561727716469983
+  },
+  {
+   "cfg": {
+    "along": 15.0,
+    "feature": "strip",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "q75"
+   },
+   "config": "lat3-15_al15_strip_q75",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.961218836565097,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.47368421052631576,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 1.0,
+   "laurens|mly": {
+    "auc": 0.9949874686716792,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.7142857142857143,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9662901998755445,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9750056521840818,
+    "recall": 0.762756004440053,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.8621794871794869,
+   "seattle|gsv|swap_auc": 0.23076923076923073,
+   "seattle|mly": {
+    "auc": 0.7349144033032168,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.038834951456310676
+  },
+  {
+   "cfg": {
+    "along": 15.0,
+    "feature": "strip",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "median"
+   },
+   "config": "lat3-15_al15_strip_median",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.9722991689750693,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.631578947368421,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.75,
+   "laurens|mly": {
+    "auc": 0.9899749373433584,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.9047619047619048,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9932858076614939,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9788261245731873,
+    "recall": 0.9039106622266138,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.9583333333333333,
+   "seattle|gsv|swap_auc": 0.08653846153846151,
+   "seattle|mly": {
+    "auc": 0.7155910691739604,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.024433524433524433
+  },
+  {
+   "cfg": {
+    "along": 8.0,
+    "feature": "strip",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "q75"
+   },
+   "config": "lat3-15_al8_strip_q75",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.9515235457063712,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.47368421052631576,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.375,
+   "laurens|mly": {
+    "auc": 0.9949874686716792,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.7619047619047619,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.968538560454038,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9765360266403189,
+    "recall": 0.8137800222002659,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.8621794871794869,
+   "seattle|gsv|swap_auc": 0.2243589743589743,
+   "seattle|mly": {
+    "auc": 0.7349144033032168,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.038461538461538464
+  },
+  {
+   "cfg": {
+    "along": 8.0,
+    "feature": "strip",
+    "lateral": [
+     3.0,
+     15.0
+    ],
+    "pool": "median"
+   },
+   "config": "lat3-15_al8_strip_median",
+   "guards": {
+    "auc": true,
+    "coverage": true,
+    "disc_auc": true,
+    "laurens_specificity": true,
+    "recall": true
+   },
+   "laurens|gsv": {
+    "auc": 0.9653739612188366,
+    "coverage": 0.95,
+    "n": 38,
+    "n_absent": 19,
+    "precision": 1.0,
+    "recall": 0.631578947368421,
+    "specificity": 1.0
+   },
+   "laurens|gsv|disc_auc": 0.5,
+   "laurens|mly": {
+    "auc": 0.9924812030075187,
+    "coverage": 1.0,
+    "n": 40,
+    "n_absent": 21,
+    "precision": 1.0,
+    "recall": 0.9047619047619048,
+    "specificity": 1.0
+   },
+   "laurens|mly|disc_auc": 1.0,
+   "seattle|gsv": {
+    "auc": 0.9941177863552263,
+    "coverage": 0.9767441860465116,
+    "n": 84,
+    "n_absent": 42,
+    "precision": 0.9793953572071267,
+    "recall": 0.9294226711067202,
+    "specificity": 0.9958251131295374
+   },
+   "seattle|gsv|disc_auc": 0.9583333333333333,
+   "seattle|gsv|swap_auc": 0.08653846153846151,
+   "seattle|mly": {
+    "auc": 0.7155910691739604,
+    "coverage": 0.27906976744186046,
+    "n": 24,
+    "n_absent": 6
+   },
+   "tau": 0.029833679833679835
+  }
+ ],
+ "spec_target": 0.9958251131295374
+}

@@ -247,7 +247,37 @@ Laurens test, it caps the gains bars 1 and 2 can show.
 
 ## 7. Results
 
-*(empty until the freeze, then the dev grid, the selection and the one held-out run)*
+**Dev (2026-12-18, after the freeze; no deviations).** Corrected truth (`dev_grid.json`,
+`selection.json`). The specificity target is 0.9958. All 8 configs pass every guard.
+
+| config | objective | Laurens GSV | Laurens Mly | Seattle | disc | tau |
+|---|---|---|---|---|---|---|
+| al15_share_q75 (baseline) | 0.903 | 0.864 | 0.942 | 0.965 | 0.891 | 0.0443 |
+| al15_share_median | 0.967 | 0.934 | 1.000 | 0.990 | 0.974 | 0.0213 |
+| al8_share_q75 | 0.906 | 0.860 | 0.952 | 0.967 | 0.904 | 0.0511 |
+| al8_share_median | 0.960 | 0.922 | 0.997 | 0.992 | 0.981 | 0.0216 |
+| **al15_strip_q75 (selected)** | 0.978 | 0.961 | 0.995 | 0.966 | 0.862 | 0.0388 |
+| al15_strip_median | 0.981 | 0.972 | 0.990 | 0.993 | 0.958 | 0.0244 |
+| al8_strip_q75 | 0.973 | 0.952 | 0.995 | 0.969 | 0.862 | 0.0385 |
+| al8_strip_median | 0.979 | 0.965 | 0.992 | 0.994 | 0.958 | 0.0298 |
+
+All configs are lateral 3–15 m. al15_strip_median has the best objective. al15_strip_q75 is within
+0.02 of it and has one change from the baseline instead of two, so the tie rule selects it.
+
+**Sensitivity, as-labeled truth** (`dev_as_labeled/`): it selects the same config (0.928 vs the
+baseline's 0.859). The selection is **stable**.
+
+**Power** (`power.json`, corrected truth, 2,000 valid reps per source):
+
+| source | dev streets → test | dev AUC gain | expected CI half-width | MDE at 80% |
+|---|---|---|---|---|
+| GSV | 26 → 64 | 0.097 | 0.080 | 0.115 |
+| Mapillary | 27 → 64 | 0.053 | 0.058 | 0.083 |
+
+On both sources the MDE is above the dev gain, which selection among 8 already biases up. Bar 1 is
+underpowered, so a "not adopted" will read as underpowered, not as no effect (section 4).
+
+*Held-out: not yet run.*
 
 ## 8. Replication
 
