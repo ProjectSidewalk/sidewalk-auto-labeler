@@ -192,9 +192,12 @@ def check_b(sea, hold, scores, target0):
 
 # --- c: urban form -------------------------------------------------------------------------------
 
-def density_index(streets):
-    """Sample every street every DENSITY_STEP_M in a local metre grid; returns a lookup."""
-    lat0 = 47.6
+def density_index(streets, lat0=47.6):
+    """Sample every street every DENSITY_STEP_M in a local metre grid; returns a lookup.
+
+    lat0 sets the local equirectangular scale; it defaults to Seattle's 47.6 so the published
+    cuts (13.7 / 16.4 km/km^2) reproduce. Other cities pass their own latitude (city-qc does).
+    """
     kx, ky = 111320 * math.cos(math.radians(lat0)), 110540
     pts = []
     for st in streets.values():

@@ -22,7 +22,10 @@ committed view_bands.jsonl.gz histograms ('all', 'near', 'far') exactly, for eve
 import argparse
 import gzip
 import json
+import math
+import random
 import sys
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -954,6 +957,187 @@ def cmd_holdout(args):
           f'population {pop}; sample {smp}; streets {len(edges)}')
 
 
+# --- city-qc: the truth-independent GIS-QC holdout (DC/Houston plan 2.4; build plan A4) -----------
+
+QC_SEED = 20261218
+DENSITY_CUTS = (13.7, 16.4)        # Seattle's 9(c) terciles, km of PS street per km^2 within 400 m
+WAY_ORDER = ('residential', 'tertiary', 'secondary', 'primary')
+TERCILES = ('low', 'mid', 'high')
+
+
+def tercile(d, cuts=DENSITY_CUTS):
+    """Example:
+
+    >>> tercile(10.0), tercile(15.0), tercile(20.0)
+    ('low', 'mid', 'high')
+    """
+    return 'low' if d < cuts[0] else 'mid' if d < cuts[1] else 'high'
+
+
+def qc_strata(rows, min_cell=2):
+    """way_type x density tercile for each row ({'edge_id', 'way_type', 'density'}), with
+    deterministic merges: a way_type with < min_cell streets joins its neighbour in WAY_ORDER,
+    then a cell with < min_cell streets joins the middle tercile (or, for 'mid', the larger
+    neighbour). Returns ({edge_id: stratum}, [merge notes]).
+
+    >>> rows = [{'edge_id': i, 'way_type': 'residential', 'density': 10.0 + i} for i in range(9)]
+    >>> rows.append({'edge_id': 99, 'way_type': 'primary', 'density': 12.0})
+    >>> s, notes = qc_strata(rows)
+    >>> s[99], s[0], s[8], notes
+    ('residential|low', 'residential|low', 'residential|high', ['way_type primary (1) -> secondary', 'way_type secondary (1) -> tertiary', 'way_type tertiary (1) -> residential'])
+    """
+    notes = []
+    wt = {r['edge_id']: r['way_type'] for r in rows}
+    for _ in range(len(WAY_ORDER)):
+        cnt = Counter(wt.values())
+        small = [w for w in reversed(WAY_ORDER) if 0 < cnt.get(w, 0) < min_cell]
+        if not small:
+            break
+        w = small[0]
+        i = WAY_ORDER.index(w)
+        to = WAY_ORDER[i - 1] if i > 0 else WAY_ORDER[1]
+        notes.append(f'way_type {w} ({cnt[w]}) -> {to}')
+        for k, v in wt.items():
+            if v == w:
+                wt[k] = to
+    cell = {r['edge_id']: (wt[r['edge_id']], tercile(r['density'])) for r in rows}
+    for w in sorted({c[0] for c in cell.values()}):
+        for t in ('low', 'high', 'mid'):
+            n = sum(1 for c in cell.values() if c == (w, t))
+            if 0 < n < min_cell:
+                to = 'mid' if t != 'mid' else max(('low', 'high'),
+                                                   key=lambda x: sum(1 for c in cell.values() if c == (w, x)))
+                notes.append(f'cell {w}|{t} ({n}) -> {w}|{to}')
+                for k, v in cell.items():
+                    if v == (w, t):
+                        cell[k] = (w, to)
+    return {k: f'{w}|{t}' for k, (w, t) in cell.items()}, notes
+
+
+def qc_ranks(strata, city, seed=QC_SEED):
+    """Seeded rank within each stratum, independent of input order (edges sorted by id first).
+
+    >>> qc_ranks({3: 'a', 1: 'a', 2: 'b'}, 'dc') == qc_ranks({1: 'a', 2: 'b', 3: 'a'}, 'dc')
+    True
+    """
+    out = {}
+    by = defaultdict(list)
+    for e in sorted(strata):
+        by[strata[e]].append(e)
+    for st, edges in sorted(by.items()):
+        rng = random.Random(f'{seed}:{city}:{st}')
+        perm = edges[:]
+        rng.shuffle(perm)
+        out.update({e: i for i, e in enumerate(perm)})
+    return out
+
+
+def sainte_lague(sizes, total):
+    """Seats one at a time by N_h / (2 s_h + 1), never above N_h. Sequential, so it is house
+    monotone: every stratum's quota at total + 1 is >= its quota at total.
+
+    >>> sainte_lague({'a': 50, 'b': 30, 'c': 20}, 10)
+    {'a': 5, 'b': 3, 'c': 2}
+    >>> all(sainte_lague({'a': 7, 'b': 5, 'c': 1}, t)[k] <= sainte_lague({'a': 7, 'b': 5, 'c': 1}, t + 1)[k]
+    ...     for t in range(12) for k in 'abc')
+    True
+    """
+    seats = {k: 0 for k in sizes}
+    for _ in range(min(total, sum(sizes.values()))):
+        k = max((k for k in sorted(sizes) if seats[k] < sizes[k]),
+                key=lambda k: (sizes[k] / (2 * seats[k] + 1), k))
+        seats[k] += 1
+    return seats
+
+
+def qc_total(n, frac=None, min_per_half=None, cap_frac=0.2):
+    """QC size: DC takes frac of the frame; Houston takes >= 2 * min_per_half, capped at
+    cap_frac (the cap wins; the shortfall is reported).
+
+    >>> qc_total(1000, frac=0.2)
+    (200, None)
+    >>> qc_total(1500, min_per_half=90)
+    (180, None)
+    >>> qc_total(500, min_per_half=90)
+    (100, 'cap 20% of 500 binds: 100 < 180 wanted')
+    """
+    cap = int(math.floor(cap_frac * n))
+    if frac is not None:
+        return min(int(round(frac * n)), cap), None
+    want = 2 * min_per_half
+    if want > cap:
+        return cap, f'cap {cap_frac:.0%} of {n} binds: {cap} < {want} wanted'
+    return want, None
+
+
+def qc_carve(strata, ranks, total):
+    """{edge_id: 'qc_a' | 'qc_b' | 'study'}: each stratum's rank prefix of its Sainte-Lague
+    quota is QC, alternating a/b by rank parity, so growing `total` only extends prefixes."""
+    sizes = Counter(strata.values())
+    quota = sainte_lague(dict(sizes), total)
+    return {e: ('study' if ranks[e] >= quota[strata[e]] else 'qc_a' if ranks[e] % 2 == 0 else 'qc_b')
+            for e in strata}
+
+
+def city_qc_selftest():
+    """Synthetic checks for build-plan A4 (called from gis_face_truth.py selftest)."""
+    fails = []
+    rng = random.Random(1)
+    rows = [{'edge_id': i, 'way_type': rng.choice(WAY_ORDER), 'density': rng.uniform(5, 25)} for i in range(400)]
+    strata, _ = qc_strata(rows)
+    ranks = qc_ranks(strata, 'houston')
+    shuffled = rows[:]
+    rng.shuffle(shuffled)
+    s2, _ = qc_strata(shuffled)
+    if qc_ranks(s2, 'houston') != ranks:
+        fails.append('city-qc not row-order invariant')
+    small, big = qc_carve(strata, ranks, 60), qc_carve(strata, ranks, 80)
+    for split in ('qc_a', 'qc_b'):
+        if not {e for e, v in small.items() if v == split} <= {e for e, v in big.items() if v == split}:
+            fails.append(f'city-qc growth not prefix-stable for {split}')
+    if sum(v != 'study' for v in big.values()) != 80:
+        fails.append('city-qc total mismatch')
+    a = sum(v == 'qc_a' for v in big.values())
+    if abs(a - 40) > len(set(strata.values())):
+        fails.append(f'city-qc halves unbalanced: {a} of 80')
+    if qc_ranks(strata, 'dc') == ranks:
+        fails.append('city salt has no effect')
+    return fails
+
+
+def cmd_city_qc(args):
+    """Carve the GIS-QC holdout from a city's filtered frame (eligible + in-scope [+ ownership])."""
+    import whole_face_followup as fu
+    streets = nz.load_streets(args.streets)
+    frame = [r for r in nz.read_csv(args.frame) if r['keep'] in ('True', 'true', '1', 't')]
+    keep = sorted(int(r['edge_id']) for r in frame)
+    assert len(set(keep)) == len(keep), 'duplicate edge_id in the frame'
+    lat0 = float(np.mean([c[1] for st in streets.values() for c in st['coords']]))
+    at = fu.density_index(streets, lat0=lat0)
+    rows = [{'edge_id': e, 'way_type': streets[e]['way_type'], 'density': at(*fu.midpoint(streets[e]['coords']))}
+            for e in keep]
+    strata, notes = qc_strata(rows)
+    ranks = qc_ranks(strata, args.city)
+    total, shortfall = qc_total(len(rows), frac=args.frac, min_per_half=args.min_per_half)
+    split = qc_carve(strata, ranks, total)
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    dens = {r['edge_id']: r['density'] for r in rows}
+    path = out / 'qc_holdout.csv'
+    nz.write_csv(path, [{'edge_uid': f'{args.city}:{e}', 'edge_id': e, 'qc_split': split[e], 'stratum': strata[e],
+                         'rank': ranks[e], 'density': round(dens[e], 3)} for e in keep])
+    counts = Counter(split.values())
+    nz.write_json(out / 'qc_holdout.json', {
+        'city': args.city, 'seed': QC_SEED, 'frame_streets': len(rows), 'qc_total': total, 'shortfall': shortfall,
+        'counts': dict(counts), 'by_stratum': {st: dict(Counter(split[e] for e in strata if strata[e] == st))
+                                               for st in sorted(set(strata.values()))},
+        'merges': notes, 'density_lat0': lat0, 'density_cuts': DENSITY_CUTS,
+        'qc_holdout_sha256': nz.sha256_file(path),
+        'inputs': {'streets_sha256': nz.sha256_file(args.streets), 'frame_sha256': nz.sha256_file(args.frame)}})
+    print(f'city-qc {args.city}: frame {len(rows)}; QC {total} ({dict(counts)}); '
+          f'{len(notes)} merges; {shortfall or "no shortfall"}')
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = p.add_subparsers(dest='cmd', required=True)
@@ -996,8 +1180,16 @@ def main(argv=None):
     s.add_argument('--streets', required=True)
     s.add_argument('--exclude', default=str(nz.DATA_DIR / 'face_sample.csv'))
     s.add_argument('--out', default=str(HOLDOUT_DIR))
+    s = sub.add_parser('city-qc', help='carve the GIS-QC holdout (QC-a / QC-b) from a filtered city frame')
+    s.add_argument('--city', required=True, choices=('dc', 'houston'))
+    s.add_argument('--streets', required=True, help='the city PS streets geojson (full network: density)')
+    s.add_argument('--frame', required=True, help='CSV with edge_id, keep: the eligible + in-scope frame')
+    g = s.add_mutually_exclusive_group(required=True)
+    g.add_argument('--frac', type=float, help='DC: share of the frame (0.2)')
+    g.add_argument('--min-per-half', type=int, help='Houston: streets per QC half (90), capped at 20%%')
+    s.add_argument('--out', required=True)
     args = p.parse_args(argv)
-    {'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'power': cmd_power, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout, 'truth-sheet': cmd_truth_sheet}[args.cmd](args)
+    {'city-qc': cmd_city_qc, 'grid': cmd_grid, 'check': cmd_check, 'reproduce': cmd_reproduce, 'dev': cmd_dev, 'power': cmd_power, 'heldout': cmd_heldout, 'diagnose': cmd_diagnose, 'holdout': cmd_holdout, 'truth-sheet': cmd_truth_sheet}[args.cmd](args)
 
 
 if __name__ == '__main__':

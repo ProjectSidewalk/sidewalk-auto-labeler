@@ -1,0 +1,1514 @@
+"""Whole-face sidewalk truth from municipal GIS layers (issue 246, B5).
+
+Builds per-face `built_frac` truth in new cities from public sidewalk layers, mirroring the
+SDOT study that gave Seattle its truth (Planning reference/sidewalk-presence-sdot-study,
+study.sql). Plan: docs/data/whole_face/multicity_dc_houston/plan_dc_houston_gt.md; build
+order: docs/data/whole_face/multicity_dc_houston/build/build_plan.md (Neon-reviewed r4).
+
+Phase A (this file today) is city-independent and offline:
+
+    # G1: the line recipe ported from study.sql, checked against the committed sp_face.csv.gz
+    python scripts/gis_face_truth.py g1 \\
+        --streets <streets_seattle.geojson> \\
+        --sdot ../Planning/reference/sidewalk-presence-sdot-study/data/sidewalks.geojson.gz \\
+        --sp-face ../Planning/reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz
+    # offline synthetic checks (seconds); run before every klone job
+    python scripts/gis_face_truth.py selftest
+
+Phases B (Houston P0-H) and C (DC ray-caster, G1b, G2) add their subcommands here.
+
+Conventions (build plan, "Conventions used everywhere"):
+- A face is (city, street_edge_id, side); side is #5222's: 'left' = left of the edge's
+  digitized direction (positive cross product), as label_point.street_side.
+- Ids are per city: face_uid = city:edge:side, edge_uid = city:edge. Never key on a bare
+  street_edge_id across cities.
+- All geometry is handled in a local metric CRS (CITY_CRS); EPSG:3857 is refused.
+- Every external pull writes a manifest entry (url, params, time, sha256, bytes, count).
+
+Analysis-only deps: shapely >= 2, pyproj, numpy (not in requirements.txt, by policy).
+"""
+import argparse
+import csv
+import doctest
+import gzip
+import hashlib
+import io
+import json
+import math
+import platform
+import random
+import subprocess
+import sys
+import time
+from collections import Counter, defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+for _p in (str(REPO_ROOT / 'scripts'), str(REPO_ROOT)):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
+
+OUT_DIR = REPO_ROOT / 'docs' / 'data' / 'whole_face' / 'multicity_dc_houston'
+USER_AGENT = ('sidewalk-auto-labeler gis_face_truth '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
+
+# --- CRS ------------------------------------------------------------------------------------
+# Local metric CRS per city. Seattle uses UTM 10N for the G1 port (study.sql measured
+# geodesically; UTM's scale error there is < 0.04%, far below any threshold here).
+CITY_CRS = {'seattle': 'EPSG:32610', 'dc': 'EPSG:26985', 'houston': 'EPSG:32615'}
+REFUSED_CRS = {3857, 102100, 900913}
+# Units of the source CRSs we expect. EPSG:2278 (Texas South Central) is in US survey feet.
+SOURCE_UNITS = {4326: 'degree', 2278: 'US survey foot', 26985: 'metre', 32610: 'metre',
+                32615: 'metre'}
+
+# --- SDOT study.sql parameters (primary configuration) ---------------------------------------
+SQL_CORRIDOR_M = 20.0     # clipped unit midpoint within this of the edge
+SQL_END_M = 30.0          # both clipped endpoints within this
+SQL_TRIM_M = 10.0         # corner zone, capped at L/4
+SQL_MIN_CLIP_M = 5.0      # clipped unit length
+SQL_MIN_OVERLAP_M = 5.0   # projected overlap with the edge
+SQL_TANGENT_FRAC = 0.02   # side tangent: edge fraction +- this around the clipped midpoint
+SQL_FULL_THR, SQL_NONE_THR, SQL_UNIMP_THR = 0.8, 0.2, 0.5
+SQL_MIN_EDGE_M = 5.0
+
+# --- plan recipe (plan 2.1 / 2.3) ------------------------------------------------------------
+PARALLEL_MAX_DEG = 30.0
+GAP_BRIDGE_M = 8.0
+FULL_PRESENT, FULL_ABSENT, ABSENT_EVIDENCE = 0.9, 0.1, 0.5
+FAR_CURB_M = 13.0
+CURVED_CHORD_RATIO = 0.97
+ELIGIBLE_WAY_TYPES = ('residential', 'tertiary', 'secondary', 'primary')
+MIN_ELIGIBLE_M = 40.0
+
+# --- in-scope filter (plan 2.1) ---------------------------------------------------------------
+OSM_DIRECT_MIN = 0.95
+FALLBACK_DIST_M, FALLBACK_DEG = 5.0, 15.0
+DUAL_MAX_M, DUAL_MIN_DEG, DUAL_MIN_OVERLAP = 40.0, 150.0, 0.5
+DUAL_SAMPLE_M = 10.0
+
+
+# =============================================================================================
+# Small utilities
+# =============================================================================================
+
+def sha256_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(1 << 20), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def open_text(path):
+    path = str(path)
+    return gzip.open(path, 'rt', encoding='utf-8') if path.endswith('.gz') else open(path, encoding='utf-8')
+
+
+def read_json(path):
+    with open_text(path) as f:
+        return json.load(f)
+
+
+def write_json(path, obj):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + '.tmp')
+    tmp.write_text(json.dumps(obj, indent=1, sort_keys=True, default=str) + '\n', encoding='utf-8')
+    tmp.replace(path)
+
+
+def face_uid(city, edge_id, side):
+    """Per-city face id.
+
+    >>> face_uid('dc', 12, 'left')
+    'dc:12:left'
+    """
+    assert side in ('left', 'right'), side
+    return f'{city}:{int(edge_id)}:{side}'
+
+
+def edge_uid(city, edge_id):
+    """Example:
+
+    >>> edge_uid('houston', 7)
+    'houston:7'
+    """
+    return f'{city}:{int(edge_id)}'
+
+
+def assert_unique(keys, what):
+    """Raise if any key repeats (ids are per city; a repeat means a bad concat).
+
+    >>> assert_unique(['a', 'b'], 'faces')
+    >>> assert_unique(['a', 'a'], 'faces')
+    Traceback (most recent call last):
+    ...
+    AssertionError: faces: 1 duplicate keys, e.g. ['a']
+    """
+    c = Counter(keys)
+    dup = [k for k, n in c.items() if n > 1]
+    assert not dup, f'{what}: {len(dup)} duplicate keys, e.g. {dup[:3]}'
+
+
+def git_state():
+    """(sha, dirty) of the repo, or (None, None) outside git."""
+    try:
+        sha = subprocess.run(['git', '-C', str(REPO_ROOT), 'rev-parse', 'HEAD'], capture_output=True,
+                             text=True, check=True).stdout.strip()
+        dirty = bool(subprocess.run(['git', '-C', str(REPO_ROOT), 'status', '--porcelain', '--untracked-files=no'],
+                                    capture_output=True, text=True, check=True).stdout.strip())
+        return sha, dirty
+    except Exception:
+        return None, None
+
+
+def run_manifest(argv, seed=None, frozen=False):
+    """Provenance of a run: git SHA, library versions, argv, seed. A frozen-gate run refuses
+    a dirty tree, so every committed gate result maps to an exact commit."""
+    import pyproj
+    import shapely
+    sha, dirty = git_state()
+    if frozen and dirty:
+        raise SystemExit('refusing a frozen-gate run on a dirty tree: commit first')
+    return {'git_sha': sha, 'git_dirty': dirty, 'argv': list(argv), 'seed': seed,
+            'python': platform.python_version(), 'shapely': shapely.__version__,
+            'pyproj': pyproj.__version__, 'proj': pyproj.proj_version_str,
+            'numpy': np.__version__, 'host': platform.node(),
+            'time_utc': datetime.now(timezone.utc).isoformat(timespec='seconds')}
+
+
+def pull_entry(url, params, body, n_features, extra=None):
+    """One manifest entry for an external pull (ArcGIS, PS API, Overpass, Postgres extract)."""
+    e = {'url': url, 'params': params, 'fetched_utc': datetime.now(timezone.utc).isoformat(timespec='seconds'),
+         'sha256': sha256_bytes(body), 'bytes': len(body), 'features': n_features}
+    if extra:
+        e.update(extra)
+    return e
+
+
+# =============================================================================================
+# CRS
+# =============================================================================================
+
+def check_source_crs(wkid, expected_unit=None):
+    """Assert a source CRS is one we know, with the unit we expect; refuse Web Mercator.
+
+    >>> check_source_crs(2278, 'US survey foot')
+    'US survey foot'
+    >>> check_source_crs(3857)
+    Traceback (most recent call last):
+    ...
+    ValueError: EPSG:3857 (Web Mercator) is refused: no threshold may be applied in it
+    >>> check_source_crs(2278, 'metre')
+    Traceback (most recent call last):
+    ...
+    ValueError: EPSG:2278 unit is US survey foot, expected metre
+    """
+    wkid = int(wkid)
+    if wkid in REFUSED_CRS:
+        raise ValueError(f'EPSG:{wkid} (Web Mercator) is refused: no threshold may be applied in it')
+    if wkid not in SOURCE_UNITS:
+        raise ValueError(f'EPSG:{wkid} is not a known source CRS; add it to SOURCE_UNITS after checking its unit')
+    unit = SOURCE_UNITS[wkid]
+    if expected_unit and unit != expected_unit:
+        raise ValueError(f'EPSG:{wkid} unit is {unit}, expected {expected_unit}')
+    return unit
+
+
+def transformer(src, dst):
+    """pyproj transformer with always_xy (lng/lat order, never lat/lng)."""
+    import pyproj
+    for c in (src, dst):
+        code = int(str(c).split(':')[-1])
+        if code in REFUSED_CRS:
+            raise ValueError(f'EPSG:{code} (Web Mercator) is refused')
+    return pyproj.Transformer.from_crs(src, dst, always_xy=True)
+
+
+def to_metric(geom, tf):
+    """Reproject a shapely geometry with a pyproj transformer."""
+    import shapely
+    return shapely.transform(geom, lambda xy: np.column_stack(tf.transform(xy[:, 0], xy[:, 1])))
+
+
+# =============================================================================================
+# ArcGIS REST fetch (f=json, OID batches, count check, Esri rings)
+# =============================================================================================
+
+def _ring_area(ring):
+    """Shoelace signed area: positive = counter-clockwise (y up).
+
+    >>> _ring_area([(0, 0), (1, 0), (1, 1), (0, 1), (0, 0)])
+    1.0
+    """
+    a = 0.0
+    for (x1, y1), (x2, y2) in zip(ring[:-1], ring[1:]):
+        a += x1 * y2 - x2 * y1
+    return a / 2
+
+
+def esri_to_shapely(g, geometry_type):
+    """Esri JSON geometry -> shapely. Polygons: outer rings are clockwise and holes
+    counter-clockwise (Esri convention); each hole goes to the outer ring containing it,
+    then make_valid. Polylines: paths -> (Multi)LineString.
+
+    >>> from shapely.geometry import Polygon
+    >>> outer = [(0, 0), (0, 10), (10, 10), (10, 0), (0, 0)]       # clockwise
+    >>> hole = [(2, 2), (4, 2), (4, 4), (2, 4), (2, 2)]             # counter-clockwise
+    >>> p = esri_to_shapely({'rings': [outer, hole]}, 'esriGeometryPolygon')
+    >>> round(p.area, 1)
+    96.0
+    >>> two = esri_to_shapely({'rings': [outer, [(20, 0), (20, 5), (25, 5), (25, 0), (20, 0)]]},
+    ...                       'esriGeometryPolygon')
+    >>> two.geom_type, round(two.area, 1)
+    ('MultiPolygon', 125.0)
+    >>> esri_to_shapely({'paths': [[(0, 0), (1, 1)]]}, 'esriGeometryPolyline').geom_type
+    'LineString'
+    """
+    from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon
+    from shapely.validation import make_valid
+    if g is None:
+        return None
+    if geometry_type == 'esriGeometryPolygon':
+        outers, holes = [], []
+        for ring in g.get('rings', []):
+            if len(ring) < 4:
+                continue
+            (outers if _ring_area(ring) < 0 else holes).append(ring)
+        polys = [[Polygon(o), []] for o in outers]
+        for h in holes:
+            hp = Polygon(h)
+            host = next((p for p in polys if p[0].contains(hp.representative_point())), None)
+            if host is None:      # an orphan CCW ring: treat as its own outer (bad orientation upstream)
+                polys.append([hp, []])
+            else:
+                host[1].append(h)
+        parts = [Polygon(p.exterior.coords, hs) for p, hs in polys]
+        geom = parts[0] if len(parts) == 1 else MultiPolygon(parts)
+        return geom if geom.is_valid else make_valid(geom)
+    if geometry_type == 'esriGeometryPolyline':
+        paths = [p for p in g.get('paths', []) if len(p) >= 2]
+        if not paths:
+            return None
+        return LineString(paths[0]) if len(paths) == 1 else MultiLineString(paths)
+    if geometry_type == 'esriGeometryPoint':
+        return Point(g['x'], g['y'])
+    raise ValueError(f'unsupported geometry type {geometry_type}')
+
+
+class ArcGISLayer:
+    """Read-only pull of one ArcGIS REST layer.
+
+    `http` is a callable (method, url, params) -> bytes, injected so selftest can mock the
+    server. Flow: layer metadata (maxRecordCount, spatial reference, fields, coded
+    domains), returnCountOnly + returnIdsOnly, then OID batches by POST with f=json and
+    explicit inSR/outSR (never f=geojson, which silently reprojects to 4326). The fetched
+    unique OIDs must equal the id list, or the pull refuses. Batches are cached to `cache_dir`
+    one file each, so a preempted job resumes.
+    """
+
+    def __init__(self, url, http, cache_dir=None, batch=None):
+        self.url = url.rstrip('/')
+        self.http = http
+        self.cache_dir = Path(cache_dir) if cache_dir else None
+        self.meta = json.loads(http('GET', self.url, {'f': 'json'}))
+        if 'error' in self.meta:
+            raise RuntimeError(f'{self.url}: {self.meta["error"]}')
+        self.max_records = int(self.meta.get('maxRecordCount') or 1000)
+        self.batch = min(batch or self.max_records, self.max_records)
+        sr = (self.meta.get('extent') or {}).get('spatialReference') or self.meta.get('spatialReference') or {}
+        self.wkid = sr.get('latestWkid') or sr.get('wkid')
+        self.geometry_type = self.meta.get('geometryType')
+        self.oid_field = next((f['name'] for f in self.meta.get('fields', []) if f.get('type') == 'esriFieldTypeOID'),
+                              self.meta.get('objectIdField') or 'OBJECTID')
+        self.pulls = []
+
+    def coded_domains(self):
+        """{field: {code: name}} for every coded-value domain (schema parity, plan 2.2)."""
+        out = {}
+        for f in self.meta.get('fields', []):
+            d = f.get('domain') or {}
+            if d.get('type') == 'codedValue':
+                out[f['name']] = {str(c['code']): c['name'] for c in d.get('codedValues', [])}
+        return out
+
+    def _query(self, params, method='POST'):
+        p = dict(params, f='json')
+        body = self.http(method, self.url + '/query', p)
+        obj = json.loads(body)
+        if 'error' in obj:
+            raise RuntimeError(f'{self.url}/query: {obj["error"]}')
+        return obj, body
+
+    def object_ids(self, where='1=1', geometry=None, in_sr=None):
+        """(count, sorted oids) for a filter; the two must agree."""
+        base = {'where': where}
+        if geometry is not None:
+            if in_sr is None:
+                raise ValueError('a spatial filter needs an explicit inSR')
+            base.update({'geometry': json.dumps(geometry), 'geometryType': 'esriGeometryEnvelope',
+                         'inSR': in_sr, 'spatialRel': 'esriSpatialRelIntersects'})
+        cnt, _ = self._query(dict(base, returnCountOnly='true'))
+        ids, _ = self._query(dict(base, returnIdsOnly='true'))
+        oids = sorted(set(ids.get('objectIds') or []))
+        if int(cnt.get('count', -1)) != len(oids):
+            raise RuntimeError(f'{self.url}: count {cnt.get("count")} != {len(oids)} ids')
+        return oids
+
+    def fetch(self, oids, out_sr, out_fields='*'):
+        """Features for these OIDs, in out_sr: list of (attributes, shapely geometry)."""
+        check_source_crs(out_sr)
+        feats, seen = [], set()
+        for i in range(0, len(oids), self.batch):
+            chunk = oids[i:i + self.batch]
+            cache = self.cache_dir / f'batch_{i // self.batch:05d}.json' if self.cache_dir else None
+            if cache and cache.exists():
+                body = cache.read_bytes()
+                obj = json.loads(body)
+            else:
+                obj, body = self._query({'objectIds': ','.join(map(str, chunk)), 'outFields': out_fields,
+                                         'outSR': out_sr, 'returnGeometry': 'true'})
+                if obj.get('exceededTransferLimit'):
+                    raise RuntimeError(f'{self.url}: exceededTransferLimit inside an OID batch; lower the batch')
+                if cache:
+                    cache.parent.mkdir(parents=True, exist_ok=True)
+                    cache.write_bytes(body)
+            got_sr = (obj.get('spatialReference') or {})
+            got = got_sr.get('latestWkid') or got_sr.get('wkid')
+            if got is not None and int(got) != int(out_sr):
+                raise RuntimeError(f'{self.url}: asked outSR {out_sr}, got {got}')
+            self.pulls.append(pull_entry(self.url + '/query', {'batch': i // self.batch, 'outSR': out_sr},
+                                         body, len(obj.get('features', []))))
+            for f in obj.get('features', []):
+                a = f.get('attributes', {})
+                oid = a.get(self.oid_field)
+                if oid in seen:
+                    continue
+                seen.add(oid)
+                feats.append((a, esri_to_shapely(f.get('geometry'), self.geometry_type)))
+        if seen != set(oids):
+            raise RuntimeError(f'{self.url}: fetched {len(seen)} unique OIDs, expected {len(oids)}')
+        return feats
+
+
+def requests_http(timeout=120, retries=5):
+    """Real HTTP for ArcGIS/PS: GET for metadata, POST for queries, a real User-Agent,
+    exponential backoff from 30 s on 429/5xx."""
+    import requests
+    s = requests.Session()
+    s.headers['User-Agent'] = USER_AGENT
+
+    def http(method, url, params):
+        for attempt in range(retries):
+            try:
+                r = (s.get(url, params=params, timeout=timeout) if method == 'GET'
+                     else s.post(url, data=params, timeout=timeout))
+                if r.status_code in (429, 500, 502, 503, 504):
+                    raise RuntimeError(f'HTTP {r.status_code}')
+                r.raise_for_status()
+                return r.content
+            except Exception as e:
+                if attempt == retries - 1:
+                    raise
+                wait = backoff_delay(attempt)
+                print(f'  {url}: {e}; retry in {wait:.0f} s', flush=True)
+                time.sleep(wait)
+    return http
+
+
+# =============================================================================================
+# Overpass (real UA, backoff from 30 s, refuse remark / missing elements)
+# =============================================================================================
+
+OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter'
+
+
+def backoff_delay(attempt, base=30.0, cap=960.0):
+    """Exponential backoff from 30 s (Jon's Overpass rule), capped.
+
+    >>> [backoff_delay(i) for i in range(6)]
+    [30.0, 60.0, 120.0, 240.0, 480.0, 960.0]
+    """
+    return min(cap, base * 2 ** attempt)
+
+
+def overpass_problem(payload):
+    """Why an Overpass payload can't be trusted, or None. A 200 is trusted only with
+    `elements` and no `remark` (position_check.validate_osm_payload, minus its non-empty rule,
+    because an empty tile is legitimate).
+
+    >>> overpass_problem({'elements': []}) is None
+    True
+    >>> overpass_problem({'elements': [], 'remark': 'runtime error: timeout'})
+    'Overpass remark: runtime error: timeout'
+    >>> overpass_problem({'osm3s': {}})
+    'no elements key in the response'
+    """
+    if not isinstance(payload, dict) or 'elements' not in payload:
+        return 'no elements key in the response'
+    if payload.get('remark'):
+        return f"Overpass remark: {payload['remark']}"
+    return None
+
+
+def overpass_post(query, post=None, sleep=time.sleep, max_attempts=6):
+    """POST one Overpass query; returns (payload, raw bytes). `post(query) -> (status, bytes)`
+    is injectable for selftest. Retries 429/502/504 and 'at capacity' with backoff; a payload
+    with a remark is a failure, never a result."""
+    if post is None:
+        import requests
+
+        def post(q):
+            r = requests.post(OVERPASS_ENDPOINT, data={'data': q}, timeout=300,
+                              headers={'User-Agent': USER_AGENT})
+            return r.status_code, r.content
+    last = None
+    for attempt in range(max_attempts):
+        status, body = post(query)
+        if status == 200:
+            try:
+                payload = json.loads(body)
+            except ValueError:
+                payload = None
+            problem = overpass_problem(payload)
+            if problem is None:
+                return payload, body
+            last = problem
+        else:
+            last = f'HTTP {status}'
+        if status not in (200, 429, 502, 503, 504) and b'capacity' not in (body or b''):
+            raise RuntimeError(f'Overpass refused: {last}')
+        sleep(backoff_delay(attempt))
+    raise RuntimeError(f'Overpass failed after {max_attempts} attempts: {last}')
+
+
+def overpass_tiles(bbox, tile_deg=0.05):
+    """Split (min_lng, min_lat, max_lng, max_lat) into tiles for `way[highway](bbox)` queries.
+
+    >>> len(overpass_tiles((0, 0, 0.12, 0.05)))
+    3
+    """
+    x0, y0, x1, y1 = bbox
+    out = []
+    y = y0
+    while y < y1:
+        x = x0
+        while x < x1:
+            out.append((x, y, min(x + tile_deg, x1), min(y + tile_deg, y1)))
+            x += tile_deg
+        y += tile_deg
+    return out
+
+
+def fetch_osm_ways(bbox, cache_dir, post=None, sleep=time.sleep):
+    """All highway ways in bbox, tiled, `out geom` (tags + geometry), de-duplicated by id.
+    Each tile is cached; the manifest records osm3s.timestamp_osm_base per tile."""
+    cache_dir = Path(cache_dir)
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    ways, pulls = {}, []
+    for i, (x0, y0, x1, y1) in enumerate(overpass_tiles(bbox)):
+        q = f'[out:json][timeout:180];way["highway"]({y0},{x0},{y1},{x1});out geom;'
+        f = cache_dir / f'tile_{i:04d}.json'
+        if f.exists():
+            body = f.read_bytes()
+            payload = json.loads(body)
+            if overpass_problem(payload):
+                raise RuntimeError(f'cached tile {f} is unusable')
+        else:
+            payload, body = overpass_post(q, post=post, sleep=sleep)
+            f.write_bytes(body)
+        pulls.append(pull_entry(OVERPASS_ENDPOINT, {'query': q}, body, len(payload['elements']),
+                                {'timestamp_osm_base': (payload.get('osm3s') or {}).get('timestamp_osm_base')}))
+        for el in payload['elements']:
+            if el.get('type') == 'way' and el.get('geometry'):
+                ways[int(el['id'])] = {'tags': el.get('tags', {}),
+                                       'coords': [(p['lon'], p['lat']) for p in el['geometry']]}
+    return ways, pulls
+
+
+# =============================================================================================
+# Edges, faces, intervals
+# =============================================================================================
+
+def load_ps_streets(path):
+    """PS /v3/api/streets geojson -> {edge_id: dict} with lng/lat coords and the fields the
+    filters need."""
+    g = read_json(path)
+    out = {}
+    for ft in g['features']:
+        p = ft['properties']
+        if ft['geometry']['type'] != 'LineString':
+            continue
+        eid = int(p['street_edge_id'])
+        out[eid] = {'coords': [tuple(c[:2]) for c in ft['geometry']['coordinates']],
+                    'status': p.get('status'), 'way_type': p.get('way_type'),
+                    'osm_way_id': p.get('osm_way_id'), 'osm_ways': p.get('osm_ways') or [],
+                    'region_id': p.get('region_id'), 'region_name': p.get('region_name')}
+    assert_unique(list(out), 'street_edge_id')
+    return out
+
+
+def trim_m(length_m, trim=SQL_TRIM_M):
+    """Corner trim: min(10 m, L/4) (SDOT 3.5).
+
+    >>> trim_m(100), trim_m(20)
+    (10.0, 5.0)
+    """
+    return float(min(trim, length_m / 4))
+
+
+def chord_ratio(line):
+    """Chord / length: 1 for a straight edge; below CURVED_CHORD_RATIO counts as curved."""
+    return line.length and math.dist(line.coords[0], line.coords[-1]) / line.length
+
+
+def cross_sign(ax, ay, bx, by, px, py):
+    """Sign of (b - a) x (p - a): +1 = p left of a->b (#5222 'left').
+
+    >>> cross_sign(0, 0, 1, 0, 0.5, 1)   # north of an eastbound edge = left
+    1
+    >>> cross_sign(0, 0, 1, 0, 0.5, -1)
+    -1
+    """
+    v = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+    return (v > 0) - (v < 0)
+
+
+def side_name(sign):
+    return 'left' if sign > 0 else 'right' if sign < 0 else None
+
+
+def union_intervals(iv):
+    """Union of [lo, hi] intervals.
+
+    >>> union_intervals([(0, 2), (1, 3), (5, 6)])
+    [(0, 3), (5, 6)]
+    """
+    out = []
+    for lo, hi in sorted(iv):
+        if hi <= lo:
+            continue
+        if out and lo <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], hi))
+        else:
+            out.append((lo, hi))
+    return out
+
+
+def clip_intervals(iv, lo, hi):
+    """Example:
+
+    >>> clip_intervals([(0, 3), (5, 12)], 2, 10)
+    [(2, 3), (5, 10)]
+    """
+    return [(max(a, lo), min(b, hi)) for a, b in iv if min(b, hi) > max(a, lo)]
+
+
+def bridge_gaps(iv, gap_m):
+    """Join intervals separated by at most gap_m (driveways). Input must be a union.
+
+    >>> bridge_gaps([(0, 10), (16, 30), (40, 50)], 8)
+    [(0, 30), (40, 50)]
+    >>> bridge_gaps([(0, 10), (16, 30)], 0)
+    [(0, 10), (16, 30)]
+    """
+    out = []
+    for lo, hi in iv:
+        if out and lo - out[-1][1] <= gap_m:
+            out[-1] = (out[-1][0], hi)
+        else:
+            out.append((lo, hi))
+    return out
+
+
+def covered(iv):
+    return float(sum(b - a for a, b in iv))
+
+
+def classify_truth3(built, unimp):
+    """study.sql truth3 at its primary thresholds.
+
+    >>> classify_truth3(0.85, 0), classify_truth3(0.5, 0), classify_truth3(0.05, 0.6), classify_truth3(0.05, 0.1)
+    ('full', 'partial', 'none', 'unknown')
+    """
+    if built >= SQL_FULL_THR:
+        return 'full'
+    if built >= SQL_NONE_THR:
+        return 'partial'
+    if unimp >= SQL_UNIMP_THR:
+        return 'none'
+    return 'unknown'
+
+
+def classify_whole_face(built, absent_evidence):
+    """Plan 2.1 whole-face class.
+
+    >>> [classify_whole_face(*a) for a in ((0.95, 0), (0.05, 0.7), (0.5, 0), (0.05, 0.2))]
+    ['full_present', 'full_absent', 'partial', 'unknown']
+    """
+    if built >= FULL_PRESENT:
+        return 'full_present'
+    if built < FULL_ABSENT and absent_evidence >= ABSENT_EVIDENCE:
+        return 'full_absent'
+    if FULL_ABSENT <= built < FULL_PRESENT:
+        return 'partial'
+    return 'unknown'
+
+
+# --- the study.sql port (G1 parity) -----------------------------------------------------------
+
+def sql_pairs(edge, unit, corridor_m=SQL_CORRIDOR_M, end_m=SQL_END_M, edge_m=None, to_m=None):
+    """study.sql sp_pair for one (edge, unit). Returns (side, flo, fhi) in edge fractions, or
+    None when a filter drops the pair.
+
+    Faithful to the SQL: `edge` and `unit` are in the frame the SQL located fractions in
+    (lon/lat for the G1 parity run: ST_LineLocatePoint on 4326 geometry is planar in degrees,
+    which stretches E-W against N-S on curved edges); distances are metric, through `edge_m`
+    (the metric edge) and `to_m` (a point transform). With both omitted the frame is metric.
+
+    The unit is clipped between the points where the edge's ends locate on it; the side is
+    the cross sign against the edge tangent over fmid +- 0.02 of the edge; filters: midpoint
+    within corridor_m, both ends within end_m, clip >= 5 m, projected overlap >= 5 m.
+
+    >>> from shapely.geometry import LineString
+    >>> e = LineString([(0, 0), (100, 0)])
+    >>> sql_pairs(e, LineString([(-20, 6), (120, 6)]))
+    ('left', 0.0, 1.0)
+    >>> sql_pairs(e, LineString([(10, -8), (60, -8)]))[0]
+    'right'
+    >>> sql_pairs(e, LineString([(10, 25), (60, 25)])) is None     # midpoint beyond 20 m
+    True
+    """
+    from shapely.ops import substring
+    edge_m = edge if edge_m is None else edge_m
+    to_m = to_m or (lambda p: p)
+    g1 = unit.project(_pt(edge.coords[0]), normalized=True)
+    g2 = unit.project(_pt(edge.coords[-1]), normalized=True)
+    if g1 == g2:
+        return None
+    c = substring(unit, min(g1, g2), max(g1, g2), normalized=True)
+    if c.is_empty or _line_len_m(c, to_m) < SQL_MIN_CLIP_M:
+        return None
+    mid = c.interpolate(0.5, normalized=True)
+    if edge_m.distance(to_m(mid)) > corridor_m:
+        return None
+    s, t = _pt(c.coords[0]), _pt(c.coords[-1])
+    if max(edge_m.distance(to_m(s)), edge_m.distance(to_m(t))) > end_m:
+        return None
+    f1, f2 = edge.project(s, normalized=True), edge.project(t, normalized=True)
+    flo, fhi = min(f1, f2), max(f1, f2)
+    if (fhi - flo) * edge_m.length < SQL_MIN_OVERLAP_M:
+        return None
+    fmid = edge.project(mid, normalized=True)
+    a, b, m = (to_m(edge.interpolate(max(fmid - SQL_TANGENT_FRAC, 0), normalized=True)),
+               to_m(edge.interpolate(min(fmid + SQL_TANGENT_FRAC, 1), normalized=True)), to_m(mid))
+    sign = cross_sign(a.x, a.y, b.x, b.y, m.x, m.y)
+    if sign == 0:
+        return None
+    return side_name(sign), flo, fhi
+
+
+def _line_len_m(line, to_m):
+    from shapely.geometry import LineString
+    return LineString([(q.x, q.y) for q in (to_m(_pt(c)) for c in line.coords)]).length
+
+
+def _pt(c):
+    from shapely.geometry import Point
+    return Point(c[0], c[1])
+
+
+# --- the plan recipe (Houston; G1 run b) -------------------------------------------------------
+
+def plan_pieces(edge, line, corridor_m=SQL_CORRIDOR_M, max_deg=PARALLEL_MAX_DEG, min_overlap_m=SQL_MIN_OVERLAP_M):
+    """Plan 2.3 line recipe for one (edge, sidewalk line), both metric. Clip the line to the
+    edge's flat-capped corridor FIRST, split each clipped piece into 2-vertex segments, and
+    keep a segment if it runs within max_deg of the nearest edge segment (undirected). Each
+    clipped piece gets ONE side (plan 2.3: side per clipped piece, against the local edge
+    segment): the length-weighted majority of its kept segments' local cross signs. Local
+    signs keep curves and cul-de-sacs from flipping; one side per piece keeps a sidewalk
+    line that drifts across a mis-registered centerline from being split between faces. Returns
+    [(side, lo_m, hi_m, lateral_m, seg_len_m)] along the edge, in metres; a clipped piece whose
+    kept projected overlap is under min_overlap_m is dropped whole.
+
+    >>> from shapely.geometry import LineString
+    >>> e = LineString([(0, 0), (100, 0)])
+    >>> [p[:3] for p in plan_pieces(e, LineString([(10, 6), (60, 6)]))]
+    [('left', 10.0, 60.0)]
+    >>> # an L-shaped corner wrap: the cross-street leg is not parallel and is dropped
+    >>> [p[:3] for p in plan_pieces(e, LineString([(50, -6), (94, -6), (94, -19)]))]
+    [('right', 50.0, 94.0)]
+    """
+    from shapely.geometry import LineString
+    zone = edge.buffer(corridor_m, cap_style='flat')
+    clipped = line.intersection(zone)
+    out = []
+    for piece in _lines(clipped):
+        kept, ov = [], 0.0
+        pc = list(piece.coords)
+        for p, q in zip(pc[:-1], pc[1:]):
+            seg = LineString([p, q])
+            if seg.length < 1e-6:
+                continue
+            mx, my = (p[0] + q[0]) / 2, (p[1] + q[1]) / 2
+            f = edge.project(_pt((mx, my)))
+            ea, eb = _edge_segment_at(edge, f)
+            if _undirected_diff(_bearing(p, q), _bearing(ea, eb)) > max_deg:
+                continue
+            sign = cross_sign(ea[0], ea[1], eb[0], eb[1], mx, my)
+            lo, hi = sorted((edge.project(_pt(p)), edge.project(_pt(q))))
+            kept.append((sign, lo, hi, edge.distance(_pt((mx, my))), seg.length))
+            ov += hi - lo
+        vote = sum(k[0] * k[4] for k in kept)
+        if ov >= min_overlap_m and vote != 0:
+            side = side_name(1 if vote > 0 else -1)
+            out.extend((side, lo, hi, lat, ln) for _, lo, hi, lat, ln in kept)
+    return out
+
+
+def _lines(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == 'LineString':
+        return [g]
+    if g.geom_type in ('MultiLineString', 'GeometryCollection'):
+        return [x for x in g.geoms if x.geom_type == 'LineString' and not x.is_empty]
+    return []
+
+
+def _edge_segment_at(edge, dist):
+    """The edge's 2-vertex segment containing distance `dist` along it."""
+    c = list(edge.coords)
+    acc = 0.0
+    for p, q in zip(c[:-1], c[1:]):
+        L = math.dist(p, q)
+        if acc + L >= dist or q == c[-1]:
+            return p, q
+        acc += L
+    return c[-2], c[-1]
+
+
+def _bearing(p, q):
+    return math.degrees(math.atan2(q[0] - p[0], q[1] - p[1])) % 360
+
+
+def _undirected_diff(a, b):
+    """Example:
+
+    >>> _undirected_diff(10, 190), _undirected_diff(10, 50)
+    (0.0, 40.0)
+    """
+    d = abs(a - b) % 180
+    return float(min(d, 180 - d))
+
+
+def _directed_diff(a, b):
+    """Example:
+
+    >>> _directed_diff(10, 190)
+    180.0
+    """
+    d = abs(a - b) % 360
+    return float(min(d, 360 - d))
+
+
+def face_values(length_m, intervals_m, gap_m=0.0):
+    """Coverage of the trimmed interior [t, L - t] by a union of intervals (metres along the
+    edge), bridging gaps <= gap_m after trimming. Returns (frac, merged intervals).
+
+    >>> face_values(100, [(0, 40), (46, 100)], gap_m=8)[0]
+    1.0
+    >>> round(face_values(100, [(0, 40), (46, 100)])[0], 3)
+    0.925
+    """
+    t = trim_m(length_m)
+    lo, hi = t, length_m - t
+    iv = clip_intervals(union_intervals(intervals_m), lo, hi)
+    if gap_m:
+        iv = bridge_gaps(iv, gap_m)
+    return (covered(iv) / (hi - lo) if hi > lo else 0.0), iv
+
+
+def weighted_median(values, weights):
+    """Example:
+
+    >>> weighted_median([1, 10, 20], [1, 1, 5])
+    20
+    """
+    if not values:
+        return None
+    order = sorted(zip(values, weights))
+    half, acc = sum(weights) / 2, 0.0
+    for v, w in order:
+        acc += w
+        if acc >= half:
+            return v
+    return order[-1][0]
+
+
+# =============================================================================================
+# Line-recipe faces for a set of edges and layer lines
+# =============================================================================================
+
+def line_faces(edges_m, lines_m, recipe, gap_m=0.0, edges_d=None, lines_d=None, to_m=None):
+    """Per-face coverage for every edge.
+
+    edges_m: {edge_id: metric LineString}; lines_m: [(unit_class, metric LineString)].
+    recipe 'sql' = the study.sql port (gap must be 0); 'plan' = plan_pieces + gap bridging.
+    For 'sql', edges_d / lines_d are the same geometries in the frame the SQL located
+    fractions in (lon/lat), and to_m maps a point of that frame to metres.
+    Returns {(edge_id, side): {'built_frac', 'unimproved_frac', 'far_curb', 'lateral_m'}}.
+    """
+    from shapely.strtree import STRtree
+    if recipe == 'sql' and gap_m:
+        raise ValueError('study.sql does not bridge gaps; the parity run uses gap 0')
+    geoms = [g for _, g in lines_m]
+    tree = STRtree(geoms)
+    out = {}
+    for eid, e in edges_m.items():
+        L = e.length
+        iv = {('left', 'built'): [], ('right', 'built'): [], ('left', 'unimproved'): [],
+              ('right', 'unimproved'): []}
+        lat = {'left': ([], []), 'right': ([], [])}
+        for j in tree.query(e, predicate='dwithin', distance=SQL_END_M + 15):
+            cls, ln = lines_m[j]
+            if recipe == 'sql':
+                r = (sql_pairs(edges_d[eid], lines_d[j][1], edge_m=e, to_m=to_m) if edges_d is not None
+                     else sql_pairs(e, ln))
+                if r:
+                    side, flo, fhi = r
+                    iv[(side, cls)].append((flo * L, fhi * L))
+            else:
+                for side, lo, hi, lat_m, seg_len in plan_pieces(e, ln):
+                    iv[(side, cls)].append((lo, hi))
+                    if cls == 'built':
+                        lat[side][0].append(lat_m)
+                        lat[side][1].append(seg_len)
+        for side in ('left', 'right'):
+            b, _ = face_values(L, iv[(side, 'built')], gap_m)
+            u, _ = face_values(L, iv[(side, 'unimproved')], gap_m)
+            med = weighted_median(*lat[side]) if recipe == 'plan' else None
+            out[(eid, side)] = {'built_frac': b, 'unimproved_frac': u, 'lateral_m': med,
+                                'far_curb': bool(med is not None and med > FAR_CURB_M)}
+    return out
+
+
+# =============================================================================================
+# In-scope filter (plan 2.1): eligibility, OSM match, bridges/tunnels, roundabouts, dual carriageways
+# =============================================================================================
+
+def eligible(st, length_m):
+    """Example:
+
+    >>> eligible({'status': 'open', 'way_type': 'residential'}, 41)
+    True
+    >>> eligible({'status': 'open', 'way_type': 'service'}, 100)
+    False
+    """
+    return st.get('status') == 'open' and st.get('way_type') in ELIGIBLE_WAY_TYPES and length_m >= MIN_ELIGIBLE_M
+
+
+def edge_way_ids(st):
+    """OSM way ids a PS edge was imported from (osm_way_id and every osm_ways entry), with the
+    share of the edge each covers.
+
+    >>> edge_way_ids({'osm_way_id': 5, 'osm_ways': [{'osm_way_id': 5, 'street_from_frac': 0,
+    ...   'street_to_frac': 0.7}, {'osm_way_id': 6, 'street_from_frac': 0.7, 'street_to_frac': 1}]})
+    {5: 0.7, 6: 0.30000000000000004}
+    """
+    out = {}
+    for w in st.get('osm_ways') or []:
+        wid = int(w['osm_way_id'])
+        out[wid] = out.get(wid, 0) + float(w.get('street_to_frac', 1)) - float(w.get('street_from_frac', 0))
+    if st.get('osm_way_id') and int(st['osm_way_id']) not in out:
+        out[int(st['osm_way_id'])] = 1.0 if not out else 0.0
+    return out
+
+
+def tag_drop_reason(tags):
+    """Why a way's tags put an edge out of scope, or None.
+
+    >>> tag_drop_reason({'bridge': 'yes'}), tag_drop_reason({'bridge': 'no'})
+    ('bridge', None)
+    >>> tag_drop_reason({'tunnel': 'building_passage'}), tag_drop_reason({'junction': 'circular'})
+    ('tunnel', 'roundabout')
+    """
+    for k in ('bridge', 'tunnel'):
+        if k in tags and tags[k] != 'no':
+            return k
+    if tags.get('junction') in ('roundabout', 'circular'):
+        return 'roundabout'
+    return None
+
+
+def oneway_dir(tags):
+    """+1 forward, -1 reversed, 0 two-way.
+
+    >>> oneway_dir({'oneway': 'yes'}), oneway_dir({'oneway': '-1'}), oneway_dir({})
+    (1, -1, 0)
+    """
+    v = tags.get('oneway')
+    if v in ('yes', 'true', '1'):
+        return 1
+    if v in ('-1', 'reverse'):
+        return -1
+    return 0
+
+
+def dual_carriageway_ways(ways_m):
+    """OSM way ids that belong to a dual carriageway, by geometry (plan 2.1): two oneway ways
+    of any type, same name, travel directions > 150 deg apart, within 40 m, the shorter
+    overlapping the other along >= 50% of its length (so end-to-end ways never pair).
+
+    ways_m: {way_id: {'tags': {...}, 'line': metric LineString}}.
+
+    >>> from shapely.geometry import LineString
+    >>> w = {1: {'tags': {'name': 'A', 'oneway': 'yes'}, 'line': LineString([(0, 0), (200, 0)])},
+    ...      2: {'tags': {'name': 'A', 'oneway': 'yes'}, 'line': LineString([(200, 20), (0, 20)])},
+    ...      3: {'tags': {'name': 'A', 'oneway': '-1'}, 'line': LineString([(0, 60), (200, 60)])},
+    ...      4: {'tags': {'name': 'A', 'oneway': 'yes'}, 'line': LineString([(200, 0), (400, 0)])}}
+    >>> sorted(dual_carriageway_ways(w))   # 3 (oneway=-1) travels the same way as 2; 4 is end-to-end with 1
+    [1, 2]
+    """
+    by_name = defaultdict(list)
+    for wid, w in ways_m.items():
+        d = oneway_dir(w['tags'])
+        if d and w['tags'].get('name'):
+            by_name[w['tags']['name']].append(wid)
+    paired = set()
+    for name, ids in by_name.items():
+        for i, a in enumerate(ids):
+            for b in ids[i + 1:]:
+                if _dual_pair(ways_m[a], ways_m[b]):
+                    paired.update((a, b))
+    return paired
+
+
+def _dual_pair(wa, wb):
+    la, lb = wa['line'], wb['line']
+    if la.distance(lb) > DUAL_MAX_M:
+        return False
+    short, long_, ws, wl = (la, lb, wa, wb) if la.length <= lb.length else (lb, la, wb, wa)
+    ds, dl = oneway_dir(ws['tags']), oneway_dir(wl['tags'])
+    n = max(2, int(short.length // DUAL_SAMPLE_M) + 1)
+    hit = 0
+    for k in range(n):
+        d = short.length * k / (n - 1)
+        p = short.interpolate(d)
+        if long_.distance(p) > DUAL_MAX_M:
+            continue
+        bs = _local_bearing(short, d) + (180 if ds < 0 else 0)
+        bl = _local_bearing(long_, long_.project(p)) + (180 if dl < 0 else 0)
+        if _directed_diff(bs % 360, bl % 360) > DUAL_MIN_DEG:
+            hit += 1
+    return hit / n >= DUAL_MIN_OVERLAP
+
+
+def _local_bearing(line, d, h=5.0):
+    a = line.interpolate(max(d - h, 0))
+    b = line.interpolate(min(d + h, line.length))
+    return _bearing((a.x, a.y), (b.x, b.y))
+
+
+def in_scope_frame(streets, edges_m, ways, tf):
+    """Apply eligibility + the in-scope rules to a city's PS streets.
+
+    streets: load_ps_streets output; edges_m: {edge_id: metric LineString}; ways:
+    fetch_osm_ways output (lng/lat); tf: lng/lat -> metric transformer.
+    Returns (rows, report). Each row: edge_id, keep (bool), reason, matched_way, match
+    ('direct' | 'spatial' | None). Asserts the direct-hit rate >= 95% over eligible edges.
+    """
+    from shapely.geometry import LineString
+    from shapely.strtree import STRtree
+    ways_m = {wid: {'tags': w['tags'], 'line': to_metric(LineString(w['coords']), tf)}
+              for wid, w in ways.items() if len(w['coords']) >= 2}
+    dual = dual_carriageway_ways(ways_m)
+    ids = list(ways_m)
+    tree = STRtree([ways_m[i]['line'] for i in ids])
+    rows, n_elig, n_direct = [], 0, 0
+    reasons = Counter()
+    for eid, st in sorted(streets.items()):
+        e = edges_m[eid]
+        if not eligible(st, e.length):
+            rows.append({'edge_id': eid, 'keep': False, 'reason': 'ineligible', 'matched_way': None, 'match': None})
+            reasons['ineligible'] += 1
+            continue
+        n_elig += 1
+        cand = edge_way_ids(st)
+        direct = [w for w in sorted(cand, key=lambda w: -cand[w]) if w in ways_m]
+        if direct:
+            n_direct += 1
+            way, how = direct[0], 'direct'
+            matched = direct
+        else:
+            way, how = _spatial_match(e, ids, ways_m, tree), 'spatial'
+            matched = [way] if way is not None else []
+        if way is None:
+            rows.append({'edge_id': eid, 'keep': False, 'reason': 'unmatched', 'matched_way': None, 'match': None})
+            reasons['unmatched'] += 1
+            continue
+        reason = None
+        for w in matched:
+            reason = tag_drop_reason(ways_m[w]['tags']) or ('dual_carriageway' if w in dual else None)
+            if reason:
+                break
+        rows.append({'edge_id': eid, 'keep': reason is None, 'reason': reason or 'in_scope',
+                     'matched_way': way, 'match': how})
+        reasons[reason or 'in_scope'] += 1
+    rate = n_direct / n_elig if n_elig else 0.0
+    report = {'eligible_edges': n_elig, 'direct_hits': n_direct, 'direct_rate': rate,
+              'reasons': dict(reasons), 'dual_carriageway_ways': len(dual)}
+    if n_elig and rate < OSM_DIRECT_MIN:
+        raise SystemExit(f'OSM direct match {rate:.3f} < {OSM_DIRECT_MIN}: fix inputs before going on ({report})')
+    return rows, report
+
+
+def _spatial_match(e, ids, ways_m, tree):
+    """An OSM way within 5 m of the edge midpoint running within 15 deg (undirected)."""
+    mid = e.interpolate(0.5, normalized=True)
+    eb = _local_bearing(e, e.length / 2)
+    best = None
+    for j in tree.query(mid, predicate='dwithin', distance=FALLBACK_DIST_M):
+        ln = ways_m[ids[j]]['line']
+        if _undirected_diff(eb, _local_bearing(ln, ln.project(mid))) <= FALLBACK_DEG:
+            d = ln.distance(mid)
+            if best is None or d < best[0]:
+                best = (d, ids[j])
+    return best[1] if best else None
+
+
+# =============================================================================================
+# G1: the line port against SDOT's committed sp_face.csv.gz
+# =============================================================================================
+
+def load_sdot_lines(path, tf):
+    """SDOT Sidewalks_CDL features -> [(unit_class, metric LineString)], with study.sql's unit
+    filter: INSVC, a surface type, not a median/island or transit platform, and a geometry
+    that line-merges to one LineString."""
+    from shapely.geometry import shape
+    from shapely.ops import linemerge
+    g = read_json(path)
+    out, dropped = [], Counter()
+    for ft in g['features']:
+        p = ft['properties']
+        if p.get('CURRENT_STATUS') != 'INSVC' or not ft.get('geometry') or not p.get('SURFTYPE'):
+            dropped['status/geom/surftype'] += 1
+            continue
+        if p.get('SW_CATEGORY') in ('MEDISLD', 'TRPLATFM'):
+            dropped['category'] += 1
+            continue
+        geom = shape(ft['geometry'])
+        if geom.geom_type == 'MultiLineString':
+            geom = linemerge(geom)
+        if geom.geom_type != 'LineString':
+            dropped['not one line'] += 1
+            continue
+        cls = 'unimproved' if p['SURFTYPE'] == 'UIMPRV' else 'built'
+        out.append((cls, to_metric(geom, tf) if tf else geom))
+    return out, dict(dropped)
+
+
+def g1_compare(ours, sp_rows, streets, edges_m):
+    """Agreement tables for G1. Gate set: in_scope faces on eligible open edges >= 40 m."""
+    res = {}
+    for name, sel in (('all', lambda r, st, L: True),
+                      # eligibility from the study's own row (all sp_edge rows were open), not today's API
+                      ('gate', lambda r, st, L: r['in_scope'] == 't' and r['way_type'] in ELIGIBLE_WAY_TYPES
+                       and float(r['len_m']) >= MIN_ELIGIBLE_M)):
+        n = agree3 = agree_wf = near = 0
+        n_c = near_c = agree_wf_c = 0
+        conf = Counter()
+        for r in sp_rows:
+            eid = int(r['street_edge_id'])
+            if eid not in edges_m:
+                continue
+            st, e = streets[eid], edges_m[eid]
+            if not sel(r, st, e.length):
+                continue
+            o = ours[(eid, r['ps_side'])]
+            sb, su = float(r['built_frac']), float(r['unimproved_frac'])
+            n += 1
+            agree3 += classify_truth3(o['built_frac'], o['unimproved_frac']) == r['truth3']
+            a, b = classify_whole_face(sb, su), classify_whole_face(o['built_frac'], o['unimproved_frac'])
+            agree_wf += a == b
+            conf[(a, b)] += 1
+            ok = abs(o['built_frac'] - sb) <= 0.05
+            near += ok
+            if chord_ratio(e) < CURVED_CHORD_RATIO:
+                n_c += 1
+                near_c += ok
+                agree_wf_c += a == b
+        res[name] = {'faces': n, 'truth3_agree': agree3 / n if n else None,
+                     'whole_face_agree': agree_wf / n if n else None,
+                     'built_frac_within_0.05': near / n if n else None,
+                     'curved_faces': n_c,
+                     'curved_built_frac_within_0.05': near_c / n_c if n_c else None,
+                     'curved_whole_face_agree': agree_wf_c / n_c if n_c else None,
+                     'whole_face_confusion': {f'{a}->{b}': v for (a, b), v in sorted(conf.items())}}
+    return res
+
+
+def g1_side_check(ours, sp_rows, edges_m):
+    """#5222 sign check on straight edges (chord ratio >= 0.99) where SDOT is one-sided
+    (one face built >= 0.9, the other < 0.1): our built side must be SDOT's, 100%."""
+    by = defaultdict(dict)
+    for r in sp_rows:
+        by[int(r['street_edge_id'])][r['ps_side']] = float(r['built_frac'])
+    n = bad = 0
+    examples = []
+    for eid, s in by.items():
+        if eid not in edges_m or chord_ratio(edges_m[eid]) < 0.99 or len(s) != 2:
+            continue
+        for side, other in (('left', 'right'), ('right', 'left')):
+            if s[side] >= 0.9 and s[other] < 0.1:
+                n += 1
+                if not (ours[(eid, side)]['built_frac'] > ours[(eid, other)]['built_frac']):
+                    bad += 1
+                    examples.append(eid)
+    return {'one_sided_straight_edges': n, 'sign_mismatches': bad, 'examples': examples[:10]}
+
+
+def g1_moved_faces(ours, sp_rows, edges_m):
+    """Gate faces where a plan-recipe run differs from SDOT's study value: whole-face class
+    changed or |d built_frac| > 0.05. Listed for Jon (build plan A5 b)."""
+    out = []
+    for r in sp_rows:
+        eid = int(r['street_edge_id'])
+        if (eid not in edges_m or r['in_scope'] != 't' or r['way_type'] not in ELIGIBLE_WAY_TYPES
+                or float(r['len_m']) < MIN_ELIGIBLE_M):
+            continue
+        o = ours[(eid, r['ps_side'])]
+        sb, su = float(r['built_frac']), float(r['unimproved_frac'])
+        a, b = classify_whole_face(sb, su), classify_whole_face(o['built_frac'], o['unimproved_frac'])
+        d = o['built_frac'] - sb
+        if a != b or abs(d) > 0.05:
+            out.append({'face_uid': face_uid('seattle', eid, r['ps_side']), 'len_m': round(float(r['len_m']), 1),
+                        'curved': int(chord_ratio(edges_m[eid]) < CURVED_CHORD_RATIO),
+                        'sdot_built_frac': round(sb, 4), 'plan_built_frac': round(o['built_frac'], 4),
+                        'delta': round(d, 4), 'sdot_class': a, 'plan_class': b,
+                        'lateral_m': None if o['lateral_m'] is None else round(o['lateral_m'], 2)})
+    return out
+
+
+def write_moved(path, rows):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fields = ['face_uid', 'len_m', 'curved', 'sdot_built_frac', 'plan_built_frac', 'delta', 'sdot_class',
+              'plan_class', 'lateral_m']
+    with open(path, 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=fields)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def cmd_g1(args):
+    import shapely  # noqa: F401
+    from shapely.geometry import LineString
+    t0 = time.time()
+    tf = transformer('EPSG:4326', CITY_CRS['seattle'])
+    streets = load_ps_streets(args.streets)
+    sp_rows = list(csv.DictReader(open_text(args.sp_face)))
+    sp_sha = sha256_file(args.sp_face)
+    if args.expect_sp_sha and not sp_sha.startswith(args.expect_sp_sha):
+        raise SystemExit(f'sp_face sha {sp_sha[:12]} != expected {args.expect_sp_sha}')
+    from pyproj import Geod
+    geod = Geod(ellps='WGS84')
+    sp_edges = {int(r['street_edge_id']) for r in sp_rows}
+    sp_len = {int(r['street_edge_id']): float(r['len_m']) for r in sp_rows}
+    edges_m, edges_d, changed = {}, {}, 0
+    for eid in sorted(sp_edges & set(streets)):
+        c = streets[eid]['coords']
+        # an edge PS has re-cut since the study snapshot is not the edge the SQL measured
+        if abs(geod.line_length([x for x, _ in c], [y for _, y in c]) - sp_len[eid]) > args.max_len_drift_m:
+            changed += 1
+            continue
+        e = to_metric(LineString(c), tf)
+        if e.length >= SQL_MIN_EDGE_M:
+            edges_m[eid], edges_d[eid] = e, LineString(c)
+    lines, dropped = load_sdot_lines(args.sdot, tf)
+    lines_d, _ = load_sdot_lines(args.sdot, None)
+
+    def to_m(p):
+        from shapely.geometry import Point
+        return Point(*tf.transform(p.x, p.y))
+    print(f'g1: {len(edges_m)} of {len(sp_edges)} study edges compared ({changed} re-cut since the study, '
+          f'{len(sp_edges - set(streets))} gone); {len(lines)} SDOT units ({dropped} dropped)', flush=True)
+    runs = {}
+    for name, recipe, gap in (('a_parity_sql', 'sql', 0.0), ('b_plan_gap0', 'plan', 0.0),
+                              ('b_plan_gap8', 'plan', GAP_BRIDGE_M)):
+        if args.only and name not in args.only:
+            continue
+        t1 = time.time()
+        ours = (line_faces(edges_m, lines, recipe, gap, edges_d=edges_d, lines_d=lines_d, to_m=to_m)
+                if recipe == 'sql' else line_faces(edges_m, lines, recipe, gap))
+        runs[name] = {'recipe': recipe, 'gap_m': gap, 'compare': g1_compare(ours, sp_rows, streets, edges_m),
+                      'side_check': g1_side_check(ours, sp_rows, edges_m), 'seconds': round(time.time() - t1, 1)}
+        if recipe == 'plan':
+            runs[name]['far_curb_faces'] = sum(v['far_curb'] for v in ours.values())
+            moved = g1_moved_faces(ours, sp_rows, edges_m)
+            runs[name]['moved_faces'] = len(moved)
+            write_moved(Path(args.out) / f'g1_{name}_moved_faces.csv', moved)
+        gate = runs[name]['compare']['gate']
+        print(f'  {name}: gate faces {gate["faces"]}; whole-face agree {gate["whole_face_agree"]:.4f}; '
+              f'truth3 {gate["truth3_agree"]:.4f}; |d built| <= 0.05 {gate["built_frac_within_0.05"]:.4f} '
+              f'(curved {gate["curved_built_frac_within_0.05"]}); side mismatches '
+              f'{runs[name]["side_check"]["sign_mismatches"]}/{runs[name]["side_check"]["one_sided_straight_edges"]}',
+              flush=True)
+        if args.dump_dir:
+            dump = Path(args.dump_dir) / f'g1_{name}_faces.csv.gz'
+            dump.parent.mkdir(parents=True, exist_ok=True)
+            with gzip.open(dump, 'wt', newline='') as f:
+                w = csv.writer(f)
+                w.writerow(['street_edge_id', 'ps_side', 'built_frac', 'unimproved_frac', 'lateral_m', 'far_curb'])
+                for (eid, side), v in sorted(ours.items()):
+                    w.writerow([eid, side, f'{v["built_frac"]:.6f}', f'{v["unimproved_frac"]:.6f}',
+                                '' if v['lateral_m'] is None else f'{v["lateral_m"]:.2f}', int(v['far_curb'])])
+    a = runs.get('a_parity_sql', {}).get('compare', {}).get('gate')
+    verdict = None
+    if a:
+        side = runs['a_parity_sql']['side_check']
+        verdict = {
+            'whole_face_agree>=0.97': a['whole_face_agree'] >= 0.97,
+            'built_frac_within_0.05_on>=0.95': a['built_frac_within_0.05'] >= 0.95,
+            'curved_built_frac_within_0.05_on>=0.95': (a['curved_built_frac_within_0.05'] or 0) >= 0.95,
+            'side_sign_100pct': side['sign_mismatches'] == 0}
+        verdict['PASS'] = all(verdict.values())
+    out = {'gate': 'G1', 'runs': runs, 'verdict_parity': verdict,
+           'inputs': {'streets': {'path': str(args.streets), 'sha256': sha256_file(args.streets)},
+                      'sdot': {'path': str(args.sdot), 'sha256': sha256_file(args.sdot)},
+                      'sp_face': {'path': str(args.sp_face), 'sha256': sp_sha}},
+           'coverage': {'study_edges': len(sp_edges), 'edges_compared': len(edges_m),
+                        'edges_recut_since_study': changed, 'edges_gone': len(sp_edges - set(streets)),
+                        'max_len_drift_m': args.max_len_drift_m},
+           'run': run_manifest(sys.argv, frozen=args.frozen), 'seconds': round(time.time() - t0, 1)}
+    write_json(Path(args.out) / 'g1.json', out)
+    print(f'g1: verdict {verdict}; wrote {Path(args.out) / "g1.json"}')
+
+
+# =============================================================================================
+# selftest: offline synthetic checks (doctests + mocked services + scenes)
+# =============================================================================================
+
+def _mock_arcgis(n_features, max_rec=3, drop_oid=None, wrong_count=False):
+    """A fake ArcGIS layer server for selftest."""
+    feats = {i: {'attributes': {'OBJECTID': i, 'CODE': 1480},
+                 'geometry': {'paths': [[(i, 0), (i, 10)]]}} for i in range(1, n_features + 1)}
+    meta = {'maxRecordCount': max_rec, 'geometryType': 'esriGeometryPolyline',
+            'extent': {'spatialReference': {'wkid': 102285, 'latestWkid': 26985}},
+            'fields': [{'name': 'OBJECTID', 'type': 'esriFieldTypeOID'},
+                       {'name': 'CODE', 'type': 'esriFieldTypeInteger',
+                        'domain': {'type': 'codedValue', 'codedValues': [{'code': 1480, 'name': 'Sidewalk'}]}}]}
+
+    def http(method, url, params):
+        if not url.endswith('/query'):
+            return json.dumps(meta).encode()
+        if params.get('returnCountOnly'):
+            return json.dumps({'count': n_features + (1 if wrong_count else 0)}).encode()
+        if params.get('returnIdsOnly'):
+            return json.dumps({'objectIds': list(feats)}).encode()
+        ids = [int(x) for x in params['objectIds'].split(',')]
+        return json.dumps({'spatialReference': {'wkid': int(params['outSR'])},
+                           'features': [feats[i] for i in ids if i != drop_oid]}).encode()
+    return http
+
+
+def _selftest_scenes():
+    """Synthetic end-to-end checks that doctests can't express compactly."""
+    from shapely.geometry import LineString
+    fails = []
+
+    def check(name, cond):
+        if not cond:
+            fails.append(name)
+
+    # ArcGIS: paging, OID-count mismatch, truncation, CRS refusal, coded domains
+    layer = ArcGISLayer('https://x/MapServer/11', _mock_arcgis(7))
+    check('arcgis coded domains', layer.coded_domains() == {'CODE': {'1480': 'Sidewalk'}})
+    check('arcgis batches', len(layer.fetch(layer.object_ids(), 26985)) == 7 and len(layer.pulls) == 3)
+    try:
+        ArcGISLayer('https://x/0', _mock_arcgis(5, wrong_count=True)).object_ids()
+        fails.append('arcgis count mismatch not caught')
+    except RuntimeError:
+        pass
+    try:
+        lay = ArcGISLayer('https://x/0', _mock_arcgis(5, drop_oid=4))
+        lay.fetch(lay.object_ids(), 26985)
+        fails.append('arcgis truncation not caught')
+    except RuntimeError:
+        pass
+    try:
+        lay = ArcGISLayer('https://x/0', _mock_arcgis(5))
+        lay.fetch(lay.object_ids(), 3857)
+        fails.append('arcgis 3857 not refused')
+    except ValueError:
+        pass
+    try:
+        lay = ArcGISLayer('https://x/0', _mock_arcgis(5))
+        lay.object_ids(geometry={'xmin': 0}, in_sr=None)
+        fails.append('arcgis spatial filter without inSR accepted')
+    except ValueError:
+        pass
+
+    # Overpass: remark refused then retried; schedule; hard failure
+    calls, slept = [], []
+
+    def post(q):
+        calls.append(q)
+        if len(calls) == 1:
+            return 200, json.dumps({'elements': [], 'remark': 'runtime error: timeout'}).encode()
+        if len(calls) == 2:
+            return 429, b'rate limited'
+        return 200, json.dumps({'elements': [{'type': 'way', 'id': 1}], 'osm3s': {'timestamp_osm_base': 'T'}}).encode()
+    payload, _ = overpass_post('q', post=post, sleep=slept.append)
+    check('overpass retry', len(calls) == 3 and slept == [30.0, 60.0] and payload['elements'])
+    try:
+        overpass_post('q', post=lambda q: (400, b'bad query'), sleep=lambda s: None)
+        fails.append('overpass 400 not raised')
+    except RuntimeError:
+        pass
+
+    # CRS: an EPSG:2278 (US ft) control point lands in metres in UTM 15N
+    tf = transformer('EPSG:2278', 'EPSG:32615')
+    x0, y0 = tf.transform(3100000.0, 13800000.0)
+    x1, y1 = tf.transform(3100000.0 + 3280.8333, 13800000.0)    # +3280.83 US ft ~ 1000 m
+    check('2278 US-ft -> metres', abs(math.dist((x0, y0), (x1, y1)) - 1000.0) < 1.0)
+    tf2 = transformer('EPSG:4326', 'EPSG:32615')
+    x, _ = tf2.transform(-95.4, 29.77)
+    check('always_xy lng/lat', 200000 < x < 300000)
+
+    # line recipe
+    e = LineString([(0, 0), (100, 0)])
+    f = line_faces({1: e}, [('built', LineString([(0, 6), (40, 6)])), ('built', LineString([(46, 6), (100, 6)])),
+                            ('built', LineString([(0, -6), (30, -6)]))], 'plan', 0.0)
+    check('plan left gap', abs(f[(1, 'left')]['built_frac'] - 0.925) < 1e-6)
+    f8 = line_faces({1: e}, [('built', LineString([(0, 6), (40, 6)])), ('built', LineString([(46, 6), (100, 6)]))],
+                    'plan', 8.0)
+    check('plan 8 m bridge', abs(f8[(1, 'left')]['built_frac'] - 1.0) < 1e-6)
+    f15 = line_faces({1: e}, [('built', LineString([(0, 6), (35, 6)])), ('built', LineString([(47, 6), (100, 6)]))],
+                     'plan', 15.0)
+    check('plan 15 m bridge', abs(f15[(1, 'left')]['built_frac'] - 1.0) < 1e-6)
+    ov = line_faces({1: e}, [('built', LineString([(0, 6), (100, 6)])), ('built', LineString([(0, 7), (100, 7)]))],
+                    'plan', 0.0)
+    check('overlapping lines capped at 1', ov[(1, 'left')]['built_frac'] <= 1.0 + 1e-9)
+    curved = LineString([(0, 0), (50, 0), (85, 35), (85, 100)])
+    fc = line_faces({1: curved}, [('built', LineString([(0, 6), (47, 6), (79, 38), (79, 100)]))], 'plan', 0.0)
+    check('curved edge side', fc[(1, 'left')]['built_frac'] > 0.9 and fc[(1, 'right')]['built_frac'] == 0)
+    far = line_faces({1: e}, [('built', LineString([(0, 15), (100, 15)]))], 'plan', 0.0)
+    check('far_curb flag', far[(1, 'left')]['far_curb'] and not f[(1, 'left')]['far_curb'])
+    sq = line_faces({1: e}, [('built', LineString([(0, 6), (100, 6)])), ('unimproved', LineString([(0, -6), (100, -6)]))],
+                    'sql', 0.0)
+    check('sql parity scene', sq[(1, 'left')]['built_frac'] == 1.0 and sq[(1, 'right')]['unimproved_frac'] == 1.0)
+    try:
+        line_faces({1: e}, [], 'sql', 8.0)
+        fails.append('sql recipe accepted a gap')
+    except ValueError:
+        pass
+
+    # in-scope: bridge, tunnel, roundabout, dual carriageway (oneway=-1, cross type), end-to-end, fallback
+    from pyproj import Transformer
+    tfm = Transformer.from_crs('EPSG:4326', 'EPSG:26985', always_xy=True)
+    inv = Transformer.from_crs('EPSG:26985', 'EPSG:4326', always_xy=True)
+    X0, Y0 = tfm.transform(-77.0, 38.9)
+
+    def ll(pts):
+        return [inv.transform(X0 + x, Y0 + y) for x, y in pts]
+    ways = {
+        10: {'tags': {'highway': 'residential'}, 'coords': ll([(0, 0), (200, 0)])},
+        11: {'tags': {'highway': 'residential', 'bridge': 'yes'}, 'coords': ll([(0, 300), (200, 300)])},
+        12: {'tags': {'highway': 'residential', 'bridge': 'no'}, 'coords': ll([(0, 600), (200, 600)])},
+        13: {'tags': {'highway': 'primary', 'name': 'Ave', 'oneway': 'yes'}, 'coords': ll([(0, 900), (300, 900)])},
+        14: {'tags': {'highway': 'secondary', 'name': 'Ave', 'oneway': '-1'}, 'coords': ll([(0, 925), (300, 925)])},
+        15: {'tags': {'highway': 'residential', 'name': 'St', 'oneway': 'yes'}, 'coords': ll([(0, 1200), (200, 1200)])},
+        16: {'tags': {'highway': 'residential', 'name': 'St', 'oneway': 'yes'}, 'coords': ll([(200, 1210), (400, 1210)])},
+        17: {'tags': {'highway': 'residential', 'junction': 'roundabout'}, 'coords': ll([(0, 1500), (60, 1500)])},
+        18: {'tags': {'highway': 'residential'}, 'coords': ll([(0, 1800), (200, 1800)])},
+    }
+    streets = {
+        1: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 10, 'osm_ways': []},
+        2: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 11, 'osm_ways': []},
+        3: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 12, 'osm_ways': []},
+        4: {'status': 'open', 'way_type': 'primary', 'osm_way_id': 13, 'osm_ways': []},
+        5: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 15, 'osm_ways': []},
+        6: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 17, 'osm_ways': []},
+        7: {'status': 'open', 'way_type': 'residential', 'osm_way_id': 999, 'osm_ways': []},   # spatial fallback
+        8: {'status': 'open', 'way_type': 'service', 'osm_way_id': 10, 'osm_ways': []},
+    }
+    geoms = {1: [(0, 0), (200, 0)], 2: [(0, 300), (200, 300)], 3: [(0, 600), (200, 600)],
+             4: [(0, 900), (300, 900)], 5: [(0, 1200), (200, 1200)], 6: [(0, 1500), (60, 1500)],
+             7: [(0, 1802), (200, 1802)], 8: [(0, 0), (200, 0)]}
+    edges_m = {k: LineString([(X0 + x, Y0 + y) for x, y in v]) for k, v in geoms.items()}
+    import contextlib
+    with contextlib.redirect_stdout(io.StringIO()):
+        try:
+            in_scope_frame(streets, edges_m, ways, tfm)
+            fails.append('direct-match floor not enforced')
+        except SystemExit:
+            pass
+    globals()['OSM_DIRECT_MIN'], saved = 0.0, OSM_DIRECT_MIN
+    try:
+        rows, rep = in_scope_frame(streets, edges_m, ways, tfm)
+    finally:
+        globals()['OSM_DIRECT_MIN'] = saved
+    got = {r['edge_id']: r['reason'] for r in rows}
+    want = {1: 'in_scope', 2: 'bridge', 3: 'in_scope', 4: 'dual_carriageway', 5: 'in_scope',
+            6: 'roundabout', 7: 'in_scope', 8: 'ineligible'}
+    check(f'in-scope reasons {got}', got == want)
+    check('spatial fallback used', next(r for r in rows if r['edge_id'] == 7)['match'] == 'spatial')
+
+    # ids
+    try:
+        assert_unique([face_uid('dc', 1, 'left'), face_uid('dc', 1, 'left')], 'faces')
+        fails.append('duplicate face_uid accepted')
+    except AssertionError:
+        pass
+    check('per-city ids differ', face_uid('dc', 1, 'left') != face_uid('houston', 1, 'left'))
+    return fails
+
+
+def cmd_selftest(args):
+    res = doctest.testmod(sys.modules[__name__], optionflags=doctest.ELLIPSIS)
+    fails = _selftest_scenes()
+    try:
+        import whole_face
+        res2 = doctest.testmod(whole_face, optionflags=doctest.ELLIPSIS)
+        fails += whole_face.city_qc_selftest()
+    except (ImportError, AttributeError) as e:
+        res2 = None
+        fails.append(f'whole_face city-qc not importable: {e}')
+    print(f'selftest: gis_face_truth doctests {res.attempted - res.failed}/{res.attempted}; '
+          + (f'whole_face doctests {res2.attempted - res2.failed}/{res2.attempted}; ' if res2 else '')
+          + f'scenes {"OK" if not fails else "FAILED: " + "; ".join(fails)}')
+    if res.failed or (res2 and res2.failed) or fails:
+        raise SystemExit(1)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    s = sub.add_parser('g1', help='line port vs SDOT sp_face.csv.gz (Seattle)')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--sdot', required=True)
+    s.add_argument('--sp-face', required=True)
+    s.add_argument('--expect-sp-sha', default='3768d98a')
+    s.add_argument('--out', default=str(OUT_DIR / 'g1'))
+    s.add_argument('--dump-dir', help='write per-face outputs here (large; keep out of git)')
+    s.add_argument('--only', nargs='*', help='run only these runs')
+    s.add_argument('--frozen', action='store_true', help='refuse a dirty tree (gate-of-record run)')
+    s.add_argument('--max-len-drift-m', type=float, default=0.05,
+                   help='skip edges whose geodesic length moved more than this since the study (re-cut)')
+    s.set_defaults(fn=cmd_g1)
+    s = sub.add_parser('selftest', help='offline synthetic checks')
+    s.set_defaults(fn=cmd_selftest)
+    args = ap.parse_args(argv)
+    args.fn(args)
+
+
+if __name__ == '__main__':
+    main()
