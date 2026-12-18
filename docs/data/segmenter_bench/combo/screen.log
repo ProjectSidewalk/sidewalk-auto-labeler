@@ -1,0 +1,95 @@
+sanity: histogram path == grid path on every view and every identity face score
+== pool q75 (decides)
+  seattle|gsv  n=573
+    baseline  auc 0.950 pauc 0.725 zero 0.0073
+    mean2     auc 0.956 pauc 0.727 zero 0.0073  dauc +0.006 [-0.007, 0.019]  dpauc +0.001 [-0.029, 0.03]  ddisc_auc -0.024 [-0.058, 0.008]
+    max2      auc 0.934 pauc 0.690 zero 0.0073  dauc -0.017 [-0.03, -0.003]  dpauc -0.036 [-0.069, -0.004]  ddisc_auc -0.046 [-0.088, -0.005]
+    cascade3  auc 0.939 pauc 0.720 zero 0.0012  dauc -0.011 [-0.02, -0.003]  dpauc -0.005 [-0.08, 0.113]  ddisc_auc -0.054 [-0.089, -0.019]
+  laurens|gsv  n=147
+    baseline  auc 0.904 pauc 0.669 zero 0.0000
+    mean2     auc 0.899 pauc 0.552 zero 0.0000  dauc -0.005 [-0.036, 0.024]  dpauc -0.116 [-0.203, -0.039]  ddisc_auc +0.047 [0.0, 0.105]
+    max2      auc 0.865 pauc 0.550 zero 0.0000  dauc -0.039 [-0.084, -0.003]  dpauc -0.119 [-0.207, -0.039]  ddisc_auc +0.059 [0.0, 0.147]
+    cascade3  auc 0.860 pauc 0.574 zero 0.0000  dauc -0.044 [-0.087, -0.013]  dpauc -0.095 [-0.215, 0.055]  ddisc_auc +0.024 [0.0, 0.067]
+  laurens|mly  n=147
+    baseline  auc 0.895 pauc 0.671 zero 0.0000
+    mean2     auc 0.901 pauc 0.636 zero 0.0000  dauc +0.006 [-0.033, 0.045]  dpauc -0.035 [-0.177, 0.095]  ddisc_auc -0.082 [-0.431, 0.176]
+    max2      auc 0.862 pauc 0.588 zero 0.0000  dauc -0.034 [-0.081, 0.012]  dpauc -0.083 [-0.23, 0.043]  ddisc_auc -0.165 [-0.559, 0.165]
+    cascade3  auc 0.868 pauc 0.512 zero 0.0000  dauc -0.027 [-0.059, 0.0]  dpauc -0.159 [-0.27, -0.0]  ddisc_auc -0.071 [-0.235, 0.098]
+== pool median (reported)
+  seattle|gsv  n=573
+    baseline  auc 0.978 pauc 0.756 zero 0.0086
+    mean2     auc 0.974 pauc 0.766 zero 0.0073  dauc -0.004 [-0.015, 0.006]  dpauc +0.010 [-0.022, 0.049]  ddisc_auc -0.024 [-0.058, 0.009]
+    max2      auc 0.964 pauc 0.736 zero 0.0073  dauc -0.014 [-0.027, -0.003]  dpauc -0.021 [-0.063, 0.026]  ddisc_auc -0.049 [-0.092, -0.01]
+    cascade3  auc 0.961 pauc 0.728 zero 0.0067  dauc -0.017 [-0.029, -0.006]  dpauc -0.028 [-0.067, 0.018]  ddisc_auc -0.046 [-0.086, -0.008]
+  laurens|gsv  n=147
+    baseline  auc 0.956 pauc 0.798 zero 0.0000
+    mean2     auc 0.932 pauc 0.674 zero 0.0000  dauc -0.025 [-0.057, 0.003]  dpauc -0.124 [-0.204, -0.051]  ddisc_auc +0.071 [0.0, 0.235]
+    max2      auc 0.909 pauc 0.652 zero 0.0000  dauc -0.048 [-0.093, -0.013]  dpauc -0.146 [-0.22, -0.062]  ddisc_auc +0.047 [0.0, 0.176]
+    cascade3  auc 0.931 pauc 0.732 zero 0.0000  dauc -0.025 [-0.062, 0.0]  dpauc -0.066 [-0.168, 0.084]  ddisc_auc +0.012 [-0.059, 0.059]
+  laurens|mly  n=147
+    baseline  auc 0.940 pauc 0.786 zero 0.0000
+    mean2     auc 0.938 pauc 0.773 zero 0.0000  dauc -0.002 [-0.033, 0.028]  dpauc -0.013 [-0.138, 0.158]  ddisc_auc -0.118 [-0.436, 0.126]
+    max2      auc 0.916 pauc 0.753 zero 0.0000  dauc -0.024 [-0.059, 0.006]  dpauc -0.033 [-0.15, 0.121]  ddisc_auc -0.153 [-0.424, 0.039]
+    cascade3  auc 0.899 pauc 0.692 zero 0.0000  dauc -0.041 [-0.081, -0.01]  dpauc -0.094 [-0.223, 0.089]  ddisc_auc -0.153 [-0.501, 0.076]
+9(a) ref seattle_201|gsv: n 559 auc 0.9504 pauc 0.7253 | here auc 0.9504 pauc 0.7253
+9(a) ref laurens|gsv: n 145 auc 0.9039 pauc 0.6686 | here auc 0.9039 pauc 0.6686
+9(a) ref laurens|mly: n 147 auc 0.8952 pauc 0.6712 | here auc 0.8952 pauc 0.6712
+calibration {'eomt-dinov3-ade': 0.8099438295824481, 'eomt-cityscapes': 0.8795760572100034} 
+switched {'seattle': {'mean2': 0.7255713514486234, 'max2': 0.3086197588626957, 'cascade3': 0.25733309339571714}, 'laurens': {'mean2': 0.7621910487641951, 'max2': 0.30527722110888444, 'cascade3': 0.20507682030728122}}
+decision {
+ "mean2": {
+  "primary": {
+   "seattle_pauc": false,
+   "laurens_gsv_auc": false,
+   "laurens_mly_auc": false
+  },
+  "guards": {
+   "seattle_auc": true,
+   "seattle_pauc": true,
+   "seattle_disc_auc": true,
+   "laurens_gsv_auc": true,
+   "laurens_mly_auc": true,
+   "laurens_gsv_pauc": false,
+   "laurens_mly_pauc": false,
+   "coverage": true
+  },
+  "passes": false
+ },
+ "max2": {
+  "primary": {
+   "seattle_pauc": false,
+   "laurens_gsv_auc": false,
+   "laurens_mly_auc": false
+  },
+  "guards": {
+   "seattle_auc": false,
+   "seattle_pauc": false,
+   "seattle_disc_auc": false,
+   "laurens_gsv_auc": false,
+   "laurens_mly_auc": false,
+   "laurens_gsv_pauc": false,
+   "laurens_mly_pauc": false,
+   "coverage": true
+  },
+  "passes": false
+ },
+ "cascade3": {
+  "primary": {
+   "seattle_pauc": false,
+   "laurens_gsv_auc": false,
+   "laurens_mly_auc": false
+  },
+  "guards": {
+   "seattle_auc": false,
+   "seattle_pauc": true,
+   "seattle_disc_auc": false,
+   "laurens_gsv_auc": false,
+   "laurens_mly_auc": false,
+   "laurens_gsv_pauc": false,
+   "laurens_mly_pauc": false,
+   "coverage": true
+  },
+  "passes": false
+ }
+} 
+winner None

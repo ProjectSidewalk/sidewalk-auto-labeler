@@ -227,3 +227,33 @@ the sealed set off the pass path.
 
 **Pixel-level combinations** (per-pixel votes) are out of scope. The label maps are archived to
 `/gscratch/makelab/jfroehli/segmenter-bench-2026-12-keep` in case Stage 2 wants them.
+
+### 4.1 Result (scored 2026-12-18, after e3cb351 froze the rule)
+
+`python scripts/segmenter_combo.py ...` (output `docs/data/segmenter_bench/combo/screen.json`, log `screen.log`). The
+sanity check passed: the histogram path equals the grid path on every view, and the identity candidate's face scores
+equal `whole_face.scores_for` exactly; its readings match 9(a)'s to four places. Calibration: ADE ×0.810, Cityscapes
+×0.880.
+
+Candidate minus baseline, q75 pooling (the deciding reading), paired 95% CIs:
+
+| set | reading | mean2 | max2 | cascade3 |
+|---|---|---|---|---|
+| Seattle (w) | AUC (base 0.950) | +0.006 [−0.007, +0.019] | −0.017 [−0.030, −0.003] | −0.011 [−0.020, −0.003] |
+| Seattle (w) | pAUC ≤ 0.05 (base 0.725) | +0.001 [−0.029, +0.030] | −0.036 [−0.069, −0.004] | −0.005 [−0.080, +0.113] |
+| Seattle (w) | discordant AUC | −0.024 | −0.046 | −0.054 |
+| Laurens GSV | AUC (base 0.904) | −0.005 [−0.036, +0.024] | −0.039 [−0.084, −0.003] | −0.044 [−0.087, −0.013] |
+| Laurens GSV | pAUC ≤ 0.05 (base 0.669) | **−0.116** | −0.119 | −0.095 |
+| Laurens Mly | AUC (base 0.895) | +0.006 [−0.033, +0.045] | −0.034 [−0.081, +0.012] | −0.027 [−0.059, 0.000] |
+| Laurens Mly | pAUC ≤ 0.05 (base 0.671) | −0.035 | −0.083 | **−0.159** |
+| Seattle (w) | exact-0 present share (base 0.73%) | 0.73% | 0.73% | 0.12% |
+
+**Verdict: no candidate passes; no Stage 2.** No primary CI lies above 0 for any candidate. mean2 holds every Seattle
+guard and Laurens full-face AUC, but loses 0.12 of Laurens GSV pAUC (guard −0.02). max2 and cascade3 fail most guards.
+Median pooling (reported only) tells the same story: Laurens GSV pAUC −0.07 to −0.15 for all three.
+
+What it says (descriptive): the donors' extra walkway is not confined to the missed sidewalks. cascade3 does what it
+was built for in Seattle, cutting the exact-0 present share from 0.73% to 0.12%, but the same rule lifts absent
+Laurens faces into the high-specificity tail. That is §2's driveway-and-apron failure mode, which a second segmenter
+adds to rather than removes. A view-level combination of these arms is not pursued. 9(f)'s other option, a segmenter
+fine-tuned on the missed walkway types (brick, narrow walks, plain sidewalks it skips), needs its own plan.
