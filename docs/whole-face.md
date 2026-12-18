@@ -385,10 +385,23 @@ Mapillary tau about 0. With only centred panos (≤ 4 m), the tau is 0.006 (shar
 (strip), against Laurens' 0.034 and 0.038: the gap narrows from degenerate to about 4–6×, so
 capture geometry explains much of it, not all.
 
+**(e) The exact-zero present faces, rated blind by Jon.** The 12 hold-out faces labeled present that
+score exactly 0 under any of the four configs were mixed with 8 decoys (4 absent faces at 0, 4 present
+faces above 0) on a sheet of one photo per card, each opening its full panorama, with opaque card ids
+(`whole_face_followup.py zero-sheet`; export `data/whole_face/followup/zero_check_jonf_2026-12-18.json`,
+key `zero_sheet_key.json`). All 8 decoys matched SDOT. After corrections agreed with Jon
+(`zero_check_corrections.json`: two order effects, a narrow walkable walkway counts as sidewalk, a
+sidewalk the view cannot see still counts and is tagged `out_of_view`), the 12 are: **8 present**
+(seattle:8113:right, 7597:left, 10624:right, 16959:left, 11378:right, 1456:left, 26423:right, and 3781:right,
+which is out of view, raised behind steps), **3 partial** (4551:right, 17742:left, 4172:right) and **1
+absent** (16960:right, re-checked). So SDOT's truth mostly holds, and most zeros are the model missing a
+real sidewalk. Measured on the segmentation, occlusion explains few of them: on 7597:left the occluder
+share of the band is 0% in all five views and the walkway share 0–9%; 16959:left is brick; the two narrow
+walkways read 0–10% walkway. The segmenter not recognising the walkway is the main cause.
+
 **What this changes.**
-- Before any new threshold rule, the exact-zero present faces need a look: are they truth errors,
-  sidewalks set back past 15 m, occlusion, or pedestrian captures? On the hold-out these are 4–12
-  faces, a small rating job for Jon.
+- The exact-zero present faces are mostly segmenter misses (e): brick, narrow walkways, and
+  plain sidewalks it does not label. That is the first thing to fix, ahead of the threshold rule.
 - A threshold rule must survive ties at 0. Options: a target the zero mass allows, a score that
   breaks ties (for example a fallback to share when strip is 0), or flagging only faces scored
   above some coverage.
