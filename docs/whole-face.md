@@ -35,7 +35,7 @@ Primary causes, out of 40:
 | real sidewalk on part of the face; other | 3 |
 
 The tags were made by eye (a Claude subagent, 10 checked by Claude). They are not measured, and Jon
-has not checked them. Six faces may have wrong truth (section 6). The parallel-strip feature targets
+has not checked them. Jon checked 16 dev faces' truth, and dev selects on his corrections (section 6). The parallel-strip feature targets
 the first two rows. The narrower along-street band targets the corner spill-over that 12 of Jon's 13
 "cross street" notes describe.
 
@@ -238,9 +238,10 @@ applies these verdicts:
 Overrides refuse any face outside dev. Jon also noted the Mapillary views of laurens:116:right are
 "massively rotated", which is the GoPro tilt problem.
 
-**Which truth selects is Jon's decision, still open.** The alternatives are as-labeled truth or his
-corrected truth, with the other run as a sensitivity. A selection that differs between the two is
-reported as unstable either way. Laurens test and the Seattle hold-out are never corrected. If dev's
+**Dev selects on Jon's corrected truth** (his decision, 2026-12-18): `dev` and `power` run with
+`--truth-overrides diagnosis/truth_overrides.json`, and as-labeled truth is run once as a
+sensitivity (`dev` without overrides, into its own `--out` dir; never used to select). A selection that differs between the
+two is reported as unstable. Laurens test and the Seattle hold-out are never corrected. If dev's
 label-error rate (5 of 16 checked faces, chosen as the likeliest errors) holds anywhere near it in
 Laurens test, it caps the gains bars 1 and 2 can show.
 
