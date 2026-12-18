@@ -1650,6 +1650,27 @@ python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
 ```
 
+## Municipal-GIS whole-face truth (`gis_face_truth.py`, issue 246)
+
+Plan: `docs/data/whole_face/multicity_dc_houston/plan_dc_houston_gt.md`; build order and gates:
+`.../build/build_plan.md` (Neon consensus r4). Analysis-only deps: shapely >= 2, pyproj.
+
+```bash
+# offline synthetic checks (doctests, mocked ArcGIS/Overpass, scenes); run before every klone job
+python scripts/gis_face_truth.py selftest
+# G1: study.sql port vs the committed SDOT sp_face.csv.gz; --frozen refuses a dirty tree
+python scripts/gis_face_truth.py g1 --frozen --streets <streets_seattle.geojson> \
+    --sdot ../Planning/reference/sidewalk-presence-sdot-study/data/sidewalks.geojson.gz \
+    --sp-face ../Planning/reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz \
+    --dump-dir <scratch dir for per-face CSVs>
+# QC holdout from a filtered frame (CSV edge_id, keep); DC 20%, Houston >= 90 per half (20% cap)
+python scripts/whole_face.py city-qc --city dc --streets <dc streets.geojson> --frame <frame.csv> --frac 0.2 --out <dir>
+```
+
+Notes: G1 skips edges PS re-cut since the study (`--max-len-drift-m`, 0.05). The SQL parity
+recipe locates fractions in lon/lat, as `ST_LineLocatePoint` on 4326 did; the plan recipe
+(Houston) works in metres. Phases B (P0-H) and C (DC ray-caster, G1b, G2) add subcommands.
+
 ## Tests
 
 ```bash
