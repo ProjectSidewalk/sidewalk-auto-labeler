@@ -22,6 +22,11 @@ Truth: Jon's corrected dev truth (truth_overrides.json), as in dev selection.
     python scripts/whole_face_followup.py --grid-seattle $W/grid_seattle.npz \
         --grid-laurens $W/grid_laurens.npz --grid-holdout $W/grid_holdout.npz \
         --holdout-work $W/holdout_work --streets $W/streets_seattle.geojson --sp-face $SP
+
+The blind sheet of the hold-out's exact-zero present faces (plus decoys), one card per face:
+
+    python scripts/whole_face_followup.py zero-sheet --grid-holdout $W/grid_holdout.npz \
+        --holdout-work $W/holdout_work --sp-face $SP --raw $W/zero_sheet_raw --out $W/zero_sheet
 """
 import argparse
 import json
@@ -376,5 +381,112 @@ def main(argv=None):
         nz.write_json(OUT / 'd_mapillary_scale.json', {**meta, **check_d(sea[1], lau[1], grids, sea[0], lau[0], target)})
 
 
+# --- the zero-score sheet (blind) ----------------------------------------------------------------
+
+ZERO_SEED = 20261218
+ZERO_DECOYS = 4               # per decoy kind
+ZERO_VERDICTS = [
+    ('whole', 'whole side', 'sidewalk along this side for the whole block shown'),
+    ('part', 'part', 'sidewalk along some of it, not all'),
+    ('none', 'none', 'no sidewalk along this side'),
+    ('cant_tell', "can't tell", 'too hidden or unclear to say'),
+]
+ZERO_INTRO = """<p>Sides of Seattle blocks, in random order: some have a sidewalk, some do not. Each card shows
+every view the model saw of <em>one</em> side, spread along the block by <code>s</code> (metres from the
+block's start); the first and last 12 m of the block are never shown.</p>
+<p>Is there a sidewalk (a paved walkway) along <em>this</em> side? A cross street's sidewalk, a walk to a
+door, a driveway, a building-front walk behind a parking lot and a paved road shoulder do not count.
+If cars, trees or bins hide part of a sidewalk that clearly runs on behind them, it still counts.</p>
+<p><strong>Please add a note</strong> whenever the answer is not obvious: for example the sidewalk is far
+back from the road, behind a row of cars, under construction, on a different level, or the views point
+the wrong way.</p>"""
+
+
+def zero_faces(hold, grid):
+    """Present hold-out faces scoring exactly 0 under any of the four configs (targets), plus
+    seeded decoys: absent faces at 0 under all four, present faces above 0 under all four."""
+    import random
+    sc = {n: wf.scores_for(c, grid, hold[1])['gsv'] for n, c in CONFIGS.items()}
+    full = [f for f in hold[0] if f['tfull'] and all(sc[n].get(f['face_uid']) is not None for n in sc)]
+    target = sorted({f['face_uid'] for f in full if f['tfull'] == 'present'
+                     and any(sc[n][f['face_uid']] == 0 for n in sc)})
+    abs0 = sorted(f['face_uid'] for f in full if f['tfull'] == 'absent'
+                  and all(sc[n][f['face_uid']] == 0 for n in sc))
+    pres = sorted(f['face_uid'] for f in full if f['tfull'] == 'present'
+                  and all(sc[n][f['face_uid']] > 0 for n in sc))
+    rng = random.Random(ZERO_SEED)
+    sel = {'targets': target, 'decoys_absent_zero': rng.sample(abs0, ZERO_DECOYS),
+           'decoys_present_positive': rng.sample(pres, ZERO_DECOYS), 'seed': ZERO_SEED,
+           'scores': {fu: {n: sc[n][fu] for n in sc} for fu in target}}
+    order = sel['targets'] + sel['decoys_absent_zero'] + sel['decoys_present_positive']
+    rng.shuffle(order)
+    sel['key'] = {f'side{i:02d}': fu for i, fu in enumerate(order, 1)}   # opaque card ids
+    return sel
+
+
+def montage(paths, captions, width=560):
+    from PIL import Image, ImageDraw
+    tiles = []
+    for p, cap in zip(paths, captions):
+        im = Image.open(p).convert('RGB')
+        im = im.resize((width, round(im.height * width / im.width)))
+        d = ImageDraw.Draw(im)
+        d.rectangle([0, 0, width, 26], fill=(0, 0, 0))
+        d.text((8, 6), cap, fill=(255, 255, 255))
+        tiles.append(im)
+    cols = min(3, len(tiles))
+    rows = -(-len(tiles) // cols)
+    h = tiles[0].height
+    out = Image.new('RGB', (cols * width + (cols - 1) * 6, rows * h + (rows - 1) * 6), (255, 255, 255))
+    for i, t in enumerate(tiles):
+        out.paste(t, ((i % cols) * (width + 6), (i // cols) * (h + 6)))
+    return out
+
+
+def zero_sheet(argv):
+    """Blind sheet of the hold-out's exact-zero present faces plus decoys, one card per face.
+    Writes <out>/faces.json (the key: keep it out of Jon's sight until he has rated) and, once
+    every view is in --raw, <out>/sheet/index.html; otherwise <out>/views_to_fetch.txt."""
+    from review_sheet import build_card_sheet
+    p = argparse.ArgumentParser(prog='whole_face_followup.py zero-sheet')
+    for a in ('--grid-holdout', '--holdout-work', '--sp-face', '--raw', '--out'):
+        p.add_argument(a, required=True)
+    args = p.parse_args(argv)
+    hold = wf.load_seattle(args.sp_face, data=wf.OUT_DIR / 'seattle_holdout', work=args.holdout_work,
+                           sources=('gsv',))
+    sel = zero_faces(hold, wf.load_grid(args.grid_holdout))
+    out, raw = Path(args.out), Path(args.raw)
+    out.mkdir(parents=True, exist_ok=True)
+    nz.write_json(out / 'faces.json', sel)
+    views = defaultdict(list)
+    for v in hold[1]['gsv']:
+        if v['face_uid'] in sel['key'].values():
+            views[v['face_uid']].append(v)
+    missing = [v['view_id'] for vv in views.values() for v in vv if not (raw / f"{v['view_id']}.jpg").exists()]
+    if missing:
+        (out / 'views_to_fetch.txt').write_text('\n'.join(missing) + '\n')
+        print(f'{len(missing)} views missing from {raw}: listed in {out / "views_to_fetch.txt"}')
+        return
+    (out / 'sheet' / 'img').mkdir(parents=True, exist_ok=True)
+    cards = []
+    for cid, fu in sel['key'].items():
+        vv = sorted(views[fu], key=lambda v: float(v['s_m']))
+        im = montage([raw / f"{v['view_id']}.jpg" for v in vv],
+                     [f"s = {float(v['s_m']):.0f} m, {v['date']}" for v in vv])
+        im.save(out / 'sheet' / 'img' / f'{cid}.jpg', quality=85)
+        lab = f'Side {cid[4:]}'
+        cards.append({'id': cid, 'label': lab, 'img': f'img/{cid}.jpg',
+                      'alt': f'{lab}: {len(vv)} views toward this side of the block, in order along it'})
+    html = build_card_sheet(sheet='whole_face_zero_246', title='Sidewalk along this side? (issue 246)',
+                            intro_html=ZERO_INTRO, question='is there sidewalk along this side?',
+                            verdicts=ZERO_VERDICTS, cards=cards,
+                            export_name='whole_face_zero_246_verdicts.json', card_min_px=900)
+    (out / 'sheet' / 'index.html').write_text(html, encoding='utf-8', newline='\n')
+    print(f'{out / "sheet" / "index.html"}: {len(cards)} cards ({len(sel["targets"])} targets)')
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == 'zero-sheet':
+        zero_sheet(sys.argv[2:])
+    else:
+        main()
