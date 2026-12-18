@@ -418,8 +418,9 @@ None separates better than the baseline; each finds more of the missed sidewalks
 finding walkway where Jon saw none. But the misses are not hard for all of them: of the baseline's 25
 empty yes photos, 22 are read as walkway by at least one other arm, and only 3 are empty in every
 arm. These photos were chosen for zero scores and come from 20 sides, so the numbers are a
-diagnosis, not an estimate. (OneFormer's load report lists the Swin layernorm as newly initialised,
-which may also affect the bench's OneFormer arm.)
+diagnosis, not an estimate. (OneFormer's load report lists the Swin backbone's final layernorm as
+newly initialised; as `docs/segmenter-bench.md` section 2 notes, the pixel decoder reads the per-stage
+feature maps, not that norm, so it is unused.)
 
 **What this changes.**
 - The exact-zero present faces are mostly segmenter misses (e): brick, narrow walkways, and
