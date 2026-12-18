@@ -1,0 +1,575 @@
+{
+ "sheet": "whole_face_zero_views_246",
+ "items_sha256_16": "44b52296a813bac9",
+ "exported_at": "2026-12-18T15:10:55.311Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "side01_1": "yes",
+  "side01_2": "no",
+  "side01_3": "no",
+  "side01_4": "yes",
+  "side01_5": "yes",
+  "side02_1": "yes",
+  "side02_2": "yes",
+  "side02_3": "yes",
+  "side02_4": "yes",
+  "side03_1": "no",
+  "side03_2": "no",
+  "side03_3": "no",
+  "side03_4": "no",
+  "side03_5": "yes",
+  "side04_1": "yes",
+  "side04_2": "yes",
+  "side05_1": "no",
+  "side05_2": "no",
+  "side05_3": "no",
+  "side05_4": "no",
+  "side05_5": "no",
+  "side06_1": "no",
+  "side06_2": "no",
+  "side06_3": "no",
+  "side06_4": "no",
+  "side06_5": "no",
+  "side07_1": "yes",
+  "side07_2": "yes",
+  "side07_3": "yes",
+  "side07_4": "yes",
+  "side07_5": "yes",
+  "side08_1": "yes",
+  "side08_2": "yes",
+  "side08_3": "yes",
+  "side08_4": "yes",
+  "side08_5": "yes",
+  "side09_1": "no",
+  "side09_2": "no",
+  "side09_3": "no",
+  "side09_4": "no",
+  "side09_5": "no",
+  "side10_1": "yes",
+  "side10_2": "yes",
+  "side10_3": "yes",
+  "side10_4": "yes",
+  "side10_5": "yes",
+  "side11_1": "yes",
+  "side11_2": "yes",
+  "side11_3": "yes",
+  "side11_4": "yes",
+  "side11_5": "yes",
+  "side12_1": "yes",
+  "side12_2": "yes",
+  "side12_3": "yes",
+  "side12_4": "yes",
+  "side12_5": "yes",
+  "side13_1": "no",
+  "side13_2": "no",
+  "side13_3": "no",
+  "side13_4": "no",
+  "side13_5": "no",
+  "side14_1": "no",
+  "side14_2": "no",
+  "side14_3": "yes",
+  "side14_4": "yes",
+  "side14_5": "yes",
+  "side15_1": "no",
+  "side15_2": "no",
+  "side15_3": "no",
+  "side15_4": "no",
+  "side15_5": "yes",
+  "side16_1": "no",
+  "side16_2": "no",
+  "side16_3": "no",
+  "side16_4": "no",
+  "side16_5": "no",
+  "side17_1": "yes",
+  "side17_2": "no",
+  "side17_3": "no",
+  "side17_4": "no",
+  "side17_5": "no",
+  "side18_1": "no",
+  "side18_2": "no",
+  "side18_3": "no",
+  "side18_4": "no",
+  "side18_5": "no",
+  "side19_1": "yes",
+  "side19_2": "yes",
+  "side19_3": "yes",
+  "side19_4": "yes",
+  "side19_5": "yes",
+  "side20_1": "no",
+  "side20_2": "no"
+ },
+ "cards": {
+  "side01_1": {
+   "verdict": "yes",
+   "note": "There is car occlusion",
+   "looked_around": false
+  },
+  "side01_2": {
+   "verdict": "no",
+   "note": "Parking lot",
+   "looked_around": false
+  },
+  "side01_3": {
+   "verdict": "no",
+   "note": "Parking lot",
+   "looked_around": false
+  },
+  "side01_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side01_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": true
+  },
+  "side02_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side02_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side02_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side02_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side03_1": {
+   "verdict": "no",
+   "note": "There is dirt walking path",
+   "looked_around": true
+  },
+  "side03_2": {
+   "verdict": "no",
+   "note": "There is dirt walking path",
+   "looked_around": false
+  },
+  "side03_3": {
+   "verdict": "no",
+   "note": "There is dirt walking path",
+   "looked_around": false
+  },
+  "side03_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side03_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side04_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side04_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side05_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side05_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side05_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side05_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side05_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side06_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side06_2": {
+   "verdict": "no",
+   "note": "I think this is too narrow to be considered a sidewalk. It's one of those thin sidewalk-like things along a busy street/highway",
+   "looked_around": true
+  },
+  "side06_3": {
+   "verdict": "no",
+   "note": "I think this is too narrow to be considered a sidewalk. It's one of those thin sidewalk-like things along a busy street/highway",
+   "looked_around": false
+  },
+  "side06_4": {
+   "verdict": "no",
+   "note": "I think this is too narrow to be considered a sidewalk. It's one of those thin sidewalk-like things along a busy street/highway",
+   "looked_around": false
+  },
+  "side06_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side07_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side07_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side07_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side07_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side07_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side08_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side08_2": {
+   "verdict": "yes",
+   "note": "Construction but yes sidewalks",
+   "looked_around": false
+  },
+  "side08_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side08_4": {
+   "verdict": "yes",
+   "note": "Construction again",
+   "looked_around": false
+  },
+  "side08_5": {
+   "verdict": "yes",
+   "note": "Construction visible",
+   "looked_around": false
+  },
+  "side09_1": {
+   "verdict": "no",
+   "note": "I think this is too narrow to be considered a sidewalk. It's one of those thin sidewalk-like things along a busy street/highway",
+   "looked_around": false
+  },
+  "side09_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side09_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side09_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side09_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side10_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side10_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side10_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side10_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side10_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side11_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side11_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side11_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side11_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side11_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side12_1": {
+   "verdict": "yes",
+   "note": "Brick sidewalk",
+   "looked_around": true
+  },
+  "side12_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": true
+  },
+  "side12_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side12_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side12_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": true
+  },
+  "side13_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": true
+  },
+  "side13_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side13_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side13_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side13_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side14_1": {
+   "verdict": "no",
+   "note": "There is a paved area next to the road but I consider this a shoulder and not a sidewalk. It's at the same level as the street.",
+   "looked_around": true
+  },
+  "side14_2": {
+   "verdict": "no",
+   "note": "There is a paved area next to the road but I consider this a shoulder and not a sidewalk. It's at the same level as the street.",
+   "looked_around": true
+  },
+  "side14_3": {
+   "verdict": "yes",
+   "note": "There is a paved area next to the road but I consider this a shoulder and not a sidewalk. It's at the same level as the street. Aha, I see now that there is a painted pedestrian marker in white on the ground indicating that this shoulder is indeed intended to be a walkway",
+   "looked_around": true
+  },
+  "side14_4": {
+   "verdict": "yes",
+   "note": "There is a paved area next to the road but I consider this a shoulder and not a sidewalk. It's at the same level as the street. Aha, I see now that there is a painted pedestrian marker in white on the ground indicating that this shoulder is indeed intended to be a walkway",
+   "looked_around": false
+  },
+  "side14_5": {
+   "verdict": "yes",
+   "note": "There is a paved area next to the road but I consider this a shoulder and not a sidewalk. It's at the same level as the street. I think this is part of the shoulder marked as a pedestrian pathway",
+   "looked_around": true
+  },
+  "side15_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side15_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side15_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side15_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side15_5": {
+   "verdict": "yes",
+   "note": "Aha, I see there is a sidewalk here that goes left-to-right above the stairs (so 10 stairs up)",
+   "looked_around": true
+  },
+  "side16_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": true
+  },
+  "side16_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side16_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side16_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side16_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side17_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side17_2": {
+   "verdict": "no",
+   "note": "This is like a highway entrance or something",
+   "looked_around": true
+  },
+  "side17_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side17_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side17_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side18_1": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": true
+  },
+  "side18_2": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side18_3": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side18_4": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side18_5": {
+   "verdict": "no",
+   "note": "",
+   "looked_around": false
+  },
+  "side19_1": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side19_2": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side19_3": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side19_4": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side19_5": {
+   "verdict": "yes",
+   "note": "",
+   "looked_around": false
+  },
+  "side20_1": {
+   "verdict": "no",
+   "note": "This is an alley",
+   "looked_around": true
+  },
+  "side20_2": {
+   "verdict": "no",
+   "note": "This is an alley",
+   "looked_around": true
+  }
+ }
+}

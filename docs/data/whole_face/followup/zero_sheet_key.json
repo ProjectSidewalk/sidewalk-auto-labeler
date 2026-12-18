@@ -1,0 +1,125 @@
+{
+ "decoys_absent_zero": [
+  "seattle:20015:left",
+  "seattle:10271:right",
+  "seattle:8657:left",
+  "seattle:3535:left"
+ ],
+ "decoys_present_positive": [
+  "seattle:22421:right",
+  "seattle:22944:right",
+  "seattle:11749:left",
+  "seattle:23453:left"
+ ],
+ "key": {
+  "side01": "seattle:4551:right",
+  "side02": "seattle:11749:left",
+  "side03": "seattle:17742:left",
+  "side04": "seattle:8113:right",
+  "side05": "seattle:10271:right",
+  "side06": "seattle:11378:right",
+  "side07": "seattle:7597:left",
+  "side08": "seattle:22944:right",
+  "side09": "seattle:1456:left",
+  "side10": "seattle:10624:right",
+  "side11": "seattle:22421:right",
+  "side12": "seattle:16959:left",
+  "side13": "seattle:3535:left",
+  "side14": "seattle:26423:right",
+  "side15": "seattle:3781:right",
+  "side16": "seattle:20015:left",
+  "side17": "seattle:4172:right",
+  "side18": "seattle:16960:right",
+  "side19": "seattle:23453:left",
+  "side20": "seattle:8657:left"
+ },
+ "scores": {
+  "seattle:10624:right": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.13292788879235448,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.3333333333333333
+  },
+  "seattle:11378:right": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.05767599660729432,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.6363636363636364
+  },
+  "seattle:1456:left": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.0,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:16959:left": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.006048387096774193,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:16960:right": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.0,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:17742:left": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.0,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:26423:right": {
+   "lat3-15_al15_share_median": 0.01382228490832158,
+   "lat3-15_al15_share_q75": 0.07869379014989293,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.03508771929824561
+  },
+  "seattle:3781:right": {
+   "lat3-15_al15_share_median": 0.00014863258026159333,
+   "lat3-15_al15_share_q75": 0.0027994635487184364,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:4172:right": {
+   "lat3-15_al15_share_median": 0.0,
+   "lat3-15_al15_share_q75": 0.0,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  },
+  "seattle:4551:right": {
+   "lat3-15_al15_share_median": 0.008971704623878536,
+   "lat3-15_al15_share_q75": 0.029235880398671095,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.16666666666666666
+  },
+  "seattle:7597:left": {
+   "lat3-15_al15_share_median": 0.000846262341325811,
+   "lat3-15_al15_share_q75": 0.07870239774330043,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.9024390243902439
+  },
+  "seattle:8113:right": {
+   "lat3-15_al15_share_median": 0.03591617953949263,
+   "lat3-15_al15_share_q75": 0.04491506229437048,
+   "lat3-15_al15_strip_median": 0.0,
+   "lat3-15_al15_strip_q75": 0.0
+  }
+ },
+ "seed": 20261218,
+ "targets": [
+  "seattle:10624:right",
+  "seattle:11378:right",
+  "seattle:1456:left",
+  "seattle:16959:left",
+  "seattle:16960:right",
+  "seattle:17742:left",
+  "seattle:26423:right",
+  "seattle:3781:right",
+  "seattle:4172:right",
+  "seattle:4551:right",
+  "seattle:7597:left",
+  "seattle:8113:right"
+ ]
+}
