@@ -32,8 +32,8 @@
    "why": "order effect: a raised sidewalk about ten steps up, seen on photo 5; Jon thinks it runs the block but it is not clear in photos 1-4"
   },
   "side18": {
-   "verdict": "pending",
-   "why": "Jon re-checking: rated all no, SDOT built_frac 1.00"
+   "verdict": "absent",
+   "why": "Jon re-checked 2026-12-18: definitely no sidewalk visible; SDOT built_frac 1.00 disagrees"
   }
  },
  "face_uid": {
