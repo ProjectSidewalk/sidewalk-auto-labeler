@@ -784,6 +784,13 @@ applied.
   - **Recommendation: approve.** Set a stricter bar only if you want G5 to fail earlier. It still cannot certify
     rates below a few percent (§2.4).
 
+**Jon's decisions, 2026-12-18:** D1, D2, D3 and D4 approved as recommended. Jon added that Mapillary and GSV
+could be intermixed at the same locations to get truth for both sources. The GIS truth does not depend on the imagery,
+so every sampled face is truth for both. The proposed amendment to D2 is a **paired Mapillary subset**: the sampled
+faces that also have Mapillary 360 coverage, fetched for both sources, to give within-face source comparisons. It is
+sized from a read-only streetscape-tracker coverage count on the frozen sample, and it never filters or reweights the
+GSV sample. Open: where the Mapillary token may live (klone), and 9(d)'s off-roadway capture rule.
+
 ## 8. Riskiest assumptions
 
 1. **Houston's layer can be made to mean "absent".** Both H-T and H-L are uncertain, and H-D gives a narrower estimand.
