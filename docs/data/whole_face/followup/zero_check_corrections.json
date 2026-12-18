@@ -14,6 +14,11 @@
    "from": "no",
    "to": "yes",
    "why": "as side14_1"
+  },
+  "side15_4": {
+   "from": "no",
+   "to": "cant_tell",
+   "why": "Jon, 2026-12-18: completely blocked by a van (segmentation: occluders cover 100% of the band)"
   }
  },
  "side": {
