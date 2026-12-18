@@ -1,7 +1,7 @@
 # Whole-face NoSidewalk: fixing q75's misses (issue 246)
 
-**Status: DRAFT pre-registration, 2026-12-17. Not frozen; nothing is pre-registered until this line
-says so.** Written by Claude Opus 5.5 (`claude-opus-5-5`) for Jon, revised after Gemini 4 Neon (xhigh) reviewed
+**Status: FROZEN pre-registration, 2026-12-18 (drafted 2026-12-17). Frozen before `dev` ran; any
+later change to sections 3–6 is a deviation and is listed in section 7.** Written by Claude Opus 5.5 (`claude-opus-5-5`) for Jon, revised after Gemini 4 Neon (xhigh) reviewed
 the first draft (`docs/data/whole_face/neon_review_2026-12-17_prereg.json`: 5 fatal, 7 major; all
 addressed below). Script: `scripts/whole_face.py`
 (+ `whole_face_klone.sh`).
