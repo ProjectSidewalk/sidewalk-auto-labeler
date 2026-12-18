@@ -1,0 +1,326 @@
+{
+ "by_tercile": {
+  "lat3-15_al15_share_median": {
+   "seattle_201|high": {
+    "auc": 0.9776969997817966,
+    "false_alarms": 0,
+    "n": 102,
+    "n_absent": 24,
+    "n_present": 78,
+    "precision": 1.0,
+    "recall": 0.9538412306062544,
+    "specificity": 1.0
+   },
+   "seattle_201|low": {
+    "auc": 0.9823361101106802,
+    "false_alarms": 6,
+    "n": 249,
+    "n_absent": 158,
+    "n_present": 91,
+    "precision": 0.9675220082461276,
+    "recall": 0.918648643449377,
+    "specificity": 0.9872997679943062
+   },
+   "seattle_201|mid": {
+    "auc": 0.9688110295888579,
+    "false_alarms": 6,
+    "n": 208,
+    "n_absent": 106,
+    "n_present": 102,
+    "precision": 0.8884779863967744,
+    "recall": 0.8015706985836278,
+    "specificity": 0.9783743910837602
+   },
+   "seattle_holdout|high": {
+    "auc": 0.9385823802752624,
+    "false_alarms": 3,
+    "n": 138,
+    "n_absent": 34,
+    "n_present": 104,
+    "precision": 0.6129433727442439,
+    "recall": 0.723201174743025,
+    "specificity": 0.9764119937300904
+   },
+   "seattle_holdout|low": {
+    "auc": 0.9693478490141574,
+    "false_alarms": 9,
+    "n": 247,
+    "n_absent": 166,
+    "n_present": 81,
+    "precision": 0.8783646151607741,
+    "recall": 0.850681070925317,
+    "specificity": 0.9412054293550882
+   },
+   "seattle_holdout|mid": {
+    "auc": 0.9606941452894899,
+    "false_alarms": 2,
+    "n": 182,
+    "n_absent": 91,
+    "n_present": 91,
+    "precision": 0.9065061839548879,
+    "recall": 0.8276369299991347,
+    "specificity": 0.9839579149354821
+   }
+  },
+  "lat3-15_al15_share_q75": {
+   "seattle_201|high": {
+    "auc": 0.9684244900231478,
+    "false_alarms": 2,
+    "n": 102,
+    "n_absent": 24,
+    "n_present": 78,
+    "precision": 0.9241048706871042,
+    "recall": 0.8615236918187635,
+    "specificity": 0.9963502257771282
+   },
+   "seattle_201|low": {
+    "auc": 0.9570914437855353,
+    "false_alarms": 6,
+    "n": 249,
+    "n_absent": 158,
+    "n_present": 91,
+    "precision": 0.9639397796569816,
+    "recall": 0.8243265340147613,
+    "specificity": 0.9872997679943062
+   },
+   "seattle_201|mid": {
+    "auc": 0.9352258555468849,
+    "false_alarms": 8,
+    "n": 208,
+    "n_absent": 106,
+    "n_present": 102,
+    "precision": 0.8545479607308596,
+    "recall": 0.6833959620406345,
+    "specificity": 0.9749983677990982
+   },
+   "seattle_holdout|high": {
+    "auc": 0.9175822180033759,
+    "false_alarms": 2,
+    "n": 138,
+    "n_absent": 34,
+    "n_present": 104,
+    "precision": 0.7427304733342027,
+    "recall": 0.6970141948115517,
+    "specificity": 0.9875297062244022
+   },
+   "seattle_holdout|low": {
+    "auc": 0.9430660442132304,
+    "false_alarms": 5,
+    "n": 247,
+    "n_absent": 166,
+    "n_present": 81,
+    "precision": 0.9274316636603304,
+    "recall": 0.7848755284170972,
+    "specificity": 0.9693485242750309
+   },
+   "seattle_holdout|mid": {
+    "auc": 0.9325304551277964,
+    "false_alarms": 2,
+    "n": 182,
+    "n_absent": 91,
+    "n_present": 91,
+    "precision": 0.8967610276803933,
+    "recall": 0.741455394998702,
+    "specificity": 0.9839579149354821
+   }
+  },
+  "lat3-15_al15_strip_median": {
+   "seattle_201|high": {
+    "auc": 0.9964506830742431,
+    "false_alarms": 1,
+    "n": 102,
+    "n_absent": 24,
+    "n_present": 78,
+    "precision": 0.9610241198210465,
+    "recall": 0.8723047383637526,
+    "specificity": 0.9981751128885641
+   },
+   "seattle_201|low": {
+    "auc": 0.9780895383958779,
+    "false_alarms": 5,
+    "n": 249,
+    "n_absent": 158,
+    "n_present": 91,
+    "precision": 0.9710325111722709,
+    "recall": 0.8614288828896998,
+    "specificity": 0.9894164733285885
+   },
+   "seattle_201|mid": {
+    "auc": 0.9595936018410061,
+    "false_alarms": 5,
+    "n": 208,
+    "n_absent": 106,
+    "n_present": 102,
+    "precision": 0.8889426573754724,
+    "recall": 0.7424833303121313,
+    "specificity": 0.9800624027260916
+   },
+   "seattle_holdout|high": {
+    "auc": 0.9541762462209881,
+    "false_alarms": 4,
+    "n": 138,
+    "n_absent": 34,
+    "n_present": 104,
+    "precision": 0.49958990248792495,
+    "recall": 0.6708272148800785,
+    "specificity": 0.9652942812357789
+   },
+   "seattle_holdout|low": {
+    "auc": 0.9567988815896118,
+    "false_alarms": 7,
+    "n": 247,
+    "n_absent": 166,
+    "n_present": 81,
+    "precision": 0.8821171634121274,
+    "recall": 0.8062940347581024,
+    "specificity": 0.9462221909651405
+   },
+   "seattle_holdout|mid": {
+    "auc": 0.9766407466478972,
+    "false_alarms": 3,
+    "n": 182,
+    "n_absent": 91,
+    "n_present": 91,
+    "precision": 0.8352172377251853,
+    "recall": 0.8183784719217789,
+    "specificity": 0.9696558228784687
+   }
+  },
+  "lat3-15_al15_strip_q75": {
+   "seattle_201|high": {
+    "auc": 0.9869480759799023,
+    "false_alarms": 1,
+    "n": 102,
+    "n_absent": 24,
+    "n_present": 78,
+    "precision": 0.9594433902593296,
+    "recall": 0.8369270155149963,
+    "specificity": 0.9981751128885641
+   },
+   "seattle_201|low": {
+    "auc": 0.9778669428773977,
+    "false_alarms": 3,
+    "n": 249,
+    "n_absent": 158,
+    "n_present": 91,
+    "precision": 0.9793155062733072,
+    "recall": 0.7300044245801454,
+    "specificity": 0.993649883997153
+   },
+   "seattle_201|mid": {
+    "auc": 0.9299554484730279,
+    "false_alarms": 5,
+    "n": 208,
+    "n_absent": 106,
+    "n_present": 102,
+    "precision": 0.8550356792845768,
+    "recall": 0.547120957508831,
+    "specificity": 0.9800624027260916
+   },
+   "seattle_holdout|high": {
+    "auc": 0.9748841005255588,
+    "false_alarms": 1,
+    "n": 138,
+    "n_absent": 34,
+    "n_present": 104,
+    "precision": 0.9562013917314778,
+    "recall": 0.5717082721488009,
+    "specificity": 0.9986474187187137
+   },
+   "seattle_holdout|low": {
+    "auc": 0.9504428475327676,
+    "false_alarms": 5,
+    "n": 247,
+    "n_absent": 166,
+    "n_present": 81,
+    "precision": 0.9137504535109997,
+    "recall": 0.6506341005166745,
+    "specificity": 0.9693485242750309
+   },
+   "seattle_holdout|mid": {
+    "auc": 0.9714421735246463,
+    "false_alarms": 2,
+    "n": 182,
+    "n_absent": 91,
+    "n_present": 91,
+    "precision": 0.888976422260987,
+    "recall": 0.6834818724582504,
+    "specificity": 0.9839579149354821
+   }
+  }
+ },
+ "cuts_km_per_km2": [
+  13.74028912887809,
+  16.39315945813915
+ ],
+ "exploratory": true,
+ "inputs_sha256": {
+  "grid_holdout": "35830e796f4bf4a52cd866c6d665ca840fae3f9782861ba45403a1ee6bc1c182",
+  "grid_laurens": "6955b405195a7bfb2826558bfaaed0a9b506f1de99e5a56092779176a0f39a1f",
+  "grid_seattle": "de6765b2feaa7bc6918bd7db534173848c967cddce7b8c653efde477f4def8eb",
+  "sp_face": "3768d98ad538d81dbda20c8502649e4755a03a156f64277cb888bb555416a259",
+  "streets": "7444c199f3c7e9c99aa99b57eb0c7e68d6ccc3a0dbae50c04c11284d68a7ae5a"
+ },
+ "jon_checked_seattle_faces": {
+  "seattle:11723:right": "high",
+  "seattle:16973:left": "low",
+  "seattle:18595:left": "mid",
+  "seattle:186:left": "high",
+  "seattle:25049:right": "high",
+  "seattle:25678:left": "low",
+  "seattle:5922:left": "low",
+  "seattle:6199:left": "low"
+ },
+ "n_boot": 1000,
+ "population": {
+  "high": {
+   "absent_share": 0.04691311690748733,
+   "faces": 10658,
+   "share": 0.3333333333333333
+  },
+  "low": {
+   "absent_share": 0.31594257295674205,
+   "faces": 10657,
+   "share": 0.3333020579220617
+  },
+  "mid": {
+   "absent_share": 0.15855145886105637,
+   "faces": 10659,
+   "share": 0.333364608744605
+  }
+ },
+ "radius_m": 400.0,
+ "sample_unweighted": {
+  "seattle_201": {
+   "high": 0.17975567190226877,
+   "low": 0.44851657940663175,
+   "mid": 0.3717277486910995
+  },
+  "seattle_holdout": {
+   "high": 0.24090121317157712,
+   "low": 0.43847487001733104,
+   "mid": 0.32062391681109187
+  }
+ },
+ "sample_weighted": {
+  "seattle_201": {
+   "high": 0.2941415980750037,
+   "low": 0.34071025555715784,
+   "mid": 0.36514814636783854
+  },
+  "seattle_holdout": {
+   "high": 0.3737289219194092,
+   "low": 0.29362043864391424,
+   "mid": 0.3326506394366766
+  }
+ },
+ "seed": 20261218,
+ "spec_target": 0.9958251131295374,
+ "taus": {
+  "lat3-15_al15_share_median": 0.021297602256699577,
+  "lat3-15_al15_share_q75": 0.04433890677910647,
+  "lat3-15_al15_strip_median": 0.024433524433524433,
+  "lat3-15_al15_strip_q75": 0.038834951456310676
+ },
+ "truth_overrides_sha256": "3c560b696862969115dbc33ac228f4938964d25cc71aee3583f301b08ffdb2b5"
+}

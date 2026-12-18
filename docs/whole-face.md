@@ -324,6 +324,79 @@ the open question.
 suburban. Nothing here tests dense urban streets, where most faces have sidewalk and a false alarm
 costs most. A follow-up needs cities of other kinds, with new ground truth from Jon.
 
+## 9. Follow-up diagnostics (exploratory, after the held-out run)
+
+Not pre-registered. These were run on 2026-12-18 after Neon's adversarial review of a multi-city
+ground-truth plan (`data/whole_face/neon_review_2026-12-18_multicity_plan.json`; the plan is
+`data/whole_face/multicity_plan_2026-12-18_reviewed.md`). They use only spent or unsealed data,
+with Jon's corrected dev truth. The sealed Laurens set is not read. Script:
+`scripts/whole_face_followup.py`; outputs: `data/whole_face/followup/`. The four configs are the
+lateral 3–15 m, ±15 m ones. CIs are paired street-cluster bootstraps (1,000 reps).
+
+**(a) The high-specificity tail.** Partial AUC over FPR ≤ 0.05, normalised, challenger minus
+baseline (share_q75):
+
+| set | share_median | strip_q75 | strip_median |
+|---|---|---|---|
+| Laurens GSV (dev+test) | +0.13 (+0.05, +0.20) | +0.12 (+0.02, +0.23) | +0.17 (+0.07, +0.27) |
+| Laurens Mapillary | +0.11 (−0.04, +0.24) | +0.16 (+0.01, +0.29) | +0.20 (+0.05, +0.33) |
+| Seattle #201 sample (dev+test, weighted) | +0.03 (−0.01, +0.07) | −0.01 (−0.06, +0.03) | −0.04 (−0.09, +0.02) |
+| Seattle hold-out (weighted) | −0.12 (−0.37, +0.07) | −0.12 (−0.32, +0.05) | −0.36 (−0.65, −0.05) |
+
+The challengers gain in the tail on Laurens. On Seattle they do not, although every full-range
+AUC rises. **The cause is a mass of exact-zero scores.** On the hold-out, present faces scoring
+exactly 0 number 4 for the baseline (0.23% of the present weight), 7 for share_median and
+strip_q75 (1.25%), and 12 for strip_median (2.8%). A present face at 0 ties with every absent face
+at 0 (113 to 216 of them), so no threshold reaches specificity above 1 minus that share without
+going below 0, where recall is 0. Strip and median pooling push more faces to exactly 0, of both
+truths.
+
+**(b) Threshold instability.** Refitting tau on bootstrapped Seattle dev (43 full-present faces)
+and reading it on the hold-out (5–95% of reps):
+
+| config | tau, frozen target | hold-out specificity | hold-out recall |
+|---|---|---|---|
+| share_q75 | 0.044 (0.014–0.092) | 0.982 (0.919–0.992) | 0.762 (0.610–0.882) |
+| strip_q75 | 0.039 (0.000–0.119) | 0.987 (0.971–1.000) | 0.652 (0.000–0.816) |
+
+For the strip configs, at least 5% of refits collapse tau to 0 and recall to 0. Fitting on dev and
+test together (271 present faces) collapses tau below 0 for **every** config, the baseline too:
+the bigger sample holds a heavily weighted present face at or near 0, so the 0.9958 target cannot
+be met. Dev's lowest present scores are set by single faces of weight 15.3 and 119.3. Lowering
+the target to 0.99 or 0.98 does not move tau for three of the four configs. Neon's reading holds:
+the operating point is an artefact of one or two faces, not a cross-city transfer problem.
+
+**(c) Urban form in Seattle.** Street-network density (km of PS street per km² within 400 m)
+splits the eligible population into terciles at 13.7 and 16.4 km/km². Absent faces make up 32%,
+16% and 5% of the low, mid and high terciles. The faces Jon saw are skewed: unweighted, the #201
+sample is 45% low tercile (the population is 33%), and 5 of the 8 Seattle faces he checked were
+low or mid. Weighted, the sample matches the population. On the hold-out at the frozen taus,
+dense streets give few false alarms (high tercile: 2 of 104 present faces for the baseline, 1 for
+strip_q75, 4 for strip_median) and lower recall (0.70 baseline, 0.57 strip_q75; 34 absent faces).
+So in dense Seattle the risk is missed no-sidewalk faces, not false alarms. Density is a proxy:
+the high tercile is not all downtown.
+
+**(d) Seattle's Mapillary scale.** In Seattle 49% of Mapillary panos stand more than 4 m off the
+centerline (Laurens 17%). The GoPro Max captures sit a median 6.7 m off; NCTech and Microsoft rigs
+sit at 0.8–1.5 m, as cars do. On present faces, a view from a pano more than 4 m off-centre
+**toward** the face has a median walk_share of 0.0003 (centred views 0.16): the camera stands on
+the sidewalk, which then lies inside the 3 m near edge of the band. Those zeros make Seattle's
+Mapillary tau about 0. With only centred panos (≤ 4 m), the tau is 0.006 (share) and 0.009
+(strip), against Laurens' 0.034 and 0.038: the gap narrows from degenerate to about 4–6×, so
+capture geometry explains much of it, not all.
+
+**What this changes.**
+- Before any new threshold rule, the exact-zero present faces need a look: are they truth errors,
+  sidewalks set back past 15 m, occlusion, or pedestrian captures? On the hold-out these are 4–12
+  faces, a small rating job for Jon.
+- A threshold rule must survive ties at 0. Options: a target the zero mass allows, a score that
+  breaks ties (for example a fallback to share when strip is 0), or flagging only faces scored
+  above some coverage.
+- Mapillary panos captured off the roadway need the band measured from the centerline, or to be
+  dropped, before any Mapillary tau means anything.
+- New cities are worth collecting only after these, and for recall on dense streets more than
+  for false alarms.
+
 ## 8. Replication
 
 ```bash

@@ -1,0 +1,203 @@
+{
+ "capture": {
+  "laurens": {
+   "abs_cross_q25_q50_q75": [
+    1.31,
+    2.365,
+    3.61
+   ],
+   "n_panos": 762,
+   "share_over_4m": 0.1732283464566929,
+   "share_over_5m": 0.05511811023622047
+  },
+  "seattle": {
+   "abs_cross_q25_q50_q75": [
+    1.4249999999999998,
+    3.925,
+    7.79
+   ],
+   "make_model": [
+    [
+     "GoPro GoPro Max",
+     323
+    ],
+    [
+     "NCTECH LTD iSTAR Pulsar",
+     162
+    ],
+    [
+     "Microsoft Microsoft Street",
+     18
+    ],
+    [
+     "GoPro MAX2",
+     15
+    ],
+    [
+     "GoPro GoPro Fusion FS1.04.01.80.00",
+     10
+    ],
+    [
+     "WSDOT_camera WSDOT_360",
+     2
+    ]
+   ],
+   "median_abs_cross_by_model": {
+    "GoPro GoPro Fusion FS1.04.01.80.00": 1.453797773660762,
+    "GoPro GoPro Max": 6.720194601734338,
+    "GoPro MAX2": 2.4084651953858685,
+    "Microsoft Microsoft Street": 0.8469450918632573,
+    "NCTECH LTD iSTAR Pulsar": 1.5477361402467074
+   },
+   "n_panos": 530,
+   "share_over_4m": 0.48867924528301887,
+   "share_over_5m": 0.39433962264150946
+  }
+ },
+ "exploratory": true,
+ "inputs_sha256": {
+  "grid_holdout": "35830e796f4bf4a52cd866c6d665ca840fae3f9782861ba45403a1ee6bc1c182",
+  "grid_laurens": "6955b405195a7bfb2826558bfaaed0a9b506f1de99e5a56092779176a0f39a1f",
+  "grid_seattle": "de6765b2feaa7bc6918bd7db534173848c967cddce7b8c653efde477f4def8eb",
+  "sp_face": "3768d98ad538d81dbda20c8502649e4755a03a156f64277cb888bb555416a259",
+  "streets": "7444c199f3c7e9c99aa99b57eb0c7e68d6ccc3a0dbae50c04c11284d68a7ae5a"
+ },
+ "lat3-15_al15_share_q75": {
+  "laurens": {
+   "away>4": {
+    "median_value": 0.07751096062670995,
+    "n_views": 30,
+    "observed": 1.0
+   },
+   "block_all": {
+    "auc": 0.8952487841376731,
+    "coverage": 1.0,
+    "n": 147,
+    "n_absent": 81
+   },
+   "block_centre_only": {
+    "auc": 0.8944805194805194,
+    "coverage": 0.9929577464788732,
+    "n": 141,
+    "n_absent": 77
+   },
+   "centre<=4": {
+    "median_value": 0.10789237951200328,
+    "n_views": 264,
+    "observed": 1.0
+   },
+   "tau_all": 0.033850492653032443,
+   "tau_centre_only": 0.033850492653032443,
+   "toward>4": {
+    "median_value": 0.09858956276445699,
+    "n_views": 22,
+    "observed": 1.0
+   }
+  },
+  "seattle": {
+   "away>4": {
+    "median_value": 0.015764582238570676,
+    "n_views": 107,
+    "observed": 0.9065420560747663
+   },
+   "block_all": {
+    "auc": 0.7928490535467758,
+    "coverage": 0.9166666666666666,
+    "n": 132,
+    "n_absent": 43
+   },
+   "block_centre_only": {
+    "auc": 0.962991391115373,
+    "coverage": 0.8604651162790697,
+    "n": 74,
+    "n_absent": 34
+   },
+   "centre<=4": {
+    "median_value": 0.16228676809589673,
+    "n_views": 176,
+    "observed": 0.9261363636363636
+   },
+   "tau_all": -1e-09,
+   "tau_centre_only": 0.005761941447611315,
+   "toward>4": {
+    "median_value": 0.00029239766081871346,
+    "n_views": 135,
+    "observed": 0.9851851851851852
+   }
+  }
+ },
+ "lat3-15_al15_strip_q75": {
+  "laurens": {
+   "away>4": {
+    "median_value": 0.39912029068655575,
+    "n_views": 30,
+    "observed": 1.0
+   },
+   "block_all": {
+    "auc": 0.9779274223718668,
+    "coverage": 1.0,
+    "n": 147,
+    "n_absent": 81
+   },
+   "block_centre_only": {
+    "auc": 0.9628652597402597,
+    "coverage": 0.9929577464788732,
+    "n": 141,
+    "n_absent": 77
+   },
+   "centre<=4": {
+    "median_value": 0.5469182389937106,
+    "n_views": 264,
+    "observed": 1.0
+   },
+   "tau_all": 0.04347825986956522,
+   "tau_centre_only": 0.03813501200835273,
+   "toward>4": {
+    "median_value": 0.5948232951717272,
+    "n_views": 22,
+    "observed": 1.0
+   }
+  },
+  "seattle": {
+   "away>4": {
+    "median_value": 0.019417475728155338,
+    "n_views": 107,
+    "observed": 0.9065420560747663
+   },
+   "block_all": {
+    "auc": 0.7560310499894527,
+    "coverage": 0.9166666666666666,
+    "n": 132,
+    "n_absent": 43
+   },
+   "block_centre_only": {
+    "auc": 0.9454818009209962,
+    "coverage": 0.8604651162790697,
+    "n": 74,
+    "n_absent": 34
+   },
+   "centre<=4": {
+    "median_value": 0.4098360655737705,
+    "n_views": 176,
+    "observed": 0.9261363636363636
+   },
+   "tau_all": -1e-09,
+   "tau_centre_only": 0.009174310926605506,
+   "toward>4": {
+    "median_value": 0.0,
+    "n_views": 135,
+    "observed": 0.9851851851851852
+   }
+  }
+ },
+ "n_boot": 1000,
+ "seed": 20261218,
+ "spec_target": 0.9958251131295374,
+ "taus": {
+  "lat3-15_al15_share_median": 0.021297602256699577,
+  "lat3-15_al15_share_q75": 0.04433890677910647,
+  "lat3-15_al15_strip_median": 0.024433524433524433,
+  "lat3-15_al15_strip_q75": 0.038834951456310676
+ },
+ "truth_overrides_sha256": "3c560b696862969115dbc33ac228f4938964d25cc71aee3583f301b08ffdb2b5"
+}
