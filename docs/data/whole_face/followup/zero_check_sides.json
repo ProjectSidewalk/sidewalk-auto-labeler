@@ -1,0 +1,103 @@
+{
+ "seattle:4551:right": {
+  "side": "side01",
+  "derived": "partial",
+  "final": "partial"
+ },
+ "seattle:11749:left": {
+  "side": "side02",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:17742:left": {
+  "side": "side03",
+  "derived": "partial",
+  "final": "partial"
+ },
+ "seattle:8113:right": {
+  "side": "side04",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:10271:right": {
+  "side": "side05",
+  "derived": "absent",
+  "final": "absent"
+ },
+ "seattle:11378:right": {
+  "side": "side06",
+  "derived": "absent",
+  "final": "present"
+ },
+ "seattle:7597:left": {
+  "side": "side07",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:22944:right": {
+  "side": "side08",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:1456:left": {
+  "side": "side09",
+  "derived": "absent",
+  "final": "present"
+ },
+ "seattle:10624:right": {
+  "side": "side10",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:22421:right": {
+  "side": "side11",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:16959:left": {
+  "side": "side12",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:3535:left": {
+  "side": "side13",
+  "derived": "absent",
+  "final": "absent"
+ },
+ "seattle:26423:right": {
+  "side": "side14",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:3781:right": {
+  "side": "side15",
+  "derived": "partial",
+  "final": "present",
+  "visibility": "out_of_view"
+ },
+ "seattle:20015:left": {
+  "side": "side16",
+  "derived": "absent",
+  "final": "absent"
+ },
+ "seattle:4172:right": {
+  "side": "side17",
+  "derived": "partial",
+  "final": "partial"
+ },
+ "seattle:16960:right": {
+  "side": "side18",
+  "derived": "absent",
+  "final": "pending"
+ },
+ "seattle:23453:left": {
+  "side": "side19",
+  "derived": "present",
+  "final": "present"
+ },
+ "seattle:8657:left": {
+  "side": "side20",
+  "derived": "absent",
+  "final": "absent"
+ }
+}

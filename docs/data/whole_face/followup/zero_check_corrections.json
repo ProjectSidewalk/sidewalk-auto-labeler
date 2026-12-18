@@ -1,0 +1,46 @@
+{
+ "_doc": "Corrections to zero_check_jonf_2026-12-18.json, agreed with Jon on 2026-12-18. The raw export is never edited. photo: per-card verdict changes; side: side-level verdicts that replace the derived one. Derivation (unchanged rule): all yes = present, all no = absent, else partial.",
+ "definitions": {
+  "narrow_walkway": "A narrow but walkable paved walkway along a busy road counts as sidewalk (Jon, matching SDOT and Project Sidewalk).",
+  "out_of_view": "Truth is what is on the ground, not what the photo shows: a sidewalk the street-level view cannot see (raised behind steps, set far back) still counts. Such sides are tagged visibility=out_of_view so analyses can report them as a separate error class."
+ },
+ "photo": {
+  "side14_1": {
+   "from": "no",
+   "to": "yes",
+   "why": "order effect: the shoulder Jon rated no on photos 1-2 is the marked pedestrian walkway he found on photo 3"
+  },
+  "side14_2": {
+   "from": "no",
+   "to": "yes",
+   "why": "as side14_1"
+  }
+ },
+ "side": {
+  "side06": {
+   "verdict": "present",
+   "why": "narrow_walkway (Jon notes on photos 2-4); photos 1 and 5 have no note and are assumed to show the same walkway"
+  },
+  "side09": {
+   "verdict": "present",
+   "why": "narrow_walkway (Jon note on photo 1); photos 2-5 assumed the same walkway"
+  },
+  "side15": {
+   "verdict": "present",
+   "visibility": "out_of_view",
+   "confidence": "low",
+   "why": "order effect: a raised sidewalk about ten steps up, seen on photo 5; Jon thinks it runs the block but it is not clear in photos 1-4"
+  },
+  "side18": {
+   "verdict": "pending",
+   "why": "Jon re-checking: rated all no, SDOT built_frac 1.00"
+  }
+ },
+ "face_uid": {
+  "side18": "seattle:16960:right",
+  "side14": "seattle:26423:right",
+  "side15": "seattle:3781:right",
+  "side06": "seattle:11378:right",
+  "side09": "seattle:1456:left"
+ }
+}
