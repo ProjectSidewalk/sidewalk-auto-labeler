@@ -138,3 +138,92 @@ What the table says beyond the rule (descriptive, not a decision):
   precision is read at each arm's own dev tau, so arms sit at different recalls (0.60 baseline, 0.62–0.73
   challengers); near-band AUC (baseline 0.893, EoMT-DINOv3-ADE 0.907, others 0.76–0.86) gives the
   same verdict.
+
+## 4. Combinations: a Stage 1 screen (pre-registered 2026-12-18, before any candidate was scored)
+
+**Why.** Whole-face 9(e)–(f) (`docs/whole-face.md`): the hold-out's exact-zero present faces are mostly
+segmenter misses, and although no single arm separates the 93 zero-sheet photos better than the baseline, 22 of the
+baseline's 25 empty "yes" photos are read as walkway by some other arm. This section asks whether a small, fixed
+combination of the baseline with one or two challengers improves **whole-face** ranking on the committed views. It is
+a screen on spent data, not an adoption test.
+
+**Contamination, stated before scoring.** The challengers and the rule forms below were chosen after section 3 and
+after 9(f). Section 3 scored these same 5,776 Seattle (#201) and 3,006 Laurens (#208) views; 9(f) scored 93 photos
+from 20 faces of the fresh Seattle hold-out, which shares no street with #201. Laurens dev and test were both read
+by the whole-face held-out run. Nothing here is confirmatory, so the CIs are plain paired 95% intervals with no
+multiplicity claim. The sealed Laurens confirmation set (~49 streets) is not read here and is not the next step after
+a pass (see "Outcome").
+
+**Truth and sets.** Whole-face truth, exactly as `scripts/whole_face.py` loads it, with the dev truth overrides the
+held-out run used: Seattle #201 sample dev+test, GSV, HT-weighted, full-absent vs full-present (partial faces out);
+Laurens dev+test `truth_full`, GSV and Mapillary separately, unweighted. Street-clustered paired bootstrap, 2,000 reps,
+seed 20261217.
+
+**What is held fixed.** The views, the band (d 3–15 m, |a| ≤ 15 m), the walkway and occluder classes, the observed
+rule and `nz.pool`. **Primary feature: share with q75 pooling** (whole-face `lat3-15_al15_share_q75`). Secondary,
+reported and never deciding: the same candidates with median pooling, because 9(a) shows median pooling is where
+exact zeros grow. Strip needs per-arm label-map grids (klone) and belongs to Stage 2. No threshold is fitted: every
+reading is threshold-free, so the per-arm dev tau of section 1 plays no part.
+
+**Per-view values.** For each arm and view, `nz.view_score` on that arm's committed `all` histogram. The
+**baseline's observed flag decides coverage**: a view the baseline calls unobserved stays unobserved in every
+candidate, and a challenger contributes only on views it also calls observed. Challengers are put on the baseline's
+scale by one **truth-free scalar** per arm, `k_arm = mean(baseline share) / mean(arm share)` over Seattle #201 GSV views
+observed by both (no labels read); `cal(x) = min(1, k_arm · x)`. The constants are computed once, recorded, and used
+for both cities and both sources.
+
+**Donors.** `eomt-dinov3-ade` (ADE20K) and `eomt-cityscapes` (Cityscapes): one per taxonomy, the two strongest on
+Seattle AUC. Excluded: `sam3` (Seattle precision 0.49, 13/32 false walkway on the zero sheet, 11 passes per image),
+`oneformer-cityscapes` (a second Cityscapes model, Seattle AUC 0.900) and the `-paths` variant.
+
+**Candidates** (three, no others). `b` = baseline share, `e` = cal(ADE share), `c` = cal(Cityscapes share); a donor
+that is unobserved on the view is dropped from the expression; with no donor left the value is `b`.
+1. **mean2:** `(b + e) / 2`. Breaks zeros and halves one model's false walkway.
+2. **max2:** `max(b, e)`. Recall-seeking; the false-walkway risk is what the guards are for.
+3. **cascade3:** `b` if `b ≥ 0.02` (9(f)'s "empty" line); otherwise `max(b, mean of the observed donors among e, c)`.
+   Touches only near-empty baseline views.
+
+**Readings, each candidate minus the baseline (paired).**
+- **Primary (any one, CI lower bound > 0):** Seattle weighted pAUC over FPR ≤ 0.05 (normalised, as in 9(a));
+  Laurens GSV full-face AUC; Laurens Mapillary full-face AUC.
+- **Guards (point estimates):** Seattle weighted full-face AUC ≥ −0.01; Seattle weighted pAUC (FPR ≤ 0.05) ≥ −0.02;
+  Seattle discordant-street AUC ≥ −0.03;
+  Laurens GSV and Mapillary full-face AUC ≥ −0.02 each, and Laurens GSV and Mapillary pAUC (FPR ≤ 0.05) ≥ −0.02 each;
+  coverage ≥ −0.02 on every set (by construction it cannot move; checked anyway).
+- **Zero mass, reported, not deciding:** the weighted share of full-present faces scoring exactly 0, and below
+  0.01, per set. No candidate can raise the exact-0 share (max2 and cascade3 never lower a view; mean2 is 0 only
+  where the baseline is), so that is asserted as an invariant. A "< 0.01" bar would trip only mean2, so it is not one.
+- **A candidate passes** when at least one primary CI lies above 0 and every guard holds. Only passing candidates
+  can win.
+- **Ranking scalar:** the Seattle pAUC gain if any passing candidate's Seattle pAUC CI lies above 0; otherwise the mean
+  of its Laurens GSV and Mapillary full-face AUC gains.
+- **Winner (parsimony):** if cascade3 (three segmenters) is the only passing candidate, it wins. If cascade3 and at
+  least one of mean2/max2 pass, cascade3 wins only if it beats the best passing two-segmenter candidate by ≥ 0.02 on
+  the ranking scalar; otherwise the passing two-segmenter candidate with the higher ranking scalar wins.
+- **Reported, not deciding:** the swap run as a pipeline check (swap discordant AUC near 1 − unswapped); the share of
+  views where a donor changed the value; #201/#208-truth AUCs for continuity; the 93 zero-sheet photos per candidate
+  (illustration).
+
+**Sanity check before any candidate is scored.** `nz.view_score` on the committed histograms must equal
+`whole_face.view_values` on the grids for every view, and the identity candidate's face scores (q75 and median) must
+equal `whole_face.scores_for` exactly, per city and source. Its readings are printed beside 9(a)'s for reference. 9(a)
+scored only the faces common to all four of its configs, so those need not match to the last digit.
+
+**Outcome.**
+- **Pass:** the winner earns a **Stage 2** proposal, pre-registered in its own section, with its own bars, before it
+  runs. It would segment the fresh Seattle hold-out's views with the winner's donors on klone and build grids so strip
+  can be read too. 20 of the hold-out's faces (the zero sheet) were already inspected across all arms in 9(f), so Stage
+  2 must report the hold-out with and without them, or draw a clean second Seattle sample from unsampled SDOT streets.
+  Laurens test is spent and cannot serve as Stage 2's evidence. Stage 2 is not run without Jon's approval. The sealed Laurens set stays locked until a full
+  system (segmenter, feature, threshold rule) is frozen.
+- **No pass:** a view-level combination of these arms is not pursued. 9(f)'s next option, fine-tuning a segmenter on
+  the missed walkway types, is the alternative, and needs its own plan.
+
+**Review.** Gemini 4 Neon (xhigh) reviewed two drafts adversarially (`docs/data/segmenter_bench/combo/neon_review_r1.json`:
+reject, 3 fatal and 4 major; `neon_review_r2.json`: approve with changes, 3 major and 1 minor, all applied as written
+above). Round 1 moved the screen to whole-face truth and threshold-free readings, replaced whole-row copying with
+calibrated scalar values, cut SAM 3 and OneFormer, retired the vacuous swap bar, fixed the 93 photos' provenance and kept
+the sealed set off the pass path.
+
+**Pixel-level combinations** (per-pixel votes) are out of scope. The label maps are archived to
+`/gscratch/makelab/jfroehli/segmenter-bench-2026-12-keep` in case Stage 2 wants them.
