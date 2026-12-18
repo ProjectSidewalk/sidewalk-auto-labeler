@@ -320,6 +320,10 @@ The strip feature is not adopted under this pre-registration. A follow-up that p
 threshold rule (per source, not transferred from Seattle) and spends the sealed confirmation set is
 the open question.
 
+**Limitation, from Jon (2026-12-18).** The faces he rated in Seattle and Laurens felt rural and
+suburban. Nothing here tests dense urban streets, where most faces have sidewalk and a false alarm
+costs most. A follow-up needs cities of other kinds, with new ground truth from Jon.
+
 ## 8. Replication
 
 ```bash
