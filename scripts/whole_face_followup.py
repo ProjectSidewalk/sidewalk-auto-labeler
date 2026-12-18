@@ -386,20 +386,25 @@ def main(argv=None):
 ZERO_SEED = 20261218
 ZERO_DECOYS = 4               # per decoy kind
 ZERO_VERDICTS = [
-    ('whole', 'whole side', 'sidewalk along this side for the whole block shown'),
-    ('part', 'part', 'sidewalk along some of it, not all'),
-    ('none', 'none', 'no sidewalk along this side'),
-    ('cant_tell', "can't tell", 'too hidden or unclear to say'),
+    ('yes', 'yes', 'sidewalk runs along this side at this spot'),
+    ('some', 'some', 'a piece: it starts, ends, or is a short stretch'),
+    ('no', 'no', 'no sidewalk along this side at this spot'),
+    ('cant_tell', "can't tell", 'blocked, blurry, or not enough to judge'),
 ]
-ZERO_INTRO = """<p>Sides of Seattle blocks, in random order: some have a sidewalk, some do not. Each card shows
-every view the model saw of <em>one</em> side, spread along the block by <code>s</code> (metres from the
-block's start); the first and last 12 m of the block are never shown.</p>
-<p>Is there a sidewalk (a paved walkway) along <em>this</em> side? A cross street's sidewalk, a walk to a
-door, a driveway, a building-front walk behind a parking lot and a paved road shoulder do not count.
-If cars, trees or bins hide part of a sidewalk that clearly runs on behind them, it still counts.</p>
-<p><strong>Please add a note</strong> whenever the answer is not obvious: for example the sidewalk is far
-back from the road, behind a row of cars, under construction, on a different level, or the views point
-the wrong way.</p>"""
+ZERO_INTRO = """<p>Sides of Seattle blocks, in random order: some have a sidewalk, some do not. Each card is
+<strong>one photo</strong>: the camera stands in the street and looks sideways and down at
+<em>one</em> side of the block. Cards are grouped by side ("Side 07, photo 2 of 5") and run along the
+block in order (<code>s</code> = metres from the block's start). The first and last 12 m of a block are
+never shown.</p>
+<p><strong>Click a photo</strong> to open its full 360&deg; panorama and drag to look up and down the
+block from that spot. Use it whenever the photo alone is not enough.</p>
+<p>For each photo: at this spot, is there a sidewalk (a paved walkway) along <em>this</em> side? A cross
+street's sidewalk, a walk to a door, a driveway, a building-front walk behind a parking lot and a paved
+road shoulder do not count. If cars, trees or bins hide part of a sidewalk that clearly runs on behind
+them, answer <strong>yes</strong>.</p>
+<p><strong>Please add a note</strong> whenever the answer is not obvious: the sidewalk is far back from the
+road, on a different level, under construction, or the photo points the wrong way. A note about the
+whole side (from looking around) is welcome on any of its photos.</p>"""
 
 
 def zero_faces(hold, grid):
@@ -424,30 +429,37 @@ def zero_faces(hold, grid):
     return sel
 
 
-def montage(paths, captions, width=560):
-    from PIL import Image, ImageDraw
-    tiles = []
-    for p, cap in zip(paths, captions):
-        im = Image.open(p).convert('RGB')
-        im = im.resize((width, round(im.height * width / im.width)))
-        d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, width, 26], fill=(0, 0, 0))
-        d.text((8, 6), cap, fill=(255, 255, 255))
-        tiles.append(im)
-    cols = min(3, len(tiles))
-    rows = -(-len(tiles) // cols)
-    h = tiles[0].height
-    out = Image.new('RGB', (cols * width + (cols - 1) * 6, rows * h + (rows - 1) * 6), (255, 255, 255))
-    for i, t in enumerate(tiles):
-        out.paste(t, ((i % cols) * (width + 6), (i // cols) * (h + 6)))
-    return out
+def fetch_panos(pano_ids, pano_dir):
+    """Full GSV equirects (4096 x 2048, as the views were cut from) as review_sheet pano scripts."""
+    import io
+    import sources.gsv as gsv
+    from panorama import fetch_panorama
+    from review_sheet import pano_script
+    pano_dir.mkdir(parents=True, exist_ok=True)
+    failed = []
+    for i, pid in enumerate(sorted(pano_ids), 1):
+        dst = pano_dir / f'{pid}.js'
+        if dst.exists():
+            continue
+        m, _ = gsv.fetch_metadata_with_retry(pid)
+        img = fetch_panorama(m) if m is not None else None
+        if img is None:
+            failed.append(pid)
+            continue
+        buf = io.BytesIO()
+        img.convert('RGB').save(buf, 'JPEG', quality=82)
+        dst.write_text(pano_script(pid, buf.getvalue()), encoding='ascii')
+        print(f'  pano {i}/{len(pano_ids)}', flush=True)
+    return failed
 
 
 def zero_sheet(argv):
-    """Blind sheet of the hold-out's exact-zero present faces plus decoys, one card per face.
-    Writes <out>/faces.json (the key: keep it out of Jon's sight until he has rated) and, once
-    every view is in --raw, <out>/sheet/index.html; otherwise <out>/views_to_fetch.txt."""
+    """Blind sheet of the hold-out's exact-zero present faces plus decoys: one card per view
+    (grouped by face, in order along the block), each opening its full panorama. Writes
+    <out>/faces.json (the key: keep it out of Jon's sight until he has rated) and, once every view
+    is in --raw, <out>/sheet/index.html; otherwise <out>/views_to_fetch.txt."""
     from review_sheet import build_card_sheet
+    import shutil
     p = argparse.ArgumentParser(prog='whole_face_followup.py zero-sheet')
     for a in ('--grid-holdout', '--holdout-work', '--sp-face', '--raw', '--out'):
         p.add_argument(a, required=True)
@@ -467,23 +479,29 @@ def zero_sheet(argv):
         (out / 'views_to_fetch.txt').write_text('\n'.join(missing) + '\n')
         print(f'{len(missing)} views missing from {raw}: listed in {out / "views_to_fetch.txt"}')
         return
-    (out / 'sheet' / 'img').mkdir(parents=True, exist_ok=True)
+    sheet = out / 'sheet'
+    failed = fetch_panos({v['pano_id'] for vv in views.values() for v in vv}, sheet / 'pano')
+    (sheet / 'img').mkdir(parents=True, exist_ok=True)
     cards = []
     for cid, fu in sel['key'].items():
         vv = sorted(views[fu], key=lambda v: float(v['s_m']))
-        im = montage([raw / f"{v['view_id']}.jpg" for v in vv],
-                     [f"s = {float(v['s_m']):.0f} m, {v['date']}" for v in vv])
-        im.save(out / 'sheet' / 'img' / f'{cid}.jpg', quality=85)
-        lab = f'Side {cid[4:]}'
-        cards.append({'id': cid, 'label': lab, 'img': f'img/{cid}.jpg',
-                      'alt': f'{lab}: {len(vv)} views toward this side of the block, in order along it'})
-    html = build_card_sheet(sheet='whole_face_zero_246', title='Sidewalk along this side? (issue 246)',
-                            intro_html=ZERO_INTRO, question='is there sidewalk along this side?',
+        for k, v in enumerate(vv, 1):
+            vid = f'{cid}_{k}'
+            shutil.copyfile(raw / f"{v['view_id']}.jpg", sheet / 'img' / f'{vid}.jpg')
+            lab = f"Side {cid[4:]}, photo {k} of {len(vv)} (s = {float(v['s_m']):.0f} m, {v['date']})"
+            card = {'id': vid, 'label': lab, 'img': f'img/{vid}.jpg',
+                    'alt': f'{lab}: looking sideways and down at this side of the block'}
+            if v['pano_id'] not in failed:
+                yaw = (float(v['view_heading_deg']) + 180) % 360 - 180   # equirect centre = 0
+                card.update(pano_id=v['pano_id'], yaw=round(yaw, 1), pitch=nz.VIEW_PITCH_DEG / 2)
+            cards.append(card)
+    html = build_card_sheet(sheet='whole_face_zero_views_246', title='Sidewalk along this side? (issue 246)',
+                            intro_html=ZERO_INTRO, question='is there sidewalk along this side here?',
                             verdicts=ZERO_VERDICTS, cards=cards,
-                            export_name='whole_face_zero_246_verdicts.json', card_min_px=900)
-    (out / 'sheet' / 'index.html').write_text(html, encoding='utf-8', newline='\n')
-    print(f'{out / "sheet" / "index.html"}: {len(cards)} cards ({len(sel["targets"])} targets)')
-
+                            export_name='whole_face_zero_246_verdicts.json', card_min_px=520)
+    (sheet / 'index.html').write_text(html, encoding='utf-8', newline='\n')
+    print(f'{sheet / "index.html"}: {len(cards)} cards, {len(sel["key"])} sides '
+          f'({len(sel["targets"])} targets); panos failed: {failed}')
 
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'zero-sheet':
