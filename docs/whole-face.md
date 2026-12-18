@@ -277,7 +277,48 @@ baseline's 0.859). The selection is **stable**.
 On both sources the MDE is above the dev gain, which selection among 8 already biases up. Bar 1 is
 underpowered, so a "not adopted" will read as underpowered, not as no effect (section 4).
 
-*Held-out: not yet run.*
+**Held-out (2026-12-18, run once; `heldout_metrics.json`, locks with sha256 inside).** Arm =
+al15_strip_q75 at tau 0.0388, baseline at 0.0443. Each tau comes from the Seattle-dev specificity
+target. Differences are arm − baseline, with paired street-clustered 95% CIs.
+
+| set | AUC base → arm (CI of gain) | recall base → arm (CI) | specificity base → arm |
+|---|---|---|---|
+| Laurens test, GSV (107 faces) | 0.918 → 0.966 (−0.014, +0.112) | 0.683 → 0.700 (−0.088, +0.117) | 0.979 → 1.000 |
+| Laurens test, Mapillary (107) | 0.875 → 0.972 (**+0.019, +0.189**) | 0.683 → 0.750 (−0.066, +0.191) | 0.936 → 1.000 |
+| Laurens test without band-oracle streets, GSV (86) | 0.920 → 0.960 | 0.685 → 0.704 | 0.969 → 1.000 |
+| same, Mapillary (86) | 0.896 → 0.976 | 0.685 → 0.741 | 0.969 → 1.000 |
+| fresh Seattle hold-out, GSV (567, HT-weighted) | 0.939 → 0.962 (**+0.002, +0.046**) | 0.762 → 0.652 (**−0.152, −0.069**) | 0.982 → 0.987 |
+
+Bars, per source:
+
+| bar | GSV | Mapillary |
+|---|---|---|
+| 1. Laurens AUC gain CI above 0 | fail | pass |
+| 2. recall +0.10, specificity, coverage | recall fails (+0.017) | recall fails (+0.067) |
+| 3. no-oracle AUC gain > 0 | pass (+0.039) | pass (+0.080) |
+| 4. Seattle hold-out non-regression | recall fails (−0.109); AUC, precision, disc (0.875 → 0.920), coverage pass | same |
+
+**Reading: not adopted, on both sources.** GSV fails bars 1, 2 and 4. Mapillary fails bar 4's recall
+clause, which also rules out "partial".
+
+**What the bars say together.** The ranking improved on every set: the AUC gain is positive
+everywhere, and its CI clears 0 on Laurens Mapillary and on the fresh Seattle hold-out. What failed
+is the operating point. The arm's Seattle-transferred tau is stricter: Seattle specificity rises
+0.005, and recall falls 0.11. Seattle test (continuity only) shows the same thing: AUC +0.016, recall
+−0.123. The GSV AUC miss is as power predicted (MDE 0.115, observed +0.047).
+
+**Calibration (reported, not a bar).** Each source's own Laurens-dev tau, applied to Laurens test:
+
+| source | arm: recall / specificity / precision | baseline: recall / specificity / precision |
+|---|---|---|
+| GSV | 0.817 / 0.979 / 0.980 (tau 0.067) | 0.817 / 0.936 / 0.942 (tau 0.082) |
+| Mapillary | 0.917 / 0.894 / 0.917 (tau 0.120) | 0.833 / 0.638 / 0.746 (tau 0.105) |
+
+At a per-source Laurens tau, the arm matches or beats the baseline on every clause. That tau was
+fit on Laurens dev, so this is a ceiling on how much of the shortfall is threshold, not a result.
+The strip feature is not adopted under this pre-registration. A follow-up that pre-registers the
+threshold rule (per source, not transferred from Seattle) and spends the sealed confirmation set is
+the open question.
 
 ## 8. Replication
 
