@@ -399,9 +399,33 @@ real sidewalk. Measured on the segmentation, occlusion explains few of them: on 
 share of the band is 0% in all five views and the walkway share 0–9%; 16959:left is brick; the two narrow
 walkways read 0–10% walkway. The segmenter not recognising the walkway is the main cause.
 
+**(f) Other segmenters on the same photos.** The four segmenter-bench arms (`docs/segmenter-bench.md`)
+ran on the sheet's 93 photos (klone job 44337121, `scripts/zero_segment_klone.sh`; bands in
+`data/whole_face/followup/zero93_bands/`, scores in `zero_segmenters.json`). Truth is Jon's per-photo
+verdict after the corrections, with the narrow-walkway rule applied to its sides; can't tell is left out
+(57 yes, 35 no). "Empty" means walkway under 2% of the band.
+
+| segmenter | AUC, yes vs no | yes photos read empty | no photos with walkway |
+|---|---|---|---|
+| Mask2Former-Vistas (baseline) | 0.860 | 25 / 57 | 0 / 35 |
+| EoMT DINOv3 ADE | 0.851 | 20 / 57 | 1 / 35 |
+| EoMT DINOv3 ADE, paths variant | 0.822 | 18 / 57 | 4 / 35 |
+| OneFormer Cityscapes | 0.836 | 13 / 57 | 8 / 35 |
+| EoMT Cityscapes | 0.826 | 13 / 57 | 7 / 35 |
+| SAM 3 | 0.807 | 10 / 55 | 13 / 32 |
+
+None separates better than the baseline; each finds more of the missed sidewalks only by also
+finding walkway where Jon saw none. But the misses are not hard for all of them: of the baseline's 25
+empty yes photos, 22 are read as walkway by at least one other arm, and only 3 are empty in every
+arm. These photos were chosen for zero scores and come from 20 sides, so the numbers are a
+diagnosis, not an estimate. (OneFormer's load report lists the Swin layernorm as newly initialised,
+which may also affect the bench's OneFormer arm.)
+
 **What this changes.**
 - The exact-zero present faces are mostly segmenter misses (e): brick, narrow walkways, and
-  plain sidewalks it does not label. That is the first thing to fix, ahead of the threshold rule.
+  plain sidewalks it does not label. No single other segmenter fixes that without false walkway (f),
+  but their misses differ, so a combination or a fine-tune is the next thing to try, ahead of the
+  threshold rule.
 - A threshold rule must survive ties at 0. Options: a target the zero mass allows, a score that
   breaks ties (for example a fallback to share when strip is 0), or flagging only faces scored
   above some coverage.

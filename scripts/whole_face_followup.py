@@ -503,8 +503,77 @@ def zero_sheet(argv):
     print(f'{sheet / "index.html"}: {len(cards)} cards, {len(sel["key"])} sides '
           f'({len(sel["targets"])} targets); panos failed: {failed}')
 
+
+# --- segmenters on the zero sheet's photos -------------------------------------------------------
+
+FOLLOW = wf.OUT_DIR / 'followup'
+
+
+def zero_photo_truth():
+    """{view_id: 'yes'|'no'} from Jon's export plus zero_check_corrections.json. The narrow-walkway
+    definition turns a side's 'no' photos into 'yes' where that side's override cites it; can't
+    tell is left out."""
+    raw = json.loads((FOLLOW / 'zero_check_jonf_2026-12-18.json').read_text())['cards']
+    corr = json.loads((FOLLOW / 'zero_check_corrections.json').read_text())
+    key = json.loads((FOLLOW / 'zero_sheet_key.json').read_text())['key']
+    narrow = {s for s, o in corr['side'].items() if 'narrow_walkway' in o['why']}
+    out = {}
+    for cid, c in raw.items():
+        v = corr['photo'].get(cid, {}).get('to', c['verdict'])
+        if cid.rsplit('_', 1)[0] in narrow and v == 'no':
+            v = 'yes'
+        if v in ('yes', 'no'):
+            out[cid] = v
+    return out, key
+
+
+def zero_seg(argv):
+    """Each segmenter's walkway share (baseline band, #201's view_score) on the zero sheet's photos,
+    against Jon's per-photo verdicts: AUC (yes vs no), and how many 'yes' photos it sees as empty."""
+    p = argparse.ArgumentParser(prog='whole_face_followup.py zero-seg')
+    p.add_argument('--holdout-work', required=True, help='Mask2Former-Vistas bands (the baseline)')
+    p.add_argument('--arms', required=True, help='dir of <map>/work/{view_bands.jsonl,bands_meta.json}')
+    args = p.parse_args(argv)
+    truth, key = zero_photo_truth()
+    views = defaultdict(list)
+    for v in nz.read_csv(Path(args.holdout_work) / 'views_gsv.csv'):
+        views[v['face_uid']].append(v)
+    cid_of = {}
+    for cid, fu in key.items():
+        for k, v in enumerate(sorted(views[fu], key=lambda v: float(v['s_m'])), 1):
+            cid_of[v['view_id']] = f'{cid}_{k}'
+    arms = {'mask2former-vistas (baseline)': Path(args.holdout_work)}
+    for d in sorted(Path(args.arms).glob('*/work')):
+        arms[d.parent.name] = d
+    res = {}
+    for name, d in arms.items():
+        id2 = {int(k): v for k, v in json.loads((d / 'bands_meta.json').read_text())['id2label'].items()}
+        share = {}
+        with open(d / 'view_bands.jsonl', encoding='utf-8') as f:
+            for line in f:
+                r = json.loads(line)
+                if r['view_id'] in cid_of:
+                    sc = nz.view_score(r['all'], id2)
+                    share[cid_of[r['view_id']]] = sc['walk_share'] if sc['observed'] else None
+        rows = [(cid, truth[cid], share.get(cid)) for cid in truth]
+        obs = [(t, s) for _, t, s in rows if s is not None]
+        y = [t == 'no' for t, _ in obs]
+        res[name] = {'n_photos': len(rows), 'n_observed': len(obs),
+                     'auc_yes_vs_no': nz.weighted_auc([s for _, s in obs], y),
+                     'yes_photos_empty': sum(t == 'yes' and s is not None and s < 0.02 for _, t, s in rows),
+                     'no_photos_walkway': sum(t == 'no' and s is not None and s >= 0.02 for _, t, s in rows),
+                     'n_yes_observed': sum(t == 'yes' for t, _ in obs), 'n_no_observed': sum(y),
+                     'share': share}
+        print(f"{name:32s} AUC {res[name]['auc_yes_vs_no']:.3f}  yes photos read empty "
+              f"{res[name]['yes_photos_empty']}/{res[name]['n_yes_observed']}  no photos with walkway "
+              f"{res[name]['no_photos_walkway']}/{res[name]['n_no_observed']}  observed {len(obs)}/{len(rows)}")
+    nz.write_json(FOLLOW / 'zero_segmenters.json', {'exploratory': True, 'empty_below': 0.02,
+                                                    'truth': truth, 'arms': res})
+
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == 'zero-sheet':
         zero_sheet(sys.argv[2:])
+    elif len(sys.argv) > 1 and sys.argv[1] == 'zero-seg':
+        zero_seg(sys.argv[2:])
     else:
         main()
