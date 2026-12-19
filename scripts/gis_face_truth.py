@@ -1128,36 +1128,53 @@ def region_boxes(streets, ids, pad_deg=0.002):
             for r, c in sorted(by.items(), key=lambda kv: str(kv[0]))}
 
 
-def match_centerline(e, cands):
-    """Best centerline for a metric edge: candidates [(attrs, metric line)] within 15 m whose
-    local bearing is within 15 deg along >= 50% of the edge (sampled every 5 m; a sample counts
-    only where its perpendicular foot lies inside the candidate, so line ends don't overreach). Returns
-    (attrs, overlap share) of the best, or (None, best share).
+def match_centerline(e, cands, key='JURISDICTI'):
+    """Best jurisdiction for a metric edge (build plan B2). Candidates [(attrs, metric line)];
+    the edge is sampled every 5 m, and a sample is hit by a candidate within 15 m whose local
+    bearing is within 15 deg (a sample counts only where its perpendicular foot lies inside the
+    candidate, so line ends don't overreach). Overlap is the share of samples hit by ANY
+    candidate of a jurisdiction: the City's Links are cut per block, so one PS edge usually
+    spans several of them, and a single-candidate max would leave long edges unmatched.
+    Returns a dict: attrs (of the candidate with most hits in the winning jurisdiction, or
+    None), share, best_code / best_share (even below 50%), second_share, and ambiguous (two
+    codes each >= 50%).
 
     Example:
 
     >>> from shapely.geometry import LineString
     >>> e = LineString([(0, 0), (100, 0)])
     >>> c = [({'J': 'COH'}, LineString([(-5, 3), (60, 3)])), ({'J': 'X'}, LineString([(0, 40), (100, 40)])),
-    ...      ({'J': 'COH-2'}, LineString([(50, 2), (140, 2)]))]
-    >>> a, share = match_centerline(e, c)
-    >>> a['J'], share
-    ('COH', 0.5714)
+    ...      ({'J': 'COH'}, LineString([(55, 2), (140, 2)]))]
+    >>> m = match_centerline(e, c, key='J')
+    >>> m['attrs']['J'], m['share'], m['ambiguous']
+    ('COH', 1.0, False)
+    >>> m = match_centerline(e, c[:1], key='J')     # one block piece alone covers 57%
+    >>> m['share'], m['best_code']
+    (0.5714, 'COH')
     """
     n = max(2, int(e.length // 5) + 1)
     pts = [e.interpolate(e.length * k / (n - 1)) for k in range(n)]
-    best = (None, 0.0)
-    for attrs, ln in cands:
-        hit = 0
+    by_code = defaultdict(set)
+    per_cand = Counter()
+    for ci, (attrs, ln) in enumerate(cands):
+        code = (attrs.get(key) or '').strip() or 'BLANK'
         for k, p in enumerate(pts):
             t = ln.project(p)
             if 0 < t < ln.length and ln.distance(p) <= OWN_MATCH_M and _undirected_diff(
                     _local_bearing(e, e.length * k / (n - 1)), _local_bearing(ln, ln.project(p))) <= OWN_MATCH_DEG:
-                hit += 1
-        share = round(hit / n, 4)
-        if share > best[1]:
-            best = (attrs, share)
-    return best if best[1] >= OWN_MIN_OVERLAP else (None, best[1])
+                by_code[code].add(k)
+                per_cand[ci] += 1
+    shares = sorted(((round(len(v) / n, 4), c) for c, v in by_code.items()), reverse=True)
+    best_share, best_code = shares[0] if shares else (0.0, None)
+    second = shares[1][0] if len(shares) > 1 else 0.0
+    attrs = None
+    if best_share >= OWN_MIN_OVERLAP:
+        ci = max((i for i in per_cand if ((cands[i][0].get(key) or '').strip() or 'BLANK') == best_code),
+                 key=lambda i: per_cand[i])
+        attrs = cands[ci][0]
+    return {'attrs': attrs, 'share': best_share if attrs else 0.0, 'best_code': best_code,
+            'best_share': best_share, 'second_share': second,
+            'ambiguous': bool(attrs and second >= OWN_MIN_OVERLAP)}
 
 
 def cmd_ownership(args):
@@ -1178,17 +1195,22 @@ def cmd_ownership(args):
     oids = sorted(oids)
     utm = int(CITY_CRS[city].split(':')[1])
     feats = lay.fetch(oids, utm, out_fields='*')
-    lines = [(a, g) for a, g in feats if g is not None and g.geom_type == 'LineString']
+    lines = [(a, ln) for a, g in feats if g is not None for ln in _lines(g)]   # multi-path polylines too
     tree = STRtree([g for _, g in lines])
     rows = []
     for e in ids:
         em = to_metric(LineString(streets[e]['coords']), tf)
         cands = [lines[j] for j in tree.query(em, predicate='dwithin', distance=OWN_MATCH_M)]
-        a, share = match_centerline(em, cands)
+        m = match_centerline(em, cands)
+        a = m['attrs']
+        code = None if a is None else ('AMBIGUOUS' if m['ambiguous'] else (a.get('JURISDICTI') or '').strip() or 'BLANK')
+        near = min((ln.distance(em) for _, ln in cands), default=None)
         rows.append({'edge_uid': edge_uid(city, e), 'edge_id': e, 'way_type': streets[e]['way_type'],
                      'length_m': round(em.length, 1), 'region_id': streets[e]['region_id'],
-                     'jurisdiction': None if a is None else (a.get('JURISDICTI') or '').strip() or 'BLANK',
-                     'road_class': None if a is None else a.get('ROAD_CLASS'), 'share': share})
+                     'jurisdiction': code, 'road_class': None if a is None else a.get('ROAD_CLASS'),
+                     'share': m['share'], 'best_code': m['best_code'], 'best_share': m['best_share'],
+                     'second_share': m['second_share'],
+                     'nearest_centerline_m': None if near is None else round(near, 1)})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     with open(out / 'ownership.csv', 'w', newline='') as f:
@@ -1196,9 +1218,19 @@ def cmd_ownership(args):
         w.writeheader()
         w.writerows(rows)
     tab = Counter((r['jurisdiction'] or 'UNMATCHED', r['way_type']) for r in rows)
-    write_json(out / 'ownership.json', {'url': args.url, 'oids': len(oids), 'lines': len(lines),
-                                        'edges': len(rows), 'by_jurisdiction_way_type': {f'{j}|{w}': n for (j, w), n in sorted(tab.items())},
-                                        'pulls': lay.pulls, 'run': run_manifest(sys.argv)})
+    layer_codes = Counter(f"{(a.get('JURISDICTI') or '').strip() or 'BLANK'}|{a.get('ROAD_CLASS')}" for a, _ in feats)
+    write_json(out / 'ownership.json', {
+        'url': args.url, 'oids': len(oids), 'lines': len(lines),
+        'null_geometries': sum(g is None for _, g in feats), 'edges': len(rows),
+        'match_rule': {'within_m': OWN_MATCH_M, 'deg': OWN_MATCH_DEG, 'min_share': OWN_MIN_OVERLAP,
+                       'overlap': 'union of same-jurisdiction Links per 5 m sample'},
+        'by_jurisdiction_way_type': {f'{j}|{w}': n for (j, w), n in sorted(tab.items())},
+        'by_jurisdiction_road_class': dict(Counter(f"{r['jurisdiction'] or 'UNMATCHED'}|{r['road_class']}" for r in rows)),
+        'layer_jurisdiction_road_class': dict(sorted(layer_codes.items())),
+        'layer_fields': [{'name': f.get('name'), 'type': f.get('type'), 'alias': f.get('alias')}
+                         for f in lay.meta.get('fields', [])],
+        'layer_coded_domains': lay.coded_domains(),
+        'pulls': lay.pulls, 'run': run_manifest(sys.argv)})
     for (j, w), n in sorted(tab.items(), key=lambda kv: -kv[1]):
         print(f'  {j:10s} {w:12s} {n}')
 
@@ -1258,13 +1290,15 @@ def cmd_frame(args):
                 'ownership_csv_sha256': sha256_file(args.ownership)}
     for r in rows:
         st = streets[r['edge_id']]
+        tags = ways.get(r['matched_way'], {}).get('tags', {}) if r['matched_way'] is not None else {}
+        r.update({'osm_ref': tags.get('ref'), 'osm_name': tags.get('name'), 'osm_access': tags.get('access')})
         r.update({'edge_uid': edge_uid(city, r['edge_id']), 'way_type': st['way_type'],
                   'length_m': round(edges_m[r['edge_id']].length, 1), 'region_id': st['region_id']})
     assert_unique([r['edge_uid'] for r in rows], 'edge_uid')
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     cols = ['edge_uid', 'edge_id', 'way_type', 'length_m', 'region_id', 'keep', 'reason', 'ownership',
-            'matched_way', 'match']
+            'matched_way', 'match', 'osm_ref', 'osm_name', 'osm_access']
     with open(out / 'frame.csv', 'w', newline='') as f:
         w = csv.DictWriter(f, fieldnames=cols, extrasaction='ignore')
         w.writeheader()
@@ -1276,6 +1310,9 @@ def cmd_frame(args):
         'in_scope_report': report, 'ownership_rule': rule,
         'by_reason_ownership': {f'{a}|{b}': n for (a, b), n in sorted(tab.items())},
         'kept_by_way_type': dict(Counter(r['way_type'] for r in rows if r['keep'])),
+        'kept_with_osm_ref': dict(Counter(f"{r['way_type']}|{r['osm_ref']}" for r in rows if r['keep'] and r['osm_ref'])),
+        'kept_with_osm_access': dict(Counter(f"{r['way_type']}|{r['osm_access']}" for r in rows
+                                             if r['keep'] and r['osm_access'])),
         'frame_csv_sha256': sha256_file(out / 'frame.csv'), 'streets_sha256': sha256_file(args.streets),
         'overpass_pulls': pulls, 'run': run_manifest(sys.argv, frozen=args.frozen)})
     print(f'frame {city}: {len(rows)} open edges, kept {sum(r["keep"] for r in rows)}; '
@@ -1429,6 +1466,17 @@ def cmd_p0h(args):
                     'a_P_hgac_given_hpw': round(a, 4), 'b_P_hpw_given_hgac': round(b, 4),
                     'route': region_route(n22, n18, a, b)}
     active = {r: {'both_pass': 'H-L', 'a_only': 'H-L18'}.get(item2[r]['route']) for r in regions}
+    # non-binding spatial diagnostic (Neon, B2 consensus): item 2 per fixed 1 km UTM cell, never used for routes
+    cell = {e: (int(edges_m[e].interpolate(0.5, normalized=True).x // 1000),
+                int(edges_m[e].interpolate(0.5, normalized=True).y // 1000)) for e in keep}
+    grid = {}
+    for c in sorted(set(cell.values())):
+        fr = [f for f in faces if cell[f[0]] == c]
+        n22 = sum(pres['hpw2022'][f] for f in fr)
+        n18 = sum(pres['hgac2018'][f] for f in fr)
+        both = sum(pres['hpw2022'][f] and pres['hgac2018'][f] for f in fr)
+        grid[f'{c[0]}_{c[1]}'] = {'faces': len(fr), 'hpw_present': n22, 'hgac_present': n18, 'both_present': both,
+                                  'a': round(both / n22, 3) if n22 else None, 'b': round(both / n18, 3) if n18 else None}
 
     # per-face route classes
     rc = {f: route_classes(prim['hgac2018'][f], prim['hpw2022'][f]) for f in faces}
@@ -1485,6 +1533,7 @@ def cmd_p0h(args):
     write_json(out / 'p0h.json', {
         'city': city, 'frame_streets': len(keep), 'regions': regions, 'region_routes': active,
         'item1_hpw_line_share': item1_out, 'item2_recall': item2, 'item3_qc_sizing': item3,
+        'item2_spatial_diagnostic_1km_utm15n': grid,
         'item5_density': item5, 'item6_outside_qc': item6, 'd1_trigger': trigger,
         'gap_sensitivity_qc_a': sens, 'far_curb_faces_hpw2022': sum(prim['hpw2022'][f]['far_curb'] for f in faces),
         'layers': metas, 'inputs': {'streets_sha256': sha256_file(args.streets), 'frame_sha256': sha256_file(args.frame),
