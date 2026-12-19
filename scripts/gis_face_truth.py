@@ -1407,6 +1407,15 @@ PS_STREETS_API = '/v3/api/streets?filetype=geojson&utm_source=team'
 DC_PLANIMETRICS = 'https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Planimetrics_{year}/MapServer/{layer}'
 DC_YEARS = (2019, 2021, 2023)
 DC_LAYERS = {'sidewalks': 11, 'roads': 10, 'obstructed': 7}
+# layer ids move between services; read from each year's MapServer listing (2026-12-19)
+DC_LAYER_IDS = {2015: {'sidewalks': 13, 'roads': 9, 'obstructed': 8},
+                2017: {'sidewalks': 11, 'roads': 10, 'obstructed': 7}}
+for _y in DC_YEARS:
+    DC_LAYER_IDS[_y] = dict(DC_LAYERS)
+
+
+def _years(arg):
+    return tuple(int(y) for y in arg.split(',')) if arg else DC_YEARS
 
 
 def cmd_streets(args):
@@ -1449,10 +1458,11 @@ def cmd_planimetrics(args):
     batch caches, which the ray-caster reads."""
     http = requests_http()
     rep = {'layers': {}, 'parity': {}}
-    for name, lid in DC_LAYERS.items():
+    years = _years(args.years)
+    for name in DC_LAYERS:
         doms, vals = {}, {}
-        for y in DC_YEARS:
-            lay = ArcGISLayer(DC_PLANIMETRICS.format(year=y, layer=lid), http,
+        for y in years:
+            lay = ArcGISLayer(DC_PLANIMETRICS.format(year=y, layer=DC_LAYER_IDS[y][name]), http,
                               cache_dir=Path(args.work) / f'{name}_{y}', batch=500)
             check_source_crs(lay.wkid, 'metre')
             if lay.geometry_type != 'esriGeometryPolygon':
@@ -1470,9 +1480,9 @@ def cmd_planimetrics(args):
             print(f'{name} {y}: {len(feats)} features')
         rep['parity'][name] = {'domain_diff': domain_diff(doms),
                                'codes_seen_not_in_domain': {y: sorted(set(vals[y]) - set(doms[y].get('FEATURECODE', {})))
-                                                            for y in DC_YEARS}}
+                                                            for y in years}}
     rep['run'] = run_manifest(sys.argv)
-    write_json(Path(args.out) / 'planimetrics.json', rep)
+    write_json(Path(args.out) / f"planimetrics{'_' + '_'.join(map(str, years)) if args.years else ''}.json", rep)
     print(json.dumps(rep['parity'], indent=1))
 
 
@@ -1672,7 +1682,7 @@ def cmd_raycast(args):
         e = int(f['edge_id'])
         if qc.get(e) in want:
             by_edge[e].append(f['side'])
-    years = DC_YEARS
+    years = _years(args.years)
     jobs = [(e, streets[e]['coords'], sorted(by_edge[e]), years) for e in sorted(by_edge)]
     if args.limit:
         jobs = jobs[:args.limit]
@@ -1689,7 +1699,7 @@ def cmd_raycast(args):
     assert_unique([r['face_uid'] for r in rows], 'face_uid')
     o = Path(args.out)
     o.mkdir(parents=True, exist_ok=True)
-    tag = args.split.replace(',', '+')
+    tag = args.split.replace(',', '+') + (f"_y{'_'.join(map(str, years))}" if args.years else '')
     path = o / f'raycast_{tag}.csv.gz'
     cols = sorted({k for r in rows for k in r}, key=lambda k: (k not in ('face_uid', 'edge_id', 'side', 'length_m'), k))
     with gzip.open(path, 'wt', newline='') as f:
@@ -2607,6 +2617,7 @@ def main(argv=None):
     s = sub.add_parser('planimetrics', help='DC C1: pull the 9 Planimetrics layer-vintages + schema parity')
     s.add_argument('--work', required=True, help='batch cache dir (resumable)')
     s.add_argument('--out', required=True)
+    s.add_argument('--years', help='comma list (default 2019,2021,2023)')
     s.set_defaults(fn=cmd_planimetrics)
     s = sub.add_parser('dc-medians', help='DC C2: per-face median rule; streets with no face left leave the frame')
     s.add_argument('--streets', required=True)
@@ -2624,6 +2635,7 @@ def main(argv=None):
     s.add_argument('--out', required=True)
     s.add_argument('--workers', type=int, default=4)
     s.add_argument('--limit', type=int, default=0, help='first N edges only (smoke test)')
+    s.add_argument('--years', help='vintages to cast, comma list (default 2019,2021,2023); 2023 must be included')
     s.add_argument('--frozen', action='store_true')
     s.set_defaults(fn=cmd_raycast)
     s = sub.add_parser('g1b', help='DC C6: G1b(2-4) on QC-a')
