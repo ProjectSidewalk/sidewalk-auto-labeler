@@ -1632,9 +1632,13 @@ def _raycast_worker(job):
 _RC = {}
 
 
+def _raycast_worker_init():
+    """Post-fork: each worker opens its own PROJ context (never carried across fork)."""
+    _RC['tf'] = transformer('EPSG:4326', CITY_CRS['dc'])
+
+
 def _raycast_init(work, years):
     import gis_face_raycast as rc
-    _RC['tf'] = transformer('EPSG:4326', CITY_CRS['dc'])
     _RC['idx'] = {}
     _RC['counts'] = {}
     for y in years:
@@ -1677,7 +1681,7 @@ def cmd_raycast(args):
     print(f'raycast: {len(jobs)} edges, {sum(len(j[2]) for j in jobs)} faces, splits {sorted(want)}', flush=True)
     rows = []
     _raycast_init(args.work, years)   # once in the parent: forked workers share the indexes copy-on-write
-    with mp.get_context('fork').Pool(args.workers) as pool:
+    with mp.get_context('fork').Pool(args.workers, initializer=_raycast_worker_init) as pool:
         for k, r in enumerate(pool.imap(_raycast_worker, jobs, chunksize=8)):
             rows.extend(r)
             if (k + 1) % 500 == 0:

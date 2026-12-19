@@ -166,6 +166,8 @@ def classify_station(c, iv, window=8.0, stairs=False, obstruction='symmetric'):
     'unobserved'
     >>> classify_station(5, {'drive': [(5, 15)], 'obstructed': [(0, 42)]})     # canopy over the crossing point
     'unobserved'
+    >>> classify_station(5.0004, {'drive': [(5.0004, 15)], 'obstructed': [(5.0004, 15)]})
+    'unobserved'
     >>> classify_station(5, {'stairs': [(6, 8)]}), classify_station(5, {'stairs': [(6, 8)]}, stairs=True)
     ('absent', 'built')
     >>> classify_station(5, {'road': [(0, 5), (11, 20)]})                    # another carriageway within 8 m
@@ -177,24 +179,24 @@ def classify_station(c, iv, window=8.0, stairs=False, obstruction='symmetric'):
     cands = []
     for a, b in walks:
         if b > lo + 1e-9 and a <= hi:
-            cands.append((_q(max(a, lo)), 1, 'built', min(b, hi)))
+            cands.append((_q(max(a, lo)), 1, 'built', min(b, hi)))   # index 3: raw end used by the obstruction test
     for a, b in iv.get('drive', []):
         if b > lo + 1e-9 and a <= lo + OPEN_AT_CURB_M:
-            cands.append((_q(max(a, lo)), 0, 'crossing', None))
+            cands.append((_q(max(a, lo)), 0, 'crossing', max(a, lo)))
     for a, b in iv.get('road', []):
         if a > lo + 1e-9 and a <= hi:
-            cands.append((_q(a), 0, 'crossing', None))
+            cands.append((_q(a), 0, 'crossing', a))
     if not cands:
         return 'unobserved' if overlap_len(obs, lo, hi) > EPS_OVERLAP_M else 'absent'
-    d, _, cls, walk_end = min(cands, key=lambda k: k[:2])
+    _, _, cls, end = min(cands, key=lambda k: k[:2])     # rounded distance only breaks ties
     if cls == 'built':
         if obstruction == 'asymmetric':      # r1's rule (sensitivity run): a sidewalk hit is never voided
             return 'built'
         # [c, d_sw] runs up to and including the sidewalk hit (its far edge inside the window)
-        return 'unobserved' if overlap_len(obs, lo, walk_end) > EPS_OVERLAP_M else 'built'
+        return 'unobserved' if overlap_len(obs, lo, end) > EPS_OVERLAP_M else 'built'
     # crossing: obstruction before it, or covering the crossing point itself, voids it; beyond it does not
-    covers = any(oa <= d + 1e-9 and ob > d + EPS_OVERLAP_M for oa, ob in obs)
-    return 'unobserved' if covers or overlap_len(obs, lo, d) > EPS_OVERLAP_M else 'crossing'
+    covers = any(oa <= end + 1e-9 and ob > end + EPS_OVERLAP_M for oa, ob in obs)
+    return 'unobserved' if covers or overlap_len(obs, lo, end) > EPS_OVERLAP_M else 'crossing'
 
 
 def _q(d):
