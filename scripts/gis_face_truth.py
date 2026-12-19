@@ -1505,18 +1505,46 @@ class LayerIndex:
 
     def __init__(self, polys):
         from shapely.strtree import STRtree
-        self.polys = [g for _, g in polys]
+        from shapely.geometry import Point
+        self.polys = [q for _, g in polys for q in _polygonal(g)]
         self.tree = STRtree(self.polys) if self.polys else None
+        if self.tree is not None:
+            self.tree.query(Point(0, 0))     # build now, before any fork, so workers share it copy-on-write
 
-    def local(self, geom, d):
+    def local(self, geom, d, dissolve=True):
+        """Polygons within d of geom: dissolved (carriageway: seams must vanish) or as a list (the other
+        layers, whose ray intervals are merged instead, so one bad polygon can't break a union)."""
+        from shapely.errors import GEOSException
         from shapely.ops import unary_union
         if self.tree is None:
             return None
         idx = self.tree.query(geom, predicate='dwithin', distance=d)
-        return unary_union([self.polys[i] for i in idx]) if len(idx) else None
+        parts = [self.polys[i] for i in idx]
+        if not dissolve:
+            return parts
+        if not parts:
+            return None
+        try:
+            return unary_union(parts)
+        except GEOSException:
+            return unary_union(parts, grid_size=1e-4)
 
 
 NEIGHBOURHOOD_M = 50.0
+
+
+def _polygonal(g):
+    """Polygon parts only (make_valid may return a GeometryCollection with lines or points).
+
+    >>> from shapely.geometry import GeometryCollection, LineString, box
+    >>> [p.area for p in _polygonal(GeometryCollection([box(0, 0, 1, 1), LineString([(0, 0), (5, 5)])]))]
+    [1.0]
+    """
+    if g is None or g.is_empty:
+        return []
+    if g.geom_type == 'Polygon':
+        return [g]
+    return [q for part in getattr(g, 'geoms', []) for q in _polygonal(part)]
 
 
 def cmd_dc_medians(args):
@@ -1572,7 +1600,8 @@ def _raycast_worker(job):
     rows = []
     per = {}
     for y in years:
-        L = {k: _RC['idx'][(k, y)].local(em, NEIGHBOURHOOD_M) for k in ('carriageway', 'sidewalk', 'stairs', 'drive', 'obstructed')}
+        L = {k: _RC['idx'][(k, y)].local(em, NEIGHBOURHOOD_M, dissolve=(k == 'carriageway'))
+             for k in ('carriageway', 'sidewalk', 'stairs', 'drive', 'obstructed')}
         variants = rc.SENSITIVITY_VARIANTS if y == 2023 else {'primary': {}}
         for sd in sides:
             r = rc.cast_face(em, sd, L, variants)
@@ -1590,8 +1619,10 @@ def _raycast_worker(job):
                 if v == 'primary':
                     row.update({f'n_{y}': r['n'], **{f'{k}_{y}': cnt.get(k, 0) for k in ('built', 'absent', 'crossing', 'unobserved')}})
                     vint[y] = (bf, cl)
+            for k in ('no_carriageway_within_4m', 'curb_beyond_30m', 'obstructed'):
+                row[f'unobs_{k}_{y}'] = r['reasons'].get(k, 0)
             if y == 2023:
-                row['far_curb'] = bool(r['far_curb_share'] is not None and r['far_curb_share'] > 0.5)
+                row['far_curb'] = bool(r['far_curb_share'] is not None and r['far_curb_share'] > rc.FAR_CURB_FACE_SHARE)
                 row['far_curb_share'] = None if r['far_curb_share'] is None else round(r['far_curb_share'], 3)
         row['changed'] = rc.vintage_changed(vint)
         rows.append(row)
@@ -1605,6 +1636,7 @@ def _raycast_init(work, years):
     import gis_face_raycast as rc
     _RC['tf'] = transformer('EPSG:4326', CITY_CRS['dc'])
     _RC['idx'] = {}
+    _RC['counts'] = {}
     for y in years:
         roads = load_planimetrics(work, 'roads', y)
         walks = load_planimetrics(work, 'sidewalks', y)
@@ -1613,12 +1645,20 @@ def _raycast_init(work, years):
         _RC['idx'][('sidewalk', y)] = LayerIndex([p for p in walks if p[0] in rc.SIDEWALK_CODES])
         _RC['idx'][('stairs', y)] = LayerIndex([p for p in walks if p[0] in rc.STAIRS_CODES])
         _RC['idx'][('obstructed', y)] = LayerIndex(load_planimetrics(work, 'obstructed', y))
+        _RC['counts'][y] = {'roads_by_code': dict(Counter(str(c) for c, _ in roads)),
+                            'sidewalks_by_code': dict(Counter(str(c) for c, _ in walks))}
+    for (k, y), ix in _RC['idx'].items():
+        _RC['counts'].setdefault(y, {})[k] = len(ix.polys)
+        # a missing or mis-keyed layer would turn every face absent (sidewalk) or unobserved (carriageway)
+        if not ix.polys and k in ('carriageway', 'sidewalk'):
+            raise SystemExit(f'empty {k} index for {y}: check C1 caches and the FEATURECODE mapping')
 
 
 def cmd_raycast(args):
     """C4/C5: ray-cast the kept faces of the chosen split (QC-a first, build plan C5) for every vintage;
     2023 also runs the sensitivity variants. Writes raycast_<split>.csv.gz + json."""
     import multiprocessing as mp
+    import gis_face_raycast as rc
     streets = load_ps_streets(args.streets)
     faces = [f for f in csv.DictReader(open_text(args.faces)) if f['keep'] == 'True']
     qc = {int(r['edge_id']): r['qc_split'] for r in csv.DictReader(open_text(args.qc))}
@@ -1632,9 +1672,12 @@ def cmd_raycast(args):
     jobs = [(e, streets[e]['coords'], sorted(by_edge[e]), years) for e in sorted(by_edge)]
     if args.limit:
         jobs = jobs[:args.limit]
+    if not jobs:
+        raise SystemExit(f'no kept faces in splits {sorted(want)} (qc_split values: {sorted(set(qc.values()))})')
     print(f'raycast: {len(jobs)} edges, {sum(len(j[2]) for j in jobs)} faces, splits {sorted(want)}', flush=True)
     rows = []
-    with mp.get_context('fork').Pool(args.workers, initializer=_raycast_init, initargs=(args.work, years)) as pool:
+    _raycast_init(args.work, years)   # once in the parent: forked workers share the indexes copy-on-write
+    with mp.get_context('fork').Pool(args.workers) as pool:
         for k, r in enumerate(pool.imap(_raycast_worker, jobs, chunksize=8)):
             rows.extend(r)
             if (k + 1) % 500 == 0:
@@ -1652,7 +1695,10 @@ def cmd_raycast(args):
     write_json(o / f'raycast_{tag}.json', {
         'faces': len(rows), 'class_2023': dict(Counter(r['class_2023'] for r in rows)),
         'changed': sum(r['changed'] for r in rows), 'csv_sha256': sha256_file(path),
-        'inputs': {'faces_sha256': sha256_file(args.faces), 'qc_sha256': sha256_file(args.qc)},
+        'layer_polygon_counts': _RC['counts'], 'far_curb_face_share': rc.FAR_CURB_FACE_SHARE,
+        'seam_close_m': rc.SEAM_CLOSE_M,
+        'inputs': {'faces_sha256': sha256_file(args.faces), 'qc_sha256': sha256_file(args.qc),
+                   'streets_sha256': sha256_file(args.streets)},
         'run': run_manifest(sys.argv, frozen=args.frozen)})
     print(f'raycast written: {path}')
 

@@ -32,6 +32,8 @@ OPEN_AT_CURB_M = 1.0
 EPS_PROBE_M = 1e-3
 EPS_OVERLAP_M = 1e-3
 FAR_CURB_M = 13.0
+FAR_CURB_FACE_SHARE = 0.5     # a face is far_curb when > half its curb-found stations are (build note, not in the plan)
+SEAM_CLOSE_M = 0.05
 WINDOWS_M = {'primary': 8.0, 'w5': 5.0, 'w12': 12.0}
 UNOBSERVED_MAX, OBSERVED_MIN = 0.2, 0.5
 FULL_PRESENT, FULL_ABSENT, ABSENT_EVIDENCE = 0.9, 0.1, 0.5
@@ -53,16 +55,19 @@ def ray_intervals(ray, geom):
     [(5.0, 12.0)]
     >>> ray_intervals(LineString([(0, 0), (40, 0)]), box(50, -1, 60, 1))
     []
+    >>> ray_intervals(LineString([(0, 0), (40, 0)]), [box(5, -1, 9, 1), box(8, -1, 12, 1)])   # overlapping list
+    [(5.0, 12.0)]
     """
-    if geom is None or geom.is_empty:
+    if geom is None:
         return []
-    inter = ray.intersection(geom)
+    parts = geom if isinstance(geom, (list, tuple)) else [geom]   # a list = un-dissolved polygons
     out = []
-    for g in getattr(inter, 'geoms', [inter]):
-        if g.is_empty or g.geom_type != 'LineString':
+    for p in parts:
+        if p.is_empty or not ray.intersects(p):
             continue
-        a, b = ray.project(_point(g.coords[0])), ray.project(_point(g.coords[-1]))
-        out.append((min(a, b), max(a, b)))
+        for g in _flat_lines(ray.intersection(p)):
+            a, b = ray.project(_point(g.coords[0])), ray.project(_point(g.coords[-1]))
+            out.append((min(a, b), max(a, b)))
     out.sort()
     merged = []
     for a, b in out:
@@ -71,6 +76,14 @@ def ray_intervals(ray, geom):
         else:
             merged.append((a, b))
     return [(round(a, 6), round(b, 6)) for a, b in merged]
+
+
+def _flat_lines(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == 'LineString':
+        return [g]
+    return [x for part in getattr(g, 'geoms', []) for x in _flat_lines(part)]
 
 
 def _point(c):
@@ -139,11 +152,19 @@ def classify_station(c, iv, window=8.0, stairs=False, obstruction='symmetric'):
     'built'
     >>> classify_station(5, {'sidewalk': [(7, 9)], 'obstructed': [(6, 8)]})    # canopy over the walk
     'unobserved'
+    >>> classify_station(5, {'sidewalk': [(7, 9)], 'obstructed': [(7.2, 9)]})  # canopy over the walk only
+    'unobserved'
+    >>> classify_station(5, {'sidewalk': [(5, 7)], 'drive': [(5.000002, 9)]})  # near-tie: crossing
+    'crossing'
     >>> classify_station(5, {'obstructed': [(10, 12)]})                      # canopy over grass, no hit
     'unobserved'
     >>> classify_station(5, {'drive': [(5, 15)], 'obstructed': [(8, 14)]})   # tree beyond a crossing at c
     'crossing'
-    >>> classify_station(5, {'sidewalk': [(7, 9)], 'obstructed': [(10, 12)]}, obstruction='window')
+    >>> classify_station(5, {'sidewalk': [(7, 9)], 'obstructed': [(6, 9)]}, obstruction='asymmetric')
+    'built'
+    >>> classify_station(5, {'obstructed': [(10, 12)]}, obstruction='asymmetric')
+    'unobserved'
+    >>> classify_station(5, {'drive': [(5, 15)], 'obstructed': [(0, 42)]})     # canopy over the crossing point
     'unobserved'
     >>> classify_station(5, {'stairs': [(6, 8)]}), classify_station(5, {'stairs': [(6, 8)]}, stairs=True)
     ('absent', 'built')
@@ -156,19 +177,29 @@ def classify_station(c, iv, window=8.0, stairs=False, obstruction='symmetric'):
     cands = []
     for a, b in walks:
         if b > lo + 1e-9 and a <= hi:
-            cands.append((max(a, lo), 1, 'built'))
+            cands.append((_q(max(a, lo)), 1, 'built', min(b, hi)))
     for a, b in iv.get('drive', []):
         if b > lo + 1e-9 and a <= lo + OPEN_AT_CURB_M:
-            cands.append((max(a, lo), 0, 'crossing'))
+            cands.append((_q(max(a, lo)), 0, 'crossing', None))
     for a, b in iv.get('road', []):
         if a > lo + 1e-9 and a <= hi:
-            cands.append((a, 0, 'crossing'))
-    if obstruction == 'window' and overlap_len(obs, lo, hi) > EPS_OVERLAP_M:
-        return 'unobserved'
+            cands.append((_q(a), 0, 'crossing', None))
     if not cands:
         return 'unobserved' if overlap_len(obs, lo, hi) > EPS_OVERLAP_M else 'absent'
-    d, _, cls = min(cands)
-    return 'unobserved' if overlap_len(obs, lo, d) > EPS_OVERLAP_M else cls
+    d, _, cls, walk_end = min(cands, key=lambda k: k[:2])
+    if cls == 'built':
+        if obstruction == 'asymmetric':      # r1's rule (sensitivity run): a sidewalk hit is never voided
+            return 'built'
+        # [c, d_sw] runs up to and including the sidewalk hit (its far edge inside the window)
+        return 'unobserved' if overlap_len(obs, lo, walk_end) > EPS_OVERLAP_M else 'built'
+    # crossing: obstruction before it, or covering the crossing point itself, voids it; beyond it does not
+    covers = any(oa <= d + 1e-9 and ob > d + EPS_OVERLAP_M for oa, ob in obs)
+    return 'unobserved' if covers or overlap_len(obs, lo, d) > EPS_OVERLAP_M else 'crossing'
+
+
+def _q(d):
+    """Distances compared at EPS_OVERLAP_M resolution, so a near-tie still resolves to crossing."""
+    return round(d / EPS_OVERLAP_M) * EPS_OVERLAP_M
 
 
 def stations(edge, length_m=None):
@@ -214,7 +245,12 @@ def cast_face(edge, side, layers, variants=None):
     from collections import Counter
     from shapely.geometry import LineString
     variants = variants or {'primary': {}}
+    layers = dict(layers)
+    cw = layers.get('carriageway')
+    if cw is not None and not cw.is_empty:
+        layers['carriageway'] = cw.buffer(SEAM_CLOSE_M).buffer(-SEAM_CLOSE_M)   # close un-noded seam slivers
     classes = {v: Counter() for v in variants}
+    first = next(iter(variants))
     reasons = Counter()
     far, found = 0, 0
     for _, P, tan in stations(edge):
@@ -233,7 +269,10 @@ def cast_face(edge, side, layers, variants=None):
         for k in ('sidewalk', 'stairs', 'drive', 'obstructed'):
             iv[k] = ray_intervals(ray, layers.get(k))
         for v, kw in variants.items():
-            classes[v][classify_station(c, iv, **kw)] += 1
+            k = classify_station(c, iv, **kw)
+            classes[v][k] += 1
+            if v == first and k == 'unobserved':
+                reasons['obstructed'] += 1
     n = sum(classes[next(iter(variants))].values())
     return {'n': n, 'classes': classes, 'far_curb_share': far / found if found else None, 'reasons': reasons}
 
@@ -294,23 +333,14 @@ def median_side_drop(edge, side, medians, within_m=15.0):
     >>> e = LineString([(0, 0), (100, 0)])
     >>> median_side_drop(e, 'left', box(10, 3, 90, 5)), median_side_drop(e, 'right', box(10, 3, 90, 5))
     (True, False)
+    >>> median_side_drop(e, 'left', box(10, -1, 90, 1)), median_side_drop(e, 'right', box(10, -1, 90, 1))
+    (True, True)
     """
-    from shapely.ops import nearest_points
     if medians is None or medians.is_empty or edge.distance(medians) > within_m:
         return False
-    buf = edge.buffer(within_m, cap_style='flat')
-    near = medians.intersection(buf)
-    if near.is_empty:
-        return False
-    for g in getattr(near, 'geoms', [near]):
-        p = nearest_points(g, edge)[0]
-        d = edge.project(p)
-        a = edge.interpolate(max(d - 1, 0))
-        b = edge.interpolate(min(d + 1, edge.length))
-        cross = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
-        if (cross > 0 and side == 'left') or (cross < 0 and side == 'right'):
-            return True
-    return False
+    # shapely: a positive single-sided buffer lies left of the line's direction, a negative one right
+    zone = edge.buffer(within_m if side == 'left' else -within_m, single_sided=True, cap_style='flat')
+    return medians.intersection(zone).area > 1e-6
 
 
 SENSITIVITY_VARIANTS = {
@@ -318,7 +348,7 @@ SENSITIVITY_VARIANTS = {
     'w5': {'window': 5.0},
     'w12': {'window': 12.0},
     'stairs': {'stairs': True},
-    'canopy_window': {'obstruction': 'window'},
+    'canopy_asym': {'obstruction': 'asymmetric'},
 }
 
 
@@ -345,9 +375,15 @@ def selftest_scenes():
     # 1 seam between two road polygons (dissolved first)
     seam = {'carriageway': unary_union([box(-50, -5, 50, 5), box(50, -5, 150, 5)]), 'sidewalk': walk_l}
     check('seam', cls(seam)[0] == 'full_present')
+    sliver = {'carriageway': unary_union([box(-50, -5, 150, 0), box(-50, 0.01, 150, 5)]), 'sidewalk': walk_l}
+    check('seam sliver closed', cls(sliver)[0] == 'full_present')
+    # canopy over the walk only (from its near edge on)
+    check('canopy over walk only', cls(dict(base, obstructed=box(-50, 7.2, 150, 9)))[0] == 'unknown')
     # 2 centerline offset 1-3 m toward and away from the target face
     for dy in (1, 3, -1, -3):
         check(f'offset {dy}', cls(base, edge=LineString([(0, dy), (100, dy)]))[0] == 'full_present')
+    far = cls(base, edge=LineString([(0, -7.5), (100, -7.5)]))  # far-side snap: cross the road, c = 10
+    check('far-side snap', far[0] == 'full_present')
     off = cls(base, edge=LineString([(0, 7.5), (100, 7.5)]))  # station on the walk, 2.5 m from the curb
     check('offset snap c=0', off[0] == 'full_present')
     # 3 high-rise lean behind a clear sidewalk
