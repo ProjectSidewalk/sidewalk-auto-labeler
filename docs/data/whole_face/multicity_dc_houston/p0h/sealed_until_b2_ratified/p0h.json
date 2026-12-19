@@ -1,0 +1,673 @@
+{
+ "city": "houston",
+ "d1_trigger": {
+  "H-D": {
+   "full_absent_outside_qc": 12,
+   "meets_450": false
+  },
+  "H-L|H-L18": {
+   "full_absent_outside_qc": 584,
+   "meets_450": true
+  },
+  "H-T": {
+   "full_absent_outside_qc": 574,
+   "meets_450": true
+  }
+ },
+ "faces_csv_sha256": "fd1787ef55d617514dc0736b444557d7ac2774069cd194c9298258eaf3ec1288",
+ "far_curb_faces_hpw2022": 29,
+ "frame_streets": 1156,
+ "gap_sensitivity_qc_a": {
+  "gap0|H-D22|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 162,
+   "share": 0.0
+  },
+  "gap0|H-D22|full_present": {
+   "changed": 2,
+   "exceeds_10pct": true,
+   "n": 19,
+   "share": 0.1053
+  },
+  "gap0|H-L18|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 53,
+   "share": 0.0
+  },
+  "gap0|H-L18|full_present": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 88,
+   "share": 0.0
+  },
+  "gap0|H-L|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 51,
+   "share": 0.0
+  },
+  "gap0|H-L|full_present": {
+   "changed": 2,
+   "exceeds_10pct": true,
+   "n": 18,
+   "share": 0.1111
+  },
+  "gap0|H-T|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 51,
+   "share": 0.0
+  },
+  "gap0|H-T|full_present": {
+   "changed": 2,
+   "exceeds_10pct": true,
+   "n": 18,
+   "share": 0.1111
+  },
+  "gap15|H-D22|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 162,
+   "share": 0.0
+  },
+  "gap15|H-D22|full_present": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 19,
+   "share": 0.0
+  },
+  "gap15|H-L18|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 53,
+   "share": 0.0
+  },
+  "gap15|H-L18|full_present": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 88,
+   "share": 0.0
+  },
+  "gap15|H-L|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 51,
+   "share": 0.0
+  },
+  "gap15|H-L|full_present": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 18,
+   "share": 0.0
+  },
+  "gap15|H-T|full_absent": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 51,
+   "share": 0.0
+  },
+  "gap15|H-T|full_present": {
+   "changed": 0,
+   "exceeds_10pct": false,
+   "n": 18,
+   "share": 0.0
+  }
+ },
+ "inputs": {
+  "frame_sha256": "41ad9426839601ee344ef11df749e703ab3679f4fba0397f687b75ea5fcaa335",
+  "qc_holdout_sha256": "f4f71442f1dd258324a35c0e49e117f69d068e96fd17931be5527f80c007b655",
+  "streets_sha256": "e0f1478dbd511c68614f8db91eb3027a9604f40efae658db7fbc6c0fa3157d82"
+ },
+ "item1_hpw_line_share": {
+  "by_region": {
+   "10": {
+    "edges": 1156,
+    "share": 0.1358,
+    "with_hpw_line": 157
+   }
+  },
+  "overall": {
+   "edges": 1156,
+   "share": 0.1358,
+   "with_hpw_line": 157
+  }
+ },
+ "item2_recall": {
+  "10": {
+   "a_P_hgac_given_hpw": 0.9273,
+   "a_wilson95": [
+    0.8772,
+    0.9579
+   ],
+   "b_P_hpw_given_hgac": 0.137,
+   "b_wilson95": [
+    0.1181,
+    0.1584
+   ],
+   "both_present": 153,
+   "faces": 2312,
+   "hgac_present": 1117,
+   "hpw_present": 165,
+   "route": "a_only"
+  }
+ },
+ "item2_spatial_diagnostic_1km_utm15n": {
+  "262_3295": {
+   "a": null,
+   "b": null,
+   "both_present": 0,
+   "faces": 2,
+   "hgac_present": 0,
+   "hpw_line_share": 0.5,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 1,
+   "low_n": true
+  },
+  "263_3295": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 2,
+   "hgac_present": 1,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 1,
+   "low_n": true
+  },
+  "263_3296": {
+   "a": null,
+   "b": null,
+   "both_present": 0,
+   "faces": 2,
+   "hgac_present": 0,
+   "hpw_line_share": 0.5,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 1,
+   "low_n": true
+  },
+  "263_3297": {
+   "a": null,
+   "b": null,
+   "both_present": 0,
+   "faces": 4,
+   "hgac_present": 0,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 2,
+   "low_n": true
+  },
+  "263_3298": {
+   "a": null,
+   "b": null,
+   "both_present": 0,
+   "faces": 6,
+   "hgac_present": 0,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 3,
+   "low_n": true
+  },
+  "264_3296": {
+   "a": null,
+   "b": null,
+   "both_present": 0,
+   "faces": 8,
+   "hgac_present": 0,
+   "hpw_line_share": 0.125,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 4,
+   "low_n": true
+  },
+  "264_3297": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 18,
+   "hgac_present": 4,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 9,
+   "low_n": true
+  },
+  "265_3294": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 20,
+   "hgac_present": 4,
+   "hpw_line_share": 0.05,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 10,
+   "low_n": true
+  },
+  "265_3295": {
+   "a": 1.0,
+   "b": 0.054,
+   "both_present": 4,
+   "faces": 146,
+   "hgac_present": 74,
+   "hpw_line_share": 0.062,
+   "hpw_present": 4,
+   "hpw_present_share": 0.027,
+   "kept_streets": 73,
+   "low_n": true
+  },
+  "265_3296": {
+   "a": 1.0,
+   "b": 0.095,
+   "both_present": 9,
+   "faces": 218,
+   "hgac_present": 95,
+   "hpw_line_share": 0.069,
+   "hpw_present": 9,
+   "hpw_present_share": 0.041,
+   "kept_streets": 109,
+   "low_n": true
+  },
+  "265_3297": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 40,
+   "hgac_present": 10,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 20,
+   "low_n": true
+  },
+  "266_3294": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 20,
+   "hgac_present": 12,
+   "hpw_line_share": 0.2,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 10,
+   "low_n": true
+  },
+  "266_3295": {
+   "a": 0.913,
+   "b": 0.11,
+   "both_present": 21,
+   "faces": 368,
+   "hgac_present": 191,
+   "hpw_line_share": 0.111,
+   "hpw_present": 23,
+   "hpw_present_share": 0.062,
+   "kept_streets": 184,
+   "low_n": false
+  },
+  "266_3296": {
+   "a": 0.846,
+   "b": 0.164,
+   "both_present": 11,
+   "faces": 236,
+   "hgac_present": 67,
+   "hpw_line_share": 0.072,
+   "hpw_present": 13,
+   "hpw_present_share": 0.055,
+   "kept_streets": 118,
+   "low_n": false
+  },
+  "266_3297": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 26,
+   "hgac_present": 2,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 13,
+   "low_n": true
+  },
+  "267_3294": {
+   "a": 1.0,
+   "b": 0.5,
+   "both_present": 1,
+   "faces": 6,
+   "hgac_present": 2,
+   "hpw_line_share": 0.333,
+   "hpw_present": 1,
+   "hpw_present_share": 0.167,
+   "kept_streets": 3,
+   "low_n": true
+  },
+  "267_3295": {
+   "a": 0.938,
+   "b": 0.079,
+   "both_present": 15,
+   "faces": 300,
+   "hgac_present": 189,
+   "hpw_line_share": 0.11,
+   "hpw_present": 16,
+   "hpw_present_share": 0.053,
+   "kept_streets": 150,
+   "low_n": false
+  },
+  "267_3296": {
+   "a": 1.0,
+   "b": 0.081,
+   "both_present": 5,
+   "faces": 162,
+   "hgac_present": 62,
+   "hpw_line_share": 0.08,
+   "hpw_present": 5,
+   "hpw_present_share": 0.031,
+   "kept_streets": 81,
+   "low_n": true
+  },
+  "268_3295": {
+   "a": 0.941,
+   "b": 0.444,
+   "both_present": 16,
+   "faces": 96,
+   "hgac_present": 36,
+   "hpw_line_share": 0.281,
+   "hpw_present": 17,
+   "hpw_present_share": 0.177,
+   "kept_streets": 48,
+   "low_n": false
+  },
+  "268_3296": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 14,
+   "hgac_present": 2,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 7,
+   "low_n": true
+  },
+  "269_3295": {
+   "a": 0.958,
+   "b": 0.274,
+   "both_present": 23,
+   "faces": 144,
+   "hgac_present": 84,
+   "hpw_line_share": 0.271,
+   "hpw_present": 24,
+   "hpw_present_share": 0.167,
+   "kept_streets": 72,
+   "low_n": false
+  },
+  "269_3296": {
+   "a": 0.857,
+   "b": 0.231,
+   "both_present": 6,
+   "faces": 40,
+   "hgac_present": 26,
+   "hpw_line_share": 0.175,
+   "hpw_present": 7,
+   "hpw_present_share": 0.175,
+   "kept_streets": 20,
+   "low_n": true
+  },
+  "270_3294": {
+   "a": null,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 4,
+   "hgac_present": 2,
+   "hpw_line_share": 0.0,
+   "hpw_present": 0,
+   "hpw_present_share": 0.0,
+   "kept_streets": 2,
+   "low_n": true
+  },
+  "270_3295": {
+   "a": 0.905,
+   "b": 0.12,
+   "both_present": 19,
+   "faces": 248,
+   "hgac_present": 158,
+   "hpw_line_share": 0.137,
+   "hpw_present": 21,
+   "hpw_present_share": 0.085,
+   "kept_streets": 124,
+   "low_n": false
+  },
+  "270_3296": {
+   "a": 0.958,
+   "b": 0.247,
+   "both_present": 23,
+   "faces": 154,
+   "hgac_present": 93,
+   "hpw_line_share": 0.182,
+   "hpw_present": 24,
+   "hpw_present_share": 0.156,
+   "kept_streets": 77,
+   "low_n": false
+  },
+  "271_3295": {
+   "a": 0.0,
+   "b": 0.0,
+   "both_present": 0,
+   "faces": 28,
+   "hgac_present": 3,
+   "hpw_line_share": 0.143,
+   "hpw_present": 1,
+   "hpw_present_share": 0.036,
+   "kept_streets": 14,
+   "low_n": true
+  }
+ },
+ "item3_qc_sizing": {
+  "qc_a": {
+   "H-D": {
+    "not_sd": 190,
+    "sd_type_faces": 0
+   },
+   "H-L": {
+    "changed": 118,
+    "full_absent": 51,
+    "full_present": 18,
+    "partial": 3,
+    "sd_type_faces": 0
+   },
+   "H-L18": {
+    "full_absent": 53,
+    "full_present": 88,
+    "partial": 49,
+    "sd_type_faces": 28
+   },
+   "H-L|H-L18": {
+    "full_absent": 53,
+    "full_present": 88,
+    "partial": 49,
+    "sd_type_faces": 28
+   },
+   "H-T": {
+    "changed": 118,
+    "full_absent": 51,
+    "full_present": 18,
+    "partial": 3,
+    "sd_type_faces": 0
+   }
+  },
+  "streets_per_split": {
+   "qc_a": 95,
+   "qc_b": 90,
+   "study": 971
+  }
+ },
+ "item5_density": {
+  "cuts": [
+   13.7,
+   16.4
+  ],
+  "frame_streets_by_tercile": {
+   "high": 698,
+   "low": 214,
+   "mid": 244
+  }
+ },
+ "item6_outside_qc": {
+  "H-D": {
+   "full_absent": 12,
+   "full_present": 12,
+   "not_sd": 1918,
+   "sd_streets_outside_qc": 12
+  },
+  "H-L": {
+   "changed": 1219,
+   "full_absent": 574,
+   "full_present": 122,
+   "partial": 13,
+   "unknown": 14
+  },
+  "H-L18": {
+   "full_absent": 584,
+   "full_present": 945,
+   "partial": 401,
+   "unknown": 12
+  },
+  "H-L|H-L18": {
+   "full_absent": 584,
+   "full_present": 945,
+   "partial": 401,
+   "unknown": 12
+  },
+  "H-T": {
+   "changed": 1219,
+   "full_absent": 574,
+   "full_present": 122,
+   "partial": 13,
+   "unknown": 14
+  }
+ },
+ "layers": {
+  "hgac2018": {
+   "lines": 7656,
+   "max_records": 2000,
+   "oids": 7653,
+   "pulls": [
+    {
+     "bytes": 696796,
+     "features": 2000,
+     "fetched_utc": "2026-12-19T06:39:53+00:00",
+     "params": {
+      "batch": 0,
+      "outSR": 32615
+     },
+     "sha256": "20f89df777afba394e91574af5204bd2da97da8cdd6226fec7e09d3410fca545",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/1/query"
+    },
+    {
+     "bytes": 405504,
+     "features": 2000,
+     "fetched_utc": "2026-12-19T06:39:53+00:00",
+     "params": {
+      "batch": 1,
+      "outSR": 32615
+     },
+     "sha256": "01963b46800aa7768e3fc3bdcfa212b68a8b52f1cf5c4e3c0ffc7b4193874c04",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/1/query"
+    },
+    {
+     "bytes": 511870,
+     "features": 2000,
+     "fetched_utc": "2026-12-19T06:39:54+00:00",
+     "params": {
+      "batch": 2,
+      "outSR": 32615
+     },
+     "sha256": "95392de626385a0f5017c96b3b62a3083b6ef6b70d622e32ca6f5f4cbacd9aec",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/1/query"
+    },
+    {
+     "bytes": 383068,
+     "features": 1653,
+     "fetched_utc": "2026-12-19T06:39:54+00:00",
+     "params": {
+      "batch": 3,
+      "outSR": 32615
+     },
+     "sha256": "4d6cedc50d2d7d90e3dcfad647cc385d717d7390e082286c207ae5746216ebb4",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/1/query"
+    }
+   ],
+   "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/1",
+   "wkid": 2278
+  },
+  "hpw2022": {
+   "lines": 3730,
+   "max_records": 2000,
+   "oids": 3730,
+   "pulls": [
+    {
+     "bytes": 464131,
+     "features": 2000,
+     "fetched_utc": "2026-12-19T06:39:49+00:00",
+     "params": {
+      "batch": 0,
+      "outSR": 32615
+     },
+     "sha256": "9cf5b0b05b719046b7bd9c9cc6529ebc07437932f1476326f9c3a01a74ef174b",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/0/query"
+    },
+    {
+     "bytes": 396624,
+     "features": 1730,
+     "fetched_utc": "2026-12-19T06:39:50+00:00",
+     "params": {
+      "batch": 1,
+      "outSR": 32615
+     },
+     "sha256": "65cd947a831a510748753c87e65885b96cea1bef098a6d9d8e43042e8eaf9f0f",
+     "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/0/query"
+    }
+   ],
+   "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer/0",
+   "wkid": 2278
+  }
+ },
+ "region_routes": {
+  "10": "H-L18"
+ },
+ "regions": [
+  "10"
+ ],
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "p0h",
+   "--frozen",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw/streets_houston.geojson",
+   "--frame",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/frame_v2/frame.csv",
+   "--qc",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/qc_provisional/qc_holdout.csv",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/p0h_provisional"
+  ],
+  "git_dirty": false,
+  "git_sha": "02e2b83baf2dec5c9dc7c6cda6936b2a44fc6de6",
+  "host": "n3030",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T06:39:59+00:00"
+ }
+}

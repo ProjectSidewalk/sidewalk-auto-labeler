@@ -1,0 +1,209 @@
+{
+ "by_jurisdiction_road_class": {
+  "AMBIGUOUS|FRONTAGE": 1,
+  "COH-TxDOT|FRONTAGE": 32,
+  "COH|ACCESS": 2,
+  "COH|LOCAL": 1182,
+  "COH|MAJOR": 378,
+  "COH|RAMP": 10,
+  "UNMATCHED|None": 75
+ },
+ "by_jurisdiction_way_type": {
+  "AMBIGUOUS|tertiary": 1,
+  "COH-TxDOT|residential": 3,
+  "COH-TxDOT|secondary": 29,
+  "COH|primary": 96,
+  "COH|residential": 911,
+  "COH|secondary": 265,
+  "COH|tertiary": 244,
+  "COH|unclassified": 56,
+  "UNMATCHED|primary": 2,
+  "UNMATCHED|residential": 27,
+  "UNMATCHED|secondary": 14,
+  "UNMATCHED|tertiary": 17,
+  "UNMATCHED|unclassified": 15
+ },
+ "by_pool": {
+  "AMBIGUOUS": 10,
+  "COH_EXCLUDED": 9,
+  "KEEP": 1554,
+  "OTHER": 32,
+  "UNMATCHED": 75
+ },
+ "edges": 1680,
+ "kept_by_jurisdiction_with_excluded_overlap": 17,
+ "layer_coded_domains": {},
+ "layer_fields": [
+  {
+   "alias": "OBJECTID",
+   "name": "OBJECTID",
+   "type": "esriFieldTypeOID"
+  },
+  {
+   "alias": "NAME",
+   "name": "NAME",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "ST_TYPE",
+   "name": "ST_TYPE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "ROAD_CLASS",
+   "name": "ROAD_CLASS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "LINKID",
+   "name": "LINKID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "LINK_TYPE",
+   "name": "LINK_TYPE",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "JURISDICTI",
+   "name": "JURISDICTI",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "ORI_LINKID",
+   "name": "ORI_LINKID",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "DATE_MODIF",
+   "name": "DATE_MODIF",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "alias": "COMMENTS",
+   "name": "COMMENTS",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "Shape_Leng",
+   "name": "Shape_Leng",
+   "type": "esriFieldTypeDouble"
+  },
+  {
+   "alias": "Quadrant",
+   "name": "Quadrant",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "Username",
+   "name": "Username",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "Project",
+   "name": "Project",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "created_user",
+   "name": "created_user",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "created_date",
+   "name": "created_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "alias": "last_edited_user",
+   "name": "last_edited_user",
+   "type": "esriFieldTypeString"
+  },
+  {
+   "alias": "last_edited_date",
+   "name": "last_edited_date",
+   "type": "esriFieldTypeDate"
+  },
+  {
+   "alias": "SHAPE",
+   "name": "Shape",
+   "type": "esriFieldTypeGeometry"
+  },
+  {
+   "alias": "Shape.STLength()",
+   "name": "Shape.STLength()",
+   "type": "esriFieldTypeDouble"
+  }
+ ],
+ "layer_jurisdiction_road_class": {
+  "BLANK|HOV": 3,
+  "COH-TxDOT|FREEWAY": 13,
+  "COH-TxDOT|FRONTAGE": 33,
+  "COH-TxDOT|HOV": 1,
+  "COH| ": 1,
+  "COH|ACCESS": 26,
+  "COH|FRONTAGE": 21,
+  "COH|LOCAL": 2922,
+  "COH|MAJOR": 810,
+  "COH|PRIVATE": 1,
+  "COH|PROPOSED": 1,
+  "COH|RAMP": 48
+ },
+ "lines": 3887,
+ "match_rule": {
+  "deg": 15.0,
+  "min_share": 0.5,
+  "overlap": "union of same-jurisdiction Links per 5 m sample",
+  "within_m": 15.0
+ },
+ "null_geometries": 0,
+ "oids": 3880,
+ "provisional_pending_b2_ratification": true,
+ "pulls": [
+  {
+   "bytes": 1114028,
+   "features": 2000,
+   "fetched_utc": "2026-12-19T06:36:23+00:00",
+   "params": {
+    "batch": 0,
+    "outSR": 32615
+   },
+   "sha256": "9c25db917207e27ef7f94d6a20b54afd51453a693f5bce0a26992c5a73ff5f1f",
+   "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/DIR/LandbaseandRoads_gx/MapServer/12/query"
+  },
+  {
+   "bytes": 1132174,
+   "features": 1880,
+   "fetched_utc": "2026-12-19T06:36:23+00:00",
+   "params": {
+    "batch": 1,
+    "outSR": 32615
+   },
+   "sha256": "483bbaa807c84f6ffffa84abc04f537b2182b55867add4a20676e6195d22f661",
+   "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/DIR/LandbaseandRoads_gx/MapServer/12/query"
+  }
+ ],
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "ownership",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw/streets_houston.geojson",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/ownership_v3"
+  ],
+  "git_dirty": false,
+  "git_sha": "6e8ddd67f86b93fda669493098e50718e39e7e39",
+  "host": "n3289",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T06:36:37+00:00"
+ },
+ "url": "https://geogimsms.houstontx.gov/arcgis/rest/services/DIR/LandbaseandRoads_gx/MapServer/12"
+}

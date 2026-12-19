@@ -1,0 +1,164 @@
+{
+ "by_reason_ownership": {
+  "bridge|KEEP": 29,
+  "bridge|OTHER": 3,
+  "bridge|UNMATCHED": 4,
+  "dual_carriageway|AMBIGUOUS": 3,
+  "dual_carriageway|KEEP": 205,
+  "dual_carriageway|UNMATCHED": 11,
+  "in_scope|KEEP": 1156,
+  "ineligible|-": 213,
+  "osm_private|KEEP": 2,
+  "ownership|AMBIGUOUS": 4,
+  "ownership|COH_EXCLUDED": 2,
+  "ownership|OTHER": 25,
+  "ownership|UNMATCHED": 21,
+  "roundabout|KEEP": 1,
+  "tunnel|KEEP": 1
+ },
+ "city": "houston",
+ "frame_csv_sha256": "41ad9426839601ee344ef11df749e703ab3679f4fba0397f687b75ea5fcaa335",
+ "in_scope_report": {
+  "direct_hits": 1467,
+  "direct_rate": 1.0,
+  "dual_carriageway_ways": 1064,
+  "eligible_edges": 1467,
+  "reasons": {
+   "bridge": 36,
+   "dual_carriageway": 219,
+   "in_scope": 1210,
+   "ineligible": 213,
+   "roundabout": 1,
+   "tunnel": 1
+  }
+ },
+ "kept": 1156,
+ "kept_by_way_type": {
+  "primary": 35,
+  "residential": 841,
+  "secondary": 94,
+  "tertiary": 186
+ },
+ "kept_km": 130.83,
+ "kept_name_audit_report_only": [
+  {
+   "edge_id": 24930,
+   "length_m": 58.2,
+   "osm_name": "West Memorial Loop Drive",
+   "way_type": "tertiary"
+  },
+  {
+   "edge_id": 48078,
+   "length_m": 666.4,
+   "osm_name": "West Memorial Loop Drive",
+   "way_type": "tertiary"
+  },
+  {
+   "edge_id": 49999,
+   "length_m": 1318.6,
+   "osm_name": "West Memorial Loop Drive",
+   "way_type": "tertiary"
+  },
+  {
+   "edge_id": 85931,
+   "length_m": 421.4,
+   "osm_name": "Memorial Loop Drive",
+   "way_type": "tertiary"
+  },
+  {
+   "edge_id": 88787,
+   "length_m": 136.4,
+   "osm_name": "Memorial Drive Frontage Road",
+   "way_type": "primary"
+  },
+  {
+   "edge_id": 88789,
+   "length_m": 100.4,
+   "osm_name": "Memorial Drive Frontage Road",
+   "way_type": "tertiary"
+  },
+  {
+   "edge_id": 100366,
+   "length_m": 54.2,
+   "osm_name": "Memorial Loop Drive",
+   "way_type": "tertiary"
+  }
+ ],
+ "kept_with_osm_access": {},
+ "kept_with_osm_ref": {},
+ "open_edges": 1680,
+ "osm_access_tags_on_kept_before_drop": {
+  "access=private": 1,
+  "motor_vehicle=no": 1
+ },
+ "overpass_pulls": [
+  {
+   "bytes": 4420239,
+   "features": 5830,
+   "fetched_utc": "2026-12-19T06:36:41+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](29.7571035,-95.45795559999999,29.79657618,-95.4079556);out geom;"
+   },
+   "sha256": "9ef53af0d6d4fe36eadb680be92c1c3f5d9a00ac75d5ec3c293c7eb9073ab051",
+   "timestamp_osm_base": "2026-12-19T06:20:21Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 6533666,
+   "features": 9774,
+   "fetched_utc": "2026-12-19T06:36:43+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](29.7571035,-95.4079556,29.79657618,-95.36344624);out geom;"
+   },
+   "sha256": "95fe66abfbf19467f34ad96858f06148a6fdc9623c6cad6a83793ff0580b9824",
+   "timestamp_osm_base": "2026-12-19T06:20:58Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  }
+ ],
+ "ownership_rule": {
+  "column": "pool",
+  "decided_by": "PROVISIONAL: Claude+Neon consensus (b2.json, b2r2.json) under Jon delegation 2026-12-18; awaiting Jon ratification",
+  "drop_private": true,
+  "keep_codes": [
+   "KEEP"
+  ],
+  "ownership_csv_sha256": "74c0b57da9772c1f2d274cefb65b158daa98f74c232b7558ae77bb73ee99571a",
+  "road_classes": null
+ },
+ "provisional_pending_b2_ratification": true,
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "frame",
+   "--frozen",
+   "--city",
+   "houston",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw/streets_houston.geojson",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/raw",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/frame_v2",
+   "--ownership",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/houston/ownership_v3/ownership.csv",
+   "--ownership-column",
+   "pool",
+   "--ownership-keep",
+   "KEEP",
+   "--drop-private",
+   "--ownership-decided-by",
+   "PROVISIONAL: Claude+Neon consensus (b2.json, b2r2.json) under Jon delegation 2026-12-18; awaiting Jon ratification"
+  ],
+  "git_dirty": false,
+  "git_sha": "6e8ddd67f86b93fda669493098e50718e39e7e39",
+  "host": "n3289",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T06:36:46+00:00"
+ },
+ "streets_sha256": "e0f1478dbd511c68614f8db91eb3027a9604f40efae658db7fbc6c0fa3157d82"
+}

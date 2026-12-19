@@ -1,0 +1,79 @@
+{
+ "by_stratum": {
+  "primary|high": {
+   "qc_a": 3,
+   "qc_b": 2,
+   "study": 26
+  },
+  "primary|mid": {
+   "qc_a": 1,
+   "study": 3
+  },
+  "residential|high": {
+   "qc_a": 43,
+   "qc_b": 43,
+   "study": 453
+  },
+  "residential|low": {
+   "qc_a": 11,
+   "qc_b": 11,
+   "study": 116
+  },
+  "residential|mid": {
+   "qc_a": 13,
+   "qc_b": 13,
+   "study": 138
+  },
+  "secondary|high": {
+   "qc_a": 4,
+   "qc_b": 3,
+   "study": 38
+  },
+  "secondary|low": {
+   "qc_a": 2,
+   "qc_b": 2,
+   "study": 23
+  },
+  "secondary|mid": {
+   "qc_a": 2,
+   "qc_b": 2,
+   "study": 18
+  },
+  "tertiary|high": {
+   "qc_a": 7,
+   "qc_b": 6,
+   "study": 70
+  },
+  "tertiary|low": {
+   "qc_a": 4,
+   "qc_b": 4,
+   "study": 41
+  },
+  "tertiary|mid": {
+   "qc_a": 5,
+   "qc_b": 4,
+   "study": 45
+  }
+ },
+ "city": "houston",
+ "counts": {
+  "qc_a": 95,
+  "qc_b": 90,
+  "study": 971
+ },
+ "density_cuts": [
+  13.7,
+  16.4
+ ],
+ "density_lat0": 29.760619770129807,
+ "frame_streets": 1156,
+ "inputs": {
+  "frame_sha256": "41ad9426839601ee344ef11df749e703ab3679f4fba0397f687b75ea5fcaa335",
+  "streets_sha256": "e0f1478dbd511c68614f8db91eb3027a9604f40efae658db7fbc6c0fa3157d82"
+ },
+ "merges": [],
+ "qc_holdout_sha256": "f4f71442f1dd258324a35c0e49e117f69d068e96fd17931be5527f80c007b655",
+ "qc_total": 185,
+ "seed": 20261218,
+ "shortfall": null
+}
