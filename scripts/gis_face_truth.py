@@ -948,11 +948,16 @@ def edge_way_ids(st):
     >>> edge_way_ids({'osm_way_id': 5, 'osm_ways': [{'osm_way_id': 5, 'street_from_frac': 0,
     ...   'street_to_frac': 0.7}, {'osm_way_id': 6, 'street_from_frac': 0.7, 'street_to_frac': 1}]})
     {5: 0.7, 6: 0.30000000000000004}
+    >>> edge_way_ids({'osm_way_id': 5, 'osm_ways': [{'osm_way_id': 5, 'street_from_frac': 0, 'street_to_frac': 1},
+    ...   {'osm_way_id': 7, 'street_from_frac': None, 'street_to_frac': None}]})
+    {5: 1.0, 7: 0.0}
     """
     out = {}
     for w in st.get('osm_ways') or []:
         wid = int(w['osm_way_id'])
-        out[wid] = out.get(wid, 0) + float(w.get('street_to_frac', 1)) - float(w.get('street_from_frac', 0))
+        lo, hi = w.get('street_from_frac', 0), w.get('street_to_frac', 1)
+        # PS lists some ways with null fractions (no recorded overlap): a candidate with share 0
+        out[wid] = out.get(wid, 0) + (0.0 if lo is None or hi is None else float(hi) - float(lo))
     if st.get('osm_way_id') and int(st['osm_way_id']) not in out:
         out[int(st['osm_way_id'])] = 1.0 if not out else 0.0
     return out
