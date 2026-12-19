@@ -170,6 +170,10 @@ def git_state():
                                     capture_output=True, text=True, check=True).stdout.strip())
         return sha, dirty
     except Exception:
+        # klone runs a `git archive` of an exact commit, which records it in COMMIT (clean by construction)
+        commit = REPO_ROOT / 'COMMIT'
+        if commit.exists():
+            return commit.read_text().strip(), False
         return None, None
 
 
@@ -1199,6 +1203,297 @@ def cmd_ownership(args):
         print(f'  {j:10s} {w:12s} {n}')
 
 
+def apply_ownership(rows, own, keep_codes):
+    """Add the ownership verdict to in_scope_frame rows (build plan B2). `own` maps edge_id ->
+    jurisdiction code ('' or None = unmatched); an edge is kept only if it was in scope AND its
+    code is in keep_codes. An in-scope eligible edge missing from `own` refuses (the ownership
+    pull must cover the frame). Rows gain 'ownership' and 'ownership_keep'.
+
+    >>> rows = [{'edge_id': 1, 'keep': True, 'reason': 'in_scope'},
+    ...         {'edge_id': 2, 'keep': True, 'reason': 'in_scope'},
+    ...         {'edge_id': 3, 'keep': False, 'reason': 'ineligible'}]
+    >>> out = apply_ownership(rows, {1: 'COH', 2: ''}, {'COH'})
+    >>> [(r['edge_id'], r['keep'], r['ownership'], r['reason']) for r in out]
+    [(1, True, 'COH', 'in_scope'), (2, False, 'UNMATCHED', 'ownership'), (3, False, None, 'ineligible')]
+    """
+    out = []
+    for r in rows:
+        r = dict(r)
+        if r['reason'] == 'ineligible':
+            r['ownership'], r['ownership_keep'] = None, None
+        else:
+            if r['edge_id'] not in own:
+                raise SystemExit(f"edge {r['edge_id']} is eligible but has no ownership row")
+            code = own[r['edge_id']] or 'UNMATCHED'
+            r['ownership'], r['ownership_keep'] = code, code in keep_codes
+            if r['keep'] and not r['ownership_keep']:
+                r['keep'], r['reason'] = False, 'ownership'
+        out.append(r)
+    return out
+
+
+def cmd_frame(args):
+    """B1/B2 freeze: eligibility + OSM in-scope filter (+ ownership) over a city's open PS edges.
+    Writes frame.csv (edge_uid, edge_id, way_type, length_m, region_id, keep, reason, ownership,
+    matched_way, match) and frame.json (counts, rule provenance, Overpass pulls, run manifest).
+    frame.csv is what `whole_face.py city-qc --frame` reads."""
+    from shapely.geometry import LineString
+    city = args.city
+    tf = transformer('EPSG:4326', CITY_CRS[city])
+    streets = load_ps_streets(args.streets)
+    streets = {e: st for e, st in streets.items() if st['status'] == 'open'}
+    edges_m = {e: to_metric(LineString(st['coords']), tf) for e, st in streets.items()}
+    boxes = region_boxes(streets, sorted(streets))
+    bbox = (min(b['xmin'] for b in boxes.values()), min(b['ymin'] for b in boxes.values()),
+            max(b['xmax'] for b in boxes.values()), max(b['ymax'] for b in boxes.values()))
+    ways, pulls = fetch_osm_ways(bbox, Path(args.work) / 'overpass')
+    rows, report = in_scope_frame(streets, edges_m, ways, tf)
+    rule = None
+    if args.ownership:
+        own = {int(r['edge_id']): (r['jurisdiction'] or '').strip()
+               for r in csv.DictReader(open_text(args.ownership))}
+        keep_codes = set(args.ownership_keep.split(','))
+        rows = apply_ownership(rows, own, keep_codes)
+        rule = {'keep_codes': sorted(keep_codes), 'decided_by': args.ownership_decided_by,
+                'ownership_csv_sha256': sha256_file(args.ownership)}
+    for r in rows:
+        st = streets[r['edge_id']]
+        r.update({'edge_uid': edge_uid(city, r['edge_id']), 'way_type': st['way_type'],
+                  'length_m': round(edges_m[r['edge_id']].length, 1), 'region_id': st['region_id']})
+    assert_unique([r['edge_uid'] for r in rows], 'edge_uid')
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    cols = ['edge_uid', 'edge_id', 'way_type', 'length_m', 'region_id', 'keep', 'reason', 'ownership',
+            'matched_way', 'match']
+    with open(out / 'frame.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols, extrasaction='ignore')
+        w.writeheader()
+        w.writerows(rows)
+    tab = Counter((r['reason'], r.get('ownership') or '-') for r in rows)
+    write_json(out / 'frame.json', {
+        'city': city, 'open_edges': len(rows), 'kept': sum(r['keep'] for r in rows),
+        'kept_km': round(sum(r['length_m'] for r in rows if r['keep']) / 1000, 2),
+        'in_scope_report': report, 'ownership_rule': rule,
+        'by_reason_ownership': {f'{a}|{b}': n for (a, b), n in sorted(tab.items())},
+        'kept_by_way_type': dict(Counter(r['way_type'] for r in rows if r['keep'])),
+        'frame_csv_sha256': sha256_file(out / 'frame.csv'), 'streets_sha256': sha256_file(args.streets),
+        'overpass_pulls': pulls, 'run': run_manifest(sys.argv, frozen=args.frozen)})
+    print(f'frame {city}: {len(rows)} open edges, kept {sum(r["keep"] for r in rows)}; '
+          f'direct OSM rate {report["direct_rate"]:.3f}')
+    for (a, b), n in sorted(tab.items(), key=lambda kv: -kv[1]):
+        print(f'  {a:18s} {b:10s} {n}')
+
+
+# =============================================================================================
+# P0-H: the Houston pre-flight (plan 2.3 items 1-6; build plan B3, B5)
+# =============================================================================================
+
+HOUSTON_SIDEWALKS = 'https://geogimsms.houstontx.gov/arcgis/rest/services/Sidewalks/MapServer'
+HOUSTON_LAYERS = {'hpw2022': 0, 'hgac2018': 1}
+RECALL_MIN, REGION_MIN_PRESENT = 0.85, 30
+CHANGE_MAX_DELTA = 0.15
+D1_TRIGGER = 450
+SENS_MAX_CHANGE = 0.10
+
+
+def layer_class(b, ambiguous=False):
+    """Single-layer whole-face class: absent evidence = 1 - built_frac (plan 2.3).
+
+    >>> layer_class(0.95), layer_class(0.0), layer_class(0.5), layer_class(1.0, True)
+    ('full_present', 'full_absent', 'partial', 'unknown')
+    """
+    return face_class({'built_frac': b, 'unimproved_frac': 1 - b, 'side_ambiguous': ambiguous})
+
+
+def is_changed(b18, b22):
+    """Plan 2.3 symmetric change rule: the whole-face class differs between HGAC 2018 and
+    HPW 2022, or |delta built_frac| > 0.15, in either direction.
+
+    >>> is_changed(0.95, 0.92), is_changed(0.5, 0.05), is_changed(0.95, 0.0), is_changed(0.3, 0.5)
+    (False, True, True, True)
+    """
+    return layer_class(b18) != layer_class(b22) or abs(b18 - b22) > CHANGE_MAX_DELTA
+
+
+def region_route(n_hpw_present, n_hgac_present, hgac_given_hpw, hpw_given_hgac):
+    """Plan 2.3 item 2 label for one PS region: 'both_pass', 'a_only' or 'fail'.
+    (a) = P(HGAC present | HPW present) >= 0.85; (b) = P(HPW present | HGAC present) >= 0.85;
+    fewer than 30 present faces in either layer fails. (b) alone is a fail (no route uses it).
+
+    >>> region_route(100, 100, 0.9, 0.9), region_route(100, 100, 0.9, 0.5)
+    ('both_pass', 'a_only')
+    >>> region_route(100, 100, 0.5, 0.9), region_route(29, 100, 0.99, 0.99)
+    ('fail', 'fail')
+    """
+    if min(n_hpw_present, n_hgac_present) < REGION_MIN_PRESENT:
+        return 'fail'
+    if hgac_given_hpw >= RECALL_MIN:
+        return 'both_pass' if hpw_given_hgac >= RECALL_MIN else 'a_only'
+    return 'fail'
+
+
+def route_classes(f18, f22):
+    """Per-route class of one face from its two layer values ({'built_frac', 'side_ambiguous'}).
+    Returns {'H-L': .., 'H-L18': .., 'H-T': .., 'H-D22': ..}; 'changed' where the change rule
+    drops the face (H-L and H-T only). H-L / H-T: absent evidence = 1 - max(b18, b22). H-D22 is the
+    HPW 2022 single-layer class, which H-D uses only on S_D streets (see sd_streets).
+
+    >>> r = route_classes({'built_frac': 0.0, 'side_ambiguous': False}, {'built_frac': 0.02, 'side_ambiguous': False})
+    >>> r['H-L'], r['H-L18'], r['H-D22']
+    ('full_absent', 'full_absent', 'full_absent')
+    >>> route_classes({'built_frac': 0.0, 'side_ambiguous': False}, {'built_frac': 0.95, 'side_ambiguous': False})['H-L']
+    'changed'
+    """
+    amb = f18['side_ambiguous'] or f22['side_ambiguous']
+    b18, b22 = f18['built_frac'], f22['built_frac']
+    two = 'unknown' if amb else ('changed' if is_changed(b18, b22) else layer_class(max(b18, b22)))
+    return {'H-L': two, 'H-T': two, 'H-L18': layer_class(b18, f18['side_ambiguous']),
+            'H-D22': layer_class(b22, f22['side_ambiguous'])}
+
+
+def sd_streets(cls_by_face, edges):
+    """Edges whose two faces are one full present and one full absent under a class map
+    {(edge, side): class}.
+
+    >>> sd_streets({(1, 'left'): 'full_present', (1, 'right'): 'full_absent',
+    ...             (2, 'left'): 'full_present', (2, 'right'): 'partial'}, [1, 2])
+    [1]
+    """
+    return [e for e in edges
+            if sorted((cls_by_face[(e, 'left')], cls_by_face[(e, 'right')])) == ['full_absent', 'full_present']]
+
+
+def _pull_layer_lines(key, boxes, work, utm):
+    lay = ArcGISLayer(f'{HOUSTON_SIDEWALKS}/{HOUSTON_LAYERS[key]}', requests_http(),
+                      cache_dir=Path(work) / f'{key}_batches')
+    check_source_crs(lay.wkid, 'US survey foot')
+    oids = set()
+    for box in boxes.values():
+        oids.update(lay.object_ids(geometry=box, in_sr=4326))
+    feats = lay.fetch(sorted(oids), utm, out_fields=lay.oid_field)
+    lines = [('built', ln) for _, g in feats if g is not None for ln in _lines(g)]
+    meta = {'url': lay.url, 'wkid': lay.wkid, 'max_records': lay.max_records, 'oids': len(oids),
+            'lines': len(lines), 'pulls': lay.pulls}
+    return lines, meta
+
+
+def cmd_p0h(args):
+    """P0-H items 1, 2, 3, 5, 6 (item 4 = ownership) on the frozen frame, plus the gap-bridging
+    sensitivity on QC-a. Pulls HPW 2022 (layer 0) and HGAC 2018 (layer 1) over the frame's
+    per-region boxes (B3), resumable. Writes p0h.json and p0h_faces.csv.gz (per face, both layers)."""
+    from shapely.geometry import LineString
+    import whole_face as wf
+    city = 'houston'
+    tf = transformer('EPSG:4326', CITY_CRS[city])
+    utm = int(CITY_CRS[city].split(':')[1])
+    streets = load_ps_streets(args.streets)
+    frame = [r for r in csv.DictReader(open_text(args.frame)) if r['keep'] == 'True']
+    keep = sorted(int(r['edge_id']) for r in frame)
+    qc = {int(r['edge_id']): r for r in csv.DictReader(open_text(args.qc))}
+    if set(qc) != set(keep):
+        raise SystemExit('qc_holdout.csv does not cover exactly the frozen frame')
+    edges_m = {e: to_metric(LineString(streets[e]['coords']), tf) for e in keep}
+    region = {e: str(streets[e]['region_id']) for e in keep}
+    boxes = region_boxes(streets, keep)
+    layers, metas = {}, {}
+    for key in HOUSTON_LAYERS:
+        layers[key], metas[key] = _pull_layer_lines(key, boxes, args.work, utm)
+        print(f'{key}: {metas[key]["oids"]} features, {len(layers[key])} lines')
+    qca = [e for e in keep if qc[e]['qc_split'] == 'qc_a']
+    gaps = {GAP_BRIDGE_M: keep, 0.0: qca, 15.0: qca}
+    vals = {(k, g): line_faces({e: edges_m[e] for e in es}, layers[k], 'plan', gap_m=g)
+            for k in HOUSTON_LAYERS for g, es in gaps.items()}
+    prim = {k: vals[(k, GAP_BRIDGE_M)] for k in HOUSTON_LAYERS}
+    faces = [(e, s) for e in keep for s in ('left', 'right')]
+    split = {e: qc[e]['qc_split'] for e in keep}
+
+    # item 1: an HPW line on at least one face (plan corridor 20 m)
+    def item1(es):
+        hit = sum(1 for e in es if max(prim['hpw2022'][(e, s)]['built_frac'] for s in ('left', 'right')) > 0)
+        return {'edges': len(es), 'with_hpw_line': hit, 'share': round(hit / len(es), 4) if es else None}
+    regions = sorted(set(region.values()))
+    item1_out = {'overall': item1(keep), 'by_region': {r: item1([e for e in keep if region[e] == r]) for r in regions}}
+
+    # item 2: two-way face-level conditional recall per region
+    pres = {k: {f: layer_class(prim[k][f]['built_frac'], prim[k][f]['side_ambiguous']) == 'full_present'
+                for f in faces} for k in HOUSTON_LAYERS}
+    item2 = {}
+    for r in regions:
+        fr = [f for f in faces if region[f[0]] == r]
+        n22 = sum(pres['hpw2022'][f] for f in fr)
+        n18 = sum(pres['hgac2018'][f] for f in fr)
+        both = sum(pres['hpw2022'][f] and pres['hgac2018'][f] for f in fr)
+        a = both / n22 if n22 else 0.0
+        b = both / n18 if n18 else 0.0
+        item2[r] = {'faces': len(fr), 'hpw_present': n22, 'hgac_present': n18, 'both_present': both,
+                    'a_P_hgac_given_hpw': round(a, 4), 'b_P_hpw_given_hgac': round(b, 4),
+                    'route': region_route(n22, n18, a, b)}
+    active = {r: {'both_pass': 'H-L', 'a_only': 'H-L18'}.get(item2[r]['route']) for r in regions}
+
+    # per-face route classes
+    rc = {f: route_classes(prim['hgac2018'][f], prim['hpw2022'][f]) for f in faces}
+    cls = {route: {f: rc[f][route] for f in faces} for route in ('H-L', 'H-L18', 'H-T', 'H-D22')}
+    sd22 = set(sd_streets(cls['H-D22'], keep))
+    cls['H-D'] = {f: (cls['H-D22'][f] if f[0] in sd22 else 'not_sd') for f in faces}
+    cls['H-L|H-L18'] = {f: (cls[active[region[f[0]]]][f] if active[region[f[0]]] else 'region_fail') for f in faces}
+
+    def tally(route, part):
+        c = Counter(cls[route][f] for f in faces if part(f[0]))
+        return dict(sorted(c.items()))
+    in_qca = lambda e: split[e] == 'qc_a'
+    outside = lambda e: split[e] == 'study'
+    routes = ('H-L', 'H-L18', 'H-L|H-L18', 'H-T', 'H-D')
+    item3 = {'streets_per_split': dict(Counter(split.values())),
+             'qc_a': {rt: dict(tally(rt, in_qca), sd_type_faces=2 * len(sd_streets(cls[rt], [e for e in qca])))
+                      for rt in routes if rt != 'H-D'}}
+    item3['qc_a']['H-D'] = dict(tally('H-D', in_qca), sd_type_faces=2 * len([e for e in qca if e in sd22]))
+    cuts = wf.DENSITY_CUTS
+    item5 = {'cuts': cuts, 'frame_streets_by_tercile': dict(Counter(
+        wf.tercile(float(qc[e]['density']), cuts) for e in keep))}
+    item6 = {rt: tally(rt, outside) for rt in routes}
+    item6['H-D']['sd_streets_outside_qc'] = len([e for e in keep if outside(e) and e in sd22])
+
+    # gap-bridging sensitivity on QC-a (plan 2.1 rule), per layer and per route
+    sens = {}
+    for g in (0.0, 15.0):
+        alt = {k: vals[(k, g)] for k in HOUSTON_LAYERS}
+        fq = [(e, s) for e in qca for s in ('left', 'right')]
+        arc = {f: route_classes(alt['hgac2018'][f], alt['hpw2022'][f]) for f in fq}
+        for route in ('H-L', 'H-L18', 'H-T', 'H-D22'):
+            for c0 in ('full_absent', 'full_present'):
+                base = [f for f in fq if rc[f][route] == c0]
+                moved = sum(1 for f in base if arc[f][route] != c0)
+                share = moved / len(base) if base else None
+                sens[f'gap{g:g}|{route}|{c0}'] = {'n': len(base), 'changed': moved,
+                                                  'share': None if share is None else round(share, 4),
+                                                  'exceeds_10pct': bool(share is not None and share > SENS_MAX_CHANGE)}
+    trigger = {rt: {'full_absent_outside_qc': item6[rt].get('full_absent', 0),
+                    'meets_450': item6[rt].get('full_absent', 0) >= D1_TRIGGER}
+               for rt in ('H-L|H-L18', 'H-T', 'H-D')}
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    with gzip.open(out / 'p0h_faces.csv.gz', 'wt', newline='') as fz:
+        w = csv.writer(fz)
+        w.writerow(['face_uid', 'edge_id', 'side', 'region_id', 'qc_split', 'b_hgac2018', 'b_hpw2022',
+                    'amb_hgac2018', 'amb_hpw2022', 'lateral_hpw2022', 'far_curb_hpw2022'] + list(cls))
+        for e, s in faces:
+            a, b = prim['hgac2018'][(e, s)], prim['hpw2022'][(e, s)]
+            w.writerow([face_uid(city, e, s), e, s, region[e], split[e], round(a['built_frac'], 4),
+                        round(b['built_frac'], 4), a['side_ambiguous'], b['side_ambiguous'],
+                        b['lateral_m'] if b['lateral_m'] is None else round(b['lateral_m'], 2), b['far_curb']]
+                       + [cls[rt][(e, s)] for rt in cls])
+    write_json(out / 'p0h.json', {
+        'city': city, 'frame_streets': len(keep), 'regions': regions, 'region_routes': active,
+        'item1_hpw_line_share': item1_out, 'item2_recall': item2, 'item3_qc_sizing': item3,
+        'item5_density': item5, 'item6_outside_qc': item6, 'd1_trigger': trigger,
+        'gap_sensitivity_qc_a': sens, 'far_curb_faces_hpw2022': sum(prim['hpw2022'][f]['far_curb'] for f in faces),
+        'layers': metas, 'inputs': {'streets_sha256': sha256_file(args.streets), 'frame_sha256': sha256_file(args.frame),
+                                    'qc_holdout_sha256': sha256_file(args.qc)},
+        'faces_csv_sha256': sha256_file(out / 'p0h_faces.csv.gz'),
+        'run': run_manifest(sys.argv, frozen=args.frozen)})
+    print(json.dumps({'item2': item2, 'item6': item6, 'trigger': trigger}, indent=1))
+
+
 # =============================================================================================
 # G1: the line port against SDOT's committed sp_face.csv.gz
 # =============================================================================================
@@ -1631,6 +1926,24 @@ def main(argv=None):
     s.add_argument('--work', required=True, help='batch cache dir (resumable)')
     s.add_argument('--out', required=True)
     s.set_defaults(fn=cmd_ownership)
+    s = sub.add_parser('frame', help='freeze the filtered frame: eligible + in-scope (+ ownership) (B1/B2)')
+    s.add_argument('--city', required=True, choices=sorted(CITY_CRS))
+    s.add_argument('--streets', required=True)
+    s.add_argument('--work', required=True, help='Overpass tile cache dir (resumable)')
+    s.add_argument('--out', required=True)
+    s.add_argument('--ownership', help='ownership.csv from the ownership subcommand')
+    s.add_argument('--ownership-keep', default='COH', help='comma list of jurisdiction codes to keep')
+    s.add_argument('--ownership-decided-by', default='', help='provenance of the keep rule (recorded)')
+    s.add_argument('--frozen', action='store_true', help='refuse a dirty tree (gate-of-record run)')
+    s.set_defaults(fn=cmd_frame)
+    s = sub.add_parser('p0h', help='Houston P0-H items 1-6 + gap sensitivity on the frozen frame (B3/B5)')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--frame', required=True, help='frame.csv from the frame subcommand')
+    s.add_argument('--qc', required=True, help='qc_holdout.csv from whole_face.py city-qc')
+    s.add_argument('--work', required=True, help='layer batch cache dir (resumable)')
+    s.add_argument('--out', required=True)
+    s.add_argument('--frozen', action='store_true', help='refuse a dirty tree (gate-of-record run)')
+    s.set_defaults(fn=cmd_p0h)
     s = sub.add_parser('selftest', help='offline synthetic checks')
     s.set_defaults(fn=cmd_selftest)
     args = ap.parse_args(argv)
