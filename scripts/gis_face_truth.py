@@ -1173,7 +1173,7 @@ def cmd_ownership(args):
         oids.update(lay.object_ids(geometry=box, in_sr=4326))
     oids = sorted(oids)
     utm = int(CITY_CRS[city].split(':')[1])
-    feats = lay.fetch(oids, utm, out_fields='OBJECTID,JURISDICTI,ROAD_CLASS,FULL_NAME')
+    feats = lay.fetch(oids, utm, out_fields='*')
     lines = [(a, g) for a, g in feats if g is not None and g.geom_type == 'LineString']
     tree = STRtree([g for _, g in lines])
     rows = []
