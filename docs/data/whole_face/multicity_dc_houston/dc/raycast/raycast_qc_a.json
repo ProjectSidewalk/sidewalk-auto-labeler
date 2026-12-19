@@ -1,0 +1,130 @@
+{
+ "changed": 20,
+ "class_2023": {
+  "full_absent": 133,
+  "full_present": 1700,
+  "partial": 102,
+  "unknown": 67
+ },
+ "csv_sha256": "34f22c35460d3030f8314e712bfe3af038794b5ef0bd2046fa88b68258ad8930",
+ "faces": 2002,
+ "far_curb_face_share": 0.5,
+ "inputs": {
+  "faces_sha256": "fcc877185e92ce1673f4ea49a93bbba15fa2f35d53556a2c57f2c40540068305",
+  "qc_sha256": "2e32e3ff3a87656c2fddfeb5ed0d2451872836ae85bc038877425283518d9de8",
+  "streets_sha256": "6d90fe620f3cf636cbe4ec9fe83e71d4aa9b8a043d9d0c1f8ca4aa47b063f648"
+ },
+ "layer_polygon_counts": {
+  "2019": {
+   "carriageway": 22721,
+   "drive": 12736,
+   "obstructed": 473,
+   "roads_by_code": {
+    "1050": 14443,
+    "1055": 1511,
+    "1056": 565,
+    "1057": 1098,
+    "1058": 1199,
+    "1060": 3220,
+    "1065": 3255,
+    "1070": 6261,
+    "1090": 7791,
+    "1091": 487,
+    "1092": 131
+   },
+   "sidewalk": 31990,
+   "sidewalks_by_code": {
+    "1480": 31572,
+    "1481": 417,
+    "1482": 9805,
+    "1483": 13269
+   },
+   "stairs": 9805
+  },
+  "2021": {
+   "carriageway": 22767,
+   "drive": 12944,
+   "obstructed": 109,
+   "roads_by_code": {
+    "1050": 14470,
+    "1055": 1503,
+    "1056": 636,
+    "1057": 1095,
+    "1058": 1191,
+    "1060": 3223,
+    "1065": 3270,
+    "1070": 6444,
+    "1090": 7797,
+    "1091": 500,
+    "1092": 135
+   },
+   "sidewalk": 32094,
+   "sidewalks_by_code": {
+    "1480": 31674,
+    "1481": 417,
+    "1482": 9830,
+    "1483": 13723
+   },
+   "stairs": 9830
+  },
+  "2023": {
+   "carriageway": 22897,
+   "drive": 12890,
+   "obstructed": 303,
+   "roads_by_code": {
+    "1050": 14529,
+    "1055": 1496,
+    "1056": 823,
+    "1057": 1117,
+    "1058": 1189,
+    "1060": 3231,
+    "1065": 3251,
+    "1070": 6407,
+    "1090": 7834,
+    "1091": 518,
+    "1092": 135,
+    "1093": 16
+   },
+   "sidewalk": 32559,
+   "sidewalks_by_code": {
+    "1480": 32118,
+    "1481": 436,
+    "1482": 9860,
+    "1483": 14279
+   },
+   "stairs": 9860
+  }
+ },
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "raycast",
+   "--frozen",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/streets_dc.geojson",
+   "--faces",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/c2/faces_c2.csv",
+   "--qc",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/qc/qc_holdout.csv",
+   "--split",
+   "qc_a",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/planimetrics",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raycast",
+   "--workers",
+   "16"
+  ],
+  "git_dirty": false,
+  "git_sha": "485596d7655b340578f555b056136c9db2942e9e",
+  "host": "n3038",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T07:37:07+00:00"
+ },
+ "seam_close_m": 0.05
+}

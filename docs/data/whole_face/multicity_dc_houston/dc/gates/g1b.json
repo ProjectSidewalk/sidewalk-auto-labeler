@@ -1,0 +1,372 @@
+{
+ "changed": 20,
+ "class_2023": {
+  "full_absent": 133,
+  "full_present": 1700,
+  "partial": 102,
+  "unknown": 67
+ },
+ "far_curb_faces": 5,
+ "g1b2_osm": {
+  "agree": 1446,
+  "both_known": 1549,
+  "class_agreement": 0.9335,
+  "confusion": {
+   "full_absent|osm:full_absent": 3,
+   "full_absent|osm:full_present": 2,
+   "full_absent|osm:partial": 2,
+   "full_present|osm:full_present": 1401,
+   "full_present|osm:partial": 88,
+   "full_present|osm:unknown": 10,
+   "partial|osm:full_present": 11,
+   "partial|osm:partial": 42,
+   "partial|osm:unknown": 2,
+   "unknown|osm:full_present": 20,
+   "unknown|osm:partial": 11,
+   "unknown|osm:unknown": 1
+  },
+  "faces": 1593,
+  "pass": true,
+  "recall_of_osm_full_present": 0.9908,
+  "side_agreement_one_sided_osm": {
+   "agree": 57,
+   "share": 0.7808,
+   "streets": 73
+  }
+ },
+ "g1b3_pass": true,
+ "g1b3_sensitivity": {
+  "canopy_asym|full_absent": {
+   "moved": 0,
+   "n": 132,
+   "pass": true,
+   "share": 0.0
+  },
+  "canopy_asym|full_present": {
+   "moved": 0,
+   "n": 1686,
+   "pass": true,
+   "share": 0.0
+  },
+  "stairs|full_absent": {
+   "moved": 1,
+   "n": 132,
+   "pass": true,
+   "share": 0.0076
+  },
+  "stairs|full_present": {
+   "moved": 0,
+   "n": 1686,
+   "pass": true,
+   "share": 0.0
+  },
+  "w12|full_absent": {
+   "moved": 5,
+   "n": 132,
+   "pass": true,
+   "share": 0.0379
+  },
+  "w12|full_present": {
+   "moved": 0,
+   "n": 1686,
+   "pass": true,
+   "share": 0.0
+  },
+  "w5|full_absent": {
+   "moved": 0,
+   "n": 132,
+   "pass": true,
+   "share": 0.0
+  },
+  "w5|full_present": {
+   "moved": 8,
+   "n": 1686,
+   "pass": true,
+   "share": 0.0047
+  }
+ },
+ "g1b4_high_minus_low_pp": -0.0185,
+ "g1b4_pass": true,
+ "g1b4_tercile": {
+  "high": {
+   "faces": 538,
+   "obstructed_station_share": 0.0006,
+   "unknown": 14,
+   "unknown_rate": 0.026
+  },
+  "low": {
+   "faces": 832,
+   "obstructed_station_share": 0.0017,
+   "unknown": 37,
+   "unknown_rate": 0.0445
+  },
+  "mid": {
+   "faces": 612,
+   "obstructed_station_share": 0.0044,
+   "unknown": 16,
+   "unknown_rate": 0.0261
+  }
+ },
+ "g1b_pass": true,
+ "inputs": {
+  "qc_sha256": "2e32e3ff3a87656c2fddfeb5ed0d2451872836ae85bc038877425283518d9de8",
+  "raycast_sha256": "34f22c35460d3030f8314e712bfe3af038794b5ef0bd2046fa88b68258ad8930"
+ },
+ "obstructed_station_share_by_class": {
+  "full_absent": 0.0,
+  "full_present": 0.0009,
+  "partial": 0.0002,
+  "unknown": 0.0363
+ },
+ "osm_sidewalk_ways": 40049,
+ "overpass_pulls": [
+  {
+   "bytes": 6986188,
+   "features": 8905,
+   "fetched_utc": "2026-12-19T07:37:08+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8160558,-77.110852,38.8660558,-77.060852);out geom;"
+   },
+   "sha256": "4e6255b0dacff3ecc9a5afbe5ceda98c7eef488e31c556a5ffc374c2ca7b7580",
+   "timestamp_osm_base": "2026-12-19T06:58:54Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 5948767,
+   "features": 8121,
+   "fetched_utc": "2026-12-19T07:37:09+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8160558,-77.060852,38.8660558,-77.010852);out geom;"
+   },
+   "sha256": "21a7b6aca744bf23f5b58879bd645740585ec04031d680dd55c705b5af7d9c23",
+   "timestamp_osm_base": "2026-12-19T06:59:54Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 4919975,
+   "features": 6842,
+   "fetched_utc": "2026-12-19T07:37:09+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8160558,-77.010852,38.8660558,-76.960852);out geom;"
+   },
+   "sha256": "5b7f2188754844e37dc42bc05f09babe8aed967c1e5cdf2a239272edcd753298",
+   "timestamp_osm_base": "2026-12-19T07:03:59Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 3541499,
+   "features": 4447,
+   "fetched_utc": "2026-12-19T07:37:09+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8160558,-76.960852,38.8660558,-76.910852);out geom;"
+   },
+   "sha256": "d5ec3013305f8308792cb3e1efcafd8b2f98e7d27da1f29644f074875643a677",
+   "timestamp_osm_base": "2026-12-19T07:06:04Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 3187416,
+   "features": 4076,
+   "fetched_utc": "2026-12-19T07:37:11+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8160558,-76.910852,38.8660558,-76.909986);out geom;"
+   },
+   "sha256": "e086ec9862d095b3e914253907e339a973fea8b8bd3c91c02378d050b0aae282",
+   "timestamp_osm_base": "2026-12-19T07:07:03Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 12293727,
+   "features": 16120,
+   "fetched_utc": "2026-12-19T07:37:12+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8660558,-77.110852,38.916055799999995,-77.060852);out geom;"
+   },
+   "sha256": "2361ee6448c083b7b8307686f7e12fa29ac21a578d46b21c345b96271c90348c",
+   "timestamp_osm_base": "2026-12-19T07:08:01Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 11272891,
+   "features": 16232,
+   "fetched_utc": "2026-12-19T07:37:13+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8660558,-77.060852,38.916055799999995,-77.010852);out geom;"
+   },
+   "sha256": "f96ba9df90a2f26f80425851c6db8a162834df8d5357a68851fec2071d87f47b",
+   "timestamp_osm_base": "2026-12-19T07:09:04Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 13715794,
+   "features": 21336,
+   "fetched_utc": "2026-12-19T07:37:14+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8660558,-77.010852,38.916055799999995,-76.960852);out geom;"
+   },
+   "sha256": "28d79b3665138d339673b77ae389f8444d1a1c139313a2cdbe136513b75bb1f4",
+   "timestamp_osm_base": "2026-12-19T07:09:04Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 5254204,
+   "features": 7571,
+   "fetched_utc": "2026-12-19T07:37:14+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8660558,-76.960852,38.916055799999995,-76.910852);out geom;"
+   },
+   "sha256": "fdf67c45144e4b6d7341b9de5e63c1266bccadf824d94437bef2d91f20b33973",
+   "timestamp_osm_base": "2026-12-19T07:10:03Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 2760438,
+   "features": 3600,
+   "fetched_utc": "2026-12-19T07:37:15+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.8660558,-76.910852,38.916055799999995,-76.909986);out geom;"
+   },
+   "sha256": "fd54eaace0d25b9533e1c43b28d62e03087fcde9e3d90141dc55e70d48434e94",
+   "timestamp_osm_base": "2026-12-19T07:11:06Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 6892457,
+   "features": 9444,
+   "fetched_utc": "2026-12-19T07:37:15+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.916055799999995,-77.110852,38.96605579999999,-77.060852);out geom;"
+   },
+   "sha256": "37548a657f8a659f227bab4e56c42a051d55202182483c52073da825522e9132",
+   "timestamp_osm_base": "2026-12-19T07:12:04Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 10378225,
+   "features": 14459,
+   "fetched_utc": "2026-12-19T07:37:16+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.916055799999995,-77.060852,38.96605579999999,-77.010852);out geom;"
+   },
+   "sha256": "65805127afc211e18a48e2504ae45d95d74c3d50f4fbf7e4918cc58ef39ed495",
+   "timestamp_osm_base": "2026-12-19T07:16:01Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 10041098,
+   "features": 14983,
+   "fetched_utc": "2026-12-19T07:37:17+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.916055799999995,-77.010852,38.96605579999999,-76.960852);out geom;"
+   },
+   "sha256": "63b9bb92116e536d1041f11acc1bdc67af19063dd73891cf9a71138853380771",
+   "timestamp_osm_base": "2026-12-19T07:17:17Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 5206395,
+   "features": 6750,
+   "fetched_utc": "2026-12-19T07:37:17+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.916055799999995,-76.960852,38.96605579999999,-76.910852);out geom;"
+   },
+   "sha256": "f6f8ff1f8baee39ed72e36033cfe10d25e6921acb35d27bc9084fe355730160b",
+   "timestamp_osm_base": "2026-12-19T07:18:18Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 3323507,
+   "features": 3932,
+   "fetched_utc": "2026-12-19T07:37:18+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.916055799999995,-76.910852,38.96605579999999,-76.909986);out geom;"
+   },
+   "sha256": "7e041506e74a7d4280f64fe94d20f39ac6d69c9e7f195f94236dc5022be2aaad",
+   "timestamp_osm_base": "2026-12-19T07:22:21Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 4925633,
+   "features": 6900,
+   "fetched_utc": "2026-12-19T07:37:18+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.96605579999999,-77.110852,38.995842,-77.060852);out geom;"
+   },
+   "sha256": "933067cfb065e6d6d837a720e14789a1f71a79192f15f277a90c11d3e753f72e",
+   "timestamp_osm_base": "2026-12-19T07:22:21Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 5265757,
+   "features": 7251,
+   "fetched_utc": "2026-12-19T07:37:19+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.96605579999999,-77.060852,38.995842,-77.010852);out geom;"
+   },
+   "sha256": "e60a74b0b1b5751f87d7c0dd2c95d84a032758a3dd60131a1f1ff3054fb62e20",
+   "timestamp_osm_base": "2026-12-19T07:26:20Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 4278287,
+   "features": 5905,
+   "fetched_utc": "2026-12-19T07:37:19+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.96605579999999,-77.010852,38.995842,-76.960852);out geom;"
+   },
+   "sha256": "9434536ae5cf5eb955fe4d48933ec14d9647231409cb237f530aab2883574a31",
+   "timestamp_osm_base": "2026-12-19T07:27:15Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 6185132,
+   "features": 9484,
+   "fetched_utc": "2026-12-19T07:37:20+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.96605579999999,-76.960852,38.995842,-76.910852);out geom;"
+   },
+   "sha256": "eee5fcc4aec849dad1bc5ac2fc239ea37b935e79b8284ecdb49efc0dc6d5dac0",
+   "timestamp_osm_base": "2026-12-19T07:28:23Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  },
+  {
+   "bytes": 1796301,
+   "features": 1963,
+   "fetched_utc": "2026-12-19T07:37:20+00:00",
+   "params": {
+    "query": "[out:json][timeout:180];way[\"highway\"](38.96605579999999,-76.910852,38.995842,-76.909986);out geom;"
+   },
+   "sha256": "0ef79eacd1cfd5a5c31de4e5dc24559cd1ed849026d663c39e376b53739de350",
+   "timestamp_osm_base": "2026-12-19T07:28:23Z",
+   "url": "https://overpass-api.de/api/interpreter"
+  }
+ ],
+ "qc_a_faces": 2002,
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "g1b",
+   "--frozen",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/streets_dc.geojson",
+   "--raycast",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raycast/raycast_qc_a.csv.gz",
+   "--qc",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/qc/qc_holdout.csv",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/gates"
+  ],
+  "git_dirty": false,
+  "git_sha": "485596d7655b340578f555b056136c9db2942e9e",
+  "host": "n3038",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T07:37:23+00:00"
+ }
+}
