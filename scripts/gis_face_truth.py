@@ -1704,6 +1704,205 @@ def cmd_raycast(args):
 
 
 # =============================================================================================
+# DC gates on QC-a: G1b (C6) and G2 (C7)
+# =============================================================================================
+
+G1B_OSM_AGREE_MIN, G1B_SENS_MAX, G1B_TERCILE_PP = 0.90, 0.10, 0.10
+G2_FALSE_PRESENT_MIN, G2_FALSE_ABSENT_MAX, G2_SIDE_MIN = 0.70, 0.15, 0.85
+SENS_RUNS = ('w5', 'w12', 'stairs', 'canopy_asym')
+
+
+def _read_raycast(path):
+    rows = list(csv.DictReader(open_text(path)))
+    for r in rows:
+        r['changed'] = r['changed'] == 'True'
+        r['edge_id'] = int(r['edge_id'])
+    return {r['face_uid']: r for r in rows}
+
+
+def sensitivity_shares(faces, runs=SENS_RUNS):
+    """Plan 2.1 rule per run and per class: share of primary full_absent / full_present faces
+    (unchanged only) whose class differs in the run.
+
+    >>> f = [{'changed': False, 'class_2023': 'full_absent', 'class_2023_w5': 'full_absent'},
+    ...      {'changed': False, 'class_2023': 'full_absent', 'class_2023_w5': 'unknown'},
+    ...      {'changed': True, 'class_2023': 'full_absent', 'class_2023_w5': 'partial'}]
+    >>> sensitivity_shares(f, ('w5',))['w5|full_absent']
+    {'n': 2, 'moved': 1, 'share': 0.5, 'pass': False}
+    """
+    out = {}
+    for run in runs:
+        for c0 in ('full_absent', 'full_present'):
+            base = [f for f in faces if not f['changed'] and f['class_2023'] == c0]
+            moved = sum(1 for f in base if f[f'class_2023_{run}'] != c0)
+            share = moved / len(base) if base else None
+            out[f'{run}|{c0}'] = {'n': len(base), 'moved': moved, 'share': None if share is None else round(share, 4),
+                                  'pass': share is not None and share <= G1B_SENS_MAX}
+    return out
+
+
+def cmd_g1b(args):
+    """C6: G1b(2) OSM consistency, G1b(3) sensitivity rule, G1b(4) unknown dropout by density tercile,
+    on QC-a faces from raycast_qc_a.csv.gz. G1b(1) is selftest. Writes g1b.json."""
+    from shapely.geometry import LineString
+    import whole_face as wf
+    tf = transformer('EPSG:4326', CITY_CRS['dc'])
+    rc_rows = _read_raycast(args.raycast)
+    qc = {int(r['edge_id']): r for r in csv.DictReader(open_text(args.qc))}
+    faces = [f for f in rc_rows.values() if qc[f['edge_id']]['qc_split'] == 'qc_a']
+    if len(faces) != len(rc_rows):
+        raise SystemExit('g1b reads QC-a only: the raycast file holds other splits')
+    streets = load_ps_streets(args.streets)
+    edges = sorted({f['edge_id'] for f in faces})
+    edges_m = {e: to_metric(LineString(streets[e]['coords']), tf) for e in edges}
+    boxes = region_boxes(streets, edges)
+    bbox = (min(b['xmin'] for b in boxes.values()), min(b['ymin'] for b in boxes.values()),
+            max(b['xmax'] for b in boxes.values()), max(b['ymax'] for b in boxes.values()))
+    ways, pulls = fetch_osm_ways(bbox, Path(args.work) / 'overpass')
+    sw = [('built', to_metric(LineString(w['coords']), tf)) for w in ways.values()
+          if w['tags'].get('highway') == 'footway' and w['tags'].get('footway') == 'sidewalk' and len(w['coords']) >= 2]
+    osm = line_faces(edges_m, sw, 'plan', gap_m=GAP_BRIDGE_M)
+    # (2) OSM consistency on unchanged faces whose own side has an OSM sidewalk (osm_built_frac > 0)
+    pairs = []
+    for f in faces:
+        o = osm[(f['edge_id'], f['side'])]
+        if f['changed'] or o['built_frac'] <= 0:
+            continue
+        pairs.append((f['class_2023'], layer_class(o['built_frac'], o['side_ambiguous'])))
+    known = [(a, b) for a, b in pairs if a != 'unknown' and b != 'unknown']
+    agree = sum(a == b for a, b in known)
+    osm_full = [a for a, b in known if b == 'full_present']
+    side_rows = []
+    for e in edges:
+        o = {sd: osm[(e, sd)]['built_frac'] for sd in ('left', 'right')}
+        fr = {sd: rc_rows.get(face_uid('dc', e, sd)) for sd in ('left', 'right')}
+        if min(o.values()) == 0 < max(o.values()) and all(fr.values()) and not any(x['changed'] for x in fr.values()):
+            osm_side = max(o, key=o.get)
+            rb = {sd: fr[sd]['built_frac_2023'] for sd in fr}
+            if all(v not in ('', None) for v in rb.values()):
+                side_rows.append(float(rb[osm_side]) > float(rb[('left' if osm_side == 'right' else 'right')]))
+    osm_rep = {'faces': len(pairs), 'both_known': len(known), 'agree': agree,
+               'class_agreement': round(agree / len(known), 4) if known else None,
+               'pass': bool(known) and agree / len(known) >= G1B_OSM_AGREE_MIN,
+               'confusion': dict(Counter(f'{a}|osm:{b}' for a, b in pairs)),
+               'recall_of_osm_full_present': round(sum(a == 'full_present' for a in osm_full) / len(osm_full), 4) if osm_full else None,
+               'side_agreement_one_sided_osm': {'streets': len(side_rows), 'agree': sum(side_rows),
+                                                'share': round(sum(side_rows) / len(side_rows), 4) if side_rows else None}}
+    # (3) sensitivity rule
+    sens = sensitivity_shares(faces)
+    # (4) unknown dropout and obstructed share by density tercile
+    terc = {f['face_uid']: wf.tercile(float(qc[f['edge_id']]['density'])) for f in faces}
+    by_t = {}
+    for t in ('low', 'mid', 'high'):
+        ft = [f for f in faces if terc[f['face_uid']] == t and not f['changed']]
+        n_st = sum(int(f['n_2023']) for f in ft)
+        by_t[t] = {'faces': len(ft), 'unknown': sum(f['class_2023'] == 'unknown' for f in ft),
+                   'unknown_rate': round(sum(f['class_2023'] == 'unknown' for f in ft) / len(ft), 4) if ft else None,
+                   'obstructed_station_share': round(sum(int(f['unobs_obstructed_2023']) for f in ft) / n_st, 4) if n_st else None}
+    gap = (by_t['high']['unknown_rate'] or 0) - (by_t['low']['unknown_rate'] or 0)
+    obs_by_class = {c: round(sum(int(f['unobs_obstructed_2023']) for f in faces if f['class_2023'] == c) /
+                             max(1, sum(int(f['n_2023']) for f in faces if f['class_2023'] == c)), 4)
+                    for c in sorted({f['class_2023'] for f in faces})}
+    rep = {'qc_a_faces': len(faces), 'changed': sum(f['changed'] for f in faces),
+           'class_2023': dict(Counter(f['class_2023'] for f in faces)),
+           'g1b2_osm': osm_rep, 'g1b3_sensitivity': sens,
+           'g1b3_pass': all(v['pass'] for v in sens.values() if v['n']),
+           'g1b4_tercile': by_t, 'g1b4_high_minus_low_pp': round(gap, 4), 'g1b4_pass': gap <= G1B_TERCILE_PP,
+           'obstructed_station_share_by_class': obs_by_class,
+           'far_curb_faces': sum(f['far_curb'] == 'True' for f in faces),
+           'osm_sidewalk_ways': len(sw), 'overpass_pulls': pulls,
+           'inputs': {'raycast_sha256': sha256_file(args.raycast), 'qc_sha256': sha256_file(args.qc)},
+           'run': run_manifest(sys.argv, frozen=args.frozen)}
+    rep['g1b_pass'] = bool(osm_rep['pass'] and rep['g1b3_pass'] and rep['g1b4_pass'])
+    write_json(Path(args.out) / 'g1b.json', rep)
+    print(f"g1b: OSM agreement {osm_rep['class_agreement']} ({osm_rep['pass']}); sensitivity {rep['g1b3_pass']}; "
+          f"tercile gap {gap:.3f} ({rep['g1b4_pass']}) -> G1b {'PASS' if rep['g1b_pass'] else 'FAIL'}")
+
+
+def face_label_counts(labels):
+    """{(edge_id, side): {'ns', 'ns_users', 'obs_sp'}} from C3 rows (not invalidated only).
+
+    >>> rows = [{'street_edge_id': '1', 'ps_side': 'left', 'label_type': 'NoSidewalk', 'user_id': 'a', 'not_invalidated': 't'},
+    ...         {'street_edge_id': '1', 'ps_side': 'left', 'label_type': 'NoSidewalk', 'user_id': 'a', 'not_invalidated': 't'},
+    ...         {'street_edge_id': '1', 'ps_side': 'left', 'label_type': 'Obstacle', 'user_id': 'b', 'not_invalidated': 'f'}]
+    >>> face_label_counts(rows)[(1, 'left')]
+    {'ns': 2, 'ns_users': 1, 'obs_sp': 0}
+    """
+    acc = defaultdict(lambda: {'ns': 0, 'users': set(), 'obs_sp': 0})
+    for r in labels:
+        if r['not_invalidated'] not in ('t', 'true', 'True'):
+            continue
+        k = (int(r['street_edge_id']), r['ps_side'])
+        if r['label_type'] == 'NoSidewalk':
+            acc[k]['ns'] += 1
+            acc[k]['users'].add(r['user_id'])
+        elif r['label_type'] in ('Obstacle', 'SurfaceProblem'):
+            acc[k]['obs_sp'] += 1
+    return {k: {'ns': v['ns'], 'ns_users': len(v['users']), 'obs_sp': v['obs_sp']} for k, v in acc.items()}
+
+
+def g2_metrics(faces, counts):
+    """G2 on QC-a faces (changed faces excluded). faces: [{'edge_id', 'side', 'class_2023', 'changed'}].
+
+    >>> f = [{'edge_id': 1, 'side': 'left', 'class_2023': 'full_absent', 'changed': False},
+    ...      {'edge_id': 1, 'side': 'right', 'class_2023': 'full_present', 'changed': False},
+    ...      {'edge_id': 2, 'side': 'left', 'class_2023': 'full_absent', 'changed': False}]
+    >>> c = {(1, 'left'): {'ns': 3, 'ns_users': 2, 'obs_sp': 0}, (2, 'left'): {'ns': 0, 'ns_users': 0, 'obs_sp': 2}}
+    >>> m = g2_metrics(f, c)
+    >>> m['false_present']['share'], m['false_absent']['share'], m['side_check']['share']
+    (1.0, 0.5, 1.0)
+    """
+    z = {'ns': 0, 'ns_users': 0, 'obs_sp': 0}
+    ok = [f for f in faces if not f['changed']]
+    cnt = {(f['edge_id'], f['side']): counts.get((f['edge_id'], f['side']), z) for f in ok}
+    m2 = [f for f in ok if cnt[(f['edge_id'], f['side'])]['ns'] >= 2]
+    fp = sum(f['class_2023'] == 'full_absent' for f in m2)
+    m2u = [f for f in ok if cnt[(f['edge_id'], f['side'])]['ns_users'] >= 2]
+    absent = [f for f in ok if f['class_2023'] == 'full_absent']
+    fa = sum(1 for f in absent if cnt[(f['edge_id'], f['side'])]['obs_sp'] >= 2 and cnt[(f['edge_id'], f['side'])]['ns'] == 0)
+    by_edge = defaultdict(dict)
+    for f in ok:
+        by_edge[f['edge_id']][f['side']] = f
+    side = []
+    for e, d in by_edge.items():
+        if len(d) == 2 and sorted(x['class_2023'] for x in d.values()) == ['full_absent', 'full_present']:
+            ns = {sd: cnt[(e, sd)]['ns'] for sd in d}
+            if (ns['left'] > 0) != (ns['right'] > 0):
+                lab = 'left' if ns['left'] else 'right'
+                side.append(d[lab]['class_2023'] == 'full_absent')
+    any_ns = sum(1 for f in absent if cnt[(f['edge_id'], f['side'])]['ns'] >= 1)
+    r = lambda k, n: round(k / n, 4) if n else None
+    return {'false_present': {'m2_faces': len(m2), 'gis_full_absent': fp, 'share': r(fp, len(m2)),
+                              'unknown_share': r(sum(f['class_2023'] == 'unknown' for f in m2), len(m2)),
+                              'pass': bool(m2) and fp / len(m2) >= G2_FALSE_PRESENT_MIN,
+                              'ns_users2_faces': len(m2u), 'ns_users2_share': r(sum(f['class_2023'] == 'full_absent' for f in m2u), len(m2u))},
+            'false_absent': {'gis_full_absent': len(absent), 'obs_sp2_no_ns': fa, 'share': r(fa, len(absent)),
+                             'pass': bool(absent) and fa / len(absent) <= G2_FALSE_ABSENT_MAX},
+            'side_check': {'sd_streets_one_labelled_face': len(side), 'on_absent_face': sum(side), 'share': r(sum(side), len(side)),
+                           'pass': bool(side) and sum(side) / len(side) >= G2_SIDE_MIN},
+            'reported_P_ns1_given_full_absent': r(any_ns, len(absent))}
+
+
+def cmd_g2(args):
+    """C7: G2 on QC-a from the staged C3 extract. Writes g2.json."""
+    rc_rows = _read_raycast(args.raycast)
+    qc = {int(r['edge_id']): r['qc_split'] for r in csv.DictReader(open_text(args.qc))}
+    faces = [f for f in rc_rows.values() if qc[f['edge_id']] == 'qc_a']
+    if len(faces) != len(rc_rows):
+        raise SystemExit('g2 reads QC-a only: the raycast file holds other splits')
+    labels = list(csv.DictReader(open_text(args.labels)))
+    assert_unique([f"dc:{r['label_id']}" for r in labels], 'label_uid')
+    m = g2_metrics(faces, face_label_counts(labels))
+    m['pass'] = all(m[k]['pass'] for k in ('false_present', 'false_absent', 'side_check'))
+    m['inputs'] = {'raycast_sha256': sha256_file(args.raycast), 'labels_sha256': sha256_file(args.labels),
+                   'qc_sha256': sha256_file(args.qc)}
+    m['run'] = run_manifest(sys.argv, frozen=args.frozen)
+    write_json(Path(args.out) / 'g2.json', m)
+    print(f"g2: false present {m['false_present']['share']}, false absent {m['false_absent']['share']}, "
+          f"side {m['side_check']['share']} -> G2 {'PASS' if m['pass'] else 'FAIL'}")
+
+
+# =============================================================================================
 # P0-H: the Houston pre-flight (plan 2.3 items 1-6; build plan B3, B5)
 # =============================================================================================
 
@@ -2423,6 +2622,21 @@ def main(argv=None):
     s.add_argument('--limit', type=int, default=0, help='first N edges only (smoke test)')
     s.add_argument('--frozen', action='store_true')
     s.set_defaults(fn=cmd_raycast)
+    s = sub.add_parser('g1b', help='DC C6: G1b(2-4) on QC-a')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--raycast', required=True, help='raycast_qc_a.csv.gz')
+    s.add_argument('--qc', required=True)
+    s.add_argument('--work', required=True, help='dir with the Overpass cache (dc/raw)')
+    s.add_argument('--out', required=True)
+    s.add_argument('--frozen', action='store_true')
+    s.set_defaults(fn=cmd_g1b)
+    s = sub.add_parser('g2', help='DC C7: G2 on QC-a from the C3 label extract')
+    s.add_argument('--raycast', required=True)
+    s.add_argument('--qc', required=True)
+    s.add_argument('--labels', required=True, help='dc_labels_c3.csv.gz')
+    s.add_argument('--out', required=True)
+    s.add_argument('--frozen', action='store_true')
+    s.set_defaults(fn=cmd_g2)
     s = sub.add_parser('p0h', help='Houston P0-H items 1-6 + gap sensitivity on the frozen frame (B3/B5)')
     s.add_argument('--streets', required=True)
     s.add_argument('--frame', required=True, help='frame.csv from the frame subcommand')
