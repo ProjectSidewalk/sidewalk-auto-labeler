@@ -1,0 +1,15 @@
+{
+ "source": "makelab1 postgres 5434, db sidewalk_prod, schema sidewalk_dc (live DC; db sidewalk_dc is a 2021 relic without street_side)",
+ "transaction": "default_transaction_read_only=on",
+ "query_sha256": "cb6deb289c8b7d1e6a3ae0f1361a7c0eea11d1ca190be62add2288b7bb8869dc",
+ "fetched_utc": "2026-12-19T06:46:29+00:00",
+ "sha256": "b94e00f063d65681d9e782481d569628d9a7b2d0e47ab07696f0da5aa2ba013c",
+ "bytes": 2266510,
+ "rows": 74916,
+ "by_type": {
+  "NoSidewalk": 44081,
+  "Obstacle": 21994,
+  "SurfaceProblem": 8841
+ },
+ "key": "label_uid = dc:<label_id>"
+}
