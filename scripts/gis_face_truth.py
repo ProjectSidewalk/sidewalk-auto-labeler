@@ -1161,8 +1161,9 @@ def match_centerline(e, cands, key='JURISDICTI'):
     pts = [e.interpolate(e.length * k / (n - 1)) for k in range(n)]
     by_code = defaultdict(set)
     per_cand = Counter()
+    code_of = key if callable(key) else (lambda a: (a.get(key) or '').strip() or 'BLANK')
     for ci, (attrs, ln) in enumerate(cands):
-        code = (attrs.get(key) or '').strip() or 'BLANK'
+        code = code_of(attrs)
         for k, p in enumerate(pts):
             t = ln.project(p)
             if 0 < t < ln.length and ln.distance(p) <= OWN_MATCH_M and _undirected_diff(
@@ -1174,12 +1175,44 @@ def match_centerline(e, cands, key='JURISDICTI'):
     second = shares[1][0] if len(shares) > 1 else 0.0
     attrs = None
     if best_share >= OWN_MIN_OVERLAP:
-        ci = max((i for i in per_cand if ((cands[i][0].get(key) or '').strip() or 'BLANK') == best_code),
+        ci = max((i for i in per_cand if code_of(cands[i][0]) == best_code),
                  key=lambda i: per_cand[i])
         attrs = cands[ci][0]
     return {'attrs': attrs, 'share': best_share if attrs else 0.0, 'best_code': best_code,
             'best_share': best_share, 'second_share': second,
-            'ambiguous': bool(attrs and second >= OWN_MIN_OVERLAP)}
+            'ambiguous': bool(attrs and second >= OWN_MIN_OVERLAP),
+            'shares': {c: s for s, c in shares}}
+
+
+OWN_KEEP_CLASSES = ('LOCAL', 'MAJOR')
+
+
+def ownership_pool(attrs):
+    """Disjoint Links pools for the Houston keep rule (B2 round 2, Neon): KEEP = COH and
+    ROAD_CLASS LOCAL|MAJOR; COH_EXCLUDED = COH, any other class; OTHER = any other code.
+
+    >>> ownership_pool({'JURISDICTI': 'COH', 'ROAD_CLASS': 'MAJOR'}), ownership_pool({'JURISDICTI': 'COH', 'ROAD_CLASS': 'RAMP'})
+    ('KEEP', 'COH_EXCLUDED')
+    >>> ownership_pool({'JURISDICTI': 'COH-TxDOT', 'ROAD_CLASS': 'FRONTAGE'}), ownership_pool({'JURISDICTI': None})
+    ('OTHER', 'OTHER')
+    """
+    if (attrs.get('JURISDICTI') or '').strip() != 'COH':
+        return 'OTHER'
+    return 'KEEP' if (attrs.get('ROAD_CLASS') or '').strip() in OWN_KEEP_CLASSES else 'COH_EXCLUDED'
+
+
+def pool_verdict(shares):
+    """KEEP iff the KEEP pool covers >= 50% of samples and neither excluded pool does.
+
+    >>> pool_verdict({'KEEP': 0.9}), pool_verdict({'KEEP': 0.9, 'COH_EXCLUDED': 0.6}), pool_verdict({'KEEP': 0.3})
+    ('KEEP', 'AMBIGUOUS', 'UNMATCHED')
+    >>> pool_verdict({'OTHER': 0.8})
+    'OTHER'
+    """
+    hit = sorted(p for p, v in shares.items() if v >= OWN_MIN_OVERLAP)
+    if not hit:
+        return 'UNMATCHED'
+    return hit[0] if len(hit) == 1 else 'AMBIGUOUS'
 
 
 def cmd_ownership(args):
@@ -1210,11 +1243,14 @@ def cmd_ownership(args):
         a = m['attrs']
         code = None if a is None else ('AMBIGUOUS' if m['ambiguous'] else (a.get('JURISDICTI') or '').strip() or 'BLANK')
         near = min((ln.distance(em) for _, ln in cands), default=None)
+        pm = match_centerline(em, cands, key=ownership_pool)['shares']
         rows.append({'edge_uid': edge_uid(city, e), 'edge_id': e, 'way_type': streets[e]['way_type'],
                      'length_m': round(em.length, 1), 'region_id': streets[e]['region_id'],
                      'jurisdiction': code, 'road_class': None if a is None else a.get('ROAD_CLASS'),
                      'share': m['share'], 'best_code': m['best_code'], 'best_share': m['best_share'],
-                     'second_share': m['second_share'],
+                     'second_share': m['second_share'], 'pool': pool_verdict(pm),
+                     'pool_keep': pm.get('KEEP', 0.0), 'pool_coh_excluded': pm.get('COH_EXCLUDED', 0.0),
+                     'pool_other': pm.get('OTHER', 0.0),
                      'nearest_centerline_m': None if near is None else round(near, 1)})
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -1230,6 +1266,10 @@ def cmd_ownership(args):
         'match_rule': {'within_m': OWN_MATCH_M, 'deg': OWN_MATCH_DEG, 'min_share': OWN_MIN_OVERLAP,
                        'overlap': 'union of same-jurisdiction Links per 5 m sample'},
         'by_jurisdiction_way_type': {f'{j}|{w}': n for (j, w), n in sorted(tab.items())},
+        'by_pool': dict(Counter(r['pool'] for r in rows)),
+        'kept_by_jurisdiction_with_excluded_overlap': sum(1 for r in rows if r['pool'] == 'KEEP'
+                                                          and (r['pool_coh_excluded'] or r['pool_other'])),
+        'provisional_pending_b2_ratification': True,
         'by_jurisdiction_road_class': dict(Counter(f"{r['jurisdiction'] or 'UNMATCHED'}|{r['road_class']}" for r in rows)),
         'layer_jurisdiction_road_class': dict(sorted(layer_codes.items())),
         'layer_fields': [{'name': f.get('name'), 'type': f.get('type'), 'alias': f.get('alias')}
@@ -1240,11 +1280,18 @@ def cmd_ownership(args):
         print(f'  {j:10s} {w:12s} {n}')
 
 
-def apply_ownership(rows, own, keep_codes):
+NAME_AUDIT_WORDS = ('frontage', 'feeder', 'freeway', 'ramp', 'service', 'access', 'parkway', 'highway', 'loop')
+PRIVATE_KEYS = ('access', 'vehicle', 'motor_vehicle')
+PRIVATE_VALUES = ('private', 'no')
+
+
+def apply_ownership(rows, own, keep_codes, road_classes=None, road_class=None):
     """Add the ownership verdict to in_scope_frame rows (build plan B2). `own` maps edge_id ->
     jurisdiction code ('' or None = unmatched); an edge is kept only if it was in scope AND its
     code is in keep_codes. An in-scope eligible edge missing from `own` refuses (the ownership
-    pull must cover the frame). Rows gain 'ownership' and 'ownership_keep'.
+    pull must cover the frame). With road_classes, the matched ROAD_CLASS (road_class: edge_id ->
+    class) must also be in it (B2 round 2: frontage RAMPs coded COH are dropped). Rows gain
+    'ownership' (code, or code|class when the class fails) and 'ownership_keep'.
 
     >>> rows = [{'edge_id': 1, 'keep': True, 'reason': 'in_scope'},
     ...         {'edge_id': 2, 'keep': True, 'reason': 'in_scope'},
@@ -1252,6 +1299,9 @@ def apply_ownership(rows, own, keep_codes):
     >>> out = apply_ownership(rows, {1: 'COH', 2: ''}, {'COH'})
     >>> [(r['edge_id'], r['keep'], r['ownership'], r['reason']) for r in out]
     [(1, True, 'COH', 'in_scope'), (2, False, 'UNMATCHED', 'ownership'), (3, False, None, 'ineligible')]
+    >>> out = apply_ownership(rows[:1], {1: 'COH'}, {'COH'}, {'LOCAL', 'MAJOR'}, {1: 'RAMP'})
+    >>> [(r['keep'], r['ownership'], r['reason']) for r in out]
+    [(False, 'COH|RAMP', 'ownership')]
     """
     out = []
     for r in rows:
@@ -1262,7 +1312,10 @@ def apply_ownership(rows, own, keep_codes):
             if r['edge_id'] not in own:
                 raise SystemExit(f"edge {r['edge_id']} is eligible but has no ownership row")
             code = own[r['edge_id']] or 'UNMATCHED'
-            r['ownership'], r['ownership_keep'] = code, code in keep_codes
+            ok = code in keep_codes
+            if ok and road_classes is not None and road_class.get(r['edge_id']) not in road_classes:
+                ok, code = False, f"{code}|{road_class.get(r['edge_id'])}"
+            r['ownership'], r['ownership_keep'] = code, ok
             if r['keep'] and not r['ownership_keep']:
                 r['keep'], r['reason'] = False, 'ownership'
         out.append(r)
@@ -1287,12 +1340,27 @@ def cmd_frame(args):
     rows, report = in_scope_frame(streets, edges_m, ways, tf)
     rule = None
     if args.ownership:
-        own = {int(r['edge_id']): (r['jurisdiction'] or '').strip()
+        own = {int(r['edge_id']): (r[args.ownership_column] or '').strip()
                for r in csv.DictReader(open_text(args.ownership))}
         keep_codes = set(args.ownership_keep.split(','))
-        rows = apply_ownership(rows, own, keep_codes)
-        rule = {'keep_codes': sorted(keep_codes), 'decided_by': args.ownership_decided_by,
+        rcs = set(args.road_classes.split(',')) if args.road_classes else None
+        rclass = {int(r['edge_id']): r['road_class'] for r in csv.DictReader(open_text(args.ownership))}
+        rows = apply_ownership(rows, own, keep_codes, rcs, rclass)
+        rule = {'column': args.ownership_column, 'keep_codes': sorted(keep_codes),
+                'road_classes': sorted(rcs) if rcs else None,
+                'drop_private': args.drop_private, 'decided_by': args.ownership_decided_by,
                 'ownership_csv_sha256': sha256_file(args.ownership)}
+    access_log = Counter()
+    for r in rows:
+        tags = ways.get(r['matched_way'], {}).get('tags', {}) if r['matched_way'] is not None else {}
+        vals = {k: tags.get(k) for k in PRIVATE_KEYS if tags.get(k)}
+        if r['keep']:
+            access_log.update(f'{k}={v}' for k, v in vals.items())
+            if tags.get('ownership'):
+                access_log[f"ownership={tags['ownership']}"] += 1
+        # B2 round 2 (Neon): recorded under the ownership step, Houston only
+        if args.drop_private and r['keep'] and any(v in PRIVATE_VALUES for v in vals.values()):
+            r['keep'], r['reason'] = False, 'osm_private'
     for r in rows:
         st = streets[r['edge_id']]
         tags = ways.get(r['matched_way'], {}).get('tags', {}) if r['matched_way'] is not None else {}
@@ -1312,10 +1380,14 @@ def cmd_frame(args):
     write_json(out / 'frame.json', {
         'city': city, 'open_edges': len(rows), 'kept': sum(r['keep'] for r in rows),
         'kept_km': round(sum(r['length_m'] for r in rows if r['keep']) / 1000, 2),
-        'in_scope_report': report, 'ownership_rule': rule,
+        'in_scope_report': report, 'ownership_rule': rule, 'osm_access_tags_on_kept_before_drop': dict(access_log),
+        'provisional_pending_b2_ratification': bool(args.ownership),
         'by_reason_ownership': {f'{a}|{b}': n for (a, b), n in sorted(tab.items())},
         'kept_by_way_type': dict(Counter(r['way_type'] for r in rows if r['keep'])),
         'kept_with_osm_ref': dict(Counter(f"{r['way_type']}|{r['osm_ref']}" for r in rows if r['keep'] and r['osm_ref'])),
+        'kept_name_audit_report_only': [
+            {k: r[k] for k in ('edge_id', 'way_type', 'length_m', 'osm_name')} for r in rows
+            if r['keep'] and r['osm_name'] and any(w in r['osm_name'].lower() for w in NAME_AUDIT_WORDS)],
         'kept_with_osm_access': dict(Counter(f"{r['way_type']}|{r['osm_access']}" for r in rows
                                              if r['keep'] and r['osm_access'])),
         'frame_csv_sha256': sha256_file(out / 'frame.csv'), 'streets_sha256': sha256_file(args.streets),
@@ -1336,6 +1408,21 @@ RECALL_MIN, REGION_MIN_PRESENT = 0.85, 30
 CHANGE_MAX_DELTA = 0.15
 D1_TRIGGER = 450
 SENS_MAX_CHANGE = 0.10
+
+
+def wilson(k, n, z=1.96):
+    """95% Wilson interval for k of n.
+
+    >>> wilson(90, 100)
+    (0.8256, 0.9448)
+    """
+    if not n:
+        return (None, None)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (round(c - h, 4), round(c + h, 4))
 
 
 def layer_class(b, ambiguous=False):
@@ -1440,7 +1527,7 @@ def cmd_p0h(args):
     layers, metas = {}, {}
     for key in HOUSTON_LAYERS:
         layers[key], metas[key] = _pull_layer_lines(key, boxes, args.work, utm)
-        print(f'{key}: {metas[key]["oids"]} features, {len(layers[key])} lines')
+        print(f'{key}: pulled')
     qca = [e for e in keep if qc[e]['qc_split'] == 'qc_a']
     gaps = {GAP_BRIDGE_M: keep, 0.0: qca, 15.0: qca}
     vals = {(k, g): line_faces({e: edges_m[e] for e in es}, layers[k], 'plan', gap_m=g)
@@ -1469,6 +1556,7 @@ def cmd_p0h(args):
         b = both / n18 if n18 else 0.0
         item2[r] = {'faces': len(fr), 'hpw_present': n22, 'hgac_present': n18, 'both_present': both,
                     'a_P_hgac_given_hpw': round(a, 4), 'b_P_hpw_given_hgac': round(b, 4),
+                    'a_wilson95': wilson(both, n22), 'b_wilson95': wilson(both, n18),
                     'route': region_route(n22, n18, a, b)}
     active = {r: {'both_pass': 'H-L', 'a_only': 'H-L18'}.get(item2[r]['route']) for r in regions}
     # non-binding spatial diagnostic (Neon, B2 consensus): item 2 per fixed 1 km UTM cell, never used for routes
@@ -1480,8 +1568,12 @@ def cmd_p0h(args):
         n22 = sum(pres['hpw2022'][f] for f in fr)
         n18 = sum(pres['hgac2018'][f] for f in fr)
         both = sum(pres['hpw2022'][f] and pres['hgac2018'][f] for f in fr)
-        grid[f'{c[0]}_{c[1]}'] = {'faces': len(fr), 'hpw_present': n22, 'hgac_present': n18, 'both_present': both,
-                                  'a': round(both / n22, 3) if n22 else None, 'b': round(both / n18, 3) if n18 else None}
+        line = sum(1 for f in fr if prim['hpw2022'][f]['built_frac'] > 0)
+        grid[f'{c[0]}_{c[1]}'] = {'kept_streets': len({f[0] for f in fr}), 'faces': len(fr),
+                                  'hpw_line_share': round(line / len(fr), 3), 'hpw_present_share': round(n22 / len(fr), 3),
+                                  'hpw_present': n22, 'hgac_present': n18, 'both_present': both,
+                                  'a': round(both / n22, 3) if n22 else None, 'b': round(both / n18, 3) if n18 else None,
+                                  'low_n': min(n22, n18) < 10}
 
     # per-face route classes
     rc = {f: route_classes(prim['hgac2018'][f], prim['hpw2022'][f]) for f in faces}
@@ -1545,7 +1637,8 @@ def cmd_p0h(args):
                                     'qc_holdout_sha256': sha256_file(args.qc)},
         'faces_csv_sha256': sha256_file(out / 'p0h_faces.csv.gz'),
         'run': run_manifest(sys.argv, frozen=args.frozen)})
-    print(json.dumps({'item2': item2, 'item6': item6, 'trigger': trigger}, indent=1))
+    # No counts on the console: P0-H results stay sealed until Jon ratifies B2 (Neon, B2 round 2)
+    print(f'p0h written to {out} (sealed: open only after B2 ratification)')
 
 
 # =============================================================================================
@@ -1988,6 +2081,10 @@ def main(argv=None):
     s.add_argument('--ownership', help='ownership.csv from the ownership subcommand')
     s.add_argument('--ownership-keep', default='COH', help='comma list of jurisdiction codes to keep')
     s.add_argument('--ownership-decided-by', default='', help='provenance of the keep rule (recorded)')
+    s.add_argument('--ownership-column', default='jurisdiction', choices=('jurisdiction', 'pool'),
+                   help="ownership.csv column the keep codes apply to ('pool': KEEP / COH_EXCLUDED / OTHER)")
+    s.add_argument('--road-classes', help='comma list of matched ROAD_CLASS values to keep (e.g. LOCAL,MAJOR)')
+    s.add_argument('--drop-private', action='store_true', help='drop edges whose matched OSM way is access=private|no')
     s.add_argument('--frozen', action='store_true', help='refuse a dirty tree (gate-of-record run)')
     s.set_defaults(fn=cmd_frame)
     s = sub.add_parser('p0h', help='Houston P0-H items 1-6 + gap sensitivity on the frozen frame (B3/B5)')
