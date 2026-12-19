@@ -1120,6 +1120,15 @@ def cmd_city_qc(args):
     ranks = qc_ranks(strata, args.city)
     total, shortfall = qc_total(len(rows), frac=args.frac, min_per_half=args.min_per_half)
     split = qc_carve(strata, ranks, total)
+    if args.min_per_half:
+        # odd per-stratum quotas put more ranks in QC-a, so grow the prefix until BOTH halves
+        # reach min_per_half (plan 2.4: >= 90 streets per half), still under the 20% cap
+        cap = qc_total(len(rows), min_per_half=10 ** 9)[0]
+        while min(Counter(split.values()).get(h, 0) for h in ('qc_a', 'qc_b')) < args.min_per_half and total < cap:
+            total += 1
+            split = qc_carve(strata, ranks, total)
+        if min(Counter(split.values()).get(h, 0) for h in ('qc_a', 'qc_b')) < args.min_per_half:
+            shortfall = (shortfall or '') + f' halves below {args.min_per_half} at the cap'
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     dens = {r['edge_id']: r['density'] for r in rows}
