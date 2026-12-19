@@ -1,0 +1,85 @@
+{
+ "by_stratum": {
+  "primary|high": {
+   "qc_a": 31,
+   "qc_b": 31,
+   "study": 249
+  },
+  "primary|low": {
+   "qc_a": 30,
+   "qc_b": 30,
+   "study": 238
+  },
+  "primary|mid": {
+   "qc_a": 23,
+   "qc_b": 22,
+   "study": 182
+  },
+  "residential|high": {
+   "qc_a": 167,
+   "qc_b": 167,
+   "study": 1334
+  },
+  "residential|low": {
+   "qc_a": 310,
+   "qc_b": 310,
+   "study": 2481
+  },
+  "residential|mid": {
+   "qc_a": 216,
+   "qc_b": 216,
+   "study": 1731
+  },
+  "secondary|high": {
+   "qc_a": 31,
+   "qc_b": 31,
+   "study": 246
+  },
+  "secondary|low": {
+   "qc_a": 38,
+   "qc_b": 37,
+   "study": 299
+  },
+  "secondary|mid": {
+   "qc_a": 23,
+   "qc_b": 22,
+   "study": 180
+  },
+  "tertiary|high": {
+   "qc_a": 58,
+   "qc_b": 57,
+   "study": 461
+  },
+  "tertiary|low": {
+   "qc_a": 55,
+   "qc_b": 55,
+   "study": 438
+  },
+  "tertiary|mid": {
+   "qc_a": 52,
+   "qc_b": 51,
+   "study": 413
+  }
+ },
+ "city": "dc",
+ "counts": {
+  "qc_a": 1034,
+  "qc_b": 1029,
+  "study": 8252
+ },
+ "density_cuts": [
+  13.7,
+  16.4
+ ],
+ "density_lat0": 38.91200203616599,
+ "frame_streets": 10315,
+ "inputs": {
+  "frame_sha256": "4b06f9e876c6f45197cbbc9644678dabe73c11888ef27f7bc9fad5b10b84ae1c",
+  "streets_sha256": "6d90fe620f3cf636cbe4ec9fe83e71d4aa9b8a043d9d0c1f8ca4aa47b063f648"
+ },
+ "merges": [],
+ "qc_holdout_sha256": "2e32e3ff3a87656c2fddfeb5ed0d2451872836ae85bc038877425283518d9de8",
+ "qc_total": 2063,
+ "seed": 20261218,
+ "shortfall": null
+}

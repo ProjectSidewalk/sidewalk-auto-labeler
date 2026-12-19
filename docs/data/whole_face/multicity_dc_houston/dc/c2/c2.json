@@ -1,0 +1,47 @@
+{
+ "faces": {
+  "in_scope": 20001,
+  "median": 1223
+ },
+ "faces_c2_sha256": "fcc877185e92ce1673f4ea49a93bbba15fa2f35d53556a2c57f2c40540068305",
+ "frame_c2_sha256": "4b06f9e876c6f45197cbbc9644678dabe73c11888ef27f7bc9fad5b10b84ae1c",
+ "inputs": {
+  "frame_sha256": "5e31cafa6449029e39dc3b2037034f08dcf2478ace5074f012dba27cca0a9fa1",
+  "streets_sha256": "6d90fe620f3cf636cbe4ec9fe83e71d4aa9b8a043d9d0c1f8ca4aa47b063f648"
+ },
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "dc-medians",
+   "--frozen",
+   "--streets",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/streets_dc.geojson",
+   "--frame",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/frame/frame.csv",
+   "--work",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/planimetrics",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/c2"
+  ],
+  "git_dirty": false,
+  "git_sha": "485596d7655b340578f555b056136c9db2942e9e",
+  "host": "n3214",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T07:31:48+00:00"
+ },
+ "streets": {
+  "bridge": 137,
+  "dual_carriageway": 1355,
+  "in_scope": 10315,
+  "ineligible": 1101,
+  "median_both": 297,
+  "roundabout": 85,
+  "tunnel": 22,
+  "unmatched": 3
+ }
+}
