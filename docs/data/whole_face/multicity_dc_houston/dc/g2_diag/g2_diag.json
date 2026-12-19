@@ -1,0 +1,62 @@
+{
+ "m2_faces": 248,
+ "osm_x_gis_on_m2": {
+  "partial|osm_none": 35,
+  "full_absent|osm_none": 114,
+  "full_present|full_present": 32,
+  "partial|partial": 29,
+  "unknown|osm_none": 8,
+  "full_absent|full_present": 1,
+  "full_present|osm_none": 15,
+  "partial|full_present": 3,
+  "full_present|partial": 4,
+  "unknown|partial": 1,
+  "full_absent|full_absent": 1,
+  "full_absent|partial": 2,
+  "unknown|full_present": 1,
+  "full_present|unknown": 1,
+  "partial|unknown": 1
+ },
+ "label_landing_2023_station_class": {
+  "partial": {
+   "crossing": 34,
+   "absent": 440,
+   "built": 61,
+   "trim": 46
+  },
+  "full_absent": {
+   "trim": 155,
+   "absent": 1210,
+   "crossing": 20,
+   "built": 15
+  },
+  "full_present": {
+   "built": 266,
+   "trim": 42,
+   "crossing": 6,
+   "absent": 4,
+   "unobserved": 1
+  },
+  "unknown": {
+   "crossing": 13,
+   "absent": 23,
+   "unobserved": 132,
+   "trim": 9,
+   "built": 1
+  }
+ },
+ "sensitivity_on_discordant_m2": {
+  "partial|w5|partial": 65,
+  "partial|w12|partial": 65,
+  "partial|stairs|partial": 68,
+  "partial|canopy_asym|partial": 68,
+  "full_present|w5|full_present": 51,
+  "full_present|w12|full_present": 52,
+  "full_present|stairs|full_present": 52,
+  "full_present|canopy_asym|full_present": 52,
+  "partial|w12|unknown": 2,
+  "partial|w5|full_absent": 3,
+  "partial|w12|full_present": 1,
+  "full_present|w5|partial": 1
+ }
+}
