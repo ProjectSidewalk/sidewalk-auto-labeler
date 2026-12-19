@@ -32,3 +32,10 @@ is listed in `g1_b_plan_gap{0,8}_moved_faces.csv` (706 / 765 faces; whole-face c
   the gate's 40 m floor).
 - Side is one per clipped piece, as plan 2.3 states, by the length-weighted majority of local
   signs (build plan r3 A2 had said per segment; per piece matched SDOT on more faces).
+
+**Jon's decision, 2026-12-18:** the plan recipe goes ahead as is, with the curved-edge gap and the
+moved-face lists on record, plus a **side-ambiguous guard**: a built piece whose length-weighted
+median offset from the PS centerline is under 3 m flags both faces of the edge as unknown
+(`SIDE_AMBIGUOUS_M`). On Seattle it flags 498 faces; one-sided side mismatches fall to 2 / 1,020
+(one is the 7 m edge). Whole-face agreement with SDOT reads 0.972 with the guard, because flagged
+faces count as unknown (`g1_plan_side_ambiguous.json`, `g1_b_plan_gap8_moved_faces_guarded.csv`).

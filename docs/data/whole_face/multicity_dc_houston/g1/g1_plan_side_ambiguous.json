@@ -1,0 +1,187 @@
+{
+ "coverage": {
+  "edges_compared": 14986,
+  "edges_gone": 4175,
+  "edges_recut_since_study": 3230,
+  "max_len_drift_m": 0.05,
+  "study_edges": 22391
+ },
+ "gate": "G1",
+ "inputs": {
+  "sdot": {
+   "path": "../Planning/reference/sidewalk-presence-sdot-study/data/sidewalks.geojson.gz",
+   "sha256": "09de3611672d37ab96ebaae2c7fb421f5a79c57c13c9e95920de1727b65600ec"
+  },
+  "sp_face": {
+   "path": "../Planning/reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz",
+   "sha256": "3768d98ad538d81dbda20c8502649e4755a03a156f64277cb888bb555416a259"
+  },
+  "streets": {
+   "path": "/Users/jonfroehlich/Git/labeler-wt/whole-face-246/streets_seattle.geojson",
+   "sha256": "7444c199f3c7e9c99aa99b57eb0c7e68d6ccc3a0dbae50c04c11284d68a7ae5a"
+  }
+ },
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "g1",
+   "--only",
+   "b_plan_gap0",
+   "b_plan_gap8",
+   "--streets",
+   "/Users/jonfroehlich/Git/labeler-wt/whole-face-246/streets_seattle.geojson",
+   "--sdot",
+   "../Planning/reference/sidewalk-presence-sdot-study/data/sidewalks.geojson.gz",
+   "--sp-face",
+   "../Planning/reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz",
+   "--out",
+   "/Users/jonfroehlich/Git/labeler-wt/whole-face-246/g1_work/guard"
+  ],
+  "git_dirty": true,
+  "git_sha": "180952b67fc342c926517735a1f41bb063c1b8d1",
+  "host": "Jons-MacBook-Pro-3.local",
+  "numpy": "2.5.3",
+  "proj": "9.8.1",
+  "pyproj": "3.8.0",
+  "python": "3.12.14",
+  "seed": null,
+  "shapely": "2.2.0",
+  "time_utc": "2026-12-19T00:03:09+00:00"
+ },
+ "runs": {
+  "b_plan_gap0": {
+   "compare": {
+    "all": {
+     "built_frac_within_0.05": 0.9663352462298145,
+     "curved_built_frac_within_0.05": 0.8758503401360545,
+     "curved_faces": 1176,
+     "curved_whole_face_agree": 0.8818027210884354,
+     "faces": 29972,
+     "truth3_agree": 0.984585613239023,
+     "whole_face_agree": 0.9645669291338582,
+     "whole_face_confusion": {
+      "full_absent->full_absent": 4794,
+      "full_absent->partial": 38,
+      "full_absent->unknown": 76,
+      "full_present->full_absent": 2,
+      "full_present->full_present": 21762,
+      "full_present->partial": 180,
+      "full_present->unknown": 358,
+      "partial->full_absent": 63,
+      "partial->full_present": 146,
+      "partial->partial": 1226,
+      "partial->unknown": 147,
+      "unknown->full_absent": 12,
+      "unknown->full_present": 4,
+      "unknown->partial": 36,
+      "unknown->unknown": 1128
+     }
+    },
+    "gate": {
+     "built_frac_within_0.05": 0.9767269493032908,
+     "curved_built_frac_within_0.05": 0.8875675675675676,
+     "curved_faces": 925,
+     "curved_whole_face_agree": 0.8962162162162162,
+     "faces": 26984,
+     "truth3_agree": 0.9914764304773199,
+     "whole_face_agree": 0.9719833975689297,
+     "whole_face_confusion": {
+      "full_absent->full_absent": 4493,
+      "full_absent->partial": 36,
+      "full_absent->unknown": 54,
+      "full_present->full_absent": 1,
+      "full_present->full_present": 20818,
+      "full_present->partial": 140,
+      "full_present->unknown": 316,
+      "partial->full_absent": 51,
+      "partial->full_present": 92,
+      "partial->partial": 917,
+      "partial->unknown": 66
+     }
+    }
+   },
+   "far_curb_faces": 626,
+   "gap_m": 0.0,
+   "moved_faces": 1072,
+   "recipe": "plan",
+   "seconds": 5.9,
+   "side_ambiguous_faces": 498,
+   "side_check": {
+    "examples": [
+     17079,
+     26832
+    ],
+    "one_sided_straight_edges": 1020,
+    "sign_mismatches": 2
+   }
+  },
+  "b_plan_gap8": {
+   "compare": {
+    "all": {
+     "built_frac_within_0.05": 0.9640664620312291,
+     "curved_built_frac_within_0.05": 0.8715986394557823,
+     "curved_faces": 1176,
+     "curved_whole_face_agree": 0.8826530612244898,
+     "faces": 29972,
+     "truth3_agree": 0.9844187908714801,
+     "whole_face_agree": 0.9635993594021086,
+     "whole_face_confusion": {
+      "full_absent->full_absent": 4794,
+      "full_absent->partial": 38,
+      "full_absent->unknown": 76,
+      "full_present->full_absent": 2,
+      "full_present->full_present": 21768,
+      "full_present->partial": 174,
+      "full_present->unknown": 358,
+      "partial->full_absent": 63,
+      "partial->full_present": 181,
+      "partial->partial": 1191,
+      "partial->unknown": 147,
+      "unknown->full_absent": 12,
+      "unknown->full_present": 4,
+      "unknown->partial": 36,
+      "unknown->unknown": 1128
+     }
+    },
+    "gate": {
+     "built_frac_within_0.05": 0.9743551734361103,
+     "curved_built_frac_within_0.05": 0.8821621621621621,
+     "curved_faces": 925,
+     "curved_whole_face_agree": 0.8972972972972973,
+     "faces": 26984,
+     "truth3_agree": 0.9915134894752445,
+     "whole_face_agree": 0.9713163356062852,
+     "whole_face_confusion": {
+      "full_absent->full_absent": 4493,
+      "full_absent->partial": 36,
+      "full_absent->unknown": 54,
+      "full_present->full_absent": 1,
+      "full_present->full_present": 20824,
+      "full_present->partial": 134,
+      "full_present->unknown": 316,
+      "partial->full_absent": 51,
+      "partial->full_present": 116,
+      "partial->partial": 893,
+      "partial->unknown": 66
+     }
+    }
+   },
+   "far_curb_faces": 626,
+   "gap_m": 8.0,
+   "moved_faces": 1128,
+   "recipe": "plan",
+   "seconds": 5.8,
+   "side_ambiguous_faces": 498,
+   "side_check": {
+    "examples": [
+     17079,
+     26832
+    ],
+    "one_sided_straight_edges": 1020,
+    "sign_mismatches": 2
+   }
+  }
+ },
+ "seconds": 14.4,
+ "verdict_parity": null
+}

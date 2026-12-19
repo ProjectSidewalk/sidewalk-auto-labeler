@@ -80,6 +80,9 @@ PARALLEL_MAX_DEG = 30.0
 GAP_BRIDGE_M = 8.0
 FULL_PRESENT, FULL_ABSENT, ABSENT_EVIDENCE = 0.9, 0.1, 0.5
 FAR_CURB_M = 13.0
+# A built line this close to the PS centerline means a mis-registered centerline: geometry can't
+# side it, so both faces of the edge are side-ambiguous (unknown). Jon, 2026-12-18, after G1 (b).
+SIDE_AMBIGUOUS_M = 3.0
 CURVED_CHORD_RATIO = 0.97
 ELIGIBLE_WAY_TYPES = ('residential', 'tertiary', 'secondary', 'primary')
 MIN_ELIGIBLE_M = 40.0
@@ -663,6 +666,19 @@ def classify_whole_face(built, absent_evidence):
     return 'unknown'
 
 
+def face_class(v):
+    """Whole-face class of a recipe output, honouring the side-ambiguous flag.
+
+    Example:
+
+    >>> face_class({'built_frac': 1.0, 'unimproved_frac': 0, 'side_ambiguous': True})
+    'unknown'
+    """
+    if v.get('side_ambiguous'):
+        return 'unknown'
+    return classify_whole_face(v['built_frac'], v['unimproved_frac'])
+
+
 # --- the study.sql port (G1 parity) -----------------------------------------------------------
 
 def sql_pairs(edge, unit, corridor_m=SQL_CORRIDOR_M, end_m=SQL_END_M, edge_m=None, to_m=None):
@@ -770,7 +786,8 @@ def plan_pieces(edge, line, corridor_m=SQL_CORRIDOR_M, max_deg=PARALLEL_MAX_DEG,
         vote = sum(k[0] * k[4] for k in kept)
         if ov >= min_overlap_m and vote != 0:
             side = side_name(1 if vote > 0 else -1)
-            out.extend((side, lo, hi, lat, ln) for _, lo, hi, lat, ln in kept)
+            piece_lat = weighted_median([k[3] for k in kept], [k[4] for k in kept])
+            out.extend((side, lo, hi, lat, ln, piece_lat) for _, lo, hi, lat, ln in kept)
     return out
 
 
@@ -878,6 +895,7 @@ def line_faces(edges_m, lines_m, recipe, gap_m=0.0, edges_d=None, lines_d=None, 
         iv = {('left', 'built'): [], ('right', 'built'): [], ('left', 'unimproved'): [],
               ('right', 'unimproved'): []}
         lat = {'left': ([], []), 'right': ([], [])}
+        ambiguous = False
         for j in tree.query(e, predicate='dwithin', distance=SQL_END_M + 15):
             cls, ln = lines_m[j]
             if recipe == 'sql':
@@ -887,8 +905,10 @@ def line_faces(edges_m, lines_m, recipe, gap_m=0.0, edges_d=None, lines_d=None, 
                     side, flo, fhi = r
                     iv[(side, cls)].append((flo * L, fhi * L))
             else:
-                for side, lo, hi, lat_m, seg_len in plan_pieces(e, ln):
+                for side, lo, hi, lat_m, seg_len, piece_lat in plan_pieces(e, ln):
                     iv[(side, cls)].append((lo, hi))
+                    if cls == 'built' and piece_lat < SIDE_AMBIGUOUS_M:
+                        ambiguous = True
                     if cls == 'built':
                         lat[side][0].append(lat_m)
                         lat[side][1].append(seg_len)
@@ -897,7 +917,8 @@ def line_faces(edges_m, lines_m, recipe, gap_m=0.0, edges_d=None, lines_d=None, 
             u, _ = face_values(L, iv[(side, 'unimproved')], gap_m)
             med = weighted_median(*lat[side]) if recipe == 'plan' else None
             out[(eid, side)] = {'built_frac': b, 'unimproved_frac': u, 'lateral_m': med,
-                                'far_curb': bool(med is not None and med > FAR_CURB_M)}
+                                'far_curb': bool(med is not None and med > FAR_CURB_M),
+                                'side_ambiguous': ambiguous}
     return out
 
 
@@ -1137,7 +1158,7 @@ def g1_compare(ours, sp_rows, streets, edges_m):
             sb, su = float(r['built_frac']), float(r['unimproved_frac'])
             n += 1
             agree3 += classify_truth3(o['built_frac'], o['unimproved_frac']) == r['truth3']
-            a, b = classify_whole_face(sb, su), classify_whole_face(o['built_frac'], o['unimproved_frac'])
+            a, b = classify_whole_face(sb, su), face_class(o)
             agree_wf += a == b
             conf[(a, b)] += 1
             ok = abs(o['built_frac'] - sb) <= 0.05
@@ -1169,6 +1190,8 @@ def g1_side_check(ours, sp_rows, edges_m):
             continue
         for side, other in (('left', 'right'), ('right', 'left')):
             if s[side] >= 0.9 and s[other] < 0.1:
+                if ours[(eid, side)].get('side_ambiguous'):
+                    continue
                 n += 1
                 if not (ours[(eid, side)]['built_frac'] > ours[(eid, other)]['built_frac']):
                     bad += 1
@@ -1187,7 +1210,7 @@ def g1_moved_faces(ours, sp_rows, edges_m):
             continue
         o = ours[(eid, r['ps_side'])]
         sb, su = float(r['built_frac']), float(r['unimproved_frac'])
-        a, b = classify_whole_face(sb, su), classify_whole_face(o['built_frac'], o['unimproved_frac'])
+        a, b = classify_whole_face(sb, su), face_class(o)
         d = o['built_frac'] - sb
         if a != b or abs(d) > 0.05:
             out.append({'face_uid': face_uid('seattle', eid, r['ps_side']), 'len_m': round(float(r['len_m']), 1),
@@ -1252,6 +1275,7 @@ def cmd_g1(args):
                       'side_check': g1_side_check(ours, sp_rows, edges_m), 'seconds': round(time.time() - t1, 1)}
         if recipe == 'plan':
             runs[name]['far_curb_faces'] = sum(v['far_curb'] for v in ours.values())
+            runs[name]['side_ambiguous_faces'] = sum(v['side_ambiguous'] for v in ours.values())
             moved = g1_moved_faces(ours, sp_rows, edges_m)
             runs[name]['moved_faces'] = len(moved)
             write_moved(Path(args.out) / f'g1_{name}_moved_faces.csv', moved)
@@ -1402,6 +1426,9 @@ def _selftest_scenes():
     check('curved edge side', fc[(1, 'left')]['built_frac'] > 0.9 and fc[(1, 'right')]['built_frac'] == 0)
     far = line_faces({1: e}, [('built', LineString([(0, 15), (100, 15)]))], 'plan', 0.0)
     check('far_curb flag', far[(1, 'left')]['far_curb'] and not f[(1, 'left')]['far_curb'])
+    amb = line_faces({1: e}, [('built', LineString([(0, 1.5), (100, 1.5)]))], 'plan', 0.0)
+    check('side-ambiguous flag', amb[(1, 'left')]['side_ambiguous'] and amb[(1, 'right')]['side_ambiguous']
+          and face_class(amb[(1, 'left')]) == 'unknown' and not f[(1, 'left')]['side_ambiguous'])
     sq = line_faces({1: e}, [('built', LineString([(0, 6), (100, 6)])), ('unimproved', LineString([(0, -6), (100, -6)]))],
                     'sql', 0.0)
     check('sql parity scene', sq[(1, 'left')]['built_frac'] == 1.0 and sq[(1, 'right')]['unimproved_frac'] == 1.0)
