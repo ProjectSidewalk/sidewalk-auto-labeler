@@ -1399,6 +1399,84 @@ def cmd_frame(args):
 
 
 # =============================================================================================
+# Pulls with manifests: PS streets (any city) and DC Planimetrics (build plan B1 / C1)
+# =============================================================================================
+
+PS_SERVERS = {'dc': 'https://sidewalk-dc.cs.washington.edu', 'houston': 'https://sidewalk-houston.cs.washington.edu'}
+PS_STREETS_API = '/v3/api/streets?filetype=geojson&utm_source=team'
+DC_PLANIMETRICS = 'https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Planimetrics_{year}/MapServer/{layer}'
+DC_YEARS = (2019, 2021, 2023)
+DC_LAYERS = {'sidewalks': 11, 'roads': 10, 'obstructed': 7}
+
+
+def cmd_streets(args):
+    """Pull a city's PS /v3/api/streets geojson (every status) with a manifest entry."""
+    url = PS_SERVERS[args.city] + PS_STREETS_API
+    body = requests_http(timeout=600)('GET', url, {})
+    g = json.loads(body)
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(body)
+    n = len(g['features'])
+    write_json(out.with_suffix('.manifest.json'), {'pull': pull_entry(url, {}, body, n),
+                                                   'status': dict(Counter(f['properties'].get('status') for f in g['features'])),
+                                                   'run': run_manifest(sys.argv)})
+    print(f'streets {args.city}: {n} edges -> {out}')
+
+
+def domain_diff(doms):
+    """Coded-domain parity across vintages: {field: {code: {year: name}}} for every code whose
+    name differs or that is missing in some year.
+
+    >>> domain_diff({2019: {'F': {'1': 'a'}}, 2023: {'F': {'1': 'a', '2': 'b'}}})
+    {'F': {'2': {2019: None, 2023: 'b'}}}
+    """
+    out = {}
+    fields = sorted({f for d in doms.values() for f in d})
+    for f in fields:
+        codes = sorted({c for d in doms.values() for c in d.get(f, {})})
+        for c in codes:
+            names = {y: doms[y].get(f, {}).get(c) for y in sorted(doms)}
+            if len(set(names.values())) > 1:
+                out.setdefault(f, {})[c] = names
+    return out
+
+
+def cmd_planimetrics(args):
+    """C1: pull DC Planimetrics Sidewalks (11), Roads (10), Obstructed (7) for 2019/2021/2023,
+    whole city, in EPSG:26985, resumable OID batches under --work; record schema parity (coded
+    domains per layer across vintages) and FEATURECODE value counts. Geometry stays in the
+    batch caches, which the ray-caster reads."""
+    http = requests_http()
+    rep = {'layers': {}, 'parity': {}}
+    for name, lid in DC_LAYERS.items():
+        doms, vals = {}, {}
+        for y in DC_YEARS:
+            lay = ArcGISLayer(DC_PLANIMETRICS.format(year=y, layer=lid), http,
+                              cache_dir=Path(args.work) / f'{name}_{y}', batch=500)
+            check_source_crs(lay.wkid, 'metre')
+            if lay.geometry_type != 'esriGeometryPolygon':
+                raise SystemExit(f'{lay.url}: expected polygons, got {lay.geometry_type}')
+            oids = lay.object_ids()
+            fields = [f['name'] for f in lay.meta.get('fields', [])]
+            want = [lay.oid_field] + [f for f in ('FEATURECODE', 'CAPTUREACTION', 'DESCRIPTION') if f in fields]
+            feats = lay.fetch(oids, 26985, out_fields=','.join(want))
+            doms[y] = lay.coded_domains()
+            vals[y] = dict(Counter(str(a.get('FEATURECODE')) for a, _ in feats))
+            rep['layers'][f'{name}_{y}'] = {'url': lay.url, 'name': lay.meta.get('name'), 'wkid': lay.wkid,
+                                            'features': len(feats), 'null_geometry': sum(g is None for _, g in feats),
+                                            'fields': fields, 'coded_domains': doms[y], 'featurecode_counts': vals[y],
+                                            'pulls': lay.pulls}
+            print(f'{name} {y}: {len(feats)} features')
+        rep['parity'][name] = {'domain_diff': domain_diff(doms),
+                               'codes_seen_not_in_domain': {y: sorted(set(vals[y]) - set(doms[y].get('FEATURECODE', {})))
+                                                            for y in DC_YEARS}}
+    rep['run'] = run_manifest(sys.argv)
+    write_json(Path(args.out) / 'planimetrics.json', rep)
+    print(json.dumps(rep['parity'], indent=1))
+
+
+# =============================================================================================
 # P0-H: the Houston pre-flight (plan 2.3 items 1-6; build plan B3, B5)
 # =============================================================================================
 
@@ -2087,6 +2165,14 @@ def main(argv=None):
     s.add_argument('--drop-private', action='store_true', help='drop edges whose matched OSM way is access=private|no')
     s.add_argument('--frozen', action='store_true', help='refuse a dirty tree (gate-of-record run)')
     s.set_defaults(fn=cmd_frame)
+    s = sub.add_parser('streets', help='pull a city PS /v3/api/streets geojson with a manifest')
+    s.add_argument('--city', required=True, choices=sorted(PS_SERVERS))
+    s.add_argument('--out', required=True, help='output .geojson path')
+    s.set_defaults(fn=cmd_streets)
+    s = sub.add_parser('planimetrics', help='DC C1: pull the 9 Planimetrics layer-vintages + schema parity')
+    s.add_argument('--work', required=True, help='batch cache dir (resumable)')
+    s.add_argument('--out', required=True)
+    s.set_defaults(fn=cmd_planimetrics)
     s = sub.add_parser('p0h', help='Houston P0-H items 1-6 + gap sensitivity on the frozen frame (B3/B5)')
     s.add_argument('--streets', required=True)
     s.add_argument('--frame', required=True, help='frame.csv from the frame subcommand')
