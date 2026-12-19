@@ -1477,6 +1477,187 @@ def cmd_planimetrics(args):
 
 
 # =============================================================================================
+# DC: per-face median rule (C2) and the ray-caster run (C4/C5); geometry from the C1 batch caches
+# =============================================================================================
+
+def load_planimetrics(work, layer, year, codes=None):
+    """[(FEATURECODE, metric polygon)] from the C1 batch caches of one layer-vintage (EPSG:26985)."""
+    out = []
+    files = sorted((Path(work) / f'{layer}_{year}').glob('batch_*.json'))
+    if not files:
+        raise SystemExit(f'no C1 batches for {layer}_{year} under {work}')
+    for f in files:
+        for ft in json.loads(f.read_bytes()).get('features', []):
+            code = ft.get('attributes', {}).get('FEATURECODE')
+            code = int(code) if code is not None else None
+            if codes is not None and code not in codes:
+                continue
+            g = esri_to_shapely(ft.get('geometry'), 'esriGeometryPolygon')
+            if g is not None and not g.is_empty:
+                out.append((code, g))
+    return out
+
+
+class LayerIndex:
+    """STRtree over one set of polygons; `local(geom, d)` = the union of those within d of geom, so
+    seams between adjacent polygons vanish (plan 2.2 dissolve, done per edge neighbourhood: every ray
+    stays within 4 m snap + 42 m of its edge, so a 50 m neighbourhood holds all it can touch)."""
+
+    def __init__(self, polys):
+        from shapely.strtree import STRtree
+        self.polys = [g for _, g in polys]
+        self.tree = STRtree(self.polys) if self.polys else None
+
+    def local(self, geom, d):
+        from shapely.ops import unary_union
+        if self.tree is None:
+            return None
+        idx = self.tree.query(geom, predicate='dwithin', distance=d)
+        return unary_union([self.polys[i] for i in idx]) if len(idx) else None
+
+
+NEIGHBOURHOOD_M = 50.0
+
+
+def cmd_dc_medians(args):
+    """C2: per-face median rule. Median polygons (1055/1058/1092) from the UNION of 2019/2021/2023;
+    a face with one within 15 m on its side is dropped; a street with both faces dropped leaves the
+    frame (frame_c2.csv keep=False, reason median_both) before city-qc. Writes faces_c2.csv + json."""
+    from shapely.geometry import LineString
+    import gis_face_raycast as rc
+    tf = transformer('EPSG:4326', CITY_CRS['dc'])
+    streets = load_ps_streets(args.streets)
+    rows = list(csv.DictReader(open_text(args.frame)))
+    med = LayerIndex([p for y in DC_YEARS for p in load_planimetrics(args.work, 'roads', y, rc.MEDIAN_CODES)])
+    faces, out = [], []
+    for r in rows:
+        r = dict(r)
+        if r['keep'] == 'True':
+            e = int(r['edge_id'])
+            em = to_metric(LineString(streets[e]['coords']), tf)
+            loc = med.local(em, 15.0)
+            drops = {sd: rc.median_side_drop(em, sd, loc) for sd in ('left', 'right')}
+            for sd in ('left', 'right'):
+                faces.append({'face_uid': face_uid('dc', e, sd), 'edge_id': e, 'side': sd,
+                              'keep': not drops[sd], 'reason': 'median' if drops[sd] else 'in_scope'})
+            if all(drops.values()):
+                r['keep'], r['reason'] = False, 'median_both'
+        out.append(r)
+    assert_unique([f['face_uid'] for f in faces], 'face_uid')
+    o = Path(args.out)
+    o.mkdir(parents=True, exist_ok=True)
+    with open(o / 'frame_c2.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(out[0]))
+        w.writeheader()
+        w.writerows(out)
+    with open(o / 'faces_c2.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(faces[0]))
+        w.writeheader()
+        w.writerows(faces)
+    write_json(o / 'c2.json', {'faces': dict(Counter(f['reason'] for f in faces)),
+                               'streets': dict(Counter(r['reason'] for r in out)),
+                               'frame_c2_sha256': sha256_file(o / 'frame_c2.csv'),
+                               'faces_c2_sha256': sha256_file(o / 'faces_c2.csv'),
+                               'inputs': {'frame_sha256': sha256_file(args.frame), 'streets_sha256': sha256_file(args.streets)},
+                               'run': run_manifest(sys.argv, frozen=args.frozen)})
+    print(f"dc-medians: faces {dict(Counter(f['reason'] for f in faces))}; streets {dict(Counter(r['reason'] for r in out))}")
+
+
+def _raycast_worker(job):
+    """One edge, all vintages: returns per-face rows. job = (edge_id, coords, faces_kept, years, variants)."""
+    from shapely.geometry import LineString
+    import gis_face_raycast as rc
+    e, coords, sides, years = job
+    em = to_metric(LineString(coords), _RC['tf'])
+    rows = []
+    per = {}
+    for y in years:
+        L = {k: _RC['idx'][(k, y)].local(em, NEIGHBOURHOOD_M) for k in ('carriageway', 'sidewalk', 'stairs', 'drive', 'obstructed')}
+        variants = rc.SENSITIVITY_VARIANTS if y == 2023 else {'primary': {}}
+        for sd in sides:
+            r = rc.cast_face(em, sd, L, variants)
+            per[(sd, y)] = r
+    for sd in sides:
+        row = {'face_uid': face_uid('dc', e, sd), 'edge_id': e, 'side': sd, 'length_m': round(em.length, 1)}
+        vint = {}
+        for y in years:
+            r = per[(sd, y)]
+            for v, cnt in r['classes'].items():
+                bf, ae, cl = rc.face_from_counts(cnt)
+                tag = f'{y}' if v == 'primary' else f'{y}_{v}'
+                row.update({f'class_{tag}': cl, f'built_frac_{tag}': None if bf is None else round(bf, 4),
+                            f'absent_ev_{tag}': None if ae is None else round(ae, 4)})
+                if v == 'primary':
+                    row.update({f'n_{y}': r['n'], **{f'{k}_{y}': cnt.get(k, 0) for k in ('built', 'absent', 'crossing', 'unobserved')}})
+                    vint[y] = (bf, cl)
+            if y == 2023:
+                row['far_curb'] = bool(r['far_curb_share'] is not None and r['far_curb_share'] > 0.5)
+                row['far_curb_share'] = None if r['far_curb_share'] is None else round(r['far_curb_share'], 3)
+        row['changed'] = rc.vintage_changed(vint)
+        rows.append(row)
+    return rows
+
+
+_RC = {}
+
+
+def _raycast_init(work, years):
+    import gis_face_raycast as rc
+    _RC['tf'] = transformer('EPSG:4326', CITY_CRS['dc'])
+    _RC['idx'] = {}
+    for y in years:
+        roads = load_planimetrics(work, 'roads', y)
+        walks = load_planimetrics(work, 'sidewalks', y)
+        _RC['idx'][('carriageway', y)] = LayerIndex([p for p in roads if p[0] in rc.CARRIAGEWAY_CODES])
+        _RC['idx'][('drive', y)] = LayerIndex([p for p in roads if p[0] in rc.DRIVE_CODES])
+        _RC['idx'][('sidewalk', y)] = LayerIndex([p for p in walks if p[0] in rc.SIDEWALK_CODES])
+        _RC['idx'][('stairs', y)] = LayerIndex([p for p in walks if p[0] in rc.STAIRS_CODES])
+        _RC['idx'][('obstructed', y)] = LayerIndex(load_planimetrics(work, 'obstructed', y))
+
+
+def cmd_raycast(args):
+    """C4/C5: ray-cast the kept faces of the chosen split (QC-a first, build plan C5) for every vintage;
+    2023 also runs the sensitivity variants. Writes raycast_<split>.csv.gz + json."""
+    import multiprocessing as mp
+    streets = load_ps_streets(args.streets)
+    faces = [f for f in csv.DictReader(open_text(args.faces)) if f['keep'] == 'True']
+    qc = {int(r['edge_id']): r['qc_split'] for r in csv.DictReader(open_text(args.qc))}
+    want = set(args.split.split(','))
+    by_edge = defaultdict(list)
+    for f in faces:
+        e = int(f['edge_id'])
+        if qc.get(e) in want:
+            by_edge[e].append(f['side'])
+    years = DC_YEARS
+    jobs = [(e, streets[e]['coords'], sorted(by_edge[e]), years) for e in sorted(by_edge)]
+    if args.limit:
+        jobs = jobs[:args.limit]
+    print(f'raycast: {len(jobs)} edges, {sum(len(j[2]) for j in jobs)} faces, splits {sorted(want)}', flush=True)
+    rows = []
+    with mp.get_context('fork').Pool(args.workers, initializer=_raycast_init, initargs=(args.work, years)) as pool:
+        for k, r in enumerate(pool.imap(_raycast_worker, jobs, chunksize=8)):
+            rows.extend(r)
+            if (k + 1) % 500 == 0:
+                print(f'  {k + 1}/{len(jobs)} edges', flush=True)
+    assert_unique([r['face_uid'] for r in rows], 'face_uid')
+    o = Path(args.out)
+    o.mkdir(parents=True, exist_ok=True)
+    tag = args.split.replace(',', '+')
+    path = o / f'raycast_{tag}.csv.gz'
+    cols = sorted({k for r in rows for k in r}, key=lambda k: (k not in ('face_uid', 'edge_id', 'side', 'length_m'), k))
+    with gzip.open(path, 'wt', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=cols)
+        w.writeheader()
+        w.writerows(rows)
+    write_json(o / f'raycast_{tag}.json', {
+        'faces': len(rows), 'class_2023': dict(Counter(r['class_2023'] for r in rows)),
+        'changed': sum(r['changed'] for r in rows), 'csv_sha256': sha256_file(path),
+        'inputs': {'faces_sha256': sha256_file(args.faces), 'qc_sha256': sha256_file(args.qc)},
+        'run': run_manifest(sys.argv, frozen=args.frozen)})
+    print(f'raycast written: {path}')
+
+
+# =============================================================================================
 # P0-H: the Houston pre-flight (plan 2.3 items 1-6; build plan B3, B5)
 # =============================================================================================
 
@@ -2115,6 +2296,11 @@ def _selftest_scenes():
 def cmd_selftest(args):
     res = doctest.testmod(sys.modules[__name__], optionflags=doctest.ELLIPSIS)
     fails = _selftest_scenes()
+    import gis_face_raycast as rc
+    res_rc = doctest.testmod(rc, optionflags=doctest.ELLIPSIS)
+    fails += rc.selftest_scenes()
+    if res_rc.failed:
+        fails.append(f'gis_face_raycast doctests {res_rc.failed} failed')
     try:
         import whole_face
         res2 = doctest.testmod(whole_face, optionflags=doctest.ELLIPSIS)
@@ -2173,6 +2359,24 @@ def main(argv=None):
     s.add_argument('--work', required=True, help='batch cache dir (resumable)')
     s.add_argument('--out', required=True)
     s.set_defaults(fn=cmd_planimetrics)
+    s = sub.add_parser('dc-medians', help='DC C2: per-face median rule; streets with no face left leave the frame')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--frame', required=True)
+    s.add_argument('--work', required=True, help='C1 planimetrics batch dir')
+    s.add_argument('--out', required=True)
+    s.add_argument('--frozen', action='store_true')
+    s.set_defaults(fn=cmd_dc_medians)
+    s = sub.add_parser('raycast', help='DC C4/C5: ray-cast kept faces of a QC split for all vintages')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--faces', required=True, help='faces_c2.csv')
+    s.add_argument('--qc', required=True, help='qc_holdout.csv')
+    s.add_argument('--split', default='qc_a', help='comma list of qc_split values (qc_a first; study later)')
+    s.add_argument('--work', required=True, help='C1 planimetrics batch dir')
+    s.add_argument('--out', required=True)
+    s.add_argument('--workers', type=int, default=4)
+    s.add_argument('--limit', type=int, default=0, help='first N edges only (smoke test)')
+    s.add_argument('--frozen', action='store_true')
+    s.set_defaults(fn=cmd_raycast)
     s = sub.add_parser('p0h', help='Houston P0-H items 1-6 + gap sensitivity on the frozen frame (B3/B5)')
     s.add_argument('--streets', required=True)
     s.add_argument('--frame', required=True, help='frame.csv from the frame subcommand')
