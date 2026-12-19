@@ -1,0 +1,35 @@
+{
+ "pull": {
+  "bytes": 16124361,
+  "features": 14194,
+  "fetched_utc": "2026-12-19T06:46:18+00:00",
+  "params": {},
+  "sha256": "6d90fe620f3cf636cbe4ec9fe83e71d4aa9b8a043d9d0c1f8ca4aa47b063f648",
+  "url": "https://sidewalk-dc.cs.washington.edu/v3/api/streets?filetype=geojson&utm_source=team"
+ },
+ "run": {
+  "argv": [
+   "scripts/gis_face_truth.py",
+   "streets",
+   "--city",
+   "dc",
+   "--out",
+   "/gscratch/scrubbed/jfroehli/wf-cities-2026-12/dc/raw/streets_dc.geojson"
+  ],
+  "git_dirty": false,
+  "git_sha": "eb1555732ef11d761505f98c2411cdbd9079d794",
+  "host": "n3042",
+  "numpy": "2.2.6",
+  "proj": "9.6.2",
+  "pyproj": "3.7.1",
+  "python": "3.10.20",
+  "seed": null,
+  "shapely": "2.1.2",
+  "time_utc": "2026-12-19T06:46:22+00:00"
+ },
+ "status": {
+  "disabled": 53,
+  "no_imagery": 826,
+  "open": 13315
+ }
+}
