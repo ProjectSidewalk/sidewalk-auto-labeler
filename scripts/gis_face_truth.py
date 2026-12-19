@@ -1107,6 +1107,99 @@ def _spatial_match(e, ids, ways_m, tree):
 
 
 # =============================================================================================
+# Ownership (Houston, plan 2.3 / P0-H item 4; build plan B2)
+# =============================================================================================
+
+OWN_MATCH_M, OWN_MATCH_DEG, OWN_MIN_OVERLAP = 15.0, 15.0, 0.5
+HOUSTON_LINKS = 'https://geogimsms.houstontx.gov/arcgis/rest/services/DIR/LandbaseandRoads_gx/MapServer/12'
+
+
+def region_boxes(streets, ids, pad_deg=0.002):
+    """One lng/lat envelope per PS region over the given edges (not one outer bbox)."""
+    by = defaultdict(list)
+    for e in ids:
+        by[streets[e]['region_id']].extend(streets[e]['coords'])
+    return {r: {'xmin': min(x for x, _ in c) - pad_deg, 'ymin': min(y for _, y in c) - pad_deg,
+                'xmax': max(x for x, _ in c) + pad_deg, 'ymax': max(y for _, y in c) + pad_deg}
+            for r, c in sorted(by.items(), key=lambda kv: str(kv[0]))}
+
+
+def match_centerline(e, cands):
+    """Best centerline for a metric edge: candidates [(attrs, metric line)] within 15 m whose
+    local bearing is within 15 deg along >= 50% of the edge (sampled every 5 m; a sample counts
+    only where its perpendicular foot lies inside the candidate, so line ends don't overreach). Returns
+    (attrs, overlap share) of the best, or (None, best share).
+
+    Example:
+
+    >>> from shapely.geometry import LineString
+    >>> e = LineString([(0, 0), (100, 0)])
+    >>> c = [({'J': 'COH'}, LineString([(-5, 3), (60, 3)])), ({'J': 'X'}, LineString([(0, 40), (100, 40)])),
+    ...      ({'J': 'COH-2'}, LineString([(50, 2), (140, 2)]))]
+    >>> a, share = match_centerline(e, c)
+    >>> a['J'], share
+    ('COH', 0.5714)
+    """
+    n = max(2, int(e.length // 5) + 1)
+    pts = [e.interpolate(e.length * k / (n - 1)) for k in range(n)]
+    best = (None, 0.0)
+    for attrs, ln in cands:
+        hit = 0
+        for k, p in enumerate(pts):
+            t = ln.project(p)
+            if 0 < t < ln.length and ln.distance(p) <= OWN_MATCH_M and _undirected_diff(
+                    _local_bearing(e, e.length * k / (n - 1)), _local_bearing(ln, ln.project(p))) <= OWN_MATCH_DEG:
+                hit += 1
+        share = round(hit / n, 4)
+        if share > best[1]:
+            best = (attrs, share)
+    return best if best[1] >= OWN_MIN_OVERLAP else (None, best[1])
+
+
+def cmd_ownership(args):
+    """Pull the City centerline Links layer over per-region boxes of the PS frame and match
+    each open PS edge to it; writes ownership.csv (edge_id, jurisdiction, share) + manifest.
+    Read-only; the rule built on it is decided with Jon (build plan B2)."""
+    from shapely.geometry import LineString
+    from shapely.strtree import STRtree
+    city = args.city
+    tf = transformer('EPSG:4326', CITY_CRS[city])
+    streets = load_ps_streets(args.streets)
+    ids = sorted(e for e, st in streets.items() if st['status'] == 'open')
+    lay = ArcGISLayer(args.url, requests_http(), cache_dir=Path(args.work) / 'links_batches')
+    check_source_crs(lay.wkid)
+    oids = set()
+    for r, box in region_boxes(streets, ids).items():
+        oids.update(lay.object_ids(geometry=box, in_sr=4326))
+    oids = sorted(oids)
+    utm = int(CITY_CRS[city].split(':')[1])
+    feats = lay.fetch(oids, utm, out_fields='OBJECTID,JURISDICTI,ROAD_CLASS,FULL_NAME')
+    lines = [(a, g) for a, g in feats if g is not None and g.geom_type == 'LineString']
+    tree = STRtree([g for _, g in lines])
+    rows = []
+    for e in ids:
+        em = to_metric(LineString(streets[e]['coords']), tf)
+        cands = [lines[j] for j in tree.query(em, predicate='dwithin', distance=OWN_MATCH_M)]
+        a, share = match_centerline(em, cands)
+        rows.append({'edge_uid': edge_uid(city, e), 'edge_id': e, 'way_type': streets[e]['way_type'],
+                     'length_m': round(em.length, 1), 'region_id': streets[e]['region_id'],
+                     'jurisdiction': None if a is None else (a.get('JURISDICTI') or '').strip() or 'BLANK',
+                     'road_class': None if a is None else a.get('ROAD_CLASS'), 'share': share})
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    with open(out / 'ownership.csv', 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+    tab = Counter((r['jurisdiction'] or 'UNMATCHED', r['way_type']) for r in rows)
+    write_json(out / 'ownership.json', {'url': args.url, 'oids': len(oids), 'lines': len(lines),
+                                        'edges': len(rows), 'by_jurisdiction_way_type': {f'{j}|{w}': n for (j, w), n in sorted(tab.items())},
+                                        'pulls': lay.pulls, 'run': run_manifest(sys.argv)})
+    for (j, w), n in sorted(tab.items(), key=lambda kv: -kv[1]):
+        print(f'  {j:10s} {w:12s} {n}')
+
+
+# =============================================================================================
 # G1: the line port against SDOT's committed sp_face.csv.gz
 # =============================================================================================
 
@@ -1531,6 +1624,13 @@ def main(argv=None):
     s.add_argument('--max-len-drift-m', type=float, default=0.05,
                    help='skip edges whose geodesic length moved more than this since the study (re-cut)')
     s.set_defaults(fn=cmd_g1)
+    s = sub.add_parser('ownership', help='match open PS edges to the City centerline jurisdiction (Houston B2)')
+    s.add_argument('--city', default='houston')
+    s.add_argument('--streets', required=True)
+    s.add_argument('--url', default=HOUSTON_LINKS)
+    s.add_argument('--work', required=True, help='batch cache dir (resumable)')
+    s.add_argument('--out', required=True)
+    s.set_defaults(fn=cmd_ownership)
     s = sub.add_parser('selftest', help='offline synthetic checks')
     s.set_defaults(fn=cmd_selftest)
     args = ap.parse_args(argv)
