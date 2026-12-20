@@ -114,3 +114,20 @@ the cheapest way to size it. O1 on its own is unlikely to pass.
 - `g2_diag/capture_dates.sql` and the sha256 of its extract are here. The extract itself is in
   `~/Git/labeler-wt/whole-face-246/g2_diag/`.
 - Labels are keyed `dc:<label_id>` in all code. The raw extracts stay off git.
+
+## Update 2026-12-20: O0 under way
+Jon: "go with the recommendations that you and Neon agree on", i.e. O0 first. Nothing else in DC has run.
+- Sheet: `scripts/dc_g2_spotcheck.py` (plan on klone job 44435987, render, sheet), output in
+  `~/Git/labeler-wt/whole-face-246/dc_spotcheck/index.html`. Plan: `g2_spotcheck/spotcheck_plan.csv`.
+- Strata reproduced exactly (OSM full present 32, none 15, partial 4, unknown 1). Sampled: all of none, partial
+  and unknown, and 10 of full present (seed 246). That makes 30 faces; 27 have an interior label (3 have only
+  corner-trim labels).
+- 39 cards, blind to date and role: 13 are the label's own panorama (2011-2015). Google no longer serves the label's
+  panorama for the other 14 faces. 26 are the newest panorama in the location's GSV history (2012-05 to 2026-09,
+  mostly 2024-2026).
+- Reading: historical no + current yes = built after the pano; no + no = 2023 GIS false present; historical yes =
+  label error or wrong face. For the 14 faces without a historical card, only "is there a sidewalk now" is answered.
+- Found on the way: Google has turned down `GeoPhotoService.SingleImageSearch`, the lat/lng lookup behind
+  streetlevel 0.12.x `find_panorama`; 0.13.0 works. No production path in this repo calls it (by-id lookups and
+  tiles still work); the sheet was rendered from a scratch venv with 0.13.0.
+- Do not open `dc_spotcheck/cards.csv` (card -> face and role) until the verdicts are exported.
