@@ -57,8 +57,8 @@ G5's S_D slot keeps its full size.
 2. **G5:** your blind audit of Houston, at the stricter bar for H-L18 (≤ 1 of 16 flip + part on random full-absent
    faces).
 3. **D1 email:** the plan says to send it when P0-H is favourable. Under H-L18 the 450 bar is already met, so the
-   email improves the truth (2022 surveyed extent, H-T) rather than rescuing the city. Both Neon's and my reading is
-   that it is still worth one email.
+   email improves the truth (2022 surveyed extent, H-T) rather than rescuing the city. My reading (not put to Neon)
+   is that it is still worth one email.
 
 ## D1 email draft (Jon to send; nothing has been sent)
 > **To:** Houston Public Works, Sidewalk Program / GIS (or HITS/DTS GIS)
