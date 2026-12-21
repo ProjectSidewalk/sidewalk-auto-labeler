@@ -132,28 +132,55 @@ Jon: "go with the recommendations that you and Neon agree on", i.e. O0 first. No
   tiles still work); the sheet was rendered from a scratch venv with 0.13.0.
 - Do not open `dc_spotcheck/cards.csv` (card -> face and role) until the verdicts are exported.
 
-## O0 result, 2026-12-21 (Jon's blind verdicts, scored after export)
+## O0 result, 2026-12-21 (Jon's blind verdicts, scored after export, then sanity-checked)
 Verdicts: `g2_spotcheck/verdicts.json` (exported 2026-12-21T14:28Z, items sha 030e998f67069de9); the card key
 `g2_spotcheck/cards.csv` was opened only after export. 39 cards, 27 faces, 9 notes, 7 cards "looked around".
+A first score (commit db3f317) is withdrawn: its note match missed "abruptly end in" (face 1663), and it took the
+verdicts at face value where the sanity check below finds they answer a different question.
 
-**Now (newest pano, one per face):** sidewalk on 26 of 27 faces. The exception, `dc:22484:left` (2022-07, 2.8 m),
-has a sidewalk that stops at the label. So a 2023 GIS false present is rare: at most 1/27 here, and that one is a
-partial face, not a face with no sidewalk.
+### Sanity check (Claude, looking at the 16 cards that are historical, noted or "no sidewalk")
+- **The rubric asked about the spot under the ticks; six "sidewalk" verdicts describe the image instead.** On
+  `183c5849` (2969), `3f31db85` (18279), `1634127e` (1663), `43da3efe` (941) and `0d82a920` (12684), Jon's note says
+  the sidewalk ends about halfway in, and on each card the centre itself is grass, dirt or curb. Read at the spot,
+  these are **no sidewalk**: the NoSidewalk label sits exactly where the walk stops, so the label is right and the
+  face was partial at capture. `f8c54dea` (13330) has a gravel strip at the curb at the spot (Jon: "might be
+  partially gravel"); under the rubric, gravel is not a paved walkway, so this is no sidewalk or can't tell.
+- **The cards do not show which side of the street the face is on.** The ticks give a bearing only; for a label
+  10-30 m away the centre runs down the street with a kerb on each side. `e549d04d` (3971, 19 m) and `86efcbe5`
+  (8911) have a sidewalk on one side and none on the other; `95c3b299` (17625, 31 m) is too far to tell. Those
+  verdicts cannot be scored.
+- **"Current" is the newest pano in the location's history, which can be old:** for 12684 it is 2012-05, so that
+  face says nothing about today.
+- `1ad2b3c3` (22484, 2022): the "ends" in Jon's note is at the far right; the spot is grass under a tree, so no
+  sidewalk, as rated. `a52e3d68` (5092, 2011): no sidewalk at the spot, as rated. `867f0006` (22420): a clear
+  sidewalk at a crosswalk corner, so a label error or a corner projection.
 
-**At the label's own pano (13 faces, 2011-2015), using the reading fixed in advance:**
+### Re-read at the spot (Claude's reading, not Jon's verdicts; Jon to confirm)
+At the label's own pano (13 faces, 2011-2015):
 
-| reading | faces | which |
-|---|---|---|
-| no sidewalk then, sidewalk now: built after the pano | 4 | 14838:right, 22172:right, 1878:right, 5092:right |
-| sidewalk then, and it **ends at the label** (Jon's note): partial then, full now | 3 | 941:left, 2969:left, 18279:right |
-| sidewalk then, no end noted: label error or wrong face | 6 | 3971:right, 13330:left, 17625:left (30 m away), 22420:right, 1663:right, 8911:right |
+| reading | faces |
+|---|---|
+| no sidewalk at the spot then, sidewalk now (built or filled in since) | 8: 1878, 22172, 14838, 5092, 941, 2969, 18279, 1663 |
+| gravel strip at the spot (not a paved walk) | 1: 13330 |
+| side of street ambiguous or too far | 3: 3971, 8911, 17625 |
+| clear sidewalk at the spot: label error or projection | 1: 22420 |
 
-Jon's notes flag a sidewalk that "abruptly ends about halfway into the image" on 7 cards. The card is centred on the
-label, so these labels mark the end of a sidewalk, which means a partial face at capture. Where a newer pano exists,
-it shows sidewalk with no end, so the gap was presumably filled in since (or the newer camera sees the face from
-elsewhere; not separable from the cards). Two other notes are surface material (gravel or asphalt), still rated
-sidewalk.
+Today (newest pano, 2018-2026 for 25 faces): sidewalk on 25 faces as rated. The two exceptions are 22484 (no
+sidewalk at the spot, 2022) and 12684 (newest pano is 2012). The "sidewalk now" verdicts on current cards did not
+carry a note, but they were rated under the same reading of the question, so a sidewalk ending at the spot could
+hide there too.
 
-**What this says about H2.** The 2023 GIS is right about today on these faces. The disagreements come from change
-since the label era (7 of 13, about half) and label error or wrong-face projection (6 of 13), not from GIS false
-presents. With n = 13 the split is rough: Wilson 95% intervals are 0.29–0.77 for change and 0.23–0.71 for label error; for a GIS false present now, 1/27 gives 0.01–0.18.
+**What this says about H2, if the re-read holds.** At the label's own pano, the label is right on 8-9 of 13 faces,
+and on all 8 of those the newest pano shows sidewalk. So most G2 disagreements on full-present faces are change since
+the label era (sidewalk built or gaps filled after 2011-2015), not GIS false presents and not crowd error. The 2023
+GIS agrees with today's imagery, which is what the downstream score is run on. The label-error share is at most 4 of
+13 (Wilson 95% interval 0.13-0.58), of which only one is clear. n is small.
+
+### Rule changes for any later spot-check sheet (proposed; nothing re-rendered yet)
+1. Mark the ground point, not just a bearing: a dot at the label's depression angle (camera height 2.5 m), plus a
+   caption saying which side of the street the face is on ("the face is the kerb to the LEFT of the dot").
+2. Add a verdict **"ends here"** (the sidewalk starts or stops within about 5 m of the dot), so a boundary is not
+   forced into sidewalk or no sidewalk.
+3. Label a card "newest available (year)", and drop the current card from the "now" count when its newest pano is
+   older than 2018.
+4. Score notes with a fixed keyword list reviewed by hand, never a substring match.
