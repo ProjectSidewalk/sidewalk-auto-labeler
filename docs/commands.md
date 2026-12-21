@@ -47,6 +47,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
+- [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -1401,7 +1402,9 @@ python scripts/review_order.py runs/richmond \
 # open of the rebuilt page: verdicts made on the old page after that are not picked up (the "Earlier
 # work" notice only counts them). Exporting before a rebuild stays the safe habit.
 #
-# VENDOR into another repo (a copy, pinned by hash; no build-time self-check):
+# VENDOR into another repo (a copy, pinned by hash; no build-time self-check). INTERIM ONLY: the
+# module's long-term home is sidewalk-panorama-tools (Planning#57 Q3 = a, panorama-tools#276), as
+# package data; this repo's callers then import it from there and this copy goes.
 python scripts/review_sheet.py vendor ../OtherRepo/tools/review_sheet
 #   copies review_sheet.py, review_sheet.js, review_sheet_page.html and vendor/PanoImageAdjustments.js
 #   and writes REVIEW_SHEET_VENDOR.json (source repo, HEAD commit, clean in git or not, sha256 per
@@ -1740,6 +1743,50 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
 ```
+
+## Crosswalk harvest training labels
+
+Rules, schema, counts and hashes: [crosswalk-harvest-labels.md](crosswalk-harvest-labels.md) (#244). CPU
+only (klone: `sbatch`, never a login node). Every path comes from the CLI; `--root` is the harvest root
+and the other inputs default to its layout (`opus/cards.csv`, `opus/panos.csv`,
+`opus/results/mlyh_claude-opus-5-5.jsonl`, `train/records.jsonl`, `train/dets_s4.jsonl`,
+`train/vistas/train/`, `vectors/<area>/inventory.geojson`, `selection/sealed_ids.txt`, `PLAN.md`).
+
+```bash
+# SMOKE: the first 50 panos by id. --out must not exist; a build is never overwritten.
+python scripts/harvest_labels.py --root <harvest root> --out <out>/smoke50 --limit 50
+
+# BUILD 1 (before Jon rates). --trainer-py runs the pinned RampNet trainer's own validators
+# (supervision_mode, supervision_ignore_boxes, supervision_negative_points, lifted out of train.py
+# with ast; train.py itself is never imported) over every rampnet/*.json and records its sha256.
+# --expect-sha256 NAME=HASH refuses a changed input (names as in MANIFEST.json "inputs", including
+# vistas, the hash of the grids' VISTAS_SHA256SUMS, checked once the grids are read).
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 \
+    --trainer-py <RampNet>/stage_two/train.py --expect-projections 3445 \
+    --expect-sha256 plan=<PLAN.md sha256>
+
+# Rebuild and compare (byte for byte, through SHA256SUMS):
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 --trainer-py <...> --check
+
+# SHEETS. A: the held inventory cards (Opus not_crosswalk on a qualifying piece), from build 1.
+# B: a seeded 50 of the crosswalk_no_inventory cards; draw-j4 writes the ids once, before rendering.
+python scripts/harvest_review_sheet.py sheet-a --labels-dir <out>/build1 --store-dir <harvest root>/train/store --out <sheets>/a
+python scripts/harvest_review_sheet.py draw-j4 --labels-dir <out>/build1 --out <sheets>/b/draw_j4.json
+python scripts/harvest_review_sheet.py sheet-b --draw <sheets>/b/draw_j4.json --opus-items <harvest root>/opus/items.jsonl --out <sheets>/b
+python scripts/harvest_review_sheet.py score --export <harvest_j4_244_verdicts.json>   # precision, Wilson 95%
+
+# BUILD 2: Jon's sheet A export. Its sheet slug and items hash must match this build's held pieces
+# (sheet ids are <card_id>.<piece hash>, so a changed piece refuses);
+# crosswalk -> positive (why jon_review), everything else stays ignore. New --out, own manifest.
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build2 \
+    --ratings <harvest_j2_244_verdicts.json> --trainer-py <...>
+```
+
+Refusals: a path with a `sealed` component, a record whose split is not `train`, a pano in
+`sealed_ids.txt`, a missing / duplicate / unknown Opus verdict or reason, a frozen `vistas_xw_002`
+that the grid does not reproduce, a recomputed projection count or position that differs from
+`panos.csv` / `cards.csv`, a det or vis card within 0.03 of any projection, and a negative within
+the trainer's 0.05 of a positive.
 
 ## Tests
 

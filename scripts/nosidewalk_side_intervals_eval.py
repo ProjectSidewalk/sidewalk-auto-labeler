@@ -21,14 +21,24 @@ Usage (paths are PR 231's data dir and #221's worktree, both read-only)::
 
     python scripts/nosidewalk_side_intervals_eval.py \\
         --rural-data <wt-rural>/docs/overnight/data/nosidewalk_claude_rural \\
-        --ns220 D:/Git/labeler-wt/ns220 \\
+        --ns220 <ns220-root> \\
         --out docs/overnight/data/nosidewalk_side_intervals_eval
+
+``<wt-rural>`` is PR 231's branch (``git archive 48bf12f docs/overnight/data/nosidewalk_claude_rural``).
+``<ns220-root>`` holds #221's gitignored Columbus caches (streets and inventory pages, pinned by sha256),
+archived on klone as ``/gscratch/makelab/jonf/archives/ns220_columbus_inputs_2026-12-21.tar``.
+``--tie-rule inclusive`` is the unregistered sensitivity run (writes ``*_inclusive`` files).
+
+Ties (PR 234 review): Sonnet's answers sit on discrete levels and 0.28 is one of them. Q and M are
+``score <= TAU + TIE_EPS`` (registered inclusive rule); R is the readout's ``ratio < tau - TIE_EPS``
+(``side_intervals.ratio_is_absent``). TIE_EPS only keeps float rounding from deciding a tie.
 
 Score direction: ``p_present`` is P(sidewalk present); absent is the positive class. AUCs here are
 computed on an "absentness" score: -q75, -min, and the readout's absent_fraction.
 """
 import argparse
 import csv
+import dataclasses
 import gzip
 import hashlib
 import json
@@ -58,11 +68,29 @@ FOV_DEG, PITCH_DEG = 90.0, -30.0
 MARGIN_M = 30.0            # grid margin around a street's bbox; ref streets within this of the grid
 N_BOOT, BOOT_SEED = 2000, 20261127
 PARAMS = si.SideIntervalParams()   # defaults, unchanged
+TIE_EPS = si.RATIO_TIE_EPS         # a score within this of TAU is a tie (PR 234 review)
+# Unregistered sensitivity (--tie-rule inclusive): the readout calls a tie absent, as Q and M do. Strict
+# ``ratio < tau' - eps`` with tau' = tau + 2 eps is ``ratio < tau + eps``, i.e. ``<= tau`` with the same tolerance.
+PARAMS_INCLUSIVE = dataclasses.replace(PARAMS, tau=PARAMS.tau + 2 * TIE_EPS)
+CITIES = ('laurens', 'columbus')
 SIDES = {'left': 1, 'right': -1}
 # #221's join, vendored from PR 231's nosidewalk_claude_columbus.py
 RADIUS_M, MAX_ANGLE_DEG, MIN_OFFSET_M = 25.0, 30.0, 2.0
 LOCAL_OFFSETS_M = (-5.0, 0.0, 5.0)
 PRESENT, ABSENT = {'S', 'MUP'}, {'X', 'WP'}
+
+
+def at_or_below_tau(x):
+    """Q and M's registered rule, ``score <= 0.28``, with the tie tolerance on the inclusive side."""
+    return np.asarray(x, dtype=np.float64) <= TAU + TIE_EPS
+
+
+def rel_path(path, root):
+    """``path`` relative to ``root`` for the committed record (no machine-local absolute paths)."""
+    try:
+        return Path(path).resolve().relative_to(Path(root).resolve()).as_posix()
+    except ValueError:
+        return Path(path).name
 
 
 def read_csv(path):
@@ -89,6 +117,8 @@ def load_streets_geojson(obj):
 
 def load_city(city, rural, laurens_dir, ns220):
     """(views, faces, streets) for one city. views: list of dicts with geometry + p_present."""
+    if city not in CITIES:
+        sys.exit(f'unknown city {city!r}; expected one of {CITIES}')
     if city == 'laurens':
         ans = {r['view_id']: r for r in read_csv(rural / 'answers_sonnet_p1_laurens_full.csv')}
         geom = read_csv(laurens_dir / 'views_mly.csv') + read_csv(laurens_dir / 'views_gsv.csv')
@@ -100,6 +130,7 @@ def load_city(city, rural, laurens_dir, ns220):
         streets_path = laurens_dir / 'snapshot_2026-12-09' / 'streets.geojson'
         streets = load_streets_geojson(json.loads(streets_path.read_text(encoding='utf-8')))
         src_map = {'mly': 'mapillary', 'gsv': 'gsv'}
+        streets_rel = rel_path(streets_path, REPO_ROOT)
     else:
         cdir = rural / 'columbus'
         ans = {r['view_id']: r for r in read_csv(cdir / 'answers_sonnet_p1_columbus.csv')}
@@ -111,6 +142,7 @@ def load_city(city, rural, laurens_dir, ns220):
         streets_path = ns220 / 'docs/nosidewalk-phase0/census_cache/ps/columbus-oh/streets.geojson.gz'
         streets = load_streets_geojson(json.load(gzip.open(streets_path)))
         src_map = {'gsv': 'gsv'}
+        streets_rel = '<ns220>/' + rel_path(streets_path, ns220)
     views = []
     for g in geom:
         a = ans.get(g['view_id'])
@@ -121,7 +153,7 @@ def load_city(city, rural, laurens_dir, ns220):
     for f in faces.values():
         f['edge'] = int(f['face_uid'].split(':')[1])
         f['side'] = f['face_uid'].split(':')[2]
-    return views, faces, streets, {'streets_file': str(streets_path), 'streets_sha256': sha256_file(streets_path)}
+    return views, faces, streets, {'streets_file': streets_rel, 'streets_sha256': sha256_file(streets_path)}
 
 
 # --- vendored #221 inventory join (PR 231, nosidewalk_claude_columbus.py) -----------------------
@@ -210,7 +242,9 @@ def clip_to_side(fp, grid, own, side):
 
 
 def street_grid(edge, streets, views, clip=False):
-    """(grid, ref, footprints per view_id) for one street. ``clip`` applies amendment B2's side clip."""
+    """(grid, ref, footprints per view_id, unclipped footprints per view_id) for one street. ``clip`` applies
+    amendment B2's side clip to what goes on the grid; gate 2 reads the unclipped footprints, since on clipped
+    ones it could not fail (PR 234 review)."""
     lat_lo, lat_hi, lng_lo, lng_hi = bbox(streets[edge]['coords'])
     for v in views:
         lat_lo, lat_hi = min(lat_lo, float(v['pano_lat'])), max(lat_hi, float(v['pano_lat']))
@@ -238,7 +272,7 @@ def street_grid(edge, streets, views, clip=False):
     by_pano = defaultdict(list)
     for v in views:
         by_pano[v['pano_id']].append(v)
-    fps = {}
+    fps, raw_fps = {}, {}
     for pid, vs in sorted(by_pano.items()):
         v0 = vs[0]
         pose = geo.pano_pose({'lat': float(v0['pano_lat']), 'lng': float(v0['pano_lng']),
@@ -251,12 +285,13 @@ def street_grid(edge, streets, views, clip=False):
                 continue
             fp = gg.footprint_from_view(pose, float(v['face_bearing_deg']), FOV_DEG, PITCH_DEG,
                                         v['p_present'], si.CHANNEL, errors=errors)
+            raw_fps[v['view_id']] = fp
             if clip:
                 fp = clip_to_side(fp, grid, own, v['street_side'])
             fps[v['view_id']] = fp
             fl.append(fp)
         grid.add_pano(pid, fl, pose, capture_date=v0.get('date') or None)
-    return grid, ref, fps
+    return grid, ref, fps, raw_fps
 
 
 def geometry_checks(edge, grid, ref, fps, views, streets):
@@ -280,7 +315,7 @@ def geometry_checks(edge, grid, ref, fps, views, streets):
     return side_share, s_err
 
 
-def run_city(city, views, faces, streets, inv=None, clip=False):
+def run_city(city, views, faces, streets, inv=None, clip=False, params=PARAMS):
     by_edge = defaultdict(list)
     for v in views:
         by_edge[v['edge']].append(v)
@@ -290,11 +325,11 @@ def run_city(city, views, faces, streets, inv=None, clip=False):
     t0 = time.time()
     for i, edge in enumerate(edges):
         vs = by_edge[edge]
-        grid, ref, fps = street_grid(edge, streets, vs, clip=clip)
-        a, b = geometry_checks(edge, grid, ref, fps, vs, streets)
+        grid, ref, fps, raw_fps = street_grid(edge, streets, vs, clip=clip)
+        a, b = geometry_checks(edge, grid, ref, raw_fps, vs, streets)
         side_share += a
         s_err += b
-        out = si.readout_side_intervals([grid], ref, PARAMS)
+        out = si.readout_side_intervals([grid], ref, params)
         prof = gg.side_profiles([grid], ref, PARAMS.channel, d_range=PARAMS.d_range, ds=PARAMS.ds,
                                 max_dist_m=PARAMS.max_dist_m)
         li = None
@@ -323,9 +358,9 @@ def run_city(city, views, faces, streets, inv=None, clip=False):
                 for iv in r['intervals']:
                     ivb |= (p['s'] > iv['s0']) & (p['s'] < iv['s1'])
                 # sanity: re-running side_intervals on this profile gives the readout's answer
-                chk = si.side_intervals(p, PARAMS)
+                chk = si.side_intervals(p, params)
                 assert chk['verdict'] == r['verdict'] and len(chk['intervals']) == len(r['intervals'])
-                rec = {'s': p['s'], 'observed': obs, 'in_interval': ivb}
+                rec = {'s': p['s'], 'observed': obs, 'in_interval': ivb, 'ratio': ratio}
                 if li is not None:
                     rec['inv'] = np.array([li.hit(float(s), side) or '' for s in p['s']])
                 bins[uid] = rec
@@ -372,8 +407,8 @@ def block(rows):
     pos = np.array([r['truth'] == 'absent' for r in rows])
     sc = {'Q': -np.array([r['q75'] for r in rows]), 'R': np.array([r['absent_fraction0'] for r in rows]),
           'M': -np.array([r['min_view'] for r in rows])}
-    call = {'Q': np.array([r['q75'] <= TAU for r in rows]), 'R': np.array([r['R_call'] for r in rows]),
-            'M': np.array([r['min_view'] <= TAU for r in rows])}
+    call = {'Q': at_or_below_tau([r['q75'] for r in rows]), 'R': np.array([r['R_call'] for r in rows], dtype=bool),
+            'M': at_or_below_tau([r['min_view'] for r in rows])}
     out = {}
     for k in ('Q', 'R', 'M'):
         out[f'auc_{k}'] = auc(sc[k], pos)
@@ -386,8 +421,16 @@ def block(rows):
     return out
 
 
-def bootstrap(rows, n_boot=N_BOOT, seed=BOOT_SEED):
-    """Street-cluster bootstrap within strata: CI95 for every key of block()."""
+def bootstrap(rows, select=None, block_fn=None, n_boot=N_BOOT, seed=BOOT_SEED):
+    """Street-cluster bootstrap within strata: CI95 for every key of ``block_fn`` (default ``block``).
+
+    ``rows`` is the whole split. Each replicate resamples all its streets within their strata (both faces of a
+    street together) and only then keeps the faces ``select(rows)`` picks, so how many streets of a face set a
+    replicate draws varies as the design lets it. (The first version filtered to the face set before resampling,
+    which fixed that count and narrowed the CIs; PR 234 review.)
+    """
+    block_fn = block_fn or block
+    select = select or (lambda rs: rs)
     by_street = defaultdict(list)
     strat = {}
     for i, r in enumerate(rows):
@@ -404,7 +447,7 @@ def bootstrap(rows, n_boot=N_BOOT, seed=BOOT_SEED):
             es = by_stratum[h]
             for j in rng.integers(0, len(es), len(es)):
                 idx += by_street[es[j]]
-        b = block([rows[i] for i in idx])
+        b = block_fn(select([rows[i] for i in idx]))
         for k, v in b.items():
             if not isinstance(v, int):
                 reps[k].append(v)
@@ -462,8 +505,67 @@ def interval_agreement(rows, bins):
                      'iou': inter / union if union else None,
                      'sensitivity': tp / (tp + fn) if tp + fn else None,
                      'specificity': tn / (tn + fp) if tn + fp else None,
+                     'precision': tp / (tp + fp) if tp + fp else None,
                      'tp': tp, 'fn': fn, 'tn': tn, 'fp': fp}
     return out
+
+
+def tie_diagnostics(bins, rows, tau):
+    """How many bins and faces sit on the tie band (|x - tau| <= TIE_EPS) or just outside it (<= 1e-6)."""
+    r = np.concatenate([b['ratio'][b['observed']] for b in bins.values()]) if bins else np.zeros(0)
+    d = np.abs(r - tau)
+    out = {'bins_observed': int(len(r)), 'bins_tie': int((d <= TIE_EPS).sum()),
+           'bins_near': int(((d > TIE_EPS) & (d <= 1e-6)).sum())}
+    for k in ('q75', 'min_view'):
+        x = np.abs(np.array([row[k] for row in rows], dtype=np.float64) - TAU)
+        out[f'faces_{k}_tie'] = int((x <= TIE_EPS).sum())
+        out[f'faces_{k}_near'] = int(((x > TIE_EPS) & (x <= 1e-6)).sum())
+    return out
+
+
+def score_city(city, faces, views, res, bins):
+    """Face rows, metrics per split and the city verdict (scores are read only here)."""
+    minv = defaultdict(list)
+    for v in views:
+        if v['p_present'] is not None:
+            minv[v['face_uid']].append(v['p_present'])
+    rows = []
+    for uid, f in sorted(faces.items()):
+        r = res[uid]
+        af = r['absent_fraction']
+        rows.append({**f, 'min_view': min(minv[uid]), 'n_views': len(minv[uid]),
+                     'verdict': r['verdict'], 'n_intervals': len(r['intervals']),
+                     'observed_m': r['observed_m'], 'absent_m': r['absent_m'], 'span_m': r['span_m'],
+                     'absent_fraction0': 0.0 if af != af else af,
+                     'R_call': bool(r['intervals']) or r['verdict'] == 'absent'})
+    cm = {}
+    for split in ('test', 'dev'):
+        srows = [r for r in rows if r['split'] == split]
+        sm = {}
+        for name in ('partial', 'full', 'all'):
+            def select(rs, name=name):
+                keep, _ = set_mask(rs, name)
+                return [r for r, k in zip(rs, keep) if k]
+            sub = select(srows)
+            sm[name] = {'n_faces': len(sub), 'point': block(sub),
+                        'ci95': bootstrap(srows, select) if split == 'test' else None}
+            if name == 'partial':
+                sm[name]['matched_precision_q_test_tuned'] = matched_precision_q(sub)
+        sm['coverage'] = coverage(srows)
+        if city == 'columbus':
+            sm['interval_agreement'] = interval_agreement(srows, bins)
+        cm[split] = sm
+    t = cm['test']
+    p, f = t['partial'], t['full']
+    better = (p['ci95']['d_auc_RQ'][0] > 0 and p['ci95']['d_recall_RQ'][0] > 0
+              and p['point']['precision_R'] >= 0.90)
+    worse = p['ci95']['d_auc_RQ'][1] < 0
+    guard = f['ci95']['d_auc_RQ'][0] > -0.03
+    verdict = 'BETTER' if better else ('WORSE' if worse else 'INCONCLUSIVE')
+    if better and not guard:
+        verdict = 'BETTER ON PARTIAL, REGRESSES ON FULL'
+    cm['verdict'] = {'city': verdict, 'better': better, 'worse': worse, 'full_guard': guard}
+    return rows, cm
 
 
 def main(argv=None):
@@ -471,26 +573,44 @@ def main(argv=None):
     ap.add_argument('--rural-data', required=True, type=Path)
     ap.add_argument('--laurens-dir', type=Path, default=REPO_ROOT / 'docs/data/nosidewalk_laurens')
     ap.add_argument('--ns220', required=True, type=Path)
-    ap.add_argument('--out', type=Path, default=REPO_ROOT / 'docs/overnight/data/nosidewalk_side_intervals_eval')
-    ap.add_argument('--cities', default='laurens,columbus')
+    default_out = REPO_ROOT / 'docs/overnight/data/nosidewalk_side_intervals_eval'
+    ap.add_argument('--out', type=Path, default=default_out)
+    ap.add_argument('--cities', default=','.join(CITIES))
     ap.add_argument('--gates-only', action='store_true', help='run geometry gates, read no score')
     ap.add_argument('--clip-side', action='store_true',
                     help="amendment B2: clip each view's footprint to its asked side (writes *_clip files)")
+    ap.add_argument('--tie-rule', choices=('strict', 'inclusive'), default='strict',
+                    help='strict: the registered readout (a tie at tau is present); inclusive: unregistered '
+                         'sensitivity, a tie is absent as for Q and M (writes *_inclusive files)')
     args = ap.parse_args(argv)
+    cities = args.cities.split(',')
+    for c in cities:
+        if c not in CITIES:
+            sys.exit(f'unknown city {c!r}; expected some of {CITIES}')
+    if args.out.resolve() == default_out.resolve() and (args.gates_only or set(cities) != set(CITIES)):
+        sys.exit('a gates-only or partial run would write into the committed outputs: pass --out')
+    params = PARAMS_INCLUSIVE if args.tie_rule == 'inclusive' else PARAMS
     args.out.mkdir(parents=True, exist_ok=True)
     metrics = {'params': PARAMS.__dict__ | {'d_range': list(PARAMS.d_range)}, 'tau': TAU,
+               'tie_rule': {'readout': 'ratio < tau - eps' if args.tie_rule == 'strict' else 'ratio <= tau + eps',
+                            'Q_M': 'score <= tau + eps', 'eps': TIE_EPS, 'registered': args.tie_rule == 'strict'},
+               'readout_tau_effective': params.tau,
+               'side_intervals_sha256': sha256_file(REPO_ROOT / 'side_intervals.py'),
+               'ground_grid_sha256': sha256_file(REPO_ROOT / 'ground_grid.py'),
                'n_boot': N_BOOT, 'seed': BOOT_SEED, 'cities': {}}
-    face_out = []
-    for city in args.cities.split(','):
+    # Pass 1: geometry gates for every city before any score is read (section 1: a failed gate halts the run).
+    state = {}
+    for city in cities:
         views, faces, streets, meta = load_city(city, args.rural_data, args.laurens_dir, args.ns220)
-        # gate 1: heading
         bad = [v['view_id'] for v in views
                if abs(((float(v['pano_heading_deg']) + float(v['view_heading_deg']) - float(v['face_bearing_deg'])
                        + 180) % 360) - 180) > 0.01]
         inv = None
         if city == 'columbus':
-            inv = load_inventory(args.ns220 / 'docs/nosidewalk-phase0/columbus/cache/inventory')
-        res, bins, chk = run_city(city, views, faces, streets, inv, clip=args.clip_side)
+            inv_dir = args.ns220 / 'docs/nosidewalk-phase0/columbus/cache/inventory'
+            meta['inventory_fetch_meta_sha256'] = sha256_file(inv_dir / 'fetch_meta.json')
+            inv = load_inventory(inv_dir)
+        res, bins, chk = run_city(city, views, faces, streets, inv, clip=args.clip_side, params=params)
         ss, se = np.array(chk['side_share']), np.array(chk['s_err'])
         gates = {'heading_bad': len(bad), 'side_share_median': float(np.median(ss)),
                  'side_share_q10': float(np.percentile(ss, 10)), 'side_share_n': len(ss),
@@ -500,75 +620,45 @@ def main(argv=None):
                          and gates['s_within_1m'] >= 0.95
                          and (gates['join_match'] is None or gates['join_match'] >= 0.99))
         print(city, json.dumps(gates), flush=True)
-        cm = {'inputs': meta, 'gates': gates, 'n_views': len(views),
-              'n_views_no_p': sum(v['p_present'] is None for v in views)}
-        metrics['cities'][city] = cm
-        if args.gates_only or not gates['pass']:
-            if not gates['pass']:
-                print(f'{city}: GEOMETRY GATE FAILED; no score read', flush=True)
-            continue
-        # face rows (scores read only from here on)
-        minv = defaultdict(list)
-        for v in views:
-            if v['p_present'] is not None:
-                minv[v['face_uid']].append(v['p_present'])
-        rows = []
-        for uid, f in sorted(faces.items()):
-            r = res[uid]
-            af = r['absent_fraction']
-            rows.append({**f, 'min_view': min(minv[uid]), 'n_views': len(minv[uid]),
-                         'verdict': r['verdict'], 'n_intervals': len(r['intervals']),
-                         'observed_m': r['observed_m'], 'absent_m': r['absent_m'], 'span_m': r['span_m'],
-                         'absent_fraction0': 0.0 if af != af else af,
-                         'R_call': bool(r['intervals']) or r['verdict'] == 'absent'})
-        for split in ('test', 'dev'):
-            srows = [r for r in rows if r['split'] == split]
-            sm = {}
-            for name in ('partial', 'full', 'all'):
-                keep, _ = set_mask(srows, name)
-                sub = [r for r, k in zip(srows, keep) if k]
-                b = block(sub)
-                sm[name] = {'n_faces': len(sub), 'point': b,
-                            'ci95': bootstrap(sub) if split == 'test' else None}
-                if name == 'partial':
-                    sm[name]['matched_precision_q_test_tuned'] = matched_precision_q(sub)
-            sm['coverage'] = coverage(srows)
-            if city == 'columbus':
-                sm['interval_agreement'] = interval_agreement(srows, bins)
-            cm[split] = sm
-        t = cm['test']
-        p, f = t['partial'], t['full']
-        better = (p['ci95']['d_auc_RQ'][0] > 0 and p['ci95']['d_recall_RQ'][0] > 0
-                  and p['point']['precision_R'] >= 0.90)
-        worse = p['ci95']['d_auc_RQ'][1] < 0
-        guard = f['ci95']['d_auc_RQ'][0] > -0.03
-        verdict = 'BETTER' if better else ('WORSE' if worse else 'INCONCLUSIVE')
-        if better and not guard:
-            verdict = 'BETTER ON PARTIAL, REGRESSES ON FULL'
-        cm['verdict'] = {'city': verdict, 'better': better, 'worse': worse, 'full_guard': guard}
+        metrics['cities'][city] = {'inputs': meta, 'gates': gates, 'n_views': len(views),
+                                   'n_views_no_p': sum(v['p_present'] is None for v in views)}
+        state[city] = (views, faces, res, bins)
+    failed = [c for c in cities if not metrics['cities'][c]['gates']['pass']]
+    sfx = ('_clip' if args.clip_side else '') + ('_inclusive' if args.tie_rule == 'inclusive' else '')
+    metrics['clip_side'] = args.clip_side
+    if args.gates_only or failed:
+        if failed:
+            print(f'GEOMETRY GATE FAILED ({", ".join(failed)}); no score read', flush=True)
+        (args.out / f'gates{sfx}.json').write_text(json.dumps(metrics, indent=1, default=float), encoding='utf-8')
+        sys.exit(1 if failed else 0)
+    # Pass 2: scores.
+    face_out = []
+    for city in cities:
+        views, faces, res, bins = state[city]
+        rows, cm = score_city(city, faces, views, res, bins)
+        cm['tie_diagnostics'] = tie_diagnostics(bins, rows, TAU)   # against 0.28 itself, whichever tie rule
+        metrics['cities'][city].update(cm)
         for r in rows:
             face_out.append({'city': city, 'face_uid': r['face_uid'], 'split': r['split'], 'stratum': r['stratum'],
                              'truth': r['truth'], 'tier': r['tier'], 'n_views': r['n_views'],
                              'q75': r['q75'], 'min_view': r['min_view'], 'verdict': r['verdict'],
-                             'n_intervals': r['n_intervals'], 'span_m': round(r['span_m'], 1),
-                             'observed_m': round(r['observed_m'], 1), 'absent_m': round(r['absent_m'], 1),
-                             'absent_fraction': round(r['absent_fraction0'], 4), 'R_call': int(r['R_call'])})
-    cv = {c: m.get('verdict', {}).get('city') for c, m in metrics['cities'].items()}
-    if not args.gates_only and None not in cv.values():
-        col_ok = cv.get('columbus') == 'BETTER'
-        overall = ('ADOPT' if col_ok and cv.get('laurens') != 'WORSE'
+                             'n_intervals': r['n_intervals'], 'span_m': r['span_m'],
+                             'observed_m': r['observed_m'], 'absent_m': r['absent_m'],
+                             'absent_fraction': r['absent_fraction0'], 'R_call': int(r['R_call'])})
+    cv = {c: metrics['cities'][c]['verdict']['city'] for c in cities}
+    if set(cv) == set(CITIES):
+        col_ok = cv['columbus'] == 'BETTER'
+        overall = ('ADOPT' if col_ok and cv['laurens'] != 'WORSE'
                    else 'MIXED' if col_ok else 'NOT SHOWN')
         metrics['overall'] = overall
         print('verdicts', cv, 'overall', overall)
-    sfx = '_clip' if args.clip_side else ''
-    metrics['clip_side'] = args.clip_side
-    (args.out / ('gates.json' if args.gates_only else f'metrics{sfx}.json')).write_text(
-        json.dumps(metrics, indent=1, default=float), encoding='utf-8')
-    if face_out:
-        with open(args.out / f'face_readout{sfx}.csv', 'w', encoding='utf-8', newline='') as fh:
-            w = csv.DictWriter(fh, fieldnames=list(face_out[0]), lineterminator='\n')
-            w.writeheader()
-            w.writerows(face_out)
+    else:
+        print('verdicts', cv, '(no overall verdict: both cities are needed)')
+    (args.out / f'metrics{sfx}.json').write_text(json.dumps(metrics, indent=1, default=float), encoding='utf-8')
+    with open(args.out / f'face_readout{sfx}.csv', 'w', encoding='utf-8', newline='') as fh:
+        w = csv.DictWriter(fh, fieldnames=list(face_out[0]), lineterminator='\n')
+        w.writeheader()
+        w.writerows(face_out)
 
 
 if __name__ == '__main__':

@@ -1361,7 +1361,7 @@ def rescore_precision(readout_rows, key, verdicts):
     rows = [r for r in readout_rows if r['city'] == 'columbus' and r['split'] == 'test'
             and r['tier'] in ('partial', 'present_mixed', 'present_clean')]
     out = {}
-    for arm, flag in (('R', lambda r: r['R_call'] == '1'), ('Q', lambda r: float(r['q75']) <= 0.28)):
+    for arm, flag in (('R', lambda r: r['R_call'] == '1'), ('Q', lambda r: float(r['q75']) <= 0.28 + 1e-12)):
         fl = [r for r in rows if flag(r)]
         tp = sum(r['tier'] == 'partial' for r in fl)
         fp = len(fl) - tp

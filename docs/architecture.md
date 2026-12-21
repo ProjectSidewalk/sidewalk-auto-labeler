@@ -417,12 +417,30 @@ where the sidewalk ends partway, which a single answer per side turns into "pres
 - **NoSidewalk readout** (`side_intervals.py`, #220). The teacher checks (PR #230, PR #231) found per-view
   answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
   `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
-  absent; an observed bin is absent when its `sidewalk_present` ratio is under `tau` (0.28, the Sonnet 5.5 per-view
-  dev tau, provisional). Absent runs merge across gaps of up to 5 m of anything and are kept from 10 m. Each
-  interval gets `s0`/`s1`, ground endpoints on the strip and a PS hand-off pixel from the **newest** capture that
-  sees its midpoint within 15 m (a sidewalk may have been built since). Each side gets a verdict: `unobserved`
-  (under half its profile observed), `absent` (absent is at least 80% of observed length, #221's rule),
-  `partial` or `present`. Defaults are untuned; changing one needs a pre-registered test.
+  absent; an observed bin is absent when its `sidewalk_present` ratio (evidence / observed over the bin's cells,
+  pooled over panos) is under `tau` by more than `RATIO_TIE_EPS` = 1e-12 (`ratio_is_absent`; a ratio equal to
+  `tau` is present, so float rounding cannot decide one: 0.28 is one of Sonnet's answer levels, PR #234). `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
+  tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
+  here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
+  0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but
+  only when each of the two runs next to the gap holds at least `min_merge_share` (0.5, provisional) of (its
+  absent metres + the gap's observed metres). Each gap is judged on its two neighbours alone, so the result does
+  not depend on the segment's vertex order, and scattered blips never chain into a mostly-present interval;
+  an interval needs at least 10 m of *absent* bins. At exactly half the rule still merges: 1 m absent / 1 m
+  present alternating reads as one interval with a mean ratio near 0.5. Unobserved gap bins do not count against
+  a merge, so an interval over sparse views can be mostly unknown: read its `observed_m`. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
+  an `anchor_s` (the absent bin nearest its middle) and a PS hand-off pixel at that anchor. Hand-off candidates
+  are only the panos that observed a cell of the anchor bin (`PanoRecord.observed_cells`, recorded by
+  `add_pano`); one whose own answer there was absent (own evidence / observed below `tau`) wins, then the newest
+  capture (a sidewalk may have been built since), then the nearest, within 15 m. The hand-off reports
+  `own_absent`; it is False when only observers that did not answer absent are in range. `ground_grid.strip_cells`
+  is the one cell selection both `side_profiles` and the hand-off use. Whether recency should also enter the evidence is open (PR 233).
+  Each side gets a verdict: `unobserved` (under half its profile observed), `absent` (absent is at least 80% of
+  observed length: the full/partial tier of PR #231's `docs/nosidewalk-claude-rural.md`), `partial` or
+  `present`. An `absent` side always has an interval (`from_verdict` when no run met the rules); an
+  `unobserved` side may carry intervals, each judged on its own bins. Profile end bins pool the cells beyond the
+  segment's ends (`side_profiles` clamps `s`), so `s1` can pass the segment's length by up to a bin. Defaults
+  are untuned; changing one needs a pre-registered test.
 
 Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
 road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
@@ -679,8 +697,8 @@ of image cards to rate. Pages open from disk, where ES module imports do not loa
 the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
 pinned by sha256) are inlined at build time. Python renders the cards: every string is
 escaped except three trusted HTML inputs, `intro_html`, the optional `reference_html` (a
-collapsible section, open by default) and a card's optional `aside_html` (the stretch sheet's
-minimap); placeholders are filled in one pass, and the embedded JSON
+collapsible section, open by default) and a card's optional `aside_html` (the minimap of #220's stretch sheet,
+PR #236); placeholders are filled in one pass, and the embedded JSON
 escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
 JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
 
@@ -688,7 +706,7 @@ JS finds elements only by `getElementById` and `dataset`, never by a selector bu
 looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
 `items_sha` is sha256 over the sorted ids in compact JSON, 16 hex. A sheet may pass a `bind`
 string, mixed into the hash with the ids, so ratings made under one rater, rubric or image set
-never load into a page built on another (the stretch sheet binds the rater, the rubric's
+never load into a page built on another (#220's stretch sheet binds the rater, the rubric's
 sha256, `cards.json`'s and `images.sha256`'s; not the commit, so a page rebuilt after a code
 fix keeps its ratings). The hash itself cannot be supplied by the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
 a clear, against what the rater sees) and queued; every save replays the queue on the stored

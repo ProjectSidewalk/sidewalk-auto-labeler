@@ -112,11 +112,12 @@ named here. Verdicts are summarised only where they set a production default.
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
-| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared module for card-based GT pages (#222, #242: export naming, carry-over, `vendor`); the #223 tilt sheet | `docs/architecture.md`, commands.md "Review sheets"; vendored PS file pinned by sha256 |
+| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared module for card-based GT pages (#222, #242: undo, export naming, carry-over); the #223 tilt sheet. Moving to sidewalk-panorama-tools (panorama-tools#276) | `docs/architecture.md`, commands.md "Review sheets"; vendored PS file pinned by sha256 |
 | `ns_stretch_review.py`, `ns_stretch_render.py` | NoSidewalk stretch review sheet: B1's 98 stretches (#220) | `docs/nosidewalk-review-sheet-design.md`, eval doc amendment B3 |
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
+| `harvest_labels.py`, `harvest_review_sheet.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, and Jon's two rating sheets (#244) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`) |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
@@ -326,7 +327,7 @@ view of a site.
 Crosswalk and NoSidewalk are extents, so they fuse on a ground grid, not as points: per-view footprints, the
 `observed` layer plus named evidence channels, and per-view (never per-layer) combination within a pano. Readouts
 are per label type (`readout_crossings`; NoSidewalk's `side_intervals.readout_side_intervals`: absent runs
-per (segment, side), unknown never read as absent, hand-off from the newest capture). Not wired into any
+per (segment, side), unknown never read as absent, hand-off from a pano that saw an absent bin). Not wired into any
 script or into sending yet. Full text: [docs/architecture.md](docs/architecture.md) "Extent fusion".
 
 ### GSV depth (`depth.py`, `scripts/harvest_depth.py`)
