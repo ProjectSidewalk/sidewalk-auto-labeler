@@ -224,7 +224,8 @@ function rsReplay(base, pending) {
  * @param {string} key
  * @param {object[]} pending - Absolute actions not yet in storage (rsResolve, rsQueue).
  * @param {object} fallback - The page's in-memory state.
- * @param {string} now - Timestamp for a backup key's suffix.
+ * @param {string} now - ISO time: a backup key's suffix, and written as the state's saved_at (carry-over
+ *   orders earlier versions by it, PR 243 review).
  * @param {Object<string, string>} [aliases]
  * @param {string|null} [bindSha] - When given (null included), written as the state's bind_sha.
  * @returns {{ok: boolean, state: object}}
@@ -238,7 +239,7 @@ function rsUpdate(storage, key, pending, fallback, now, aliases, bindSha) {
       if (parsed) base = parsed;
       else rsBackup(storage, key, raw, now);
     }
-    let next = rsReplay(base, pending);
+    let next = Object.assign(rsReplay(base, pending), {saved_at: now});
     if (bindSha !== undefined) next = Object.assign({}, next, {bind_sha: bindSha});
     storage.setItem(key, JSON.stringify(next));
     return {ok: true, state: next};
@@ -874,14 +875,19 @@ function rsCarryBeats(a, b) {
   return true;
 }
 
+/** A stored state's saved_at (rsUpdate's time of the last save), '' when it has none. */
+function rsSavedAt(s) {
+  return s && typeof s.saved_at === 'string' ? s.saved_at : '';
+}
+
 /**
  * Carries verdicts over from earlier versions of the same page (same sheet, same bind, another item
  * list: a rebuild that added or dropped cards). Per card on this page, the best candidate across the
  * states wins whole, note included (rsCarryBeats; "later" is later in orphanStates); cards not on this
  * page are dropped, and so are cards with no verdict, note or rated_at. A winner with a verdict is
  * marked carried: true; a winner the rater had cleared comes over undecided and not carried.
- * The review summary comes from the state with the newest rated_at among those with a summary, or
- * (when none has a rated_at) the one that won the most cards.
+ * The review summary comes from the most recently saved state (saved_at) among those with a summary,
+ * then the newest rated_at, then the one that won the most cards.
  * @param {object[]} orphanStates - Parsed states (rsParse), in order.
  * @param {string[]} cardIds - This page's card ids.
  * @returns {{cards: Object<string, object>, n: number, notes: number, summary: string}} n counts the
@@ -918,8 +924,9 @@ function rsCarryOver(orphanStates, cardIds) {
     if (!text) return;
     const times = Object.values(rsIsObject(s.cards) ? s.cards : {})
       .map((c) => (rsIsObject(c) && typeof c.rated_at === 'string' ? c.rated_at : '')).filter(Boolean).sort();
-    const k = [times.length ? times[times.length - 1] : '', wins[i]];
-    if (pick < 0 || k[0] > pickKey[0] || (k[0] === pickKey[0] && k[1] >= pickKey[1])) {
+    const k = [rsSavedAt(s), times.length ? times[times.length - 1] : '', wins[i]];
+    if (pick < 0 || k[0] > pickKey[0] || (k[0] === pickKey[0] && (k[1] > pickKey[1] ||
+                                                                (k[1] === pickKey[1] && k[2] >= pickKey[2])))) {
       pick = i;
       pickKey = k;
     }
@@ -1008,7 +1015,11 @@ function rsCarryAtBoot(storage, o) {
     const states = rsOrphans(storage, o.sheet, o.key, o.aliases)
       .filter((x) => !x.backup)
       .map((x) => rsParse(x.raw, o.aliases))
-      .filter((s) => s && s.bind_sha !== undefined && s.bind_sha === o.bindSha);
+      .filter((s) => s && s.bind_sha !== undefined && s.bind_sha === o.bindSha)
+      .map((s, i) => [s, i])
+      // oldest save first, so "later" in rsCarryOver is the newer version, not storage key order
+      .sort((x, y) => rsSavedAt(x[0]).localeCompare(rsSavedAt(y[0])) || x[1] - y[1])
+      .map((x) => x[0]);
     const r = rsCarryOver(states, o.order);
     merged = r.cards;
     fromOrphans = r.n;
@@ -1024,7 +1035,10 @@ function rsCarryAtBoot(storage, o) {
       const cur = merged[id];
       // fills a card still undecided, but never one the rater cleared on this module (it has a rated_at)
       if (!cur || (!cur.verdict && c.verdict && typeof cur.rated_at !== 'string')) {
-        merged[id] = Object.assign({}, c);
+        // the legacy verdict fills it; a note or look-around made on this module stays (PR 243 review)
+        merged[id] = cur ? Object.assign({}, c, {note: cur.note || c.note,
+                                                 looked_around: !!(cur.looked_around || c.looked_around)})
+                         : Object.assign({}, c);
         if (c.verdict) fromLegacy += 1;
       }
     }
@@ -1186,7 +1200,7 @@ function rsMount(cfg) {
       carryFailed = true;
     }
     if (c) {
-      const first = Object.assign({}, c.state, {bind_sha: bindSha});
+      const first = Object.assign({}, c.state, {bind_sha: bindSha, saved_at: now()});
       state = first;
       carriedMsg = rsCarryMessage(c);
       try {

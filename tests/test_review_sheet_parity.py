@@ -350,3 +350,30 @@ const ctx = {shortcuts: true, zoomOpen: false, current: 'a', verdicts: CFG.verdi
 assert.deepEqual(rs.rsKeyAction({key: 'z', ctrlKey: true, targetTag: 'DIV'}, ctx), {type: 'undo'});
 assert.equal(rs.rsKeyAction({key: 'z', ctrlKey: true, repeat: true, targetTag: 'DIV'}, ctx), null);
 ''')
+
+
+def test_carry_over_takes_the_newest_save_and_keeps_module_notes(tmp_path):
+    """A note, look-around and review summary made on v2 survive the v3 rebuild whatever order localStorage
+    lists the keys in (orphans are ordered by saved_at, which every save stamps); a legacy verdict filling an
+    undecided card keeps the note and look-around made on this module."""
+    run_node(tmp_path, r'''
+const t1 = '2026-12-01T00:00:00.000Z';
+const v1 = {cards: {a: {verdict: 'level', note: '', looked_around: false, rated_at: t1}}, review_notes: {summary: 'draft 1'}, bind_sha: 'B'};
+const st = fakeStorage();
+rs.rsUpdate(st, 'reviewsheet:s:ffff', [], v1, '2026-12-01T00:00:01.000Z', {}, 'B');
+const v2 = {cards: {a: {verdict: 'level', note: 'verified curb', looked_around: true, rated_at: t1, carried: true}},
+            review_notes: {summary: 'final notes'}, bind_sha: 'B'};
+rs.rsUpdate(st, 'reviewsheet:s:0001', [], v2, '2026-12-02T00:00:00.000Z', {}, 'B');
+assert.equal(JSON.parse(st.dump()['reviewsheet:s:0001']).saved_at, '2026-12-02T00:00:00.000Z');
+const o = {sheet: 's', key: 'reviewsheet:s:v3', bindSha: 'B', carryOver: true, legacy: null, order: ['a']};
+for (const keys of [['reviewsheet:s:0001', 'reviewsheet:s:ffff'], ['reviewsheet:s:ffff', 'reviewsheet:s:0001']]) {
+  const d = st.dump();
+  const c = rs.rsCarryAtBoot(fakeStorage(Object.fromEntries(keys.map((k) => [k, d[k]]))), o);
+  assert.deepEqual([c.state.cards.a.note, c.state.cards.a.looked_around, c.state.review_notes.summary],
+                   ['verified curb', true, 'final notes']);
+}
+const st2 = fakeStorage({'reviewsheet:s:v1': JSON.stringify({cards: {b: {verdict: null, note: 'check with team', looked_around: true}}, bind_sha: 'B'}),
+                         'cw': JSON.stringify({b: {verdict: 'level', note: '', rated_at: 'prefill'}})});
+const c2 = rs.rsCarryAtBoot(st2, Object.assign({}, o, {key: 'reviewsheet:s:v2', legacy: {key: 'cw', shape: 'cw274_v1'}, order: ['b']}));
+assert.deepEqual(c2.state.cards.b, {verdict: 'level', note: 'check with team', looked_around: true, carried: true});
+''')
