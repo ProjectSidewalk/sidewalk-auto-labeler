@@ -377,3 +377,26 @@ const st2 = fakeStorage({'reviewsheet:s:v1': JSON.stringify({cards: {b: {verdict
 const c2 = rs.rsCarryAtBoot(st2, Object.assign({}, o, {key: 'reviewsheet:s:v2', legacy: {key: 'cw', shape: 'cw274_v1'}, order: ['b']}));
 assert.deepEqual(c2.state.cards.b, {verdict: 'level', note: 'check with team', looked_around: true, carried: true});
 ''')
+
+
+def test_carry_over_leaves_out_verdicts_the_sheet_does_not_have(tmp_path):
+    """A legacy or earlier verdict that is not one of this sheet's (a missing alias) is not carried: the card
+    keeps only its note, undecided, and the banner says how many were left out."""
+    run_node(tmp_path, r'''
+const st = fakeStorage({'cw': JSON.stringify({a: {verdict: 'crosswalk', note: '', rated_at: '2026-12-01T00:00:00Z'},
+                                              b: {verdict: 'level', note: '', rated_at: 'prefill'}}),
+                        'reviewsheet:s:o': JSON.stringify({cards: {c: {verdict: 'retired', note: 'hm', looked_around: false}}, bind_sha: 'B'})});
+const o = {sheet: 's', key: 'reviewsheet:s:new', bindSha: 'B', carryOver: true, legacy: {key: 'cw', shape: 'cw274_v1'},
+           order: ['a', 'b', 'c'], verdicts: CFG.verdicts.map((v) => v[0])};
+const c = rs.rsCarryAtBoot(st, o);
+assert.deepEqual(c.state.cards, {b: {verdict: 'level', note: '', looked_around: false, carried: true},
+                                 c: {verdict: null, note: 'hm', looked_around: false}});
+assert.deepEqual([c.fromOrphans, c.fromLegacy, c.dropped], [0, 1, 2]);
+assert.equal(rs.rsCarryMessage(c), 'Carried over 1 verdict and 1 note from an earlier version of this page. ' +
+             "2 earlier verdicts were not among this sheet's answers and were left out.");
+const only = rs.rsCarryAtBoot(fakeStorage({'cw': JSON.stringify({a: {verdict: 'crosswalk', note: ''}})}), o);
+assert.deepEqual([only.state.cards, rs.rsCarryMessage(only)],
+                 [{}, "1 earlier verdict was not among this sheet's answers and was left out."]);
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    assert 'verdicts: cfg.verdicts.map((v) => v[0])});' in js[js.index('function rsMount('):]

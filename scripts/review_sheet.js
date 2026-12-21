@@ -938,7 +938,8 @@ function rsCarryOver(orphanStates, cardIds) {
 
 /**
  * The banner after a carry-over, named by what came: verdicts, notes and the review notes.
- * @param {{fromOrphans: number, fromLegacy: number, notes?: number, summary?: boolean}} c - rsCarryAtBoot's result.
+ * @param {{fromOrphans: number, fromLegacy: number, notes?: number, summary?: boolean,
+ *          dropped?: number}} c - rsCarryAtBoot's result.
  * @returns {string} '' when nothing worth naming came over.
  * @example rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 2})
  * // 'Carried over 2 notes from an earlier version of this page.'
@@ -949,9 +950,12 @@ function rsCarryMessage(c) {
   if (n) parts.push(`${n} verdict${n === 1 ? '' : 's'}`);
   if (c.notes) parts.push(`${c.notes} note${c.notes === 1 ? '' : 's'}`);
   if (c.summary) parts.push('the review notes');
-  if (!parts.length) return '';
+  const d = c.dropped || 0;
+  const left = d ? `${d} earlier verdict${d === 1 ? ' was' : 's were'} not among this sheet's answers and ` +
+                   `${d === 1 ? 'was' : 'were'} left out.` : '';
+  if (!parts.length) return left;
   const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-  return `Carried over ${list} from an earlier version of this page.`;
+  return `Carried over ${list} from an earlier version of this page.${left ? ' ' + left : ''}`;
 }
 
 /**
@@ -1002,15 +1006,34 @@ function rsLegacyState(raw, shape, aliases) {
  * key is ever changed. Call it only when rsBootstrap reported fresh.
  * @param {Storage} storage
  * @param {{sheet: string, key: string, bindSha: string|null, carryOver: boolean,
- *          legacy?: {key: string, shape: string}|null, aliases?: object, order: string[]}} o
- * @returns {{state: object, fromOrphans: number, fromLegacy: number, notes: number, summary: boolean}|null}
- *   null when nothing is carried; fromOrphans / fromLegacy count verdicts, notes the cards with a note.
+ *          legacy?: {key: string, shape: string}|null, aliases?: object, order: string[],
+ *          verdicts?: string[]}} o  verdicts: this sheet's values; any other carried verdict is left out.
+ * @returns {{state: object, fromOrphans: number, fromLegacy: number, dropped: number, notes: number,
+ *            summary: boolean}|null}
+ *   null when nothing is carried or left out; fromOrphans / fromLegacy count verdicts, dropped the
+ *   verdicts left out as not this sheet's, notes the cards with a note.
  */
 function rsCarryAtBoot(storage, o) {
   let merged = {};
   let fromOrphans = 0;
   let fromLegacy = 0;
   let summary = '';
+  let dropped = 0;
+  // A verdict this sheet does not have (a missing alias, a changed rubric) is left out, never carried
+  // silently: the card keeps only its note, undecided, and the banner counts it (PR 243 review).
+  const known = Array.isArray(o.verdicts) ? new Set(o.verdicts) : null;
+  const sanitize = (cards) => {
+    const out = {};
+    for (const [id, c] of Object.entries(cards)) {
+      if (!known || !c.verdict || known.has(c.verdict)) {
+        out[id] = c;
+        continue;
+      }
+      dropped += 1;
+      if (typeof c.note === 'string' && c.note) out[id] = {verdict: null, note: c.note, looked_around: !!c.looked_around};
+    }
+    return out;
+  };
   if (o.carryOver) {
     const states = rsOrphans(storage, o.sheet, o.key, o.aliases)
       .filter((x) => !x.backup)
@@ -1021,16 +1044,18 @@ function rsCarryAtBoot(storage, o) {
       .sort((x, y) => rsSavedAt(x[0]).localeCompare(rsSavedAt(y[0])) || x[1] - y[1])
       .map((x) => x[0]);
     const r = rsCarryOver(states, o.order);
-    merged = r.cards;
-    fromOrphans = r.n;
+    merged = sanitize(r.cards);
+    fromOrphans = Object.values(merged).filter((c) => c.verdict).length;
     summary = r.summary;
   }
   if (o.legacy && o.legacy.key) {
     let raw = null;
     try { raw = storage.getItem(o.legacy.key); } catch (e) { /* none */ }
     const ls = rsLegacyState(raw, o.legacy.shape, o.aliases);
+    const lcards = ls ? sanitize(Object.fromEntries(o.order.filter((id) => rsIsObject(ls.cards[id]))
+                                                     .map((id) => [id, ls.cards[id]]))) : {};
     for (const id of ls ? o.order : []) {
-      const c = ls.cards[id];
+      const c = lcards[id];
       if (!rsCarryable(c)) continue;
       const cur = merged[id];
       // fills a card still undecided, but never one the rater cleared on this module (it has a rated_at)
@@ -1043,8 +1068,8 @@ function rsCarryAtBoot(storage, o) {
       }
     }
   }
-  if (!Object.keys(merged).length && !summary) return null;
-  return {state: {cards: merged, review_notes: {summary}}, fromOrphans, fromLegacy,
+  if (!Object.keys(merged).length && !summary && !dropped) return null;
+  return {state: {cards: merged, review_notes: {summary}}, fromOrphans, fromLegacy, dropped,
           notes: Object.values(merged).filter((c) => c.note).length, summary: !!summary};
 }
 
@@ -1195,7 +1220,8 @@ function rsMount(cfg) {
     let c = null;
     try {
       c = rsCarryAtBoot(ls, {sheet: cfg.sheet, key, bindSha, carryOver: !!cfg.carryOver,
-                             legacy: cfg.legacyImport || null, aliases, order});
+                             legacy: cfg.legacyImport || null, aliases, order,
+                             verdicts: cfg.verdicts.map((v) => v[0])});
     } catch (e) {
       carryFailed = true;
     }
