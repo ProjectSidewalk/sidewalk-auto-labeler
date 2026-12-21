@@ -325,7 +325,8 @@ view of a site.
 
 Crosswalk and NoSidewalk are extents, so they fuse on a ground grid, not as points: per-view footprints, the
 `observed` layer plus named evidence channels, and per-view (never per-layer) combination within a pano. Readouts
-are per label type (`readout_crossings`; NoSidewalk's side intervals via `side_profiles`). Not wired into any
+are per label type (`readout_crossings`; NoSidewalk's `side_intervals.readout_side_intervals`: absent runs
+per (segment, side), unknown never read as absent, hand-off from a pano that saw an absent bin). Not wired into any
 script or into sending yet. Full text: [docs/architecture.md](docs/architecture.md) "Extent fusion".
 
 ### GSV depth (`depth.py`, `scripts/harvest_depth.py`)

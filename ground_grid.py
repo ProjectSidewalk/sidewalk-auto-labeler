@@ -264,6 +264,12 @@ class PanoRecord:
     camera_height: object = geo.DEFAULT_CAMERA_HEIGHT_M
     # Flat grid indices where this pano's evidence reached SUPPORT_EPS, per channel: which panos support a band.
     evidence_cells: dict = field(default_factory=dict)
+    # This pano's own contribution where it observed a cell (observed >= OBSERVED_EPS): sorted flat grid indices,
+    # its observed weight there and, per channel, its evidence there (float32). A readout uses them to ask which
+    # panos looked at a stretch and what each one answered (side_intervals' hand-off).
+    observed_cells: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    observed_w: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    cell_evidence: dict = field(default_factory=dict)
 
 
 class GroundGrid:
@@ -392,6 +398,10 @@ class GroundGrid:
             for ch in chans:
                 best_ev[ch] = np.where(better, ev.get(ch, 0.0), best_ev[ch])
         best_obs = np.maximum(best_obs, 0.0)
+        orr, occ = np.nonzero(best_obs >= OBSERVED_EPS)
+        rec.observed_cells = np.ravel_multi_index((orr + r0, occ + c0), self.observed.shape)
+        rec.observed_w = best_obs[orr, occ].astype(np.float32)
+        rec.cell_evidence = {ch: best_ev[ch][orr, occ].astype(np.float32) for ch in chans}
         self.observed[r0:r1, c0:c1] += best_obs
         self.n_panos[r0:r1, c0:c1] += (best_obs >= OBSERVED_EPS)
         for ch in chans:
@@ -541,6 +551,21 @@ class RefSegments:
         return self.lookup_enu(grid.frame, E, N)
 
 
+def strip_cells(grid, ref, d_range=(3.0, 10.0), max_dist_m=None):
+    """(``ref.lookup_grid(grid)``, sorted flat indices of the cells a side profile bins): cells in the tile's
+    ``core`` whose ``|d|`` lies in ``d_range`` (and within ``max_dist_m`` of the reference, if given). Shared by
+    ``side_profiles`` and the NoSidewalk hand-off, so the two always select the same cells."""
+    lo, hi = d_range
+    lk = ref.lookup_grid(grid)
+    E, N = grid.cell_centres()
+    e_min, e_max, n_min, n_max = grid.core
+    ad = np.abs(lk['d'])
+    sel = (ad >= lo) & (ad <= hi) & (E >= e_min) & (E < e_max) & (N >= n_min) & (N < n_max)
+    if max_dist_m is not None:
+        sel &= lk['dist'] <= max_dist_m
+    return lk, np.flatnonzero(sel)
+
+
 def side_profiles(grids, ref, channel, d_range=(3.0, 10.0), ds=1.0, max_dist_m=None):
     """One 1-D profile per (segment_id, side) along global ``s``, stitched over tiles.
 
@@ -548,16 +573,11 @@ def side_profiles(grids, ref, channel, d_range=(3.0, 10.0), ds=1.0, max_dist_m=N
     ``core`` count, so tile overlaps never double-count. Returns ``{(segment_id, side): {'s': bin centres,
     'evidence', 'observed', 'n_panos' (max over the bin's cells), 'ratio' (NaN where unobserved)}}``.
     """
-    lo, hi = d_range
     acc = {}
     for g in grids:
-        lk = ref.lookup_grid(g)
-        E, N = g.cell_centres()
-        e_min, e_max, n_min, n_max = g.core
-        ad = np.abs(lk['d'])
-        sel = (ad >= lo) & (ad <= hi) & (E >= e_min) & (E < e_max) & (N >= n_min) & (N < n_max)
-        if max_dist_m is not None:
-            sel &= lk['dist'] <= max_dist_m
+        lk, flat = strip_cells(g, ref, d_range, max_dist_m)
+        sel = np.zeros(g.observed.shape, dtype=bool)
+        sel.ravel()[flat] = True
         ev = g.evidence.get(channel, np.zeros_like(g.observed))
         for seg, side, s, o, v, npn in zip(lk['seg'][sel], lk['side'][sel], lk['s'][sel], g.observed[sel],
                                            ev[sel], g.n_panos[sel]):
