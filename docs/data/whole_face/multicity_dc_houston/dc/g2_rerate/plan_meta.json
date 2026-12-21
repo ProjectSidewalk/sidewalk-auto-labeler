@@ -1,0 +1,18 @@
+{
+ "seed": 248,
+ "n_decoy": {
+  "full_absent": 7,
+  "partial": 7
+ },
+ "m2_sizes": {
+  "full_absent": 118,
+  "partial": 68,
+  "full_present": 52,
+  "unknown": 10
+ },
+ "decoy_pool": {
+  "full_absent": 118,
+  "partial": 68
+ },
+ "face_offset_m": 7.0
+}

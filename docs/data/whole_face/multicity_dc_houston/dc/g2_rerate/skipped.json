@@ -1,0 +1,22 @@
+[
+ [
+  "dc:13330:left",
+  "target",
+  "newest 2011-08"
+ ],
+ [
+  "dc:12684:right",
+  "target",
+  "newest 2012-05"
+ ],
+ [
+  "dc:17832:right",
+  "decoy_partial",
+  "newest 2009-08"
+ ],
+ [
+  "dc:21371:left",
+  "decoy_partial",
+  "newest 2011-06"
+ ]
+]

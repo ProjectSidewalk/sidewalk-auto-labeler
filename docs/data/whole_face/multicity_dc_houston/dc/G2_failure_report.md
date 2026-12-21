@@ -215,3 +215,16 @@ missing. So the re-read above stands as the rubric's intended reading.
 4. Score notes with a fixed keyword list reviewed by hand, never a substring match.
 5. Build with the `review_sheet` module that has undo (Ctrl+Z). It is on the open PR 233 -> 234 -> 236 -> 243 stack;
    this branch's copy predates it, which is why the O0 sheet had no undo.
+
+## Stage 1 re-rate, built 2026-12-21 (awaiting Jon's verdicts)
+- Script `scripts/dc_g2_rerate.py` (plan on klone job 44484029, render on the Mac with streetlevel 0.13, sheet built
+  with the PR 243 review-sheet module for undo). Page: `~/Git/labeler-wt/whole-face-246/dc_rerate/index.html`.
+- 39 cards, shuffled (seed 249): 25 targets (the O0 full-present faces with a 2018+ current pano; targets reuse the
+  pano O0 showed) and 14 decoys (7 full_absent, 7 partial, fresh QC-a M2 faces, seed 248). Skipped: 13330 and 12684
+  (newest pano 2011 and 2012) and two decoy draws with no 2018+ pano (`g2_rerate/skipped.json`). M2 sizes reproduce
+  (118 / 68 / 52 / 10).
+- Each card: crop centred on the face's kerb point (label station, 7 m off the centreline to the face side), dot plus
+  a +-5 m bracket along the face, a LEFT/RIGHT caption, and an overhead map. Question: "would you place a No Sidewalk
+  label at the red dot?" Verdicts: sidewalk, no sidewalk, ends here, setback, can't tell.
+- The card key (`cards.csv`, `sheet_cards.csv`) is not opened until Jon exports. Scoring (Horvitz-Thompson weights:
+  O0 osm strata, full present 32/10) is added after export.
