@@ -854,15 +854,16 @@ function rsCarryable(c) {
 
 /**
  * Whether candidate b beats a (b comes later in the list). When both have a rated_at, the newer wins
- * outright (a later clear beats an earlier verdict); otherwise a decided card beats an undecided one;
- * then a card with a rated_at beats one without; then the later one.
+ * outright (a later clear beats an earlier verdict); then a card with a rated_at beats one without (a
+ * timestamped clear beats an untimestamped verdict: a legacy prefill or a save from before rated_at
+ * existed, PR 243 review); then a decided card beats an undecided one; then the later one.
  */
 function rsCarryBeats(a, b) {
-  const ta = typeof a.rated_at === 'string' ? a.rated_at : null;
-  const tb = typeof b.rated_at === 'string' ? b.rated_at : null;
+  const ta = typeof a.rated_at === 'string' && a.rated_at ? a.rated_at : null;
+  const tb = typeof b.rated_at === 'string' && b.rated_at ? b.rated_at : null;
   if (ta && tb && ta !== tb) return tb > ta;
+  if (!!ta !== !!tb) return !!tb;
   if (!!a.verdict !== !!b.verdict) return !!b.verdict;
-  if (ta && !tb) return false;
   return true;
 }
 

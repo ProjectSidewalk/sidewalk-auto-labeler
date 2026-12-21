@@ -1371,7 +1371,8 @@ python scripts/review_order.py runs/richmond \
 # rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
 # page), carry_over (default on) copies each of this page's cards from earlier versions of the
 # same sheet saved with the same bind (bind_sha, stored on every save): the newer rated_at wins
-# outright (a later clear beats an older verdict), else decided beats undecided; the card's note and
+# outright (a later clear beats an older verdict), then a card with a rated_at beats one without, then
+# decided beats undecided; the card's note and
 # the newest version's review notes come along. The page starts EMPTY when: the bind differs (another rater, rubric or
 # image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
 # already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then

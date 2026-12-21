@@ -312,3 +312,18 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     assert 'Carrying verdicts over from an earlier version of this page failed' in mount
     # Export at close only if every card is still decided then
     assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
+
+
+# --- PR 243 review fixes (Fable 5.2 and Gemini 4 Neon) ----------------------------------------------
+
+def test_timestamped_clear_beats_untimestamped_verdict(tmp_path):
+    """A legacy prefill (carried, no rated_at) carried to v1, cleared by the rater on v2, stays cleared on
+    the v3 rebuild in either orphan order: a candidate with a rated_at beats one without."""
+    run_node(tmp_path, r'''
+const v1 = {cards: {a: {verdict: 'level', note: '', looked_around: false, carried: true}}, review_notes: {summary: ''}, bind_sha: 'B'};
+const v2 = {cards: {a: {verdict: null, note: '', looked_around: false, rated_at: '2026-12-20T00:00:00.000Z'}}, review_notes: {summary: ''}, bind_sha: 'B'};
+for (const states of [[v1, v2], [v2, v1]]) {
+  const r = rs.rsCarryOver(states, ['a']);
+  assert.deepEqual([r.cards.a.verdict, r.cards.a.carried, r.n], [null, undefined, 0]);
+}
+''')
