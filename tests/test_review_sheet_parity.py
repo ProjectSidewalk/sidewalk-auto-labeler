@@ -501,9 +501,10 @@ def test_vendor_without_git_says_unknown(tmp_path, monkeypatch, capsys):
 def test_views_card_data_uri_is_read_back_from_photo_one():
     """Not a bug (Gemini 4 Neon's blocking 1 did not reproduce): photo 1 of a views card keeps the plain
     img-<id>, so rsMount's read-back of a data: URI card image finds it (page boots in headless Chrome)."""
-    data = 'data:image/png;base64,' + 'A' * 400
-    page = sheet(cards=[{'id': 'a', 'label': 'A', 'views': [{'img': data, 'alt': 'p', 'caption': 'c'},
-                                                            {'img': data, 'alt': 'q', 'caption': 'd'}]}])
-    assert f'id="img-a" src="{data}"' in page
+    data1, data2 = ('data:image/png;base64,' + ch * 400 for ch in 'AB')
+    page = sheet(cards=[{'id': 'a', 'label': 'A', 'views': [{'img': data1, 'alt': 'p', 'caption': 'c'},
+                                                            {'img': data2, 'alt': 'q', 'caption': 'd'}]}])
+    assert f'id="img-a" src="{data1}"' in page
+    assert f'id="{rs.view_dom_id("img-", "a", 2)}" src="{data2}"' in page and rs.view_dom_id('img-', 'a', 2) == 'img-a~2'
     a = _cfg(page)['cards'][0]
     assert 'img' not in a and all('img' not in v for v in a['views'])

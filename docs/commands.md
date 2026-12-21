@@ -1381,7 +1381,8 @@ python scripts/review_order.py runs/richmond \
 # saved_at, which orders the earlier versions): the newer rated_at wins
 # outright (a later clear beats an older verdict), then a card with a rated_at beats one without, then
 # decided beats undecided; the card's note and
-# the newest version's review notes come along. The page starts EMPTY when: the bind differs (another rater, rubric or
+# the newest version's review notes come along. A note has no time of its own: between versions with
+# the same verdict and rated_at, the one saved last (saved_at; any save restamps it) wins, note and all. The page starts EMPTY when: the bind differs (another rater, rubric or
 # image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
 # already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
 # fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
