@@ -135,10 +135,42 @@ sidewalk is present).
 
 ## 2. Results
 
-**What ran** (2026-12-12). The pre-registration above was committed and pushed in
+> **Revised 2026-12-21 (PR 234 review).** The numbers below replace the first results of 2026-12-12. Those did
+> not reproduce from the committed code, for two reasons found in review (Fable 5.2 and Gemini "Neon"):
+>
+> 1. **Ties at tau decided by rounding.** Sonnet's answers sit on a few levels, and 0.28 (tau) is one of them:
+>    11.1% of Laurens answers and 6.2% of Columbus answers. A 1 m bin seen only by views that answered 0.28 has
+>    an exact ratio of 0.28. The readout's float64 `evidence / observed` lands on 0.28 or one ulp either side,
+>    depending on summation order and platform, and its `ratio < tau` then flagged or kept the bin by rounding. A
+>    Windows run and a Mac run disagreed on 33 of 212 Laurens faces.
+> 2. **The readout changed under the script.** The first run used `side_intervals.py` at 58a3006. PR 233 then
+>    merged with review fixes (`min_merge_share`, the merge rule, `from_verdict` intervals), and section 1 says
+>    "defaults, unchanged", so the re-run uses the merged readout.
+>
+> **The fix, approved by Jon on 2026-12-21:** keep the registered rule for each arm and make it deterministic.
+> The readout is `ratio < tau - 1e-12` (`side_intervals.ratio_is_absent`), so a tie counts as present, which is
+> the documented strict `<` in exact arithmetic. Q and M are `score <= tau + 1e-12`, their registered inclusive
+> rule. "At or below" for the readout too was considered and not chosen. It would align the three arms, but
+> changing a rule after seeing test results would be a deviation from the registration. Its numbers are
+> reported below as an **unregistered sensitivity**, so the cost of the choice is visible.
+>
+> **Other review fixes in this re-run:**
+> - The bootstrap resamples every test street within its stratum and only then keeps a face set. It used to
+>   filter to the set first, which fixed how many streets of that set a replicate drew and narrowed the CIs.
+> - Gate 2 reads unclipped footprints, so it can fail in B2's clipped run.
+> - Per-bin precision is reported where the text used specificity.
+> - The outputs are full precision and carry no machine-local paths.
+>
+> **The verdicts do not change:** Laurens INCONCLUSIVE, Columbus INCONCLUSIVE, overall NOT SHOWN, under either
+> tie rule. Some secondary readings do change, and they are marked below. The first run's numbers are in git at
+> 41099c1 and summarised in "Superseded numbers" at the end of this section.
+
+**What ran.** The pre-registration above was committed and pushed in
 [c06fd37](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/commit/c06fd374e90324bba11e43826c6c8e6ecb76460a)
-at 20:55:49Z, before the script existed. The geometry gates were then run alone (`--gates-only`, no score read),
-then the scoring, once. No parameter was changed between them. Spend: $0.
+at 20:55:49Z on 2026-12-12, before the script existed. On 2026-12-12 the geometry gates were run alone, with no
+score read, and then the scoring once. The 2026-12-21 re-run (macOS arm64, numpy 2.5.3, scipy 1.18.1) runs every
+city's gates before reading any score, and stops if one fails. `metrics.json` records the sha256 of
+`side_intervals.py` and `ground_grid.py`. Spend: $0.
 
 **Gates: all pass in both cities.**
 
@@ -149,60 +181,89 @@ then the scoring, once. No parameter was changed between them. Spend: $0.
 | 3. s within 1 m of `s_m` | 100% (median 0.003 m) | 100% (median 0.003 m) |
 | 4. vendored inventory join reproduces `local_hits` | n/a | 100% of 2,980 views |
 
-Gate 2 counts only views with footprint samples in their own street's 3-10 m strip. In Laurens 2,111 views
-qualify. The rest point at strips that a nearer street claims, or come from panos far off their street. Every
-view still adds its footprint to the grid.
+Gate 1 covers every view. Gates 2 and 3 cover only the views on the streets with a scored face (`run_city`
+processes those streets alone): 2,114 of Laurens's 3,006 views. Of these, gate 2 counts the 2,111 with footprint
+samples in their own street's 3-10 m strip. One of the other 3 answered `cannot_tell`, one points at a strip
+another street claims, and one has nothing in the strip. The remaining 892 Laurens views are on streets without
+a scored face. They are never turned into footprints and never reach the readout.
+
+**Ties in the data** (`tie_diagnostics` in `metrics.json`): 824 of 20,910 observed Laurens bins and 3,004 of
+55,519 Columbus bins sit within 1e-12 of tau. None sits in the band (1e-12, 1e-6], so the tolerance separates
+rounding noise from real values cleanly. On the face scores, 18 Laurens and 21 Columbus q75 scores are exactly
+0.28, and so are 20 and 42 min-view scores.
 
 ### Primary: partial-absent vs present faces (test)
 
 | | Laurens (41 partial / 47 present) | Columbus (70 partial / 375 present) |
 |---|---|---|
-| AUC, Q (q75) | 0.804 [0.722, 0.880] | 0.848 [0.777, 0.906] |
-| AUC, R (readout, absent fraction) | 0.874 [0.808, 0.933] | 0.858 [0.807, 0.903] |
-| **AUC, R - Q** | **+0.070 [-0.011, +0.160]** | **+0.011 [-0.061, +0.084]** |
-| recall on partial, Q / R | 0.317 / 0.659 | 0.257 / 0.800 |
-| **recall, R - Q** | **+0.341 [+0.206, +0.476]** | **+0.543 [+0.429, +0.661]** |
-| false alarms on present, Q / R | 0.000 / 0.064 | 0.016 / 0.155 |
-| **precision on this set, R** (bar 0.90) | **0.900** [0.793, 1.0] | **0.491** [0.393, 0.585] |
+| AUC, Q (q75) | 0.804 [0.719, 0.874] | 0.848 [0.780, 0.909] |
+| AUC, R (readout, absent fraction) | 0.849 [0.770, 0.919] | 0.834 [0.771, 0.886] |
+| **AUC, R - Q** | **+0.045 [-0.048, +0.146]** | **-0.014 [-0.087, +0.064]** |
+| recall on partial, Q / R | 0.317 / 0.610 | 0.257 / 0.786 |
+| **recall, R - Q** | **+0.293 [+0.167, +0.417]** | **+0.529 [+0.412, +0.647]** |
+| false alarms on present, Q / R | 0.000 / 0.043 | 0.016 / 0.147 |
+| **precision on this set, R** (bar 0.90) | **0.926** [0.800, 1.000] | **0.500** [0.396, 0.600] |
 | precision, Q | 1.000 | 0.750 |
-| Q's recall at R's precision (test-tuned, descriptive) | 0.439 (q75 <= 0.84) | 0.643 (q75 <= 0.875) |
+| Q's recall at R's precision (test-tuned, descriptive) | 0.390 (q75 <= 0.745) | 0.643 (q75 <= 0.865) |
 
 ### Guard: full-absent vs present faces (test)
 
 | | Laurens (60 / 47) | Columbus (275 / 375) |
 |---|---|---|
-| AUC, Q / R | 0.977 / 0.989 | 0.975 / 0.956 |
-| **AUC, R - Q** (guard: lower bound > -0.03) | +0.012 [+0.000, +0.028], passes | **-0.018 [-0.030, -0.006], fails** (lower bound -0.0301) |
-| recall Q / R | 0.783 / 0.950 | 0.720 / 0.935 |
-| precision Q / R | 1.000 / 0.950 | 0.971 / 0.816 |
+| AUC, Q / R | 0.977 / 0.990 | 0.975 / 0.939 |
+| **AUC, R - Q** (guard: lower bound > -0.03) | +0.013 [+0.000, +0.032], passes | **-0.035 [-0.052, -0.020], fails** |
+| recall Q / R | 0.783 / 0.950 | 0.720 / 0.920 |
+| precision Q / R | 1.000 / 0.966 | 0.971 / 0.821 |
 
-All absent vs present (test): Laurens AUC Q 0.907, R 0.942 (R - Q +0.035 [-0.001, +0.077]); Columbus Q 0.949, R
-0.936 (-0.012 [-0.030, +0.006]).
+All absent vs present (test): Laurens AUC Q 0.907, R 0.933 (R - Q +0.026 [-0.013, +0.065]); Columbus Q 0.949, R
+0.918 (**-0.031 [-0.052, -0.010]**).
 
 ### Verdict (pre-registered rule)
 
-- **Laurens: INCONCLUSIVE.** Recall rises by 0.34 (CI wholly above 0) and precision is exactly at the bar
-  (0.900). But the AUC gain (+0.070) has a CI that crosses 0, so the AUC clause fails.
-- **Columbus: INCONCLUSIVE.** Recall rises by 0.54, but the AUC gain is +0.011 [-0.061, +0.084] and precision
-  on the partial set is 0.49, far under 0.90. The full-side guard also fails by 0.0001: the readout's AUC on whole
-  sides is 0.018 below q75.
+- **Laurens: INCONCLUSIVE.** Recall rises by 0.29 (CI wholly above 0) and precision is 0.926, over the bar. But
+  the AUC gain (+0.045) has a CI that crosses 0, so the AUC clause fails.
+- **Columbus: INCONCLUSIVE.** Recall rises by 0.53, but the AUC difference is -0.014 [-0.087, +0.064] and
+  precision on the partial set is 0.50, far under 0.90. The full-side guard fails clearly: the readout ranks
+  whole sides 0.035 worse than q75.
 - **Overall: NOT SHOWN.** On real Sonnet answers, the readout at default params is not shown to beat q75 at
   ranking partial sides. It is a different operating point: it finds 2-3 times as many partial sides, and pays
-  for them with false alarms.
+  for them with false alarms. In Columbus it now ranks all absent sides measurably worse than q75.
+
+### Tie-rule sensitivity (unregistered; no effect on the verdict)
+
+The same run with the readout calling a tie absent (`ratio <= tau + 1e-12`, `--tie-rule inclusive`, files
+`*_inclusive`). Q and M do not change.
+
+| test, partial vs present | Laurens: registered `<` | Laurens: `<=` | Columbus: registered `<` | Columbus: `<=` |
+|---|---|---|---|---|
+| AUC, R | 0.849 | 0.863 | 0.834 | 0.868 |
+| AUC, R - Q | +0.045 [-0.048, +0.146] | +0.059 [-0.028, +0.157] | -0.014 [-0.087, +0.064] | +0.020 [-0.046, +0.095] |
+| recall, R | 0.610 | 0.683 | 0.786 | 0.843 |
+| false alarms on present, R | 0.043 | 0.085 | 0.147 | 0.176 |
+| precision, R (bar 0.90) | 0.926 | 0.875 | 0.500 | 0.472 |
+| full guard, AUC R - Q | +0.013 [+0.000, +0.032] | +0.011 [-0.000, +0.027] | -0.035 [-0.052, -0.020] | -0.014 [-0.025, -0.004] |
+| city verdict | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE |
+
+The choice moves Laurens precision across the 0.90 bar and **flips the Columbus full-side guard**: it fails
+under the registered rule and passes under `<=`. Neither changes a verdict: the guard matters only for a city
+that is BETTER, and no city is BETTER under either rule because the AUC clause fails in all four columns.
+`<=` is the fairer comparison with Q and M, which already count a tie as absent. With strict `<`, the readout is
+one answer level stricter than both baselines on the pile of answers at exactly 0.28. A tau placed between
+answer levels would make the question disappear. That belongs in its own pre-registered change, not here.
 
 ### Secondary arm M (min view <= 0.28; no effect on the verdict)
 
 | test, partial vs present | Laurens | Columbus |
 |---|---|---|
-| AUC, M | 0.901 [0.823, 0.962] | 0.895 [0.861, 0.924] |
-| AUC, R - M | -0.027 [-0.078, +0.029] | **-0.037 [-0.071, -0.007]** |
+| AUC, M | 0.901 [0.821, 0.960] | 0.895 [0.863, 0.925] |
+| AUC, R - M | -0.052 [-0.114, +0.007] | **-0.061 [-0.106, -0.023]** |
 | recall / false alarms, M | 0.902 / 0.255 | 0.857 / 0.181 |
 
 The simplest per-view rule ranks partial sides at least as well as the ground readout. In Columbus it ranks them
-measurably better. On whole sides the order flips: Columbus R - M +0.014 [-0.000, +0.029], Laurens +0.023
-[+0.000, +0.063]. The readout's 10 m minimum interval and 5 m gap merge drop some short absent stretches that
-the min rule keeps, so it calls fewer false alarms than M (0.155 against 0.181 in Columbus, 0.064 against 0.255
-in Laurens).
+measurably better. On whole sides the order changes: Laurens R - M +0.024 [+0.000, +0.066], Columbus -0.003
+[-0.020, +0.015]. The readout's 10 m minimum interval and 5 m gap merge drop some short absent stretches that the
+min rule keeps, so it calls fewer false alarms than M (0.147 against 0.181 in Columbus, 0.043 against 0.255 in
+Laurens).
 
 ### Where the Columbus false alarms come from (descriptive)
 
@@ -210,32 +271,38 @@ Share of test faces called absent, by tier:
 
 | tier | n | Q | R | M |
 |---|---|---|---|---|
-| full | 275 | 0.72 | 0.93 | 0.97 |
-| partial | 70 | 0.26 | 0.80 | 0.86 |
-| present_mixed (inventory 20-50% absent) | 85 | 0.07 | **0.56** | 0.66 |
+| full | 275 | 0.72 | 0.92 | 0.97 |
+| partial | 70 | 0.26 | 0.79 | 0.86 |
+| present_mixed (inventory 20-50% absent) | 85 | 0.07 | **0.55** | 0.66 |
 | present_clean | 290 | 0.00 | 0.03 | 0.04 |
 
-**48 of the readout's 58 false alarms are `present_mixed` sides.** These sides are "present" only by #221's
-majority rule, and the inventory itself puts 20-50% of their length as missing sidewalk. The interval check
-below shows that the readout's intervals on them fall where the inventory says absent (per-bin specificity 0.94).
-Against `present_clean` alone the readout's false alarm rate is 3.4% (10 of 290), and its precision on partial vs
-present_clean would be about 0.85 (descriptive, not registered). The precision bar was registered against all
-present faces, so it stands. But on Columbus it measures the face truth's majority rule as much as the readout.
+**47 of the readout's 55 false alarms are `present_mixed` sides.** These sides are "present" only by #221's
+majority rule, and the inventory itself puts 20-50% of their length as missing sidewalk. On them, 85% of the
+readout's interval bins fall on stretches the inventory marks absent (per-bin precision, table below). Against
+`present_clean` alone the readout's false-alarm rate is 2.8% (8 of 290), and its precision on partial vs
+present_clean is 0.87 (descriptive, not registered). The precision bar was registered against all present faces,
+so it stands. But on Columbus it measures the face truth's majority rule as much as the readout.
 
 ### Interval agreement with the inventory (Columbus test, descriptive)
 
-Bins both observed by the readout and hit by the inventory:
+Bins both observed by the readout and hit by the inventory. **Per-bin precision** is the share of the readout's
+interval bins that the inventory marks absent: the claim "intervals fall where the sidewalk is missing" rests on
+it. Specificity is the share of inventory-present bins left outside intervals.
 
-| faces | bins | IoU (interval vs inventory absent) | sensitivity | specificity |
-|---|---|---|---|---|
-| all test | 38,437 | **0.743** | 0.758 | **0.981** |
-| full | 14,259 | 0.800 | 0.802 | 0.884 (216 present bins) |
-| partial | 3,851 | 0.653 | 0.672 | 0.944 |
-| present_mixed | 4,919 | 0.517 | 0.571 | 0.937 |
-| present_clean | 15,408 | 0.243 | 0.393 (150 absent bins) | 0.994 |
+| faces | bins | IoU (interval vs inventory absent) | sensitivity | **per-bin precision** | specificity |
+|---|---|---|---|---|---|
+| all test | 38,437 | **0.719** | 0.732 | **0.975** (342 of 13,907 interval bins on inventory-present) | 0.983 |
+| full | 14,259 | 0.775 | 0.776 | 0.998 | 0.884 (216 present bins) |
+| partial | 3,851 | 0.624 | 0.643 | 0.956 | 0.944 |
+| present_mixed | 4,919 | 0.496 | 0.543 | 0.851 | 0.944 |
+| present_clean | 15,408 | 0.271 | 0.393 (150 absent bins) | **0.465** | 0.996 |
 
-Where the readout reports an interval, it is almost always on a stretch the inventory marks absent (387 false
-bins of 38,437). It misses about a quarter of inventory-absent bins, mostly through the 10 m minimum and gaps.
+Where the readout reports an interval, it is on a stretch the inventory marks absent 97.5% of the time overall
+and 85% on `present_mixed` sides. On `present_clean` sides its few interval bins (127) are mostly on
+inventory-present ground, which matches those sides being its real false alarms. It misses about a quarter of
+inventory-absent bins, mostly through the 10 m minimum and gaps. (The first version of this paragraph cited
+specificity, 0.94 on `present_mixed`, and "387 false bins of 38,437". Both were the wrong statistics for the
+claim.)
 
 ### Coverage
 
@@ -252,23 +319,26 @@ reports before applying the coverage rule. So on Columbus, R mostly means "some 
 strip", and the readout's own verdict means little at this view density. Laurens, with about 10 views per face,
 sees 82-87% of each profile.
 
-Dev (reported, decides nothing): partial vs present AUC Q / R / M = Laurens 0.725 / 0.857 / 0.884, Columbus 0.761 /
-0.860 / 0.870; the same pattern as test.
+Dev (reported, decides nothing): partial vs present AUC Q / R / M = Laurens 0.725 / 0.850 / 0.884, Columbus 0.761 /
+0.796 / 0.870; the same pattern as test.
 
 ### What this means for #220
 
 - **The readout at default params is not shown to beat q75 at ranking partial sides on real teacher answers.**
-  Its AUC gain is +0.07 in Laurens and +0.01 in Columbus, and neither CI excludes 0. As a classifier it trades
-  precision for recall: partial recall goes from about 0.3 to 0.66-0.80, and false alarms rise to 6-16%.
-- **Its intervals are in the right place.** Against the Columbus inventory, per-bin specificity is 0.98 and IoU
-  0.74. Most of its "false alarms" are sides that are partly missing sidewalk by the inventory's own account.
-  For PS, which places NoSidewalk labels along stretches rather than per face, the interval output is the useful
-  one, and face-level truth undersells it.
+  Its AUC difference is +0.045 in Laurens and -0.014 in Columbus, and neither CI excludes 0. As a classifier it
+  trades precision for recall: partial recall goes from about 0.3 to 0.61-0.79, and false alarms rise to 4-15%.
+- **Its intervals are in the right place.** Against the Columbus inventory, 97.5% of its interval bins are on
+  inventory-absent ground, and IoU is 0.72. Most of its "false alarms" are sides that are partly missing sidewalk
+  by the inventory's own account. For PS, which places NoSidewalk labels along stretches rather than per face,
+  the interval output is the useful one, and face-level truth undersells it.
 - **At 2-3 views per side the readout cannot cover a side.** Columbus profiles are 28-45% observed, and two thirds
   of sides fall under `min_observed_fraction`. A fair test of the readout's verdict needs denser views (Laurens
   density or more), not a re-tune here.
 - **Min-view is a strong, simple baseline** for "does this side lack sidewalk anywhere". Any future readout
   claim should beat it as well as q75.
+- **tau sits on an answer level.** About 4-5% of observed bins are exact ties, and the tie rule alone moves
+  Laurens precision by 0.05 and flips a Columbus gate. A future evaluation should place its thresholds between
+  answer levels, or pre-register one tie rule for every arm.
 
 ### Caveats
 
@@ -277,19 +347,45 @@ Dev (reported, decides nothing): partial vs present AUC Q / R / M = Laurens 0.72
   centres. That is #221's rule, not a field survey, and the inventory has no survey date.
 - Footprints use flat ground, a fixed 2.6 m camera height and no pose. A view's footprint is its full frustum out
   to 25 m, whether or not parked cars or vegetation block the ground.
+- The grid is centred on the bounding box of the street and its panos, not of the street alone as section 1 says.
+  That only enlarges the grid.
 - Columbus's sample over-represents discordant and mixed streets (PR 231's design). The numbers are unweighted.
 - Laurens test has 41 partial and 47 present faces, so its CIs are wide.
 - The readout's `unobserved` sides can still carry intervals: `side_intervals` computes intervals before the
   coverage verdict. This is by design, and arm R counts them as registered. A production consumer should decide
   whether an `unobserved` side's intervals are acted on.
 
-### Files
+### Superseded numbers (first run, 2026-12-12, readout at 58a3006, tie decided by Windows rounding)
 
-`docs/overnight/data/nosidewalk_side_intervals_eval/metrics.json` (`cities.<city>.gates`, `.test.<set>.point`,
-`.ci95`, `.coverage`, `.interval_agreement`, `.verdict`, `overall`) and `face_readout.csv` (one row per face:
-truth, tier, q75, min view, readout verdict, interval count, observed / absent metres). The CSV has no per-view or
-per-label rows and no imagery. Replicate with the usage line in the script's docstring (about 10 min on this
-machine).
+| test, partial vs present | Laurens | Columbus |
+|---|---|---|
+| AUC R - Q | +0.070 [-0.011, +0.160] | +0.011 [-0.061, +0.084] |
+| recall R / precision R | 0.659 / 0.900 | 0.800 / 0.491 |
+| full guard, AUC R - Q | +0.012 [+0.000, +0.028] | -0.018 [-0.030, -0.006] |
+| AUC R - M | -0.027 [-0.078, +0.029] | -0.037 [-0.071, -0.007] |
+| verdict | INCONCLUSIVE | INCONCLUSIVE |
+
+The verdicts are the same. "Precision exactly at the bar (0.900)" and "the guard fails by 0.0001" were
+artefacts of rounding.
+
+### Files and replication
+
+`docs/overnight/data/nosidewalk_side_intervals_eval/metrics.json` (`tie_rule`, `side_intervals_sha256`,
+`cities.<city>.inputs`, `.gates`, `.tie_diagnostics`, `.test.<set>.point`, `.ci95`, `.coverage`,
+`.interval_agreement`, `.verdict`, `overall`) and `face_readout.csv` (one row per face: truth, tier, q75, min
+view, readout verdict, interval count, observed / absent metres, full precision). The `*_inclusive` files are the
+sensitivity run. The CSV has no per-view or per-label rows and no imagery.
+
+The usage line in the script's docstring re-runs both cities (about 10 minutes on a Mac). Two inputs are not in
+git:
+
+- **PR 231's answers and faces:** `git archive 48bf12f docs/overnight/data/nosidewalk_claude_rural`.
+- **Columbus's gitignored caches** from #221's `220-nosidewalk-phase0` worktree (commit 42cca71):
+  - `census_cache/ps/columbus-oh/streets.geojson.gz`, sha256 `3e2bd199…875b`, recorded in `metrics.json`;
+  - the inventory pages, each checked against `fetch_meta.json`, whose sha256 `metrics.json` also records.
+
+  Both are archived, with a per-file manifest, as `/gscratch/makelab/jonf/archives/ns220_columbus_inputs_2026-12-21.tar`
+  on klone.
 
 ## Amendment B1: Jon's blind stretch review (2026-12-12, after section 2, before any card is built)
 
@@ -385,6 +481,14 @@ any verdict. Crowd NoSidewalk labels fall inside the shown stretch on:
 181 of those 184 labels are unvalidated. This points the same way as the inventory's per-bin agreement, but
 crowd labels are not truth. Jon's blind ratings are the registered test.
 
+**Note added 2026-12-21 (PR 234 review).** The crowd-label table above comes from a scratchpad file that was
+never committed, so it cannot be reproduced from the repo. It is exploratory. The cards were built at 41099c1,
+from that run's readout. Section 2's re-run flags 47 `present_mixed` and 8 `present_clean` test sides, against
+48 and 10 then. The new sets are subsets of the old: the fix only dropped sides
+(`columbus-oh:23225:left` from D1; `columbus-oh:2356:left` and `columbus-oh:33030:left` from D2). So every
+side the fixed readout flags was rated, and the B1 re-score uses the subsets. Jon rated the cards on
+2026-12-14; the result is with the review page on PR 236 (`docs/data/ns_stretch_220/score.json`).
+
 ## Amendment B2: side-clipped footprints (2026-12-12, before any clipped run)
 
 **Why.** Card c035 (B1 build notes) showed that a view of one side can paint the other side's strip. This
@@ -444,58 +548,74 @@ recommendation either way, and the numbers are reported as found.
 
 ### B2 results
 
-**What ran** (2026-12-12). B2 was committed and pushed in
+> **Revised 2026-12-21** with section 2's re-run: the readout tie fix, the merged readout, and the bootstrap that
+> resamples the whole test split. Gate 2 now reads unclipped footprints, so it can fail in this run too. It
+> passes. The decision does not change. The first B2 numbers are in git at 41099c1.
+
+**What ran.** B2 was committed and pushed in
 [7c73145](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/commit/7c73145e604f8f2b5b0dd0b7201e28c69ec0c7cf)
-at 22:32:13Z, before the clip was implemented. The run was `nosidewalk_side_intervals_eval.py --clip-side`, then
-`nosidewalk_side_intervals_clip_compare.py`. The geometry gates pass again. The compare step reproduces section 2's
-R and Q numbers and CIs exactly, as a check on the pairing.
+at 22:32:13Z on 2026-12-12, before the clip was implemented. The run was `nosidewalk_side_intervals_eval.py
+--clip-side`, then `nosidewalk_side_intervals_clip_compare.py`. The geometry gates pass again, and the compare
+step reproduces section 2's R and Q numbers and CIs exactly, as a check on the pairing.
 
 **Columbus, test, partial-absent vs all present (primary; 70 / 375):**
 
 | | R | R' (clipped) | M | R' - R | R' - M |
 |---|---|---|---|---|---|
-| AUC | 0.858 | 0.863 | 0.895 | +0.004 [-0.004, +0.019] | **-0.032 [-0.063, -0.005]** |
-| partial recall | 0.800 | 0.800 | 0.857 | 0.000 [0, 0] | -0.057 [-0.114, -0.014] |
-| false alarms on present | 0.155 | 0.152 | 0.181 | -0.003 [-0.008, 0.000] | |
-| precision (bar 0.90) | 0.491 | 0.496 | 0.469 | +0.004 | |
+| AUC | 0.834 | 0.832 | 0.895 | -0.002 [-0.005, +0.001] | **-0.063 [-0.107, -0.024]** |
+| partial recall | 0.786 | 0.786 | 0.857 | 0.000 [0, 0] | -0.071 [-0.136, -0.015] |
+| false alarms on present | 0.147 | 0.144 | 0.181 | -0.003 [-0.008, 0.000] | |
+| precision (bar 0.90) | 0.500 | 0.505 | 0.469 | +0.005 | |
 
 **Rule:** R' vs R is **INCONCLUSIVE**: the AUC CI crosses 0, the recall difference is exactly 0, and precision is
-0.496. R' vs M is **WORSE**: the AUC upper bound is under 0.
+0.505. R' vs M is **WORSE**: the AUC upper bound is under 0.
 
 **Secondary**
 
 | | Columbus | Laurens |
 |---|---|---|
-| partial vs present: AUC R / R' / M | 0.858 / 0.863 / 0.895 | 0.874 / 0.875 / 0.901 |
-| R' - R AUC | +0.004 [-0.004, +0.019] | +0.001 [0.000, +0.005] |
+| partial vs present: AUC R / R' / M | 0.834 / 0.832 / 0.895 | 0.849 / 0.850 / 0.901 |
+| R' - R AUC | -0.002 [-0.005, +0.001] | +0.001 [0.000, +0.005] |
 | R' vs R; R' vs M | INCONCLUSIVE; WORSE | INCONCLUSIVE; INCONCLUSIVE |
-| precision R / R' (partial vs present) | 0.491 / 0.496 | 0.900 / 0.931 |
-| full-side guard, AUC R' - Q | -0.020 [-0.032, -0.007], **fails** | +0.012 [0.000, +0.028], passes |
-| present sides flagged, R to R' | present_mixed 48 to 48, present_clean 10 to 9 | 3 to 2 |
+| precision R / R' (partial vs present) | 0.500 / 0.505 | 0.926 / 0.962 |
+| full-side guard, AUC R' - Q | -0.037 [-0.054, -0.021], **fails** | +0.013 [0.000, +0.032], passes |
+| present sides flagged, R to R' | present_mixed 47 to 47, present_clean 8 to 7 | 2 to 1 |
 | `unobserved` sides, R to R' | 491 to 492 | 9 to 9 |
+| observed share of profile, median, R to R' | 0.393 to 0.392 | 0.849 to 0.849 |
 
 Card c035's side: R reported 1 interval and flagged it. **R' reports none and does not flag it** (verdict
 `unobserved` under both). The clip removes exactly the artifact it was aimed at. It also removes 1 present-side
-alarm in Laurens, and nothing else changes: on every set, recall on absent sides is identical.
+alarm in each city (`present_clean` in Columbus).
+
+**No other binary call changes:** recall on absent sides is identical on every set, and so is every other
+present-side flag. The continuous outputs do move a little on other sides, though. In Columbus one more side
+falls under `min_observed_fraction` (491 to 492; c035 was `unobserved` under both, so it is another side).
+Absent fractions shift on some sides too, which moves the AUCs by up to 0.002. (The first version said "nothing
+else changes"; that held for the calls, not for these continuous values.)
 
 **Present_clean as the only negatives (Columbus, declared in B2):**
 
 | test | AUC Q | AUC R | AUC R' | AUC M | R' - R | R' - M | precision R / R' / M | false alarms R / R' / M |
 |---|---|---|---|---|---|---|---|---|
-| partial vs present_clean (70 / 290) | 0.890 | 0.909 | 0.916 | **0.968** | +0.007 [-0.002, +0.024] | **-0.052 [-0.087, -0.024]** | 0.848 / 0.862 / 0.833 | 0.034 / 0.031 / 0.041 |
-| full vs present_clean (275 / 290) | 0.987 | 0.976 | 0.975 | 0.986 | -0.001 [-0.005, +0.001] | -0.011 [-0.022, -0.002] | 0.963 / 0.966 / 0.957 | |
+| partial vs present_clean (70 / 290) | 0.890 | 0.883 | 0.882 | **0.968** | -0.000 [-0.003, +0.002] | **-0.086 [-0.133, -0.046]** | 0.873 / 0.887 / 0.833 | 0.028 / 0.024 / 0.041 |
+| full vs present_clean (275 / 290) | 0.987 | 0.959 | 0.957 | 0.986 | -0.001 [-0.005, +0.001] | -0.029 [-0.044, -0.015] | 0.969 / 0.973 / 0.957 | |
 
-Against clean present sides, the readout's operating point looks good: false alarms 3%, precision 0.85-0.86 on
-partial sides. But min-view ranks partial sides clearly better (AUC 0.968 against 0.916), at a similar false-alarm
+Against clean present sides, the readout's operating point looks good: false alarms 2-3%, precision 0.87-0.89 on
+partial sides. But min view ranks partial sides clearly better (AUC 0.968 against 0.882), at a similar false-alarm
 rate.
+
+**Tie-rule sensitivity** (unregistered; `clip_compare_inclusive.json`, both arms with `<=`). R' vs R is
+INCONCLUSIVE in both cities, R' vs M is INCONCLUSIVE in both, and the Columbus full guard passes. So B2's "R' vs M
+WORSE" in Columbus, like section 2's guard, depends on the tie rule. The decision does not.
 
 ### B2 decision
 
 R' is not BETTER than R in Columbus (INCONCLUSIVE), so the registered rule makes **no recommendation**. Side
 clipping is correct in principle. It removes c035's artifact at no cost in recall. But at the 2-3 views per side
 here it changes 1 flagged side per city, and it does not change any conclusion of section 2. The larger finding
-stands and gets sharper: **min view ranks partial sides better than either readout arm**, significantly so in
-Columbus, and most clearly against present_clean sides.
+stands: **min view ranks partial sides better than either readout arm**, significantly so in Columbus, and most
+clearly against present_clean sides.
 
-Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2) and `clip_compare.json` (all B2
-numbers, `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`).
+Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2), `clip_compare.json` (all B2
+numbers: `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`), and the
+`*_inclusive` counterparts.

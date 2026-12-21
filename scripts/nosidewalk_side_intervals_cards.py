@@ -8,12 +8,17 @@ Groups (Columbus test sides; pre-registered): D1 present_mixed sides with a read
 present_clean sides with one, C1 20 random partial sides with one, C2 20 random present_clean sides with no
 interval and >= 50% observed, each given a control stretch with a D1-like length. Seed 20261212.
 
+Historical: the B1 cards Jon rated were built at 41099c1, from that commit's ``face_readout.csv`` and the readout
+of 58a3006. The PR 234 review re-ran the eval with the readout's tie fix, so this script now stops at its
+"does not reproduce face_readout.csv" check. To rebuild the rated cards, check out 41099c1. Every present side
+the fixed readout flags was in that build's D1/D2 (it only drops sides), so the ratings still cover them.
+
 Usage::
 
     python scripts/nosidewalk_side_intervals_cards.py \\
         --rural-data <wt-rural>/docs/overnight/data/nosidewalk_claude_rural \\
-        --ns220 D:/Git/labeler-wt/ns220 \\
-        --views D:/data/nosidewalk_zeroshot/views/columbus/views \\
+        --ns220 <ns220-root> \\
+        --views <columbus-views-dir> \\
         --out <scratchpad>/ns_gallery
 """
 import argparse
@@ -94,7 +99,7 @@ def main(argv=None):
         edge, side = int(uid.split(':')[1]), uid.split(':')[2]
         sg = ev.SIDES[side]
         if edge not in state:
-            grid, ref, fps = ev.street_grid(edge, streets, by_edge[edge])
+            grid, ref, fps, _ = ev.street_grid(edge, streets, by_edge[edge])
             out = si.readout_side_intervals([grid], ref, ev.PARAMS)
             prof = gg.side_profiles([grid], ref, ev.PARAMS.channel, d_range=ev.PARAMS.d_range, ds=ev.PARAMS.ds,
                                     max_dist_m=ev.PARAMS.max_dist_m)

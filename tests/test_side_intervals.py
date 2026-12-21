@@ -475,3 +475,56 @@ def test_date_key_forms():
     assert si._date_key('2024-05-15T10:00:00') == (2024, 5, 15)
     for bad in ('20240515', '2024/05/15', '99999', 2024):
         assert si._date_key(bad) == ()
+
+
+# --- ties at tau (PR #234) -------------------------------------------------------------------------------------
+# Sonnet answers sit on discrete levels and 0.28 == tau is one of them. A bin whose views all answered 0.28 has an
+# exact ratio of 0.28; its float64 evidence / observed can land one ulp either side. Ties count as present.
+
+def _weighted_tie(weights):
+    """The float64 ratio side_profiles would compute for views that all answered 0.28 with these weights."""
+    w = np.asarray(weights, dtype=np.float64)
+    return float((0.28 * w).sum() / w.sum())
+
+
+def test_ratio_is_absent_tie_band():
+    tau = 0.28
+    r = np.array([tau, np.nextafter(tau, 0.0), np.nextafter(tau, 1.0), tau - 10 * si.RATIO_TIE_EPS,
+                  tau + 10 * si.RATIO_TIE_EPS, np.nan, np.float32(tau)])
+    assert si.ratio_is_absent(r, tau).tolist() == [False, False, False, True, False, False, False]
+    assert not si.ratio_is_absent(np.array([0.0, 1.0]), 0.0).any()               # tau 0: nothing is absent
+
+
+def test_rounding_cannot_decide_a_tie():
+    below, above = _weighted_tie([0.66, 0.31, 0.09]), _weighted_tie([0.39, 0.59, 0.36])
+    assert below < 0.28 < above                       # the case the bug was: both sides of tau by one ulp
+    mixed = float(np.mean([0.0, 0.28, 0.34, 0.39, 0.39]))  # exact mean 0.28, float64 one ulp above
+    for r in (0.28, below, above, (0.20 + 0.36) / 2, mixed):
+        out = si.side_intervals(profile(np.full(30, r)))
+        assert out['intervals'] == [] and out['verdict'] == 'present' and out['absent_m'] == 0.0
+    # and a genuine value just under the tie band is absent
+    assert si.side_intervals(profile(np.full(30, 0.28 - 1e-9)))['verdict'] == 'absent'
+
+
+def test_tie_result_does_not_depend_on_view_order():
+    import itertools
+    w = [0.66, 0.31, 0.09]
+    verdicts = {si.side_intervals(profile(np.full(30, _weighted_tie([w[i] for i in p]))))['verdict']
+                for p in itertools.permutations(range(3))}
+    assert verdicts == {'present'}
+
+
+def test_handoff_tie_is_not_own_absent(monkeypatch):
+    """A pano whose own answer is exactly tau is a tie, not own-absent, so an older pano answering 0 wins the
+    hand-off; with only tie panos in range, the hand-off still exists with own_absent False."""
+    flat = profile(np.zeros(121))
+    monkeypatch.setattr(si.gg, 'side_profiles', lambda *a, **k: {('st', 1): flat})
+    tiles, ref = _street_with_views(present_until_e=-1.0, absent_value=0.28)
+    h = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]['handoff']
+    assert h is not None and h['own_absent'] is False
+    for e in (55.0, 65.0):
+        pose = _pose(e)
+        _add(tiles, f'old{int(e)}', [gg.footprint_from_view(pose, 0.0, 90.0, -30.0, 0.0, CH)], pose,
+             capture_date='2010-01')
+    h = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]['handoff']
+    assert h['pano_id'].startswith('old') and h['own_absent'] is True

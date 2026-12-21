@@ -9,6 +9,9 @@ Usage::
 
     python scripts/nosidewalk_side_intervals_eval.py ... --clip-side      # writes face_readout_clip.csv
     python scripts/nosidewalk_side_intervals_clip_compare.py
+    python scripts/nosidewalk_side_intervals_clip_compare.py --tie-rule inclusive   # unregistered sensitivity
+
+Q and M call a face absent at ``score <= 0.28`` with the eval's tie tolerance (``ev.at_or_below_tau``).
 """
 import argparse
 import json
@@ -32,9 +35,9 @@ PAIRS = (('Rc', 'R'), ('Rc', 'M'), ('Rc', 'Q'), ('R', 'Q'), ('M', 'Q'))
 C035_FACE = 'columbus-oh:26850:left'  # card c035's side (B1 build notes)
 
 
-def load(data):
-    base = {(r['city'], r['face_uid']): r for r in ev.read_csv(data / 'face_readout.csv')}
-    clip = {(r['city'], r['face_uid']): r for r in ev.read_csv(data / 'face_readout_clip.csv')}
+def load(data, sfx=''):
+    base = {(r['city'], r['face_uid']): r for r in ev.read_csv(data / f'face_readout{sfx}.csv')}
+    clip = {(r['city'], r['face_uid']): r for r in ev.read_csv(data / f'face_readout_clip{sfx}.csv')}
     assert set(base) == set(clip)
     rows = []
     for k, b in base.items():
@@ -45,12 +48,12 @@ def load(data):
                      'stratum': b['stratum'], 'split': b['split'], 'truth': b['truth'], 'tier': b['tier'],
                      'score': {'Q': -q, 'R': float(b['absent_fraction']), 'Rc': float(c['absent_fraction']),
                                'M': -m},
-                     'call': {'Q': q <= ev.TAU, 'R': b['R_call'] == '1', 'Rc': c['R_call'] == '1',
-                              'M': m <= ev.TAU},
+                     'call': {'Q': bool(ev.at_or_below_tau(q)), 'R': b['R_call'] == '1', 'Rc': c['R_call'] == '1',
+                              'M': bool(ev.at_or_below_tau(m))},
                      'verdict': {'R': b['verdict'], 'Rc': c['verdict']},
                      'n_intervals': {'R': int(b['n_intervals']), 'Rc': int(c['n_intervals'])},
                      'observed_m': {'R': float(b['observed_m']), 'Rc': float(c['observed_m'])},
-                     'span_m': float(c['span_m'])})
+                     'span_m': {'R': float(b['span_m']), 'Rc': float(c['span_m'])}})
     return rows
 
 
@@ -67,27 +70,9 @@ def block(rows):
     return out
 
 
-def bootstrap(rows, n_boot=ev.N_BOOT, seed=ev.BOOT_SEED):
-    """Section 2's street-cluster bootstrap within strata, for this module's block()."""
-    by_street, strat = defaultdict(list), {}
-    for i, r in enumerate(rows):
-        by_street[r['edge']].append(i)
-        strat[r['edge']] = r['stratum']
-    by_stratum = defaultdict(list)
-    for e in sorted(by_street):
-        by_stratum[strat[e]].append(e)
-    rng = np.random.default_rng(seed)
-    reps = defaultdict(list)
-    for _ in range(n_boot):
-        idx = []
-        for h in sorted(by_stratum):
-            es = by_stratum[h]
-            for j in rng.integers(0, len(es), len(es)):
-                idx += by_street[es[j]]
-        for k, v in block([rows[i] for i in idx]).items():
-            if not isinstance(v, int):
-                reps[k].append(v)
-    return {k: [float(np.nanpercentile(v, 2.5)), float(np.nanpercentile(v, 97.5))] for k, v in reps.items()}
+def bootstrap(rows, select_fn):
+    """Section 2's street-cluster bootstrap (``ev.bootstrap``): resample the whole test split, then select."""
+    return ev.bootstrap(rows, select_fn, block_fn=block)
 
 
 def select(rows, absent_tier, negatives):
@@ -111,9 +96,12 @@ def rule(point, ci, a, b):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--data', type=Path, default=DATA)
+    ap.add_argument('--tie-rule', choices=('strict', 'inclusive'), default='strict',
+                    help='which pair of readout files to compare (inclusive = the *_inclusive sensitivity run)')
     args = ap.parse_args(argv)
-    rows = load(args.data)
-    res = {'arms': {'Q': 'q75 <= 0.28', 'R': 'readout (section 2)', 'Rc': "readout, side-clipped (R', B2)",
+    sfx = '_inclusive' if args.tie_rule == 'inclusive' else ''
+    rows = load(args.data, sfx)
+    res = {'tie_rule': args.tie_rule, 'arms': {'Q': 'q75 <= 0.28', 'R': 'readout (section 2)', 'Rc': "readout, side-clipped (R', B2)",
                     'M': 'min view <= 0.28'}, 'cities': {}}
     for city in ('columbus', 'laurens'):
         test = [r for r in rows if r['city'] == city and r['split'] == 'test']
@@ -124,7 +112,7 @@ def main(argv=None):
         for at, neg in sets:
             sub = select(test, at, neg)
             pt = block(sub)
-            ci = bootstrap(sub)
+            ci = bootstrap(test, lambda rs, at=at, neg=neg: select(rs, at, neg))
             cm[f'{at}_vs_{neg}'] = {'n_faces': len(sub), 'point': pt, 'ci95': ci}
             print(city, at, neg, len(sub), flush=True)
         p = cm['partial_vs_present']
@@ -136,15 +124,16 @@ def main(argv=None):
         cm['flag_rate_by_tier'] = {t: {a: sum(r['call'][a] for r in test if r['tier'] == t) for a in ARMS}
                                    | {'n': sum(r['tier'] == t for r in test)} for t in tiers}
         cm['unobserved_sides'] = {a: sum(r['verdict'][a] == 'unobserved' for r in test) for a in ('R', 'Rc')}
-        cm['observed_share_median'] = {a: float(np.median([r['observed_m'][a] / r['span_m'] if r['span_m'] else 0
-                                                           for r in test])) for a in ('R', 'Rc')}
+        cm['observed_share_median'] = {
+            a: float(np.median([r['observed_m'][a] / r['span_m'][a] if r['span_m'][a] else 0 for r in test]))
+            for a in ('R', 'Rc')}
         res['cities'][city] = cm
     c = next(r for r in rows if r['city'] == 'columbus' and r['face_uid'] == C035_FACE)
     res['card_c035'] = {'face_uid': C035_FACE, 'verdict': c['verdict'], 'n_intervals': c['n_intervals'],
                         'call': {a: c['call'][a] for a in ('R', 'Rc')}}
     rc, rl = res['cities']['columbus']['rule']['Rc_vs_R'], res['cities']['laurens']['rule']['Rc_vs_R']
     res['decision'] = ('RECOMMEND side clip' if rc == 'BETTER' and rl != 'WORSE' else 'NO RECOMMENDATION')
-    (args.data / 'clip_compare.json').write_text(json.dumps(res, indent=1, default=float), encoding='utf-8')
+    (args.data / f'clip_compare{sfx}.json').write_text(json.dumps(res, indent=1, default=float), encoding='utf-8')
     print(json.dumps(res['cities']['columbus']['rule']), json.dumps(res['cities']['laurens']['rule']),
           res['decision'], res['card_c035'])
 

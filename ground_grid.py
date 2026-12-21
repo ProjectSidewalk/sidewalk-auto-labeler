@@ -265,10 +265,11 @@ class PanoRecord:
     # Flat grid indices where this pano's evidence reached SUPPORT_EPS, per channel: which panos support a band.
     evidence_cells: dict = field(default_factory=dict)
     # This pano's own contribution where it observed a cell (observed >= OBSERVED_EPS): sorted flat grid indices,
-    # its observed weight there and, per channel, its evidence there (float32). A readout uses them to ask which
-    # panos looked at a stretch and what each one answered (side_intervals' hand-off).
+    # its observed weight there and, per channel, its evidence there. A readout uses them to ask which panos
+    # looked at a stretch and what each one answered (side_intervals' hand-off). float64, not float32: a ratio of
+    # float32 values drifts ~1e-8 off a tie at tau, past side_intervals.RATIO_TIE_EPS (PR #234).
     observed_cells: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
-    observed_w: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    observed_w: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float64))
     cell_evidence: dict = field(default_factory=dict)
 
 
@@ -400,8 +401,8 @@ class GroundGrid:
         best_obs = np.maximum(best_obs, 0.0)
         orr, occ = np.nonzero(best_obs >= OBSERVED_EPS)
         rec.observed_cells = np.ravel_multi_index((orr + r0, occ + c0), self.observed.shape)
-        rec.observed_w = best_obs[orr, occ].astype(np.float32)
-        rec.cell_evidence = {ch: best_ev[ch][orr, occ].astype(np.float32) for ch in chans}
+        rec.observed_w = best_obs[orr, occ].astype(np.float64)
+        rec.cell_evidence = {ch: best_ev[ch][orr, occ].astype(np.float64) for ch in chans}
         self.observed[r0:r1, c0:c1] += best_obs
         self.n_panos[r0:r1, c0:c1] += (best_obs >= OBSERVED_EPS)
         for ch in chans:
