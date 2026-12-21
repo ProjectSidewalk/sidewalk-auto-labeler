@@ -1699,11 +1699,13 @@ function rsMount(cfg) {
   zimg.addEventListener('load', () => {
     fitMarks();
     // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule)
-    if (lockOnLoad) {
+    if (lockOnLoad && dialog.open) {
       lockOnLoad = false;
       lockInput();
     }
   });
+  // a failed image never restarts the lockout later (#243 review 3, nit 2)
+  zimg.addEventListener('error', () => { lockOnLoad = false; });
   window.addEventListener('resize', fitMarks);
 
   // ---- zoom view ----
@@ -1943,6 +1945,7 @@ function rsMount(cfg) {
   $('rs-zoom-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => {
     gen += 1;
+    lockOnLoad = false;   // an image that loads after the view closed must not lock the grid (#243 review 3)
     destroyViewer();
     const id = zoomId;
     zoomId = null;

@@ -1367,6 +1367,9 @@ python scripts/review_order.py runs/richmond \
 # double-click or a held key cannot rate the next card too. A held key never repeats a verdict (a
 # held Enter on a verdict button clicks once). A click after the lockout counts whatever the OS
 # counts it as, so a slow double-click setting does not drop deliberate clicks.
+# The restart on image load happens only while the zoom view is open, and not after an image error.
+# A verdict counts once the lockout ends even if a slow zoom image is still loading (local pages load
+# well within 400 ms). A dropped input changes nothing on screen or in the live region.
 #
 # EXPORT: <sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json, local time (export_label=, e.g. the rater;
 # the old export_name= still works, its stem becomes the label). Every card carries rated_at (time
