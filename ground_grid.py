@@ -264,6 +264,12 @@ class PanoRecord:
     camera_height: object = geo.DEFAULT_CAMERA_HEIGHT_M
     # Flat grid indices where this pano's evidence reached SUPPORT_EPS, per channel: which panos support a band.
     evidence_cells: dict = field(default_factory=dict)
+    # This pano's own contribution where it observed a cell (observed >= OBSERVED_EPS): sorted flat grid indices,
+    # its observed weight there and, per channel, its evidence there (float32). A readout uses them to ask which
+    # panos looked at a stretch and what each one answered (side_intervals' hand-off).
+    observed_cells: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.int64))
+    observed_w: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
+    cell_evidence: dict = field(default_factory=dict)
 
 
 class GroundGrid:
@@ -392,6 +398,10 @@ class GroundGrid:
             for ch in chans:
                 best_ev[ch] = np.where(better, ev.get(ch, 0.0), best_ev[ch])
         best_obs = np.maximum(best_obs, 0.0)
+        orr, occ = np.nonzero(best_obs >= OBSERVED_EPS)
+        rec.observed_cells = np.ravel_multi_index((orr + r0, occ + c0), self.observed.shape)
+        rec.observed_w = best_obs[orr, occ].astype(np.float32)
+        rec.cell_evidence = {ch: best_ev[ch][orr, occ].astype(np.float32) for ch in chans}
         self.observed[r0:r1, c0:c1] += best_obs
         self.n_panos[r0:r1, c0:c1] += (best_obs >= OBSERVED_EPS)
         for ch in chans:

@@ -417,12 +417,24 @@ where the sidewalk ends partway, which a single answer per side turns into "pres
 - **NoSidewalk readout** (`side_intervals.py`, #220). The teacher checks (PR #230, PR #231) found per-view
   answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
   `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
-  absent; an observed bin is absent when its `sidewalk_present` ratio is under `tau` (0.28, the Sonnet 5.5 per-view
-  dev tau, provisional). Absent runs merge across gaps of up to 5 m of anything and are kept from 10 m. Each
-  interval gets `s0`/`s1`, ground endpoints on the strip and a PS hand-off pixel from the **newest** capture that
-  sees its midpoint within 15 m (a sidewalk may have been built since). Each side gets a verdict: `unobserved`
-  (under half its profile observed), `absent` (absent is at least 80% of observed length, #221's rule),
-  `partial` or `present`. Defaults are untuned; changing one needs a pre-registered test.
+  absent; an observed bin is absent when its `sidewalk_present` ratio (evidence / observed over the bin's cells,
+  pooled over panos) is under `tau`. `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
+  tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
+  here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
+  0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but
+  only when the interval so far and the joining run each hold at least half of (their absent metres + the gap's
+  observed metres), so scattered blips never chain into a mostly-present interval; an interval needs at least
+  10 m of *absent* bins. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
+  an `anchor_s` (the absent bin nearest its middle) and a PS hand-off pixel at that anchor. Hand-off candidates
+  are only the panos that observed a cell of the anchor bin (`PanoRecord.observed_cells`, recorded by
+  `add_pano`); one whose own answer there was absent wins, then the newest capture (a sidewalk may have been
+  built since), then the nearest, within 15 m. Whether recency should also enter the evidence is open (PR 233).
+  Each side gets a verdict: `unobserved` (under half its profile observed), `absent` (absent is at least 80% of
+  observed length: the full/partial tier of PR #231's `docs/nosidewalk-claude-rural.md`), `partial` or
+  `present`. An `absent` side always has an interval (`from_verdict` when no run met the rules); an
+  `unobserved` side may carry intervals, each judged on its own bins. Profile end bins pool the cells beyond the
+  segment's ends (`side_profiles` clamps `s`), so `s1` can pass the segment's length by up to a bin. Defaults
+  are untuned; changing one needs a pre-registered test.
 
 Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
 road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
