@@ -165,7 +165,8 @@ assert.deepEqual(s.cards.a, before);
 assert.equal(rs.rsExport(s, {sheet: 's', itemsSha: 'k', order: ['a'], adjustments: {}, now: 'T'}).cards.a.carried, true);
 ''')
     plain = _cfg(sheet())
-    assert plain['carryOver'] is True and plain['bindSha'] is None and 'legacyImport' not in plain
+    assert plain['carryOver'] is False and plain['bindSha'] is None and 'legacyImport' not in plain   # no bind: no carry
+    assert _cfg(sheet(bind='x'))['carryOver'] is True
     assert _cfg(sheet(bind='x'))['bindSha'] == hashlib.sha256(b'x').hexdigest()[:16]
     leg = {'key': 'cw274-rate-s7', 'shape': 'cw274_v1'}
     assert _cfg(sheet(legacy_import=leg, carry_over=False))['legacyImport'] == leg
@@ -400,3 +401,15 @@ assert.deepEqual([only.state.cards, rs.rsCarryMessage(only)],
 ''')
     js = MODULE_JS.read_text(encoding='utf-8')
     assert 'verdicts: cfg.verdicts.map((v) => v[0])});' in js[js.index('function rsMount('):]
+
+
+def test_no_bind_means_no_carry_over(tmp_path):
+    """Without a bind the card id alone would match (c001 on a re-sampled page is another item), so nothing
+    is carried from earlier versions; the legacy import, asked for by key, still runs."""
+    run_node(tmp_path, r'''
+const st = fakeStorage({'reviewsheet:s:old': JSON.stringify({cards: {c001: {verdict: 'level'}}, bind_sha: null}),
+                        'cw': JSON.stringify({c002: {verdict: 'level', note: ''}})});
+const o = {sheet: 's', key: 'reviewsheet:s:new', bindSha: null, carryOver: true, legacy: null, order: ['c001', 'c002']};
+assert.equal(rs.rsCarryAtBoot(st, o), null);
+assert.deepEqual(Object.keys(rs.rsCarryAtBoot(st, Object.assign({}, o, {legacy: {key: 'cw', shape: 'cw274_v1'}})).state.cards), ['c002']);
+''')

@@ -1001,7 +1001,7 @@ function rsLegacyState(raw, shape, aliases) {
 
 /**
  * The state a page starts from when nothing is stored under its own key yet: verdicts carried over from
- * same-sheet states with this page's bind_sha (o.carryOver), then the legacy key's (o.legacy) filling
+ * same-sheet states with this page's bind_sha (o.carryOver; never when bindSha is null), then the legacy key's (o.legacy) filling
  * cards still undecided. It only reads: the caller writes the result to its own key, once, and no other
  * key is ever changed. Call it only when rsBootstrap reported fresh.
  * @param {Storage} storage
@@ -1034,7 +1034,9 @@ function rsCarryAtBoot(storage, o) {
     }
     return out;
   };
-  if (o.carryOver) {
+  // Only with a bind: without one, the card id alone would match, and ids are often positional (c001...),
+  // so a re-sampled or re-imaged page would get another item's verdicts (PR 243 review).
+  if (o.carryOver && typeof o.bindSha === 'string' && o.bindSha) {
     const states = rsOrphans(storage, o.sheet, o.key, o.aliases)
       .filter((x) => !x.backup)
       .map((x) => rsParse(x.raw, o.aliases))

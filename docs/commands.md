@@ -1369,8 +1369,10 @@ python scripts/review_order.py runs/richmond \
 #
 # CARRY-OVER: saved verdicts live in the browser under reviewsheet:<sheet>:<items_sha>, so a page
 # rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
-# page), carry_over (default on) copies each of this page's cards from earlier versions of the
-# same sheet saved with the same bind (bind_sha, stored on every save): the newer rated_at wins
+# page), carry_over (default on, but only when the sheet is built with a bind=: without one a
+# positional card id such as c001 would match another item) copies each of this page's cards from
+# earlier versions of the same sheet saved with the same bind (bind_sha, stored on every save, with
+# saved_at, which orders the earlier versions): the newer rated_at wins
 # outright (a later clear beats an older verdict), then a card with a rated_at beats one without, then
 # decided beats undecided; the card's note and
 # the newest version's review notes come along. The page starts EMPTY when: the bind differs (another rater, rubric or
@@ -1378,12 +1380,14 @@ python scripts/review_order.py runs/richmond \
 # already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
 # fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
 # rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
-# are only read, never changed; the banner names what came. If writing the carried work fails, it
+# are only read, never changed; the banner names what came. A carried verdict that is not one of
+# the sheet's verdicts (a missing verdict_aliases entry) is left out, and the banner counts it. If writing the carried work fails, it
 # stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
 # Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
 # (location.origin is "file://"), so a new page opened from any folder can read an older page's
-# saves. Jon rates in Chrome; other browsers were not checked. Exporting before a rebuild stays the
-# safe habit.
+# saves. Jon rates in Chrome; other browsers were not checked. Carry-over runs once, at the first
+# open of the rebuilt page: verdicts made on the old page after that are not picked up (the "Earlier
+# work" notice only counts them). Exporting before a rebuild stays the safe habit.
 #
 # VENDOR into another repo (a copy, pinned by hash; no build-time self-check):
 python scripts/review_sheet.py vendor ../OtherRepo/tools/review_sheet

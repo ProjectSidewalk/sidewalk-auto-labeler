@@ -323,8 +323,12 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         export_name: deprecated; its stem (minus .json) becomes export_label when that is not given.
         carry_over: when this page's own storage key holds nothing yet, start from the verdicts saved by
             earlier versions of the page (same sheet and same bind, another card list, e.g. a rebuild with
-            added cards). Default on. Saves from before this field existed carry no bind_sha and are not
-            carried; nothing else is ever changed or deleted.
+            added cards). Default on, but it acts only when ``bind`` is given: without one the card id alone
+            would match, and a positional id (c001...) on a re-sampled or re-imaged page would get another
+            item's verdict. A caller whose ids already name the item and its image can pass any stable
+            ``bind`` to opt in (it changes the storage key, so do it on a new sheet, not one being rated).
+            Saves from before this field existed carry no bind_sha and are not carried; nothing else is
+            ever changed or deleted.
         legacy_import: optional {'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'}: at the same moment,
             read a legacy crosswalk page's saves (read only) to fill cards still undecided. Works when the
             new page sees the old page's localStorage: in Chrome every file:// page shares one (checked
@@ -445,7 +449,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     config = {'sheet': sheet, 'itemsSha': items_sha(seen, bind),
               'exportLabel': None if export_label in (None, '') else str(export_label),
               'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
-              'verdictAliases': aliases, 'bindSha': bind_sha(bind), 'carryOver': bool(carry_over),
+              'verdictAliases': aliases, 'bindSha': bind_sha(bind), 'carryOver': bool(carry_over) and bind is not None,
               'cards': cfg_cards}
     if legacy_import is not None:
         config['legacyImport'] = legacy_import
