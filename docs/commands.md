@@ -1485,6 +1485,10 @@ python scripts/ns_stretch_review.py render --ingest <the worker's --out, pulled 
 #   (e.g. the same output ingested again) keep them.
 python scripts/ns_stretch_review.py page --rater jonf        # -> <bundle>/index__jonf.html
 python scripts/ns_stretch_review.py score --rater jonf [--interim]
+# After PR 234's readout fix: B1's precision re-score from the committed D1/D2 answers (no bundle needed)
+python scripts/ns_stretch_review.py rescore --face-readout docs/overnight/data/nosidewalk_side_intervals_eval/face_readout.csv \
+    --face-readout docs/overnight/data/nosidewalk_side_intervals_eval/face_readout_inclusive.csv \
+    --out docs/data/ns_stretch_220/rescore_pr234.json
 #   reads the newest <bundle>/<sheet>__jonf__<YYYY-MM-DD_HHMM>.json (move the download there), else the
 #   older verdicts__jonf.json; --verdicts PATH overrides.
 python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]

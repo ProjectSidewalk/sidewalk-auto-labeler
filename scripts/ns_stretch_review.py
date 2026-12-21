@@ -15,6 +15,7 @@ Steps (each takes ``--bundle``; the default is git-ignored, and ``plan`` refuses
     python scripts/ns_stretch_review.py render --ingest <worker out>   # ran on recycle and was pulled back
     python scripts/ns_stretch_review.py page   --rater jonf            # -> index__jonf.html
     python scripts/ns_stretch_review.py score  --rater jonf [--interim]
+    python scripts/ns_stretch_review.py rescore [--face-readout <csv> ...] [--out <json>]   # PR 234's re-score
     python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]   # worker == repo, byte for byte
 
 Bundle files (``runs/_review/ns_stretch_220/``; ``..._practice/`` for ``--practice``):
@@ -1511,6 +1512,9 @@ def cmd_selftest(args):
 
 # =============================================================================================
 
+EXPORT_SHA256 = '9e1c2a383ce3decbea945b391494bf6566eb314c5f08928f4bbf77c73a7a9078'  # Jon's scored B1 export
+
+
 def cmd_rescore(args):
     """B1's precision re-score on the current ``face_readout.csv``, from the committed D1/D2 verdicts.
 
@@ -1524,8 +1528,10 @@ def cmd_rescore(args):
     rows = json.loads(Path(args.d_verdicts).read_text(encoding='utf-8'))
     key = {'cards': {c: {'group': g, 'face_uid': f} for c, g, f, _ in rows}}
     verdicts = {c: v for c, _, _, v in rows}
-    out = {'d_verdicts_sha256': sha256_file(args.d_verdicts), 'readouts': {}}
+    out = {'d_verdicts_sha256': sha256_file(args.d_verdicts), 'export_sha256': EXPORT_SHA256, 'readouts': {}}
     for fr in args.face_readout or [str(FACE_READOUT)]:
+        if Path(fr).name in out['readouts']:
+            sys.exit(f'two --face-readout files named {Path(fr).name}: rename one')
         with open(fr, newline='', encoding='utf-8') as f:
             readout = list(csv.DictReader(f))
         res = rescore_precision(readout, key, verdicts)

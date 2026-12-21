@@ -1,5 +1,6 @@
 {
  "d_verdicts_sha256": "3521141aa135601b19822c5aa911082312d0ddb289a1baed235b5e91dab47f7d",
+ "export_sha256": "9e1c2a383ce3decbea945b391494bf6566eb314c5f08928f4bbf77c73a7a9078",
  "readouts": {
   "face_readout.csv": {
    "sha256": "50b1c857f26bb64f1c696287488f7a708253f6aa55c9069360907e24f220044f",
