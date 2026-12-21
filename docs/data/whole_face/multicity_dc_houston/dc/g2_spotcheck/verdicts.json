@@ -1,0 +1,251 @@
+{
+ "sheet": "dc_g2_spotcheck",
+ "items_sha256_16": "030e998f67069de9",
+ "exported_at": "2026-12-21T14:28:38.140Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "97125752": "sidewalk",
+  "83c74bfe": "sidewalk",
+  "b5632606": "sidewalk",
+  "46246e79": "no_sidewalk",
+  "0d82a920": "sidewalk",
+  "2bb66835": "sidewalk",
+  "d0d4f252": "sidewalk",
+  "288a6b20": "sidewalk",
+  "f8c54dea": "sidewalk",
+  "ee6c6422": "sidewalk",
+  "183c5849": "sidewalk",
+  "3cbe5598": "sidewalk",
+  "de190765": "sidewalk",
+  "91b02dbd": "sidewalk",
+  "1ad2b3c3": "no_sidewalk",
+  "e549d04d": "sidewalk",
+  "3f31db85": "sidewalk",
+  "641f5d60": "sidewalk",
+  "84826cd4": "sidewalk",
+  "fd0f1689": "sidewalk",
+  "38dc79c4": "sidewalk",
+  "86efcbe5": "sidewalk",
+  "1634127e": "sidewalk",
+  "c6e4dc74": "sidewalk",
+  "5b579cc3": "no_sidewalk",
+  "a52e3d68": "no_sidewalk",
+  "0fd632ef": "sidewalk",
+  "31eb198d": "sidewalk",
+  "a2c334f1": "sidewalk",
+  "900a6301": "sidewalk",
+  "43da3efe": "sidewalk",
+  "34a9abfa": "no_sidewalk",
+  "4bac5570": "sidewalk",
+  "0f204f4f": "sidewalk",
+  "a91e7429": "sidewalk",
+  "95c3b299": "sidewalk",
+  "0556551f": "sidewalk",
+  "97e4688d": "sidewalk",
+  "867f0006": "sidewalk"
+ },
+ "cards": {
+  "97125752": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "83c74bfe": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "b5632606": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "46246e79": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "0d82a920": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk abruptly ends halfway into the image",
+   "looked_around": true
+  },
+  "2bb66835": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "d0d4f252": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "288a6b20": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "f8c54dea": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk might be partially gravel here",
+   "looked_around": true
+  },
+  "ee6c6422": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "183c5849": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk abruptly ends halfway into this image",
+   "looked_around": false
+  },
+  "3cbe5598": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "de190765": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "91b02dbd": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "1ad2b3c3": {
+   "verdict": "no_sidewalk",
+   "note": "Sidewalk abruptly ends in this image (far right)",
+   "looked_around": false
+  },
+  "e549d04d": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "3f31db85": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk abruptly ends in this image (halfway into image)",
+   "looked_around": false
+  },
+  "641f5d60": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "84826cd4": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk material appears to switch between pavement and concrete and back again (but pavement might be dark gravel)",
+   "looked_around": true
+  },
+  "fd0f1689": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "38dc79c4": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "86efcbe5": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "1634127e": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk appears to abruptly end in this image (about at the midpoint of the initial view)",
+   "looked_around": true
+  },
+  "c6e4dc74": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "5b579cc3": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "a52e3d68": {
+   "verdict": "no_sidewalk",
+   "note": "There is a sidewalk looping around this round-about like thing but then just stops at the driveway and does not continue. So, I would say about 20% of this image (with the initial view on load) has a sidewalk4",
+   "looked_around": true
+  },
+  "0fd632ef": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "31eb198d": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "a2c334f1": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "900a6301": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "43da3efe": {
+   "verdict": "sidewalk",
+   "note": "About halfway into this image (from initial view on load) the sidewalk abruptly ends",
+   "looked_around": false
+  },
+  "34a9abfa": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "4bac5570": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "0f204f4f": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "a91e7429": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "95c3b299": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "0556551f": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "97e4688d": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "867f0006": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  }
+ }
+}

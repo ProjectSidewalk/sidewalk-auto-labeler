@@ -131,3 +131,29 @@ Jon: "go with the recommendations that you and Neon agree on", i.e. O0 first. No
   streetlevel 0.12.x `find_panorama`; 0.13.0 works. No production path in this repo calls it (by-id lookups and
   tiles still work); the sheet was rendered from a scratch venv with 0.13.0.
 - Do not open `dc_spotcheck/cards.csv` (card -> face and role) until the verdicts are exported.
+
+## O0 result, 2026-12-21 (Jon's blind verdicts, scored after export)
+Verdicts: `g2_spotcheck/verdicts.json` (exported 2026-12-21T14:28Z, items sha 030e998f67069de9); the card key
+`g2_spotcheck/cards.csv` was opened only after export. 39 cards, 27 faces, 9 notes, 7 cards "looked around".
+
+**Now (newest pano, one per face):** sidewalk on 26 of 27 faces. The exception, `dc:22484:left` (2022-07, 2.8 m),
+has a sidewalk that stops at the label. So a 2023 GIS false present is rare: at most 1/27 here, and that one is a
+partial face, not a face with no sidewalk.
+
+**At the label's own pano (13 faces, 2011-2015), using the reading fixed in advance:**
+
+| reading | faces | which |
+|---|---|---|
+| no sidewalk then, sidewalk now: built after the pano | 4 | 14838:right, 22172:right, 1878:right, 5092:right |
+| sidewalk then, and it **ends at the label** (Jon's note): partial then, full now | 3 | 941:left, 2969:left, 18279:right |
+| sidewalk then, no end noted: label error or wrong face | 6 | 3971:right, 13330:left, 17625:left (30 m away), 22420:right, 1663:right, 8911:right |
+
+Jon's notes flag a sidewalk that "abruptly ends about halfway into the image" on 7 cards. The card is centred on the
+label, so these labels mark the end of a sidewalk, which means a partial face at capture. Where a newer pano exists,
+it shows sidewalk with no end, so the gap was presumably filled in since (or the newer camera sees the face from
+elsewhere; not separable from the cards). Two other notes are surface material (gravel or asphalt), still rated
+sidewalk.
+
+**What this says about H2.** The 2023 GIS is right about today on these faces. The disagreements come from change
+since the label era (7 of 13, about half) and label error or wrong-face projection (6 of 13), not from GIS false
+presents. With n = 13 the split is rough: Wilson 95% intervals are 0.29–0.77 for change and 0.23–0.71 for label error; for a GIS false present now, 1/27 gives 0.01–0.18.
