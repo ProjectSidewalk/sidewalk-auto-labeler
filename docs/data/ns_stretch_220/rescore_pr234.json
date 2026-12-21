@@ -1,0 +1,41 @@
+{
+ "d_verdicts_sha256": "3521141aa135601b19822c5aa911082312d0ddb289a1baed235b5e91dab47f7d",
+ "readouts": {
+  "face_readout.csv": {
+   "sha256": "50b1c857f26bb64f1c696287488f7a708253f6aa55c9069360907e24f220044f",
+   "R": {
+    "flagged": 110,
+    "precision": 0.5,
+    "precision_rescored": 0.9727,
+    "present_flags_rated_missing": 52,
+    "false_alarms": 55,
+    "unrated_flags": 0
+   },
+   "Q": {
+    "flagged": 24,
+    "precision": 0.75,
+    "precision_rescored": 1.0,
+    "present_flags_rated_missing": 6,
+    "false_alarms": 6
+   }
+  },
+  "face_readout_inclusive.csv": {
+   "sha256": "da7fbec3663a073a1509d2b13dfae4fa81a29bea3641be87a3e6e7ef53bf03e3",
+   "R": {
+    "flagged": 125,
+    "precision": 0.472,
+    "precision_rescored": 0.896,
+    "present_flags_rated_missing": 53,
+    "false_alarms": 66,
+    "unrated_flags": 8
+   },
+   "Q": {
+    "flagged": 24,
+    "precision": 0.75,
+    "precision_rescored": 1.0,
+    "present_flags_rated_missing": 6,
+    "false_alarms": 6
+   }
+  }
+ }
+}

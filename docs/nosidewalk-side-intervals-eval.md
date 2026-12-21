@@ -746,6 +746,26 @@ Jon rated missing, in D1 or D2, counts as a true detection.
 
 The 5 alarms of R that stay false are D2's 3 rated present and the 2 can't-tell cards (one in D1, one in D2).
 
+**Re-score on the fixed readout (2026-12-21, after PR 234).** The table above read section 2's first readout. PR 234
+re-ran it with a deterministic tie rule, and the readout now flags 3 fewer present sides:
+`columbus-oh:23225:left` (D1, rated missing in part), and `columbus-oh:2356:left` and `columbus-oh:33030:left`
+(D2, both rated present). Jon's answers do not change, and neither do the group shares or B1's reading. Only the
+precision re-score is recomputed. `ns_stretch_review.py rescore` does this from `d1d2_verdicts.json`, his 58 D1/D2
+answers extracted from the scored export (sha256 `9e1c2a38...`, as `score.json` records), and writes
+`rescore_pr234.json`. On the first readout, the same command reproduces 0.9561 and 1.00 exactly.
+
+| arm, readout | flagged | precision (section 2) | false alarms rated missing | precision re-scored |
+|---|---|---|---|---|
+| R, registered tie rule | 110 | 0.500 | 52 of 55 | **0.9727** |
+| R, `<=` (unregistered sensitivity) | 125 | 0.472 | 53 of 66 (8 never rated) | 0.896 (lower bound) |
+| Q (q75 <= 0.28) | 24 | 0.75 | 6 of 6 | **1.00** |
+
+Under the registered rule, the 3 alarms that stay false are c035 (rated present) and the two can't-tell cards
+(c017, c028). Every present side the readout flags was rated. All 6 of Q's were rated too, including
+`columbus-oh:23225:left`, which R no longer flags, so Q is re-scored on every rated card. The full bundle with
+Jon's export is archived on klone as `/gscratch/makelab/jonf/archives/ns_stretch_220_bundle_2026-12-21.tar`
+(sha256 `2468e098...45f4`; 642 files, with a per-file manifest; its own SHA256SUMS checked 641 of 641).
+
 **Descriptive (no effect on the reading).**
 
 - Can't tell: 1 in D1, 1 in D2, none in C1 or C2.

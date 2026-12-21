@@ -1511,6 +1511,35 @@ def cmd_selftest(args):
 
 # =============================================================================================
 
+def cmd_rescore(args):
+    """B1's precision re-score on the current ``face_readout.csv``, from the committed D1/D2 verdicts.
+
+    PR 234 re-ran the readout with a deterministic tie rule after B1 was scored (``score.json``, at 77377b9, read
+    the old readout). This recomputes only the precision re-score, from ``d1d2_verdicts.json``: Jon's 58 D1/D2
+    answers as ``[card_id, group, face_uid, verdict]``, extracted from the scored export (sha256 in score.json).
+    The group shares and B1's reading do not depend on the readout and are unchanged. A flag on a side that was
+    never rated stays a false alarm, so a readout flagging sides outside D1/D2 gets a lower bound.
+    """
+    import csv
+    rows = json.loads(Path(args.d_verdicts).read_text(encoding='utf-8'))
+    key = {'cards': {c: {'group': g, 'face_uid': f} for c, g, f, _ in rows}}
+    verdicts = {c: v for c, _, _, v in rows}
+    out = {'d_verdicts_sha256': sha256_file(args.d_verdicts), 'readouts': {}}
+    for fr in args.face_readout or [str(FACE_READOUT)]:
+        with open(fr, newline='', encoding='utf-8') as f:
+            readout = list(csv.DictReader(f))
+        res = rescore_precision(readout, key, verdicts)
+        rated = {f for _, _, f, _ in rows}
+        res['R']['unrated_flags'] = sum(r['city'] == 'columbus' and r['split'] == 'test' and r['R_call'] == '1'
+                                        and r['tier'] in ('present_mixed', 'present_clean')
+                                        and r['face_uid'] not in rated for r in readout)
+        out['readouts'][Path(fr).name] = {'sha256': sha256_file(fr), **res}
+    text = json.dumps(out, indent=1)
+    if args.out:
+        Path(args.out).write_text(text + '\n', encoding='utf-8')
+    print(text)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -1542,11 +1571,15 @@ def main(argv=None):
                    'else <bundle>/verdicts__<rater>.json')
     p.add_argument('--interim', action='store_true', help='score a partial export (never published)')
     p.add_argument('--bundle')
+    p = sub.add_parser('rescore', help="B1's precision re-score on the current readout (PR 234)")
+    p.add_argument('--d-verdicts', default=str(REPO_ROOT / 'docs/data/ns_stretch_220/d1d2_verdicts.json'))
+    p.add_argument('--face-readout', action='append', help='default: the committed face_readout.csv')
+    p.add_argument('--out')
     p = sub.add_parser('selftest', help='the worker renders the same bytes as the repo')
     p.add_argument('--pano', help='a local store panorama to test on as well')
     p.add_argument('--width', type=int, default=4096, help='synthetic panorama width')
     a = ap.parse_args(argv)
-    {'plan': cmd_plan, 'render': cmd_render, 'page': cmd_page, 'score': cmd_score, 'selftest': cmd_selftest}[a.cmd](a)
+    {'plan': cmd_plan, 'render': cmd_render, 'page': cmd_page, 'score': cmd_score, 'rescore': cmd_rescore, 'selftest': cmd_selftest}[a.cmd](a)
 
 
 if __name__ == '__main__':
