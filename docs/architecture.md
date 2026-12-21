@@ -696,15 +696,19 @@ verdicts differ anywhere in the lines the file had at the last record write, sen
 of image cards to rate. Pages open from disk, where ES module imports do not load, so the JS,
 the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
 pinned by sha256) are inlined at build time. Python renders the cards: every string is
-escaped except `intro_html` and the optional `reference_html` (a collapsible section, open by
-default), placeholders are filled in one pass, and the embedded JSON
+escaped except three trusted HTML inputs, `intro_html`, the optional `reference_html` (a
+collapsible section, open by default) and a card's optional `aside_html` (the minimap of #220's stretch sheet,
+PR #236); placeholders are filled in one pass, and the embedded JSON
 escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
 JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
 
 **Storage.** `reviewsheet:<sheet>:<items_sha>` holds `{cards: {id: {verdict, note,
 looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
-`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex, and cannot be supplied by
-the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
+`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex. A sheet may pass a `bind`
+string, mixed into the hash with the ids, so ratings made under one rater, rubric or image set
+never load into a page built on another (#220's stretch sheet binds the rater, the rubric's
+sha256, `cards.json`'s and `images.sha256`'s; not the commit, so a page rebuilt after a code
+fix keeps its ratings). The hash itself cannot be supplied by the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
 a clear, against what the rater sees) and queued; every save replays the queue on the stored
 value, so two tabs keep each other's cards, and the queue clears only when a write succeeds.
 After a failed save nothing unsaved is lost: the next change, another tab's storage event and a
@@ -741,7 +745,20 @@ undecided) with no button pressed, and export it unchanged (review N7). With `ve
 every read of stored or earlier work maps old values to new, the card keeps `verdict_was` until
 it is rated again, and the export carries the map as `verdict_aliases`; the storage key is
 unchanged, because it hashes item ids, not verdicts. The reference section folds away on load
-once there is saved work. Not modelled: prefill from
+once there is saved work.
+
+**Several photos per card (#220).** A card may give `views` (photos, each with alt, caption, and
+optional look-around yaw and pitch, marks and pins) instead of one image, plus `aside_html`. Each
+photo is a button with a numbered badge, its caption tied by `aria-describedby`; marks are a
+static SVG overlay (`aria-hidden`; a dark `rs-mk-case` under a coloured `rs-mk-top` layer per
+polyline, so they read on any ground), toggled by Show marks or `m`. The zoom view opens on the
+photo clicked, `[` and `]` step through the photos (held at the ends), and with `look_on_demand`
+the look-around loads only on Look around or `L` (Shift or not; named as a capital L because a
+lower-case l reads as the digit 1). Pins are Pannellum hot spots drawn as always-visible text
+labels. A step or the look toggle keeps focus on the control used; closing returns focus to the
+photo that opened the view; on a look-on-demand sheet focus goes to the zoom heading until a
+look-around is loaded. A sheet that passes none of these options gets the page it had before.
+Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
 **Tilt sheet (#223).** `scripts/tilt_review_sheet.py`, a binary fallen-rig check (looks fine /
