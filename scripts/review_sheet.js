@@ -1040,6 +1040,7 @@ function rsCarryAtBoot(storage, o) {
   let fromLegacy = 0;
   let summary = '';
   let dropped = 0;
+  const droppedIds = new Set();   // cards whose earlier verdict was left out: the legacy key never fills them
   // A verdict this sheet does not have (a missing alias, a changed rubric) is left out, never carried
   // silently: the card keeps only its note, undecided, and the banner counts it (PR 243 review).
   const known = Array.isArray(o.verdicts) ? new Set(o.verdicts) : null;
@@ -1051,6 +1052,7 @@ function rsCarryAtBoot(storage, o) {
         continue;
       }
       dropped += 1;
+      droppedIds.add(id);
       if (typeof c.note === 'string' && c.note) out[id] = {verdict: null, note: c.note, looked_around: !!c.looked_around};
     }
     return out;
@@ -1075,7 +1077,11 @@ function rsCarryAtBoot(storage, o) {
     let raw = null;
     try { raw = storage.getItem(o.legacy.key); } catch (e) { /* none */ }
     const ls = rsLegacyState(raw, o.legacy.shape, o.aliases);
-    const lcards = ls ? sanitize(Object.fromEntries(o.order.filter((id) => rsIsObject(ls.cards[id]))
+    // Only cards still open: not decided or cleared on an earlier version, and not one whose earlier verdict
+    // was left out (an older legacy verdict would come back under it, and be counted twice) (PR 243 review 2).
+    const open = (id) => !droppedIds.has(id) &&
+      !(merged[id] && (merged[id].verdict || typeof merged[id].rated_at === 'string'));
+    const lcards = ls ? sanitize(Object.fromEntries(o.order.filter((id) => rsIsObject(ls.cards[id]) && open(id))
                                                      .map((id) => [id, ls.cards[id]]))) : {};
     for (const id of ls ? o.order : []) {
       const c = lcards[id];
@@ -1094,6 +1100,17 @@ function rsCarryAtBoot(storage, o) {
   if (!Object.keys(merged).length && !summary && !dropped) return null;
   return {state: {cards: merged, review_notes: {summary}}, fromOrphans, fromLegacy, dropped,
           notes: Object.values(merged).filter((c) => c.note).length, summary: !!summary};
+}
+
+/**
+ * Whether rsCarryAtBoot's result is written under the page key: only when it carried a card or a summary.
+ * A carry that only left verdicts out writes nothing, so the key stays empty and a rebuild with the missing
+ * verdict_aliases entry (same cards and bind, so the same key) still carries them (PR 243 review 2).
+ * @param {object|null} c - rsCarryAtBoot's result.
+ * @returns {boolean}
+ */
+function rsCarryWrites(c) {
+  return !!c && (Object.keys(c.state.cards).length > 0 || !!c.state.review_notes.summary);
 }
 
 /**
@@ -1261,14 +1278,16 @@ function rsMount(cfg) {
       carryFailed = true;
     }
     if (c) {
-      const first = Object.assign({}, c.state, {bind_sha: bindSha, saved_at: now()});
-      state = first;
-      carriedMsg = rsCarryMessage(c);
+      carriedMsg = rsCarryMessage(c);           // shown even when nothing was carried (only left out)
       carriedN = c.fromOrphans + c.fromLegacy;
-      try {
-        ls.setItem(key, JSON.stringify(first));
-      } catch (e) {
-        carryUnsaved = true;
+      if (rsCarryWrites(c)) {
+        const first = Object.assign({}, c.state, {bind_sha: bindSha, saved_at: now()});
+        state = first;
+        try {
+          ls.setItem(key, JSON.stringify(first));
+        } catch (e) {
+          carryUnsaved = true;
+        }
       }
     }
   }
@@ -2028,6 +2047,6 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
-                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,
+                    rsLegacyState, rsCarryAtBoot, rsCarryWrites, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,
                     RS_INPUT_LOCK_MS};
 }

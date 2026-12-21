@@ -403,6 +403,37 @@ assert.deepEqual([only.state.cards, rs.rsCarryMessage(only)],
     assert 'verdicts: cfg.verdicts.map((v) => v[0])});' in js[js.index('function rsMount('):]
 
 
+def test_carry_over_skips_handled_cards_and_writes_only_what_it_carried(tmp_path):
+    """Gemini 4 Neon review 2: the legacy key is not read (or counted) for a card an earlier version already
+    decided or cleared, nor for one whose earlier verdict was left out as unknown (an older legacy verdict
+    would come back under it, and an unknown in both was counted twice). A carry that left everything out
+    writes nothing under the page key, so a rebuild with the missing alias still carries."""
+    run_node(tmp_path, r'''
+const o = {sheet: 's', key: 'reviewsheet:s:new', bindSha: 'B', carryOver: true, legacy: {key: 'cw', shape: 'cw274_v1'},
+           order: ['a'], verdicts: CFG.verdicts.map((v) => v[0])};
+const T = '2026-12-01T00:00:00.000Z';
+const v1 = (a) => JSON.stringify({cards: {a}, bind_sha: 'B'});
+const unknownLegacy = JSON.stringify({a: {verdict: 'crosswalk', note: ''}});
+let c = rs.rsCarryAtBoot(fakeStorage({cw: unknownLegacy, 'reviewsheet:s:v1': v1({verdict: 'level', note: '', rated_at: T})}), o);
+assert.deepEqual([c.state.cards.a.verdict, c.dropped], ['level', 0]);            // decided earlier: legacy not counted
+c = rs.rsCarryAtBoot(fakeStorage({cw: unknownLegacy, 'reviewsheet:s:v1': v1({verdict: null, note: '', rated_at: T})}), o);
+assert.deepEqual([c.state.cards.a.verdict, c.dropped], [null, 0]);               // cleared earlier: same
+c = rs.rsCarryAtBoot(fakeStorage({cw: unknownLegacy, 'reviewsheet:s:v1': v1({verdict: 'crosswalk', note: '', rated_at: T})}), o);
+assert.equal(c.dropped, 1);                                                       // unknown in both: once
+c = rs.rsCarryAtBoot(fakeStorage({cw: JSON.stringify({a: {verdict: 'level', note: '', rated_at: '2026-11-01T00:00:00Z'}}),
+                                  'reviewsheet:s:v1': v1({verdict: 'retired', note: 'hm', rated_at: T})}), o);
+assert.deepEqual([c.state.cards.a, c.fromLegacy, c.dropped],
+                 [{verdict: null, note: 'hm', looked_around: false}, 0, 1]);     // older legacy verdict stays out
+const only = rs.rsCarryAtBoot(fakeStorage({cw: unknownLegacy}), o);
+assert.equal(rs.rsCarryWrites(only), false);
+assert.equal(rs.rsCarryWrites(c), true);
+assert.equal(rs.rsCarryWrites(rs.rsCarryAtBoot(fakeStorage({'reviewsheet:s:v1': JSON.stringify({cards: {}, review_notes: {summary: 'x'}, bind_sha: 'B'})}), o)), true);
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    assert re.search(r'if \(rsCarryWrites\(c\)\) \{[\s\S]{0,300}?ls\.setItem\(key, JSON\.stringify\(first\)\)', mount)
+
+
 def test_no_bind_means_no_carry_over(tmp_path):
     """Without a bind the card id alone would match (c001 on a re-sampled page is another item), so nothing
     is carried from earlier versions; the legacy import, asked for by key, still runs."""

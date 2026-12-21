@@ -1387,7 +1387,9 @@ python scripts/review_order.py runs/richmond \
 # fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
 # rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
 # are only read, never changed; the banner names what came. A carried verdict that is not one of
-# the sheet's verdicts (a missing verdict_aliases entry) is left out, and the banner counts it. If writing the carried work fails, it
+# the sheet's verdicts (a missing verdict_aliases entry) is left out, and the banner counts it; when
+# nothing else came, nothing is written, so a rebuild with the alias added still carries them. The
+# legacy key never fills a card an earlier version decided, cleared or had such a verdict on. If writing the carried work fails, it
 # stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
 # Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
 # (location.origin is "file://"), so a new page opened from any folder can read an older page's
