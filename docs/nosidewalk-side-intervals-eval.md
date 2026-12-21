@@ -227,7 +227,8 @@ All absent vs present (test): Laurens AUC Q 0.907, R 0.933 (R - Q +0.026 [-0.013
   whole sides 0.035 worse than q75.
 - **Overall: NOT SHOWN.** On real Sonnet answers, the readout at default params is not shown to beat q75 at
   ranking partial sides. It is a different operating point: it finds 2-3 times as many partial sides, and pays
-  for them with false alarms. In Columbus it now ranks all absent sides measurably worse than q75.
+  for them with false alarms. In Columbus it ranks all absent sides measurably worse than q75 under the
+  registered rule, but not under `<=` (see the sensitivity below).
 
 ### Tie-rule sensitivity (unregistered; no effect on the verdict)
 
@@ -242,10 +243,15 @@ The same run with the readout calling a tie absent (`ratio <= tau + 1e-12`, `--t
 | false alarms on present, R | 0.043 | 0.085 | 0.147 | 0.176 |
 | precision, R (bar 0.90) | 0.926 | 0.875 | 0.500 | 0.472 |
 | full guard, AUC R - Q | +0.013 [+0.000, +0.032] | +0.011 [-0.000, +0.027] | -0.035 [-0.052, -0.020] | -0.014 [-0.025, -0.004] |
+| all absent vs present, AUC R - Q | +0.026 [-0.013, +0.065] | +0.030 [-0.009, +0.072] | **-0.031 [-0.052, -0.010]** | -0.007 [-0.023, +0.010] |
+| partial vs present, AUC R - M | -0.052 [-0.114, +0.007] | -0.038 [-0.100, +0.022] | **-0.061 [-0.106, -0.023]** | -0.028 [-0.061, +0.002] |
 | city verdict | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE | INCONCLUSIVE |
 
 The choice moves Laurens precision across the 0.90 bar and **flips the Columbus full-side guard**: it fails
-under the registered rule and passes under `<=`. Neither changes a verdict: the guard matters only for a city
+under the registered rule and passes under `<=`. **Three secondary Columbus readings also hold only under the
+registered rule:** that R ranks all absent sides worse than q75, that M ranks partial sides better than R, and
+B2's "R' vs M WORSE". Under `<=` each CI crosses 0. Only against `present_clean` sides does M stay clearly
+ahead under both rules (B2: R' - M -0.086 [-0.133, -0.046] registered, -0.051 [-0.086, -0.023] under `<=`). Neither changes a verdict: the guard matters only for a city
 that is BETTER, and no city is BETTER under either rule because the AUC clause fails in all four columns.
 `<=` is the fairer comparison with Q and M, which already count a tie as absent. With strict `<`, the readout is
 one answer level stricter than both baselines on the pile of answers at exactly 0.28. A tau placed between
@@ -260,7 +266,7 @@ answer levels would make the question disappear. That belongs in its own pre-reg
 | recall / false alarms, M | 0.902 / 0.255 | 0.857 / 0.181 |
 
 The simplest per-view rule ranks partial sides at least as well as the ground readout. In Columbus it ranks them
-measurably better. On whole sides the order changes: Laurens R - M +0.024 [+0.000, +0.066], Columbus -0.003
+measurably better under the registered rule; under `<=` the CI just reaches 0 (-0.028 [-0.061, +0.002]). On whole sides the order changes: Laurens R - M +0.024 [+0.000, +0.066], Columbus -0.003
 [-0.020, +0.015]. The readout's 10 m minimum interval and 5 m gap merge drop some short absent stretches that the
 min rule keeps, so it calls fewer false alarms than M (0.147 against 0.181 in Columbus, 0.043 against 0.255 in
 Laurens).
@@ -486,7 +492,10 @@ never committed, so it cannot be reproduced from the repo. It is exploratory. Th
 from that run's readout. Section 2's re-run flags 47 `present_mixed` and 8 `present_clean` test sides, against
 48 and 10 then. The new sets are subsets of the old: the fix only dropped sides
 (`columbus-oh:23225:left` from D1; `columbus-oh:2356:left` and `columbus-oh:33030:left` from D2). So every
-side the fixed readout flags was rated, and the B1 re-score uses the subsets. Jon rated the cards on
+side the fixed readout flags was rated, and the B1 re-score uses the subsets for R. For Q, the re-score
+uses every rated card. All 6 of q75's `present_mixed` false alarms were in the D1 cards, including
+`columbus-oh:23225:left`, which the fix dropped from R's set. So Q stays fully covered, and the comparison is not
+biased toward R. Jon rated the cards on
 2026-12-14; the result is with the review page on PR 236 (`docs/data/ns_stretch_220/score.json`).
 
 ## Amendment B2: side-clipped footprints (2026-12-12, before any clipped run)
@@ -584,8 +593,8 @@ step reproduces section 2's R and Q numbers and CIs exactly, as a check on the p
 | observed share of profile, median, R to R' | 0.393 to 0.392 | 0.849 to 0.849 |
 
 Card c035's side: R reported 1 interval and flagged it. **R' reports none and does not flag it** (verdict
-`unobserved` under both). The clip removes exactly the artifact it was aimed at. It also removes 1 present-side
-alarm in each city (`present_clean` in Columbus).
+`unobserved` under both). The clip removes exactly the artifact it was aimed at, a `present_clean` alarm in
+Columbus. In Laurens it removes 1 present-side alarm.
 
 **No other binary call changes:** recall on absent sides is identical on every set, and so is every other
 present-side flag. The continuous outputs do move a little on other sides, though. In Columbus one more side
@@ -605,16 +614,17 @@ partial sides. But min view ranks partial sides clearly better (AUC 0.968 agains
 rate.
 
 **Tie-rule sensitivity** (unregistered; `clip_compare_inclusive.json`, both arms with `<=`). R' vs R is
-INCONCLUSIVE in both cities, R' vs M is INCONCLUSIVE in both, and the Columbus full guard passes. So B2's "R' vs M
-WORSE" in Columbus, like section 2's guard, depends on the tie rule. The decision does not.
+INCONCLUSIVE in both cities, R' vs M is INCONCLUSIVE in both (Columbus R' - M -0.028 [-0.062, +0.001]), and the
+Columbus full guard passes. So B2's "R' vs M WORSE" in Columbus, like section 2's guard, depends on the tie rule.
+The decision does not.
 
 ### B2 decision
 
 R' is not BETTER than R in Columbus (INCONCLUSIVE), so the registered rule makes **no recommendation**. Side
 clipping is correct in principle. It removes c035's artifact at no cost in recall. But at the 2-3 views per side
 here it changes 1 flagged side per city, and it does not change any conclusion of section 2. The larger finding
-stands: **min view ranks partial sides better than either readout arm**, significantly so in Columbus, and most
-clearly against present_clean sides.
+stands: **min view ranks partial sides at least as well as either readout arm**. It is significantly better in
+Columbus under the registered rule, and against present_clean sides under either tie rule.
 
 Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2), `clip_compare.json` (all B2
 numbers: `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`), and the

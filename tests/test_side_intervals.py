@@ -489,9 +489,9 @@ def _weighted_tie(weights):
 
 def test_ratio_is_absent_tie_band():
     tau = 0.28
-    r = np.array([tau, np.nextafter(tau, 0.0), np.nextafter(tau, 1.0), tau - 10 * si.RATIO_TIE_EPS,
-                  tau + 10 * si.RATIO_TIE_EPS, np.nan, np.float32(tau)])
-    assert si.ratio_is_absent(r, tau).tolist() == [False, False, False, True, False, False, False]
+    r = np.array([tau, np.nextafter(tau, 0.0), np.nextafter(tau, 1.0), tau - 0.5 * si.RATIO_TIE_EPS,
+                  tau - 10 * si.RATIO_TIE_EPS, tau + 10 * si.RATIO_TIE_EPS, np.nan])
+    assert si.ratio_is_absent(r, tau).tolist() == [False, False, False, False, True, False, False]
     assert not si.ratio_is_absent(np.array([0.0, 1.0]), 0.0).any()               # tau 0: nothing is absent
 
 
@@ -508,7 +508,9 @@ def test_rounding_cannot_decide_a_tie():
 
 def test_tie_result_does_not_depend_on_view_order():
     import itertools
-    w = [0.66, 0.31, 0.09]
+    w = [0.1, 0.2, 0.6]
+    ties = {_weighted_tie([w[i] for i in p]) for p in itertools.permutations(range(3))}
+    assert min(ties) < 0.28 < max(ties)                # the orders really round to both sides of tau
     verdicts = {si.side_intervals(profile(np.full(30, _weighted_tie([w[i] for i in p]))))['verdict']
                 for p in itertools.permutations(range(3))}
     assert verdicts == {'present'}
@@ -520,6 +522,8 @@ def test_handoff_tie_is_not_own_absent(monkeypatch):
     flat = profile(np.zeros(121))
     monkeypatch.setattr(si.gg, 'side_profiles', lambda *a, **k: {('st', 1): flat})
     tiles, ref = _street_with_views(present_until_e=-1.0, absent_value=0.28)
+    rec = next(iter(tiles[0].panos.values()))
+    assert rec.observed_w.dtype == np.float64 and rec.cell_evidence[CH].dtype == np.float64
     h = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]['handoff']
     assert h is not None and h['own_absent'] is False
     for e in (55.0, 65.0):

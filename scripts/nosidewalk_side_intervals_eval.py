@@ -587,13 +587,14 @@ def main(argv=None):
     for c in cities:
         if c not in CITIES:
             sys.exit(f'unknown city {c!r}; expected some of {CITIES}')
-    if set(cities) != set(CITIES) and args.out.resolve() == default_out.resolve() and not args.gates_only:
-        sys.exit('a run over only some cities would overwrite the committed two-city outputs: pass --out')
+    if args.out.resolve() == default_out.resolve() and (args.gates_only or set(cities) != set(CITIES)):
+        sys.exit('a gates-only or partial run would write into the committed outputs: pass --out')
     params = PARAMS_INCLUSIVE if args.tie_rule == 'inclusive' else PARAMS
     args.out.mkdir(parents=True, exist_ok=True)
     metrics = {'params': PARAMS.__dict__ | {'d_range': list(PARAMS.d_range)}, 'tau': TAU,
                'tie_rule': {'readout': 'ratio < tau - eps' if args.tie_rule == 'strict' else 'ratio <= tau + eps',
                             'Q_M': 'score <= tau + eps', 'eps': TIE_EPS, 'registered': args.tie_rule == 'strict'},
+               'readout_tau_effective': params.tau,
                'side_intervals_sha256': sha256_file(REPO_ROOT / 'side_intervals.py'),
                'ground_grid_sha256': sha256_file(REPO_ROOT / 'ground_grid.py'),
                'n_boot': N_BOOT, 'seed': BOOT_SEED, 'cities': {}}
@@ -635,7 +636,7 @@ def main(argv=None):
     for city in cities:
         views, faces, res, bins = state[city]
         rows, cm = score_city(city, faces, views, res, bins)
-        cm['tie_diagnostics'] = tie_diagnostics(bins, rows, params.tau)
+        cm['tie_diagnostics'] = tie_diagnostics(bins, rows, TAU)   # against 0.28 itself, whichever tie rule
         metrics['cities'][city].update(cm)
         for r in rows:
             face_out.append({'city': city, 'face_uid': r['face_uid'], 'split': r['split'], 'stratum': r['stratum'],

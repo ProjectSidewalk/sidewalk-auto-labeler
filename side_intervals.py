@@ -72,7 +72,8 @@ RATIO_TIE_EPS = 1e-12   # a ratio this close to tau is a tie (present), so float
 def ratio_is_absent(ratio, tau):
     """True where ``ratio`` is below ``tau`` by more than ``RATIO_TIE_EPS``; NaN is never absent.
 
-    Computed in float64, so a float32 input cannot narrow 0.28 by 1e-9 and defeat the tolerance.
+    Compared in float64. The tolerance only absorbs float64 rounding: a ratio computed in float32 is already ~1e-8
+    off and can land either side of it, so callers must build ratios from float64 sums (``ground_grid`` does).
 
     Example:
         >>> import numpy as np

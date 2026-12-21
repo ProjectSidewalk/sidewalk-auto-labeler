@@ -23,7 +23,8 @@
   "eps": 1e-12,
   "registered": false
  },
- "side_intervals_sha256": "125e073dfe6ef68145d7c3b5fff3663309c46c85be0f96d89b0e82e131d9c20c",
+ "readout_tau_effective": 0.28000000000200004,
+ "side_intervals_sha256": "46ea8c94325a7ff0aa8e1e9442587d05b5640526a28bb55646517942456cc803",
  "ground_grid_sha256": "e125970309707aa19e6ebf8984459caca99bda5da742bdde97087dcfe28c9cc8",
  "n_boot": 2000,
  "seed": 20261127,
@@ -653,8 +654,8 @@
    },
    "tie_diagnostics": {
     "bins_observed": 20910,
-    "bins_tie": 0,
-    "bins_near": 824,
+    "bins_tie": 824,
+    "bins_near": 0,
     "faces_q75_tie": 18,
     "faces_q75_near": 0,
     "faces_min_view_tie": 20,
@@ -1439,8 +1440,8 @@
    },
    "tie_diagnostics": {
     "bins_observed": 55519,
-    "bins_tie": 0,
-    "bins_near": 3004,
+    "bins_tie": 3004,
+    "bins_near": 0,
     "faces_q75_tie": 21,
     "faces_q75_near": 0,
     "faces_min_view_tie": 42,
