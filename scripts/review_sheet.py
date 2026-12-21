@@ -52,6 +52,7 @@ JS_RESERVED = frozenset({'__proto__', 'constructor', 'hasOwnProperty', 'isProtot
 VERDICT_RE = re.compile(r'[a-z0-9_]+\Z')
 MIN_VERDICTS, MAX_VERDICTS = 2, 9      # keys 1..9 set a verdict, 0 clears
 PANO_DIR = 'pano'                       # where pano_script files sit, relative to the page
+INPUT_LOCK_MS = 400                     # verdict-input lockout after a card is shown (#246); JS RS_INPUT_LOCK_MS
 LEGACY_SHAPES = ('cw274_v1',)           # legacy_import shapes rsLegacyState reads
 EXPORT_LABEL_RE = re.compile(r'[^A-Za-z0-9._-]')   # rsExportName's twin: these become '_'
 
@@ -301,7 +302,7 @@ def _card_html(c, question, verdicts, hints=None):
 def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, export_name=None, export_label=None,
                      reference_html=None, reference_title='Reference examples', level_grid=False, card_min_px=460,
                      verdict_aliases=None, bind=None, export_meta=None, look_on_demand=False, carry_over=True,
-                     legacy_import=None):
+                     legacy_import=None, input_lock_ms=INPUT_LOCK_MS):
     """One self-contained review page, as a string.
 
     Args:
@@ -352,6 +353,11 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
         export_meta: optional JSON-able dict, copied into the export as ``meta``.
         look_on_demand: the zoom view opens on the still image and loads the look-around only when asked
             (a button, key ``L``, Shift or not), instead of on opening.
+        input_lock_ms: verdict clicks and verdict keys are ignored for this many milliseconds after each
+            card is shown (after the page moves on to it, and again once the zoom view's image has
+            loaded), so a double-click or a held key cannot rate the next card too; a repeated verdict
+            key never counts. Default 400 (the DC G2 stage-2 rule, #246); 0 turns the lockout off. An
+            int, recorded in the page config as ``inputLockMs``.
 
     A card gives ``img`` and ``alt`` (one image, as before) or ``views``: a list of photos, each a dict
     with img, alt, caption, and optional pano_id, yaw, pitch (where its look-around opens), zoom_img,
@@ -430,6 +436,8 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
     if export_label is None and export_name is not None:
         name = Path(str(export_name)).name
         export_label = name[:-len('.json')] if name.endswith('.json') else name
+    if isinstance(input_lock_ms, bool) or not isinstance(input_lock_ms, int) or input_lock_ms < 0:
+        raise ValueError(f'input_lock_ms must be an int >= 0 (milliseconds), not {input_lock_ms!r}')
     if legacy_import is not None:
         if (not isinstance(legacy_import, dict) or not str(legacy_import.get('key') or '').strip()
                 or legacy_import.get('shape') not in LEGACY_SHAPES):
@@ -450,7 +458,7 @@ def build_card_sheet(*, sheet, title, intro_html, question, verdicts, cards, exp
               'exportLabel': None if export_label in (None, '') else str(export_label),
               'question': str(question), 'verdicts': verdicts, 'panoDir': PANO_DIR, 'levelGrid': bool(level_grid),
               'verdictAliases': aliases, 'bindSha': bind_sha(bind), 'carryOver': bool(carry_over) and bind is not None,
-              'cards': cfg_cards}
+              'inputLockMs': input_lock_ms, 'cards': cfg_cards}
     if legacy_import is not None:
         config['legacyImport'] = legacy_import
     if has_clean:

@@ -1361,6 +1361,12 @@ python scripts/review_order.py runs/richmond \
 # up (its arrows turn the view); m shows/hides marks (overlay marks, or the clean image); [ and ]
 # step a card's photos; L loads the look-around (look_on_demand); Ctrl+Z (or Undo) undoes the
 # last verdict change. Hide decided is remembered per sheet (reviewsheet-ui:<sheet>).
+# LOCKOUT (input_lock_ms=, default 400, 0 = off; recorded in the page config as inputLockMs; the DC
+# G2 stage-2 rule, #246): verdict clicks and keys (1-9, 0) are ignored, silently, for that long after
+# each card is shown (the page moves on to it, and again once the zoom view's image has loaded), so a
+# double-click or a held key cannot rate the next card too. A held key never repeats a verdict (a
+# held Enter on a verdict button clicks once). A click after the lockout counts whatever the OS
+# counts it as, so a slow double-click setting does not drop deliberate clicks.
 #
 # EXPORT: <sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json, local time (export_label=, e.g. the rater;
 # the old export_name= still works, its stem becomes the label). Every card carries rated_at (time

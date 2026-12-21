@@ -415,21 +415,43 @@ assert.deepEqual(Object.keys(rs.rsCarryAtBoot(st, Object.assign({}, o, {legacy: 
 ''')
 
 
-def test_double_click_rates_one_card(tmp_path):
-    """A verdict click moves on to the next card, so the second click of a double-click would rate that one
-    too (seen in headless Chrome: c1 and c2 both yes). Both verdict handlers ignore a click with detail > 1;
-    a keyboard activation (detail 0) still rates. Also: a remembered Hide decided is named in the carry
-    banner, and a clean-only sheet's m key acts in the zoom view only."""
+def test_verdict_input_lockout(tmp_path):
+    """A verdict moves on to the next card, so a second click of a double-click, or a held Enter on a
+    zoom-view verdict button (one click per key repeat), rated the next cards too (seen in headless Chrome:
+    c1..c4 all yes). The fix is the DC G2 stage-2 rule (#246): verdict clicks and keys are ignored for
+    input_lock_ms (default 400, 0 off) after each card is shown, and a repeated verdict key never counts.
+    It replaces the detail > 1 guard, which also dropped deliberate clicks the OS counted as a multi-click.
+    Also: a remembered Hide decided is named in the carry banner, and a clean-only sheet's m key acts in
+    the zoom view only."""
     run_node(tmp_path, r'''
-assert.equal(rs.rsRepeatClick({detail: 2}), true);
-assert.equal(rs.rsRepeatClick({detail: 1}), false);
-assert.equal(rs.rsRepeatClick({detail: 0}), false);
+assert.equal(rs.RS_INPUT_LOCK_MS, 400);
+assert.equal(rs.rsVerdictInputIgnored(1000, 1400, false), true);    // inside the lockout
+assert.equal(rs.rsVerdictInputIgnored(1400, 1400, false), false);   // at its end: counts
+assert.equal(rs.rsVerdictInputIgnored(5000, 1400, false), false);   // a click whatever its detail
+assert.equal(rs.rsVerdictInputIgnored(5000, 1400, true), true);     // key repeat
+assert.equal('rsRepeatClick' in rs, false);
 ''')
     js = MODULE_JS.read_text(encoding='utf-8')
     mount = js[js.index('function rsMount('):]
-    assert len(re.findall(r"if \(rsRepeatClick\(e\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
+    assert 'e.detail' not in mount and 'rsRepeatClick' not in js
+    # both verdict click handlers check the lockout before rating
+    assert len(re.findall(r"if \(verdictLocked\(false\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
+    # digit keys check it too, and a held Enter / Space on a verdict button is swallowed
+    assert "(a.type === 'rate' || a.type === 'clear') && verdictLocked(e.repeat)" in mount
+    assert "e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict]')" in mount
+    # the lockout starts when a card is shown: zoom view on a new card, its image loaded, a grid card focused
+    for fn in ('function openZoom(', 'function focusCard('):
+        body = mount[mount.index(fn):]
+        assert 'lockInput()' in body[:body.index('\n  }\n')], fn
+    assert "zimg.addEventListener('load', () => {" in mount and 'lockOnLoad' in mount
     assert 'Hide decided is on, so those cards are hidden' in mount
     assert 'marks: !!(cfg.marks || (cfg.clean && dialog.open))' in mount
+    # a build option, recorded in the page config
+    assert _cfg(sheet())['inputLockMs'] == 400
+    assert _cfg(sheet(input_lock_ms=0))['inputLockMs'] == 0
+    for bad in (-1, 1.5, True, '400'):
+        with pytest.raises(ValueError):
+            sheet(input_lock_ms=bad)
 
 
 def test_vendor_without_git_says_unknown(tmp_path, monkeypatch, capsys):

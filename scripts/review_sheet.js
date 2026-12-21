@@ -37,7 +37,8 @@
  * Later versions may only add fields.
  *
  * Config (rsMount): sheet, itemsSha, exportLabel (null or a string, e.g. the rater; rsExportName),
- * question, verdicts, panoDir, levelGrid, verdictAliases, bindSha, carryOver, legacyImport?
+ * question, verdicts, panoDir, levelGrid, verdictAliases, bindSha, carryOver, inputLockMs? (ms; absent:
+ * RS_INPUT_LOCK_MS), legacyImport?
  * ({key, shape}), views?, marks?, clean? (some photo has zoom_img_clean), lookOnDemand?, exportMeta?,
  * and cards: {id, label, img? (absent for a data: URI: read from the page's <img>), alt, caption?,
  * notice?, pano_id?, yaw?, pitch?, zoom_img?, zoom_img_clean?, views?}.
@@ -533,15 +534,24 @@ function rsKeyAction(ev, ctx) {
   return null;
 }
 
+/** Default verdict-input lockout after a card is shown, in ms (build option input_lock_ms; 0 turns it off). */
+const RS_INPUT_LOCK_MS = 400;
+
 /**
- * Whether a click is the second (or later) of a multi-click. A verdict click moves the zoom view (or a
- * hiding grid) on to the next card, so a double-click would rate two cards (PR 243 review); the page
- * ignores such clicks. A keyboard activation has detail 0 and always counts.
- * @param {{detail?: number}} ev
+ * Whether a verdict input (a verdict click, a digit key) is ignored. A verdict moves on to the next card,
+ * so the second click of a double-click, or a held key, would rate the next card too (PR 243 review).
+ * The page therefore ignores verdict input for a lockout after each card is shown (after it moves on,
+ * and again once the zoom view's image has loaded: the DC G2 stage-2 rule, #246), and a key repeat
+ * always. A click after the lockout counts, whatever the OS counts it as (a slow double-click setting
+ * makes deliberate clicks multi-clicks).
+ * @param {number} t - Now (performance.now()).
+ * @param {number} lockedUntil - End of the lockout, on the same clock.
+ * @param {boolean} [repeat] - The input is an auto-repeated key.
  * @returns {boolean}
+ * @example rsVerdictInputIgnored(1000, 1400, false)   // true: inside the lockout
  */
-function rsRepeatClick(ev) {
-  return !!ev && typeof ev.detail === 'number' && ev.detail > 1;
+function rsVerdictInputIgnored(t, lockedUntil, repeat) {
+  return !!repeat || t < lockedUntil;
 }
 
 /**
@@ -1230,6 +1240,17 @@ function rsMount(cfg) {
   let carriedN = 0;             // verdicts carried over
   let carryFailed = false;      // rsCarryAtBoot threw: the page starts empty, the earlier work is untouched
   let carryUnsaved = false;     // carried, but writing this page's key failed
+  // Verdict-input lockout (rsVerdictInputIgnored): restarted each time a card is shown.
+  const lockMs = Number.isFinite(cfg.inputLockMs) && cfg.inputLockMs >= 0 ? cfg.inputLockMs : RS_INPUT_LOCK_MS;
+  let lockedUntil = -Infinity;
+  let lockOnLoad = false;       // the zoom view's image for a newly shown card has not loaded yet
+  function lockInput() {
+    lockedUntil = performance.now() + lockMs;
+  }
+  /** Whether to ignore this verdict input; a locked one is dropped silently. */
+  function verdictLocked(repeat) {
+    return rsVerdictInputIgnored(performance.now(), lockedUntil, repeat);
+  }
   if (boot.fresh && boot.writable && (cfg.carryOver || cfg.legacyImport)) {
     let c = null;
     try {
@@ -1438,6 +1459,7 @@ function rsMount(cfg) {
 
   function focusCard(id) {
     setActive(id);
+    lockInput();
     const btn = $('open-' + id);
     btn.focus({preventScroll: true});
     btn.scrollIntoView({block: 'center', behavior: reduceMotion ? 'auto' : 'smooth'});
@@ -1519,8 +1541,8 @@ function rsMount(cfg) {
       $('open-' + id).addEventListener('click', () => openZoom(id));
     }
     for (const b of el.querySelectorAll('button[data-verdict]')) {
-      b.addEventListener('click', (e) => {
-        if (rsRepeatClick(e)) return;
+      b.addEventListener('click', () => {
+        if (verdictLocked(false)) return;
         rate(id, b.dataset.verdict, true);   // focus stays on the button...
         if (rsClickHides(state, id, hideOn)) advance(id);   // ...unless the card hides: then the next undecided
       });
@@ -1654,7 +1676,14 @@ function rsMount(cfg) {
     Object.assign(markbox.style, {left: `${zimg.offsetLeft + b.left}px`, top: `${zimg.offsetTop + b.top}px`,
                                   width: `${b.width}px`, height: `${b.height}px`});
   }
-  zimg.addEventListener('load', fitMarks);
+  zimg.addEventListener('load', () => {
+    fitMarks();
+    // a newly shown card's image is up: the lockout starts again from here (#246 stage-2 rule)
+    if (lockOnLoad) {
+      lockOnLoad = false;
+      lockInput();
+    }
+  });
   window.addEventListener('resize', fitMarks);
 
   // ---- zoom view ----
@@ -1723,6 +1752,10 @@ function rsMount(cfg) {
       openerK = zoomK;
     }
     const shown = views ? views[zoomK - 1] : card;
+    if (!sameCard) {
+      lockInput();
+      lockOnLoad = true;
+    }
     zimg.src = rsZoomSrc(shown, marksOn);
     zimg.alt = shown.alt;
     zimg.hidden = false;
@@ -1843,8 +1876,8 @@ function rsMount(cfg) {
   }
 
   for (const b of $('rs-zoom-verdicts').querySelectorAll('button[data-verdict]')) {
-    b.addEventListener('click', (e) => {
-      if (rsRepeatClick(e)) return;
+    b.addEventListener('click', () => {
+      if (verdictLocked(false)) return;
       const id = zoomId;
       rate(id, b.dataset.verdict, true);
       // The grid card hides now (rsCloseFocus moves focus on when the zoom view closes).
@@ -1909,6 +1942,13 @@ function rsMount(cfg) {
   // ---- keys: capture phase, so Esc closes even though Pannellum swallows it ----
   window.addEventListener('keydown', (e) => {
     const t = e.target || {};
+    // A held Enter on a focused verdict button clicks it once per repeat, rating card after card (PR 243
+    // review 2): a repeat never activates one. (Space clicks on keyup, once; swallowed here too.)
+    if (e.repeat && (e.key === 'Enter' || e.key === ' ') && t.closest && t.closest('button[data-verdict]')) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     const cardEl = t.closest ? t.closest('.rs-card') : null;
     const current = rsKeyTarget({zoomOpen: dialog.open, zoomId, focusCardId: cardEl ? cardEl.dataset.id : null,
                                  focusCardHidden: cardEl ? cardEl.hidden : false});
@@ -1922,6 +1962,7 @@ function rsMount(cfg) {
     if (!a) return;
     e.preventDefault();
     e.stopPropagation();
+    if ((a.type === 'rate' || a.type === 'clear') && verdictLocked(e.repeat)) return;
     if (a.type === 'close') dialog.close();
     else if (a.type === 'next') advance(dialog.open ? zoomId : active);
     else if (a.type === 'card') stepCard(a.step, false);
@@ -1987,5 +2028,6 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
-                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc, rsRepeatClick};
+                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,
+                    RS_INPUT_LOCK_MS};
 }
