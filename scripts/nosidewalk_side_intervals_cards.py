@@ -20,6 +20,12 @@ Usage::
         --ns220 <ns220-root> \\
         --views <columbus-views-dir> \\
         --out <scratchpad>/ns_gallery
+
+``--key-only`` writes ``cards_key.json`` alone (no images, no ``--views``); for B1's draw it is byte-identical
+to the key the full run writes. ``--practice`` (design J6, docs/nosidewalk-review-sheet-design.md) draws the
+stretch sheet's 6 practice stretches instead: the same pools and stretch rules on the **dev** split (never in
+B1), seed 20261213, 3 D1-pool sides, 1 D2, 1 C1 and 1 C2 (B1's mix, scaled to 6), ids ``p001``-``p006``, key
+marked ``"practice": true``. It implies ``--key-only``; the review sheet renders its own photos.
 """
 import argparse
 import csv
@@ -45,6 +51,8 @@ import nosidewalk_side_intervals_eval as ev  # noqa: E402
 
 SEED = 20261212
 N_C1, N_C2 = 20, 20
+PRACTICE_SEED = 20261213
+PRACTICE_N = {'D1': 3, 'D2': 1, 'C1': 1, 'C2': 1}
 IMG_W, IMG_Q = 640, 80
 D_MID = 6.5
 CARDINAL = ['north', 'east', 'south', 'west']
@@ -68,16 +76,23 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--rural-data', required=True, type=Path)
     ap.add_argument('--ns220', required=True, type=Path)
-    ap.add_argument('--views', required=True, type=Path)
+    ap.add_argument('--views', type=Path, help='view images (required unless --key-only or --practice)')
     ap.add_argument('--readout-csv', type=Path,
                     default=REPO_ROOT / 'docs/overnight/data/nosidewalk_side_intervals_eval/face_readout.csv')
     ap.add_argument('--out', required=True, type=Path)
+    ap.add_argument('--key-only', action='store_true', help='write cards_key.json only: no images, no cards.json')
+    ap.add_argument('--practice', action='store_true', help='the review sheet\'s 6 dev-split practice stretches')
     args = ap.parse_args(argv)
+    key_only = args.key_only or args.practice
+    if not key_only and args.views is None:
+        ap.error('--views is required unless --key-only or --practice')
+    split, seed = ('dev', PRACTICE_SEED) if args.practice else ('test', SEED)
+    n_c1, n_c2 = (PRACTICE_N['C1'], PRACTICE_N['C2']) if args.practice else (N_C1, N_C2)
     if REPO_ROOT.resolve() in [args.out.resolve(), *args.out.resolve().parents]:
         sys.exit('--out must be outside the repo (imagery stays out of git)')
     views, faces, streets, _ = ev.load_city('columbus', args.rural_data, None, args.ns220)
     fr = {r['face_uid']: r for r in ev.read_csv(args.readout_csv)
-          if r['city'] == 'columbus' and r['split'] == 'test'}
+          if r['city'] == 'columbus' and r['split'] == split}
     flagged = lambda r: r['R_call'] == '1'
     d1 = sorted(u for u, r in fr.items() if r['tier'] == 'present_mixed' and flagged(r))
     d2 = sorted(u for u, r in fr.items() if r['tier'] == 'present_clean' and flagged(r))
@@ -85,9 +100,12 @@ def main(argv=None):
     c2_pool = sorted(u for u, r in fr.items() if r['tier'] == 'present_clean' and not flagged(r)
                      and float(r['span_m']) > 0 and float(r['observed_m']) / float(r['span_m']) >= 0.5)
     print(f'pools: D1 {len(d1)}, D2 {len(d2)}, C1 {len(c1_pool)}, C2 {len(c2_pool)}')
-    rng = random.Random(SEED)
-    c1 = rng.sample(c1_pool, N_C1)
-    c2 = rng.sample(c2_pool, N_C2)
+    rng = random.Random(seed)
+    if args.practice:      # B1's D1 and D2 are every pool side; practice samples them first (B1's draw is unchanged)
+        d1 = sorted(rng.sample(d1, PRACTICE_N['D1']))
+        d2 = sorted(rng.sample(d2, PRACTICE_N['D2']))
+    c1 = rng.sample(c1_pool, n_c1)
+    c2 = rng.sample(c2_pool, n_c2)
     groups = {**{u: 'D1' for u in d1}, **{u: 'D2' for u in d2}, **{u: 'C1' for u in c1}, **{u: 'C2' for u in c2}}
 
     # re-run the readout for the needed streets (same code as section 2) and check it reproduces
@@ -142,10 +160,10 @@ def main(argv=None):
     rng.shuffle(uids)
 
     img_dir = args.out / 'img'
-    img_dir.mkdir(parents=True, exist_ok=True)
+    (args.out if key_only else img_dir).mkdir(parents=True, exist_ok=True)
     cards, key = [], {}
     for k, uid in enumerate(uids, start=1):
-        cid = f'c{k:03d}'
+        cid = f'{"p" if args.practice else "c"}{k:03d}'
         edge, side = int(uid.split(':')[1]), uid.split(':')[2]
         sg = ev.SIDES[side]
         grid, ref, fps, out, prof = state[edge]
@@ -167,13 +185,14 @@ def main(argv=None):
                 ad = np.abs(lk['d'])
                 overl = bool(np.any((lk['seg'] == tgt) & (lk['side'] == sg) & (ad >= ev.PARAMS.d_range[0])
                                     & (ad <= ev.PARAMS.d_range[1]) & (lk['s'] >= s0) & (lk['s'] <= s1)))
-            src = args.views / f"{v['view_id']}.jpg"
-            if not src.exists():
-                sys.exit(f'missing view image {src}')
             name = f'{cid}_{j}.jpg'
-            im = Image.open(src).convert('RGB')
-            im = im.resize((IMG_W, round(im.height * IMG_W / im.width)), Image.LANCZOS)
-            im.save(img_dir / name, quality=IMG_Q)
+            if not key_only:
+                src = args.views / f"{v['view_id']}.jpg"
+                if not src.exists():
+                    sys.exit(f'missing view image {src}')
+                im = Image.open(src).convert('RGB')
+                im = im.resize((IMG_W, round(im.height * IMG_W / im.width)), Image.LANCZOS)
+                im.save(img_dir / name, quality=IMG_Q)
             pe, pn = frame.to_enu(float(v['pano_lat']), float(v['pano_lng']))
             vcards.append({'k': j, 'img': f'img/{name}', 'along_street_m': round(float(v['s_m']), 1),
                            'overlaps_stretch': overl,
@@ -195,9 +214,12 @@ def main(argv=None):
         key[cid] = {'group': groups[uid], 'face_uid': uid, 'street_edge_id': edge, 'street_side': side,
                     'tier': fr[uid]['tier'], 'readout_verdict': fr[uid]['verdict'], 'q75': float(fr[uid]['q75']),
                     'stretch': st, 'views': vkey}
-    (args.out / 'cards.json').write_text(json.dumps(cards, indent=1), encoding='utf-8')
-    (args.out / 'cards_key.json').write_text(json.dumps({'seed': SEED, 'dropped': dropped, 'cards': key}, indent=1),
-                                             encoding='utf-8')
+    if not key_only:
+        (args.out / 'cards.json').write_text(json.dumps(cards, indent=1), encoding='utf-8')
+    head = {'seed': seed, 'dropped': dropped}
+    if args.practice:
+        head = {'seed': seed, 'practice': True, 'split': split, 'dropped': dropped}
+    (args.out / 'cards_key.json').write_text(json.dumps({**head, 'cards': key}, indent=1), encoding='utf-8')
     from collections import Counter
     print('cards', len(cards), dict(Counter(v['group'] for v in key.values())), 'dropped', dropped)
 

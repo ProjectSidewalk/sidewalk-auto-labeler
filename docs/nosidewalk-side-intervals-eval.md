@@ -629,3 +629,155 @@ Columbus under the registered rule, and against present_clean sides under either
 Files: `metrics_clip.json`, `face_readout_clip.csv` (per face, as in section 2), `clip_compare.json` (all B2
 numbers: `cities.<city>.<set>.point` / `.ci95`, `.rule`, `.flag_rate_by_tier`, `card_c035`, `decision`), and the
 `*_inclusive` counterparts.
+
+## Amendment B3: the stretch review sheet replaces B1's gallery page (2026-12-13, before the page is opened)
+
+**Why.** B1's cards were shown on a claude.ai artifact page that confused Jon: 141 of its 283 photos did not
+show the stretch, photos were shown out of their numbered order, every photo of a side used the side's average
+heading, and a red band ran off the frame. `docs/nosidewalk-review-sheet-design.md` sets out the replacement, a
+local page built by `scripts/ns_stretch_review.py` on the shared review-sheet module. Jon approved its decisions J1
+to J9 as recommended. This amendment records what changes for B1's rule, and what does not. No card has been rated
+on the new page, and no B1 score exists.
+
+*Added 2026-12-14, after scoring:* all 98 cards have since been rated on the new page and scored. The result is in
+**B1 results** below.
+
+| B1 item | Change |
+|---|---|
+| Groups, draw, seed, stretches, card ids and order | **None.** The key is read as built, and pinned by sha256 (`e8724bb6...`). The builder's new `--key-only` mode reproduces it byte for byte. |
+| Photos | **Replaced.** Each photo comes from a store pano near an aim point on the stretch and is aimed at it, not only at the side's own 2-3 views. There are 2 to 5 aim points per card, at d = 6.5 m, under the closest-pairs camera rule with the model-pano preference (design section 3). The overlap flag, the context photos and the strip overlay are dropped. Each end of the stretch is marked by a gate: a line across the side, a post and a letter, clipped in 3D (design section 4). |
+| Schematic, question | The schematic is zoomed to the stretch, turned so the rated side is at the top with A on the left, and labelled with each photo's sight line. The question is reworded with the same meaning: "Between line A and line B, is there a sidewalk along this side of the street?" |
+| Answers | The same four stored values (`present`, `missing_part`, `missing_all`, `cant_tell`). They get new labels and **rubric v1** (below), with its yardstick and its 2 m ignored beside each gate. |
+| Missing share, Wilson interval, the 0.5 rule, calibration at 0.7 and 0.3, the precision re-score | **None.** `score` computes them as registered. |
+| Added, descriptive (no effect on the reading) | The can't-tell count per group. Shares without flagged cards (`photo_missing`, `gate_missing`, `gate_far`, and `padded_photo`: added with the padding commit, 77377b9, on 2026-12-14, before the 98 cards were rated). Shares without the cards seen before. |
+
+**Rubric v1** (its text and sha256, `77bba991f1e7...`, are in `RUBRIC` in the script, in `build.json` and in every export).
+The hashed text, verbatim (this block replaced a paraphrase on 2026-12-13, after review 1 of PR 236; the rubric
+itself did not change). A worn dirt path is "not a sidewalk" by #220's decision, and B1 set no minimum for "part":
+
+```text
+Rubric v1 (NoSidewalk stretch review, #220)
+Question: between line A and line B, is there a sidewalk along this side of the street?
+- A sidewalk is a paved walkway beside the street for people on foot. A shared-use path there counts.
+- Not a sidewalk: grass, a worn dirt path, a paved shoulder, a bike lane, a parking lot, a driveway alone, a walk that only leads to a door. A driveway or curb ramp crossing a sidewalk does not break it.
+- Short pieces are ignored: a break in the sidewalk, or a bit of sidewalk, shorter than the card's yardstick, and anything within 2 m of a gate. The yardstick, printed in the card's header, is 5 m (about a car length), or a third of the stretch, to the metre, if that is less.
+- Then: only sidewalk is left: 1. Only missing ground is left: 3. Both are left, or nothing is (every piece was short): 2. So exactly one of 1, 2 and 3 fits any stretch.
+- Can't tell, after looking around: the ground is hidden for most of the stretch (vehicles, plants, glare, a broken image); a surface may or may not be a sidewalk; or the photos or gates plainly do not fit the map. Say which in the note.
+```
+
+**Ratings made on the artifact page are discarded (J4).** All 98 cards are re-rated in B1's order. The cards
+Jon had already opened are recorded in `build.json` as `seen_before`: **c001 and c002**. That list is the
+implementing session's assumption, since Jon saw only the first few cards. Replace it with his own list if it
+differs, by re-running `plan --seen-before`. `score` reports the shares with and without these cards.
+
+*Added 2026-12-14:* Jon confirmed that he rated very little on the artifact page, so the list stands as c001 and
+c002. The ratings he had started on the first new page (before the truncated store files were found, below) were
+made on photos that are now replaced, and are not in the score.
+
+**Practice first (J6).** Six stretches come from dev-split sides, which are never in B1:
+`nosidewalk_side_intervals_cards.py --practice`, seed 20261213, three D1-pool sides, one D2, one C1 and one C2,
+ids `p001`-`p006`. They are built by the same code into their own bundle, and `score` refuses that bundle. Jon
+signs off the page and the 12 m gate limit there before the 98 cards are opened.
+
+**Plan counts** (`docs/data/ns_stretch_220/build.json`; no imagery is read): 320 photos, and every aim point has
+one. Cards have 2 / 3 / 4 / 5 photos: 8 / 63 / 20 / 7. The camera is a median 3.2 m from its aim point along
+the street (p90 7.7, max 12.8). 239 look-around panoramas are needed, from 212 distinct panos. 97 cards show a
+pano the model used. Both gates are drawn on 88 cards, one on 9 and none on 1. 47 cards carry a gate flag (10
+`gate_missing`, 39 `gate_far`). The design's feasibility table said 46, and the difference is its other-street
+test, which swaps one camera.
+
+**Truncated store files: a new input, `--store-dims` (2026-12-13, after rating had started).** 39 of the 212 panos
+above have a 13312 x 6656 store file while Project Sidewalk records them as 16384 x 8192. Such a file is the
+top-left 26 x 13 tiles of the pano's 32 x 16 grid: its equator is at row 4096, not 3328, it spans 292.5 degrees,
+and its left and right edges do not meet. Every photo cut from one was mis-aimed by up to 67.5 degrees and about
+22 degrees low, so its gates floated above the ground. That affected 24 cards. The 15 genuine 13312 x 6656 panos
+are whole and were rendered correctly. `plan` now takes a census of the store files' sizes
+(`ns_stretch_render.py --census`, recorded by sha256 in `build.json` like the other inputs) and drops any pano
+whose file is not its recorded size, or is not in the census. The worker refuses such a file as well. The cards
+are re-planned and re-rendered, the page is rebuilt, and rating restarts. The plan counts above are those of the
+first plan; `build.json` holds the current ones. B1's rule and the rubric do not change.
+
+**Padded panos (2026-12-14, Jon's decision).** 22 of the 39 were fetched whole from Google Street View by id, and
+the census of the store the worker reads lists them at full size. The other 17 are no longer served, and dropping
+them left 8 cards with no photo, so such a file is kept as **padded**: the worker places it at (0, 0) of a black
+frame of the pano's size, so the photos and the look-around are aimed correctly and the missing imagery shows as
+black. `plan` takes a padded pano only after the full ones (each round of the camera rule runs over the full panos
+first), never for a photo more than `PADDED_MAX_BLACK` = 25% black, records `source_kind` per pano in
+`render_jobs.json`, flags each card with a padded photo `padded_photo`, and says in the caption and the notice that
+the black is missing imagery. Every other size mismatch is still dropped.
+
+**Plan counts of the scored bundle** (*added 2026-12-14*; the committed `docs/data/ns_stretch_220/build.json`,
+planned at 77377b9 with the census and the padding): 320 aim points and 319 photos (one aim point has none). Cards
+have 2 / 3 / 4 / 5 photos: 9 / 62 / 20 / 7. 235 look-around panoramas, from 209 distinct panos; 95 cards show a
+pano the model used. Both gates are drawn on 84 cards, one on 13 and none on 1. 24 photos on 8 cards are padded.
+55 cards carry a flag: 1 `photo_missing`, 14 `gate_missing`, 41 `gate_far`, 8 `padded_photo` (a card can carry
+several); 52 carry one of the three flags registered first. The census of this plan is pinned in the script
+since closing check C2 of PR 236; `build.json` was written before that pin and records it as `"pinned": false`.
+
+## B1 results (2026-12-14, rated on the B3 sheet)
+
+**What ran.** Jon rated all 98 cards blind, once, on the page built from the plan above (rubric v1), in B1's order.
+`score` was run at 77377b9 on his export, and its output is committed as `docs/data/ns_stretch_220/score.json`
+(it records the export's, `cards.json`'s, the images' and the rubric's sha256). No card was left undecided. Every
+number below is read from that file. The missing share excludes can't-tell, as registered; the interval is
+Wilson's 95% score interval.
+
+| group | cards | present | missing (part / all) | can't tell | missing share | Wilson 95% |
+|---|---|---|---|---|---|---|
+| **D1** (primary) | 48 | 0 | 47 (8 / 39) | 1 | **47 / 47 = 1.00** | **0.924 - 1.000** |
+| D2 | 10 | 3 | 6 (1 / 5) | 1 | 6 / 9 = 0.67 | 0.354 - 0.879 |
+| C1 (positive control) | 20 | 0 | 20 (1 / 19) | 0 | 20 / 20 = 1.00 | 0.839 - 1.000 |
+| C2 (negative control) | 20 | 20 | 0 | 0 | 0 / 20 = 0.00 | 0.000 - 0.161 |
+
+**Calibration passes:** C1's missing share is 1.00 (needs >= 0.7) and C2's is 0.00 (needs <= 0.3), so the review is
+not flagged unreliable.
+
+**Reading (registered rule): D1's lower bound, 0.924, is above 0.5, so the D1 sides count as correct detections.**
+The `present_mixed` sides where the readout reported an interval really do lack a sidewalk along that interval:
+the side-level truth, not the readout, was wrong there.
+
+**Precision re-score** (the registered secondary result; Columbus test, partial vs present): every reviewed side
+Jon rated missing, in D1 or D2, counts as a true detection.
+
+| arm | flagged | precision (section 2) | false alarms rated missing | precision re-scored |
+|---|---|---|---|---|
+| R (readout) | 114 | 0.4912 | 53 of 58 | **0.9561** |
+| Q (q75 <= 0.28) | 24 | 0.75 | 6 of 6 | **1.00** |
+
+The 5 alarms of R that stay false are D2's 3 rated present and the 2 can't-tell cards (one in D1, one in D2).
+
+**Re-score on the fixed readout (2026-12-21, after PR 234).** The table above read section 2's first readout. PR 234
+re-ran it with a deterministic tie rule, and the readout now flags 4 fewer sides (114 to 110). Three are present
+sides: `columbus-oh:23225:left` (D1, rated missing in part), and `columbus-oh:2356:left` and
+`columbus-oh:33030:left` (D2, both rated present). The fourth is a partial side, `columbus-oh:3500:right`, a true
+detection that the fixed readout no longer flags (true detections 56 to 55). Jon's answers do not change, and neither do the group shares or B1's reading. Only the
+precision re-score is recomputed. `ns_stretch_review.py rescore` does this from `d1d2_verdicts.json`, his 58 D1/D2
+answers extracted from the scored export (sha256 `9e1c2a38...`, as `score.json` records), and writes
+`rescore_pr234.json`. On the first readout, the same command reproduces 0.9561 and 1.00 exactly.
+
+| arm, readout | flagged | precision (section 2) | false alarms rated missing | precision re-scored |
+|---|---|---|---|---|
+| R, registered tie rule | 110 | 0.500 | 52 of 55 | **0.9727** |
+| R, `<=` (unregistered sensitivity) | 125 | 0.472 | 53 of 66 (8 never rated) | 0.896 (lower bound) |
+| Q (q75 <= 0.28) | 24 | 0.75 | 6 of 6 | **1.00** |
+
+Q's rule in `rescore_precision` now carries PR 234's tie tolerance (`q75 <= 0.28 + 1e-12`, its registered
+inclusive rule), so `score` also runs it. That changes nothing here: Q flags 24 sides with or without it, on
+either readout.
+
+Under the registered rule, the 3 alarms that stay false are c035 (rated present) and the two can't-tell cards
+(c017, c028). Every present side the readout flags was rated. All 6 of Q's were rated too, including
+`columbus-oh:23225:left`, which R no longer flags, so Q is re-scored on every rated card. The full bundle with
+Jon's export is archived on klone as `/gscratch/makelab/jonf/archives/ns_stretch_220_bundle_2026-12-21.tar`
+(sha256 `2468e098...45f4`; 642 files, with a per-file manifest; its own SHA256SUMS checked 641 of 641).
+
+**Descriptive (no effect on the reading).**
+
+- Can't tell: 1 in D1, 1 in D2, none in C1 or C2.
+- Without flagged cards (the four flags of B3's row; 55 cards left out): D1 21 / 21 missing (Wilson 0.845 -
+  1.000), D2 2 / 4, C1 8 / 8, C2 0 / 10. Under the three flags registered first, 52 cards would be left out.
+- Without the cards seen before (c001, c002): D1 46 / 46 (0.923 - 1.000), D2 6 / 9, C1 19 / 19, C2 0 / 20.
+
+**Caveats.** One rater. The answers are about the stretch the readout picked, so they say the readout's intervals
+are right, not that it finds every missing stretch (recall is section 2's). D2 has only 9 decided cards, and its
+interval is wide.
