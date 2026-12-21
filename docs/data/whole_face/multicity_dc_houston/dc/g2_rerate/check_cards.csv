@@ -1,0 +1,12 @@
+card_id,face_uid,role,class_2023,pano_id,capture,side,yaw,dist_m
+11d5f6fb,dc:24650:left,decoy_partial,partial,svVVxna-q8C85b1r929XKQ,2025-07,LEFT,133.3,9.0
+c375d78c,dc:3971:right,target,full_present,Axt1iEHxMKEGAfD3fRB_Lg,2026-09,LEFT,-27.2,20.8
+4627d3a3,dc:826:left,target,full_present,YVMMTluWYHGiRJptlfItPQ,2025-08,RIGHT,67.0,8.5
+0a8b59be,dc:941:left,target,full_present,e6q8ASJVMehCxlbJiWvi_Q,2018-10,LEFT,112.7,8.3
+80014063,dc:23090:left,decoy_full_absent,full_absent,oE0r6-DHSs47ZofoPkuCeQ,2025-08,RIGHT,-157.7,16.6
+baadd7f6,dc:17950:left,decoy_partial,partial,bUtZuOXCqsmiTOPQauQO_w,2025-08,RIGHT,-151.6,20.7
+fd7e59e7,dc:19625:left,decoy_full_absent,full_absent,k0rfswtqlAo1NkOBU17osg,2025-08,LEFT,-35.4,15.2
+c00ecd4e,dc:20102:left,target,full_present,F06EIGyMndLyNqrvbYBn3w,2025-05,RIGHT,80.1,4.0
+ef43aa58,dc:10143:right,target,full_present,ge6MV_XVN9dLAkoD1S6u6w,2019-11,RIGHT,44.2,8.8
+24620c1f,dc:21250:right,decoy_full_absent,full_absent,KIrtgH-sDUjasLViNu1D3w,2022-06,LEFT,136.8,9.6
+9b1676fa,dc:22172:right,target,full_present,q45cd3QiheMzXip-PzvhqQ,2025-08,LEFT,-69.8,9.3

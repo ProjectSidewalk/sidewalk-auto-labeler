@@ -17,7 +17,7 @@ ray-cast. The Houston P0-H numbers stay sealed, and nothing here depends on them
 - **G2 FAIL** (`gates/g2.json`):
   - The rule is pre-registered in plan §2.4: among unchanged QC-a faces with at least 2 valid NoSidewalk labels (M2),
     `P(GIS full absent) ≥ 0.70`. Partial and unknown faces stay in the denominator.
-  - **False present = 118/248 = 0.476 → FAIL.** Counting only faces with labels from 2 or more users gives 71/150.
+  - **P(GIS full absent) = 118/248 = 0.476 → FAIL.** Counting only faces with labels from 2 or more users gives 71/150.
   - False absent = 1/132 = 0.008 → pass.
   - Side check = 44/44 → pass.
   - P(at least 1 NoSidewalk label | GIS full absent) = 0.970 (reported, not gated).
@@ -254,3 +254,30 @@ deliberate but slower than a double click (the PR 243 review's double-click haza
 **Reading:** the 2023 GIS agrees with today's imagery at the label spots. O0's disagreements on full-present faces
 are therefore change since the label era plus label or projection error, not GIS false presents. Next is stage 2
 (O2-temporal), whose rule must be frozen by Jon before QC-b is touched.
+
+### Neon on the stage-1 result (round dcg3, `g2_rerate/neon_dcg3.json`)
+- **Stage 1 passes**, on one condition: audit the fast ratings first. Neon notes that the unweighted Wilson bounds
+  are the wrong interval for this estimator. All sampling variance is in the 9 of 32 OSM full-present faces (weight
+  3.2); the other 16 faces are a census. The exact hypergeometric 95% upper bound is about 20-22% with the
+  can't-tell face counted as sidewalk, and 29-31% with it counted as false present. The two skipped pre-2018 faces
+  are informative non-response: counting both as no sidewalk today gives a worst case of 13-17%. G2-delta is there
+  to cover that width.
+- **Fast-rating audit (Claude, after Neon):** 6 of the 7 fast ratings repeat the previous card's verdict (all
+  "sidewalk"). Three of them are weight 3.2 (20102:left, 10143:right, 3971:right). The seventh (3598:left) followed a
+  "no sidewalk", so it is a deliberate change. Under Neon's rule the six get a blind re-rate, shuffled with 5 unused
+  decoys (3 full_absent, 2 partial; seed 250): `dc_rerate/check.html`. Stage 1 closes on that result.
+- **Stage 2:** keep the five headline criteria of the dcg2 D2 rule, and freeze six operational rules with them.
+  1. Vintage anchoring and monotonic absent->built drops; labels with no capture date are never dropped.
+  2. A face stays scored while at least one interior label is left; unobserved stations score 0.
+  3. G2-delta audits every face with any dropped label, with at least 10 decoys; sidewalk or setback counts 1, and
+     no sidewalk or ends here counts 0.
+  4. A harmonisation QA gate for each historical vintage (coverage, taxonomy parity, built->absent at most 2-3%),
+     run on QC-a only. The frozen code is dry-run on QC-a before QC-b.
+  5. Fallback: 2013-2023 if 2010 fails; 2015-2023 under the same rule if both fail, and O3 if that fails. Never a
+     lowered bar, and never an M2 restricted to 2015+.
+  6. All other gates stay binding.
+- **Houston:** the ratified B2 gate is untouched. Neon would keep P0-H sealed until DC's stage-2 rule is frozen;
+  it was unsealed on 2026-12-20 with Jon's approval, so this is noted as a deviation from Neon's preference.
+- **Tooling:** a 350-500 ms input lockout after each card loads, added to the review sheet before the G2-delta sheet
+  is built.
+- **Fix:** the "Run of record" label "False present = 118/248" is P(GIS full absent) = 118/248.
