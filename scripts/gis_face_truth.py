@@ -1408,7 +1408,9 @@ DC_PLANIMETRICS = 'https://maps2.dcgis.dc.gov/DCGIS/rest/services/DCGIS_DATA/Pla
 DC_YEARS = (2019, 2021, 2023)
 DC_LAYERS = {'sidewalks': 11, 'roads': 10, 'obstructed': 7}
 # layer ids move between services; read from each year's MapServer listing (2026-12-19)
-DC_LAYER_IDS = {2015: {'sidewalks': 13, 'roads': 9, 'obstructed': 8},
+DC_LAYER_IDS = {2010: {'sidewalks': 10, 'roads': 9, 'obstructed': 7},
+                2013: {'sidewalks': 9, 'roads': 8, 'obstructed': 7},
+                2015: {'sidewalks': 13, 'roads': 9, 'obstructed': 8},
                 2017: {'sidewalks': 11, 'roads': 10, 'obstructed': 7}}
 for _y in DC_YEARS:
     DC_LAYER_IDS[_y] = dict(DC_LAYERS)
