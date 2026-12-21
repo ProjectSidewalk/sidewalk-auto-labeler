@@ -332,8 +332,9 @@ for (const states of [[v1, v2], [v2, v1]]) {
 
 def test_clear_on_undecided_is_a_no_op_and_confirm_is_undoable(tmp_path):
     """0 on a never-rated card stamps nothing and records no undo; a digit for a carried card's own verdict
-    (a confirm: carried goes, rated_at comes) is undoable, so Ctrl+Z reverts it, not another card; Ctrl+Z
-    held down undoes once."""
+    (a confirm: carried goes, rated_at comes) is undoable, so Ctrl+Z reverts it, not another card; a repeat
+    confirm, which changes only rated_at, records nothing (an undo would show no change); Ctrl+Z held down
+    undoes once."""
     run_node(tmp_path, r'''
 let s = rs.rsApply(rs.rsEmptyState(), {type: 'clear', id: 'a', at: 'T1'});
 assert.equal('rated_at' in s.cards.a, false);
@@ -347,6 +348,8 @@ const stack = rs.rsUndoPush([{id: 'b', prev: null}], 'a', before, after);
 assert.equal(stack.length, 2);
 assert.deepEqual(rs.rsApply({cards: {a: after}}, rs.rsUndoAction(stack[1])).cards.a, before);
 assert.deepEqual(rs.rsUndoPush([], 'a', after, after), []);                // nothing changed: nothing recorded
+const again = rs.rsApply({cards: {a: after}}, {type: 'rate', id: 'a', verdict: 'level', toggle: false, at: 'T3'}).cards.a;
+assert.deepEqual(rs.rsUndoPush(stack, 'a', after, again), stack);         // a repeat confirm (only rated_at moves): none
 const ctx = {shortcuts: true, zoomOpen: false, current: 'a', verdicts: CFG.verdicts};
 assert.deepEqual(rs.rsKeyAction({key: 'z', ctrlKey: true, targetTag: 'DIV'}, ctx), {type: 'undo'});
 assert.equal(rs.rsKeyAction({key: 'z', ctrlKey: true, repeat: true, targetTag: 'DIV'}, ctx), null);

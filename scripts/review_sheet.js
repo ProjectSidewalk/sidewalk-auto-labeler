@@ -408,9 +408,10 @@ function rsUndoLoad(raw) {
 }
 
 /**
- * Records one verdict change: the card's verdict fields before it. A change that left the verdict,
- * rated_at and carried as they were records nothing; a confirm (a digit for the verdict already
- * chosen, which drops carried and restamps rated_at) is recorded.
+ * Records one verdict change: the card's verdict fields before it. A change that left the verdict and
+ * carried as they were records nothing (a repeat confirm, which only restamps rated_at, included: its
+ * undo would show no change); a confirm of a carried verdict (a digit for the verdict already chosen,
+ * which drops carried and restamps rated_at) is recorded.
  * @param {Array<object>} stack
  * @param {string} id
  * @param {object|undefined} before - The card before the change (state.cards[id]).
@@ -426,11 +427,11 @@ function rsUndoPush(stack, id, before, after, limit = RS_UNDO_LIMIT) {
   const now = (after && after.verdict) || null;
   const time = before && typeof before.rated_at === 'string' ? before.rated_at : null;
   const carried = !!(before && before.carried === true);
-  const timeAfter = after && typeof after.rated_at === 'string' ? after.rated_at : null;
   const carriedAfter = !!(after && after.carried === true);
-  // A digit for the verdict already chosen confirms it (drops carried, restamps rated_at): the export
-  // changes, so that is undoable too (PR 243 review). Nothing changed at all records nothing.
-  if (was === now && time === timeAfter && carried === carriedAfter) return stack;
+  // A digit for a carried card's verdict confirms it (drops carried, restamps rated_at): the export
+  // changes, so that is undoable too (PR 243 review). A repeat confirm moves only rated_at: an undo of it
+  // would announce a change nobody can see, so it records nothing (PR 243 review 2).
+  if (was === now && carried === carriedAfter) return stack;
   // null when there is nothing to put back; an undecided card that had a time or the flag records them too
   const prev = was || time || carried ? {verdict: was} : null;
   if (prev && was && rsIsObject(before.adjust)) prev.adjust = Object.assign({}, before.adjust);
