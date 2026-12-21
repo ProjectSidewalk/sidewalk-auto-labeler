@@ -1349,6 +1349,74 @@ python scripts/review_order.py runs/richmond \
 # lines are on, the view's pitch is held at 0, since they are true only then) and
 # card_min_px (wider card columns). None of them touches the item list or the storage key.
 #
+# SCOPE (#242): the module is for card-based GT pages, one verdict per card (crosswalks, curb ramps,
+# NoSidewalk). Per card, optional: caption (under a single image, aria-describedby, also in the zoom
+# view), zoom_img (sharper zoom image), zoom_img_clean (the same without baked-in marks). A data: URI
+# img is kept only in its <img>, not repeated in the config.
+#
+# KEYS: 1-9 rate the card you are on and move to the next undecided; 0 clears; n = Next undecided;
+# Enter opens the zoom view, Esc closes it; in the zoom view a verdict click rates and moves on (a
+# click that clears stays; with nothing left undecided it stays and says so), ArrowLeft/ArrowRight
+# (or Previous/Next card) step the shown cards, held at the ends, except while the look-around is
+# up (its arrows turn the view); m shows/hides marks (overlay marks, or the clean image); [ and ]
+# step a card's photos; L loads the look-around (look_on_demand); Ctrl+Z (or Undo) undoes the
+# last verdict change. Hide decided is remembered per sheet (reviewsheet-ui:<sheet>).
+# LOCKOUT (input_lock_ms=, default 400, 0 = off; recorded in the page config as inputLockMs; the DC
+# G2 stage-2 rule, #246): verdict clicks and keys (1-9, 0) are ignored, silently, for that long after
+# each card is shown (the page moves on to it, and again once the zoom view's image has loaded), so a
+# double-click or a held key cannot rate the next card too. A held key never repeats a verdict (a
+# held Enter on a verdict button clicks once). A click after the lockout counts whatever the OS
+# counts it as, so a slow double-click setting does not drop deliberate clicks.
+# The restart on image load happens only while the zoom view is open, and not after an image error.
+# A verdict counts once the lockout ends even if a slow zoom image is still loading (local pages load
+# well within 400 ms). A dropped input changes nothing on screen or in the live region.
+#
+# EXPORT: <sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json, local time (export_label=, e.g. the rater;
+# the old export_name= still works, its stem becomes the label). Every card carries rated_at (time
+# of its last verdict change) when it has one, and carried: true when its verdict came over
+# unchanged. review_sheet.newest_export(dir, sheet, label) finds the latest file.
+#
+# CARRY-OVER: saved verdicts live in the browser under reviewsheet:<sheet>:<items_sha>, so a page
+# rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
+# page), carry_over (default on, but only when the sheet is built with a bind=: without one a
+# positional card id such as c001 would match another item) copies each of this page's cards from
+# earlier versions of the same sheet saved with the same bind (bind_sha, stored on every save, with
+# saved_at, which orders the earlier versions): the newer rated_at wins
+# outright (a later clear beats an older verdict), then a card with a rated_at beats one without, then
+# decided beats undecided; the card's note and
+# the newest version's review notes come along. A note has no time of its own: between versions with
+# the same verdict and rated_at, the one saved last (saved_at; any save restamps it) wins, note and all. The page starts EMPTY when: the bind differs (another rater, rubric or
+# image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
+# already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
+# fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
+# rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
+# are only read, never changed; the banner names what came. A carried verdict that is not one of
+# the sheet's verdicts (a missing verdict_aliases entry) is left out, and the banner counts it; when
+# nothing else came, nothing is written, so a rebuild with the alias added still carries them. The
+# legacy key never fills a card an earlier version decided, cleared or had such a verdict on. If writing the carried work fails, it
+# stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
+# Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
+# (location.origin is "file://"), so a new page opened from any folder can read an older page's
+# saves. Jon rates in Chrome; other browsers were not checked. Carry-over runs once, at the first
+# open of the rebuilt page: verdicts made on the old page after that are not picked up (the "Earlier
+# work" notice only counts them). Exporting before a rebuild stays the safe habit.
+#
+# VENDOR into another repo (a copy, pinned by hash; no build-time self-check). INTERIM ONLY: the
+# module's long-term home is sidewalk-panorama-tools (Planning#57 Q3 = a, panorama-tools#276), as
+# package data; this repo's callers then import it from there and this copy goes.
+python scripts/review_sheet.py vendor ../OtherRepo/tools/review_sheet
+#   copies review_sheet.py, review_sheet.js, review_sheet_page.html and vendor/PanoImageAdjustments.js
+#   and writes REVIEW_SHEET_VENDOR.json (source repo, HEAD commit, clean in git or not, sha256 per
+#   file; vendor from a clean checkout). In the consumer repo: add `tools/review_sheet/** text eol=lf`
+#   to .gitattributes (a CRLF checkout changes the hashes), and a test that re-hashes each file
+#   against the manifest, so a local edit fails CI instead of drifting; re-vendor to update.
+#
+# ARCHIVE a finished GT effort (Jon's rule: archive what cannot be rebuilt): copy the page bundle
+# (index.html, img/, pano/, the build or selection record) and Jon's exports into the archive
+# folder, then write a manifest beside them:
+#   cd <archive>/<effort> && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+#   sha256sum -c SHA256SUMS      # verify after the copy
+#
 # TILT SHEET (#223), the first sheet, a binary fallen-rig check: are Mapillary panos with a
 # placeholder (level to 1e-6 deg) or over-tilt pose clearly tilted or broken in the image? Verdicts
 # fine ("Looks fine"), tilted ("Clearly tilted or broken"), cant_tell; slight tilts are #225's
