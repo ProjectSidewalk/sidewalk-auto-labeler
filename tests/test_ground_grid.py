@@ -198,3 +198,20 @@ def test_long_segment_reads_the_same_s_in_distant_tiles():
         lk = ref.lookup_enu(tf, np.array([e]), np.array([n]))
         assert abs(lk['s'][0] - 10000.0) < 0.05
         assert abs(lk['d'][0] - 5.0) < 0.05
+
+
+def test_pano_record_keeps_its_own_observed_cells_and_evidence():
+    """add_pano records, per pano, the cells it observed (>= OBSERVED_EPS, sorted), its weight there and its
+    evidence per channel: for a lone pano these equal the grid's own layers at those cells."""
+    lat0, lng0 = 47.6, -122.3
+    g = gg.GroundGrid(lat0, lng0, extent_m=60.0)
+    pose = geo.pano_pose({'lat': lat0, 'lng': lng0, 'camera_heading': 0.0, 'camera_pitch': None,
+                          'camera_roll': None, 'source': 'gsv'})
+    v = gg.footprint_from_view(pose, 0.0, 90.0, -30.0, 0.6, 'ch', view_weight=0.2)   # splat floor 0.2 e^-2 < EPS
+    g.add_pano('a', [v], pose)
+    rec = g.panos['a']
+    want = np.flatnonzero(g.observed.ravel() >= gg.OBSERVED_EPS)
+    assert len(want) and np.array_equal(rec.observed_cells, want)
+    assert (g.observed.ravel() > 0).sum() > len(want)          # some cells fall under OBSERVED_EPS
+    assert np.allclose(rec.observed_w, g.observed.ravel()[want], rtol=1e-6)
+    assert np.allclose(rec.cell_evidence['ch'], g.evidence['ch'].ravel()[want], rtol=1e-6)
