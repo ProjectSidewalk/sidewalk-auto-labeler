@@ -475,3 +475,29 @@ def test_date_key_forms():
     assert si._date_key('2024-05-15T10:00:00') == (2024, 5, 15)
     for bad in ('20240515', '2024/05/15', '99999', 2024):
         assert si._date_key(bad) == ()
+
+
+def test_bin_observers_sums_a_panos_own_answers_across_tiles():
+    """A pano seen by two tiles has its own observed weight and evidence summed over both before the own-absent
+    test (ratio < tau), so its views disagreeing across tiles neither double-count nor let one tile win. Pano
+    'a' is absent 3:1 (0.25 < tau; last-tile-wins would read 1.0); pano 'b' is present 3:1 (0.75; first-tile-wins
+    would read 0.0)."""
+    from types import SimpleNamespace as NS
+
+    def rec(pid, o, v):
+        return NS(pano_id=pid, observed_cells=np.array([7]), observed_w=np.array([o], dtype=np.float32),
+                  cell_evidence={CH: np.array([v], dtype=np.float32)})
+
+    def strip():
+        return {'flat': np.array([7]), 'seg': np.array([0]), 'side': np.array([1]), 'bin': np.array([4])}
+
+    g1 = NS(panos={'a': rec('a', 3.0, 0.0), 'b': rec('b', 1.0, 0.0)})
+    g2 = NS(panos={'a': rec('a', 1.0, 1.0), 'b': rec('b', 3.0, 3.0)})
+    obs = si._bin_observers([g1, g2], [strip(), strip()], 0, 1, 4, CH)
+    assert {pid: (o, v) for pid, (_, o, v) in obs.items()} == {'a': (4.0, 1.0), 'b': (4.0, 3.0)}
+    tau = si.SideIntervalParams().tau
+    assert {pid for pid, (_, o, v) in obs.items() if v / o < tau} == {'a'}
+    # A tile whose strip has no cell in that bin contributes nothing.
+    other = {**strip(), 'bin': np.array([5])}
+    obs = si._bin_observers([g1, g2], [strip(), other], 0, 1, 4, CH)
+    assert {pid: (o, v) for pid, (_, o, v) in obs.items()} == {'a': (3.0, 0.0), 'b': (1.0, 0.0)}
