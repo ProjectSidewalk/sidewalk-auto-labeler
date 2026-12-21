@@ -254,7 +254,7 @@ function rsUpdate(storage, key, pending, fallback, now, aliases, bindSha) {
  *     set; adjust is the slider values when any is off default, else null. The values are
  *     stamped on the card, and removed when the verdict is made at defaults or cleared.
  *     A rate or clear stores `at` as the card's rated_at (none without it) and drops `carried`.
- *   {type: 'clear', id, at?}, {type: 'note', id, text}, {type: 'looked', id},
+ *   {type: 'clear', id, at?} (a no-op on a card already undecided), {type: 'note', id, text}, {type: 'looked', id},
  *   {type: 'restore', id, prev} - undo: verdict, adjust, verdict_was, rated_at and carried set back
  *     to prev's (null prev = undecided, none of them),
  *   {type: 'summary', text}
@@ -271,7 +271,9 @@ function rsApply(state, action) {
   }
   const c = Object.assign({}, RS_CARD, s.cards[action.id]);
   if (action.type === 'rate' || action.type === 'clear' || action.type === 'restore') delete c.verdict_was;   // now a current answer
-  if (action.type === 'rate' || action.type === 'clear') {
+  // A clear of a card already undecided changes nothing: no rated_at is stamped (it would export, and act as
+  // an explicit clear in carry-over) and no undo entry is made (PR 243 review).
+  if (action.type === 'rate' || (action.type === 'clear' && c.verdict)) {
     // The rater's own verdict change: no longer a carried one; rated_at is the change's time (rsCommit's `at`).
     delete c.carried;
     if (typeof action.at === 'string') c.rated_at = action.at;
@@ -404,8 +406,9 @@ function rsUndoLoad(raw) {
 }
 
 /**
- * Records one verdict change: the card's verdict fields before it. A change that left the verdict
- * as it was (a digit for the verdict already chosen) records nothing.
+ * Records one verdict change: the card's verdict fields before it. A change that left the verdict,
+ * rated_at and carried as they were records nothing; a confirm (a digit for the verdict already
+ * chosen, which drops carried and restamps rated_at) is recorded.
  * @param {Array<object>} stack
  * @param {string} id
  * @param {object|undefined} before - The card before the change (state.cards[id]).
@@ -419,9 +422,13 @@ function rsUndoLoad(raw) {
 function rsUndoPush(stack, id, before, after, limit = RS_UNDO_LIMIT) {
   const was = (before && before.verdict) || null;
   const now = (after && after.verdict) || null;
-  if (was === now) return stack;
   const time = before && typeof before.rated_at === 'string' ? before.rated_at : null;
   const carried = !!(before && before.carried === true);
+  const timeAfter = after && typeof after.rated_at === 'string' ? after.rated_at : null;
+  const carriedAfter = !!(after && after.carried === true);
+  // A digit for the verdict already chosen confirms it (drops carried, restamps rated_at): the export
+  // changes, so that is undoable too (PR 243 review). Nothing changed at all records nothing.
+  if (was === now && time === timeAfter && carried === carriedAfter) return stack;
   // null when there is nothing to put back; an undecided card that had a time or the flag records them too
   const prev = was || time || carried ? {verdict: was} : null;
   if (prev && was && rsIsObject(before.adjust)) prev.adjust = Object.assign({}, before.adjust);
@@ -497,7 +504,7 @@ function rsKeyAction(ev, ctx) {
   // Ctrl+Z / Cmd+Z undoes the last verdict change, shortcuts on or off; in a text field it stays the
   // browser's own undo.
   if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && !ev.shiftKey && (ev.key === 'z' || ev.key === 'Z')) {
-    return textEntry ? null : {type: 'undo'};
+    return textEntry || ev.repeat ? null : {type: 'undo'};   // held keys undo once, not once per repeat
   }
   if (ev.repeat || ev.ctrlKey || ev.altKey || ev.metaKey || !ctx.shortcuts) return null;
   if (textEntry) return null;
