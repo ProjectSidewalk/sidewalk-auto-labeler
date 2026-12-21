@@ -165,17 +165,42 @@ At the label's own pano (13 faces, 2011-2015):
 | side of street ambiguous or too far | 3: 3971, 8911, 17625 |
 | clear sidewalk at the spot: label error or projection | 1: 22420 |
 
-Today (newest pano, 2018-2026 for 25 faces): sidewalk on 25 faces as rated. The two exceptions are 22484 (no
-sidewalk at the spot, 2022) and 12684 (newest pano is 2012). The "sidewalk now" verdicts on current cards did not
-carry a note, but they were rated under the same reading of the question, so a sidewalk ending at the spot could
-hide there too.
+Today: 26 faces have a current card (13330 has only its historical card). Of those, 12684's newest pano is 2012,
+so 25 faces have a 2018-2026 pano; 24 were rated sidewalk and 22484 (2022) no sidewalk.
 
-**What this says about H2, if the re-read holds.** At the label's own pano, the label is right on 8-9 of 13 faces,
-and on all 8 of those the newest pano shows sidewalk. So most G2 disagreements on full-present faces are change since
-the label era (sidewalk built or gaps filled after 2011-2015), not GIS false presents and not crowd error. The 2023
-GIS agrees with today's imagery, which is what the downstream score is run on. The label-error share is at most 4 of
-13 (Wilson 95% interval 0.13-0.58), of which only one is clear. n is small.
+### Neon's objections (round dcg2, 2026-12-21), accepted
+Neon objected to the re-read above (`g2_spotcheck/neon_dcg2.json`). Claude checked each point against
+`cards.csv` and accepts them:
+- **The audit was one-sided and unblinded.** Claude looked at 16 of 39 cards, after opening the key, and overrode Jon
+  only where that helped H2. The 23 current "sidewalk" cards were never re-read, though they carry the same
+  side-of-street flaw. That flaw biases a rater toward "sidewalk", which hides GIS false presents. So the re-read
+  table is Claude's unblinded reading, kept apart from Jon's blind verdicts. It is **not** evidence that change since
+  the label era dominates.
+- **The "today" count was wrong** (corrected above to 24 of 25).
+- **Sampling weights were dropped.** Full present was sampled 10 of 32 (weight 3.2) and the other strata in full.
+  Every rate must be Horvitz-Thompson weighted.
+- **Missing panos are not random.** Google no longer serves 14 of the label panos, all from the oldest years.
+- **"Ends at the label" is not proof of construction since.** A full-present face may have up to 10% absent stations,
+  so a gap near a corner can be within the class. Read it with the face's built_frac and its current card.
+- G1b agreement with OSM does not check DC GIS independently (DC's OSM may be traced from it), so G2 must not be weakened.
 
+### Plan agreed by Claude and Neon (for Jon)
+1. **Stage 1, before any engineering: a blind re-rate of today's imagery.** Rate all 25 current cards whose
+   pano is 2018 or later, shuffled with about 12-15 current cards from QC-a full-absent and partial faces as decoys
+   (about 40 cards, about 15 minutes). Each card is rendered under the new rules: the question in PS terms, the
+   side-of-street caption, a small overhead map with the camera and the face, and an "ends here" verdict. QC-b stays
+   untouched. The result is the stratum-weighted GIS false-present rate on today's imagery:
+   - at most 10%: go to stage 2;
+   - 10-15%: look at the failure modes first;
+   - over 15-20%: O3, drop DC.
+2. **Stage 2: O2-temporal.** This is the station-level G2 from O2 plus the label-era vintages from O1:
+   - DC GIS 2010-2023, harmonised;
+   - a label is dropped only where its station goes absent then built (unobserved then built is not dropped);
+   - a blind current-imagery audit, G2-delta, covers the dropped faces;
+   - thresholds: S_mean at least 0.75 and G2-delta at least 0.85;
+   - frozen before QC-b and labelled as spending the one revision plus a post-hoc amendment.
+
+   Neon's full rule text is in `g2_spotcheck/neon_dcg2.json` (D2). Freezing it is Jon's decision.
 ### Rule changes for any later spot-check sheet (Jon agreed 2026-12-21; nothing re-rendered yet)
 Jon agreed that a sidewalk ending at the spot is "no sidewalk" at the spot. He had read the question as being about
 the image; it was meant to mirror Project Sidewalk, where a NoSidewalk label marks the point where sidewalk is
