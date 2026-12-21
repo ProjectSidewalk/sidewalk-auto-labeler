@@ -176,7 +176,11 @@ the label era (sidewalk built or gaps filled after 2011-2015), not GIS false pre
 GIS agrees with today's imagery, which is what the downstream score is run on. The label-error share is at most 4 of
 13 (Wilson 95% interval 0.13-0.58), of which only one is clear. n is small.
 
-### Rule changes for any later spot-check sheet (proposed; nothing re-rendered yet)
+### Rule changes for any later spot-check sheet (Jon agreed 2026-12-21; nothing re-rendered yet)
+Jon agreed that a sidewalk ending at the spot is "no sidewalk" at the spot. He had read the question as being about
+the image; it was meant to mirror Project Sidewalk, where a NoSidewalk label marks the point where sidewalk is
+missing. So the re-read above stands as the rubric's intended reading.
+0. Ask the question in PS terms: "Would you place a No Sidewalk label at the dot?"
 1. Mark the ground point, not just a bearing: a dot at the label's depression angle (camera height 2.5 m), plus a
    caption saying which side of the street the face is on ("the face is the kerb to the LEFT of the dot").
 2. Add a verdict **"ends here"** (the sidewalk starts or stops within about 5 m of the dot), so a boundary is not
@@ -184,3 +188,5 @@ GIS agrees with today's imagery, which is what the downstream score is run on. T
 3. Label a card "newest available (year)", and drop the current card from the "now" count when its newest pano is
    older than 2018.
 4. Score notes with a fixed keyword list reviewed by hand, never a substring match.
+5. Build with the `review_sheet` module that has undo (Ctrl+Z). It is on the open PR 233 -> 234 -> 236 -> 243 stack;
+   this branch's copy predates it, which is why the O0 sheet had no undo.
