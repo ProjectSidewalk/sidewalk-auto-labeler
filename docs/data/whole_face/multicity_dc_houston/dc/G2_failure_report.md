@@ -289,3 +289,6 @@ at weight 1). All 5 new decoys were rated no sidewalk (3 full_absent, 2 partial)
 match their GIS class 19 of 19. The stage-1 estimate stands: GIS false present on today's imagery is 0.022
 weighted, or 0.094 counting the can't-tell face. The exact stratified 95% upper bound is about 20-22%, which is
 what G2-delta covers. **Stage 1 passes.** Stage 2 waits on Jon freezing its rule.
+
+## Stage 2 rule frozen (2026-12-21)
+Jon froze it ("Sure"). Text: `G2_stage2_rule.md`, frozen by the commit that adds it, before any QC-b read.
