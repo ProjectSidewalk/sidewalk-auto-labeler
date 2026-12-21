@@ -228,3 +228,29 @@ missing. So the re-read above stands as the rubric's intended reading.
   label at the red dot?" Verdicts: sidewalk, no sidewalk, ends here, setback, can't tell.
 - The card key (`cards.csv`, `sheet_cards.csv`) is not opened until Jon exports. Scoring (Horvitz-Thompson weights:
   O0 osm strata, full present 32/10) is added after export.
+
+## Stage 1 result, 2026-12-21 (Jon's blind verdicts, scored after export)
+Export `g2_rerate/verdicts.json` (14:56Z, items sha da29ce6bf814b803, matches the page); key `g2_rerate/sheet_cards.csv`
+opened only after export. All 39 rated. Seven ratings came 0.7-0.9 s after the previous one; that is faster than
+deliberate but slower than a double click (the PR 243 review's double-click hazard), so they are kept.
+
+| cards | sidewalk | no sidewalk | ends here | can't tell |
+|---|---|---|---|---|
+| targets (GIS full_present), 25 | 23 | 1 (22484, 2022 pano) | 0 | 1 (10143:left: gravel or paved path?) |
+| decoys, GIS full_absent, 7 | 0 | 7 | 0 | 0 |
+| decoys, GIS partial, 7 | 0 | 3 | 4 | 0 |
+
+- **The rater is not biased toward "sidewalk":** every decoy agreed with its GIS class, and four of the seven partial
+  decoys were rated "ends here".
+- **GIS false present on today's imagery, Horvitz-Thompson weighted** (O0 strata; full present 32/10 = 3.2, the
+  others 1; weight total 44.8): 1.0/44.8 = **0.022**. Counting the can't-tell face as false present: 4.2/44.8 =
+  **0.094**. Unweighted Wilson 95%: 1/25 gives 0.007-0.195, and 2/25 gives 0.022-0.25.
+- **Gate (agreed beforehand): at most 10% means stage 2.** Both readings are under 10%. The interval is wide
+  (n = 25), and its upper end passes 15%, which is why stage 2 keeps G2-delta, a blind check on current imagery of
+  every face that is dropped as built since.
+- 22484:left (OSM none, 2022 pano, 6 m) is either a 2023 GIS false present or construction in 2022-23. It goes into
+  stage 2's G2-delta audit if dropped there.
+
+**Reading:** the 2023 GIS agrees with today's imagery at the label spots. O0's disagreements on full-present faces
+are therefore change since the label era plus label or projection error, not GIS false presents. Next is stage 2
+(O2-temporal), whose rule must be frozen by Jon before QC-b is touched.

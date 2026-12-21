@@ -1,0 +1,290 @@
+{
+ "sheet": "dc_g2_rerate",
+ "items_sha256_16": "da29ce6bf814b803",
+ "exported_at": "2026-12-21T14:56:50.363Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "19556915": "no_sidewalk",
+  "45993337": "no_sidewalk",
+  "f049fb59": "no_sidewalk",
+  "18abf56e": "ends_here",
+  "2e2e2db4": "no_sidewalk",
+  "a905508f": "no_sidewalk",
+  "8c1f6dde": "sidewalk",
+  "9b1676fa": "sidewalk",
+  "4627d3a3": "sidewalk",
+  "abfd92f8": "sidewalk",
+  "c73e9d90": "sidewalk",
+  "50eaedbc": "sidewalk",
+  "f53a02ed": "sidewalk",
+  "34214ebe": "ends_here",
+  "d1fcdbe0": "sidewalk",
+  "3349ac8b": "sidewalk",
+  "228a0d39": "sidewalk",
+  "566fb27d": "no_sidewalk",
+  "baa79683": "sidewalk",
+  "78ab5763": "sidewalk",
+  "c00ecd4e": "sidewalk",
+  "30a95cfa": "sidewalk",
+  "ef43aa58": "sidewalk",
+  "161e664e": "sidewalk",
+  "8f612256": "no_sidewalk",
+  "b2580f1d": "cant_tell",
+  "d9294f5c": "ends_here",
+  "c222e49e": "sidewalk",
+  "c375d78c": "sidewalk",
+  "e44ef485": "no_sidewalk",
+  "1cef51cf": "sidewalk",
+  "a96f1122": "sidewalk",
+  "28cb1c68": "no_sidewalk",
+  "bf0ed928": "sidewalk",
+  "0a8b59be": "sidewalk",
+  "d85f0ec2": "ends_here",
+  "df2e65ce": "no_sidewalk",
+  "04a34888": "no_sidewalk",
+  "3fed330e": "sidewalk"
+ },
+ "cards": {
+  "19556915": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:14.012Z"
+  },
+  "45993337": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:56:43.329Z"
+  },
+  "f049fb59": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:07.890Z"
+  },
+  "18abf56e": {
+   "verdict": "ends_here",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:37.930Z"
+  },
+  "2e2e2db4": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:34.452Z"
+  },
+  "a905508f": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:37.968Z"
+  },
+  "8c1f6dde": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:40.517Z"
+  },
+  "9b1676fa": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:41.256Z"
+  },
+  "4627d3a3": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:42.163Z"
+  },
+  "abfd92f8": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:43.177Z"
+  },
+  "c73e9d90": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:46.781Z"
+  },
+  "50eaedbc": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:49.158Z"
+  },
+  "f53a02ed": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:50.192Z"
+  },
+  "34214ebe": {
+   "verdict": "ends_here",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:52.431Z"
+  },
+  "d1fcdbe0": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:53.156Z"
+  },
+  "3349ac8b": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:54.923Z"
+  },
+  "228a0d39": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:53:56.170Z"
+  },
+  "566fb27d": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:04.401Z"
+  },
+  "baa79683": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:06.002Z"
+  },
+  "78ab5763": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:09.793Z"
+  },
+  "c00ecd4e": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:10.568Z"
+  },
+  "30a95cfa": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:14.042Z"
+  },
+  "ef43aa58": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:14.982Z"
+  },
+  "161e664e": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:16.019Z"
+  },
+  "8f612256": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:17.284Z"
+  },
+  "b2580f1d": {
+   "verdict": "cant_tell",
+   "note": "Not clear if this a gravel path (which deserves no sidewalk) or a paved path (which does not)",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:42.972Z"
+  },
+  "d9294f5c": {
+   "verdict": "ends_here",
+   "note": "",
+   "looked_around": true,
+   "rated_at": "2026-12-21T14:56:14.163Z"
+  },
+  "c222e49e": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:50.113Z"
+  },
+  "c375d78c": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:51.019Z"
+  },
+  "e44ef485": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:54:52.070Z"
+  },
+  "1cef51cf": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true,
+   "rated_at": "2026-12-21T14:54:59.225Z"
+  },
+  "a96f1122": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true,
+   "rated_at": "2026-12-21T14:55:06.614Z"
+  },
+  "28cb1c68": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:08.080Z"
+  },
+  "bf0ed928": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:08.944Z"
+  },
+  "0a8b59be": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:09.660Z"
+  },
+  "d85f0ec2": {
+   "verdict": "ends_here",
+   "note": "Sidewalk ends right here (at the driveway",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:55:26.065Z"
+  },
+  "df2e65ce": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:56:36.930Z"
+  },
+  "04a34888": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:56:46.762Z"
+  },
+  "3fed330e": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T14:56:48.362Z"
+  }
+ }
+}
