@@ -534,6 +534,17 @@ function rsKeyAction(ev, ctx) {
 }
 
 /**
+ * Whether a click is the second (or later) of a multi-click. A verdict click moves the zoom view (or a
+ * hiding grid) on to the next card, so a double-click would rate two cards (PR 243 review); the page
+ * ignores such clicks. A keyboard activation has detail 0 and always counts.
+ * @param {{detail?: number}} ev
+ * @returns {boolean}
+ */
+function rsRepeatClick(ev) {
+  return !!ev && typeof ev.detail === 'number' && ev.detail > 1;
+}
+
+/**
  * The export: the seven keys of the NoSidewalk export on #221, in its order. A card has
  * verdict, note and looked_around, plus adjust when it was rated with a slider off default,
  * rated_at when the card has one, and carried: true for a decided card carried over unchanged.
@@ -1216,6 +1227,7 @@ function rsMount(cfg) {
   // A failed write keeps the carried state in memory and takes the save-failed path, so the next
   // successful save (rsUpdate, which replays onto it while the key is still empty) stores it.
   let carriedMsg = '';
+  let carriedN = 0;             // verdicts carried over
   let carryFailed = false;      // rsCarryAtBoot threw: the page starts empty, the earlier work is untouched
   let carryUnsaved = false;     // carried, but writing this page's key failed
   if (boot.fresh && boot.writable && (cfg.carryOver || cfg.legacyImport)) {
@@ -1231,6 +1243,7 @@ function rsMount(cfg) {
       const first = Object.assign({}, c.state, {bind_sha: bindSha, saved_at: now()});
       state = first;
       carriedMsg = rsCarryMessage(c);
+      carriedN = c.fromOrphans + c.fromLegacy;
       try {
         ls.setItem(key, JSON.stringify(first));
       } catch (e) {
@@ -1318,8 +1331,12 @@ function rsMount(cfg) {
     banner('Carrying verdicts over from an earlier version of this page failed, so this page started empty. ' +
            'The earlier work is untouched: download it from the earlier-work notice below.', true);
   } else if (carriedMsg) {
-    banner(carriedMsg, false);
-    announce(carriedMsg);
+    // A remembered Hide decided hides every carried card at once: say so, or they look lost (PR 243 review).
+    let hides = false;
+    try { hides = carriedN > 0 && JSON.parse(ls.getItem(rsUiKey(cfg.sheet))).hideDecided === true; } catch (e) { /* no */ }
+    const msg = carriedMsg + (hides ? ' Hide decided is on, so those cards are hidden: untick it to see them.' : '');
+    banner(msg, false);
+    announce(msg);
   }
 
   function failSave() {
@@ -1502,7 +1519,8 @@ function rsMount(cfg) {
       $('open-' + id).addEventListener('click', () => openZoom(id));
     }
     for (const b of el.querySelectorAll('button[data-verdict]')) {
-      b.addEventListener('click', () => {
+      b.addEventListener('click', (e) => {
+        if (rsRepeatClick(e)) return;
         rate(id, b.dataset.verdict, true);   // focus stays on the button...
         if (rsClickHides(state, id, hideOn)) advance(id);   // ...unless the card hides: then the next undecided
       });
@@ -1825,7 +1843,8 @@ function rsMount(cfg) {
   }
 
   for (const b of $('rs-zoom-verdicts').querySelectorAll('button[data-verdict]')) {
-    b.addEventListener('click', () => {
+    b.addEventListener('click', (e) => {
+      if (rsRepeatClick(e)) return;
       const id = zoomId;
       rate(id, b.dataset.verdict, true);
       // The grid card hides now (rsCloseFocus moves focus on when the zoom view closes).
@@ -1897,7 +1916,8 @@ function rsMount(cfg) {
                            shiftKey: e.shiftKey,
                            targetTag: t.tagName, targetType: t.type, targetEditable: t.isContentEditable},
                           {shortcuts: prefs.shortcuts, zoomOpen: dialog.open, current, verdicts: cfg.verdicts,
-                           marks: !!(cfg.marks || cfg.clean), views: !!cfg.views, look: !!cfg.lookOnDemand,
+                           // a clean-only sheet's m acts in the zoom view only: the grid has nothing to swap
+                           marks: !!(cfg.marks || (cfg.clean && dialog.open)), views: !!cfg.views, look: !!cfg.lookOnDemand,
                            cardStep: true, looking: !!viewer || lookPhase !== 'photo'});
     if (!a) return;
     e.preventDefault();
@@ -1967,5 +1987,5 @@ if (typeof module !== 'undefined' && module.exports) {
                     rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
-                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc};
+                    rsLegacyState, rsCarryAtBoot, rsCarryMessage, rsStepCard, rsZoomSrc, rsRepeatClick};
 }

@@ -413,3 +413,20 @@ const o = {sheet: 's', key: 'reviewsheet:s:new', bindSha: null, carryOver: true,
 assert.equal(rs.rsCarryAtBoot(st, o), null);
 assert.deepEqual(Object.keys(rs.rsCarryAtBoot(st, Object.assign({}, o, {legacy: {key: 'cw', shape: 'cw274_v1'}})).state.cards), ['c002']);
 ''')
+
+
+def test_double_click_rates_one_card(tmp_path):
+    """A verdict click moves on to the next card, so the second click of a double-click would rate that one
+    too (seen in headless Chrome: c1 and c2 both yes). Both verdict handlers ignore a click with detail > 1;
+    a keyboard activation (detail 0) still rates. Also: a remembered Hide decided is named in the carry
+    banner, and a clean-only sheet's m key acts in the zoom view only."""
+    run_node(tmp_path, r'''
+assert.equal(rs.rsRepeatClick({detail: 2}), true);
+assert.equal(rs.rsRepeatClick({detail: 1}), false);
+assert.equal(rs.rsRepeatClick({detail: 0}), false);
+''')
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    assert len(re.findall(r"if \(rsRepeatClick\(e\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
+    assert 'Hide decided is on, so those cards are hidden' in mount
+    assert 'marks: !!(cfg.marks || (cfg.clean && dialog.open))' in mount
