@@ -418,7 +418,8 @@ where the sidewalk ends partway, which a single answer per side turns into "pres
   answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
   `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
   absent; an observed bin is absent when its `sidewalk_present` ratio (evidence / observed over the bin's cells,
-  pooled over panos) is under `tau`. `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
+  pooled over panos) is under `tau` by more than `RATIO_TIE_EPS` = 1e-12 (`ratio_is_absent`; a ratio equal to
+  `tau` is present, so float rounding cannot decide one: 0.28 is one of Sonnet's answer levels, PR #234). `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
   tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
   here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
   0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but

@@ -13,7 +13,8 @@ Readout, per profile (``side_intervals``):
 
 1. A bin is **observed** when ``observed >= OBSERVED_EPS`` and at least ``min_n_panos`` panos looked at it;
    otherwise it is unknown, never absent.
-2. An observed bin is **absent** when its ``evidence / observed`` ratio is below ``tau`` (low p(present)).
+2. An observed bin is **absent** when its ``evidence / observed`` ratio is below ``tau`` (low p(present)), by
+   more than ``RATIO_TIE_EPS`` (``ratio_is_absent``). A ratio equal to ``tau`` is present.
 3. Absent bins form runs. Runs separated by at most ``max_gap_m`` of anything (unknown or present bins: a
    driveway apron, a parked car, a missing view) merge, but only when each of the two runs next to the gap holds
    at least ``min_merge_share`` of (its absent metres + the gap's observed metres). Each gap is judged on its
@@ -36,6 +37,15 @@ third statistic, the observed-weighted mean over panos in a bin. Columbus's own 
 was 0.88, and 0.28 gave recall 0.594 there (PR #231). ``min_merge_share`` (0.5) was added in review and is as
 provisional as the rest.
 
+Ties at ``tau`` (PR #234). Sonnet's answers sit on a few discrete levels, and 0.28 is one of them (11% of Laurens
+answers, 6% of Columbus). A bin whose every view answered 0.28 has an exact ratio of 0.28, but its float64
+``evidence / observed`` lands on 0.28 or one ulp either side, depending on summation order and platform. A plain
+``ratio < tau`` therefore let floating-point rounding decide those bins, and two machines disagreed. The rule is
+``ratio < tau - RATIO_TIE_EPS``: a ratio within 1e-12 of ``tau`` is a tie and counts as present, which is the
+documented strict ``<`` in exact arithmetic. ``RATIO_TIE_EPS`` is a fixed constant, not a param: it is about
+1.8e4 ulps at 0.28 and 1e10 times smaller than the answers' 0.01 steps. PR #230's face-level rule and PR #234's
+baselines are ``score <= tau`` (inclusive): at the 0.28 level the readout is one step stricter than they are.
+
 Example:
     >>> import numpy as np
     >>> prof = {'s': np.arange(40) + 0.5, 'observed': np.ones(40), 'n_panos': np.ones(40, dtype=int),
@@ -56,6 +66,22 @@ import ground_grid as gg
 
 CHANNEL = 'sidewalk_present'
 EPS_M = 1e-6        # tolerance on metre comparisons, so a bin width not exact in binary (0.1, 0.2 m) meets a limit
+RATIO_TIE_EPS = 1e-12   # a ratio this close to tau is a tie (present), so float rounding cannot decide it (PR #234)
+
+
+def ratio_is_absent(ratio, tau):
+    """True where ``ratio`` is below ``tau`` by more than ``RATIO_TIE_EPS``; NaN is never absent.
+
+    Compared in float64. The tolerance only absorbs float64 rounding: a ratio computed in float32 is already ~1e-8
+    off and can land either side of it, so callers must build ratios from float64 sums (``ground_grid`` does).
+
+    Example:
+        >>> import numpy as np
+        >>> ratio_is_absent(np.array([0.2, 0.28, np.nextafter(0.28, 0), 0.28 - 1e-9, np.nan]), 0.28).tolist()
+        [True, False, False, True, False]
+    """
+    r = np.asarray(ratio, dtype=np.float64)
+    return np.nan_to_num(r, nan=np.inf) < float(tau) - RATIO_TIE_EPS
 
 
 @dataclass(frozen=True)
@@ -63,7 +89,7 @@ class SideIntervalParams:
     channel: str = CHANNEL
     d_range: tuple = (3.0, 10.0)        # |d| strip that holds a sidewalk, as side_profiles
     ds: float = 1.0                     # profile bin, metres along s
-    tau: float = 0.28                   # ratio (p present) below which an observed bin is absent
+    tau: float = 0.28                   # ratio (p present) below which an observed bin is absent (ties: RATIO_TIE_EPS)
     min_n_panos: int = 1
     min_absent_m: float = 10.0          # fewest absent metres an interval must hold
     max_gap_m: float = 5.0              # absent runs this close may merge ...
@@ -102,11 +128,11 @@ def side_intervals(profile, params=SideIntervalParams()):
     """
     p = params
     s = np.asarray(profile['s'], dtype=float)
-    ratio = np.asarray(profile['ratio'], dtype=float)
+    ratio = np.asarray(profile['ratio'], dtype=np.float64)
     n_panos = np.asarray(profile['n_panos'])
     observed = (np.asarray(profile['observed'], dtype=float) >= gg.OBSERVED_EPS) & ~np.isnan(ratio)
     observed &= n_panos >= p.min_n_panos
-    absent = observed & (np.nan_to_num(ratio, nan=1.0) < p.tau)
+    absent = observed & ratio_is_absent(ratio, p.tau)
     ds = _bin_width(s, p.ds)
 
     def share(n_abs, a, b):
@@ -266,7 +292,7 @@ def readout_side_intervals(grids, ref, params=SideIntervalParams()):
 
     The hand-off points at the interval's ``anchor_s`` (an absent bin, never a present gap), at the strip's
     middle offset. Candidates are only the panos that observed a cell of that bin; one whose own answer there
-    was absent (its own evidence / observed below ``tau``) wins over one that was not, then newest, then nearest.
+    was absent (its own evidence / observed below ``tau``, by ``ratio_is_absent``) wins over one that was not, then newest, then nearest.
     """
     p = params
     grids = list(grids)
@@ -284,7 +310,7 @@ def readout_side_intervals(grids, ref, params=SideIntervalParams()):
                 strips = [_strip_cells(g, ref, p) for g in grids]
             b = int(math.floor(iv['anchor_s'] / p.ds))
             obs = _bin_observers(grids, strips, seg_index[seg_id], side, b, p.channel)
-            absent_ids = {pid for pid, (_, o, v) in obs.items() if o > 0 and v / o < p.tau}
+            absent_ids = {pid for pid, (_, o, v) in obs.items() if o > 0 and ratio_is_absent(v / o, p.tau)}
             alat, alng = point_at(ref, seg_id, iv['anchor_s'], side * d_mid)
             iv['handoff'] = _handoff({pid: r for pid, (r, _, _) in obs.items()}, alat, alng,
                                      p.handoff_max_range_m, absent_ids)
