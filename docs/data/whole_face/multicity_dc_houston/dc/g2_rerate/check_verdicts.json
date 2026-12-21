@@ -1,0 +1,94 @@
+{
+ "sheet": "dc_g2_rerate_check",
+ "items_sha256_16": "e5c0e16a2597e146",
+ "exported_at": "2026-12-21T15:08:39.489Z",
+ "image_adjustments": {
+  "shadows": 0,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "80014063": "no_sidewalk",
+  "11d5f6fb": "no_sidewalk",
+  "c375d78c": "sidewalk",
+  "4627d3a3": "sidewalk",
+  "0a8b59be": "sidewalk",
+  "baadd7f6": "no_sidewalk",
+  "fd7e59e7": "no_sidewalk",
+  "c00ecd4e": "sidewalk",
+  "ef43aa58": "sidewalk",
+  "24620c1f": "no_sidewalk",
+  "9b1676fa": "sidewalk"
+ },
+ "cards": {
+  "80014063": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:20.416Z"
+  },
+  "11d5f6fb": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:01.854Z"
+  },
+  "c375d78c": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:15.757Z"
+  },
+  "4627d3a3": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:16.924Z"
+  },
+  "0a8b59be": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:17.650Z"
+  },
+  "baadd7f6": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:21.804Z"
+  },
+  "fd7e59e7": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:28.675Z"
+  },
+  "c00ecd4e": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:29.793Z"
+  },
+  "ef43aa58": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:30.363Z"
+  },
+  "24620c1f": {
+   "verdict": "no_sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:36.169Z"
+  },
+  "9b1676fa": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false,
+   "rated_at": "2026-12-21T15:08:37.836Z"
+  }
+ }
+}

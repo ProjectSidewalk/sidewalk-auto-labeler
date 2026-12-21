@@ -281,3 +281,11 @@ are therefore change since the label era plus label or projection error, not GIS
 - **Tooling:** a 350-500 ms input lockout after each card loads, added to the review sheet before the G2-delta sheet
   is built.
 - **Fix:** the "Run of record" label "False present = 118/248" is P(GIS full absent) = 118/248.
+
+### Fast-rating re-rate: stage 1 closed (2026-12-21)
+Export `g2_rerate/check_verdicts.json` (items sha e5c0e16a2597e146, matches `check.html`). All 6 re-rated targets
+were rated sidewalk again (20102:left, 10143:right and 3971:right at weight 3.2; 22172:right, 826:left and 941:left
+at weight 1). All 5 new decoys were rated no sidewalk (3 full_absent, 2 partial). Over the two sheets the decoys
+match their GIS class 19 of 19. The stage-1 estimate stands: GIS false present on today's imagery is 0.022
+weighted, or 0.094 counting the can't-tell face. The exact stratified 95% upper bound is about 20-22%, which is
+what G2-delta covers. **Stage 1 passes.** Stage 2 waits on Jon freezing its rule.
