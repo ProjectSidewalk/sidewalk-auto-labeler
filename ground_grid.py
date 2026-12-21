@@ -551,6 +551,21 @@ class RefSegments:
         return self.lookup_enu(grid.frame, E, N)
 
 
+def strip_cells(grid, ref, d_range=(3.0, 10.0), max_dist_m=None):
+    """(``ref.lookup_grid(grid)``, sorted flat indices of the cells a side profile bins): cells in the tile's
+    ``core`` whose ``|d|`` lies in ``d_range`` (and within ``max_dist_m`` of the reference, if given). Shared by
+    ``side_profiles`` and the NoSidewalk hand-off, so the two always select the same cells."""
+    lo, hi = d_range
+    lk = ref.lookup_grid(grid)
+    E, N = grid.cell_centres()
+    e_min, e_max, n_min, n_max = grid.core
+    ad = np.abs(lk['d'])
+    sel = (ad >= lo) & (ad <= hi) & (E >= e_min) & (E < e_max) & (N >= n_min) & (N < n_max)
+    if max_dist_m is not None:
+        sel &= lk['dist'] <= max_dist_m
+    return lk, np.flatnonzero(sel)
+
+
 def side_profiles(grids, ref, channel, d_range=(3.0, 10.0), ds=1.0, max_dist_m=None):
     """One 1-D profile per (segment_id, side) along global ``s``, stitched over tiles.
 
@@ -558,16 +573,11 @@ def side_profiles(grids, ref, channel, d_range=(3.0, 10.0), ds=1.0, max_dist_m=N
     ``core`` count, so tile overlaps never double-count. Returns ``{(segment_id, side): {'s': bin centres,
     'evidence', 'observed', 'n_panos' (max over the bin's cells), 'ratio' (NaN where unobserved)}}``.
     """
-    lo, hi = d_range
     acc = {}
     for g in grids:
-        lk = ref.lookup_grid(g)
-        E, N = g.cell_centres()
-        e_min, e_max, n_min, n_max = g.core
-        ad = np.abs(lk['d'])
-        sel = (ad >= lo) & (ad <= hi) & (E >= e_min) & (E < e_max) & (N >= n_min) & (N < n_max)
-        if max_dist_m is not None:
-            sel &= lk['dist'] <= max_dist_m
+        lk, flat = strip_cells(g, ref, d_range, max_dist_m)
+        sel = np.zeros(g.observed.shape, dtype=bool)
+        sel.ravel()[flat] = True
         ev = g.evidence.get(channel, np.zeros_like(g.observed))
         for seg, side, s, o, v, npn in zip(lk['seg'][sel], lk['side'][sel], lk['s'][sel], g.observed[sel],
                                            ev[sel], g.n_panos[sel]):

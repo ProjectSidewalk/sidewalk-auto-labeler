@@ -85,7 +85,7 @@ def _add(tiles, pid, views, pose, only_touched=False, **kw):
 
 
 def _street_with_views(present_until_e, length=120.0, spacing=10.0, tile_m=55.0, heading_deg=0.0,
-                       only_touched=False, camera_height=geo.DEFAULT_CAMERA_HEIGHT_M):
+                       only_touched=False, camera_height=geo.DEFAULT_CAMERA_HEIGHT_M, absent_value=0.0):
     """An east-west street from e=0 to e=length. Panos sit on the centreline every ``spacing`` m and each
     takes one teacher view (1024 px, 90 deg FOV, pitch -30, as the NoSidewalk teacher views) facing
     ``heading_deg`` (0 = north, 180 = south) whose answer is p(present) = 1 west of ``present_until_e`` and 0 east
@@ -96,7 +96,7 @@ def _street_with_views(present_until_e, length=120.0, spacing=10.0, tile_m=55.0,
     e = spacing / 2
     while e < length:
         pose = _pose(e)
-        v = gg.footprint_from_view(pose, heading_deg, 90.0, -30.0, 1.0 if e < present_until_e else 0.0, CH,
+        v = gg.footprint_from_view(pose, heading_deg, 90.0, -30.0, 1.0 if e < present_until_e else absent_value, CH,
                                    camera_height=camera_height)
         _add(tiles, f'p{int(e)}', [v], pose, only_touched, capture_date=f'2024-{int(e) % 12 + 1:02d}',
              camera_height=camera_height)
@@ -311,10 +311,18 @@ def test_readout_passes_its_params_to_side_profiles(monkeypatch):
         seen.update(kw, channel=channel)
         return real(grids, ref, channel, **kw)
     monkeypatch.setattr(si.gg, 'side_profiles', spy)
+    strips = []
+    real_strip = si.gg.strip_cells
+
+    def strip_spy(grid, ref, d_range, max_dist_m):
+        strips.append((d_range, max_dist_m))
+        return real_strip(grid, ref, d_range, max_dist_m)
+    monkeypatch.setattr(si.gg, 'strip_cells', strip_spy)
     tiles, ref = _street_with_views(present_until_e=60.0)
     p = si.SideIntervalParams(d_range=(2.0, 9.0), ds=0.5, max_dist_m=12.0)
     out = si.readout_side_intervals(tiles, ref, p)
     assert seen == {'channel': CH, 'd_range': (2.0, 9.0), 'ds': 0.5, 'max_dist_m': 12.0}
+    assert strips and set(strips) == {((2.0, 9.0), 12.0)}         # the hand-off selects the same cells
     iv = _north_handoff(out)
     me, mn = _back_to_enu(tiles, iv['handoff'])
     assert abs(mn - 5.5) < 0.05 and iv['s0'] <= me <= iv['s1']
@@ -371,3 +379,99 @@ def test_capture_date_order_is_by_date_not_text():
     assert si._handoff(panos, *spot, 15.0)['pano_id'] == 'nov'
     panos = {r.pano_id: r for r in (rec('nan', 0, float('nan')), rec('dated', 2, '2020-01'))}
     assert si._handoff(panos, *spot, 15.0)['pano_id'] == 'dated'
+
+
+# -- review 2 (PR 233) ---------------------------------------------------------------------------------------
+
+def _mirror(out, n):
+    return sorted((n - b, n - a) for a, b in spans(out))
+
+
+def test_merge_does_not_depend_on_walking_direction():
+    """A segment's vertex order is arbitrary, so reversing a profile must mirror its intervals and keep its
+    verdict (review 2's and Gemini's patterns, then random ones)."""
+    cases = [np.r_[np.ones(10), np.zeros(6), np.ones(5), np.zeros(2), np.ones(2), np.zeros(6), np.ones(10)],
+             np.r_[np.zeros(4), np.ones(3), np.zeros(3), np.ones(5), np.zeros(5), np.ones(40)]]
+    rng = np.random.default_rng(20261220)
+    for _ in range(300):
+        cases.append(np.repeat(rng.integers(0, 2, 30), rng.integers(1, 6, 30)).astype(float))
+    for r in cases:
+        obs = (np.arange(len(r)) % 17 != 3).astype(float)        # some unobserved bins too
+        fwd = si.side_intervals(profile(r, observed=obs))
+        bwd = si.side_intervals(profile(r[::-1], observed=obs[::-1]))
+        assert fwd['verdict'] == bwd['verdict']
+        assert sorted(spans(fwd)) == _mirror(bwd, len(r))
+
+
+def test_merge_share_boundary_and_unobserved_gaps():
+    v = lambda r, obs=None: spans(si.side_intervals(profile(r, observed=obs)))
+    assert v(np.r_[np.zeros(5), np.ones(5), np.zeros(5), np.ones(20)]) == [(0.0, 15.0)]   # 5 / (5 + 5) = 0.5
+    assert v(np.r_[np.zeros(4), np.ones(5), np.zeros(6), np.ones(20)]) == []              # 4 / 9 < 0.5
+    gap = np.r_[np.zeros(3), np.ones(5), np.zeros(8), np.ones(20)]
+    obs = np.ones(36); obs[3:8] = 0                       # the 5 m gap was never seen: it does not count against
+    assert v(gap, obs) == [(0.0, 16.0)]
+
+
+def test_from_verdict_interval_spans_first_to_last_absent_bin():
+    out = si.side_intervals(profile(np.r_[np.ones(1), np.zeros(8), np.ones(1)]))
+    assert out['verdict'] == 'absent' and spans(out) == [(1.0, 9.0)] and out['intervals'][0]['from_verdict']
+
+
+def test_degenerate_thresholds():
+    """full_fraction 0 on a side with no absent bin, and an observed fraction not exact in binary."""
+    out = si.side_intervals(profile(np.ones(20)), si.SideIntervalParams(full_fraction=0.0))
+    assert out['intervals'] == []
+    obs = np.r_[np.ones(55), np.zeros(45)]
+    out = si.side_intervals(profile(np.ones(100), observed=obs), si.SideIntervalParams(min_observed_fraction=0.55))
+    assert out['verdict'] == 'present'
+
+
+def test_handoff_candidates_observed_the_anchor_bin_of_that_segment():
+    """Panos that saw only another bin of the side, only cells outside the strip, or only the same bin of another
+    segment are not candidates, however new and however absent their answer."""
+    tiles, _ = _street_with_views(present_until_e=-1.0)
+    ref = gg.RefSegments({'st': [ll(0, 0), ll(120, 0)], 'st2': [ll(120, 20), ll(0, 20)]})
+    p48 = _pose(48.0)                                          # narrow view: sees e ~45-51 only
+    _add(tiles, 'other_bin', [gg.footprint_from_view(p48, 0.0, 30.0, -30.0, 0.0, CH)], p48, capture_date='2026-01')
+    p_off = _pose(60.0, 20.0)                                  # on st2, looking south, 8 m reach: st2's bin 60 only
+    _add(tiles, 'other_segment', [gg.footprint_from_view(p_off, 180.0, 30.0, -30.0, 0.0, CH, max_range_m=8.0)],
+         p_off, capture_date='2026-02')
+    out = si.readout_side_intervals(tiles, ref)
+    iv = out[('st', 1)]['intervals'][0]
+    assert abs(iv['anchor_s'] - 60.5) <= 1.0
+    assert iv['handoff']['pano_id'].startswith('p')
+    # Without st2, the same south-looking pano sees only cells beyond the 3-10 m strip (d 12-17 m).
+    tiles, ref = _street_with_views(present_until_e=-1.0)
+    _add(tiles, 'beyond_strip', [gg.footprint_from_view(p_off, 180.0, 30.0, -30.0, 0.0, CH, max_range_m=8.0)],
+         p_off, capture_date='2026-02')
+    iv = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]
+    assert iv['handoff']['pano_id'].startswith('p')
+
+
+def test_handoff_own_absent_uses_tau_and_falls_back(monkeypatch):
+    """Own-absent means the pano's own ratio is below tau (0.28), not merely low: newer panos answering 0.4 lose
+    to older ones answering 0. With no own-absent observer in range, an observer still gets the hand-off,
+    with own_absent False."""
+    flat = profile(np.zeros(121))
+    monkeypatch.setattr(si.gg, 'side_profiles', lambda *a, **k: {('st', 1): flat})
+    tiles, ref = _street_with_views(present_until_e=-1.0, absent_value=0.4)
+    for e in (55.0, 65.0):
+        pose = _pose(e)
+        _add(tiles, f'old{int(e)}', [gg.footprint_from_view(pose, 0.0, 90.0, -30.0, 0.0, CH)], pose,
+             capture_date='2010-01')
+    h = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]['handoff']
+    assert h['pano_id'].startswith('old') and h['own_absent'] is True
+    tiles, ref = _street_with_views(present_until_e=1e9)
+    h = si.readout_side_intervals(tiles, ref)[('st', 1)]['intervals'][0]['handoff']
+    assert h is not None and h['own_absent'] is False
+
+
+def test_date_key_forms():
+    import datetime
+    assert si._date_key(datetime.date(2024, 5, 1)) == (2024, 5, 1)
+    assert si._date_key('2024-05-15') > si._date_key('2024-05-02')
+    assert si._date_key(np.datetime64('2025-05-01')) == (2025, 5, 1)
+    assert si._date_key(np.datetime64('NaT', 'D')) == ()
+    assert si._date_key('2024-05-15T10:00:00') == (2024, 5, 15)
+    for bad in ('20240515', '2024/05/15', '99999', 2024):
+        assert si._date_key(bad) == ()

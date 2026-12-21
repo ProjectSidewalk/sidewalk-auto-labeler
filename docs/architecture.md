@@ -422,13 +422,18 @@ where the sidewalk ends partway, which a single answer per side turns into "pres
   tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
   here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
   0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but
-  only when the interval so far and the joining run each hold at least half of (their absent metres + the gap's
-  observed metres), so scattered blips never chain into a mostly-present interval; an interval needs at least
-  10 m of *absent* bins. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
+  only when each of the two runs next to the gap holds at least `min_merge_share` (0.5, provisional) of (its
+  absent metres + the gap's observed metres). Each gap is judged on its two neighbours alone, so the result does
+  not depend on the segment's vertex order, and scattered blips never chain into a mostly-present interval;
+  an interval needs at least 10 m of *absent* bins. At exactly half the rule still merges: 1 m absent / 1 m
+  present alternating reads as one interval with a mean ratio near 0.5. Unobserved gap bins do not count against
+  a merge, so an interval over sparse views can be mostly unknown: read its `observed_m`. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
   an `anchor_s` (the absent bin nearest its middle) and a PS hand-off pixel at that anchor. Hand-off candidates
   are only the panos that observed a cell of the anchor bin (`PanoRecord.observed_cells`, recorded by
-  `add_pano`); one whose own answer there was absent wins, then the newest capture (a sidewalk may have been
-  built since), then the nearest, within 15 m. Whether recency should also enter the evidence is open (PR 233).
+  `add_pano`); one whose own answer there was absent (own evidence / observed below `tau`) wins, then the newest
+  capture (a sidewalk may have been built since), then the nearest, within 15 m. The hand-off reports
+  `own_absent`; it is False when only observers that did not answer absent are in range. `ground_grid.strip_cells`
+  is the one cell selection both `side_profiles` and the hand-off use. Whether recency should also enter the evidence is open (PR 233).
   Each side gets a verdict: `unobserved` (under half its profile observed), `absent` (absent is at least 80% of
   observed length: the full/partial tier of PR #231's `docs/nosidewalk-claude-rural.md`), `partial` or
   `present`. An `absent` side always has an interval (`from_verdict` when no run met the rules); an

@@ -15,9 +15,12 @@ Readout, per profile (``side_intervals``):
    otherwise it is unknown, never absent.
 2. An observed bin is **absent** when its ``evidence / observed`` ratio is below ``tau`` (low p(present)).
 3. Absent bins form runs. Runs separated by at most ``max_gap_m`` of anything (unknown or present bins: a
-   driveway apron, a parked car, a missing view) merge, but only when the interval so far and the joining run
-   each hold at least ``min_merge_share`` of (their absent metres + the gap's observed metres), so scattered
-   blips never chain into a mostly-present interval. An interval needs ``min_absent_m`` of absent bins.
+   driveway apron, a parked car, a missing view) merge, but only when each of the two runs next to the gap holds
+   at least ``min_merge_share`` of (its absent metres + the gap's observed metres). Each gap is judged on its
+   two neighbours alone, so reversing the segment mirrors the result, and scattered blips never chain into a
+   mostly-present interval (at exactly half they still merge: 1 m on / 1 m off reads as one interval). An
+   interval needs ``min_absent_m`` of absent bins, except a ``from_verdict`` one (step 5). Unobserved gap bins
+   do not count against a merge, so an interval over sparse views can be mostly unknown: read ``observed_m``.
 4. Each kept interval carries ``s0``/``s1`` (global along-segment metres), its length, observed and absent
    metres, its mean ratio, an ``anchor_s`` (the absent bin nearest its middle), its endpoints on the ground at
    the strip's middle offset, and a PS hand-off pixel at the anchor from a pano that observed that bin.
@@ -110,15 +113,18 @@ def side_intervals(profile, params=SideIntervalParams()):
         """n_abs absent bins against them plus the observed bins of the gap [a, b)."""
         return n_abs / (n_abs + observed[a:b].sum())
 
-    # Merge absent runs across short gaps of anything, but only when neither side is a blip next to the gap:
-    # the interval so far, and the run joining it, must each hold min_merge_share of (its absent + the gap's
-    # observed metres). A run of scattered 1 m blips never chains into a mostly-present "absent" interval.
+    # Merge absent runs across short gaps of anything, but only when neither run next to the gap is a blip: each
+    # of the two adjacent runs must hold min_merge_share of (its absent + the gap's observed metres). Each gap is
+    # judged on its two neighbours alone, so the result does not depend on which way the segment is walked, and
+    # scattered 1 m blips never chain into a mostly-present "absent" interval.
+    runs = _runs(absent)
     merged = []
-    for a, b in _runs(absent):
+    for i, (a, b) in enumerate(runs):
         if merged:
-            a0, b0, n0 = merged[-1]
-            if ((a - b0) * ds <= p.max_gap_m + EPS_M and share(n0, b0, a) >= p.min_merge_share
-                    and share(b - a, b0, a) >= p.min_merge_share):
+            pa, pb = runs[i - 1]
+            if ((a - pb) * ds <= p.max_gap_m + EPS_M and share(pb - pa, pb, a) >= p.min_merge_share
+                    and share(b - a, pb, a) >= p.min_merge_share):
+                a0, _, n0 = merged[-1]
                 merged[-1] = (a0, b, n0 + (b - a))
                 continue
         merged.append((a, b, b - a))
@@ -139,11 +145,11 @@ def side_intervals(profile, params=SideIntervalParams()):
     n_obs, n_abs = int(observed.sum()), int(absent.sum())
     span = len(s) * ds
     frac = n_abs / n_obs if n_obs else float('nan')
-    if n_obs == 0 or n_obs < p.min_observed_fraction * len(s):
+    if n_obs == 0 or n_obs < p.min_observed_fraction * len(s) - 1e-9:
         verdict = 'unobserved'
     elif frac >= p.full_fraction:
         verdict = 'absent'
-        if not intervals:
+        if not intervals and n_abs:
             idx = np.flatnonzero(absent)
             intervals = [interval(int(idx[0]), int(idx[-1]) + 1, from_verdict=True)]
     elif intervals:
@@ -179,16 +185,28 @@ def point_at(ref, segment_id, s, d):
     return f.to_latlng(x0 + t * ux - d * uy, y0 + t * uy + d * ux)
 
 
+_DATE = re.compile(r'\s*(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?(?:[T ]|$)')
+
+
 def _date_key(d):
     """A sortable key for a capture date: (year, month, day) as far as given, () when missing or unparseable,
-    so ``'2024-11'`` sorts after ``'2024-5'`` and a NaN date is the oldest, not the newest."""
+    so ``'2024-11'`` sorts after ``'2024-5'`` and a NaN date is the oldest, not the newest.
+
+    Takes ISO strings (``YYYY``, ``YYYY-M[M]``, ``YYYY-MM-DD``, optionally followed by a ``T`` or space time),
+    ``date``/``datetime``/``Timestamp`` and ``numpy.datetime64``. Anything else, including compact
+    ``'20240515'``, slashes, a bare integer year or an epoch number, reads as () (oldest). Every source writes
+    zero-padded ``YYYY-MM`` today."""
     if d is None:
         return ()
-    if hasattr(d, 'isoformat'):
+    if isinstance(d, np.datetime64):
+        if np.isnat(d):
+            return ()
+        d = str(d.astype('datetime64[D]'))
+    elif hasattr(d, 'isoformat'):
         d = d.isoformat()
     if not isinstance(d, str):
         return ()
-    m = re.match(r'\s*(\d{4})(?:-(\d{1,2}))?(?:-(\d{1,2}))?', d)
+    m = _DATE.match(d)
     return tuple(int(x) for x in m.groups() if x is not None) if m else ()
 
 
@@ -213,18 +231,12 @@ def _handoff(panos, lat, lng, max_range_m, absent_ids=frozenset()):
 
 
 def _strip_cells(grid, ref, p):
-    """The cells of ``grid`` that ``side_profiles`` bins, with their segment index, side and bin: the same
-    selection (core, ``d_range``, ``max_dist_m``) and the same ``s // ds`` binning."""
-    lk = ref.lookup_grid(grid)
-    E, N = grid.cell_centres()
-    e_min, e_max, n_min, n_max = grid.core
-    ad = np.abs(lk['d'])
-    sel = (ad >= p.d_range[0]) & (ad <= p.d_range[1]) & (E >= e_min) & (E < e_max) & (N >= n_min) & (N < n_max)
-    if p.max_dist_m is not None:
-        sel &= lk['dist'] <= p.max_dist_m
-    flat = np.flatnonzero(sel)
+    """The cells of ``grid`` that ``side_profiles`` bins, with their segment index, side and bin, from the same
+    selection helper (``ground_grid.strip_cells``) so the two can never diverge."""
+    lk, flat = gg.strip_cells(grid, ref, p.d_range, p.max_dist_m)
+    s = lk['s'].ravel()[flat]
     return {'flat': flat, 'seg': lk['seg'].ravel()[flat], 'side': lk['side'].ravel()[flat],
-            'bin': np.floor_divide(lk['s'].ravel()[flat], p.ds).astype(int)}
+            'bin': np.floor_divide(s, p.ds).astype(int)}
 
 
 def _bin_observers(grids, strips, seg_ix, side, b, channel):
