@@ -430,3 +430,24 @@ assert.equal(rs.rsRepeatClick({detail: 0}), false);
     assert len(re.findall(r"if \(rsRepeatClick\(e\)\) return;\n\s+(?:const id = zoomId;\n\s+)?rate\(", mount)) == 2
     assert 'Hide decided is on, so those cards are hidden' in mount
     assert 'marks: !!(cfg.marks || (cfg.clean && dialog.open))' in mount
+
+
+def test_vendor_without_git_says_unknown(tmp_path, monkeypatch, capsys):
+    """With no git, clean is None: the CLI says unknown, not "NOT clean"."""
+    def no_git(*a, **k):
+        raise OSError('no git')
+    monkeypatch.setattr(rs.subprocess, 'run', no_git)
+    assert rs.main(['vendor', str(tmp_path / 'rs')]) == 0
+    out = capsys.readouterr().out
+    assert 'NOT clean' not in out and 'clean: unknown' in out
+
+
+def test_views_card_data_uri_is_read_back_from_photo_one():
+    """Not a bug (Gemini 4 Neon's blocking 1 did not reproduce): photo 1 of a views card keeps the plain
+    img-<id>, so rsMount's read-back of a data: URI card image finds it (page boots in headless Chrome)."""
+    data = 'data:image/png;base64,' + 'A' * 400
+    page = sheet(cards=[{'id': 'a', 'label': 'A', 'views': [{'img': data, 'alt': 'p', 'caption': 'c'},
+                                                            {'img': data, 'alt': 'q', 'caption': 'd'}]}])
+    assert f'id="img-a" src="{data}"' in page
+    a = _cfg(page)['cards'][0]
+    assert 'img' not in a and all('img' not in v for v in a['views'])

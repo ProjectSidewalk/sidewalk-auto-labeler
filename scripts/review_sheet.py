@@ -539,8 +539,9 @@ def main(argv=None):
     p.add_argument('dest')
     a = ap.parse_args(argv)
     m = vendor(a.dest)
-    print(f"vendored {len(m['files'])} files at {m['commit'] or '(no git)'}"
-          f"{'' if m['clean'] else ' (NOT clean: uncommitted changes in the source)'} -> {a.dest}")
+    state = {True: '', False: ' (NOT clean: uncommitted changes in the source)',
+             None: ' (clean: unknown, no git)'}[m['clean']]
+    print(f"vendored {len(m['files'])} files at {m['commit'] or '(no git)'}{state} -> {a.dest}")
     return 0
 
 
