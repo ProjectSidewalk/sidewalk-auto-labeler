@@ -9,6 +9,8 @@ confidence. The L2 build is read, never changed. Rules, per point inside the sen
   * the same within R_OPUS of a card Opus 5.5 called unsure, lane marking or stop line: a conflict, stays ignore.
   * `possible`: ignore.
   * two new points within R_OPUS of each other: the more confident one is kept.
+  * the same crossing seen twice: a new point within SAME_CROSSING_M on flat ground of a positive is not added
+    (a wide crossing next to the car spans far more than R_OPUS).
 
 An L2 positive the teacher did not mark stays a positive. An empty pano is untouched unless it has an answer
 with a point in the band: `certain`/`likely` there makes it sparse, `possible` alone withdraws it.
@@ -31,6 +33,7 @@ import harvest_labels as hl  # noqa: E402
 
 VIEW_PX, VIEW_FOV, VIEW_PITCH = 896, 60.0, -20.0
 YAWS = tuple(45 * i for i in range(8))
+SAME_CROSSING_M = 5.0
 POSITIVE = ('certain', 'likely')
 CONFLICT_WHYS = ('unsure', 'lane_or_stop', 'negative_near_unresolved')
 
@@ -51,6 +54,15 @@ def near(p, entries, r=hl.R_OPUS):
     return [e for e in entries if 'x' in e and hl.dist_w(p['x'], p['y'], e['x'], e['y']) <= r]
 
 
+def same_crossing(p, entries):
+    return any(hl.ground_distance_m(p['x'], p['y'], e['x'], e['y']) < SAME_CROSSING_M for e in entries)
+
+
+def as_l2_export(rec):
+    """L2 also keeps cards on a promoted crossing's paint out of ignore_points; rampnet_json knows only L1's flag."""
+    return {**rec, 'ignores': [{**e, 'on_positive_component': True} if e.get('on_promoted_component') else e for e in rec['ignores']]}
+
+
 def add_finder(rec, crosswalks):
     """(new labels record, Counter of outcomes) for one L2 record and the teacher's `crosswalks` list."""
     pts = []
@@ -66,6 +78,8 @@ def add_finder(rec, crosswalks):
             n['on_l2_positive'] += 1
         elif near(p, new):
             n['duplicate'] += 1
+        elif same_crossing(p, rec['positives'] + new):
+            n['same_crossing_' + p['conf']] += 1
         elif p['conf'] not in POSITIVE:
             n['possible_ignored'] += 1
             ign.append({**e, 'why': 'finder_possible'})
@@ -128,7 +142,7 @@ def main(argv=None):
                 old = b / 'rampnet' / f'{pid}.json'
                 if new['supervision'] == 'none':
                     continue
-                js = hl.rampnet_json(new, {'lat': panos[pid]['pano']['lat'], 'lng': panos[pid]['pano']['lng'],
+                js = hl.rampnet_json(as_l2_export(new), {'lat': panos[pid]['pano']['lat'], 'lng': panos[pid]['pano']['lng'],
                                            'capture_date': panos[pid]['pano'].get('capture_date')}, rec['area'])
                 if new is rec:                       # untouched panos must reproduce the L2 build exactly
                     if js != json.loads(old.read_text()):

@@ -20,9 +20,9 @@ def rec(pos=(), neg=(), ign=(), sup='sparse'):
 
 
 def test_adds_far_points_and_keeps_l2():
-    r, n = hf.add_finder(rec(pos=[(.45, .6)]), [q(.451, .6), q(.52, .6, 'likely'), q(.523, .6, 'likely'), q(.4, .52)])
-    assert [e['why'] for e in r['positives']] == ['inventory_paint', 'finder_likely']
-    assert abs(r['positives'][1]['x'] - .52) < 1e-6 and abs(r['positives'][1]['y'] - .6) < 1e-6
+    r, n = hf.add_finder(rec(pos=[(.43, .6)]), [q(.431, .6), q(.57, .6, 'likely'), q(.573, .6, 'likely'), q(.5, .52)])
+    assert [e['why'] for e in r['positives']] == ['inventory_paint', 'finder_likely']       # 7.1 m apart
+    assert abs(r['positives'][1]['x'] - .57) < 1e-6 and abs(r['positives'][1]['y'] - .6) < 1e-6
     assert n['on_l2_positive'] == 1 and n['duplicate'] == 1          # .52 is above the send band
 
 
@@ -47,3 +47,13 @@ def test_empty_pano():
 def test_no_points_leaves_the_record_alone():
     r = rec(pos=[(.45, .6)])
     assert hf.add_finder(r, [q(.45, .6)])[0] is r
+
+
+def test_a_wide_near_crossing_is_not_labelled_twice():
+    r, n = hf.add_finder(rec(pos=[(.47, .72)]), [q(.53, .72)])        # 21 degrees apart, about 1.2 m on the ground
+    assert len(r['positives']) == 1 and n['same_crossing_certain'] == 1
+
+
+def test_a_card_on_promoted_paint_is_not_an_ignore_point():
+    r = rec(pos=[(.45, .6)], ign={'crosswalk_no_inventory': [(.46, .6)]}); r['ignores'][0]['on_promoted_component'] = True
+    assert hf.hl.rampnet_json(hf.as_l2_export(r), {'lat': 0, 'lng': 0}, 'dc')['supervision']['ignore_points'] == []
