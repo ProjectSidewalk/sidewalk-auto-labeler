@@ -1,5 +1,6 @@
 """scripts/outline_sam.py: view geometry, mask to piece, grouping and the output record (no torch, no model)."""
 import hashlib
+import itertools
 import json
 import math
 
@@ -114,6 +115,7 @@ def test_a_vertical_or_balanced_direction_has_a_frame_or_no_outline():
 
 def test_unwrap_never_starts_at_one():
     assert s.unwrap([[0.9999996, 0.6], [0.0001, 0.6]]) == [[0.0, 0.6], [0.0001, 0.6]]
+    assert str(s.unwrap([[0.0001, 0.6], [0.9999999, 0.6]])[1][0]) == '0.0'         # not -0.0: the id hashes the text
 
 
 def test_a_patch_or_blob_on_a_stripe_does_not_hide_the_stripe():
@@ -137,7 +139,7 @@ def test_a_broken_line_is_joined():
 
 
 def test_the_nearer_pair_beats_a_stop_line_in_any_order():
-    near_line, far_line, stop = ground_piece(0, 8, 10, .3, 0), ground_piece(0, 11, 10, .3, 0), ground_piece(0, 13, 10, .5, 0)
+    near_line, far_line, stop = ground_piece(0, 8, 10, .3, 0), ground_piece(0, 11, 10, .3, 0), ground_piece(0, 13, 12, .5, 0)
     for pieces in ([near_line, far_line, stop], [stop, near_line, far_line]):
         ring, _ = s.shape_at(at(0, 9.5), pieces)
         assert near(ring, 5, 11.15, .3) and not near(ring, 5, 13, 1.0)
@@ -173,6 +175,18 @@ def test_on_stripes():
     assert not on_stripes((0, 10), row[:2] + [ground_piece(0, 10, 2.9, .6, 90)])   # the same stripe from two views
     assert not on_stripes((0, 10), row[:2] + [{**row[2], 'edge': True}])        # a cut-off stripe has no known size
     assert not on_stripes((0, 10), row[:2] + [ground_piece(6, 10, 3, .6, 90)])  # too far along to be the next one
+
+
+def test_a_fragment_of_a_line_is_not_another_stripe():
+    lines = [ground_piece(0, 9, 3.5, .3, 0), ground_piece(0, 11, 3.5, .3, 0)]
+    assert not on_stripes((0, 10), lines + [ground_piece(1, 9, 1.8, .3, 0, score=.99)])
+    assert s.shape_at(at(0, 10), lines + [ground_piece(1, 9, 1.8, .3, 0, score=.99)])
+
+
+def test_on_stripes_does_not_depend_on_the_order_of_the_pieces():
+    a, b, c = ground_piece(0, 10, 3, .6, 90), ground_piece(1.25, 10, 3, .6, 90), ground_piece(2.2, 11.1, 3, .6, 77)
+    got = {on_stripes((1, 10), list(o)) for o in itertools.permutations((a, b, c))}
+    assert got == {True}
 
 
 def test_outline_is_unwrapped_over_the_seam_and_small():
@@ -223,6 +237,12 @@ def test_only_pairs_at_marks_are_proposed():
     # the id outline_proposals.py gives the same content: an export joins back on it
     text = json.dumps(['sam21', 's1', q['vertices']], separators=(',', ':'))
     assert q['id'] == 'v' + hashlib.sha256(text.encode()).hexdigest()[:8]
+
+
+def test_a_pano_that_hides_its_marks_gets_nothing():
+    doc = prompts_doc()
+    doc['panos']['P1']['mode'] = 'upfront'
+    assert s.shapes_document(doc, {'P1': LINES}, SOURCE)['panos']['P1']['proposals'] == []
 
 
 # --- the commands ---------------------------------------------------------------------------
@@ -281,9 +301,34 @@ def test_pieces_refuses_before_the_model_loads(run, tmp_path):
     assert FakeSam.made == 1
 
 
+@pytest.mark.parametrize('stray', [{'a': 1}, [1], {'schema': 'sam_pieces/1'}])      # /1 had another piece rule
+def test_pieces_refuses_a_folder_with_anything_else_in_it(run, tmp_path, stray):
+    (tmp_path / 'pc').mkdir()
+    (tmp_path / 'pc/x.json').write_text(json.dumps(stray))
+    with pytest.raises(ValueError, match='sam_pieces/2'):
+        run('pieces')
+
+
+@pytest.mark.parametrize('key, value', [('params', {}), ('schema', 'sam_pieces/1')])
+def test_mixed_pieces_are_refused(run, tmp_path, key, value):
+    run('pieces')
+    one = json.loads((tmp_path / 'pc/P1.json').read_text())
+    (tmp_path / 'pc/P2.json').write_text(json.dumps({**one, key: value}))
+    with pytest.raises(ValueError, match='other settings|sam_pieces/2'):
+        run('pieces')
+    doc = prompts_doc()
+    doc['panos']['P2'] = doc['panos']['P1']
+    (tmp_path / 'marks.json').write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match='2 different'):
+        run('shapes')
+
+
 def test_shapes_says_what_is_wrong(run, tmp_path):
     with pytest.raises(ValueError, match='1 of 1 panos have no pieces'):
         run('shapes')
     (tmp_path / 'marks.json').write_text('{"schema": "x"}')
     with pytest.raises(ValueError, match='schema'):
+        run('shapes')
+    (tmp_path / 'marks.json').write_text(json.dumps({**prompts_doc(), 'panos': {}}))
+    with pytest.raises(ValueError, match='names no pano'):
         run('shapes')

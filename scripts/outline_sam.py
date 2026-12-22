@@ -38,6 +38,7 @@ from scipy import ndimage
 from scipy.spatial import ConvexHull, QhullError
 
 SCHEMA = 'outline_proposals/1'
+PIECES_SCHEMA = 'sam_pieces/2'      # /1 held a mask's limits against the whole mask, not the part that is kept
 SOURCE_ID = 'sam21'
 MODEL = 'facebook/sam2.1-hiera-large'
 REVISION = '665f8e2ad61cf5f53d65644ff27c8ee525124610'
@@ -341,7 +342,7 @@ def _once(rects, pieces, among):
     kept = []
     for i in sorted(among, key=lambda i: (-pieces[i]['score'], i)):
         if not any(_turn(rects[i].angle, rects[k].angle) < 25 and
-                   abs(_local(rects[k], rects[i].centre)[0]) < rects[k].length / 2 and
+                   abs(_local(rects[k], rects[i].centre)[0]) < max(rects[k].length, rects[i].length) / 2 and
                    abs(_local(rects[k], rects[i].centre)[1]) < max(rects[k].width, rects[i].width) / 2 + 0.1 for k in kept):
             kept.append(i)
     return kept
@@ -353,7 +354,7 @@ def on_stripes(p, rects, pieces):
     left = set(_once(rects, pieces, [i for i, r in enumerate(rects) if STRIPE_LENGTH[0] <= r.length <= STRIPE_LENGTH[1]
                                      and STRIPE_WIDTH[0] <= r.width <= STRIPE_WIDTH[1] and not pieces[i]['edge']]))
 
-    def neighbours(i, k):
+    def beside(i, k):
         a, b = rects[i], rects[k]
         along, across = _local(a, b.centre)
         return (_turn(a.angle, b.angle) <= PARALLEL_DEG and min(a.length, b.length) >= 0.5 * max(a.length, b.length)
@@ -362,7 +363,7 @@ def on_stripes(p, rects, pieces):
         group = [min(left)]
         left.discard(group[0])
         for i in group:                                 # grows as neighbours are found
-            more = sorted(k for k in left if neighbours(i, k))
+            more = sorted(k for k in left if beside(i, k) or beside(k, i))
             left -= set(more)
             group += more
         if len(group) >= MIN_STRIPES:
@@ -403,7 +404,7 @@ def unwrap(ring):
     out = []
     for x, y in ring:
         x = round(x % 1.0, 6) % 1.0 if not out else x + round(out[-1][0] - x)
-        out.append([round(x, 6), round(y, 6)])
+        out.append([round(x, 6) + 0.0, round(y, 6)])         # + 0.0: no -0.0, which would change the id
     return out
 
 
@@ -430,7 +431,9 @@ def proposal(seed, ring, made):
 
 
 def pano_shapes(entry, pieces):
-    """A proposal at each mark that lies between two lines."""
+    """A proposal at each mark that lies between two lines; none on a pano that hides its marks from the rater."""
+    if entry.get('mode', 'seeded') != 'seeded':
+        return []
     found = [(m['id'], shape_at((m['x'], m['y']), pieces)) for m in entry.get('seeds', [])]
     return [proposal(sid, got[0], {'prompt': 'mark', **got[1]}) for sid, got in found if got]
 
@@ -518,11 +521,14 @@ def cmd_pieces(a):
     params = {k: PARAMS[k] for k in list(PARAMS)[:list(PARAMS).index('camera_height_m')]}
     want = {'model': a.model, 'revision': a.revision, 'params': json.loads(json.dumps(params))}
     done = {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in out.glob('*.json')}
+    if any(not isinstance(d, dict) or d.get('schema') != PIECES_SCHEMA for d in done.values()):
+        raise ValueError(f'the output folder holds a .json that is not {PIECES_SCHEMA}; use a new one')
     if any(d[k] != want[k] for d in done.values() for k in want):
         raise ValueError('the output folder holds pieces made with another model or other settings; use a new one')
     images = {i: Path(a.images) / f'{i}.jpg' for i in ids}
     for n, i in enumerate(ids, 1):                      # everything that can be refused, before the model loads
-        w, h = Image.open(images[i]).size
+        with Image.open(images[i]) as im:
+            w, h = im.size
         if w != 2 * h:
             raise ValueError(f'image {n} is {w}x{h}, not 2:1')
         if i in done and done[i]['image_sha256'] != sha256_file(images[i]):
@@ -533,7 +539,7 @@ def cmd_pieces(a):
         t0 = time.time()
         src = np.asarray(Image.open(images[i]).convert('RGB'))
         pieces = [p for v in views() for p in sam.pieces(v.render(src), v)]
-        doc = {'schema': 'sam_pieces/1', **sam.provenance, 'params': want['params'],
+        doc = {'schema': PIECES_SCHEMA, **sam.provenance, 'params': want['params'],
                'image_sha256': sha256_file(images[i]), 'pieces': pieces}
         tmp = out / f'{i}.json.partial'
         tmp.write_text(json.dumps(doc) + '\n', encoding='utf-8', newline='\n')
@@ -545,14 +551,16 @@ def cmd_shapes(a):
     prompts = json.loads(Path(a.prompts).read_text(encoding='utf-8'))
     if prompts.get('schema') != SCHEMA:
         raise ValueError(f'the prompts file has schema {prompts.get("schema")!r}, expected {SCHEMA}')
+    if not prompts['panos']:
+        raise ValueError('the prompts file names no pano')
     files = [f for i in sorted(prompts['panos']) if (f := Path(a.pieces) / f'{i}.json').exists()]
     if len(files) < len(prompts['panos']):
         raise ValueError(f'{len(prompts["panos"]) - len(files)} of {len(prompts["panos"])} panos have no pieces file')
     docs = {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in files}
-    made = {json.dumps([d[k] for k in ('model', 'revision', 'params')]) for d in docs.values()}
+    made = {json.dumps([d[k] for k in ('schema', 'model', 'revision', 'params')]) for d in docs.values()}
     if len(made) != 1:
-        raise ValueError(f'the pieces come from {len(made)} different models or settings')
-    model, revision, params = json.loads(made.pop())
+        raise ValueError(f'the pieces come from {len(made)} different models, settings or versions')
+    _, model, revision, params = json.loads(made.pop())
     listing = ''.join(f'{f.name} {sha256_file(f)}\n' for f in files) + f'prompts {sha256_file(a.prompts)}\n'
     source = {'id': SOURCE_ID, 'model': model, 'revision': revision,
               'params': {**json.loads(json.dumps(PARAMS)), **params},

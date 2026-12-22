@@ -1759,8 +1759,8 @@ python scripts/crosswalk_gate_score.py --page richmond
 # Extras, not in requirements.txt: torch, transformers (tested: 2.16.0, 5.27.1, on an M1 Max).
 
 # 1. PIECES (model; MPS, CUDA or CPU). 20 views per pano, about 1 min per pano on an M1 Max. Resumable, one JSON per pano
-#    with the model revision, versions, settings and image sha256; a folder made with another model or other settings, or
-#    from another image, is refused.
+#    with the model revision, versions, settings and image sha256; a folder made with another model, other settings, an
+#    older version of the script (sam_pieces/1) or another image is refused. `shapes` still reads /1 folders.
 python scripts/outline_sam.py pieces --ids ids.txt --images <dir of pano.jpg> --out <pieces dir>
 
 # 2. SHAPES (no model, seconds). --prompts is an outline_proposals/1 file; only its marks are used.
@@ -1771,9 +1771,9 @@ There is a proposal only at a mark between two lines. Everywhere else (stripes, 
 to its next source, so nothing another source made is labelled `sam21`. `made` holds how many pieces a shape was built
 from; a tool that reads only the schema drops it, and the proposal `id` joins back to this file.
 
-`on_stripes` only ever blocks a pair. Without it, 11 more of the 79 marks below would get one, all on zebras and nearly
-all round a few of the stripes; 10 of them would replace a Vistas shape rated "accept". (Measured on the same 30 panos
-after the freeze: a reason to keep that rule, not a new result.)
+`on_stripes` only ever blocks a pair. Without it, 11 more of the 79 marks on the 30 panos below (24 QA, 55 pilot, at any
+distance) would get one, all on zebras and nearly all round a few of the stripes; 10 of them would replace a Vistas shape
+rated "accept". (Measured on those panos after the freeze: a reason to keep that rule, not a new result.)
 
 **Evidence so far: a model's by-eye ratings on 30 recall285 panos, one city.** "Accept" means the outline could be kept as
 it is; settings were frozen on 10 panos (QA) before the other 20 (pilot) were run. Pilot marks inside the range gate,
