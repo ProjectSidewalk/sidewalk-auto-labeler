@@ -259,6 +259,21 @@ for (const raw of ['{"panos": {"a"', '7', '{"panos": 3}']) {
   stuck.full = true;
   assert.equal(og.ogLoad(stuck, CFG, now).writable, false);        // no backup, so nothing may overwrite it
 }
+// another tab wrote since this one last read or wrote: take that work, whether or not a storage event came
+{
+  const st = fakeStorage(), mine = run(full(), [[{type: 'note', text: 'mine'}, 1]]), theirs = run(full(), [[{type: 'note', text: 'theirs'}, 1]]);
+  og.ogSave(st, CFG, mine, now);
+  const seen = st.getItem(key);
+  assert.equal(og.ogNewer(st, CFG, seen, now), null);
+  og.ogSave(st, CFG, theirs, now);
+  const raw = st.getItem(key);
+  assert.deepEqual(og.ogNewer(st, CFG, seen, now), {state: theirs, raw});
+  assert.deepEqual(og.ogNewer(st, CFG, null, now), {state: theirs, raw});      // this tab opened on an empty store
+  assert.equal(og.ogNewer(fakeStorage(), CFG, seen, now), null);               // cleared: this tab holds the only copy
+  const bad = fakeStorage({[key]: '{'});
+  assert.equal(og.ogNewer(bad, CFG, seen, now), null);
+  assert.equal(bad.dump()[`${key}:corrupt-5`], '{');
+}
 const st = fakeStorage();
 st.full = true;
 assert.match(og.ogSave(st, CFG, full(), now), /export now/);

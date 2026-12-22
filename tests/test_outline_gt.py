@@ -165,7 +165,7 @@ def test_report_counts():
             'by shape source, vistas_grid: n 3, median 4.3 s (3.1 to 19.1)',
             'vistas_grid, accepted: 1 of 3 (33%, 6 to 79); in band 1 of 3 (33%, 6 to 79)',
             'vistas_grid, rejected: 1 of 3 (33%, 6 to 79); in band 1 of 3 (33%, 6 to 79)',
-            'vistas_grid, IoU of replaced shapes with the outline: n 1, median 0.50, range 0.50 to 0.50',
+            'vistas_grid, IoU of replaced shapes with the outline: n 1, median 0.49, range 0.49 to 0.49',   # half as wide; the wider edges bow more
             'drawn with no suggested shape: 2 of 4 (50%, 15 to 85); in band 1 of 3 (33%, 6 to 79); beyond the gate 1 of 1 (100%, 21 to 100)',
             'outlined: 2 of 2 (100%, 34 to 100); in band 2 of 2 (100%, 34 to 100)',
             'Panos whose earlier marks were hidden: 1',
@@ -176,3 +176,11 @@ def test_report_counts():
         assert want in lines, want + '\n\n' + text
     e['panos']['b']['done'] = False
     assert 't: 1 of 2 panos done' in gt.report(e) and 'upfront' not in gt.report(e)
+
+
+def test_a_shape_that_reaches_the_gate_is_in_band():
+    """The gate lies at y 0.53125 and the rig mask at 0.7722: one corner on the near side is enough."""
+    assert gt._band([.50, .54], 5.625) == 'in band'
+    assert gt._band([.50, .53], 5.625) == 'beyond the gate'
+    assert gt._band([.70, .90], 5.625) == 'in band'
+    assert gt._band([.80, .90], 5.625) == 'under the rig mask'

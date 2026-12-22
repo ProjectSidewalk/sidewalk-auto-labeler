@@ -583,6 +583,22 @@ function ogSave(storage, cfg, state, now) {
   }
 }
 
+/**
+ * What another tab saved since this one last read or wrote `seen` (the raw string): {state, raw}, or null. Asked
+ * before every change, because a storage event may never come (WebKit drops it for a reloaded page opened from disk).
+ */
+function ogNewer(storage, cfg, seen, now) {
+  let raw = null;
+  try { raw = storage.getItem(ogKey(cfg)); } catch (e) { return null; }
+  if (raw == null || raw === seen) return null;
+  try {
+    return {state: ogStateOf(JSON.parse(raw)), raw};
+  } catch (e) {
+    try { storage.setItem(`${ogKey(cfg)}:corrupt-${now}`, raw); } catch (e2) { /* no room for a copy */ }
+    return null;
+  }
+}
+
 /** The outline_gt/1 export (docs/outline-gt.md). */
 function ogExport(state, cfg, now) {
   const panos = {};
@@ -666,6 +682,7 @@ function ogMount(cfg) {
   try { storage = window.localStorage; } catch (e) { storage = null; }
   let state = ogInitState();
   let writable = false, saveFailed = false;
+  let seen = null;                   // the stored string this tab last read or wrote
   let undo = [];                     // ogSnapshot entries, newest last
   let current = null;                // pano id
   let itemKey = null;                // the item the page flew to
@@ -699,8 +716,22 @@ function ogMount(cfg) {
   function save() {
     if (!writable) { saveFailed = true; return; }
     const bad = ogSave(storage, cfg, state, Date.now());
+    if (!bad) seen = storage.getItem(ogKey(cfg));
     if (bad || saveFailed) banner(bad, true);      // a save that works again clears the failure
     saveFailed = !!bad;
+  }
+  /** Take over what another tab saved. True when it did: the change about to be made was meant for the old state. */
+  function catchUp() {
+    const got = writable ? ogNewer(storage, cfg, seen, Date.now()) : null;
+    if (!got) return false;
+    state = got.state;
+    seen = got.raw;
+    undo = [];
+    unsavedMs = 0;
+    if (selected && !polygon(selected)) selected = null;
+    banner('This page changed in another tab, and this tab now shows that work. Use one tab only.', false);
+    if (current) paint();
+    return true;
   }
   /** Active time: gaps between inputs, each capped. Kept in memory and written with the next save. */
   function touch() {
@@ -717,14 +748,16 @@ function ogMount(cfg) {
     document.addEventListener(type, touch, {capture: true, passive: true});
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden' && unsavedMs) { flushTime(); save(); }
+    if (!catchUp() && document.visibilityState === 'hidden' && unsavedMs) { flushTime(); save(); }
   });
-  window.addEventListener('pagehide', () => { if (unsavedMs) { flushTime(); save(); } });
+  window.addEventListener('focus', catchUp);
+  window.addEventListener('pagehide', () => { if (!catchUp() && unsavedMs) { flushTime(); save(); } });
   window.addEventListener('pageshow', (ev) => { if (ev.persisted) window.location.reload(); });   // it missed other tabs' saves
   window.addEventListener('beforeunload', (ev) => { if (saveFailed) ev.preventDefault(); });
 
   /** Apply one action to the current panorama, save, repaint. track: it can be undone. Returns the result. */
   function act(a, track = true) {
+    if (catchUp()) return {ok: false, msg: ''};
     const full = Object.assign({id: current, now: Date.now()}, a);
     flushTime();
     const snap = track ? ogSnapshot(state, current) : null;
@@ -829,6 +862,7 @@ function ogMount(cfg) {
     else paint();
   }
   function undoOne() {
+    if (catchUp()) return;
     const snap = undo.pop();
     if (!snap) { announce('Nothing to undo.'); return; }
     const before = byId.get(snap.id);
@@ -879,9 +913,9 @@ function ogMount(cfg) {
       if (!ev.repeat && ogSpacePans({overViewer, tag})) { ev.preventDefault(); setPan(true); }
       return;
     }
-    if (tag === 'BUTTON') {
-      if (ev.repeat && ev.key === 'Enter') ev.preventDefault();      // a held Enter presses a button once
-      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus({preventScroll: true}); }
+    if (tag === 'BUTTON' || tag === 'TEXTAREA') {
+      if (tag === 'BUTTON' && ev.repeat && ev.key === 'Enter') ev.preventDefault();      // a held Enter presses it once
+      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus({preventScroll: true}); }     // back to the shortcuts
       return;
     }
     const act1 = ogKeyAction(ev, {tag, drawing: !!(current && pano().draft), locked: !ready || locked()});
@@ -1270,12 +1304,16 @@ function ogMount(cfg) {
     } else goTo(items().find((i) => i.key === b.dataset.go));
   });
   $('og-note').addEventListener('input', (ev) => {
-    state = ogApply(state, {type: 'note', id: current, text: ev.target.value}, cfg).state;
+    const text = ev.target.value;    // before a catch-up repaints the box
+    catchUp();
+    state = ogApply(state, {type: 'note', id: current, text}, cfg).state;
     save();
     paint();
   });
   $('og-summary').addEventListener('input', (ev) => {
-    state = ogApply(state, {type: 'summary', text: ev.target.value}, cfg).state;
+    const text = ev.target.value;
+    catchUp();
+    state = ogApply(state, {type: 'summary', text}, cfg).state;
     save();
   });
 
@@ -1309,6 +1347,7 @@ function ogMount(cfg) {
     });
   }
   function show(id) {
+    catchUp();
     flushTime();
     if (current && current !== id) save();
     current = id;
@@ -1351,8 +1390,10 @@ function ogMount(cfg) {
   }
   function step(d) {
     const next = order[order.indexOf(current) + d];
-    if (next) show(next);
-    else announce(d > 0 ? 'This is the last panorama. Export when every one is done.' : 'This is the first panorama.');
+    if (next) {
+      show(next);
+      $('og-title').scrollIntoView({block: 'start'});
+    } else announce(d > 0 ? 'This is the last panorama. Export when every one is done.' : 'This is the first panorama.');
   }
   for (const p of cfg.panos) {
     const li = document.createElement('li'), b = button({id: 'li-' + p.id, 'data-id': p.id}, p.label);
@@ -1371,6 +1412,7 @@ function ogMount(cfg) {
 
   // ---- export, import, other tabs
   $('og-export').addEventListener('click', () => {
+    catchUp();
     flushTime();
     save();
     const now = Date.now(), out = ogExport(state, cfg, now);
@@ -1391,6 +1433,7 @@ function ogMount(cfg) {
       const got = ogImport(JSON.parse(text), cfg);
       if (!window.confirm('Replace the work in this browser with the work in that file?' +
                           (got.warnings.length ? '\nNote: ' + got.warnings.join('; ') + '.' : ''))) return;
+      catchUp();
       if (writable) {
         try { storage.setItem(`${ogKey(cfg)}:before-import-${Date.now()}`, JSON.stringify(state)); } catch (e) { /* the file itself is safe */ }
       }
@@ -1403,31 +1446,23 @@ function ogMount(cfg) {
     }).catch((e) => banner('Could not load that file: ' + e.message, true));
     ev.target.value = '';
   });
-  window.addEventListener('storage', (ev) => {
-    if (ev.key !== ogKey(cfg) || ev.newValue == null) return;
-    try {
-      state = ogStateOf(JSON.parse(ev.newValue));
-    } catch (e) { return; }
-    undo = [];
-    unsavedMs = 0;
-    if (selected && !polygon(selected)) selected = null;
-    paint();
-    banner('This page changed in another tab, and this tab now shows that work. Use one tab only.', false);
-  });
+  window.addEventListener('storage', (ev) => { if (ev.key === ogKey(cfg)) catchUp(); });
 
   if (storage) {
     const got = ogLoad(storage, cfg, Date.now());
     state = got.state;
     writable = got.writable;
+    if (writable) seen = storage.getItem(ogKey(cfg));
     banner(got.msg, got.error);
   } else banner('This browser will not save work on this page: export before you close it.', true);
+  if (Object.values(state.panos).some((p) => p.polygons.length || p.done)) $('og-rubric').open = false;   // he has read it
   if (cfg.scope !== 'within_gate') $('og-b-toofar').hidden = true;
   show(order.find((id) => !ogPano(state, id).done) || order[0]);
   requestAnimationFrame(frame);
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = {OG_FLAGS, OG_INPUT_LOCK_MS, OG_UNDO_MAX, ogToXY, ogFromXY, ogUnwrap, ogDensify, ogPointInPolygon,
+  module.exports = {ogNewer, OG_FLAGS, OG_INPUT_LOCK_MS, OG_UNDO_MAX, ogToXY, ogFromXY, ogUnwrap, ogDensify, ogPointInPolygon,
                     ogSelfIntersects, ogReorderConvex, ogProject, ogFitView, ogFitPoint, ogInitState, ogItems,
                     ogUndecidedItems, ogActiveMs, ogApply, ogSnapshot, ogRestore, ogLocked, ogKeyAction, ogSpacePans,
                     ogKey, ogLoad, ogSave, ogDrift, ogExport, ogImport, ogExportName};
