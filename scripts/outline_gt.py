@@ -10,8 +10,9 @@ either can be fixed and the page rebuilt without losing any.
 A pano's mode: `seeded` shows the rater's earlier marks and the shapes made for them; `upfront` hides the marks
 and shows the unprompted shapes; `cold` shows neither. --modes-seed draws upfront panos at random.
 
---sealed is for a set whose evaluation is still running: counts only on stdout, and no shape that is not at the
-rater's own mark, no source that fed the systems under test, no upfront pano, no output inside a git work tree.
+--sealed is for a set whose evaluation is still running: counts only on stdout; every shape at one of the rater's own
+marks on that pano (outline_proposals.at_mark); only the sources marks and vistas_grid, others when --sealed-sources
+names them, and never one that fed the systems under test; no upfront pano; no output inside a git work tree.
 
 `report` prints counts and no pano id.
 
@@ -54,6 +55,7 @@ PANNELLUM_SRI = {'js': 'sha384-ynERiwwVeRMDw4sOcewUSlt3GqiEr7HYphSk4Hh0iDivZBoXp
                  'css': 'sha384-r9OnhfpOsYbUcBsiA2HDe+U8gpr4hjc6k0a3ClCY7/U6QYh+MugK4+LiX0fHWFpH'}
 SCOPES = ('within_gate', 'all_visible')
 IDLE_CAP_MS = 30000
+SEALED_ALLOWED = ('marks', 'vistas_grid')                         # any other source has to be named
 SEALED_REFUSED = ('massdot', 'osm', 'detector', 'opus_finder')     # they fed, or are, the systems under test
 TOLERANCES = (0.0, 1.0, 2.0, 3.6)
 
@@ -124,12 +126,24 @@ def in_git(path):
     return any((p / '.git').exists() for p in (path, *path.parents))
 
 
-def check_sealed(doc, ids, modes, out):
+def check_sealed(doc, ids, modes, out, named=()):
     sources = {s['id'] for s in doc['sources']}
-    if sources & set(SEALED_REFUSED):
-        raise ValueError(f'--sealed refuses the source(s) {sorted(sources & set(SEALED_REFUSED))}')
-    if any(q['seed'] is None for i in ids for q in doc['panos'][i]['proposals']):
-        raise ValueError('--sealed refuses a shape that is not at one of the rater\'s own marks')
+    refused = sorted(s for s in sources if any(r in s.lower() for r in SEALED_REFUSED))
+    if refused:
+        raise ValueError(f'--sealed refuses the source(s) {refused}, named or not: they fed the systems under test')
+    unknown = sorted(sources - set(SEALED_ALLOWED) - set(named))
+    if unknown:
+        raise ValueError(f'--sealed refuses the source(s) {unknown} unless --sealed-sources names them')
+    away = 0
+    for i in ids:
+        marks = {s['id']: (s['x'], s['y']) for s in doc['panos'][i]['seeds']}
+        for q in doc['panos'][i]['proposals']:
+            if q['seed'] not in marks:
+                raise ValueError('--sealed refuses a shape that is not at one of the rater\'s own marks on that pano')
+            away += not op.at_mark(q['vertices'], *marks[q['seed']])
+    if away:
+        raise ValueError(f'--sealed refuses {away} shape(s) that lie or reach too far from their mark: '
+                         'outline_proposals.py vistas_grid --sealed leaves such shapes out')
     if any(s['kind'] != 'mark' for i in ids for s in doc['panos'][i]['seeds']):
         raise ValueError('--sealed refuses a seed that is not the rater\'s own mark')
     if 'upfront' in modes.values():
@@ -166,7 +180,7 @@ def build(a):
         raise ValueError(f'the proposals are for {doc["label_type"]}, not {a.label_type}')
     modes = assign_modes(doc['panos'], ids, a.modes_seed, a.upfront_fraction)
     if a.sealed:
-        check_sealed(doc, ids, modes, out)
+        check_sealed(doc, ids, modes, out, (a.sealed_sources or '').split(','))
     shape_sources = [s['id'] for s in doc['sources'] if s['id'] != 'marks']
     order = a.shape_order.split(',') if a.shape_order else shape_sources
     if set(order) - set(shape_sources):
@@ -218,7 +232,9 @@ def build(a):
     (tmp / 'index.html').write_text(page, encoding='utf-8', newline='\n')
 
     items = {'schema': 'outline_page/1', 'sheet': a.sheet, 'items_sha256_16': cfg['itemsSha'], 'build': cfg['build'],
-             'args': {k: v for k, v in vars(a).items() if k not in ('func', 'cmd')},
+             # names, not paths: the same page built elsewhere has the same hashes
+             'args': {k: Path(v).name if k in ('ids', 'images', 'proposals', 'rubric') else v
+                      for k, v in vars(a).items() if k not in ('cmd', 'out')},
              'inputs_sha256': {'ids': op.sha256_file(a.ids), 'proposals': op.sha256_file(a.proposals),
                                'rubric': op.sha256_file(a.rubric)},
              'panos': {i: {'mode': modes[i], 'image_sha256': image_sha[i], 'held_back_seeds': held[i]} for i in ids}}
@@ -247,7 +263,7 @@ def wilson(k, n, z=1.96):
         return 0.0, 1.0
     p, d = k / n, 1 + z * z / n
     mid, half = p + z * z / (2 * n), z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
-    return (mid - half) / d, (mid + half) / d
+    return max(0.0, (mid - half) / d), min(1.0, (mid + half) / d)
 
 
 def _rate(k, n):
@@ -255,6 +271,11 @@ def _rate(k, n):
         return '0 of 0'
     lo, hi = wilson(k, n)
     return f'{k} of {n} ({100 * k / n:.0f}%, {100 * lo:.0f} to {100 * hi:.0f})'
+
+
+def _median(vals):
+    s = sorted(vals)
+    return (s[(len(s) - 1) // 2] + s[len(s) // 2]) / 2
 
 
 def _quartiles(ms):
@@ -285,7 +306,10 @@ def report(export, marks=None, tol_deg=2.0):
     gate, cap = export['range_gate_deg'], export['idle_cap_ms']
     done = {i: p for i, p in export['panos'].items() if p['done']}
     lines = [f'{export["sheet"]}: {len(done)} of {export["n_panos"]} panos done; only those are counted. '
-             f'Percentages carry 95% Wilson intervals.', '', 'Seconds per pano']
+             f'Percentages carry 95% Wilson intervals.',
+             'The intervals treat items as independent; they are clustered in panoramas, so the true ones are wider.',
+             '', 'Seconds per pano']
+    gated = export['exhaustive_scope'] == 'within_gate'
 
     def ring_band(ring):
         return _band([y for _, y in og.densify(ring)], gate)
@@ -295,6 +319,16 @@ def report(export, marks=None, tol_deg=2.0):
         return '; '.join([_rate(sum(h for _, h in rows), len(rows))] + [
             f'{b} {_rate(sum(h for c, h in rows if c == b), sum(c == b for c, _ in rows))}'
             for b in BANDS if any(c == b for c, _ in rows)])
+
+    def asked(rows):
+        """Each band's rate and no pooled one: beyond the gate he was told not to outline (within_gate)."""
+        parts = []
+        for b in BANDS:
+            k, n = sum(h for c, h in rows if c == b), sum(c == b for c, _ in rows)
+            if n or b == 'in band':
+                far = gated and b == 'beyond the gate'
+                parts.append(f'{b}, not asked for: {k} of {n}' if far else f'{b} {_rate(k, n)}')
+        return '; '.join(parts)
     for mode in op.MODES:
         t = [p['active_ms'] for p in done.values() if p['mode'] == mode]
         if t:
@@ -324,7 +358,10 @@ def report(export, marks=None, tol_deg=2.0):
     shapes = [(q, ring_band(q['vertices']), p) for p in done.values() for q in p['proposals']]
     for src in sorted({q['source'] for q, _, _ in shapes}):
         mine = [(q, b, p) for q, b, p in shapes if q['source'] == src]
-        for status in ('accepted', 'replaced', 'rejected', 'too_far'):
+        for name, origin in (('kept as offered', 'proposal'), ('kept, then a corner moved', 'edited')):
+            lines.append(f'  {src}, {name}: ' + split([(b, any(
+                g['proposal_id'] == q['id'] and g['origin'] == origin for g in p['polygons'])) for q, b, p in mine]))
+        for status in ('replaced', 'rejected', 'too_far'):
             lines.append(f'  {src}, {status.replace("_", " ")}: ' + split([(b, q['status'] == status) for q, b, _ in mine]))
         for origin in ('replaced', 'edited'):
             vals = []
@@ -335,7 +372,7 @@ def report(export, marks=None, tol_deg=2.0):
             if vals:
                 vals.sort()
                 lines.append(f'  {src}, IoU of {origin} shapes with the outline: n {len(vals)}, '
-                             f'median {vals[len(vals) // 2]:.2f}, range {vals[0]:.2f} to {vals[-1]:.2f}')
+                             f'median {_median(vals):.2f}, range {vals[0]:.2f} to {vals[-1]:.2f}')
 
     polys = [(g, ring_band(g['vertices'])) for p in done.values() for g in p['polygons']]
     seeds = [(s, _band([s['y']], gate)) for p in done.values() for s in p['seeds']]
@@ -362,8 +399,8 @@ def report(export, marks=None, tol_deg=2.0):
                 missed += [(_band([y], gate), h[0] is None) for (_, y), h in zip(pts, hits)]
                 empty += [(ring_band(r), not any(og.distance_deg(r, x, y) <= tol for x, y in pts)) for _, r in rings]
             star = ' (the tolerance asked for)' if tol == tol_deg else ''
-            lines += [f'  at {tol:g} deg{star}: earlier marks in no outline: {split(missed)}',
-                      f'  at {tol:g} deg{star}: outlines with no earlier mark: {split(empty)}']
+            lines += [f'  at {tol:g} deg{star}: earlier marks in no outline: {asked(missed)}',
+                      f'  at {tol:g} deg{star}: outlines with no earlier mark: {asked(empty)}']
     return '\n'.join(lines) + '\n'
 
 
@@ -388,6 +425,7 @@ def main(argv=None):
     b.add_argument('--shape-order', help='shape sources by preference, comma separated')
     b.add_argument('--shape-seed', help='draw each pano\'s preferred source from --shape-order with this string')
     b.add_argument('--sealed', action='store_true')
+    b.add_argument('--sealed-sources', help='shape sources --sealed may show besides vistas_grid, comma separated')
     r = sub.add_parser('report', help='counts from an export')
     r.add_argument('export')
     r.add_argument('--marks', help='the earlier export of points, for the panos that hid them')
@@ -397,14 +435,7 @@ def main(argv=None):
         marks = json.loads(Path(a.marks).read_text(encoding='utf-8')) if a.marks else None
         print(report(json.loads(Path(a.export).read_text(encoding='utf-8')), marks, a.tol_deg), end='')
         return
-    try:
-        build(a)
-    except Exception as e:
-        if not a.sealed:
-            raise
-        # A message or a traceback could carry a sealed pano id: only our own --sealed refusals are shown.
-        text = str(e) if str(e).startswith('--sealed') else 'details withheld: they could name a sealed pano'
-        raise SystemExit(f'{type(e).__name__}: {text}') from None
+    op.guarded(lambda: build(a), a.sealed)
 
 
 if __name__ == '__main__':

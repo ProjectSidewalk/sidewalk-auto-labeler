@@ -108,5 +108,48 @@ def test_files_round_trip_and_merge(tmp_path):
     assert [(q['source'], q['seed']) for q in got] == [('vistas_grid', 's1'), ('vistas_grid', None), ('hand', 's1')]
     assert got[2]['vertices'] == [[.98, .55], [1.02, .55], [1.02, .6]] and len({q['id'] for q in got}) == 3
     bad = dict(hand, panos={'a': {'proposals': [dict(hand['panos']['a']['proposals'][0], seed='s9')]}})
+    moved = json.loads(json.dumps(op.load(f['marks'])))
+    moved['panos']['a']['seeds'][0]['x'] = .9
+    with pytest.raises(ValueError, match='different seeds'):
+        op.merge([op.load(f['marks']), moved])
+    for y in (-.01, 1.01):
+        hand['panos']['a']['proposals'][0]['vertices'][0][1] = y
+        (tmp_path / 'hand.json').write_text(json.dumps(hand))
+        with pytest.raises(ValueError, match='y in 0 to 1'):
+            op.load(f['hand'])
     with pytest.raises(ValueError, match='names a seed'):
         op.merge([op.load(f['marks']), bad | {'panos': {'a': {**bad['panos']['a'], 'mode': 'seeded', 'seeds': []}}}])
+
+
+def test_at_mark():
+    """--sealed's bound: the shape holds the mark or passes within 3 deg of it, and no corner is both more than
+    5 deg and more than 15 m of flat ground from it. At y .575 the mark is 13.5 deg down, 10.8 m away."""
+    ring = [[.45, .56], [.55, .56], [.55, .6], [.45, .6]]
+    assert op.at_mark(ring, .5, .575)
+    assert op.at_mark(ring, .557, .575) and not op.at_mark(ring, .57, .575)          # 2.5 and 7 deg outside
+    assert not op.at_mark([[x + .37, y] for x, y in ring], .5, .575)                  # 133 deg away
+    assert not op.at_mark([[.45, .56], [.75, .56], [.75, .6], [.45, .6]], .5, .575)   # holds it, and runs on for 90 deg
+    assert not op.at_mark([[.49, .52], [.51, .52], [.51, .6], [.49, .6]], .5, .575)   # ... or on to 41 m away
+    assert op.at_mark([[.2, .7], [.5, .7], [.5, .8], [.2, .8]], .35, .82)             # wide because it is underfoot
+
+
+def test_sealed_grids(tmp_path, capsys):
+    """Unprompted paint and paint that chains away from the mark give no shape; an error names no pano."""
+    pid = 'sealedpano1'
+    # a chain of fragments 0.7 deg apart from the mark at x .5 to x .8
+    chain = grid(*((290, 300, c, c + 18) for c in range(500, 820, 20)), (290, 300, 100, 140))
+    Image.fromarray(np.where(chain, 2, 0).astype(np.uint8)).save(tmp_path / f'{pid}.png')
+    seeds = op.document([{'id': 'marks'}], {pid: {'mode': 'seeded', 'proposals': [], 'seeds': [
+        {'id': 's1', 'kind': 'mark', 'x': 505 / W, 'y': 295 / H, 'unsure': False}]}})
+    (tmp_path / 'seeds.json').write_text(json.dumps(seeds))
+    args = ['vistas_grid', '--seeds', str(tmp_path / 'seeds.json'), '--grids', str(tmp_path), '--out', str(tmp_path / 'v.json')]
+    op.main(args)
+    assert [q['seed'] for q in op.load(tmp_path / 'v.json')['panos'][pid]['proposals']] == ['s1', None, None]
+    op.main(args + ['--sealed'])
+    assert op.load(tmp_path / 'v.json')['panos'][pid]['proposals'] == []
+    capsys.readouterr()
+    (tmp_path / f'{pid}.png').unlink()
+    with pytest.raises(SystemExit) as e:
+        op.main(args + ['--sealed'])
+    got = capsys.readouterr()
+    assert 'withheld' in str(e.value) and pid not in str(e.value) + got.out + got.err and e.value.__suppress_context__

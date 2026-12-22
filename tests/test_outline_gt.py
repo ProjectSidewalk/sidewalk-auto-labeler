@@ -109,6 +109,30 @@ def test_modes(made):
     assert '0.4219' not in (all_up / 'index.html').read_text()
 
 
+def test_cold_shows_nothing_and_bad_input_is_refused(made):
+    doc = proposals()
+    for p in doc['panos'].values():
+        p['mode'] = 'cold'
+    cfg = config(made('cold', doc=doc))
+    assert all(p['seeds'] == [] == p['proposals'] for p in cfg['panos']) and cfg['shownToRater'] == []
+    with pytest.raises(ValueError, match='repeats'):
+        made('twice', ids=[IDS[0], IDS[0]])
+    with pytest.raises(ValueError, match='not NoSidewalk'):
+        made('type', '--label-type', 'NoSidewalk')
+    nosw = config(made('nosw', '--label-type', 'NoSidewalk', doc=dict(proposals(), label_type='NoSidewalk')))
+    assert nosw['itemsSha'] != config(made('xw'))['itemsSha']             # one label type's work never loads in another's
+    Image.new('RGB', (64, 33)).save(made.images / f'{IDS[0]}.jpg')
+    with pytest.raises(ValueError, match='not 2:1'):
+        made('shape')
+
+
+def test_the_page_does_not_depend_on_where_it_was_built(made, tmp_path):
+    (tmp_path / 'other').mkdir()
+    a, b = made('one'), made('two', out=tmp_path / 'other/dir')
+    assert (a / 'SHA256SUMS_page').read_text() == (b / 'SHA256SUMS_page').read_text()
+    assert str(tmp_path) not in (a / 'page_items.json').read_text()
+
+
 def test_shape_order(made):
     first = config(made('a', '--shape-order', 'sam,vistas_grid'))
     assert [q['source'] for p in first['panos'] for q in p['proposals']] == ['sam', 'sam']
@@ -124,19 +148,31 @@ def test_sealed(made, tmp_path, capsys):
     ok = proposals()
     for p in ok['panos'].values():
         p['proposals'] = p['proposals'][:2]
-    made('fine', '--sealed', doc=ok)
+    allow = ('--sealed-sources', 'sam')
+    made('fine', '--sealed', *allow, doc=ok)
     assert '2 panos' in capsys.readouterr().out
 
     def refused(doc=ok, *args, out=None):
         with pytest.raises(SystemExit) as e:
-            made('no', '--sealed', *args, doc=doc, out=out)
+            made('no', '--sealed', *(args or allow), doc=doc, out=out)
         got = capsys.readouterr()
         assert 'synthpano' not in str(e.value) + got.out + got.err and e.value.__suppress_context__
         return str(e.value)
     assert 'not at one of' in refused(proposals())
-    for s in gt.SEALED_REFUSED:
-        assert s in refused(dict(ok, sources=ok['sources'] + [{'id': s}]))
-    assert 'upfront' in refused(ok, '--modes-seed', 'x', '--upfront-fraction', '0.5')
+    # sources by list: marks and vistas_grid, others only when named, and never one that fed the systems under test
+    assert 'sam' in refused(ok, '--title', 'x')
+    for s in (*gt.SEALED_REFUSED, 'massdot_crosswalk_poly'):
+        more = dict(ok, sources=ok['sources'] + [{'id': s}])
+        assert s in refused(more) and s in refused(more, '--sealed-sources', f'sam,{s}')
+
+    def with_shape(seed, ring):
+        doc = json.loads(json.dumps(ok))
+        doc['panos'][IDS[0]]['proposals'].append(op.proposal('vistas_grid', seed, ring))
+        return doc
+    assert 'not at one of' in refused(with_shape('s9', box(.40, .45)))               # no such mark on that pano
+    assert 'too far from' in refused(with_shape('s1', box(.78, .83)))                # 131 deg from the mark
+    assert 'too far from' in refused(with_shape('s1', box(.40, .70)))                # holds it, but runs on
+    assert 'upfront' in refused(ok, *allow, '--modes-seed', 'x', '--upfront-fraction', '0.5')
     (tmp_path / 'repo/.git').mkdir(parents=True)
     assert 'git work tree' in refused(ok, out=tmp_path / 'repo/sub/page')
     (made.images / f'{IDS[1]}.jpg').unlink()
@@ -163,19 +199,34 @@ def test_report_counts():
             'by outcome, accepted: n 1, median 4.3 s (4.3 to 4.3)', 'by outcome, rejected: n 1, median 2.0 s (2.0 to 2.0)',
             'by outcome, drawn at a mark: n 1, median 34.0 s (34.0 to 34.0)', 'by outcome, drawn cold: n 1, median 2.0 s (2.0 to 2.0)',
             'by shape source, vistas_grid: n 3, median 4.3 s (3.1 to 19.1)',
-            'vistas_grid, accepted: 1 of 3 (33%, 6 to 79); in band 1 of 3 (33%, 6 to 79)',
+            'vistas_grid, kept as offered: 1 of 3 (33%, 6 to 79); in band 1 of 3 (33%, 6 to 79)',
+            'vistas_grid, kept, then a corner moved: 0 of 3 (0%, 0 to 56); in band 0 of 3 (0%, 0 to 56)',
             'vistas_grid, rejected: 1 of 3 (33%, 6 to 79); in band 1 of 3 (33%, 6 to 79)',
             'vistas_grid, IoU of replaced shapes with the outline: n 1, median 0.49, range 0.49 to 0.49',   # half as wide; the wider edges bow more
             'drawn with no suggested shape: 2 of 4 (50%, 15 to 85); in band 1 of 3 (33%, 6 to 79); beyond the gate 1 of 1 (100%, 21 to 100)',
             'outlined: 2 of 2 (100%, 34 to 100); in band 2 of 2 (100%, 34 to 100)',
             'Panos whose earlier marks were hidden: 1',
-            'at 0 deg: earlier marks in no outline: 2 of 3 (67%, 21 to 94); in band 2 of 2 (100%, 34 to 100); beyond the gate 0 of 1 (0%, 0 to 79)',
-            'at 1 deg: earlier marks in no outline: 1 of 3 (33%, 6 to 79); in band 1 of 2 (50%, 9 to 91); beyond the gate 0 of 1 (0%, 0 to 79)',
-            'at 0 deg: outlines with no earlier mark: 1 of 2 (50%, 9 to 91); in band 1 of 1 (100%, 21 to 100); beyond the gate 0 of 1 (0%, 0 to 79)',
-            'at 2 deg (the tolerance asked for): outlines with no earlier mark: 0 of 2 (0%, 0 to 66); in band 0 of 1 (0%, 0 to 79); beyond the gate 0 of 1 (0%, 0 to 79)'):
+            'at 0 deg: earlier marks in no outline: in band 2 of 2 (100%, 34 to 100); beyond the gate, not asked for: 0 of 1',
+            'at 1 deg: earlier marks in no outline: in band 1 of 2 (50%, 9 to 91); beyond the gate, not asked for: 0 of 1',
+            'at 0 deg: outlines with no earlier mark: in band 1 of 1 (100%, 21 to 100); beyond the gate, not asked for: 0 of 1',
+            'at 2 deg (the tolerance asked for): outlines with no earlier mark: in band 0 of 1 (0%, 0 to 79); beyond the gate, not asked for: 0 of 1'):
         assert want in lines, want + '\n\n' + text
+    assert '-0' not in text and 'clustered in panoramas' in text
+    # every crosswalk was asked for: the far ones count too
+    far_too = gt.report(dict(e, exhaustive_scope='all_visible'), marks)
+    assert 'earlier marks in no outline: in band 2 of 2 (100%, 34 to 100); beyond the gate 0 of 1 (0%, 0 to 79)' in far_too
+    # a kept shape whose corner he moved is not one that was right as offered
+    kept = next(g for p in e['panos'].values() for g in p['polygons'] if g['origin'] == 'proposal')
+    kept['origin'] = 'edited'
+    text = gt.report(e)
+    assert 'kept as offered: 0 of 3 (0%' in text and 'kept, then a corner moved: 1 of 3 (33%' in text
     e['panos']['b']['done'] = False
     assert 't: 1 of 2 panos done' in gt.report(e) and 'upfront' not in gt.report(e)
+
+
+def test_rate_and_median():
+    assert gt._rate(0, 53) == '0 of 53 (0%, 0 to 7)' and '-0' not in ''.join(gt._rate(0, n) for n in range(1, 200))
+    assert gt._median([.2, .4, .6, .8]) == pytest.approx(.5) and gt._median([.2, .4, .9]) == .4
 
 
 def test_a_shape_that_reaches_the_gate_is_in_band():

@@ -18,6 +18,9 @@ Usage:
     python scripts/outline_proposals.py marks --export verdicts.json --ids ids.txt --out marks.json
     python scripts/outline_proposals.py vistas_grid --seeds marks.json --grids <dir of pano.png> --out vistas.json
     python scripts/outline_proposals.py merge marks.json vistas.json --out proposals.json
+
+--sealed (any command) is for a set whose evaluation is still running: an error says nothing that could name a pano,
+and vistas_grid makes no unprompted shape and leaves a mark bare when its paint fails at_mark.
 """
 import argparse
 import hashlib
@@ -35,6 +38,7 @@ for _p in (str(HERE.parent), str(HERE)):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import geo  # noqa: E402
 import outline_geom as og  # noqa: E402
 from harvest_labels import GATE, PAINT_CLASSES, _nearest_pixel, label_components, split_component  # noqa: E402
 
@@ -49,6 +53,9 @@ MIN_CELLS_UPFRONT = 16      # ... and with no seed
 MAX_VERTICES = 12
 SIMPLIFY_FRAC = 0.005       # a hull corner that adds less than this share of the area is dropped
 MAX_HALF_WIDTH_DEG = 60     # a group wider than 120 deg gives no shape
+SEALED_NEAR_DEG = 3.0       # --sealed: a shape holds its mark or passes this close to it, ...
+SEALED_REACH_DEG = 5.0      # ... and none of its corners is both further than this from the mark
+SEALED_REACH_M = 15.0       # ... and further than this over flat ground
 QUESTIONS = {'recall285': 'Click the centre of each marked crosswalk, or confirm that there is none.',
              'exh244': 'Click each marked crosswalk once.'}
 
@@ -98,6 +105,42 @@ def load(path):
                 raise ValueError('a proposal needs three or more vertices with y in 0 to 1')
         p['proposals'] = [proposal(q['source'], q.get('seed'), q['vertices'], q.get('score')) for q in p['proposals']]
     return doc
+
+
+def _ground_xy(x, y):
+    """(east, north) metres of a point on flat ground under the camera; None at or above the horizon."""
+    dip = (y - 0.5) * math.pi
+    if dip <= 0:
+        return None
+    r, yaw = geo.DEFAULT_CAMERA_HEIGHT_M / math.tan(dip), x * 2 * math.pi
+    return r * math.sin(yaw), r * math.cos(yaw)
+
+
+def at_mark(vertices, x, y):
+    """Whether a shape is at the mark (x, y) and nowhere else: it holds the mark or passes within SEALED_NEAR_DEG,
+    and every corner is within SEALED_REACH_DEG of it or within SEALED_REACH_M of it on flat ground. (Degrees alone
+    would refuse a crosswalk underfoot, metres alone one near the horizon.)"""
+    if og.distance_deg(vertices, x, y) > SEALED_NEAR_DEG:
+        return False
+    mark = _ground_xy(x, y)
+    for vx, vy in vertices:
+        if og.angle_deg((vx, vy), (x, y)) > SEALED_REACH_DEG:
+            at = _ground_xy(vx, vy)
+            if mark is None or at is None or math.dist(mark, at) > SEALED_REACH_M:
+                return False
+    return True
+
+
+def guarded(fn, sealed):
+    """Run fn(). With sealed, any error becomes one that cannot carry a pano id: only our own --sealed refusals keep
+    their text."""
+    try:
+        return fn()
+    except Exception as e:
+        if not sealed:
+            raise
+        text = str(e) if str(e).startswith('--sealed') else 'details withheld: they could name a sealed pano'
+        raise SystemExit(f'{type(e).__name__}: {text}') from None
 
 
 # --- marks ----------------------------------------------------------------------------------
@@ -239,8 +282,10 @@ def upfront_shapes(paint, gap_deg=GAP_DEG):
     return out
 
 
-def vistas_source(seeds_doc, grids, seeded_only=False, model=VISTAS_MODEL, revision=VISTAS_REVISION, gap_deg=GAP_DEG):
-    """Shapes for every pano of a marks file: one per seed, and (unless seeded_only) the unprompted ones."""
+def vistas_source(seeds_doc, grids, seeded_only=False, model=VISTAS_MODEL, revision=VISTAS_REVISION, gap_deg=GAP_DEG,
+                  sealed=False):
+    """Shapes for every pano of a marks file: one per seed, and (unless seeded_only) the unprompted ones. sealed:
+    seeded only, and a shape that fails at_mark is left out."""
     panos, used = {}, []
     for pid, p in seeds_doc['panos'].items():
         path = Path(grids) / f'{pid}.png'
@@ -250,13 +295,18 @@ def vistas_source(seeds_doc, grids, seeded_only=False, model=VISTAS_MODEL, revis
             raise ValueError(f'a grid is {grid.shape}, expected one 2:1 band')
         paint = np.isin(grid, PAINT_CLASSES)
         found = list(zip([s['id'] for s in p['seeds']], seeded_shapes(paint, [(s['x'], s['y']) for s in p['seeds']], gap_deg)))
-        if not seeded_only:
+        if not (seeded_only or sealed):
             found += [(None, m) for m in upfront_shapes(paint, gap_deg)]
         rings = [(sid, shape_of(m)) for sid, m in found if m is not None]
+        if sealed:
+            at = {s['id']: (s['x'], s['y']) for s in p['seeds']}
+            rings = [(sid, ring) for sid, ring in rings if ring and at_mark(ring, *at[sid])]
         panos[pid] = {'mode': 'seeded', 'seeds': p['seeds'],
                       'proposals': [proposal('vistas_grid', sid, ring) for sid, ring in rings if ring]}
     params = {'r_snap': R_SNAP, 'gap_deg': gap_deg, 'min_cells': MIN_CELLS, 'min_cells_upfront': MIN_CELLS_UPFRONT,
               'max_vertices': MAX_VERTICES, 'simplify_frac': SIMPLIFY_FRAC}
+    if sealed:
+        params.update(sealed_near_deg=SEALED_NEAR_DEG, sealed_reach_deg=SEALED_REACH_DEG, sealed_reach_m=SEALED_REACH_M)
     return document(seeds_doc['sources'] + [{'id': 'vistas_grid', 'model': model, 'revision': revision,
                                              'params': params, 'input_sha256': sha256_files(used)}], panos,
                     seeds_doc['label_type'])
@@ -315,11 +365,16 @@ def main(argv=None):
     g.add_argument('files', nargs='+')
     for p in (m, v, g):
         p.add_argument('--out', required=True)
+        p.add_argument('--sealed', action='store_true', help='for a set whose evaluation is still running')
     a = ap.parse_args(argv)
+    guarded(lambda: run(a), a.sealed)
+
+
+def run(a):
     if a.cmd == 'marks':
         doc = marks_source(a.export, Path(a.ids).read_text(encoding='utf-8').split(), a.question)
     elif a.cmd == 'vistas_grid':
-        doc = vistas_source(load(a.seeds), a.grids, a.seeded_only, a.model, a.revision, a.gap_deg)
+        doc = vistas_source(load(a.seeds), a.grids, a.seeded_only, a.model, a.revision, a.gap_deg, a.sealed)
     else:
         doc = merge([load(f) for f in a.files])
     write(doc, a.out)
