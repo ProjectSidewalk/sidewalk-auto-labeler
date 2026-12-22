@@ -414,6 +414,7 @@ def verdict(r):
     d = r['C-A']
     ok = {'recall_at_least_3_points': d['recall_diff'] >= 0.03, 'ci_above_0': d['recall_diff_ci'][0] > 0,
           'unmatched_ratio_does_not_rise': d['ratio_diff'] <= 0}
+    ok = {k: bool(v) for k, v in ok.items()}       # numpy bools do not serialise
     return {'verdict': 'ADOPT C' if all(ok.values()) else 'REJECT C', **ok}
 
 
