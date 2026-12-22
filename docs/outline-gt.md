@@ -48,12 +48,23 @@ nor the export, so on those panoramas the earlier marks are a real check. A mark
 bookkeeping, and the report says so.
 
 **Two cautions.** An outline that exists only because a model proposed it has `seed: null` and a `proposal_id` (or
-`replaces`): report scores both on all outlines and on those holding a blind earlier mark. And shapes from a segmenter
+`replaces`). When a model is scored against a set, give the score twice: on all outlines, and on those of the `upfront`
+panoramas that hold one of the hidden marks (`match_points`). No script does that split yet; `report --marks` only counts
+the outlines that hold none. And shapes from a segmenter
 favour models trained on that segmenter's paint. A set outlined for scoring is never trained on.
 
-**Sealed sets.** While a set's evaluation is still running, build with `--sealed`: shapes only at the rater's own marks,
-none of the sources that fed or are the systems under test (`massdot`, `osm`, `detector`, `opus_finder`), no upfront
-panorama, no output inside a git work tree, and no pano id on stdout or in an error.
+**Sealed sets.** While a set's evaluation is still running, build with `--sealed`. It refuses:
+
+- a shape whose seed is not one of that panorama's own marks;
+- a shape that is not at its mark: it must hold the mark or pass within 3 degrees of it, and no corner may be both more
+  than 5 degrees and more than 15 m of flat ground (camera at 2.6 m) from it. This holds for every source;
+- a source other than `marks` and `vistas_grid`, unless `--sealed-sources` names it, and any source whose id contains
+  `massdot`, `osm`, `detector` or `opus_finder` even then: those fed, or are, the systems under test. A source is known
+  only by its id, so whoever names one vouches for it;
+- an upfront panorama, or an output inside a git work tree.
+
+Stdout has counts only, and errors name no pano. `outline_proposals.py ... --sealed` does the same for errors, and there
+`vistas_grid` makes no unprompted shape and leaves a mark bare when its shape would break the distance rule.
 
 ## Geometry
 
@@ -94,13 +105,16 @@ Seeds and proposals also carry `polygon_id`, `t_shown_ms` (the last time the pag
 - A polygon's `active_ms` runs from the moment its item was shown (for a cold outline, from its first corner).
 
 `outline_gt.py report` counts all of this for the panoramas marked done, split by band (inside the send band, beyond the
-gate), with 95% Wilson intervals and no pano id.
+gate), with 95% Wilson intervals and no pano id. Shapes kept as offered and shapes kept and then corrected are separate
+lines. Under `within_gate`, marks beyond the gate are listed as "not asked for" and are in no rate of missed marks.
 
 ## Browser check
 
 The page's pure functions are tested under node. The page itself is checked by hand or by a script in a real browser
 before a rater sees it: drawing and the three ways to close, a corner drag that must not move the view, every key once,
-a held and a doubled Enter (one accept each), Done refused while anything is open, a ring over the seam in the view and
+a held and a doubled Enter (one accept each), a press or click that is not taken (it must say why), Shift+D straight after
+the last decision, Enter with the item panned out of view (it must bring it back, not keep it), Shift+click on a line, Done
+refused while anything is open, a ring over the seam in the view and
 the strip, the overlay against a Pannellum hotspot (within 2 px), reload in mid-outline, a second tab, export / clear /
 import / export, keyboard only, 800 px wide, and every suggested shape by eye.
 

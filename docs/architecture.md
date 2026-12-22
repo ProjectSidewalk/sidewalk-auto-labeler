@@ -783,7 +783,9 @@ page from the review sheets, because it shows one panorama at a time with a draw
 vertices always come from `mouseEventToCoords`, never from that port. A press on an outline is stopped at capture-phase
 `mousedown`, since Pannellum pans from there and not from `pointerdown`. The page flies to each undecided item, and
 deciding input (keys and buttons) is off during a flight and for 400 ms after, held keys never repeat, and keys do
-nothing while a control has focus, so one press cannot decide two items. Saved work is keyed by the panos and their
+nothing while a control has focus, so one press cannot decide two items; an item out of view is flown to, not decided. A new
+press or click that is not taken always says so (`ogClick`, and `wait` and `focused` from `ogKeyAction`). Done has no
+suggestion under it, so it waits only while a panorama opens. Shift+click is a corner whatever line is there. Saved work is keyed by the panos and their
 pixels, not by the rubric or the suggestions; decided shapes keep the vertices the rater saw, and suggestion ids name
 their content. Before each change the page re-reads the stored value and, if another tab has written it, takes that work
 instead of overwriting it. Schema and rubric: [outline-gt.md](outline-gt.md).

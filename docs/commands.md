@@ -1809,7 +1809,8 @@ python scripts/outline_gt.py build --ids ids.txt --images <dir of pano.jpg> --pr
     --rubric docs/outline-gt-rubric.md --sheet <name> --out <dir> --modes-seed <string> --upfront-fraction 0.35
 
 # A set whose evaluation is still running: counts only on stdout, shapes only at the rater's own marks, refusals
-# as docs/outline-gt.md "Sealed sets".
+# as docs/outline-gt.md "Sealed sets". --sealed-sources sam allows a shape source besides vistas_grid.
+python scripts/outline_proposals.py vistas_grid --sealed --seeds marks.json --grids <dir of pano.png> --out proposals.json
 python scripts/outline_gt.py build --sealed --ids ids.txt --images <earlier page's folder> --proposals proposals.json \
     --rubric docs/outline-gt-rubric.md --sheet <name> --out <dir outside any git work tree>
 
