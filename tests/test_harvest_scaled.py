@@ -1,11 +1,8 @@
 """The scaled harvest's card rules (scripts/harvest_scaled.py): what becomes positive, negative or ignore."""
-import sys
-from pathlib import Path
 
 import pytest
 
 pytest.importorskip('scipy')
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'scripts'))
 import harvest_scaled as hs  # noqa: E402
 
 
