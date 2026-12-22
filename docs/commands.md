@@ -1776,6 +1776,21 @@ no proposal here, put the prompting source second in the page's shape order.
 Limits: flat ground at 2.6 m, white paint (a prompt is a spot brighter than its surroundings in all three channels), and
 nothing beyond about 55 m. Brick, paver and coloured crosswalks get no shape unless white lines edge them.
 
+Measured on issue 252's 30 recall285 panos, settings frozen on 10 of them (QA) before the other 20 (pilot) were run.
+Verdicts are a model's by-eye reading of overlays, not ground truth: "accept" means the outline could be kept as it is.
+The pilot sheets hid the source; the QA ones did not. Marks inside the range gate, accepted / all:
+
+| crosswalk type | QA: Vistas | QA: SAM, then Vistas | pilot: Vistas | pilot: SAM, then Vistas |
+|---|---|---|---|---|
+| two parallel lines | 0 / 6 | 5 / 6 | 1 / 16 | 6 / 16 |
+| zebra or ladder | 6 / 10 | 6 / 10 | 12 / 17 | 11 / 17 |
+| brick | none | none | 0 / 8 | 0 / 8 |
+| other or unclear | 0 / 1 | 0 / 1 | 0 / 2 | 0 / 2 |
+| all | 6 / 17 | 11 / 17 | 13 / 43 | 17 / 43 |
+
+So it helps on two-line crosswalks only. Beyond the gate nothing changes, and neither do unprompted zebras except for
+one that got worse.
+
 ## Crosswalk harvest training labels
 
 Rules, schema, counts and hashes: [crosswalk-harvest-labels.md](crosswalk-harvest-labels.md) (#244). CPU
