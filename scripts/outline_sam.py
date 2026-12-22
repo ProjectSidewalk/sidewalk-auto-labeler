@@ -7,32 +7,27 @@ very well, so it is used as a paint finder and plain geometry does the rest:
 1. `pieces` (needs torch and transformers): square views round the panorama; in each, the brightest spots against
    their surroundings are point prompts; masks that are confident, small and brighter than the road are kept.
    One JSON per pano, so step 2 can be rerun without the model.
-2. `shapes` (numpy and scipy only): at each prompt, on flat ground, a row of three or more parallel stripes that it
-   lies on, or else the two parallel lines on either side of it. The outline is the convex hull. A pair is always
-   proposed. A row is proposed only at a mark where the prompting source has no shape: on stripes a segmenter's own
-   shape is at least as good, so finding a row there only stops two of its stripes from passing for a pair.
+2. `shapes` (numpy and scipy only): at each of the rater's marks, on flat ground, the two parallel lines on either
+   side of it. The outline is their convex hull. A mark on a row of parallel stripes gets nothing: any two stripes
+   of a zebra would pass for a pair, and a segmenter's own shape is good there.
 
-Prompts come from an outline_proposals/1 file: the rater's marks (its seeds) and, for panos whose marks are hidden
-from him, the unprompted shapes of another source. An unprompted shape is computed from that shape alone, never
-from a mark. Where step 2 has nothing to offer: at a mark, no proposal (the page then falls back to the next source in its
-order); for an unprompted shape, that shape unchanged, because the page takes a pano's unprompted shapes from one
-source only.
+A mark without a pair gets no proposal, and unprompted shapes are never proposed: the page then falls back to the
+next source in its order, so every shape in this file is SAM's own. Analysis-only: whether it saves a rater time has
+not been measured (docs/commands.md).
 
-Every proposal in the written file has `made`: {"prompt": "mark" | "vistas_component", "kind": "row" | "pair" |
-"component_unchanged", "pieces": n, "from": id of the prompting shape}. outline_proposals.py merge drops keys it
-does not know; the proposal `id` names the content, so it joins an export back to this file.
+Marks come from an outline_proposals/1 file (its seeds). Each proposal has `made`: {"prompt": "mark", "kind": "pair",
+"pieces": n}. outline_proposals.py merge drops that key; the proposal `id` names the content, so it joins back.
 
 transformers and torch are analysis-only: deliberately not in requirements.txt.
 
 Usage:
     python scripts/outline_sam.py pieces --ids ids.txt --images <dir of <id>.jpg> --out <pieces dir>
-    python scripts/outline_sam.py shapes --prompts vistas.json --pieces <pieces dir> --out sam.json
+    python scripts/outline_sam.py shapes --prompts marks.json --pieces <pieces dir> --out sam.json
 """
 import argparse
 import hashlib
 import json
 import math
-import sys
 import time
 from collections import namedtuple
 from pathlib import Path
@@ -71,13 +66,12 @@ PAIR_SEP = (1.7, 6.5)       # between the two lines' centres
 PAIR_OVERLAP = 0.5          # of the shorter line
 PAIR_LONGER = 1.2           # the shorter line over the distance between them: two zebra stripes are not a pair
 LINE_MAX_LENGTH = 30.0      # longer is a lane line
-END_SLACK = 1.0             # the prompt may be this far past the lines' ends, or outside a row
+END_SLACK = 1.0             # the mark may be this far past the lines' ends, or outside a row of stripes
 SIDE_SLACK = 0.5            # ... or outside the two lines
 RAIL_OFFSET, RAIL_NEAR = 0.8, 4.0   # a piece in line with the camera that starts this near is a roof rail
 STRIPE_LENGTH, STRIPE_WIDTH = (1.2, 7.0), (0.15, 1.4)
 STRIPE_STEP = 2.6           # between neighbouring stripes
 MIN_STRIPES = 3
-SAME_CROSSWALK_IOU = 0.4    # two unprompted shapes this alike are one crosswalk
 
 # --- outline
 MAX_VERTICES = 12
@@ -87,7 +81,7 @@ PARAMS = {k.lower(): globals()[k] for k in (
     'MIN_SOLID', 'TOP_Y', 'SAME_MASK_IOU', 'CAMERA_HEIGHT_M', 'PARALLEL_DEG', 'LINE_MAX_WIDTH', 'LINE_MIN_LENGTH', 'JOIN_GAP',
     'JOIN_OFFSET', 'JOIN_DEG', 'PAIR_SEP', 'PAIR_OVERLAP', 'PAIR_LONGER',
     'LINE_MAX_LENGTH', 'END_SLACK', 'SIDE_SLACK', 'RAIL_OFFSET', 'RAIL_NEAR', 'STRIPE_LENGTH', 'STRIPE_WIDTH',
-    'STRIPE_STEP', 'MIN_STRIPES', 'SAME_CROSSWALK_IOU', 'MAX_VERTICES', 'SIMPLIFY_FRAC')}
+    'STRIPE_STEP', 'MIN_STRIPES', 'MAX_VERTICES', 'SIMPLIFY_FRAC')}
 
 Rect = namedtuple('Rect', 'centre angle length width')     # ground metres; angle of the long side, radians
 
@@ -111,7 +105,8 @@ def _xy(v):
 
 def _frame(forward):
     right = np.cross([0.0, 1.0, 0.0], forward)
-    right /= np.linalg.norm(right)
+    n = np.linalg.norm(right)
+    right = right / n if n > 1e-12 else np.array([1.0, 0.0, 0.0])      # straight up or down: any right will do
     return forward, right, np.cross(forward, right)
 
 
@@ -171,9 +166,9 @@ def hat(img):
     return g - np.repeat(np.repeat(small, 4, 0), 4, 1)[:g.shape[0], :g.shape[1]]
 
 
-def prompt_points(img, view):
-    """[(col, row)] of the brightest spot of each cell, against its surroundings, below TOP_Y."""
-    smooth = ndimage.uniform_filter(hat(img), 3)
+def prompt_points(h, view):
+    """[(col, row)] of the brightest spot of each cell, against its surroundings (h = hat(img)), below TOP_Y."""
+    smooth = ndimage.uniform_filter(h, 3)
     out = []
     for r0 in range(0, view.size, CELL_PX):
         for c0 in range(0, view.size, CELL_PX):
@@ -202,20 +197,25 @@ def distinct(masks, scores):
     return kept
 
 
-def piece_from_mask(mask, view, score, brightness):
-    """The largest connected part of a mask as a piece: its hull (equirect), and whether the view's edge cuts it."""
+def piece_from_mask(mask, view, score, h):
+    """The largest connected part of a mask as a piece: its hull (equirect), and whether the view's edge cuts it. None
+    when that part is too small, too dim against its surroundings (h = hat of the view) or too ragged for paint."""
     lab, n = ndimage.label(mask, np.ones((3, 3), int))
     if n == 0:
         return None
     sizes = np.bincount(lab.ravel())[1:]
     m = lab == 1 + int(np.argmax(sizes))
+    if m.sum() < MIN_AREA_PX or h[m].mean() < MIN_MASK_HAT:
+        return None
     r, c = np.nonzero(m)
     corners = np.concatenate([np.stack([c + dc, r + dr], -1) for dr in (0, 1) for dc in (0, 1)]).astype(float)
     hull = ConvexHull(corners)
+    if len(r) / hull.volume < MIN_SOLID:
+        return None
     xy = view.to_equirect(corners[hull.vertices])
     edge = r.min() == 0 or c.min() == 0 or r.max() == view.size - 1 or c.max() == view.size - 1
     return {'hull': [[round(float(x), 6), round(float(y), 6)] for x, y in xy], 'score': round(float(score), 3),
-            'hat': round(float(brightness), 1), 'solid': round(len(r) / hull.volume, 3), 'edge': bool(edge)}
+            'hat': round(float(h[m].mean()), 1), 'solid': round(len(r) / hull.volume, 3), 'edge': bool(edge)}
 
 
 def rect_of(piece):
@@ -268,14 +268,10 @@ def on_vehicle(rect):
 
 
 def _line_through(members):
-    """One rectangle over the ends of several, in the direction of their length-weighted mean."""
-    ref = max(members, key=lambda r: r.length).angle
-    turn = [((r.angle - ref + math.pi / 2) % math.pi) - math.pi / 2 for r in members]
-    angle = ref + sum(t * r.length for t, r in zip(turn, members)) / sum(r.length for r in members)
-    if len(members) > 1:            # the ends of a broken line say more than its short pieces' own directions
-        ends = np.concatenate([_ends(r) for r in members])
-        dev = ends - ends.mean(0)
-        angle = math.atan2(*np.linalg.svd(dev, full_matrices=False)[2][0][::-1])
+    """One rectangle over two or more, along the line that fits their ends best: the ends of a broken line say more
+    than its short pieces' own directions."""
+    ends = np.concatenate([_ends(r) for r in members])
+    angle = math.atan2(*np.linalg.svd(ends - ends.mean(0), full_matrices=False)[2][0][::-1])
     frame = Rect(members[0].centre, angle, 0, 0)
     along = [_local(frame, e) for r in members for e in _ends(r)]
     lo, hi = min(a for a, _ in along), max(a for a, _ in along)
@@ -339,62 +335,61 @@ def find_pair(p, rects):
     return best and best[1]
 
 
-def _once(rects, pieces):
-    """Indices with near-copies of one rectangle (a stripe seen in two views) reduced to the best scored."""
+def _once(rects, pieces, among):
+    """Those of `among` left when near-copies of one rectangle (a stripe seen in two views) are reduced to the best
+    scored."""
     kept = []
-    for i in sorted(range(len(rects)), key=lambda i: (pieces[i]['edge'], -pieces[i]['score'], i)):
+    for i in sorted(among, key=lambda i: (-pieces[i]['score'], i)):
         if not any(_turn(rects[i].angle, rects[k].angle) < 25 and
                    abs(_local(rects[k], rects[i].centre)[0]) < rects[k].length / 2 and
                    abs(_local(rects[k], rects[i].centre)[1]) < max(rects[k].width, rects[i].width) / 2 + 0.1 for k in kept):
             kept.append(i)
-    return sorted(kept)
+    return kept
 
 
-def find_row(p, rects, pieces):
-    """Indices of a row of MIN_STRIPES or more side-by-side parallel stripes that holds ground point p, or None."""
-    fit = [i for i in _once(rects, pieces) if STRIPE_LENGTH[0] <= rects[i].length <= STRIPE_LENGTH[1]
-           and STRIPE_WIDTH[0] <= rects[i].width <= STRIPE_WIDTH[1] and not pieces[i]['edge']]
+def on_stripes(p, rects, pieces):
+    """Whether ground point p is on a row of MIN_STRIPES or more side-by-side parallel stripes. A veto only: two
+    stripes of a zebra pass for a pair of lines, and the outline round them cuts the crosswalk short."""
+    left = set(_once(rects, pieces, [i for i, r in enumerate(rects) if STRIPE_LENGTH[0] <= r.length <= STRIPE_LENGTH[1]
+                                     and STRIPE_WIDTH[0] <= r.width <= STRIPE_WIDTH[1] and not pieces[i]['edge']]))
 
     def neighbours(i, k):
         a, b = rects[i], rects[k]
         along, across = _local(a, b.centre)
         return (_turn(a.angle, b.angle) <= PARALLEL_DEG and min(a.length, b.length) >= 0.5 * max(a.length, b.length)
                 and max(a.width, b.width) * 0.8 <= abs(across) <= STRIPE_STEP and abs(along) <= 0.5 * abs(across) + 0.4)
-    left, best = set(fit), None
     while left:
-        group, queue = [], [min(left)]
-        left.discard(queue[0])
-        while queue:
-            i = queue.pop()
-            group.append(i)
+        group = [min(left)]
+        left.discard(group[0])
+        for i in group:                                 # grows as neighbours are found
             more = sorted(k for k in left if neighbours(i, k))
             left -= set(more)
-            queue += more
-        if len(group) < MIN_STRIPES:
-            continue
-        pts = np.array([to_ground(q) for i in group for q in pieces[i]['hull']])
-        hull = ConvexHull(pts)
-        d = float((hull.equations[:, :2] @ np.array(p) + hull.equations[:, 2]).max())     # > 0: metres outside
-        if d <= END_SLACK and (best is None or d < best[0]):
-            best = (d, sorted(group))
-    return best and best[1]
+            group += more
+        if len(group) >= MIN_STRIPES:
+            eq = ConvexHull([to_ground(q) for i in group for q in pieces[i]['hull']]).equations
+            if (eq[:, :2] @ np.array(p) + eq[:, 2]).max() <= END_SLACK:                    # metres outside the row
+                return True
+    return False
 
 
 def outline(xys):
     """The convex hull of equirect points in the plane tangent at their mean, at most MAX_VERTICES corners, as
     [[x, y], ...] with x continuous along the ring; None for points more than 160 deg apart."""
     v = _vec(xys)
-    f, r, u = _frame(v.sum(0) / np.linalg.norm(v.sum(0)))
+    n = np.linalg.norm(v.sum(0))
+    if n < 1e-9:
+        return None
+    f, r, u = _frame(v.sum(0) / n)
     z = v @ f
     if z.min() < math.cos(math.radians(80)):
         return None
     q = np.stack([v @ r / z, v @ u / z], -1)
-    ring = q[ConvexHull(q).vertices].tolist()
+    hull = ConvexHull(q)
+    ring, area = q[hull.vertices].tolist(), hull.volume
 
     def cost(i):
         (ax, ay), (bx, by), (cx, cy) = ring[i - 1], ring[i], ring[(i + 1) % len(ring)]
         return abs((bx - ax) * (cy - ay) - (by - ay) * (cx - ax)) / 2
-    area = ConvexHull(q).volume
     while len(ring) > 4:
         i = min(range(len(ring)), key=cost)
         if len(ring) <= MAX_VERTICES and cost(i) > SIMPLIFY_FRAC * area:
@@ -407,44 +402,24 @@ def unwrap(ring):
     """x made continuous along the ring, the first in [0, 1); six decimals, as the page stores them."""
     out = []
     for x, y in ring:
-        x = x % 1.0 if not out else x + round(out[-1][0] - x)
+        x = round(x % 1.0, 6) % 1.0 if not out else x + round(out[-1][0] - x)
         out.append([round(x, 6), round(y, 6)])
     return out
 
 
 def shape_at(xy, pieces):
-    """(ring, {'kind': 'row' | 'pair', 'pieces': n}) for the crosswalk at an equirect point, or None."""
+    """(ring, {'kind': 'pair', 'pieces': n}) for the two-line crosswalk at an equirect point, or None."""
     p = to_ground(xy)
     if p is None:
         return None
     have = [(q, r) for q in pieces if (r := rect_of(q)) is not None and not on_vehicle(r)]
     pieces, rects = [q for q, _ in have], [r for _, r in have]
-    for kind, found in (('row', lambda: find_row(p, rects, pieces)), ('pair', lambda: find_pair(p, rects))):
-        idx = found()
-        if idx:
-            ring = outline([v for i in idx for v in pieces[i]['hull']])
-            return ring and (ring, {'kind': kind, 'pieces': len(idx)})
-    return None
+    idx = None if on_stripes(p, rects, pieces) else find_pair(p, rects)
+    ring = idx and outline([v for i in idx for v in pieces[i]['hull']])
+    return (ring, {'kind': 'pair', 'pieces': len(idx)}) if ring else None
 
 
 # --- the proposals file -----------------------------------------------------------------------
-
-
-def ring_iou(a, b, n=256):
-    """IoU of two convex rings, sampled on a grid in the plane tangent at their common centre."""
-    v = _vec(a + b)
-    f, r, u = _frame(v.sum(0) / np.linalg.norm(v.sum(0)))
-    if (v @ f).min() < 0.05:
-        return 0.0
-    q = np.stack([v @ r / (v @ f), v @ u / (v @ f)], -1)
-    lo, hi = q.min(0), q.max(0)
-    grid = np.stack(np.meshgrid(*(np.linspace(lo[k], hi[k], n) for k in (0, 1))), -1).reshape(-1, 2)
-
-    def inside(pts):
-        eq = ConvexHull(pts).equations
-        return (grid @ eq[:, :2].T + eq[:, 2] <= 0).all(1)
-    ia, ib = inside(q[:len(a)]), inside(q[len(a):])
-    return float((ia & ib).sum() / max(1, (ia | ib).sum()))
 
 
 def proposal(seed, ring, made):
@@ -455,35 +430,13 @@ def proposal(seed, ring, made):
 
 
 def pano_shapes(entry, pieces):
-    """A pair wherever there is one. A row only at a mark that the prompting source has no shape for: on stripes that
-    source's shape is at least as good, so it is left to stand."""
-    out, has = [], {q['seed'] for q in entry.get('proposals', [])}
-    for s in entry.get('seeds', []):
-        got = shape_at((s['x'], s['y']), pieces)
-        if got and (got[1]['kind'] == 'pair' or s['id'] not in has):
-            out.append(proposal(s['id'], got[0], {'prompt': 'mark', **got[1]}))
-    free = []
-    for q in entry.get('proposals', []):
-        if q['seed'] is not None:
-            continue
-        got = shape_at(_xy(_vec(q['vertices']).sum(0)), pieces)
-        ring, made = got if got and got[1]['kind'] == 'pair' else (unwrap(q['vertices']), {'kind': 'component_unchanged', 'pieces': 0})
-        free.append((made['kind'] == 'component_unchanged', len(free), ring,
-                     {'prompt': 'vistas_component', **made, 'from': q['id']}))
-    kept = []
-    for f in sorted(free, key=lambda f: f[:2]):            # found shapes first, so an unchanged copy gives way
-        if all(ring_iou(f[2], k[2]) < SAME_CROSSWALK_IOU for k in kept):
-            kept.append(f)
-    return out + [proposal(None, f[2], f[3]) for f in sorted(kept, key=lambda f: f[1])]
+    """A proposal at each mark that lies between two lines."""
+    found = [(m['id'], shape_at((m['x'], m['y']), pieces)) for m in entry.get('seeds', [])]
+    return [proposal(sid, got[0], {'prompt': 'mark', **got[1]}) for sid, got in found if got]
 
 
 def shapes_document(prompts, pieces, source):
     """The outline_proposals/1 document for every pano of `prompts` (the same schema), from {pano_id: pieces}."""
-    if prompts.get('schema') != SCHEMA:
-        raise ValueError(f'the prompts file has schema {prompts.get("schema")!r}, expected {SCHEMA}')
-    gone = sum(i not in pieces for i in prompts['panos'])
-    if gone:
-        raise ValueError(f'{gone} of {len(prompts["panos"])} panos have no pieces file')
     marks = [s for s in prompts['sources'] if s['id'] == 'marks']
     panos = {i: {'mode': p.get('mode', 'seeded'), 'seeds': p.get('seeds', []), 'proposals': pano_shapes(p, pieces[i])}
              for i, p in prompts['panos'].items()}
@@ -509,10 +462,10 @@ class Sam:
 
     def pieces(self, img, view):
         """The pieces of paint of one rendered view."""
-        points = prompt_points(img, view)
+        h, torch, out = hat(img), self.torch, []
+        points = prompt_points(h, view)
         if not points:
             return []
-        torch, h, out = self.torch, hat(img), []
         found_low, found_score = [], []
         with torch.inference_mode():
             pixels = self.processor(images=img, return_tensors='pt')['pixel_values'].to(self.device)
@@ -533,10 +486,9 @@ class Sam:
             for k in distinct(low > 0, scores):
                 m = torch.nn.functional.interpolate(torch.from_numpy(low[k])[None, None], (view.size, view.size),
                                                     mode='bilinear', align_corners=False)[0, 0].numpy() > 0
-                if m.sum() >= MIN_AREA_PX and h[m].mean() >= MIN_MASK_HAT:
-                    p = piece_from_mask(m, view, scores[k], h[m].mean())
-                    if p['solid'] >= MIN_SOLID:
-                        out.append(p)
+                p = piece_from_mask(m, view, scores[k], h)
+                if p:
+                    out.append(p)
         return out
 
 
@@ -562,33 +514,40 @@ def sha256_file(path):
 def cmd_pieces(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    ids = Path(a.ids).read_text(encoding='utf-8').split()
+    ids = list(dict.fromkeys(Path(a.ids).read_text(encoding='utf-8').split()))
     params = {k: PARAMS[k] for k in list(PARAMS)[:list(PARAMS).index('camera_height_m')]}
-    params = json.loads(json.dumps(params))
-    todo = []
-    for i in ids:
-        f = out / f'{i}.json'
-        if f.exists() and json.loads(f.read_text(encoding='utf-8'))['params'] != params:
-            raise ValueError('the output folder holds pieces made with other settings; use a new one')
-        todo += [] if f.exists() else [i]
+    want = {'model': a.model, 'revision': a.revision, 'params': json.loads(json.dumps(params))}
+    done = {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in out.glob('*.json')}
+    if any(d[k] != want[k] for d in done.values() for k in want):
+        raise ValueError('the output folder holds pieces made with another model or other settings; use a new one')
+    images = {i: Path(a.images) / f'{i}.jpg' for i in ids}
+    for n, i in enumerate(ids, 1):                      # everything that can be refused, before the model loads
+        w, h = Image.open(images[i]).size
+        if w != 2 * h:
+            raise ValueError(f'image {n} is {w}x{h}, not 2:1')
+        if i in done and done[i]['image_sha256'] != sha256_file(images[i]):
+            raise ValueError(f'image {n} is not the one its pieces were made from')
+    todo = [i for i in ids if i not in done]
     sam = Sam(a.model, a.revision, a.device) if todo else None
     for n, i in enumerate(todo, 1):
-        t0, path = time.time(), Path(a.images) / f'{i}.jpg'
-        src = np.asarray(Image.open(path).convert('RGB'))
-        if src.shape[1] != 2 * src.shape[0]:
-            raise ValueError(f'image {n} is {src.shape[1]}x{src.shape[0]}, not 2:1')
+        t0 = time.time()
+        src = np.asarray(Image.open(images[i]).convert('RGB'))
         pieces = [p for v in views() for p in sam.pieces(v.render(src), v)]
-        doc = {'schema': 'sam_pieces/1', **sam.provenance, 'params': params, 'image_sha256': sha256_file(path),
-               'pieces': pieces}
+        doc = {'schema': 'sam_pieces/1', **sam.provenance, 'params': want['params'],
+               'image_sha256': sha256_file(images[i]), 'pieces': pieces}
         tmp = out / f'{i}.json.partial'
         tmp.write_text(json.dumps(doc) + '\n', encoding='utf-8', newline='\n')
-        tmp.rename(out / f'{i}.json')
+        tmp.replace(out / f'{i}.json')
         print(f'{n}/{len(todo)}: {len(pieces)} pieces, {time.time() - t0:.0f} s', flush=True)
 
 
 def cmd_shapes(a):
     prompts = json.loads(Path(a.prompts).read_text(encoding='utf-8'))
+    if prompts.get('schema') != SCHEMA:
+        raise ValueError(f'the prompts file has schema {prompts.get("schema")!r}, expected {SCHEMA}')
     files = [f for i in sorted(prompts['panos']) if (f := Path(a.pieces) / f'{i}.json').exists()]
+    if len(files) < len(prompts['panos']):
+        raise ValueError(f'{len(prompts["panos"]) - len(files)} of {len(prompts["panos"])} panos have no pieces file')
     docs = {f.stem: json.loads(f.read_text(encoding='utf-8')) for f in files}
     made = {json.dumps([d[k] for k in ('model', 'revision', 'params')]) for d in docs.values()}
     if len(made) != 1:
@@ -600,13 +559,9 @@ def cmd_shapes(a):
               'input_sha256': hashlib.sha256(listing.encode('utf-8')).hexdigest()}
     doc = shapes_document(prompts, {i: d['pieces'] for i, d in docs.items()}, source)
     Path(a.out).write_text(json.dumps(doc, indent=1) + '\n', encoding='utf-8', newline='\n')
-    n = {}
-    for p in doc['panos'].values():
-        for q in p['proposals']:
-            key = f'{q["made"]["prompt"]} {q["made"]["kind"]}'
-            n[key] = n.get(key, 0) + 1
-    print(f'{len(doc["panos"])} panos, {sum(len(p["seeds"]) for p in doc["panos"].values())} marks; shapes: '
-          + ', '.join(f'{k} {v}' for k, v in sorted(n.items())))
+    panos = doc['panos'].values()
+    print(f'{len(panos)} panos, {sum(len(p["seeds"]) for p in panos)} marks, '
+          f'{sum(len(p["proposals"]) for p in panos)} line pairs')
 
 
 def main(argv=None):
@@ -620,7 +575,7 @@ def main(argv=None):
     p.add_argument('--device', help='default: cuda, else mps, else cpu')
     p.set_defaults(func=cmd_pieces)
     q = sub.add_parser('shapes', help='group the pieces into outlines (no model)')
-    q.add_argument('--prompts', required=True, help='an outline_proposals/1 file: marks and unprompted shapes')
+    q.add_argument('--prompts', required=True, help='an outline_proposals/1 file: only its marks are used')
     q.add_argument('--pieces', required=True)
     q.set_defaults(func=cmd_shapes)
     for s in (p, q):
