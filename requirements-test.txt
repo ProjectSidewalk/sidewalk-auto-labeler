@@ -12,3 +12,4 @@ shapely
 streetlevel
 tqdm
 scikit-image
+scipy

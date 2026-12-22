@@ -47,6 +47,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
+- [Crosswalk outlines from SAM 2.1](#crosswalk-outlines-from-sam-21)
 - [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
@@ -1747,6 +1748,54 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
 ```
+
+## Crosswalk outlines from SAM 2.1
+
+```bash
+# OUTLINE SUGGESTIONS (issue 252), analysis-only: scripts/outline_sam.py writes an outline_proposals/1 file for the outline
+# ground-truth page: the two painted lines round a rater's mark, where SAM and flat-ground geometry find them. SAM
+# prompted for "the crosswalk" returns one stripe, the whole road, or the box it was given; prompted on every bright spot
+# it cuts out each painted line. The module docstring has the rules; the constants are at the top of the file.
+# Extras, not in requirements.txt: torch, transformers (tested: 2.16.0, 5.27.1, on an M1 Max).
+
+# 1. PIECES (model; MPS, CUDA or CPU). 20 views per pano, about 1 min per pano on an M1 Max. Resumable, one JSON per pano
+#    with the model revision, versions, settings and image sha256; a folder made with another model, other settings, an
+#    older version of the script (sam_pieces/1) or another image is refused. `shapes` still reads /1 folders.
+python scripts/outline_sam.py pieces --ids ids.txt --images <dir of pano.jpg> --out <pieces dir>
+
+# 2. SHAPES (no model, seconds). --prompts is an outline_proposals/1 file; only its marks are used.
+python scripts/outline_sam.py shapes --prompts marks.json --pieces <pieces dir> --out sam.json
+```
+
+There is a proposal only at a mark between two lines. Everywhere else (stripes, brick, upfront panos) the page falls back
+to its next source, so nothing another source made is labelled `sam21`. `made` holds how many pieces a shape was built
+from; a tool that reads only the schema drops it, and the proposal `id` joins back to this file.
+
+`on_stripes` only ever blocks a pair. Without it, 11 more of the 79 marks on the 30 panos below (24 QA, 55 pilot, at any
+distance) would get one, all on zebras and nearly all round a few of the stripes; 10 of them would replace a Vistas shape
+rated "accept". (Measured on those panos after the freeze: a reason to keep that rule, not a new result.)
+
+**Evidence so far: a model's by-eye ratings on 30 recall285 panos, one city.** "Accept" means the outline could be kept as
+it is; settings were frozen on 10 panos (QA) before the other 20 (pilot) were run. Pilot marks inside the range gate,
+Vistas alone against SAM pairs with Vistas elsewhere:
+
+| crosswalk type | marks | Vistas | SAM, then Vistas | gained / lost | exact two-sided sign test |
+|---|---|---|---|---|---|
+| two parallel lines | 16 | 1 | 6 | 5 / 0 | p = 0.0625 |
+| zebra or ladder | 17 | 12 | 11 | 0 / 1 | |
+| brick | 8 | 0 | 0 | 0 / 0 | |
+| other or unclear | 2 | 0 | 0 | 0 / 0 | |
+| all | 43 | 13 | 17 | 5 / 1 | p = 0.22 |
+
+The pilot points to a gain on two-line crosswalks that is not established, and 10 of those 16 still need a redraw. Of the
+10 SAM pairs, 6 were accepted. The QA panos also show 5 gained and 0 lost, but the settings were tuned on them and that
+rating was not blind. The rater, a model, also built the method, rated fast (at most 46 s for the 71 pilot tiles) and
+could tell a clean SAM hull from a Vistas grid blob. Four entries were corrected after the source key was opened, one from
+redraw to accept, on tiles both sources share. **Do not make `sam21` a page's lead source for real rating until the
+rater's timed pilot shows that it saves seconds.**
+
+Limits: flat ground at 2.6 m, white paint (a prompt is a spot brighter than its surroundings in all three channels), and
+nothing beyond about 55 m.
 
 ## Crosswalk harvest training labels
 
