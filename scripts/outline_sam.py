@@ -190,6 +190,8 @@ def prompt_points(img, view):
 def distinct(masks, scores):
     """Indices of the masks left when, best score first, any that overlaps a kept one by SAME_MASK_IOU is dropped:
     prompts on one stripe return one mask many times over."""
+    if not len(masks):
+        return []
     flat = masks.reshape(len(masks), -1).astype(np.float32)
     size = flat.sum(1)
     kept = []

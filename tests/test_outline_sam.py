@@ -66,6 +66,10 @@ def test_distinct_masks_keep_the_best_scored_copy():
     assert s.distinct(m, np.array([.8, .9, .75, .7])) == [1, 2, 3]
 
 
+def test_no_mask_left_is_no_piece_not_a_crash():
+    assert s.distinct(np.zeros((0, 256, 256), bool), np.zeros(0)) == []
+
+
 def test_two_lines_make_one_outline_round_both():
     lines = [ground_piece(0, 8, 10, .3, 0), ground_piece(0, 11, 10, .3, 2)]
     ring, how = s.shape_at(at(1, 9.5), lines)
