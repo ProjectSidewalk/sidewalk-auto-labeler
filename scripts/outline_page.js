@@ -732,6 +732,10 @@ function ogMount(cfg) {
   let flight = {active: true, endedAt: 0};
   let lastInput = null, unsavedMs = 0;
   const stage = $('og-stage'), vEl = $('og-viewer'), over = $('og-overlay'), stripC = $('og-strip-canvas');
+  // Pannellum focuses its container on every press. On a scrolled page that would scroll it between the press and the
+  // release, and the corner would land far from the click.
+  const focusViewer = vEl.focus.bind(vEl);
+  vEl.focus = () => focusViewer({preventScroll: true});
 
   const cpano = () => byId.get(current);
   const pano = () => ogPano(state, current);
@@ -968,7 +972,7 @@ function ogMount(cfg) {
     }
     if (['BUTTON', 'TEXTAREA', 'SUMMARY'].includes(tag)) {
       if (tag === 'BUTTON' && ev.repeat && ev.key === 'Enter') ev.preventDefault();      // a held Enter presses it once
-      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus({preventScroll: true}); return; }     // back to the shortcuts
+      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus(); return; }     // back to the shortcuts
     }
     const act1 = ogKeyAction(ev, {tag, drawing: !!(current && pano().draft), locked: !ready || locked(),
                                   arriving: !ready || arriving});
@@ -979,7 +983,7 @@ function ogMount(cfg) {
     const b = ev.target.closest && ev.target.closest('button[data-act]');
     if (b) actions[b.dataset.act]();
     if ((ev.detail > 0 && ev.target.closest && ev.target.closest('button, input[type=checkbox], summary')) || (b && b.disabled)) {
-      vEl.focus({preventScroll: true});
+      vEl.focus();
     }
   });
   $('og-done').addEventListener('change', () => { decide('done'); paint(); });
@@ -1056,7 +1060,7 @@ function ogMount(cfg) {
       if (!down || !down.hit) return;
       ev.stopPropagation();
       ev.preventDefault();
-      vEl.focus({preventScroll: true});
+      vEl.focus();
     }, {capture: true, passive: false});
   }
   vEl.addEventListener('pointermove', (ev) => {
@@ -1437,7 +1441,7 @@ function ogMount(cfg) {
         if (!waiting) $('og-status').textContent = '';
         act({type: 'open'}, false);
         lastInput = Date.now();
-        vEl.focus({preventScroll: true});
+        vEl.focus();
         const p = pano();
         if (p.draft) {
           itemKey = p.draft.key;

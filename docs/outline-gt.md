@@ -113,7 +113,8 @@ lines. Under `within_gate`, marks beyond the gate are listed as "not asked for" 
 The page's pure functions are tested under node. The page itself is checked by hand or by a script in a real browser
 before a rater sees it: drawing and the three ways to close, a corner drag that must not move the view, every key once,
 a held and a doubled Enter (one accept each), a press or click that is not taken (it must say why), Shift+D straight after
-the last decision, Enter with the item panned out of view (it must bring it back, not keep it), Shift+click on a line, Done
+the last decision, Enter with the item panned out of view (it must bring it back, not keep it), Shift+click on a line, a
+first click with the page scrolled and the viewer not focused (the page must stay still), Done
 refused while anything is open, a ring over the seam in the view and
 the strip, the overlay against a Pannellum hotspot (within 2 px), reload in mid-outline, a second tab, export / clear /
 import / export, keyboard only, 800 px wide, and every suggested shape by eye.
