@@ -48,6 +48,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
 - [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
+- [Outline ground truth](#outline-ground-truth)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -1791,6 +1792,31 @@ Refusals: a path with a `sealed` component, a record whose split is not `train`,
 that the grid does not reproduce, a recomputed projection count or position that differs from
 `panos.csv` / `cards.csv`, a det or vis card within 0.03 of any projection, and a negative within
 the trainer's 0.05 of a positive.
+
+## Outline ground truth
+
+```bash
+# OUTLINES (issue 252; docs/outline-gt.md): a page where the rater outlines every crosswalk of a panorama, starting from
+# suggested shapes. 1. Suggestions: earlier marks, shapes from segmenter paint at them, and anything else in the schema.
+python scripts/outline_proposals.py marks --export verdicts.json --ids ids.txt --out marks.json
+python scripts/outline_proposals.py vistas_grid --seeds marks.json --grids <dir of pano.png> --out vistas.json   # --seeded-only: none without a mark
+python scripts/outline_proposals.py merge vistas.json sam.json --out proposals.json                              # only with more than one source
+
+# 2. The page: a folder that opens from disk. It holds imagery, so build it outside the repo and never commit it.
+# --modes-seed draws the upfront panos (marks hidden, unprompted shapes shown); --shape-order names the preferred source,
+# --shape-seed draws that preference per pano. A rebuild with another rubric or other suggestions keeps saved work.
+python scripts/outline_gt.py build --ids ids.txt --images <dir of pano.jpg> --proposals proposals.json \
+    --rubric docs/outline-gt-rubric.md --sheet <name> --out <dir> --modes-seed <string> --upfront-fraction 0.35
+
+# A set whose evaluation is still running: counts only on stdout, shapes only at the rater's own marks, refusals
+# as docs/outline-gt.md "Sealed sets". --sealed-sources sam allows a shape source besides vistas_grid.
+python scripts/outline_proposals.py vistas_grid --sealed --seeds marks.json --grids <dir of pano.png> --out proposals.json
+python scripts/outline_gt.py build --sealed --ids ids.txt --images <earlier page's folder> --proposals proposals.json \
+    --rubric docs/outline-gt-rubric.md --sheet <name> --out <dir outside any git work tree>
+
+# 3. Counts from an export (no pano ids): pace, what became of each shape, marks vs outlines where marks were hidden.
+python scripts/outline_gt.py report <export.json> --marks verdicts.json --tol-deg 2.0
+```
 
 ## Tests
 

@@ -1,0 +1,55 @@
+{
+ "schema": "outline_gt/1",
+ "sheet": "t",
+ "items_sha256_16": "0123456789abcdef",
+ "label_type": "Crosswalk",
+ "question_id": "crosswalk_outline_v1",
+ "rubric_text": "**Outline** it.",
+ "rubric_sha256": "r1",
+ "judgment_kind": "outline",
+ "unit": "polygon",
+ "key": "pano+polygon",
+ "frame": "equirect_norm",
+ "edge": "great_circle",
+ "seam": "vertex x is unwrapped: continuous along the ring, first vertex in [0, 1); wrap with x mod 1",
+ "range_gate_deg": 5.625,
+ "exhaustive_scope": "within_gate",
+ "rater": "jonf",
+ "exported_at": "2001-09-09T01:50:00.000Z",
+ "n_panos": 2,
+ "n_done": 1,
+ "complete": false,
+ "shown_to_rater": ["prior_verdict", "rule_prediction"],
+ "build": {"builder_commit": "c", "code_sha256": {"outline_page.js": "j"}, "proposals_sha256": "p1", "images_sha256": "i", "config_sha256": "k"},
+ "proposal_sources": [{"id": "marks", "export_sha256": "m", "question": "q"}, {"id": "vistas_grid", "input_sha256": "g"}],
+ "idle_cap_ms": 30000,
+ "panos": {
+  "a": {
+   "source": "mapillary", "image_sha256": "ia", "width": 4096, "height": 2048, "mode": "seeded",
+   "done": true, "note": "wet road", "exhaustive_for": {"Crosswalk": "crosswalk_outline_v1"},
+   "opened_at": "2001-09-09T01:46:40.000Z", "active_ms": 2000, "visits": 1,
+   "seeds": [
+    {"id": "s1", "kind": "mark", "x": 0.42, "y": 0.575, "unsure": false, "status": "outlined", "polygon_id": "p1", "t_shown_ms": 900, "t_decided_ms": 5200, "rubric_sha256": "r1", "proposals_sha256": "p1"},
+    {"id": "s2", "kind": "mark", "x": 0.6, "y": 0.575, "unsure": true, "status": "outlined", "polygon_id": "p2", "t_shown_ms": 6000, "t_decided_ms": 51000, "rubric_sha256": "r1", "proposals_sha256": "p1"}
+   ],
+   "proposals": [
+    {"id": "v1", "source": "vistas_grid", "seed": "s1", "vertices": [[0.4, 0.55], [0.45, 0.55], [0.45, 0.6], [0.4, 0.6]], "status": "accepted", "polygon_id": "p1", "t_shown_ms": 900, "t_decided_ms": 5200, "rubric_sha256": "r1", "proposals_sha256": "p1"}
+   ],
+   "polygons": [
+    {"id": "p1", "vertices": [[0.4, 0.55], [0.45, 0.55], [0.45, 0.6], [0.4, 0.6]], "origin": "proposal", "proposal_id": "v1", "replaces": [], "seed": "s1", "flags": ["faded"], "reordered": false, "t_first_ms": 5200, "t_last_ms": 5200, "active_ms": 4300, "n_edits": 0, "rubric_sha256": "r1", "proposals_sha256": "p1"},
+    {"id": "p2", "vertices": [[0.58, 0.55], [0.62, 0.55], [0.62, 0.6]], "origin": "drawn", "proposal_id": null, "replaces": [], "seed": "s2", "flags": [], "reordered": false, "t_first_ms": 8000, "t_last_ms": 51000, "active_ms": 34000, "n_edits": 0, "rubric_sha256": "r1", "proposals_sha256": "p1"}
+   ]
+  },
+  "b": {
+   "source": "mapillary", "image_sha256": "ib", "width": 4096, "height": 2048, "mode": "upfront",
+   "done": false, "note": "", "exhaustive_for": {},
+   "opened_at": "2001-09-09T01:48:20.000Z", "active_ms": 0, "visits": 1,
+   "seeds": [],
+   "proposals": [
+    {"id": "v9", "source": "vistas_grid", "seed": null, "vertices": [[0.97, 0.55], [1.03, 0.55], [1.03, 0.6], [0.97, 0.6]], "status": "rejected", "polygon_id": null, "t_shown_ms": 1000, "t_decided_ms": 3000, "rubric_sha256": "r1", "proposals_sha256": "p1"}
+   ],
+   "polygons": []
+  }
+ },
+ "review_notes": {"summary": "fine"}
+}

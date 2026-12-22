@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<!-- Outline ground-truth page (issue 252), built by scripts/outline_gt.py: every OG_ placeholder (two underscores
+     each side) is filled in one pass. Vanilla JS; the only network fetch is Pannellum 2.5.7 from jsDelivr, with
+     integrity hashes. No detection, system, score or confidence is on this page. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>__OG_TITLE__</title>
+  <style>
+    [hidden] { display: none !important; }
+    body { font: 15px/1.45 system-ui, sans-serif; margin: .6rem 1.2rem 1.5rem; color: #1a1a1a; }
+    h1 { font-size: 1.25rem; margin: .2rem 0; }
+    h2 { font-size: 1.05rem; margin: .2rem 0; }
+    h3 { font-size: .95rem; margin: .6rem 0 .2rem; }
+    .og-rubric { border: 2px solid #2a6; border-radius: 6px; padding: .2rem .9rem; margin: .4rem 0; background: #f3fbf6; }
+    .og-rubric summary { font-weight: 600; cursor: pointer; }
+    .og-rubric p { margin: .4rem 0; max-width: 75rem; }
+    .og-bar { display: flex; gap: .4rem 1.1rem; align-items: center; flex-wrap: wrap; padding: .3rem 0; border-bottom: 1px solid #ccc; }
+    .og-banner { padding: .3rem .7rem; border: 2px solid #d9a400; background: #fff6dd; border-radius: 4px; }
+    .og-banner.og-error { border-color: #b00020; background: #fdecee; font-weight: 600; }
+    .og-layout { display: grid; grid-template-columns: 11rem minmax(0, 1fr) 17rem; gap: 1rem; margin-top: .5rem; }
+    #og-list, #og-items { list-style: none; padding: 0; margin: 0; overflow: auto; }
+    #og-list { max-height: 80vh; }
+    #og-list button, #og-items button { width: 100%; text-align: left; margin: 0 0 .25rem; padding: .25rem .5rem;
+                                        border: 2px solid #888; background: #f7f7f7; font-size: .88rem; }
+    #og-list button.og-isdone { border-color: #1d6b46; background: #e9f8f0; }
+    #og-list button[aria-current="true"], #og-items button[aria-pressed="true"] { outline: 3px solid #2456b3; outline-offset: -1px; font-weight: 600; }
+    @media (max-width: 1000px) {
+      .og-layout { grid-template-columns: 1fr; }
+      #og-list { max-height: 7.5rem; }
+    }
+    .og-stage { position: relative; height: 64vh; min-height: 20rem; background: #222; overflow: hidden; }
+    #og-viewer { position: absolute; inset: 0; }
+    #og-overlay { position: absolute; left: 0; top: 0; pointer-events: none; z-index: 2; }
+    .og-centre { position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; z-index: 3; opacity: .7; }
+    .og-centre::before, .og-centre::after { content: ""; position: absolute; background: #fff; box-shadow: 0 0 1px #000; }
+    .og-centre::before { left: 6px; top: 0; width: 2px; height: 14px; }
+    .og-centre::after { top: 6px; left: 0; height: 2px; width: 14px; }
+    /* crosshair to outline; pointer on an outline; hand only while Space is held */
+    #og-viewer .pnlm-grab, #og-viewer .pnlm-grabbing, #og-viewer .pnlm-dragfix { cursor: crosshair !important; }
+    .og-hot #og-viewer .pnlm-grab, .og-hot #og-viewer .pnlm-dragfix { cursor: pointer !important; }
+    .og-panmode #og-viewer .pnlm-grab, .og-panmode #og-viewer .pnlm-dragfix { cursor: grab !important; }
+    .og-panmode #og-viewer .pnlm-grabbing, .og-panmode #og-viewer .pnlm-grabbing .pnlm-dragfix { cursor: grabbing !important; }
+    .og-now { font-weight: 600; margin: 0; min-height: 1.45em; }
+    .og-status { margin: 0 0 .3rem; min-height: 1.45em; color: #444; }
+    .og-tools { display: flex; flex-wrap: wrap; gap: .3rem .4rem; margin: .25rem 0; align-items: center; }
+    .og-strip { position: relative; margin-top: .5rem; }
+    .og-strip img { width: 100%; height: auto; display: block; }
+    #og-strip-canvas { position: absolute; left: 0; top: 0; pointer-events: none; }
+    button { font: inherit; font-size: .9rem; padding: .25rem .6rem; }
+    button[aria-pressed="true"] { background: #dce8ff; border-color: #2456b3; }
+    kbd { font: 700 .8rem ui-monospace, monospace; border: 1px solid #999; border-radius: 3px; padding: 0 .3rem; background: #fff; color: #1a1a1a; }
+    .og-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    :focus-visible { outline: 3px solid #2456b3; outline-offset: 2px; }
+    textarea { width: 100%; box-sizing: border-box; font: 13px system-ui, sans-serif; }
+  </style>
+</head>
+<body>
+  <h1>__OG_TITLE__</h1>
+  <details class="og-rubric" id="og-rubric" open><summary>What to outline</summary>
+__OG_INTRO__
+  </details>
+  <div class="og-bar" role="region" aria-label="Progress and files">
+    <span id="og-progress" aria-live="polite">0 of __OG_N__ panoramas done</span>
+    <button type="button" id="og-export">Export outlines (JSON)</button>
+    <label>Load an export: <input type="file" id="og-import" accept="application/json,.json"></label>
+    <span id="og-banner" class="og-banner" role="status" hidden></span>
+  </div>
+  <p id="og-live" class="og-sr" aria-live="polite"></p>
+  <div class="og-layout">
+    <nav aria-label="Panoramas"><ol id="og-list"></ol></nav>
+    <main>
+      <h2 id="og-title">Panorama</h2>
+      <p class="og-now" id="og-now"></p>
+      <p class="og-status" id="og-status"></p>
+      <div class="og-stage" id="og-stage">
+        <div id="og-viewer" role="application" tabindex="0" aria-label="Panorama viewer. Arrow keys look around, plus and minus zoom. Click the corners of a crosswalk, or press m to put a corner at the centre; c closes the outline. Enter keeps a suggested shape, x says there is no crosswalk, n goes to the next."></div>
+        <canvas id="og-overlay" aria-hidden="true"></canvas>
+        <div class="og-centre" aria-hidden="true"></div>
+      </div>
+      <div class="og-tools" role="group" aria-label="Decide the current item">
+        <button type="button" id="og-b-accept" data-act="accept">Keep shape <kbd>Enter</kbd></button>
+        <button type="button" id="og-b-replace" data-act="replace">Redraw <kbd>r</kbd></button>
+        <button type="button" id="og-b-reject" data-act="reject">No crosswalk here <kbd>x</kbd></button>
+        <button type="button" id="og-b-toofar" data-act="toofar">Too far <kbd>t</kbd></button>
+        <button type="button" id="og-b-same" data-act="same">Same crosswalk as an outline <kbd>s</kbd></button>
+        <button type="button" id="og-b-next" data-act="next">Next to decide <kbd>n</kbd></button>
+      </div>
+      <div class="og-tools" role="group" aria-label="Draw and edit">
+        <button type="button" data-act="centre">Corner at centre <kbd>m</kbd></button>
+        <button type="button" id="og-b-unvertex" data-act="unvertex">Remove last corner <kbd>z</kbd></button>
+        <button type="button" id="og-b-close" data-act="close">Close outline <kbd>c</kbd></button>
+        <button type="button" id="og-b-cancel" data-act="cancel">Drop it <kbd>Esc</kbd></button>
+        <button type="button" id="og-b-delete" data-act="delete">Delete selected outline <kbd>Del</kbd></button>
+        <button type="button" id="og-b-undo" data-act="undo">Undo <kbd>u</kbd></button>
+      </div>
+      <div class="og-tools" role="group" aria-labelledby="og-flag-label">
+        <span id="og-flag-label">Mark <span id="og-flag-of">nothing selected</span> as:</span>
+        <button type="button" id="og-b-flag0" data-act="flag0" aria-pressed="false">faded <kbd>1</kbd></button>
+        <button type="button" id="og-b-flag1" data-act="flag1" aria-pressed="false">partly hidden <kbd>2</kbd></button>
+        <button type="button" id="og-b-flag2" data-act="flag2" aria-pressed="false">extent unsure <kbd>3</kbd></button>
+      </div>
+      <div class="og-tools" role="group" aria-label="Panorama">
+        <button type="button" data-act="pano-">Previous panorama <kbd>[</kbd></button>
+        <label><input type="checkbox" id="og-done"> <b>Done with this panorama</b> <kbd>Shift+D</kbd></label>
+        <button type="button" data-act="pano+">Next panorama <kbd>]</kbd></button>
+        <span><kbd>Shift</kbd>+click: a corner even on a line</span>
+      </div>
+      <div class="og-strip" id="og-strip" aria-hidden="true"><img id="og-strip-img" alt=""><canvas id="og-strip-canvas"></canvas></div>
+    </main>
+    <aside aria-label="On this panorama">
+      <h3>On this panorama</h3>
+      <ul id="og-items"></ul>
+      <label for="og-note">Note on this panorama (optional)</label>
+      <textarea id="og-note" rows="2"></textarea>
+      <label for="og-summary">Notes on the whole page (optional)</label>
+      <textarea id="og-summary" rows="3"></textarea>
+    </aside>
+  </div>
+  <script>
+__OG_JS__
+ogMount(__OG_CONFIG__);
+  </script>
+</body>
+</html>

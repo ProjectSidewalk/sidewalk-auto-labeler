@@ -1,0 +1,55 @@
+{
+ "_doc": "Hand-computed cases for outline_geom.py and scripts/outline_page.js (issue 252). x, y are fractions of the 2:1 equirect; pitch = 90 - 180 y, yaw = 360 x - 180. `why` is each value's derivation.",
+ "point_in_polygon": [
+  {"name": "seam quad", "ring": [[0.97, 0.55], [1.03, 0.55], [1.03, 0.60], [0.97, 0.60]],
+   "why": "the ring spans x 0.97 to 1.03, i.e. 0.97 to 1 and 0 to 0.03, so 0.5, 0.96 and 0.04 are outside",
+   "points": [[0.99, 0.575, true], [0.01, 0.575, true], [0.5, 0.575, false], [0.96, 0.575, false], [0.04, 0.575, false]]},
+  {"name": "concave", "ring": [[0.40, 0.55], [0.50, 0.55], [0.50, 0.65], [0.47, 0.65], [0.47, 0.60], [0.43, 0.60], [0.43, 0.65], [0.40, 0.65]],
+   "why": "a U open downwards: the notch is x 0.43 to 0.47 below y 0.60; (0.40, 0.60) lies on the left edge, a meridian",
+   "points": [[0.45, 0.63, false], [0.415, 0.63, true], [0.45, 0.57, true], [0.40, 0.60, true], [0.39, 0.60, false]]},
+  {"name": "stored past 1", "ring": [[1.0, 0.55], [1.2, 0.55], [1.2, 0.65], [1.0, 0.65]],
+   "why": "x 1.0 to 1.2 is x 0 to 0.2",
+   "points": [[0.1, 0.6, true], [0.3, 0.6, false]]},
+  {"name": "winds round the nadir", "ring": [[0.0, 0.75], [0.25, 0.75], [0.5, 0.75], [0.75, 0.75]],
+   "why": "four corners 45 deg down, 90 deg of yaw apart: the inside holds the nadir. Edge midpoints are atan(tan 45 / cos 45) = 54.74 deg down, y 0.8041, so (0.125, 0.79) is outside and (0.125, 0.82) inside",
+   "points": [[0.1, 0.95, true], [0.1, 0.6, false], [0.125, 0.79, false], [0.125, 0.82, true]]},
+  {"name": "winds the nadir over more than one turn of x", "ring": [[0.076, 0.609], [0.093, 0.601], [0.988, 0.79], [0.319, 0.802], [0.767, 0.646], [0.972, 0.579]],
+   "why": "checked on the plane tangent at the nadir, where great circles are straight lines: the point is 5.4 deg outside",
+   "points": [[0.07, 0.833, false], [0.5, 0.99, true]]}
+ ],
+ "distance_deg": [
+  {"name": "below a horizon edge", "ring": [[0.4, 0.45], [0.6, 0.45], [0.6, 0.5], [0.4, 0.5]], "point": [0.5, 0.505555556], "expected": 1.0, "tol": 0.05,
+   "why": "the horizon is a great circle; the point is 1 deg (1/180 of the height) below it"},
+  {"name": "60 deg down", "ring": [[0.5, 0.8], [0.55, 0.8], [0.55, 0.9], [0.5, 0.9]], "point": [0.488888889, 0.833333333], "expected": 1.9988, "tol": 0.01,
+   "why": "4 deg of yaw from a meridian edge at 60 deg down: asin(cos 60 * sin 4) = 1.9988; flat x, y maths says 4"},
+  {"name": "inside", "ring": [[0.97, 0.55], [1.03, 0.55], [1.03, 0.60], [0.97, 0.60]], "point": [0.0, 0.575], "expected": 0.0, "tol": 0.0,
+   "why": "inside is 0"}
+ ],
+ "arc_midpoint": {"edge": [[0.375, 0.537222222], [0.625, 0.537222222]], "x": 0.5, "depression_deg": 9.43, "tol": 0.02,
+  "why": "a 90 deg wide edge 6.7 deg down: atan(tan 6.7 / cos 45) = 9.43, not 6.7"},
+ "opposite_sides": {"ring": [[0.3889, 0.4444], [0.6111, 0.5556], [0.8889, 0.4444], [0.1111, 0.5556]],
+  "why": "edges 1 and 3 lie on great circles that meet at x 0.5 and x 0 on the horizon; edge 1 passes the first point and edge 3 the second, so they never touch"},
+ "bowtie": {"ring": [[0.4, 0.6], [0.5, 0.7], [0.5, 0.6], [0.4, 0.7]], "simple": [[0.4, 0.6], [0.5, 0.6], [0.5, 0.7], [0.4, 0.7]],
+  "why": "edges 1 and 3 are the two diagonals of the quad"},
+ "unwrap": [
+  {"in": [[0.97, 0.55], [0.03, 0.55], [0.03, 0.6], [0.97, 0.6]], "out": [[0.97, 0.55], [1.03, 0.55], [1.03, 0.6], [0.97, 0.6]], "why": "0.97 to 0.03 is +0.06 the short way"},
+  {"in": [[0.02, 0.55], [0.98, 0.55], [0.98, 0.6]], "out": [[0.02, 0.55], [-0.02, 0.55], [-0.02, 0.6]], "why": "0.02 to 0.98 is -0.04 the short way"}
+ ],
+ "iou": [
+  {"a": [[0.4, 0.55], [0.5, 0.55], [0.5, 0.6], [0.4, 0.6]], "b": [[0.4, 0.55], [0.5, 0.55], [0.5, 0.6], [0.4, 0.6]], "expected": 1.0, "tol": 1e-9, "why": "the same ring"},
+  {"a": [[0.4, 0.55], [0.5, 0.55], [0.5, 0.6], [0.4, 0.6]], "b": [[0.6, 0.55], [0.7, 0.55], [0.7, 0.6], [0.6, 0.6]], "expected": 0.0, "tol": 0.0, "why": "disjoint"},
+  {"a": [[0.95, 0.55], [1.05, 0.55], [1.05, 0.6], [0.95, 0.6]], "b": [[0.0, 0.55], [0.1, 0.55], [0.1, 0.6], [0.0, 0.6]], "expected": 0.3333, "tol": 0.02, "why": "each 0.1 wide, 0.05 shared, over the seam: 0.05 / 0.15"},
+  {"a": [[0.4, 0.5], [0.41, 0.5], [0.41, 0.9], [0.4, 0.9]], "b": [[0.4, 0.5], [0.41, 0.5], [0.41, 0.7], [0.4, 0.7]], "expected": 0.618, "tol": 0.005, "why": "solid angle, not x, y area: sin 36 / sin 72, against 0.5 for the rows alone"}
+ ],
+ "project": {"width": 800, "height": 600,
+  "why": "hfov 90 puts the image plane 400 px from the eye, so a point at tangent offsets (r, u) lands on (400 + 400 r, 300 - 400 u)",
+  "cases": [
+   {"view": {"pitch": 0, "yaw": 0, "hfov": 90}, "pitch": 0, "yaw": 0, "xy": [400, 300]},
+   {"view": {"pitch": 0, "yaw": 0, "hfov": 90}, "pitch": 0, "yaw": 45, "xy": [800, 300]},
+   {"view": {"pitch": 0, "yaw": 0, "hfov": 90}, "pitch": -45, "yaw": 0, "xy": [400, 700]},
+   {"view": {"pitch": 0, "yaw": 0, "hfov": 90}, "pitch": 0, "yaw": 180, "xy": null},
+   {"view": {"pitch": -30, "yaw": 90, "hfov": 90}, "pitch": -30, "yaw": 90, "xy": [400, 300]},
+   {"view": {"pitch": -30, "yaw": 90, "hfov": 90}, "pitch": 0, "yaw": 90, "xy": [400, 69.0599], "why": "300 - 400 tan 30"},
+   {"view": {"pitch": -30, "yaw": 90, "hfov": 90}, "pitch": -20.7048, "yaw": 139.1066, "xy": [800, 300], "why": "forward + right: vertical -0.5 / sqrt 2, yaw offset atan(1 / cos 30)"}
+  ]}
+}
