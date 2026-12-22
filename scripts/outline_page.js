@@ -25,6 +25,9 @@ const OG_INPUT_LOCK_MS = 400;     // deciding keys and buttons stay off this lon
 const OG_FLIGHT_MS = 300;
 const OG_UNDO_MAX = 50;
 const OG_HIT_PX = 8;
+const OG_LOADING = 'Still opening this panorama, so that was not counted.';
+const OG_WAIT = 'Not counted: the view was still moving. Press it again.';
+const OG_BUSY = 'Finish the outline first (c closes it, Esc drops it).';
 const OG_OPENING = {pitch: -10, yaw: 0, hfov: 100};
 const OG_MIN_HFOV = 15;
 const OG_CAMERA_HEIGHT_M = 2.6;   // only to pick a zoom for a mark that has no shape
@@ -120,15 +123,15 @@ function ogPointInPolygon(vertices, x, y) {
   const first = path[0], last = path[path.length - 1];
   if (Math.abs(last[0] - first[0]) >= 0.5) path = path.concat([[last[0], 1], [first[0], 1], first]);
   const wx = ogWrap(x);
-  for (const px of [wx - 1, wx, wx + 1, wx + 2]) {
-    let inside = false;
+  let lo = Infinity, hi = -Infinity, inside = false;      // the parity over all copies: a ring can span more than one turn
+  for (const q of path) { lo = Math.min(lo, q[0]); hi = Math.max(hi, q[0]); }
+  for (let px = wx + Math.floor(lo - wx); px <= hi + 1; px += 1) {
     for (let i = 1; i < path.length; i++) {
       const [x1, y1] = path[i - 1], [x2, y2] = path[i];
       if ((y1 > y) !== (y2 > y) && px < x1 + (y - y1) * (x2 - x1) / (y2 - y1)) inside = !inside;
     }
-    if (inside) return true;
   }
-  return false;
+  return inside;
 }
 
 /** Whether two edges that share no vertex cross. */
@@ -199,6 +202,13 @@ function ogFitPoint(x, y) {
   const look = ogFromXY(x, y);
   const t = Math.tan(Math.max(2, -look.pitch) * OG_RAD) / OG_CAMERA_HEIGHT_M;     // 1 / ground distance
   return {pitch: look.pitch, yaw: look.yaw, hfov: Math.max(30, ogClampHfov(2 * Math.atan(2 * 5 * t) / OG_RAD))};
+}
+/** Whether an item is on screen: its centre is, or the middle of the view lies in its shape. */
+function ogInView(item, view) {
+  const c = ogFromXY(item.x, item.y), at = ogProject(c.pitch, c.yaw, view);
+  if (at && at[0] >= 0 && at[0] <= view.width && at[1] >= 0 && at[1] <= view.height) return true;
+  const mid = ogToXY(view.pitch, view.yaw);
+  return !!item.vertices && ogPointInPolygon(item.vertices, mid[0], mid[1]);
 }
 function ogClampHfov(h) {
   return Math.min(OG_OPENING.hfov, Math.max(OG_MIN_HFOV, h));
@@ -329,7 +339,7 @@ function ogApply(state, a, cfg) {
     p.draft = {key: it ? it.key : null, replace, vertices: [], flags: flags(a.flags), t_first_ms: t, t_last_ms: t,
                active_ms: sinceShown(it)};
   };
-  const busy = 'Finish the outline first (c closes it, Esc drops it).';
+  const busy = OG_BUSY;
 
   switch (a.type) {
     case 'open':
@@ -498,11 +508,17 @@ const OG_VIEW_KEYS = {arrowleft: 'left', arrowright: 'right', arrowup: 'up', arr
 const OG_DECIDING = new Set(['accept', 'reject', 'replace', 'toofar', 'same', 'next', 'done', 'flag0', 'flag1', 'flag2']);
 
 /**
- * The action a keydown asks for, or null. ctx = {tag (of the focused element), drawing, locked}.
- * Only look and zoom keys repeat. With a control focused every key is the control's own.
+ * The action a keydown asks for, or null. ctx = {tag (of the focused element), drawing, locked, arriving}.
+ * Only look and zoom keys repeat. With a control focused every key is the control's own. A new press of a shortcut
+ * that cannot be taken gives 'wait' or 'focused', so that the page says so. Done has no suggestion under it, so it
+ * waits only while a panorama opens (arriving).
  */
 function ogKeyAction(ev, ctx) {
-  if (['BUTTON', 'INPUT', 'TEXTAREA', 'SELECT', 'A', 'SUMMARY'].includes(ctx.tag)) return null;
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(ctx.tag)) return null;
+  if (['BUTTON', 'A', 'SUMMARY'].includes(ctx.tag)) {
+    const its = ['Enter', 'Escape'].includes(ev.key) || OG_VIEW_KEYS[String(ev.key).toLowerCase()];     // arrows scroll the page
+    return !its && !ev.repeat && ogKeyAction(ev, {tag: ''}) ? 'focused' : null;
+  }
   const k = String(ev.key).toLowerCase();
   if (ev.altKey) return null;
   if (ev.ctrlKey || ev.metaKey) return k === 'z' && !ev.shiftKey && !ev.repeat ? 'undo' : null;
@@ -510,10 +526,32 @@ function ogKeyAction(ev, ctx) {
   if (ev.repeat) return null;
   const act = k === 'd' && ev.shiftKey ? 'done' : OG_KEYS[k] || null;
   if (OG_DECIDING.has(act)) {
-    if (ctx.locked) return null;
+    if (act === 'done' ? ctx.arriving : ctx.locked) return 'wait';
     if (ctx.drawing && !act.startsWith('flag')) return 'drawing';     // say how to finish; decide nothing
   }
   return act;
+}
+
+/**
+ * What a press and release on the panorama does: {act, msg}, act one of 'vertex', 'close', 'outline', 'item', null.
+ * c = {ready, moved (px), ms, pan (Space held), flying, twice (same spot again), shift, corners (of the outline in
+ * progress), hit (kind of thing under the press)}. Shift+click is always a corner. A click that does nothing gives msg.
+ */
+function ogClick(c) {
+  const none = (msg) => ({act: null, msg});
+  if (!c.ready) return none(OG_LOADING);
+  if (c.moved > 5) return none('');                      // he looked round
+  if (c.pan) return none('Space is for looking round: let go of it to put a corner.');
+  if (c.flying) return none('Click not counted: the view was still moving. Click again.');
+  if (c.ms >= 800) return none('Held too long for a click, so no corner. Click again.');
+  if (c.twice) {                                         // the second press of a double-click never adds a corner
+    if (c.corners >= 3) return {act: 'close', msg: ''};
+    return none(c.hit && !c.corners ? '' : 'Clicked twice on one spot: counted once.');
+  }
+  if (c.shift || !c.hit) return {act: 'vertex', msg: ''};
+  if (c.hit === 'first') return {act: 'close', msg: ''};
+  if (c.hit === 'corner') return none('Drag that corner to move it. For a new corner here, Shift+click.');
+  return {act: c.hit, msg: ''};
 }
 
 /** Whether a Space keydown means "pan" and not the focused control's own use of it. */
@@ -688,7 +726,9 @@ function ogMount(cfg) {
   let itemKey = null;                // the item the page flew to
   let selected = null;               // polygon id
   let itemFlags = [];                // flags set on the current item before it has an outline
-  let viewer = null, ready = false;
+  let viewer = null, ready = false, arriving = true;      // arriving: this panorama has not come to rest yet
+  let waiting = false;               // a press was refused because the view was moving: say when it will count
+  let turnedFrom = null;             // the item that was current before a click on another suggestion's line
   let flight = {active: true, endedAt: 0};
   let lastInput = null, unsavedMs = 0;
   const stage = $('og-stage'), vEl = $('og-viewer'), over = $('og-overlay'), stripC = $('og-strip-canvas');
@@ -707,6 +747,7 @@ function ogMount(cfg) {
   }
   function announce(msg) {
     if (!msg) return;
+    waiting = false;
     $('og-status').textContent = msg;
     $('og-live').textContent = '';
     setTimeout(() => { $('og-live').textContent = msg; }, 30);
@@ -730,6 +771,7 @@ function ogMount(cfg) {
     unsavedMs = 0;
     if (selected && !polygon(selected)) selected = null;
     banner('This page changed in another tab, and this tab now shows that work. Use one tab only.', false);
+    $('og-status').textContent = '';
     if (current) paint();
     return true;
   }
@@ -786,12 +828,16 @@ function ogMount(cfg) {
   const locked = () => ogLocked(flight, performance.now());
   const aspect = () => vEl.clientWidth / Math.max(1, vEl.clientHeight);
 
+  function flyTo(it) {
+    fly(it.kind === 'proposal' ? ogFitView(it.vertices, aspect()) : ogFitPoint(it.x, it.y));
+  }
   function goTo(it) {
     itemKey = it.key;
+    turnedFrom = null;
     itemFlags = [];
     selected = it.polygon_id;
     if (it.status === 'undecided') act({type: 'shown', key: it.key}, false);
-    fly(it.kind === 'proposal' ? ogFitView(it.vertices, aspect()) : ogFitPoint(it.x, it.y));
+    flyTo(it);
     paint();
   }
   /** To the next undecided item after the current one (wrapping), or back to the opening view. */
@@ -799,7 +845,7 @@ function ogMount(cfg) {
     const all = items(), at = all.findIndex((it) => it.key === itemKey);
     const next = all.slice(at + 1).concat(all.slice(0, at + 1)).find((it) => it.status === 'undecided');
     if (next) { goTo(next); return true; }
-    itemKey = null;
+    itemKey = turnedFrom = null;
     itemFlags = [];
     if (!keepView) { selected = null; fly(OG_OPENING); }
     paint();
@@ -807,16 +853,22 @@ function ogMount(cfg) {
   }
 
   // ---- decisions (from keys and buttons alike)
+  function wait() { announce(ready && !arriving ? OG_WAIT : OG_LOADING); waiting = true; }
   function decide(type) {
-    if (!viewer || !ready || locked()) return;
+    if (!viewer || !ready || (type === 'done' ? arriving : locked())) { wait(); return; }
     const it = openItem();
     if (type === 'done') {
       act({type: 'done', done: !pano().done});
       return;
     }
     if (type === 'next') {
-      if (pano().draft) { announce('Finish the outline first (c closes it, Esc drops it).'); return; }
+      if (pano().draft) { announce(OG_BUSY); return; }
       if (!goNext()) announce('Nothing left to decide here: scan for missed crosswalks, then Shift+D.');
+      return;
+    }
+    if (it && !pano().draft && !ogInView(it, viewNow())) {      // decide nothing he cannot see
+      flyTo(it);
+      announce(`${it.label} was out of view, so nothing was decided. Here it is: press again.`);
       return;
     }
     if (type === 'replace') {
@@ -833,7 +885,7 @@ function ogMount(cfg) {
     if (act(a).ok) goNext();
   }
   function setFlag(i) {
-    if (locked()) return;
+    if (!ready || locked()) { wait(); return; }
     const f = OG_FLAGS[i];
     if (pano().draft) act({type: 'draftflag', flag: f});
     else if (selected) act({type: 'flag', polygon: selected, flag: f});
@@ -886,11 +938,12 @@ function ogMount(cfg) {
     toofar: () => decide('toofar'), same: () => decide('same'), next: () => decide('next'), done: () => decide('done'),
     flag0: () => setFlag(0), flag1: () => setFlag(1), flag2: () => setFlag(2),
     drawing: () => announce('An outline is in progress: c closes it, Esc drops it.'),
+    wait, focused: () => announce('A button has the keyboard: Esc gives it back to the panorama.'),
     close: () => closeDraft(),
-    centre: () => { if (ready && !flight.active) addVertex(viewer.getPitch(), viewer.getYaw()); },
+    centre: () => { if (ready && !flight.active) addVertex(viewer.getPitch(), viewer.getYaw()); else wait(); },
     unvertex: () => act({type: 'unvertex'}),
     cancel: () => { if (pano().draft) act({type: 'cancel'}); else { selected = null; paint(); } },
-    delete: () => { if (!pano().draft && act({type: 'delete', polygon: selected}).ok) { selected = null; paint(); } },
+    delete: () => { if (pano().draft) announce(OG_BUSY); else if (act({type: 'delete', polygon: selected}).ok) { selected = null; paint(); } },
     undo: undoOne, 'pano+': () => step(1), 'pano-': () => step(-1),
     left: () => look(-1, 0), right: () => look(1, 0), up: () => look(0, 1), down: () => look(0, -1),
     in: () => zoom(1 / 1.15), out: () => zoom(1.15),
@@ -907,18 +960,18 @@ function ogMount(cfg) {
 
   // ---- keyboard. A pointer click on a button hands the keys back to the panorama.
   document.addEventListener('keydown', (ev) => {
-    const el = ev.target, tag = (el && el.tagName) || '';
+    const el = ev.target, tag = el && el.type === 'checkbox' ? 'BUTTON' : (el && el.tagName) || '';
     if (ev.key === ' ') {
       if (panMode) { ev.preventDefault(); return; }
       if (!ev.repeat && ogSpacePans({overViewer, tag})) { ev.preventDefault(); setPan(true); }
       return;
     }
-    if (tag === 'BUTTON' || tag === 'TEXTAREA') {
+    if (['BUTTON', 'TEXTAREA', 'SUMMARY'].includes(tag)) {
       if (tag === 'BUTTON' && ev.repeat && ev.key === 'Enter') ev.preventDefault();      // a held Enter presses it once
-      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus({preventScroll: true}); }     // back to the shortcuts
-      return;
+      if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus({preventScroll: true}); return; }     // back to the shortcuts
     }
-    const act1 = ogKeyAction(ev, {tag, drawing: !!(current && pano().draft), locked: !ready || locked()});
+    const act1 = ogKeyAction(ev, {tag, drawing: !!(current && pano().draft), locked: !ready || locked(),
+                                  arriving: !ready || arriving});
     if (act1) { ev.preventDefault(); actions[act1](); }
     else if (ev.key === 'Backspace' && !['INPUT', 'TEXTAREA'].includes(tag)) ev.preventDefault();
   });
@@ -989,7 +1042,8 @@ function ogMount(cfg) {
   vEl.addEventListener('pointerdown', (ev) => {
     if (onChrome(ev)) { down = null; return; }
     const p = local(ev);
-    down = {x: ev.clientX, y: ev.clientY, t: Date.now(), hit: ev.button === 0 ? hit(p) : null, flying: flight.active};
+    down = {x: ev.clientX, y: ev.clientY, t: Date.now(), shift: ev.shiftKey, flying: flight.active,
+            hit: ev.button === 0 && !ev.shiftKey ? hit(p) : null};       // Shift+click: a corner, whatever is there
     endFlight();                                     // Pannellum stops moving on a press
     if (down.hit && down.hit.kind === 'corner') {
       drag = {id: down.hit.id, index: down.hit.index, xy: null, t: Date.now()};
@@ -1015,7 +1069,7 @@ function ogMount(cfg) {
       }
       return;
     }
-    if (!down) stage.classList.toggle('og-hot', !!hit(mouse));
+    if (!down) stage.classList.toggle('og-hot', !ev.shiftKey && !!hit(mouse));
   }, true);
   vEl.addEventListener('pointercancel', () => { drag = null; down = null; dirty = true; }, true);
   vEl.addEventListener('pointerup', (ev) => {
@@ -1024,30 +1078,34 @@ function ogMount(cfg) {
       drag = null;
       down = null;
       if (g.xy) act({type: 'edit', polygon: g.id, index: g.index, x: g.xy[0], y: g.xy[1], ms: Date.now() - g.t});
+      else announce(ogClick({ready, moved: 0, hit: 'corner'}).msg);
       dirty = true;
       return;
     }
-    if (!down || !viewer || !ready) return;
+    if (!down) return;
     const was = down, moved = Math.hypot(ev.clientX - was.x, ev.clientY - was.y);
     down = null;
-    if (moved > 5 || Date.now() - was.t >= 800 || ev.button !== 0 || panMode || was.flying || onChrome(ev)) return;
+    if (ev.button !== 0 || onChrome(ev)) return;
     const twice = lastClick && Date.now() - lastClick.t < 600 && Math.hypot(ev.clientX - lastClick.x, ev.clientY - lastClick.y) < 5;
-    lastClick = {x: ev.clientX, y: ev.clientY, t: Date.now()};
-    const d = pano().draft;
-    if (twice) {                                     // the second press of a double-click never adds a corner
-      if (d && d.vertices.length >= 3) closeDraft();
-      return;
-    }
-    const h = was.hit;
-    if (h && h.kind === 'first') closeDraft();
-    else if (h && h.kind === 'outline') { selected = h.id; paint(); announce(`Outline ${h.id.slice(1)} selected.`); }
-    else if (h && h.kind === 'item') {
+    const d = pano().draft, h = was.hit;
+    const does = ogClick({ready: !!viewer && ready, moved, ms: Date.now() - was.t, pan: panMode, flying: was.flying, twice,
+                          shift: was.shift, corners: d ? d.vertices.length : 0, hit: h && h.kind});
+    if (does.act) lastClick = {x: ev.clientX, y: ev.clientY, t: Date.now()};
+    announce(does.msg);
+    if (does.act === 'close') closeDraft();
+    else if (does.act === 'outline') {
+      selected = h.id;
+      paint();
+      announce(`Outline ${h.id.slice(1)} selected, no corner added. For a corner here, Shift+click.`);
+    } else if (does.act === 'item') {
+      if (h.key !== itemKey) turnedFrom = itemKey;
       itemKey = h.key;
       itemFlags = [];
       selected = null;
       act({type: 'shown', key: h.key}, false);
-      announce(`${item().label} is the current item.`);
-    } else if (!h) {
+      if (item()) announce(`${item().label} is the current item, no corner added. For a corner here, Shift+click.`);
+    } else if (does.act === 'vertex') {
+      if (was.shift && !d && turnedFrom) { itemKey = turnedFrom; turnedFrom = null; }     // he meant this corner all along
       const c = viewer.mouseEventToCoords(ev);
       addVertex(c[0], c[1]);
     }
@@ -1209,6 +1267,8 @@ function ogMount(cfg) {
       flight.still = k === lastView ? flight.still + 1 : 0;
       if (flight.still >= 2) endFlight();
     }
+    if (arriving && !locked()) arriving = false;
+    if (waiting && !locked()) announce('Ready. Press it again.');
     if (dirty) drawStrip();
     if (dirty || k !== lastView) drawView();
     dirty = false;
@@ -1290,7 +1350,8 @@ function ogMount(cfg) {
   }
   $('og-items').addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
-    if (!b || pano().draft) return;
+    if (!b) return;
+    if (pano().draft) { announce(OG_BUSY); return; }
     if (b.dataset.reopen) {
       if (act({type: 'reopen', key: b.dataset.reopen}).ok) goTo(items().find((q) => q.key === b.dataset.reopen));
       return;
@@ -1352,6 +1413,8 @@ function ogMount(cfg) {
     if (current && current !== id) save();
     current = id;
     ready = false;
+    arriving = true;
+    turnedFrom = null;
     flight = {active: true, endedAt: 0, startedAt: Infinity, still: 0};
     itemKey = selected = drag = down = null;
     itemFlags = [];
@@ -1371,7 +1434,7 @@ function ogMount(cfg) {
       v.on('load', () => {
         if (viewer !== v) return;
         ready = true;
-        $('og-status').textContent = '';
+        if (!waiting) $('og-status').textContent = '';
         act({type: 'open'}, false);
         lastInput = Date.now();
         vEl.focus({preventScroll: true});
@@ -1462,7 +1525,7 @@ function ogMount(cfg) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = {ogNewer, OG_FLAGS, OG_INPUT_LOCK_MS, OG_UNDO_MAX, ogToXY, ogFromXY, ogUnwrap, ogDensify, ogPointInPolygon,
+  module.exports = {ogNewer, ogClick, ogInView, OG_FLAGS, OG_INPUT_LOCK_MS, OG_UNDO_MAX, ogToXY, ogFromXY, ogUnwrap, ogDensify, ogPointInPolygon,
                     ogSelfIntersects, ogReorderConvex, ogProject, ogFitView, ogFitPoint, ogInitState, ogItems,
                     ogUndecidedItems, ogActiveMs, ogApply, ogSnapshot, ogRestore, ogLocked, ogKeyAction, ogSpacePans,
                     ogKey, ogLoad, ogSave, ogDrift, ogExport, ogImport, ogExportName};

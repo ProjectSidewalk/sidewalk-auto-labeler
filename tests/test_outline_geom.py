@@ -15,6 +15,15 @@ def test_point_in_polygon(c):
         assert og.point_in_polygon(c['ring'], x, y) is want, (x, y)
 
 
+def test_a_point_on_any_edge_or_corner_is_inside():
+    ring = [[.31, .55], [.47, .56], [.45, .66], [.33, .64]]
+    for k, (a, b) in enumerate(zip(ring, ring[1:] + ring[:1])):
+        assert og.point_in_polygon(ring, *a), k
+        dense = og.densify([a, b, b])
+        x, y = dense[len(dense) // 4]                 # on the arc a-b
+        assert og.point_in_polygon(ring, x, y), k
+
+
 @pytest.mark.parametrize('c', CASES['distance_deg'], ids=lambda c: c['name'])
 def test_distance_deg(c):
     assert og.distance_deg(c['ring'], *c['point']) == pytest.approx(c['expected'], abs=c['tol'])
@@ -37,6 +46,7 @@ def test_unwrap():
 def test_bowtie_is_reordered():
     b = CASES['bowtie']
     assert og.self_intersects(b['ring']) and not og.self_intersects(b['simple'])
+    assert not og.self_intersects(CASES['opposite_sides']['ring'])
     fixed = og.reorder_convex(b['ring'])
     assert not og.self_intersects(fixed)
     assert sorted(map(tuple, fixed)) == sorted(map(tuple, b['ring'])) and fixed[0] == b['ring'][0]

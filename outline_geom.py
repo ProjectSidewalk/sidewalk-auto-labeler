@@ -128,7 +128,8 @@ def point_in_polygon(vertices, x, y):
     path = _closed(densify(vertices))
     lo, hi = min(p[0] for p in path), max(p[0] for p in path)
     x = wrap(x)
-    return any(_even_odd(path, x + k, y) for k in range(math.floor(lo - x), math.ceil(hi - x) + 1))
+    # The parity over all copies of the point, not `any`: a ring can span more than one turn of x and overlap itself.
+    return sum(_even_odd(path, x + k, y) for k in range(math.floor(lo - x), math.ceil(hi - x) + 1)) % 2 == 1
 
 
 def distance_deg(vertices, x, y):
@@ -179,15 +180,19 @@ def reorder_convex(vertices):
 
 
 def _spans(path, y):
-    """The x intervals of the row y inside a closed path, folded into [0, 1]."""
+    """The x intervals of the row y inside a closed path, folded into [0, 1]; where two folds overlap they cancel."""
     xs = sorted(x1 + (y - y1) * (x2 - x1) / (y2 - y1)
                 for (x1, y1), (x2, y2) in zip(path, path[1:]) if (y1 > y) != (y2 > y))
     out = []
     for a, b in zip(xs[::2], xs[1::2]):
         k = math.floor(a)
         a, b = a - k, b - k
-        out += [(a, min(b, 1.0))] + ([(0.0, b - 1.0)] if b > 1 else [])
-    return out
+        while b > 1:
+            out += [a, 1.0]
+            a, b = 0.0, b - 1.0
+        out += [a, b]
+    out.sort()
+    return list(zip(out[::2], out[1::2]))
 
 
 def iou(a, b, step_deg=0.1):

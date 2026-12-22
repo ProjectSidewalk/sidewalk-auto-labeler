@@ -36,7 +36,7 @@ function run(state, steps, id = 'a', cfg = CFG) {
   }
   return state;
 }
-const refuse = (state, a) => { const r = og.ogApply(state, {id: 'a', now: T0, ...a}, CFG); assert.ok(!r.ok); assert.equal(r.state, state); return r.msg; };
+const refuse = (state, a, cfg = CFG) => { const r = og.ogApply(state, {id: 'a', now: T0, ...a}, cfg); assert.ok(!r.ok); assert.equal(r.state, state); return r.msg; };
 const draw = (ring, t = 0, key) => ring.map(([x, y]) => [{type: 'vertex', x, y, key}, t]).concat([[{type: 'close'}, t]]);
 const opened = run(og.ogInitState(), [[{type: 'open'}, 0]]);
 const full = () => {
@@ -77,6 +77,7 @@ for (const c of CASES.point_in_polygon) for (const [x, y, want] of c.points) ass
 for (const c of CASES.unwrap) og.ogUnwrap(c.in).forEach((p, i) => { close(p[0], c.out[i][0], 1e-9, 'x'); assert.equal(p[1], c.out[i][1]); });
 const m = CASES.arc_midpoint, mid = og.ogDensify(m.edge.concat([[.5, .9]])).filter((p) => Math.abs(p[0] - m.x) < .002).sort((a, b) => a[1] - b[1])[0];
 close((mid[1] - .5) * 180, m.depression_deg, m.tol, 'arc');
+assert.ok(!og.ogSelfIntersects(CASES.opposite_sides.ring));
 assert.ok(og.ogSelfIntersects(CASES.bowtie.ring) && !og.ogSelfIntersects(CASES.bowtie.simple));
 const fixed = og.ogReorderConvex(CASES.bowtie.ring);
 assert.ok(!og.ogSelfIntersects(fixed));
@@ -126,6 +127,8 @@ assert.deepEqual([s.panos.a.seeds.s2.status, s.panos.a.seeds.s2.polygon_id, s.pa
 // deleting an outline opens everything it settled
 s = run(s, [[{type: 'delete', polygon: 'p1'}, 3]]);
 assert.deepEqual(og.ogUndecidedItems(CFG.panos[0], s.panos.a).map((i) => i.key), ['v1', 's2']);
+assert.match(refuse(run(opened, [[{type: 'accept', key: 'v1'}, 1]]), {type: 'reopen', key: 'v1'}), /Delete its outline/);
+assert.match(refuse(opened, {type: 'toofar', key: 'v1'}, {...CFG, scope: 'all_visible'}), /far crosswalks are outlined too/);
 s = run(opened, [[{type: 'reject', key: 'v1'}, 1], [{type: 'reopen', key: 'v1'}, 2]]);
 assert.deepEqual(st(s), ['undecided', 'undecided', 0]);
 ''')
@@ -167,6 +170,8 @@ let s = run(opened, [[{type: 'accept', key: 'v1'}, 1]]);
 assert.match(refuse(s, {type: 'done', done: true}), /1 still/);
 s = run(s, [[{type: 'toofar', key: 's2'}, 2], [{type: 'done', done: true}, 3]]);
 assert.equal(s.panos.a.done, true);
+const mid = run(run(opened, [[{type: 'accept', key: 'v1'}, 1], [{type: 'toofar', key: 's2'}, 2]]), [[{type: 'vertex', x: .1, y: .6}, 3]]);
+assert.match(refuse(mid, {type: 'done', done: true}), /Finish the outline first/);
 assert.equal(run(s, [[{type: 'delete', polygon: 'p1'}, 4]]).panos.a.done, false);   // something is open again
 assert.equal(run(s, [[{type: 'vertex', x: .1, y: .6}, 4]]).panos.a.done, false);
 assert.equal(run(s, [[{type: 'note', text: 'x'}, 4], [{type: 'tick', ms: 5}, 4], [{type: 'open'}, 4]]).panos.a.done, true);
@@ -192,7 +197,8 @@ assert.deepEqual([later.panos.a.note, later.panos.a.active_ms, later.panos.a.pol
 
 
 def test_keys(tmp_path):
-    """No key decides while held, while the view flies, within 400 ms of landing, or while a control has focus."""
+    """No key decides while held, while the view flies, within 400 ms of landing, or while a control has focus; a new
+    press that is not taken asks for a message. Done waits only for a panorama to have been seen."""
     node(tmp_path, r'''
 const key = (key, ctx = {}, ev = {}) => og.ogKeyAction({key, ...ev}, {tag: 'DIV', drawing: false, locked: false, ...ctx});
 const want = {Enter: 'accept', x: 'reject', r: 'replace', t: 'toofar', s: 'same', n: 'next', c: 'close', m: 'centre', z: 'unvertex',
@@ -200,13 +206,20 @@ const want = {Enter: 'accept', x: 'reject', r: 'replace', t: 'toofar', s: 'same'
 for (const [k, a] of Object.entries(want)) {
   assert.equal(key(k), a);
   assert.equal(key(k, {}, {repeat: true}), null, 'held ' + k);
-  for (const tag of ['BUTTON', 'INPUT', 'TEXTAREA', 'SUMMARY']) assert.equal(key(k, {tag}), null);
+  for (const tag of ['BUTTON', 'SUMMARY']) assert.equal(key(k, {tag}), k === 'Enter' || k === 'Escape' ? null : 'focused', tag + k);
+  for (const tag of ['INPUT', 'TEXTAREA']) assert.equal(key(k, {tag}), null);
+  assert.equal(key(k, {tag: 'BUTTON'}, {repeat: true}), null);
 }
 assert.equal(key('D', {}, {shiftKey: true}), 'done');
 assert.equal(key('D', {}, {shiftKey: true, repeat: true}), null);
 assert.equal(key('d'), null);
-for (const k of ['Enter', 'x', 'r', 't', 's', 'n', '1']) assert.equal(key(k, {locked: true}), null, 'locked ' + k);
-assert.equal(key('D', {locked: true}, {shiftKey: true}), null);
+for (const k of ['Enter', 'x', 'r', 't', 's', 'n', '1']) {
+  assert.equal(key(k, {locked: true}), 'wait', 'locked ' + k);
+  assert.equal(key(k, {locked: true}, {repeat: true}), null);
+}
+assert.equal(key('D', {locked: true}, {shiftKey: true}), 'done');               // no suggestion is under this key
+assert.equal(key('D', {locked: true, arriving: true}, {shiftKey: true}), 'wait');   // he has not seen this panorama yet
+for (const k of ['Tab', 'ArrowDown']) assert.equal(key(k, {tag: 'BUTTON'}), null);
 assert.equal(key('u', {locked: true}), 'undo');
 for (const k of ['Enter', 'x', 't', 'n']) assert.equal(key(k, {drawing: true}), 'drawing');
 assert.equal(key('c', {drawing: true}), 'close');
@@ -221,6 +234,40 @@ assert.equal(og.ogActiveMs([0, 1000, 100000, 101000], 30000), 32000);
 ''')
 
 
+def test_clicks(tmp_path):
+    """A click is a corner, a choice or a pan; one that does nothing says why. Shift+click is always a corner."""
+    node(tmp_path, r'''
+const c = (o) => og.ogClick({ready: true, moved: 0, ms: 80, pan: false, flying: false, twice: false, shift: false, corners: 0, hit: null, ...o});
+assert.deepEqual(c({}), {act: 'vertex', msg: ''});
+assert.deepEqual(c({hit: 'outline'}).act, 'outline');
+assert.deepEqual(c({hit: 'item'}).act, 'item');
+for (const hit of ['outline', 'item', 'corner', 'first']) assert.equal(c({hit, shift: true, corners: hit === 'first' ? 3 : 0}).act, 'vertex', hit);
+assert.equal(c({hit: 'first', corners: 3}).act, 'close');
+assert.equal(c({twice: true, corners: 3}).act, 'close');
+for (const pan of [false, true]) assert.deepEqual(c({moved: 6, pan}), {act: null, msg: ''});     // looking round shows itself
+assert.deepEqual(c({twice: true, hit: 'outline'}), {act: null, msg: ''});     // the first press said what it did
+for (const o of [{ready: false}, {flying: true}, {pan: true}, {ms: 900}, {twice: true, corners: 2}, {twice: true}, {hit: 'corner'}]) {
+  const r = c(o);
+  assert.ok(r.act === null && r.msg.length > 10, JSON.stringify(o));
+}
+''')
+
+
+def test_an_item_out_of_view_is_not_decided(tmp_path):
+    node(tmp_path, r'''
+const it = og.ogItems(CFG.panos[0], opened.panos.a).find((i) => i.key === 'v1'), size = {width: 1000, height: 600};
+const fit = og.ogFitView(it.vertices, 1000 / 600);
+assert.equal(og.ogInView(it, {...fit, ...size}), true);
+assert.equal(og.ogInView(it, {...fit, yaw: fit.yaw + 90, ...size}), false);
+assert.equal(og.ogInView(it, {...fit, yaw: fit.yaw + 180, ...size}), false);
+const near = {...it, vertices: Q(.4, .6, .55, .7), x: .5, y: .62};             // zoomed in on one end of a wide one
+assert.equal(og.ogInView(near, {pitch: -22, yaw: -30, hfov: 20, ...size}), true);
+const mark = og.ogItems(CFG.panos[0], opened.panos.a).find((i) => i.key === 's2');
+assert.equal(og.ogInView(mark, {...og.ogFitPoint(mark.x, mark.y), ...size}), true);
+assert.equal(og.ogInView(mark, {...fit, yaw: 170, ...size}), false);
+''')
+
+
 def test_export_and_import(tmp_path):
     node(tmp_path, r'''
 const now = Date.parse(EXPECTED.exported_at), out = og.ogExport(full(), CFG, now);
@@ -228,6 +275,11 @@ assert.deepEqual(out, EXPECTED);
 const back = og.ogImport(JSON.parse(JSON.stringify(out)), CFG);
 assert.deepEqual(back.warnings, []);
 assert.equal(JSON.stringify(og.ogExport(back.state, CFG, now)), JSON.stringify(out));
+// a rebuilt page no longer offers the shape: what he saw comes back from the export
+const gone = JSON.parse(JSON.stringify(CFG));
+gone.panos[0].proposals = [];
+const v1 = og.ogItems(gone.panos[0], og.ogImport(out, gone).state.panos.a).find((i) => i.key === 'v1');
+assert.deepEqual([v1.status, v1.vertices], ['accepted', CFG.panos[0].proposals[0].vertices]);
 // an unfinished outline travels with the export
 const mid = run(full(), [[{type: 'vertex', x: .1, y: .6}, 200000]], 'b'), again = og.ogExport(mid, CFG, now);
 assert.equal(JSON.stringify(og.ogExport(og.ogImport(again, CFG).state, CFG, now)), JSON.stringify(again));
