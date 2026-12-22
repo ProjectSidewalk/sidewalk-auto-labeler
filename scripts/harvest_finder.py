@@ -4,16 +4,17 @@
 The teacher (Opus 5.6, offline) saw eight perspective views of each pano and returned points with a
 confidence. The L2 build is read, never changed. Rules, per point inside the send band:
 
-  * `certain` or `likely`, farther than R_OPUS from every L2 positive: a new positive.
+  * `certain` (and `likely` with --likely positive; the default leaves it an ignore: on a 36-point look about
+    half of the likely ones were hidden or too far to see), farther than R_OPUS from every L2 positive: a new positive.
   * the same within R_OPUS of a verified negative: a conflict. No positive, and the negative is dropped.
   * the same within R_OPUS of a card Opus 5.5 called unsure, lane marking or stop line: a conflict, stays ignore.
-  * `possible`: ignore.
+  * anything less confident: ignore.
   * two new points within R_OPUS of each other: the more confident one is kept.
   * the same crossing seen twice: a new point within SAME_CROSSING_M on flat ground of a positive is not added
     (a wide crossing next to the car spans far more than R_OPUS).
 
 An L2 positive the teacher did not mark stays a positive. An empty pano is untouched unless it has an answer
-with a point in the band: `certain`/`likely` there makes it sparse, `possible` alone withdraws it.
+with a point in the band: a positive makes it sparse, a lesser point alone withdraws it.
 
     python scripts/harvest_finder.py --builds build/*/L2 --answers find/answers/*.jsonl \\
         --records records.jsonl --sealed-ids sealed_ids.txt --out merged_L3
@@ -34,7 +35,7 @@ import harvest_labels as hl  # noqa: E402
 VIEW_PX, VIEW_FOV, VIEW_PITCH = 896, 60.0, -20.0
 YAWS = tuple(45 * i for i in range(8))
 SAME_CROSSING_M = 5.0
-POSITIVE = ('certain', 'likely')
+LEVELS = ('certain', 'likely', 'possible')
 CONFLICT_WHYS = ('unsure', 'lane_or_stop', 'negative_near_unresolved')
 
 
@@ -63,14 +64,14 @@ def as_l2_export(rec):
     return {**rec, 'ignores': [{**e, 'on_positive_component': True} if e.get('on_promoted_component') else e for e in rec['ignores']]}
 
 
-def add_finder(rec, crosswalks):
+def add_finder(rec, crosswalks, positive=('certain',)):
     """(new labels record, Counter of outcomes) for one L2 record and the teacher's `crosswalks` list."""
     pts = []
     for i, q in enumerate(crosswalks):
         x, y = view_to_pano(q['x'], q['y'], YAWS[q['view']])
         if hl.GATE <= y <= hl.RIG:
             pts.append({'x': x, 'y': y, 'conf': q['confidence'], 'card_id': f"find56:{rec['pano_id']}:{i}", 'kind': 'find'})
-    pts.sort(key=lambda p: ('certain', 'likely', 'possible').index(p['conf']))
+    pts.sort(key=lambda p: LEVELS.index(p['conf']))
     n, new, ign, dropped = Counter(), [], [], []
     for p in pts:
         e = {k: p[k] for k in ('x', 'y', 'card_id', 'kind')}
@@ -80,9 +81,9 @@ def add_finder(rec, crosswalks):
             n['duplicate'] += 1
         elif same_crossing(p, rec['positives'] + new):
             n['same_crossing_' + p['conf']] += 1
-        elif p['conf'] not in POSITIVE:
-            n['possible_ignored'] += 1
-            ign.append({**e, 'why': 'finder_possible'})
+        elif p['conf'] not in positive:
+            n[p['conf'] + '_ignored'] += 1
+            ign.append({**e, 'why': 'finder_' + p['conf']})
         elif near(p, rec['negatives']):
             n['conflict_negative'] += 1
             dropped += near(p, rec['negatives'])
@@ -115,7 +116,9 @@ def main(argv=None):
         ap.add_argument('--' + k, required=True)
     ap.add_argument('--builds', nargs='+', required=True)
     ap.add_argument('--answers', nargs='*', default=[])
+    ap.add_argument('--likely', choices=('ignore', 'positive'), default='ignore')
     a = ap.parse_args(argv)
+    positive = LEVELS[:1 + (a.likely == 'positive')]
     for p in (a.records, a.out, *a.builds, *a.answers):
         hl.check_not_sealed_path(Path(p))
     ans = {}
@@ -137,7 +140,7 @@ def main(argv=None):
                 if pid in seen:
                     raise SystemExit(f'{pid} is in two builds')
                 seen.add(pid)
-                new, c = add_finder(rec, ans[pid]) if pid in ans else (rec, Counter(not_shown_to_finder=1))
+                new, c = add_finder(rec, ans[pid], positive) if pid in ans else (rec, Counter(not_shown_to_finder=1))
                 n.update(c)
                 old = b / 'rampnet' / f'{pid}.json'
                 if new['supervision'] == 'none':
