@@ -516,7 +516,7 @@ const OG_DECIDING = new Set(['accept', 'reject', 'replace', 'toofar', 'same', 'n
 function ogKeyAction(ev, ctx) {
   if (['INPUT', 'TEXTAREA', 'SELECT'].includes(ctx.tag)) return null;
   if (['BUTTON', 'A', 'SUMMARY'].includes(ctx.tag)) {
-    const its = ['Enter', 'Escape'].includes(ev.key) || OG_VIEW_KEYS[String(ev.key).toLowerCase()];     // arrows scroll the page
+    const its = ['Enter', 'Escape'].includes(ev.key) || String(ev.key).startsWith('Arrow');     // arrows scroll the page
     return !its && !ev.repeat && ogKeyAction(ev, {tag: ''}) ? 'focused' : null;
   }
   const k = String(ev.key).toLowerCase();
@@ -535,7 +535,8 @@ function ogKeyAction(ev, ctx) {
 /**
  * What a press and release on the panorama does: {act, msg}, act one of 'vertex', 'close', 'outline', 'item', null.
  * c = {ready, moved (px), ms, pan (Space held), flying, twice (same spot again), shift, corners (of the outline in
- * progress), hit (kind of thing under the press)}. Shift+click is always a corner. A click that does nothing gives msg.
+ * progress), hit (kind of thing under the press)}. Shift+click is a corner, also at once after a click that chose a
+ * line there. A click that does nothing gives msg.
  */
 function ogClick(c) {
   const none = (msg) => ({act: null, msg});
@@ -544,7 +545,7 @@ function ogClick(c) {
   if (c.pan) return none('Space is for looking round: let go of it to put a corner.');
   if (c.flying) return none('Click not counted: the view was still moving. Click again.');
   if (c.ms >= 800) return none('Held too long for a click, so no corner. Click again.');
-  if (c.twice) {                                         // the second press of a double-click never adds a corner
+  if (c.twice && !(c.shift && !c.corners)) {             // the second press of a double-click never adds a corner
     if (c.corners >= 3) return {act: 'close', msg: ''};
     return none(c.hit && !c.corners ? '' : 'Clicked twice on one spot: counted once.');
   }
@@ -728,7 +729,6 @@ function ogMount(cfg) {
   let itemFlags = [];                // flags set on the current item before it has an outline
   let viewer = null, ready = false, arriving = true;      // arriving: this panorama has not come to rest yet
   let waiting = false;               // a press was refused because the view was moving: say when it will count
-  let turnedFrom = null;             // the item that was current before a click on another suggestion's line
   let flight = {active: true, endedAt: 0};
   let lastInput = null, unsavedMs = 0;
   const stage = $('og-stage'), vEl = $('og-viewer'), over = $('og-overlay'), stripC = $('og-strip-canvas');
@@ -773,6 +773,7 @@ function ogMount(cfg) {
     seen = got.raw;
     undo = [];
     unsavedMs = 0;
+    waiting = false;
     if (selected && !polygon(selected)) selected = null;
     banner('This page changed in another tab, and this tab now shows that work. Use one tab only.', false);
     $('og-status').textContent = '';
@@ -837,7 +838,6 @@ function ogMount(cfg) {
   }
   function goTo(it) {
     itemKey = it.key;
-    turnedFrom = null;
     itemFlags = [];
     selected = it.polygon_id;
     if (it.status === 'undecided') act({type: 'shown', key: it.key}, false);
@@ -849,7 +849,7 @@ function ogMount(cfg) {
     const all = items(), at = all.findIndex((it) => it.key === itemKey);
     const next = all.slice(at + 1).concat(all.slice(0, at + 1)).find((it) => it.status === 'undecided');
     if (next) { goTo(next); return true; }
-    itemKey = turnedFrom = null;
+    itemKey = null;
     itemFlags = [];
     if (!keepView) { selected = null; fly(OG_OPENING); }
     paint();
@@ -860,6 +860,7 @@ function ogMount(cfg) {
   function wait() { announce(ready && !arriving ? OG_WAIT : OG_LOADING); waiting = true; }
   function decide(type) {
     if (!viewer || !ready || (type === 'done' ? arriving : locked())) { wait(); return; }
+    arriving = false;                // a frame may not have come since the lock ended
     const it = openItem();
     if (type === 'done') {
       act({type: 'done', done: !pano().done});
@@ -970,8 +971,9 @@ function ogMount(cfg) {
       if (!ev.repeat && ogSpacePans({overViewer, tag})) { ev.preventDefault(); setPan(true); }
       return;
     }
-    if (['BUTTON', 'TEXTAREA', 'SUMMARY'].includes(tag)) {
+    if (['BUTTON', 'A', 'TEXTAREA', 'SUMMARY'].includes(tag)) {
       if (tag === 'BUTTON' && ev.repeat && ev.key === 'Enter') ev.preventDefault();      // a held Enter presses it once
+      if (el.type === 'checkbox' && !ev.repeat && ev.key === 'Enter') { ev.preventDefault(); actions.focused(); return; }
       if (ev.key === 'Escape') { ev.preventDefault(); vEl.focus(); return; }     // back to the shortcuts
     }
     const act1 = ogKeyAction(ev, {tag, drawing: !!(current && pano().draft), locked: !ready || locked(),
@@ -1102,14 +1104,12 @@ function ogMount(cfg) {
       paint();
       announce(`Outline ${h.id.slice(1)} selected, no corner added. For a corner here, Shift+click.`);
     } else if (does.act === 'item') {
-      if (h.key !== itemKey) turnedFrom = itemKey;
       itemKey = h.key;
       itemFlags = [];
       selected = null;
       act({type: 'shown', key: h.key}, false);
       if (item()) announce(`${item().label} is the current item, no corner added. For a corner here, Shift+click.`);
     } else if (does.act === 'vertex') {
-      if (was.shift && !d && turnedFrom) { itemKey = turnedFrom; turnedFrom = null; }     // he meant this corner all along
       const c = viewer.mouseEventToCoords(ev);
       addVertex(c[0], c[1]);
     }
@@ -1418,7 +1418,7 @@ function ogMount(cfg) {
     current = id;
     ready = false;
     arriving = true;
-    turnedFrom = null;
+    waiting = false;
     flight = {active: true, endedAt: 0, startedAt: Infinity, still: 0};
     itemKey = selected = drag = down = null;
     itemFlags = [];

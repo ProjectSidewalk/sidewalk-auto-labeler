@@ -220,6 +220,7 @@ for (const k of ['Enter', 'x', 'r', 't', 's', 'n', '1']) {
 assert.equal(key('D', {locked: true}, {shiftKey: true}), 'done');               // no suggestion is under this key
 assert.equal(key('D', {locked: true, arriving: true}, {shiftKey: true}), 'wait');   // he has not seen this panorama yet
 for (const k of ['Tab', 'ArrowDown']) assert.equal(key(k, {tag: 'BUTTON'}), null);
+for (const k of ['+', '=', '-']) assert.equal(key(k, {tag: 'BUTTON'}), 'focused', k);     // only the arrows are the page's
 assert.equal(key('u', {locked: true}), 'undo');
 for (const k of ['Enter', 'x', 't', 'n']) assert.equal(key(k, {drawing: true}), 'drawing');
 assert.equal(key('c', {drawing: true}), 'close');
@@ -244,6 +245,8 @@ assert.deepEqual(c({hit: 'item'}).act, 'item');
 for (const hit of ['outline', 'item', 'corner', 'first']) assert.equal(c({hit, shift: true, corners: hit === 'first' ? 3 : 0}).act, 'vertex', hit);
 assert.equal(c({hit: 'first', corners: 3}).act, 'close');
 assert.equal(c({twice: true, corners: 3}).act, 'close');
+assert.equal(c({twice: true, shift: true, hit: 'item'}).act, 'vertex');      // "For a corner here, Shift+click", taken at once
+assert.equal(c({twice: true, shift: true, corners: 1}).act, null);           // a double-click with Shift is still one corner
 for (const pan of [false, true]) assert.deepEqual(c({moved: 6, pan}), {act: null, msg: ''});     // looking round shows itself
 assert.deepEqual(c({twice: true, hit: 'outline'}), {act: null, msg: ''});     // the first press said what it did
 for (const o of [{ready: false}, {flying: true}, {pan: true}, {ms: 900}, {twice: true, corners: 2}, {twice: true}, {hit: 'corner'}]) {
