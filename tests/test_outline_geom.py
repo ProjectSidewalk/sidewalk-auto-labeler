@@ -1,5 +1,6 @@
 """outline_geom.py (issue 252): ring geometry on the sphere, against hand-computed cases."""
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -55,6 +56,21 @@ def test_bowtie_is_reordered():
 @pytest.mark.parametrize('c', CASES['iou'], ids=lambda c: c['why'])
 def test_iou(c):
     assert og.iou(c['a'], c['b']) == pytest.approx(c['expected'], abs=c['tol'])
+
+
+def test_iou_of_a_ring_that_overlaps_itself():
+    """Over more than one turn of x the folds cancel, as in point_in_polygon: counted here on a 1 deg grid."""
+    ring = next(c['ring'] for c in CASES['point_in_polygon'] if 'more than one turn' in c['name'])
+    other = [[.55, .7], [.95, .7], [.95, .8], [.55, .8]]
+    both = either = 0.0
+    for r in range(90, 180):
+        y = (r + .5) / 180
+        for k in range(360):
+            a, b = (og.point_in_polygon(q, (k + .5) / 360, y) for q in (ring, other))
+            both += (a and b) * math.sin(math.pi * y)
+            either += (a or b) * math.sin(math.pi * y)
+    assert og.iou(ring, other) == pytest.approx(both / either, abs=.01)
+    assert og.iou(ring, ring) == pytest.approx(1)
 
 
 def test_match_points():

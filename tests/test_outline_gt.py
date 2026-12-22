@@ -172,6 +172,13 @@ def test_sealed(made, tmp_path, capsys):
     assert 'not at one of' in refused(with_shape('s9', box(.40, .45)))               # no such mark on that pano
     assert 'too far from' in refused(with_shape('s1', box(.78, .83)))                # 131 deg from the mark
     assert 'too far from' in refused(with_shape('s1', box(.40, .70)))                # holds it, but runs on
+    other = json.loads(json.dumps(ok))
+    other['panos'][IDS[0]]['seeds'][0]['kind'] = 'detection'
+    assert 'not the rater' in refused(other)                                         # a seed must be his own mark
+    nameless = json.loads(json.dumps(ok).replace('"sam"', '""'))
+    for named in ('', 'sam,'):
+        assert "['']" in refused(nameless, '--sealed-sources', named)                # an empty name vouches for nothing
+    assert 'massdot' in refused(dict(ok, sources=ok['sources'] + [{'id': 'MassDOT'}]), '--sealed-sources', 'sam,MassDOT').lower()
     assert 'upfront' in refused(ok, *allow, '--modes-seed', 'x', '--upfront-fraction', '0.5')
     (tmp_path / 'repo/.git').mkdir(parents=True)
     assert 'git work tree' in refused(ok, out=tmp_path / 'repo/sub/page')

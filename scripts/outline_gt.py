@@ -180,7 +180,7 @@ def build(a):
         raise ValueError(f'the proposals are for {doc["label_type"]}, not {a.label_type}')
     modes = assign_modes(doc['panos'], ids, a.modes_seed, a.upfront_fraction)
     if a.sealed:
-        check_sealed(doc, ids, modes, out, (a.sealed_sources or '').split(','))
+        check_sealed(doc, ids, modes, out, [s for s in (a.sealed_sources or '').split(',') if s])
     shape_sources = [s['id'] for s in doc['sources'] if s['id'] != 'marks']
     order = a.shape_order.split(',') if a.shape_order else shape_sources
     if set(order) - set(shape_sources):

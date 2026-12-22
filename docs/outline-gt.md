@@ -57,10 +57,13 @@ favour models trained on that segmenter's paint. A set outlined for scoring is n
 
 - a shape whose seed is not one of that panorama's own marks;
 - a shape that is not at its mark: it must hold the mark or pass within 3 degrees of it, and no corner may be both more
-  than 5 degrees and more than 15 m of flat ground (camera at 2.6 m) from it. This holds for every source;
+  than 5 degrees and more than 15 m of flat ground (camera at 2.6 m) from it. This holds for every source. The 15 m is a
+  policy choice, open to tightening: a shape at its mark may still reach anywhere within 15 m of it on the ground. From a
+  mark 3 m ahead of the camera, that includes ground almost 12 m behind the camera, 127 degrees of view from the mark;
 - a source other than `marks` and `vistas_grid`, unless `--sealed-sources` names it, and any source whose id contains
   `massdot`, `osm`, `detector` or `opus_finder` even then: those fed, or are, the systems under test. A source is known
-  only by its id, so whoever names one vouches for it;
+  only by its id, so whoever names one vouches for it, and whoever builds the file vouches for what it files under
+  `vistas_grid`;
 - an upfront panorama, or an output inside a git work tree.
 
 Stdout has counts only, and errors name no pano. `outline_proposals.py ... --sealed` does the same for errors, and there
@@ -113,7 +116,8 @@ lines. Under `within_gate`, marks beyond the gate are listed as "not asked for" 
 The page's pure functions are tested under node. The page itself is checked by hand or by a script in a real browser
 before a rater sees it: drawing and the three ways to close, a corner drag that must not move the view, every key once,
 a held and a doubled Enter (one accept each), a press or click that is not taken (it must say why), Shift+D straight after
-the last decision, Enter with the item panned out of view (it must bring it back, not keep it), Shift+click on a line, a
+the last decision, Enter with the item panned out of view (it must bring it back, not keep it), Shift+click on a line (at once
+after a plain click there too), a click on another suggestion's line and then an outline for it, a
 first click with the page scrolled and the viewer not focused (the page must stay still), Done
 refused while anything is open, a ring over the seam in the view and
 the strip, the overlay against a Pannellum hotspot (within 2 px), reload in mid-outline, a second tab, export / clear /
