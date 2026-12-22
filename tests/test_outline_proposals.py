@@ -132,7 +132,7 @@ def test_at_mark():
     assert not op.at_mark([[.49, .52], [.51, .52], [.51, .6], [.49, .6]], .5, .575)   # ... or on to 41 m away
     assert op.at_mark([[.2, .7], [.5, .7], [.5, .8], [.2, .8]], .35, .82)             # wide because it is underfoot
     assert not op.at_mark([[.45, .47], [.55, .47], [.55, .6], [.45, .6]], .5, .575)   # a corner above the horizon is far
-    assert not op.at_mark([[.45, .48], [.55, .48], [.55, .6], [.45, .6]], .5, .49)    # and so is all ground from a mark there
+    assert not op.at_mark([[.45, .6], [.55, .6], [.55, .48], [.45, .48]], .5, .49)    # and so is all ground from a mark there
 
 
 def test_sealed_grids(tmp_path, capsys):
