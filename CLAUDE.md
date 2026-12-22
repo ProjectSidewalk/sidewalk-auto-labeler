@@ -117,6 +117,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
+| `outline_sam.py` | SAM 2.1 paint pieces grouped into crosswalk outlines, as `outline_proposals/1` (issue 252) | commands.md "Crosswalk outlines from SAM 2.1"; for two-line crosswalks, Vistas shapes stay on stripes |
 | `harvest_labels.py`, `harvest_review_sheet.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, and Jon's two rating sheets (#244) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`) |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's

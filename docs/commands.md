@@ -47,6 +47,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
+- [Crosswalk outlines from SAM 2.1](#crosswalk-outlines-from-sam-21)
 - [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
@@ -1747,6 +1748,33 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
 ```
+
+## Crosswalk outlines from SAM 2.1
+
+```bash
+# OUTLINE SUGGESTIONS (issue 252): scripts/outline_sam.py writes an outline_proposals/1 file for the outline ground-truth
+# page. SAM prompted for "the crosswalk" returns one stripe, the whole road, or the box it was given; prompted on every
+# bright spot it cuts out each painted line and stripe. Geometry on flat ground then finds the two parallel lines either
+# side of a prompt. On stripes a segmenter's own shape is as good, so a row of stripes is proposed only at a mark that
+# the prompting source has no shape for. The module docstring has the rules; the constants are at the top of the file.
+# Analysis-only extras, not in requirements.txt: torch, transformers (tested: 2.16.0, 5.27.1, on an M1 Max).
+
+# 1. PIECES (model; MPS, CUDA or CPU). 20 views per pano, about 1 min per pano on an M1 Max. Resumable, one JSON per pano
+#    with the model revision, versions, settings and image sha256; a folder made with other settings is refused.
+python scripts/outline_sam.py pieces --ids ids.txt --images <dir of pano.jpg> --out <pieces dir>
+
+# 2. SHAPES (no model, seconds). --prompts is an outline_proposals/1 file: its marks, and its unprompted shapes, which
+#    stand in for the marks on panos where those are hidden from the rater. An unprompted shape never uses a mark.
+python scripts/outline_sam.py shapes --prompts vistas.json --pieces <pieces dir> --out sam.json
+```
+
+Each proposal says how it was made in `made`: `prompt` (`mark` or `vistas_component`), `kind` (`pair`, `row` or
+`component_unchanged`: nothing better was found, so the prompting shape stands), `pieces`, and `from`. A tool that reads
+only the schema drops that key; the proposal `id` names the content, so an export joins back to this file. At a mark with
+no proposal here, put the prompting source second in the page's shape order.
+
+Limits: flat ground at 2.6 m, white paint (a prompt is a spot brighter than its surroundings in all three channels), and
+nothing beyond about 55 m. Brick, paver and coloured crosswalks get no shape unless white lines edge them.
 
 ## Crosswalk harvest training labels
 
