@@ -1,0 +1,7458 @@
+{
+ "schema": "outline_gt/1",
+ "tool": "shapegt/2.0.0-prototype",
+ "sheet": "outline_diverse9_wave1_v1__shapegt2",
+ "items_sha256_16": "b4cf83e4637e8853",
+ "label_type": "Crosswalk",
+ "question_id": "crosswalk_outline_v3",
+ "rubric_text": "Outline every marked pedestrian crossing you can see: the area where you would place a Project Sidewalk Crosswalk label. One outline per crossing of one street leg.\n\nZebra or ladder: the whole set of stripes, curb to curb. Two parallel lines: the lines and the road between them. A brick, paver or coloured band: the band. Faded paint counts (tick Faded paint).\n\nSomething in the way (a car, a person, a pole, our own vehicle): outline the whole crossing as if it were not there, with straight edges through the hidden part. Tick Partly hidden when a noticeable part is covered, and Extent unsure when an edge or an end had to be guessed. Outline a crossing only if some of its paint or surface can be seen; never one you only infer.\n\nNot a crossing: a stop line alone, lane lines, arrows, speed bumps, bike-lane paint, parking-lot markings, a curb ramp with no marked crossing.\n\nFar away: skip a crossing that is past the next intersection, or that you would have to zoom in to outline. If you are not sure, outline it: the tool works out from the shape whether it is near enough to count (about 26 m on flat ground). So \"No crosswalks nearby\" is the right answer when the only ones are far down the street.",
+ "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+ "judgment_kind": "outline",
+ "unit": "polygon",
+ "key": "pano+polygon",
+ "frame": "equirect_norm",
+ "edge": "great_circle",
+ "seam": "vertex x is unwrapped: continuous along the ring, first vertex in [0, 1); wrap with x mod 1",
+ "range_gate_deg": 5.625,
+ "exhaustive_scope": "within_gate",
+ "rater": "jonf",
+ "exported_at": "2026-12-23T18:04:56.820Z",
+ "n_panos": 48,
+ "n_done": 48,
+ "complete": true,
+ "shown_to_rater": [],
+ "build": {
+  "tool": "shapegt/2.0.0-prototype"
+ },
+ "proposal_sources": [],
+ "idle_cap_ms": 30000,
+ "label_types": [
+  {
+   "id": "Crosswalk",
+   "geometry": "polygon",
+   "attributes": [
+    {
+     "id": "faded",
+     "label": "Faded paint",
+     "key": "1",
+     "kind": "flag"
+    },
+    {
+     "id": "partly hidden",
+     "label": "Partly hidden",
+     "key": "2",
+     "kind": "flag"
+    },
+    {
+     "id": "extent unsure",
+     "label": "Extent unsure",
+     "key": "3",
+     "kind": "flag"
+    },
+    {
+     "id": "style",
+     "label": "Style",
+     "kind": "choice",
+     "options": [
+      {
+       "id": "zebra_ladder",
+       "label": "Zebra / ladder",
+       "key": "4"
+      },
+      {
+       "id": "two_lines",
+       "label": "Two lines",
+       "key": "5"
+      },
+      {
+       "id": "brick_coloured",
+       "label": "Brick / coloured",
+       "key": "6"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "panos": {
+  "dqPOkOwi8wkRg3g2vzC2Gw": {
+   "source": "gsv",
+   "image_sha256": "54cf81e4f449bbe531b54ced50d3b1b910a42a9ee639fc5ab806e71682fd6ede",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T13:29:36.973Z",
+   "active_ms": 235079,
+   "visits": 2,
+   "done_at_ms": 12335378,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.711295,
+       0.629425
+      ],
+      [
+       0.795469,
+       0.624761
+      ],
+      [
+       0.835805,
+       0.61269
+      ],
+      [
+       0.873338,
+       0.598512
+      ],
+      [
+       0.905232,
+       0.612205
+      ],
+      [
+       0.683609,
+       0.674044
+      ],
+      [
+       0.703881,
+       0.654307
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 12199817,
+     "t_first_ms": 12201099,
+     "t_closed_ms": 12218448,
+     "t_last_ms": 12235756,
+     "active_ms": 27327,
+     "attr_ms": 23799,
+     "n_edits": 4,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.457035,
+       0.530306
+      ],
+      [
+       0.472351,
+       0.518362
+      ],
+      [
+       0.482797,
+       0.517668
+      ],
+      [
+       0.474628,
+       0.525261
+      ],
+      [
+       0.467369,
+       0.533943
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 12252894,
+     "t_first_ms": 12254966,
+     "t_closed_ms": 12263420,
+     "t_last_ms": 12280489,
+     "active_ms": 11302,
+     "attr_ms": 10658,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.503683,
+       0.504302
+      ],
+      [
+       0.504636,
+       0.503847
+      ],
+      [
+       0.514116,
+       0.504766
+      ],
+      [
+       0.514017,
+       0.505521
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Very far distance",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 12285090,
+     "t_first_ms": 12286710,
+     "t_closed_ms": 12292822,
+     "t_last_ms": 12292822,
+     "active_ms": 6135,
+     "attr_ms": 7373,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.986962,
+       0.524016
+      ],
+      [
+       0.986694,
+       0.52272
+      ],
+      [
+       1.018333,
+       0.522874
+      ],
+      [
+       1.016899,
+       0.524648
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 12318020,
+     "t_first_ms": 12319094,
+     "t_closed_ms": 12327803,
+     "t_last_ms": 12327803,
+     "active_ms": 8734,
+     "attr_ms": 2802,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1420351675731902": {
+   "source": "mapillary",
+   "image_sha256": "c66a5b4378847848f7da68204cd70fae7bceaa8af7148235b1eacd9e0ad92bd0",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T16:55:12.483Z",
+   "active_ms": 34205,
+   "visits": 1,
+   "done_at_ms": 34205,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "1418281959039451": {
+   "source": "mapillary",
+   "image_sha256": "962dd13c37e242ac1a327a2db6a91a53d5e14fd346fdacff690296e0abb999c6",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T16:55:46.816Z",
+   "active_ms": 10255,
+   "visits": 1,
+   "done_at_ms": 10255,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "1287635002808311": {
+   "source": "mapillary",
+   "image_sha256": "25ef1ed34b3e81d1dbc7607a7c7c04c0bfe4a253eab87fc200013549866dbc17",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T16:55:57.286Z",
+   "active_ms": 54817,
+   "visits": 1,
+   "done_at_ms": 54817,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.144463,
+       0.532631
+      ],
+      [
+       0.291444,
+       0.504322
+      ],
+      [
+       0.303482,
+       0.506415
+      ],
+      [
+       0.315768,
+       0.505605
+      ],
+      [
+       0.218628,
+       0.529585
+      ],
+      [
+       0.120968,
+       0.545497
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 10794,
+     "t_first_ms": 12564,
+     "t_closed_ms": 29501,
+     "t_last_ms": 40524,
+     "active_ms": 18574,
+     "attr_ms": 8782,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "5a1392d7-8eee-4fb5-b7f5-3fb27706d3d9": {
+   "source": "panoramax",
+   "image_sha256": "04a291b11e6cdbaf63e45cbc155d1455dade6a1c3cc82ef18af104234b433f1a",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T16:56:53.128Z",
+   "active_ms": 218821,
+   "visits": 1,
+   "done_at_ms": 240388,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.469202,
+       0.545611
+      ],
+      [
+       0.541545,
+       0.542246
+      ],
+      [
+       0.550387,
+       0.557169
+      ],
+      [
+       0.461616,
+       0.559123
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Significantly occluded by two cars. Also has a median. I will draw another crosswalk outline for the second part of the crosswalk (after the median)",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 56913,
+     "t_first_ms": 58784,
+     "t_closed_ms": 69886,
+     "t_last_ms": 69886,
+     "active_ms": 11126,
+     "attr_ms": 31765,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.563197,
+       0.558535
+      ],
+      [
+       0.60157,
+       0.550875
+      ],
+      [
+       0.580949,
+       0.544188
+      ],
+      [
+       0.547416,
+       0.546519
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded",
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Quite faded. Second part of the crosswalk after median.",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 104228,
+     "t_first_ms": 105342,
+     "t_closed_ms": 117235,
+     "t_last_ms": 137470,
+     "active_ms": 12901,
+     "attr_ms": 16598,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.675178,
+       0.544633
+      ],
+      [
+       0.728634,
+       0.546626
+      ],
+      [
+       0.723113,
+       0.558941
+      ],
+      [
+       0.648429,
+       0.551498
+      ],
+      [
+       0.666693,
+       0.54827
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 147715,
+     "t_first_ms": 148934,
+     "t_closed_ms": 159930,
+     "t_last_ms": 159931,
+     "active_ms": 11058,
+     "attr_ms": 2952,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.745284,
+       0.547868
+      ],
+      [
+       0.785991,
+       0.548098
+      ],
+      [
+       0.797753,
+       0.559977
+      ],
+      [
+       0.743935,
+       0.558744
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 165691,
+     "t_first_ms": 167134,
+     "t_closed_ms": 173526,
+     "t_last_ms": 173526,
+     "active_ms": 6435,
+     "attr_ms": 2677,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g5",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.846524,
+       0.537724
+      ],
+      [
+       0.849629,
+       0.532585
+      ],
+      [
+       0.874662,
+       0.532428
+      ],
+      [
+       0.872933,
+       0.537475
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Facing the camera ",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 179455,
+     "t_first_ms": 180434,
+     "t_closed_ms": 187770,
+     "t_last_ms": 209762,
+     "active_ms": 10579,
+     "attr_ms": 12003,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g6",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.939386,
+       0.545069
+      ],
+      [
+       0.965608,
+       0.548041
+      ],
+      [
+       0.942937,
+       0.564884
+      ],
+      [
+       0.913186,
+       0.556242
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 213191,
+     "t_first_ms": 214300,
+     "t_closed_ms": 220067,
+     "t_last_ms": 220067,
+     "active_ms": 5796,
+     "attr_ms": 3156,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g7",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.986204,
+       0.550714
+      ],
+      [
+       1.038177,
+       0.554239
+      ],
+      [
+       1.047522,
+       0.57518
+      ],
+      [
+       0.975211,
+       0.570565
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 223771,
+     "t_first_ms": 224991,
+     "t_closed_ms": 232173,
+     "t_last_ms": 232173,
+     "active_ms": 7216,
+     "attr_ms": 2876,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "YO5d9p7IcHjal-OXhGSMcw": {
+   "source": "gsv",
+   "image_sha256": "e18eb486ced7931692b4bc504a949dd084d7e5e88e4274be36548c8c1b15ac33",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:00:53.988Z",
+   "active_ms": 136455,
+   "visits": 1,
+   "done_at_ms": 136455,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.236759,
+       0.569175
+      ],
+      [
+       0.300889,
+       0.563186
+      ],
+      [
+       0.36193,
+       0.556096
+      ],
+      [
+       0.377817,
+       0.559418
+      ],
+      [
+       0.390491,
+       0.557082
+      ],
+      [
+       0.307441,
+       0.579493
+      ],
+      [
+       0.219639,
+       0.585899
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 4924,
+     "t_first_ms": 6790,
+     "t_closed_ms": 31667,
+     "t_last_ms": 31667,
+     "active_ms": 24895,
+     "attr_ms": 4902,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.409027,
+       0.55659
+      ],
+      [
+       0.553361,
+       0.563422
+      ],
+      [
+       0.568171,
+       0.565987
+      ],
+      [
+       0.566637,
+       0.570945
+      ],
+      [
+       0.384183,
+       0.559928
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {},
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 38627,
+     "t_first_ms": 40215,
+     "t_closed_ms": 52509,
+     "t_last_ms": 52509,
+     "active_ms": 12296,
+     "attr_ms": 2447,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.588736,
+       0.564486
+      ],
+      [
+       0.655666,
+       0.592777
+      ],
+      [
+       0.726537,
+       0.614153
+      ],
+      [
+       0.736853,
+       0.633886
+      ],
+      [
+       0.742233,
+       0.641125
+      ],
+      [
+       0.727372,
+       0.653572
+      ],
+      [
+       0.558183,
+       0.56362
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 56962,
+     "t_first_ms": 58099,
+     "t_closed_ms": 69162,
+     "t_last_ms": 78198,
+     "active_ms": 13807,
+     "attr_ms": 10541,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.79034,
+       0.657557
+      ],
+      [
+       1.182007,
+       0.587398
+      ],
+      [
+       1.201731,
+       0.591765
+      ],
+      [
+       1.218187,
+       0.58578
+      ],
+      [
+       0.726876,
+       0.652527
+      ],
+      [
+       0.742982,
+       0.639256
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Some image distortion due to closeness to capture car",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 82530,
+     "t_first_ms": 84182,
+     "t_closed_ms": 103549,
+     "t_last_ms": 103549,
+     "active_ms": 19404,
+     "attr_ms": 17684,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "ShzvlXzxufk9XzA54a1nMA": {
+   "source": "gsv",
+   "image_sha256": "ef27c1e19632ae411c1e7352b5c94ab82e3ead2281b7fc5e48ff8fb7fcd97a37",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:03:10.969Z",
+   "active_ms": 97963,
+   "visits": 1,
+   "done_at_ms": 965762,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.470059,
+       0.580205
+      ],
+      [
+       0.727663,
+       0.615845
+      ],
+      [
+       0.782473,
+       0.625942
+      ],
+      [
+       0.835758,
+       0.603023
+      ],
+      [
+       0.393437,
+       0.569935
+      ],
+      [
+       0.428325,
+       0.581842
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 2383,
+     "t_first_ms": 5884,
+     "t_closed_ms": 25253,
+     "t_last_ms": 25253,
+     "active_ms": 19404,
+     "attr_ms": 3184,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.843225,
+       0.59305
+      ],
+      [
+       1.036179,
+       0.542301
+      ],
+      [
+       1.066857,
+       0.54582
+      ],
+      [
+       0.78687,
+       0.632977
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {},
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 33938,
+     "t_first_ms": 35101,
+     "t_closed_ms": 45901,
+     "t_last_ms": 45901,
+     "active_ms": 10824,
+     "attr_ms": 38281,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "J04SC4QE7X6Gkannjs89fQ": {
+   "source": "gsv",
+   "image_sha256": "7044d9308146fe7acf91d74b7c79f764e78e93b03fe67c35df82bd175c2c7802",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:19:17.156Z",
+   "active_ms": 136518,
+   "visits": 1,
+   "done_at_ms": 136517,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.846109,
+       0.59955
+      ],
+      [
+       1.04681,
+       0.558433
+      ],
+      [
+       1.056449,
+       0.554944
+      ],
+      [
+       1.092939,
+       0.559114
+      ],
+      [
+       1.103407,
+       0.556434
+      ],
+      [
+       1.099629,
+       0.565209
+      ],
+      [
+       1.089289,
+       0.568869
+      ],
+      [
+       0.741831,
+       0.638043
+      ],
+      [
+       0.81134,
+       0.632513
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Blurred",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 7279,
+     "t_first_ms": 8757,
+     "t_closed_ms": 35848,
+     "t_last_ms": 35848,
+     "active_ms": 27149,
+     "attr_ms": 10874,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.118443,
+       0.550396
+      ],
+      [
+       0.154525,
+       0.548425
+      ],
+      [
+       0.190196,
+       0.546415
+      ],
+      [
+       0.226174,
+       0.543212
+      ],
+      [
+       0.261972,
+       0.538715
+      ],
+      [
+       0.276241,
+       0.542147
+      ],
+      [
+       0.287616,
+       0.542833
+      ],
+      [
+       0.111225,
+       0.562937
+      ],
+      [
+       0.098862,
+       0.565923
+      ],
+      [
+       0.100982,
+       0.558212
+      ],
+      [
+       0.111675,
+       0.556184
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 50873,
+     "t_first_ms": 52397,
+     "t_closed_ms": 64373,
+     "t_last_ms": 74491,
+     "active_ms": 17639,
+     "attr_ms": 12956,
+     "n_edits": 3,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.322338,
+       0.537514
+      ],
+      [
+       0.433781,
+       0.544866
+      ],
+      [
+       0.447684,
+       0.551832
+      ],
+      [
+       0.456066,
+       0.552427
+      ],
+      [
+       0.447182,
+       0.558162
+      ],
+      [
+       0.425844,
+       0.553938
+      ],
+      [
+       0.297075,
+       0.544499
+      ],
+      [
+       0.312526,
+       0.541529
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 80068,
+     "t_first_ms": 81746,
+     "t_closed_ms": 92886,
+     "t_last_ms": 92886,
+     "active_ms": 11186,
+     "attr_ms": 2740,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.488105,
+       0.547757
+      ],
+      [
+       0.587053,
+       0.591013
+      ],
+      [
+       0.704294,
+       0.604586
+      ],
+      [
+       0.721061,
+       0.62816
+      ],
+      [
+       0.759455,
+       0.64077
+      ],
+      [
+       0.79402,
+       0.639318
+      ],
+      [
+       0.459871,
+       0.558801
+      ],
+      [
+       0.442231,
+       0.557562
+      ],
+      [
+       0.452571,
+       0.55218
+      ],
+      [
+       0.473402,
+       0.552791
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Blurred",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 98199,
+     "t_first_ms": 99496,
+     "t_closed_ms": 125287,
+     "t_last_ms": 125287,
+     "active_ms": 25797,
+     "attr_ms": 6320,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "2209402509256113": {
+   "source": "mapillary",
+   "image_sha256": "00d64beaccb6e4cd5a41ccf66e8e7baa945420101529a2be1154456c45719a86",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:21:33.801Z",
+   "active_ms": 87736,
+   "visits": 1,
+   "done_at_ms": 87735,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.637365,
+       0.55933
+      ],
+      [
+       0.914463,
+       0.52448
+      ],
+      [
+       0.930941,
+       0.525878
+      ],
+      [
+       0.598545,
+       0.566092
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Very long crosswalk",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 3040,
+     "t_first_ms": 5401,
+     "t_closed_ms": 21585,
+     "t_last_ms": 21585,
+     "active_ms": 16205,
+     "attr_ms": 5866,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.555671,
+       0.563687
+      ],
+      [
+       0.598094,
+       0.565474
+      ],
+      [
+       0.614458,
+       0.564977
+      ],
+      [
+       0.616763,
+       0.56957
+      ],
+      [
+       0.392227,
+       0.548179
+      ],
+      [
+       0.41007,
+       0.542328
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 30668,
+     "t_first_ms": 31958,
+     "t_closed_ms": 51653,
+     "t_last_ms": 62762,
+     "active_ms": 22150,
+     "attr_ms": 3831,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.188266,
+       0.549642
+      ],
+      [
+       0.331565,
+       0.553738
+      ],
+      [
+       0.352881,
+       0.557009
+      ],
+      [
+       0.160894,
+       0.550388
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 65476,
+     "t_first_ms": 66651,
+     "t_closed_ms": 76052,
+     "t_last_ms": 76052,
+     "active_ms": 9433,
+     "attr_ms": 2531,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1338881834458318": {
+   "source": "mapillary",
+   "image_sha256": "f0b4d4728ebe6831ff70a3cec9db49c484b89e837c3821a0e1a4b82f384c455a",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:23:01.776Z",
+   "active_ms": 86377,
+   "visits": 1,
+   "done_at_ms": 86376,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.015057,
+       0.517914
+      ],
+      [
+       0.315556,
+       0.674659
+      ],
+      [
+       0.273552,
+       0.533128
+      ],
+      [
+       0.048412,
+       0.502898
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Note: camera tilted on this pano",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 5218,
+     "t_first_ms": 6243,
+     "t_closed_ms": 16076,
+     "t_last_ms": 16076,
+     "active_ms": 9884,
+     "attr_ms": 13461,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.060659,
+       0.492658
+      ],
+      [
+       0.152724,
+       0.460063
+      ],
+      [
+       0.155281,
+       0.463673
+      ],
+      [
+       0.050705,
+       0.501746
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 17227,
+     "t_first_ms": 18859,
+     "t_closed_ms": 36626,
+     "t_last_ms": 36626,
+     "active_ms": 17810,
+     "attr_ms": 2944,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.262383,
+       0.463965
+      ],
+      [
+       0.170684,
+       0.460678
+      ],
+      [
+       0.184106,
+       0.455094
+      ],
+      [
+       0.262661,
+       0.45959
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 48952,
+     "t_first_ms": 50277,
+     "t_closed_ms": 61197,
+     "t_last_ms": 61197,
+     "active_ms": 10949,
+     "attr_ms": 2185,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "M_qk1Kirl2r45nzaTi3sYw": {
+   "source": "gsv",
+   "image_sha256": "7c2dcac170ed13820b710b064c2c7b7627bfeb5561dd168efeb55267cc93e2f3",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:24:28.590Z",
+   "active_ms": 55436,
+   "visits": 1,
+   "done_at_ms": 55435,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.464137,
+       0.532231
+      ],
+      [
+       0.581014,
+       0.56879
+      ],
+      [
+       0.596382,
+       0.582903
+      ],
+      [
+       0.610042,
+       0.590468
+      ],
+      [
+       0.4487,
+       0.539104
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Very faded. Almost invisible",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1939,
+     "t_first_ms": 3311,
+     "t_closed_ms": 10295,
+     "t_last_ms": 10295,
+     "active_ms": 7034,
+     "attr_ms": 7467,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.960699,
+       0.54746
+      ],
+      [
+       1.163456,
+       0.572741
+      ],
+      [
+       1.20861,
+       0.585304
+      ],
+      [
+       1.248212,
+       0.583201
+      ],
+      [
+       0.924469,
+       0.548959
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded",
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Blurred",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 21537,
+     "t_first_ms": 23794,
+     "t_closed_ms": 33511,
+     "t_last_ms": 47755,
+     "active_ms": 10891,
+     "attr_ms": 8168,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "2141972569895296": {
+   "source": "mapillary",
+   "image_sha256": "ff10b31be415146c6927e4df89f931834c359d2a036ae7bcab390515e9c75611",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:25:24.273Z",
+   "active_ms": 125526,
+   "visits": 1,
+   "done_at_ms": 125525,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.065281,
+       0.530587
+      ],
+      [
+       0.336782,
+       0.561678
+      ],
+      [
+       0.304267,
+       0.465581
+      ],
+      [
+       0.177836,
+       0.479087
+      ],
+      [
+       0.083266,
+       0.504759
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Very tilted pano",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 5311,
+     "t_first_ms": 6371,
+     "t_closed_ms": 29433,
+     "t_last_ms": 29433,
+     "active_ms": 23114,
+     "attr_ms": 11106,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.274291,
+       0.372654
+      ],
+      [
+       0.172817,
+       0.397898
+      ],
+      [
+       0.164496,
+       0.413635
+      ],
+      [
+       0.276982,
+       0.378963
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 42564,
+     "t_first_ms": 44444,
+     "t_closed_ms": 62673,
+     "t_last_ms": 78229,
+     "active_ms": 20685,
+     "attr_ms": 8881,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.082443,
+       0.494369
+      ],
+      [
+       0.134077,
+       0.433957
+      ],
+      [
+       0.153259,
+       0.422097
+      ],
+      [
+       0.085518,
+       0.499912
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 100493,
+     "t_first_ms": 102339,
+     "t_closed_ms": 108465,
+     "t_last_ms": 108465,
+     "active_ms": 6145,
+     "attr_ms": 2874,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "mp9TBZ0zQmP6Xb5XQm6Bqg": {
+   "source": "gsv",
+   "image_sha256": "83bedc0aee21ded9ca2974293bcbbbe77c63f775bfe7097d236c082a19d7f526",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:27:30.248Z",
+   "active_ms": 100242,
+   "visits": 1,
+   "done_at_ms": 100241,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.409199,
+       0.560619
+      ],
+      [
+       0.410284,
+       0.555091
+      ],
+      [
+       0.429179,
+       0.550396
+      ],
+      [
+       0.4368,
+       0.545847
+      ],
+      [
+       0.543134,
+       0.542989
+      ],
+      [
+       0.550895,
+       0.549249
+      ],
+      [
+       0.562395,
+       0.549936
+      ],
+      [
+       0.556211,
+       0.553726
+      ],
+      [
+       0.545786,
+       0.552004
+      ],
+      [
+       0.437301,
+       0.557059
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1323,
+     "t_first_ms": 3139,
+     "t_closed_ms": 16935,
+     "t_last_ms": 16935,
+     "active_ms": 13838,
+     "attr_ms": 3321,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.589525,
+       0.547473
+      ],
+      [
+       0.791798,
+       0.577797
+      ],
+      [
+       0.830387,
+       0.596653
+      ],
+      [
+       0.838852,
+       0.59991
+      ],
+      [
+       0.826563,
+       0.620957
+      ],
+      [
+       0.79617,
+       0.613062
+      ],
+      [
+       0.565648,
+       0.555664
+      ],
+      [
+       0.553057,
+       0.55401
+      ],
+      [
+       0.556601,
+       0.549218
+      ],
+      [
+       0.574702,
+       0.549074
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 22126,
+     "t_first_ms": 23289,
+     "t_closed_ms": 38082,
+     "t_last_ms": 38082,
+     "active_ms": 14840,
+     "attr_ms": 2152,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.098354,
+       0.557374
+      ],
+      [
+       0.139167,
+       0.565854
+      ],
+      [
+       0.151095,
+       0.565241
+      ],
+      [
+       0.152653,
+       0.57856
+      ],
+      [
+       0.123615,
+       0.578668
+      ],
+      [
+       -0.124804,
+       0.609406
+      ],
+      [
+       -0.173205,
+       0.620771
+      ],
+      [
+       -0.161552,
+       0.597916
+      ],
+      [
+       -0.102817,
+       0.576211
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Blurred",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 43986,
+     "t_first_ms": 45290,
+     "t_closed_ms": 61207,
+     "t_last_ms": 61207,
+     "active_ms": 15942,
+     "attr_ms": 6793,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.174676,
+       0.556318
+      ],
+      [
+       0.274309,
+       0.562504
+      ],
+      [
+       0.37284,
+       0.552542
+      ],
+      [
+       0.396401,
+       0.555762
+      ],
+      [
+       0.413808,
+       0.553164
+      ],
+      [
+       0.410533,
+       0.559776
+      ],
+      [
+       0.394377,
+       0.561716
+      ],
+      [
+       0.285689,
+       0.582781
+      ],
+      [
+       0.17576,
+       0.577852
+      ],
+      [
+       0.142672,
+       0.579591
+      ],
+      [
+       0.142963,
+       0.565397
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 69095,
+     "t_first_ms": 70581,
+     "t_closed_ms": 83641,
+     "t_last_ms": 97885,
+     "active_ms": 15373,
+     "attr_ms": 10042,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "835338295543135": {
+   "source": "mapillary",
+   "image_sha256": "8128f29bdc09f7914dcfb7f8c5ed778c0f747b68c0eed673277b6d714c523623",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:29:10.729Z",
+   "active_ms": 79907,
+   "visits": 1,
+   "done_at_ms": 79906,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.494247,
+       0.45318
+      ],
+      [
+       0.717933,
+       0.54014
+      ],
+      [
+       0.73326,
+       0.555378
+      ],
+      [
+       0.740909,
+       0.561261
+      ],
+      [
+       0.736589,
+       0.565524
+      ],
+      [
+       0.468657,
+       0.459227
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 2767,
+     "t_first_ms": 4632,
+     "t_closed_ms": 17754,
+     "t_last_ms": 17754,
+     "active_ms": 13150,
+     "attr_ms": 2194,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.358886,
+       0.490937
+      ],
+      [
+       0.383552,
+       0.483795
+      ],
+      [
+       0.055706,
+       0.689809
+      ],
+      [
+       0.052672,
+       0.67096
+      ],
+      [
+       0.101214,
+       0.651202
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Biker collected. Pano tilted",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 22793,
+     "t_first_ms": 23932,
+     "t_closed_ms": 36067,
+     "t_last_ms": 36067,
+     "active_ms": 12167,
+     "attr_ms": 12098,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.77017,
+       0.575649
+      ],
+      [
+       1.007589,
+       0.670786
+      ],
+      [
+       1.050829,
+       0.671288
+      ],
+      [
+       1.060008,
+       0.672038
+      ],
+      [
+       1.055999,
+       0.688972
+      ],
+      [
+       0.734488,
+       0.563483
+      ],
+      [
+       0.736821,
+       0.55826
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 55296,
+     "t_first_ms": 57415,
+     "t_closed_ms": 68801,
+     "t_last_ms": 68801,
+     "active_ms": 11402,
+     "attr_ms": 3172,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "-4xEXEb1H39t4_dYZdqglw": {
+   "source": "gsv",
+   "image_sha256": "7dcc90beb32d5557cac7086b3355b0651abc67d25f8073e8e33e78908e1ef75c",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:30:31.294Z",
+   "active_ms": 31278,
+   "visits": 1,
+   "done_at_ms": 31277,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.252139,
+       0.581873
+      ],
+      [
+       0.35775,
+       0.562605
+      ],
+      [
+       0.382932,
+       0.566708
+      ],
+      [
+       0.242997,
+       0.601124
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 2528,
+     "t_first_ms": 3767,
+     "t_closed_ms": 9635,
+     "t_last_ms": 9635,
+     "active_ms": 5872,
+     "attr_ms": 1859,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.964449,
+       0.532972
+      ],
+      [
+       0.973644,
+       0.524246
+      ],
+      [
+       0.98643,
+       0.525934
+      ],
+      [
+       0.976659,
+       0.536761
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 14168,
+     "t_first_ms": 15550,
+     "t_closed_ms": 19837,
+     "t_last_ms": 19837,
+     "active_ms": 4300,
+     "attr_ms": 2554,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "b6cba6af-169c-4b83-8d06-109c08dcb16f": {
+   "source": "panoramax",
+   "image_sha256": "37fb4231ab90f86c0593df9348c21ebc48c8968f02a88d36c3cdd6df93ec91e5",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:31:03.534Z",
+   "active_ms": 102118,
+   "visits": 1,
+   "done_at_ms": 102118,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.583729,
+       0.584475
+      ],
+      [
+       0.705523,
+       0.587536
+      ],
+      [
+       0.738226,
+       0.609762
+      ],
+      [
+       0.763047,
+       0.616784
+      ],
+      [
+       0.514876,
+       0.606319
+      ],
+      [
+       0.560954,
+       0.600954
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 9937,
+     "t_first_ms": 13751,
+     "t_closed_ms": 28860,
+     "t_last_ms": 28860,
+     "active_ms": 15200,
+     "attr_ms": 5011,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.27911,
+       0.584252
+      ],
+      [
+       0.473082,
+       0.59799
+      ],
+      [
+       0.44497,
+       0.58484
+      ],
+      [
+       0.428732,
+       0.568157
+      ],
+      [
+       0.312888,
+       0.558464
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "There is still some leftover zebra stripes next to this from previous road paint",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 36985,
+     "t_first_ms": 39743,
+     "t_closed_ms": 48414,
+     "t_last_ms": 48414,
+     "active_ms": 8726,
+     "attr_ms": 16388,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.920676,
+       0.551745
+      ],
+      [
+       0.98087,
+       0.545915
+      ],
+      [
+       0.987888,
+       0.558735
+      ],
+      [
+       0.913295,
+       0.56564
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 68123,
+     "t_first_ms": 69568,
+     "t_closed_ms": 74543,
+     "t_last_ms": 74543,
+     "active_ms": 4997,
+     "attr_ms": 18999,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "338743172351252": {
+   "source": "mapillary",
+   "image_sha256": "5524c7e4bbf47448122d0299e83a7b8d0c011a32b6de067a36794e950988f5c2",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:32:45.767Z",
+   "active_ms": 12826,
+   "visits": 1,
+   "done_at_ms": 12826,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "fdRX0T5zjcdOKxafnJr-3w": {
+   "source": "gsv",
+   "image_sha256": "04b2df5dd4a1b9072e2c01de4697ffedb3234799adfb279304060b8382efa11d",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:32:59.099Z",
+   "active_ms": 121808,
+   "visits": 1,
+   "done_at_ms": 121808,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.410608,
+       0.555654
+      ],
+      [
+       0.610653,
+       0.647196
+      ],
+      [
+       0.660319,
+       0.681297
+      ],
+      [
+       0.728419,
+       0.673149
+      ],
+      [
+       0.731629,
+       0.712662
+      ],
+      [
+       0.623146,
+       0.735086
+      ],
+      [
+       0.388465,
+       0.564973
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1109,
+     "t_first_ms": 2250,
+     "t_closed_ms": 16858,
+     "t_last_ms": 16858,
+     "active_ms": 14657,
+     "attr_ms": 3182,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.353065,
+       0.558941
+      ],
+      [
+       0.375228,
+       0.56666
+      ],
+      [
+       0.136795,
+       0.564827
+      ],
+      [
+       0.124248,
+       0.564598
+      ],
+      [
+       0.12821,
+       0.558953
+      ],
+      [
+       0.142996,
+       0.560117
+      ],
+      [
+       0.153081,
+       0.557392
+      ],
+      [
+       0.20829,
+       0.564691
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden",
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 21097,
+     "t_first_ms": 22228,
+     "t_closed_ms": 40652,
+     "t_last_ms": 40652,
+     "active_ms": 18424,
+     "attr_ms": 5223,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.981326,
+       0.564527
+      ],
+      [
+       1.074039,
+       0.55763
+      ],
+      [
+       1.104773,
+       0.554456
+      ],
+      [
+       1.11987,
+       0.55843
+      ],
+      [
+       1.132991,
+       0.558539
+      ],
+      [
+       1.128619,
+       0.564665
+      ],
+      [
+       1.118802,
+       0.564816
+      ],
+      [
+       1.034067,
+       0.580991
+      ],
+      [
+       0.94729,
+       0.583383
+      ],
+      [
+       0.948646,
+       0.577818
+      ],
+      [
+       0.973522,
+       0.574178
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 47825,
+     "t_first_ms": 49914,
+     "t_closed_ms": 68383,
+     "t_last_ms": 75168,
+     "active_ms": 19933,
+     "attr_ms": 8169,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.75606,
+       0.615384
+      ],
+      [
+       0.860201,
+       0.591487
+      ],
+      [
+       0.919372,
+       0.572137
+      ],
+      [
+       0.943032,
+       0.57974
+      ],
+      [
+       0.954782,
+       0.576459
+      ],
+      [
+       0.954488,
+       0.58413
+      ],
+      [
+       0.945507,
+       0.588825
+      ],
+      [
+       0.905734,
+       0.619251
+      ],
+      [
+       0.865099,
+       0.648981
+      ],
+      [
+       0.770447,
+       0.684037
+      ],
+      [
+       0.721229,
+       0.718913
+      ],
+      [
+       0.715559,
+       0.678055
+      ],
+      [
+       0.744764,
+       0.66311
+      ],
+      [
+       0.755964,
+       0.62964
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 78605,
+     "t_first_ms": 79997,
+     "t_closed_ms": 101068,
+     "t_last_ms": 109382,
+     "active_ms": 23518,
+     "attr_ms": 8641,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1403853893566080": {
+   "source": "mapillary",
+   "image_sha256": "e4fd91fe6f13374df3d2bfb7d60c176fd6180947eff67dec030f22d2649d03a6",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "only_far",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:35:01.038Z",
+   "active_ms": 21804,
+   "visits": 1,
+   "done_at_ms": 21803,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.552125,
+       0.521295
+      ],
+      [
+       0.596132,
+       0.52048
+      ],
+      [
+       0.592871,
+       0.51687
+      ],
+      [
+       0.553935,
+       0.517541
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 12099,
+     "t_first_ms": 13108,
+     "t_closed_ms": 17826,
+     "t_last_ms": 17826,
+     "active_ms": 4730,
+     "attr_ms": 2701,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "4c786ff4-a48a-46f6-b9da-be19a8cce7a4": {
+   "source": "panoramax",
+   "image_sha256": "4124da0ab7f7006659c71d65a716f95f9c7b5edfcb6541a5ae83a65dc6a26014",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:35:23.774Z",
+   "active_ms": 49336,
+   "visits": 1,
+   "done_at_ms": 49335,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.674341,
+       0.584682
+      ],
+      [
+       0.77557,
+       0.593805
+      ],
+      [
+       0.781209,
+       0.613245
+      ],
+      [
+       0.798915,
+       0.624642
+      ],
+      [
+       0.640144,
+       0.599068
+      ],
+      [
+       0.660675,
+       0.59786
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 3776,
+     "t_first_ms": 4889,
+     "t_closed_ms": 18222,
+     "t_last_ms": 18222,
+     "active_ms": 13373,
+     "attr_ms": 3970,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.497335,
+       0.519995
+      ],
+      [
+       0.527224,
+       0.523557
+      ],
+      [
+       0.526346,
+       0.521433
+      ],
+      [
+       0.499561,
+       0.517684
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 33785,
+     "t_first_ms": 34755,
+     "t_closed_ms": 39339,
+     "t_last_ms": 39339,
+     "active_ms": 4599,
+     "attr_ms": 3183,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "5560130080778029": {
+   "source": "mapillary",
+   "image_sha256": "418c90b4ac10090d0aaca3f12bb3d4d13457dfd46cb3b71b394f49e022774064",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:36:13.250Z",
+   "active_ms": 7979,
+   "visits": 1,
+   "done_at_ms": 7978,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "1384255176642054": {
+   "source": "mapillary",
+   "image_sha256": "2ed2a89fda7241c99f62ae73ed4def67bcbafa8f85f638946c60d494647e0caf",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:36:21.447Z",
+   "active_ms": 122301,
+   "visits": 1,
+   "done_at_ms": 122300,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.970744,
+       0.678705
+      ],
+      [
+       0.994714,
+       0.577904
+      ],
+      [
+       1.02135,
+       0.5758
+      ],
+      [
+       1.057301,
+       0.668264
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 4132,
+     "t_first_ms": 5848,
+     "t_closed_ms": 12832,
+     "t_last_ms": 12832,
+     "active_ms": 6997,
+     "attr_ms": 4761,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.205869,
+       0.586229
+      ],
+      [
+       0.236296,
+       0.519074
+      ],
+      [
+       0.265015,
+       0.517466
+      ],
+      [
+       0.278468,
+       0.551092
+      ],
+      [
+       0.244734,
+       0.563866
+      ],
+      [
+       0.22631,
+       0.575697
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "brick_coloured"
+     },
+     "note": "This is colored green. The ground markings before this crosswalk have \"shared use\" markings with both bikers and pedestrians painted on ground.",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 21999,
+     "t_first_ms": 22982,
+     "t_closed_ms": 29849,
+     "t_last_ms": 96916,
+     "active_ms": 11265,
+     "attr_ms": 49390,
+     "n_edits": 4,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.172388,
+       0.526224
+      ],
+      [
+       0.229609,
+       0.51494
+      ],
+      [
+       0.22936,
+       0.519876
+      ],
+      [
+       0.163246,
+       0.530933
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Very faded as to almost not exist",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 103121,
+     "t_first_ms": 104590,
+     "t_closed_ms": 110981,
+     "t_last_ms": 110981,
+     "active_ms": 6525,
+     "attr_ms": 7912,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "793UPyehTxYy1Zi37JpO6Q": {
+   "source": "gsv",
+   "image_sha256": "2436d3c7f4a61c305db942bf22312a8a7b6185bfbab44ee25193cd883ad8c724",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:38:24.185Z",
+   "active_ms": 96968,
+   "visits": 2,
+   "done_at_ms": 99725,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.635599,
+       0.586257
+      ],
+      [
+       0.637627,
+       0.649272
+      ],
+      [
+       0.518725,
+       0.526141
+      ],
+      [
+       0.536644,
+       0.521325
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Strangely the paint changes to like a \"no parking\" or \"no driving\" slash markings partway",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 2990,
+     "t_first_ms": 4032,
+     "t_closed_ms": 14094,
+     "t_last_ms": 45994,
+     "active_ms": 12564,
+     "attr_ms": 23610,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.504946,
+       0.512631
+      ],
+      [
+       0.512197,
+       0.51938
+      ],
+      [
+       0.525879,
+       0.517122
+      ],
+      [
+       0.517178,
+       0.512859
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 48701,
+     "t_first_ms": 50042,
+     "t_closed_ms": 56476,
+     "t_last_ms": 56476,
+     "active_ms": 6492,
+     "attr_ms": 1957,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.179258,
+       0.550754
+      ],
+      [
+       0.307142,
+       0.551881
+      ],
+      [
+       0.321025,
+       0.55874
+      ],
+      [
+       0.335411,
+       0.559841
+      ],
+      [
+       0.152961,
+       0.561607
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 63505,
+     "t_first_ms": 64726,
+     "t_closed_ms": 72185,
+     "t_last_ms": 72185,
+     "active_ms": 7521,
+     "attr_ms": 3378,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.083371,
+       0.55271
+      ],
+      [
+       0.111795,
+       0.561536
+      ],
+      [
+       -0.098179,
+       0.598393
+      ],
+      [
+       -0.06769,
+       0.574717
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Blurred",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 77523,
+     "t_first_ms": 78509,
+     "t_closed_ms": 87326,
+     "t_last_ms": 87326,
+     "active_ms": 8837,
+     "attr_ms": 5107,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "791194620533869": {
+   "source": "mapillary",
+   "image_sha256": "9db758eda8418d591754e13916a758ba41003c22d3252fc6be5267f22dc0b42e",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:38:47.342Z",
+   "active_ms": 76922,
+   "visits": 2,
+   "done_at_ms": 151424,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.853353,
+       0.537534
+      ],
+      [
+       1.173096,
+       0.546199
+      ],
+      [
+       1.194998,
+       0.556806
+      ],
+      [
+       1.211965,
+       0.559577
+      ],
+      [
+       0.792502,
+       0.537781
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 79569,
+     "t_first_ms": 81118,
+     "t_closed_ms": 95336,
+     "t_last_ms": 95336,
+     "active_ms": 14234,
+     "attr_ms": 2039,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.769363,
+       0.510606
+      ],
+      [
+       0.682793,
+       0.537395
+      ],
+      [
+       0.686308,
+       0.531406
+      ],
+      [
+       0.76785,
+       0.503038
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "This one is quite occluded and far in distance so not sure",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 104109,
+     "t_first_ms": 105324,
+     "t_closed_ms": 124819,
+     "t_last_ms": 124819,
+     "active_ms": 19540,
+     "attr_ms": 25117,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "32c46150-3d12-4d30-90ea-78bc10a40e48": {
+   "source": "panoramax",
+   "image_sha256": "6f2513a47c19e46d4f16b08bc8a39efbddbc0382345ca435cbf09cfaee780e2e",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:41:19.838Z",
+   "active_ms": 111033,
+   "visits": 1,
+   "done_at_ms": 111032,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.565023,
+       0.55108
+      ],
+      [
+       0.70645,
+       0.562672
+      ],
+      [
+       0.737439,
+       0.588813
+      ],
+      [
+       0.526011,
+       0.570776
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Scooter overlaps",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 25090,
+     "t_first_ms": 26261,
+     "t_closed_ms": 38306,
+     "t_last_ms": 44576,
+     "active_ms": 14902,
+     "attr_ms": 7764,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.866832,
+       0.554871
+      ],
+      [
+       0.965856,
+       0.549827
+      ],
+      [
+       0.984231,
+       0.563428
+      ],
+      [
+       0.85453,
+       0.573862
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 54732,
+     "t_first_ms": 55712,
+     "t_closed_ms": 62072,
+     "t_last_ms": 62072,
+     "active_ms": 6402,
+     "attr_ms": 1789,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.956405,
+       0.527384
+      ],
+      [
+       0.969927,
+       0.533302
+      ],
+      [
+       0.98574,
+       0.529456
+      ],
+      [
+       0.968911,
+       0.524736
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Far in distance. Hard to see",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 68647,
+     "t_first_ms": 69663,
+     "t_closed_ms": 76889,
+     "t_last_ms": 76889,
+     "active_ms": 7280,
+     "attr_ms": 6214,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.378042,
+       0.516401
+      ],
+      [
+       0.416147,
+       0.517339
+      ],
+      [
+       0.414276,
+       0.515079
+      ],
+      [
+       0.380144,
+       0.514322
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Far in distance",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 94070,
+     "t_first_ms": 95471,
+     "t_closed_ms": 101330,
+     "t_last_ms": 101330,
+     "active_ms": 5900,
+     "attr_ms": 6671,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "348e3107-cdf1-4515-a30b-642e1cd896d2": {
+   "source": "panoramax",
+   "image_sha256": "3897a8e7ec17ea5f03de4661a718211aaba4fcacdf606e05227c870ae5176823",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:43:11.920Z",
+   "active_ms": 53176,
+   "visits": 1,
+   "done_at_ms": 53174,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.899315,
+       0.564687
+      ],
+      [
+       0.941107,
+       0.554414
+      ],
+      [
+       0.960255,
+       0.56293
+      ],
+      [
+       0.985255,
+       0.566849
+      ],
+      [
+       0.913312,
+       0.590683
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 7100,
+     "t_first_ms": 8305,
+     "t_closed_ms": 14110,
+     "t_last_ms": 14110,
+     "active_ms": 5840,
+     "attr_ms": 3126,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.029738,
+       0.549278
+      ],
+      [
+       0.083669,
+       0.552121
+      ],
+      [
+       0.086182,
+       0.536021
+      ],
+      [
+       0.043581,
+       0.536272
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 18145,
+     "t_first_ms": 19231,
+     "t_closed_ms": 22989,
+     "t_last_ms": 22989,
+     "active_ms": 3794,
+     "attr_ms": 2123,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.101443,
+       0.537148
+      ],
+      [
+       0.161887,
+       0.534853
+      ],
+      [
+       0.171798,
+       0.53783
+      ],
+      [
+       0.17648,
+       0.536308
+      ],
+      [
+       0.192412,
+       0.545613
+      ],
+      [
+       0.103377,
+       0.552923
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 26185,
+     "t_first_ms": 27355,
+     "t_closed_ms": 41206,
+     "t_last_ms": 41206,
+     "active_ms": 13891,
+     "attr_ms": 2795,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "342141162093030": {
+   "source": "mapillary",
+   "image_sha256": "6ecc0fd316c7a82e944de2562c40998f2c4b7dd59defaa946569109106b175af",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:44:05.217Z",
+   "active_ms": 7834,
+   "visits": 1,
+   "done_at_ms": 7833,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "ab21ae20-c6cd-410d-9299-9caadfaf3edf": {
+   "source": "panoramax",
+   "image_sha256": "e3b4fc59b31d1dfc8c919d9b321e06b51210ea7e181fcc9d9650e330bfc53655",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:44:14.042Z",
+   "active_ms": 50610,
+   "visits": 1,
+   "done_at_ms": 50609,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.455746,
+       0.568178
+      ],
+      [
+       0.546952,
+       0.573427
+      ],
+      [
+       0.53316,
+       0.555141
+      ],
+      [
+       0.464137,
+       0.547806
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1038,
+     "t_first_ms": 2043,
+     "t_closed_ms": 6592,
+     "t_last_ms": 6592,
+     "active_ms": 4580,
+     "attr_ms": 2366,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.951167,
+       0.549394
+      ],
+      [
+       1.020418,
+       0.544584
+      ],
+      [
+       1.011218,
+       0.532736
+      ],
+      [
+       0.957645,
+       0.535804
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 12491,
+     "t_first_ms": 13484,
+     "t_closed_ms": 17601,
+     "t_last_ms": 17601,
+     "active_ms": 4114,
+     "attr_ms": 4652,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.116587,
+       0.572157
+      ],
+      [
+       0.299516,
+       0.596035
+      ],
+      [
+       0.347261,
+       0.623441
+      ],
+      [
+       0.381183,
+       0.625778
+      ],
+      [
+       0.055382,
+       0.574678
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 23258,
+     "t_first_ms": 25616,
+     "t_closed_ms": 37884,
+     "t_last_ms": 37884,
+     "active_ms": 12296,
+     "attr_ms": 4062,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "587092744195911": {
+   "source": "mapillary",
+   "image_sha256": "d88e3218b5cdd9d1c9b75493c38ec1cb67c4a1e160b5705b6b1f1213cd632ebf",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:45:04.785Z",
+   "active_ms": 6040,
+   "visits": 1,
+   "done_at_ms": 6040,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "5157589687799639": {
+   "source": "mapillary",
+   "image_sha256": "1215c842b9136285b949ee718edd7c0309ac550d0d5b2cc009bf59169ac766f5",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:45:11.060Z",
+   "active_ms": 66018,
+   "visits": 1,
+   "done_at_ms": 66016,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.862797,
+       0.474871
+      ],
+      [
+       0.964589,
+       0.464188
+      ],
+      [
+       0.978481,
+       0.470507
+      ],
+      [
+       0.878429,
+       0.48726
+      ],
+      [
+       0.862694,
+       0.500804
+      ],
+      [
+       0.852961,
+       0.487333
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 5157,
+     "t_first_ms": 6289,
+     "t_closed_ms": 14651,
+     "t_last_ms": 14651,
+     "active_ms": 8401,
+     "attr_ms": 3579,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.802672,
+       0.510826
+      ],
+      [
+       0.83411,
+       0.500486
+      ],
+      [
+       0.859211,
+       0.482659
+      ],
+      [
+       0.872105,
+       0.495118
+      ],
+      [
+       0.848366,
+       0.511816
+      ],
+      [
+       1.27481,
+       0.712838
+      ],
+      [
+       1.260292,
+       0.692103
+      ],
+      [
+       1.294868,
+       0.670964
+      ],
+      [
+       1.381738,
+       0.720745
+      ],
+      [
+       1.386849,
+       0.745336
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded",
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 19404,
+     "t_first_ms": 20365,
+     "t_closed_ms": 34999,
+     "t_last_ms": 34999,
+     "active_ms": 14670,
+     "attr_ms": 4689,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.111511,
+       0.52538
+      ],
+      [
+       0.256159,
+       0.682194
+      ],
+      [
+       0.267899,
+       0.704485
+      ],
+      [
+       0.301183,
+       0.67958
+      ],
+      [
+       0.277269,
+       0.650974
+      ],
+      [
+       0.135965,
+       0.535002
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 47830,
+     "t_first_ms": 49231,
+     "t_closed_ms": 57948,
+     "t_last_ms": 57948,
+     "active_ms": 8768,
+     "attr_ms": 3725,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "e7aef41b-0b7d-4e31-9bc0-affd3b725573": {
+   "source": "panoramax",
+   "image_sha256": "ff0ed1c20009588f1c1e44823592a65236961fdfeba42da2ef14ad2665938243",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:46:18.111Z",
+   "active_ms": 69980,
+   "visits": 1,
+   "done_at_ms": 69978,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.966527,
+       0.518346
+      ],
+      [
+       1.003753,
+       0.518132
+      ],
+      [
+       1.001147,
+       0.515377
+      ],
+      [
+       0.973415,
+       0.514897
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Far in distance",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 4828,
+     "t_first_ms": 10463,
+     "t_closed_ms": 15698,
+     "t_last_ms": 15698,
+     "active_ms": 5277,
+     "attr_ms": 8915,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.020146,
+       0.521725
+      ],
+      [
+       0.028953,
+       0.531593
+      ],
+      [
+       0.05333,
+       0.532081
+      ],
+      [
+       0.039563,
+       0.523102
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 28530,
+     "t_first_ms": 30713,
+     "t_closed_ms": 35797,
+     "t_last_ms": 35797,
+     "active_ms": 5134,
+     "attr_ms": 2968,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.145284,
+       0.548956
+      ],
+      [
+       0.213061,
+       0.555669
+      ],
+      [
+       0.235457,
+       0.5714
+      ],
+      [
+       0.15234,
+       0.565742
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 40556,
+     "t_first_ms": 41780,
+     "t_closed_ms": 46833,
+     "t_last_ms": 46833,
+     "active_ms": 5090,
+     "attr_ms": 2336,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.220662,
+       0.553317
+      ],
+      [
+       0.234915,
+       0.546297
+      ],
+      [
+       0.278388,
+       0.548108
+      ],
+      [
+       0.263901,
+       0.55801
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 50247,
+     "t_first_ms": 51471,
+     "t_closed_ms": 55364,
+     "t_last_ms": 55364,
+     "active_ms": 3913,
+     "attr_ms": 1851,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "eaf5db69-c177-42f8-bb43-ef2f5a814c0d": {
+   "source": "panoramax",
+   "image_sha256": "dfe90613073f86f963366831aa4792142451e1e30609146d97ddd97e24110027",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:47:29.025Z",
+   "active_ms": 112574,
+   "visits": 1,
+   "done_at_ms": 112572,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.478562,
+       0.568498
+      ],
+      [
+       0.549797,
+       0.572628
+      ],
+      [
+       0.541824,
+       0.560273
+      ],
+      [
+       0.482854,
+       0.55718
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 824,
+     "t_first_ms": 2015,
+     "t_closed_ms": 7016,
+     "t_last_ms": 7016,
+     "active_ms": 5085,
+     "attr_ms": 3036,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.679564,
+       0.553465
+      ],
+      [
+       0.669129,
+       0.558343
+      ],
+      [
+       0.653092,
+       0.555094
+      ],
+      [
+       0.664298,
+       0.5512
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 14691,
+     "t_first_ms": 15990,
+     "t_closed_ms": 20237,
+     "t_last_ms": 20237,
+     "active_ms": 4300,
+     "attr_ms": 2055,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.758408,
+       0.555086
+      ],
+      [
+       0.698345,
+       0.550327
+      ],
+      [
+       0.705376,
+       0.546628
+      ],
+      [
+       0.760275,
+       0.54958
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 23499,
+     "t_first_ms": 24732,
+     "t_closed_ms": 30782,
+     "t_last_ms": 38001,
+     "active_ms": 8132,
+     "attr_ms": 3902,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.935113,
+       0.571811
+      ],
+      [
+       1.026767,
+       0.568495
+      ],
+      [
+       1.035324,
+       0.597967
+      ],
+      [
+       0.905083,
+       0.600755
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 41895,
+     "t_first_ms": 42682,
+     "t_closed_ms": 47766,
+     "t_last_ms": 47766,
+     "active_ms": 5095,
+     "attr_ms": 5488,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g5",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.990659,
+       0.503493
+      ],
+      [
+       1.010161,
+       0.503855
+      ],
+      [
+       1.009339,
+       0.501876
+      ],
+      [
+       0.991319,
+       0.501942
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 54506,
+     "t_first_ms": 57271,
+     "t_closed_ms": 66949,
+     "t_last_ms": 73009,
+     "active_ms": 12610,
+     "attr_ms": 7672,
+     "n_edits": 3,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g6",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.152102,
+       0.558787
+      ],
+      [
+       0.339533,
+       0.55891
+      ],
+      [
+       0.383126,
+       0.589823
+      ],
+      [
+       0.107653,
+       0.599838
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 76872,
+     "t_first_ms": 78165,
+     "t_closed_ms": 87715,
+     "t_last_ms": 87715,
+     "active_ms": 9577,
+     "attr_ms": 2537,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g7",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.209961,
+       0.501573
+      ],
+      [
+       0.268301,
+       0.504174
+      ],
+      [
+       0.264359,
+       0.499698
+      ],
+      [
+       0.211778,
+       0.498494
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 96243,
+     "t_first_ms": 97382,
+     "t_closed_ms": 104116,
+     "t_last_ms": 104116,
+     "active_ms": 6746,
+     "attr_ms": 2925,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1319576029416922": {
+   "source": "mapillary",
+   "image_sha256": "a742dcd9d8bee4143f95b8515f3cc0cf153c30208d745fe8f75732d5981f79c5",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:49:21.820Z",
+   "active_ms": 160890,
+   "visits": 1,
+   "done_at_ms": 160889,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.695267,
+       0.465886
+      ],
+      [
+       0.846988,
+       0.629303
+      ],
+      [
+       0.856932,
+       0.610516
+      ],
+      [
+       0.715504,
+       0.478977
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 6079,
+     "t_first_ms": 8920,
+     "t_closed_ms": 21496,
+     "t_last_ms": 21496,
+     "active_ms": 12510,
+     "attr_ms": 3878,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.589186,
+       0.419534
+      ],
+      [
+       0.662976,
+       0.447479
+      ],
+      [
+       0.677707,
+       0.457917
+      ],
+      [
+       0.573415,
+       0.420707
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 30488,
+     "t_first_ms": 31553,
+     "t_closed_ms": 43336,
+     "t_last_ms": 43336,
+     "active_ms": 11843,
+     "attr_ms": 2104,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.508968,
+       0.409265
+      ],
+      [
+       0.570448,
+       0.415693
+      ],
+      [
+       0.560048,
+       0.41908
+      ],
+      [
+       0.496659,
+       0.412754
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 48082,
+     "t_first_ms": 49245,
+     "t_closed_ms": 58858,
+     "t_last_ms": 58858,
+     "active_ms": 9648,
+     "attr_ms": 3700,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.37903,
+       0.458831
+      ],
+      [
+       0.465217,
+       0.417582
+      ],
+      [
+       0.476475,
+       0.417565
+      ],
+      [
+       0.377672,
+       0.464068
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 67674,
+     "t_first_ms": 69503,
+     "t_closed_ms": 74803,
+     "t_last_ms": 74803,
+     "active_ms": 5328,
+     "attr_ms": 4269,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g5",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.319442,
+       0.496341
+      ],
+      [
+       0.364996,
+       0.468139
+      ],
+      [
+       0.362861,
+       0.473723
+      ],
+      [
+       0.312867,
+       0.503297
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": true,
+     "t_start_ms": 82469,
+     "t_first_ms": 83552,
+     "t_closed_ms": 89819,
+     "t_last_ms": 89819,
+     "active_ms": 6324,
+     "attr_ms": 6114,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g6",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.137232,
+       0.622875
+      ],
+      [
+       0.231525,
+       0.565866
+      ],
+      [
+       0.245478,
+       0.561195
+      ],
+      [
+       0.120749,
+       0.632568
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 99420,
+     "t_first_ms": 101174,
+     "t_closed_ms": 114004,
+     "t_last_ms": 114004,
+     "active_ms": 12832,
+     "attr_ms": 2755,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g7",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.246757,
+       0.555218
+      ],
+      [
+       0.293179,
+       0.514123
+      ],
+      [
+       0.311366,
+       0.504294
+      ],
+      [
+       0.25211,
+       0.558156
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "In distance and faded. Hard to label. Also, tilted pano",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 121191,
+     "t_first_ms": 122285,
+     "t_closed_ms": 129919,
+     "t_last_ms": 129919,
+     "active_ms": 7700,
+     "attr_ms": 13108,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g8",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.913959,
+       0.668427
+      ],
+      [
+       1.096054,
+       0.639081
+      ],
+      [
+       1.06404,
+       0.640105
+      ],
+      [
+       0.914884,
+       0.644125
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 145528,
+     "t_first_ms": 146668,
+     "t_closed_ms": 152836,
+     "t_last_ms": 152836,
+     "active_ms": 6203,
+     "attr_ms": 3564,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1136792768551736": {
+   "source": "mapillary",
+   "image_sha256": "bb3aea602e7c5b7222513afe5caf9c85c965fd19ec43c1973697cd64ed8b4ee0",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:52:02.936Z",
+   "active_ms": 31090,
+   "visits": 1,
+   "done_at_ms": 31089,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.308682,
+       0.552015
+      ],
+      [
+       0.476026,
+       0.59384
+      ],
+      [
+       0.458511,
+       0.57606
+      ],
+      [
+       0.450271,
+       0.562485
+      ],
+      [
+       0.333228,
+       0.547518
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1727,
+     "t_first_ms": 2970,
+     "t_closed_ms": 10922,
+     "t_last_ms": 10922,
+     "active_ms": 8031,
+     "attr_ms": 2219,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.177201,
+       0.540118
+      ],
+      [
+       0.195412,
+       0.531937
+      ],
+      [
+       0.206227,
+       0.531332
+      ],
+      [
+       0.186746,
+       0.542172
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 17339,
+     "t_first_ms": 18802,
+     "t_closed_ms": 22807,
+     "t_last_ms": 22807,
+     "active_ms": 4095,
+     "attr_ms": 1871,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "2QThtZpvZQjwHdY-TbiOzg": {
+   "source": "gsv",
+   "image_sha256": "25275a65b61973ac83c73e6619e448fad54a52b9f8ac4080bc9b0fbe4c5c4ed1",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:52:34.534Z",
+   "active_ms": 140090,
+   "visits": 1,
+   "done_at_ms": 140091,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.399547,
+       0.556431
+      ],
+      [
+       0.485256,
+       0.564899
+      ],
+      [
+       0.570913,
+       0.558865
+      ],
+      [
+       0.588095,
+       0.56383
+      ],
+      [
+       0.602518,
+       0.564811
+      ],
+      [
+       0.600723,
+       0.574535
+      ],
+      [
+       0.576394,
+       0.574212
+      ],
+      [
+       0.476579,
+       0.584942
+      ],
+      [
+       0.424847,
+       0.578812
+      ],
+      [
+       0.377465,
+       0.567357
+      ],
+      [
+       0.362434,
+       0.566689
+      ],
+      [
+       0.365752,
+       0.561793
+      ],
+      [
+       0.386753,
+       0.560194
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 9639,
+     "t_first_ms": 11287,
+     "t_closed_ms": 29854,
+     "t_last_ms": 45684,
+     "active_ms": 24529,
+     "attr_ms": 16540,
+     "n_edits": 3,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.220974,
+       0.566459
+      ],
+      [
+       0.283628,
+       0.564016
+      ],
+      [
+       0.313487,
+       0.559147
+      ],
+      [
+       0.344944,
+       0.557403
+      ],
+      [
+       0.373478,
+       0.561347
+      ],
+      [
+       0.370823,
+       0.566719
+      ],
+      [
+       0.355944,
+       0.567943
+      ],
+      [
+       0.220616,
+       0.583037
+      ],
+      [
+       0.202812,
+       0.588169
+      ],
+      [
+       0.200753,
+       0.578363
+      ],
+      [
+       0.214531,
+       0.573101
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 48631,
+     "t_first_ms": 50037,
+     "t_closed_ms": 62855,
+     "t_last_ms": 71154,
+     "active_ms": 15538,
+     "attr_ms": 8646,
+     "n_edits": 2,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.879599,
+       0.595212
+      ],
+      [
+       1.158166,
+       0.575425
+      ],
+      [
+       1.1845,
+       0.579001
+      ],
+      [
+       1.206667,
+       0.57595
+      ],
+      [
+       1.207777,
+       0.584235
+      ],
+      [
+       1.191694,
+       0.590693
+      ],
+      [
+       0.813529,
+       0.592369
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 76985,
+     "t_first_ms": 78893,
+     "t_closed_ms": 104424,
+     "t_last_ms": 104424,
+     "active_ms": 25524,
+     "attr_ms": 2265,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.635024,
+       0.559066
+      ],
+      [
+       0.79203,
+       0.573332
+      ],
+      [
+       0.801548,
+       0.586878
+      ],
+      [
+       0.81943,
+       0.592362
+      ],
+      [
+       0.825813,
+       0.600176
+      ],
+      [
+       0.60956,
+       0.575171
+      ],
+      [
+       0.591483,
+       0.574668
+      ],
+      [
+       0.594426,
+       0.565631
+      ],
+      [
+       0.619475,
+       0.565548
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "There is a large puddle partially hiding the paint",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 108078,
+     "t_first_ms": 109387,
+     "t_closed_ms": 120705,
+     "t_last_ms": 120705,
+     "active_ms": 11353,
+     "attr_ms": 13050,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1476911300144933": {
+   "source": "mapillary",
+   "image_sha256": "32ae06d0e9e6aa422442ccc0f1f0a993863758d8510ea7f15bc8ed103d92e4f7",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:54:54.731Z",
+   "active_ms": 8326,
+   "visits": 1,
+   "done_at_ms": 8325,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "976914460659447": {
+   "source": "mapillary",
+   "image_sha256": "28b2cf6985e801c8b647df931a8480132f1a6edd5f564898aece12a6c9cdbf56",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:55:03.179Z",
+   "active_ms": 8232,
+   "visits": 1,
+   "done_at_ms": 8231,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "759606906039733": {
+   "source": "mapillary",
+   "image_sha256": "c95d3dd7f2bbd900c4807bbde609ea997cb8c3dff5f95edf245215e4e3cd1967",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:55:11.531Z",
+   "active_ms": 11291,
+   "visits": 1,
+   "done_at_ms": 11290,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "757088199185719": {
+   "source": "mapillary",
+   "image_sha256": "c6181195031124fd8f1ef1730b581246051d7911c3700aa3fb0ff47ecc7c7208",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:55:22.946Z",
+   "active_ms": 6634,
+   "visits": 1,
+   "done_at_ms": 6633,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "5fe73bce-830a-47a6-bbc0-59339cb6fbb3": {
+   "source": "panoramax",
+   "image_sha256": "2011834f9d16866c39832511842d680d9d6646a2c99f5fc37b927f1b7f408e4b",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:55:30.540Z",
+   "active_ms": 79422,
+   "visits": 1,
+   "done_at_ms": 79421,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.447477,
+       0.617314
+      ],
+      [
+       0.615629,
+       0.612011
+      ],
+      [
+       0.679164,
+       0.654136
+      ],
+      [
+       0.712186,
+       0.657836
+      ],
+      [
+       0.334713,
+       0.646555
+      ],
+      [
+       0.4135,
+       0.644263
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1077,
+     "t_first_ms": 2823,
+     "t_closed_ms": 14731,
+     "t_last_ms": 14731,
+     "active_ms": 11966,
+     "attr_ms": 4256,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.223733,
+       0.57283
+      ],
+      [
+       0.287468,
+       0.57711
+      ],
+      [
+       0.291717,
+       0.608599
+      ],
+      [
+       0.301371,
+       0.622021
+      ],
+      [
+       0.19781,
+       0.607176
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 20841,
+     "t_first_ms": 21664,
+     "t_closed_ms": 28118,
+     "t_last_ms": 28118,
+     "active_ms": 6474,
+     "attr_ms": 2667,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.104295,
+       0.560336
+      ],
+      [
+       0.166927,
+       0.596082
+      ],
+      [
+       0.206318,
+       0.568886
+      ],
+      [
+       0.140188,
+       0.552655
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 31922,
+     "t_first_ms": 33113,
+     "t_closed_ms": 38983,
+     "t_last_ms": 38983,
+     "active_ms": 5900,
+     "attr_ms": 2383,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.978801,
+       0.556386
+      ],
+      [
+       1.027664,
+       0.560153
+      ],
+      [
+       1.021952,
+       0.544947
+      ],
+      [
+       0.984548,
+       0.543783
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 42856,
+     "t_first_ms": 43946,
+     "t_closed_ms": 49651,
+     "t_last_ms": 49651,
+     "active_ms": 5741,
+     "attr_ms": 1653,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g5",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.758091,
+       0.601487
+      ],
+      [
+       0.844972,
+       0.592916
+      ],
+      [
+       0.820167,
+       0.561144
+      ],
+      [
+       0.763398,
+       0.564625
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 53447,
+     "t_first_ms": 54539,
+     "t_closed_ms": 58614,
+     "t_last_ms": 58614,
+     "active_ms": 4126,
+     "attr_ms": 2122,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g6",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.836767,
+       0.561447
+      ],
+      [
+       0.905059,
+       0.545181
+      ],
+      [
+       0.940219,
+       0.556605
+      ],
+      [
+       0.863892,
+       0.588002
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 61603,
+     "t_first_ms": 63113,
+     "t_closed_ms": 69882,
+     "t_last_ms": 69883,
+     "active_ms": 6797,
+     "attr_ms": 1687,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "YSoSa6rsO9rmX2EjSfIu8Q": {
+   "source": "gsv",
+   "image_sha256": "cd5a625191fb837fb60e10a7aecf6ed4186402298d81d654c9cf573148d6537e",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "none",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:56:50.407Z",
+   "active_ms": 9199,
+   "visits": 1,
+   "done_at_ms": 9198,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [],
+   "other_shapes": []
+  },
+  "WDJ3bZWHq8scxB0Ed5shBg": {
+   "source": "gsv",
+   "image_sha256": "b27d5983b47868116109a74831f8381f1d9edd73a7d1a97b8fdeb13bb2515749",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:57:00.066Z",
+   "active_ms": 27420,
+   "visits": 1,
+   "done_at_ms": 27419,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.156044,
+       0.572974
+      ],
+      [
+       0.297294,
+       0.571239
+      ],
+      [
+       0.31177,
+       0.57935
+      ],
+      [
+       0.33651,
+       0.580674
+      ],
+      [
+       0.105965,
+       0.575801
+      ],
+      [
+       0.134258,
+       0.578158
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 5521,
+     "t_first_ms": 6371,
+     "t_closed_ms": 18237,
+     "t_last_ms": 18237,
+     "active_ms": 11940,
+     "attr_ms": 1638,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "fa830dbb-0fac-4519-abc3-862a39130706": {
+   "source": "panoramax",
+   "image_sha256": "d29dcc384940e3be7491c322a71fabcf0064809ed35e4a6886dfe3f5a3b9f67f",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:57:28.417Z",
+   "active_ms": 93023,
+   "visits": 1,
+   "done_at_ms": 93021,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.773996,
+       0.566624
+      ],
+      [
+       0.866314,
+       0.552602
+      ],
+      [
+       0.848291,
+       0.544321
+      ],
+      [
+       0.790633,
+       0.554351
+      ],
+      [
+       0.785658,
+       0.561485
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 2645,
+     "t_first_ms": 4211,
+     "t_closed_ms": 10003,
+     "t_last_ms": 10003,
+     "active_ms": 5798,
+     "attr_ms": 2945,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.887855,
+       0.551305
+      ],
+      [
+       0.983587,
+       0.564555
+      ],
+      [
+       0.969383,
+       0.549905
+      ],
+      [
+       0.89678,
+       0.542748
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 13453,
+     "t_first_ms": 14586,
+     "t_closed_ms": 20620,
+     "t_last_ms": 20620,
+     "active_ms": 6100,
+     "attr_ms": 2372,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.856311,
+       0.542669
+      ],
+      [
+       0.857496,
+       0.537541
+      ],
+      [
+       0.880088,
+       0.535993
+      ],
+      [
+       0.88464,
+       0.541324
+      ],
+      [
+       0.883101,
+       0.541782
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 30273,
+     "t_first_ms": 31652,
+     "t_closed_ms": 38653,
+     "t_last_ms": 38653,
+     "active_ms": 7019,
+     "attr_ms": 2820,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.114524,
+       0.543356
+      ],
+      [
+       0.161096,
+       0.532569
+      ],
+      [
+       0.145672,
+       0.525818
+      ],
+      [
+       0.10698,
+       0.533913
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 43810,
+     "t_first_ms": 44918,
+     "t_closed_ms": 52673,
+     "t_last_ms": 52673,
+     "active_ms": 7785,
+     "attr_ms": 2049,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g5",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.207675,
+       0.531451
+      ],
+      [
+       0.253227,
+       0.534206
+      ],
+      [
+       0.256755,
+       0.526008
+      ],
+      [
+       0.217012,
+       0.526324
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 56062,
+     "t_first_ms": 56952,
+     "t_closed_ms": 61236,
+     "t_last_ms": 61236,
+     "active_ms": 4317,
+     "attr_ms": 5531,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g6",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.266299,
+       0.542063
+      ],
+      [
+       0.325807,
+       0.54645
+      ],
+      [
+       0.313562,
+       0.535877
+      ],
+      [
+       0.266606,
+       0.533971
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 68326,
+     "t_first_ms": 69252,
+     "t_closed_ms": 73554,
+     "t_last_ms": 73554,
+     "active_ms": 4298,
+     "attr_ms": 4082,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g7",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.652743,
+       0.534278
+      ],
+      [
+       0.695539,
+       0.538347
+      ],
+      [
+       0.69954,
+       0.532505
+      ],
+      [
+       0.661558,
+       0.530223
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 83878,
+     "t_first_ms": 85027,
+     "t_closed_ms": 89303,
+     "t_last_ms": 89303,
+     "active_ms": 4301,
+     "attr_ms": 2530,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "342586421967482": {
+   "source": "mapillary",
+   "image_sha256": "3563d5bcc87bf00f32889cb7a5fa694a3ced0897fc481b1988b6122542218621",
+   "width": 4096,
+   "height": 2048,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T17:59:01.582Z",
+   "active_ms": 75945,
+   "visits": 1,
+   "done_at_ms": 75943,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.375963,
+       0.591314
+      ],
+      [
+       0.53028,
+       0.646104
+      ],
+      [
+       0.684324,
+       0.594238
+      ],
+      [
+       0.633521,
+       0.592392
+      ],
+      [
+       0.623147,
+       0.58708
+      ],
+      [
+       0.413538,
+       0.587015
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded",
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1818,
+     "t_first_ms": 2987,
+     "t_closed_ms": 13176,
+     "t_last_ms": 20831,
+     "active_ms": 11088,
+     "attr_ms": 8136,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.712808,
+       0.582791
+      ],
+      [
+       0.884004,
+       0.578816
+      ],
+      [
+       0.910497,
+       0.587489
+      ],
+      [
+       0.925884,
+       0.587832
+      ],
+      [
+       0.667329,
+       0.595431
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 24953,
+     "t_first_ms": 25754,
+     "t_closed_ms": 35189,
+     "t_last_ms": 35189,
+     "active_ms": 9469,
+     "attr_ms": 4061,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.949672,
+       0.586034
+      ],
+      [
+       1.134856,
+       0.570478
+      ],
+      [
+       1.113631,
+       0.567388
+      ],
+      [
+       1.101038,
+       0.565107
+      ],
+      [
+       0.978107,
+       0.570455
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "faded"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 40503,
+     "t_first_ms": 42020,
+     "t_closed_ms": 49539,
+     "t_last_ms": 49539,
+     "active_ms": 7564,
+     "attr_ms": 2468,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.275157,
+       0.554001
+      ],
+      [
+       0.164907,
+       0.550983
+      ],
+      [
+       0.173119,
+       0.538474
+      ],
+      [
+       0.266411,
+       0.544895
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 54111,
+     "t_first_ms": 58536,
+     "t_closed_ms": 66892,
+     "t_last_ms": 71852,
+     "active_ms": 9820,
+     "attr_ms": 6293,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "9cdbc595-756f-454d-963e-8ae0bf913b32": {
+   "source": "panoramax",
+   "image_sha256": "86b0c34ea4f56f739c132485e0367c2d553446ccec0eba8f276230af638702bd",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T18:00:18.477Z",
+   "active_ms": 26512,
+   "visits": 1,
+   "done_at_ms": 26511,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.33522,
+       0.575581
+      ],
+      [
+       0.403842,
+       0.55965
+      ],
+      [
+       0.449872,
+       0.578052
+      ],
+      [
+       0.324027,
+       0.635768
+      ],
+      [
+       0.335493,
+       0.602166
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 1899,
+     "t_first_ms": 3258,
+     "t_closed_ms": 12075,
+     "t_last_ms": 12075,
+     "active_ms": 8851,
+     "attr_ms": 3608,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "776172778660181": {
+   "source": "mapillary",
+   "image_sha256": "08096d25f11c650da9ec9d7628cefe123015ff7ef24ba9af0ab2ca696dd4ca4c",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T18:00:45.214Z",
+   "active_ms": 101374,
+   "visits": 1,
+   "done_at_ms": 101372,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.2116,
+       0.563916
+      ],
+      [
+       0.295361,
+       0.536546
+      ],
+      [
+       0.29217,
+       0.533522
+      ],
+      [
+       0.222505,
+       0.557965
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 19812,
+     "t_first_ms": 22138,
+     "t_closed_ms": 26854,
+     "t_last_ms": 26854,
+     "active_ms": 4811,
+     "attr_ms": 4082,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.208988,
+       0.564622
+      ],
+      [
+       0.184523,
+       0.570864
+      ],
+      [
+       0.196125,
+       0.56441
+      ],
+      [
+       0.216753,
+       0.558319
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "Not totally sure about this outline given distance and pixelation",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 31303,
+     "t_first_ms": 34420,
+     "t_closed_ms": 38521,
+     "t_last_ms": 38521,
+     "active_ms": 4131,
+     "attr_ms": 11240,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.925418,
+       0.563947
+      ],
+      [
+       0.985172,
+       0.585961
+      ],
+      [
+       0.984631,
+       0.594107
+      ],
+      [
+       0.911633,
+       0.562994
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "There is a green bike crossing parallel to this. Not clear if this is a crosswalk",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 60855,
+     "t_first_ms": 63329,
+     "t_closed_ms": 77072,
+     "t_last_ms": 99291,
+     "active_ms": 15276,
+     "attr_ms": 19802,
+     "n_edits": 1,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "1553292242496128": {
+   "source": "mapillary",
+   "image_sha256": "165ea6883ebb71eac510b2629a19326c44478ad08f5dbc53b5b7cbccc019f078",
+   "width": 5760,
+   "height": 2880,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T18:02:26.830Z",
+   "active_ms": 116561,
+   "visits": 1,
+   "done_at_ms": 116559,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.256588,
+       0.534809
+      ],
+      [
+       0.344075,
+       0.551849
+      ],
+      [
+       0.323521,
+       0.575597
+      ],
+      [
+       0.3165,
+       0.585626
+      ],
+      [
+       0.228477,
+       0.539419
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Two lines and colored",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 5143,
+     "t_first_ms": 6337,
+     "t_closed_ms": 14318,
+     "t_last_ms": 14318,
+     "active_ms": 8024,
+     "attr_ms": 15862,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.901656,
+       0.571086
+      ],
+      [
+       0.951891,
+       0.566371
+      ],
+      [
+       1.343916,
+       0.747789
+      ],
+      [
+       1.526055,
+       0.849
+      ],
+      [
+       1.651972,
+       0.720255
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [
+      "partly hidden"
+     ],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Colored crosswalk as well",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 34046,
+     "t_first_ms": 35487,
+     "t_closed_ms": 47155,
+     "t_last_ms": 47155,
+     "active_ms": 11707,
+     "attr_ms": 10846,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g3",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.970591,
+       0.560002
+      ],
+      [
+       1.083353,
+       0.542343
+      ],
+      [
+       1.055811,
+       0.541413
+      ],
+      [
+       0.983119,
+       0.548209
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Colored as well",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 62055,
+     "t_first_ms": 63236,
+     "t_closed_ms": 70174,
+     "t_last_ms": 70174,
+     "active_ms": 6972,
+     "attr_ms": 5717,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g4",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.114469,
+       0.535624
+      ],
+      [
+       0.154531,
+       0.532238
+      ],
+      [
+       0.169114,
+       0.532247
+      ],
+      [
+       0.169658,
+       0.535696
+      ],
+      [
+       0.174199,
+       0.536871
+      ],
+      [
+       0.095627,
+       0.54028
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "two_lines"
+     },
+     "note": "Colored as well",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 84284,
+     "t_first_ms": 85870,
+     "t_closed_ms": 99856,
+     "t_last_ms": 99856,
+     "active_ms": 14043,
+     "attr_ms": 4885,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  },
+  "a78b0402-299e-4824-9398-24b7d1472028": {
+   "source": "panoramax",
+   "image_sha256": "1291e2d61cc12901890f0db974e2b366eb3bca6e95d5dcd426d04798d1245552",
+   "width": 8192,
+   "height": 4096,
+   "mode": "cold",
+   "done": true,
+   "answer": "outlined",
+   "note": "",
+   "exhaustive_for": {
+    "Crosswalk": "crosswalk_outline_v3"
+   },
+   "opened_at": "2026-12-23T18:04:24.431Z",
+   "active_ms": 32388,
+   "visits": 1,
+   "done_at_ms": 30571,
+   "seeds": [],
+   "proposals": [],
+   "polygons": [
+    {
+     "id": "g1",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.404195,
+       0.564405
+      ],
+      [
+       0.464968,
+       0.544599
+      ],
+      [
+       0.479485,
+       0.560397
+      ],
+      [
+       0.402685,
+       0.596097
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 5724,
+     "t_first_ms": 6977,
+     "t_closed_ms": 11774,
+     "t_last_ms": 11774,
+     "active_ms": 4828,
+     "attr_ms": 1967,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    },
+    {
+     "id": "g2",
+     "label_type": "Crosswalk",
+     "geometry": "polygon",
+     "vertices": [
+      [
+       0.490526,
+       0.553562
+      ],
+      [
+       0.533048,
+       0.554651
+      ],
+      [
+       0.527038,
+       0.542105
+      ],
+      [
+       0.493912,
+       0.542814
+      ]
+     ],
+     "origin": "drawn",
+     "proposal_id": null,
+     "replaces": [],
+     "seed": null,
+     "flags": [],
+     "attributes": {
+      "style": "zebra_ladder"
+     },
+     "note": "",
+     "reordered": false,
+     "self_intersects": false,
+     "beyond_gate": false,
+     "t_start_ms": 16476,
+     "t_first_ms": 17618,
+     "t_closed_ms": 21568,
+     "t_last_ms": 21568,
+     "active_ms": 3972,
+     "attr_ms": 2034,
+     "n_edits": 0,
+     "rubric_sha256": "468fc6a20fb4783a59577f1540914f0e9de48781873ee47652668d53b36484cb",
+     "proposals_sha256": null
+    }
+   ],
+   "other_shapes": []
+  }
+ },
+ "review_notes": {
+  "summary": ""
+ }
+}
