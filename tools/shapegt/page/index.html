@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<!-- Shape ground-truth tool, design v2 prototype (issue 252). Vanilla JS. Works offline: Pannellum 2.5.7 is a
+     local copy in lib/. Nothing on this page comes from a model or from earlier marks. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Outline the crosswalks</title>
+  <link rel="stylesheet" href="shapegt.css">
+</head>
+<body>
+  <main id="stage" class="stage">
+    <div id="viewer" role="application" tabindex="0"
+         aria-label="Panorama. Arrow keys look around, plus and minus zoom. W starts a crosswalk; while drawing, Space puts a corner at the centre mark and Enter finishes."></div>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <div id="reticle" class="reticle" aria-hidden="true" hidden></div>
+    <div id="badges"></div>
+  </main>
+
+  <div class="corner tl" role="toolbar" aria-label="Shapes">
+    <span id="type-buttons" class="types"></span>
+    <button type="button" id="b-undo" class="chip icon" aria-label="Undo" title="Undo (Ctrl+Z)" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h8a5 5 0 0 1 0 10H8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" id="b-redo" class="chip icon" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 4 4 4-4 4M17 8H9a5 5 0 0 0 0 10h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button type="button" id="b-hide" class="chip icon" aria-pressed="false" aria-label="Hide the shapes" title="Hide the shapes (H)" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.5 10S4.5 4.5 10 4.5 18.5 10 18.5 10 15.5 15.5 10 15.5 1.5 10 1.5 10Z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="10" r="2.6" fill="currentColor"/><path class="slash" d="M3 17 17 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+
+  <div id="drawbar" class="drawbar" hidden>
+    <span id="draw-text"></span>
+    <button type="button" id="b-finish" class="chip small">Finish <kbd>Enter</kbd></button>
+    <button type="button" id="b-cancel" class="chip small">Cancel <kbd>Esc</kbd></button>
+  </div>
+
+  <div class="corner tr">
+    <button type="button" id="b-image" class="chip" aria-expanded="false" aria-controls="adjust" title="Adjust shadows, brightness and contrast (I)">Image</button>
+    <button type="button" id="b-export" class="chip" title="Save your work so far as a JSON file; you can carry on afterwards">Export</button>
+    <button type="button" id="b-help" class="chip icon" aria-label="Help: what to outline, how, and shortcuts" title="Help (?)">?</button>
+  </div>
+
+  <div id="adjust" class="card adjust" role="dialog" aria-labelledby="adjust-h" hidden>
+    <div class="adj-head"><span id="adjust-h">Image adjustments</span>
+      <button type="button" id="b-adjust-close" class="link" aria-label="Close image adjustments">Close</button></div>
+    <div class="adj-row"><label for="adj-shadows">Shadows</label><output id="adj-shadows-out" for="adj-shadows"></output>
+      <input type="range" id="adj-shadows" min="0" max="100" step="1" value="0"></div>
+    <div class="adj-row"><label for="adj-brightness">Brightness</label><output id="adj-brightness-out" for="adj-brightness"></output>
+      <input type="range" id="adj-brightness" min="50" max="200" step="5" value="100"></div>
+    <div class="adj-row"><label for="adj-contrast">Contrast</label><output id="adj-contrast-out" for="adj-contrast"></output>
+      <input type="range" id="adj-contrast" min="50" max="150" step="5" value="100"></div>
+    <p class="quiet">Stays on for every panorama until you reset it. Changes only what you see.</p>
+    <button type="button" id="b-adjust-reset" class="btn" disabled>Reset to defaults</button>
+  </div>
+  <svg width="0" height="0" class="sr" aria-hidden="true" focusable="false"><filter id="tone-curve" color-interpolation-filters="sRGB"><feComponentTransfer>
+    <feFuncR type="gamma" amplitude="1" exponent="1" offset="0"/><feFuncG type="gamma" amplitude="1" exponent="1" offset="0"/><feFuncB type="gamma" amplitude="1" exponent="1" offset="0"/>
+  </feComponentTransfer></filter></svg>
+
+  <div id="ov-back" class="ov-back" hidden></div>
+  <section id="ov" class="ov" aria-label="Whole panorama">
+    <canvas id="ov-image" aria-hidden="true"></canvas>
+    <canvas id="ov-canvas" aria-hidden="true"></canvas>
+    <button type="button" id="ov-toggle" class="ov-toggle" aria-expanded="false"
+            aria-label="Enlarge the whole panorama" title="Whole panorama (M)"></button>
+    <button type="button" id="ov-close" class="chip small ov-close" hidden>Shrink <kbd>Esc</kbd></button>
+    <p id="ov-hint" class="ov-hint" hidden>Click anywhere to look there</p>
+  </section>
+
+  <nav class="corner br" aria-label="Panoramas">
+    <button type="button" id="b-prev" class="chip icon" aria-label="Previous panorama" title="Previous panorama (A)">&#8249;</button>
+    <button type="button" id="b-count" class="chip" aria-haspopup="dialog" aria-expanded="false" title="All panoramas, notes"></button>
+    <button type="button" id="b-next" class="chip icon" aria-label="Next panorama, without marking this one" title="Next panorama (D)">&#8250;</button>
+    <button type="button" id="b-done" class="chip primary"></button>
+  </nav>
+
+  <div id="panel" class="card panel" role="dialog" aria-label="Panoramas and notes" hidden>
+    <ol id="pano-grid" class="grid"></ol>
+    <p class="legend"><span class="st st-done">&#10003; 2</span> done, shapes &nbsp; <span class="st st-none">&#10003; 0</span> done, none &nbsp;
+      <span class="st st-open">&#8230;</span> opened &nbsp; <span class="st">&nbsp;</span> not opened</p>
+    <p id="reopen-row" hidden><button type="button" id="b-reopen" class="link">Mark this panorama as not finished</button></p>
+    <label for="pano-note">Note on this panorama</label>
+    <textarea id="pano-note" rows="2"></textarea>
+    <label for="set-note">Note on the whole set</label>
+    <textarea id="set-note" rows="2"></textarea>
+    <div class="row">
+      <label class="btn" for="f-import">Load an export<input type="file" id="f-import" accept="application/json,.json" class="sr"></label>
+    </div>
+  </div>
+
+  <div id="menu" class="card menu" role="dialog" hidden>
+    <div class="menu-head"><img id="menu-icon" alt="" width="20" height="20"><span id="menu-title"></span></div>
+    <div class="menu-body">
+      <p id="menu-far" class="quiet" hidden>Far away: kept, and counted apart from the near ones.</p>
+      <div id="menu-attrs"></div>
+      <input type="text" id="menu-note" placeholder="Note (optional)" aria-label="Note on this shape (optional)">
+    </div>
+    <div class="menu-foot">
+      <button type="button" id="menu-delete" class="btn danger">Delete <kbd>Del</kbd></button>
+      <button type="button" id="menu-ok" class="btn solid">OK <kbd>Enter</kbd></button>
+    </div>
+  </div>
+
+  <div id="allset" class="card allset" role="dialog" aria-label="All panoramas done" hidden>
+    <p><b id="allset-text"></b></p>
+    <div class="row"><button type="button" id="b-export2" class="btn solid">Export JSON</button>
+      <button type="button" id="b-allset-close" class="btn">Keep editing</button></div>
+  </div>
+
+  <p id="coach" class="coach" hidden>Press <b>Add crosswalk</b>, click around its edge, then click the first point again. <b>?</b> has the rules.</p>
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
+
+  <dialog id="help" class="help" aria-labelledby="help-h">
+    <form method="dialog"><button class="btn help-x" aria-label="Close help">Close <kbd>Esc</kbd></button></form>
+    <h1 id="help-h">Outline the crosswalks</h1>
+    <h2>What to outline</h2>
+    <div id="help-rubric"></div>
+    <h2>How</h2>
+    <ol>
+      <li><b>Add crosswalk</b> (<kbd>W</kbd>), then click along its edge, adding a point wherever it bends. Drag to look around at any time, scroll to zoom: a drag never adds a corner.</li>
+      <li>Finish by clicking the first corner, double-clicking the last one, or <kbd>Enter</kbd>. <kbd>Backspace</kbd> takes the last corner back, <kbd>Esc</kbd> cancels.</li>
+      <li>A small menu opens by the shape. Everything in it is optional; carry on and it closes itself.</li>
+      <li>Afterwards: drag a corner to move it, drag a small dot on an edge to add one, double-click a corner to remove it. Click a shape to reopen its menu.</li>
+      <li>The whole panorama is at the bottom left. Click it to enlarge; click a place in it to look there.</li>
+      <li>When the panorama is finished press the button at the bottom right. With nothing drawn it records <b>no crosswalks nearby</b>, which is an answer; the arrows move on without answering.</li>
+    </ol>
+    <h2>Shortcuts</h2>
+    <table>
+      <tr><td><kbd>W</kbd></td><td>add a crosswalk</td><td><kbd>N</kbd></td><td>done (or none nearby), next panorama</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>finish the shape</td><td><kbd>A</kbd> <kbd>D</kbd></td><td>previous, next panorama</td></tr>
+      <tr><td><kbd>Backspace</kbd></td><td>take back the last corner</td><td><kbd>M</kbd></td><td>whole panorama, larger</td></tr>
+      <tr><td><kbd>Esc</kbd></td><td>cancel, close</td><td><kbd>H</kbd></td><td>hide or show the shapes</td></tr>
+      <tr><td><kbd>Ctrl</kbd>/<kbd>&#8984;</kbd>+<kbd>Z</kbd></td><td>undo (with <kbd>Shift</kbd>: redo)</td><td><kbd>&larr;&uarr;&darr;&rarr;</kbd> <kbd>+</kbd> <kbd>&minus;</kbd></td><td>look around, zoom</td></tr>
+      <tr><td><kbd>Del</kbd></td><td>delete the selected shape</td><td><kbd>Space</kbd></td><td>while drawing: corner at the centre mark</td></tr>
+      <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td>faded, partly hidden, extent unsure; <kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd> style</td><td><kbd>?</kbd></td><td>this help</td></tr>
+      <tr><td><kbd>I</kbd></td><td>image: shadows, brightness, contrast</td><td></td><td></td></tr>
+    </table>
+    <p class="quiet">Work is saved in this browser after every change. <b>Export</b> (top right) saves it as a file at any point; the last file you export is the record.</p>
+  </dialog>
+
+  <script src="labeltypes.js"></script>
+  <script src="sheet.js"></script>
+  <script src="shapegt.js"></script>
+  <script>shapegtMount(Object.assign({}, window.SHAPEGT_SHEET, {
+    labelTypes: new URLSearchParams(location.search).has('demo')
+      ? window.SHAPEGT_TYPES.concat(window.SHAPEGT_DEMO_TYPES) : window.SHAPEGT_TYPES}));</script>
+</body>
+</html>

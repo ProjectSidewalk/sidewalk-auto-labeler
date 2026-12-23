@@ -1,0 +1,24 @@
+{
+ "sheet": "outline_diverse9_wave2_v1__shapegt2",
+ "decided_by": "the rater, 2026-12-23, before any model output on these photos was opened",
+ "exclude": [
+  {
+   "pano_id": "4119845078236791",
+   "panorama": 5,
+   "reason": "camera pitched about 90 degrees: the horizon, and so near and far, mean nothing",
+   "near_outlines_dropped": 2
+  },
+  {
+   "pano_id": "879032818363265",
+   "panorama": 15,
+   "reason": "too washed out to judge (rater's note); its \"none\" is not a real none",
+   "near_outlines_dropped": 0
+  },
+  {
+   "pano_id": "1097990292451958",
+   "panorama": 19,
+   "reason": "camera pitched about 90 degrees: the horizon, and so near and far, mean nothing",
+   "near_outlines_dropped": 4
+  }
+ ]
+}

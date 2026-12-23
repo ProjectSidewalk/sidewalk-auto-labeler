@@ -18,3 +18,6 @@ Ground truth for **evaluation only: never train on these panoramas.** The files 
 - In the first file, the first three panoramas were drawn under a draft of the rubric (file stamps them all v3); the draft
   had no rule for skipping far crosswalks.
 - No images are included.
+- **Leave three photos out of any score** (`scoring_exclusions.json`): two with the camera pitched about 90 degrees and one too
+  washed out to judge. Decided before any model output on these photos was opened. That leaves 45 photos and 54 near
+  outlines in the second 48-photo set.
