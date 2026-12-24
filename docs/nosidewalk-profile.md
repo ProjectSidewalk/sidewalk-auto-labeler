@@ -174,6 +174,10 @@ row before any band is loaded (`require_split`, `load_band_subset` parses only t
   `dev` needs `--amend` for any re-stamp that changes `prereg.json`, before or after a read, and none for an
   identical one; paths are resolved before the guard; a file whose bytes differ from HEAD's blob refuses even if
   git is told to ignore the change.)
+  Known gap (closing check of PR #216, finding C1; the hash-pinned script is unchanged): these rules cover an existing
+  `prereg.json`. If the file is missing, `dev` writes a new one without `--amend`, even beside a `score_*.json`, and
+  the amendment list starts empty. `score` still refuses until that file is committed, so the loss shows in git.
+  Never delete `prereg.json`; restore it from git.
   `--read-test face` writes no stretch-level test output; `--read-test all` writes the stretch level, plus the face
   level if it has not been read.
 - Amendments are dated and numbered. The affected number is marked exploratory wherever it is quoted, and work
@@ -341,7 +345,8 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm $C   # -> 
   `raw_labels.csv.gz` `beabc2291e61…`, `streets.geojson` `3ee60e7e9049…`, Seattle `face_scores.csv` `b559a7abc96e…`
   and `view_bands.jsonl.gz` `5617eca73344…`, `nosidewalk_zeroshot.py` `493bc85cb2f8…` (#201's pin).
 - **Committed vs regenerated.** Committed: everything in `docs/data/nosidewalk_profile/` and
-  `docs/figures/nosidewalk-profile/`. All of it regenerates byte for byte from the commands above (the figures were run
+  `docs/figures/nosidewalk-profile/`. All of it regenerates byte for byte in place from the commands above (from an empty
+  directory `prereg.json` lacks its two amendments; see 1.7) (the figures were run
   twice and `figures_manifest.json` compared identical). Nothing is fetched or kept outside the repo.
 
 ## 6. Where each number lives
@@ -419,7 +424,7 @@ regenerate identically. What changed:
    `update-index --assume-unchanged` / `--skip-worktree`. `score` resolves `--data` and `--confirm` once.
 2. `dev` computes first and needs `--amend` only when the re-stamp would change `prereg.json`, before or after a
    read. An identical re-stamp needs nothing, so `dev` stays reproducible after stage 2, and every hash change is
-   logged.
+   logged, provided `prereg.json` exists (known gap in 1.7).
 3. The q75 baselines moved from `dev.json` to `baseline_208.json` (new `baseline` subcommand), so `dev` reads the
    dev split only. The block now also reports how many streets have both sides scored, and gives a CI only at 10 or
    more streets.
