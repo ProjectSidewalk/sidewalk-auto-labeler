@@ -15,8 +15,12 @@ at 0.55 or above (method in ProjectSidewalk/sidewalk-auto-labeler#237). The revi
 above on 125 panos: 109 true, 35 scored false (one a duplicate), 4 unsure. Of the 35, 20 are rolled or sloped curbs
 that the rater had marked unsure; the 2026-12-07 ruling that rolled curbs are not curb ramps made them false. The 0.739
 is the 120-pano unbiased sample: 88 true, 31 scored false, 17 of them rolled. Whether the CurbRamp validator (the second
-model that checks detections) or a higher threshold would help is in ProjectSidewalk/RampNet#321 (not merged as of
-2026-12-14).
+model that checks detections) or a higher threshold would help is in ProjectSidewalk/RampNet#321 (merged 2026-12-24;
+inconclusive).
+
+**Update, 2026-12-24: nothing tried so far lifts the hold.** The DINOv3 detector repeats all 20 rolled-curb detections.
+A check trained on people's votes was ruled out before training, because votes in other cities hold almost no rolled
+curbs: about 11 estimated, against the 50 set beforehand (local branch `overnight/ramp-filter`, `REPORT.md`).
 
 `send_to_ps.py` does not read this file. The hold is enforced by the rule that every Project Sidewalk write needs
 Jon's clearance of the exact plan.
