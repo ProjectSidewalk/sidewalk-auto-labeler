@@ -63,6 +63,11 @@ unmounted or wrong --store, or a wrong --server, would otherwise skip the whole 
 forever -- unless --accept-skip-rate says the rate was checked by hand. Network and HTTP
 errors are left uncached and retried next run.
 
+A store JPEG that is not the whole panorama (store_frame.py, #238) is refused as a failure:
+nothing is detected on it and it is not cached, so its pano stays pending and a repaired file
+is picked up. Those panos are listed in `store_wrong_frame.jsonl` (rewritten by every pass, the
+metadata pass included) and counted as `wrong_frame` in the manifest's run entry.
+
     # 1. metadata only (no model, no GPU): fill the cache first, anywhere the store is
     python scripts/detect_from_store.py --run-dir runs/vancouver \\
         --store /projects/makeabilitylab/sidewalk_panos/Panoramas/vancouver-wa \\
@@ -126,11 +131,13 @@ if str(REPO_ROOT) not in sys.path:
 
 import depth as depthlib  # noqa: E402
 from detectors.batching import BATCH_SIZE_HELP, report_detector  # noqa: E402
+from store_frame import is_wrong_frame  # noqa: E402
 
 SOURCE_DETAIL = 'ps_store'
 API_METADATA = '/backupImage/{pano_id}/metadata'
 METADATA_DIR = 'store_metadata'
 SKIP_LOG = 'store_skipped.jsonl'
+WRONG_FRAME_LOG = 'store_wrong_frame.jsonl'
 IDS_FILE = 'store_ids.txt'
 SAMPLED_IDS_FILE = 'store_sampled_ids.txt'
 SELECTION_FILE = 'store_selection.json'
@@ -152,6 +159,10 @@ SKIP_NO_JPEG = 'jpg_missing'
 SKIP_METADATA_UNSERVED = 'metadata_404_null_field_or_no_file'
 SKIP_METADATA_INCOMPLETE = 'metadata_incomplete'
 SKIP_NOT_AN_IMAGE = 'jpg_unreadable'
+# A store JPEG that is not the whole panorama (store_frame, #238): a failure, never cached, so a
+# pano whose file is repaired (sidewalk-panorama-tools#274) is picked up by the next run. The
+# panos refused for it are listed in WRONG_FRAME_LOG, because a re-run alone never clears them.
+FAIL_WRONG_FRAME = 'jpg_wrong_frame'
 
 # Poison guard (as harvest_depth.NO_DEPTH_ALARM_*): these two outcomes are what a wrong or
 # unmounted --store, a stray layout, or a wrong --server produce for EVERY pano, so above
@@ -561,9 +572,19 @@ def pano_record_from_ps(pano_id, meta):
 
 # ---------------------------------------------------------------------------- per pano
 
-def load_store_image(path):
-    """(4096x2048 RGB PIL image, native (w, h)) for one store JPEG. PIL's decompression-bomb
-    guard is lifted once, at import (see the module top)."""
+class WrongFrame(ValueError):
+    """A store JPEG that is not the whole panorama (store_frame.is_wrong_frame)."""
+
+    def __init__(self, native, recorded):
+        super().__init__(f'{native} file for a pano recorded at {recorded}')
+        self.failure = {'status': 'failure', 'reason': FAIL_WRONG_FRAME,
+                        'native': list(native), 'recorded': list(recorded)}
+
+
+def load_store_image(path, recorded):
+    """(4096x2048 RGB PIL image, native (w, h)) for one store JPEG of a pano whose recorded
+    size is `recorded`. Raises WrongFrame from the header, before the decode. PIL's
+    decompression-bomb guard is lifted once, at import (see the module top)."""
     # panorama imports streetlevel, which hard-imports pyexiv2; on klone's Rocky 8 nodes its
     # libexiv2 needs a newer glibc. sources.gsv registers a stub for it first (this pipeline
     # never writes EXIF), so import that before panorama. Without it every pano failed on
@@ -572,6 +593,8 @@ def load_store_image(path):
     import panorama
     with Image.open(path) as im:
         native = im.size
+        if is_wrong_frame(native, recorded):
+            raise WrongFrame(native, recorded)
         image = im.convert('RGB')
     return panorama.normalize_image(image), native
 
@@ -591,9 +614,11 @@ def fetch_from_store(pano_id, store, layout, server, cache_dir):
     except (KeyError, TypeError, ValueError) as e:
         return {'status': 'skipped', 'reason': f'{SKIP_METADATA_INCOMPLETE}: {e}'}
     try:
-        image, native = load_store_image(path)
+        image, native = load_store_image(path, (pano['width'], pano['height']))
     except UnidentifiedImageError:
         return {'status': 'skipped', 'reason': SKIP_NOT_AN_IMAGE}
+    except WrongFrame as e:
+        return e.failure
     result = {'status': 'success', 'pano': pano, 'image': image}
     if native != (pano['width'], pano['height']):
         result['native_size_mismatch'] = True
@@ -609,9 +634,11 @@ def fetch_from_records(pano_id, store, layout, blocks):
         return {'status': 'skipped', 'reason': SKIP_NO_JPEG}
     pano = json.loads(json.dumps(blocks[pano_id]))
     try:
-        image, native = load_store_image(path)
+        image, native = load_store_image(path, (pano.get('width'), pano.get('height')))
     except UnidentifiedImageError:
         return {'status': 'skipped', 'reason': SKIP_NOT_AN_IMAGE}
+    except WrongFrame as e:
+        return e.failure
     result = {'status': 'success', 'pano': pano, 'image': image}
     if native != (pano.get('width'), pano.get('height')):
         result['native_size_mismatch'] = True
@@ -634,6 +661,47 @@ def load_skips(run_dir):
                 row = json.loads(line)
                 skips[row['pano_id']] = row['reason']
     return skips
+
+
+def _wrong_frame_rows(run_dir):
+    path = Path(run_dir) / WRONG_FRAME_LOG
+    if not path.exists():
+        return {}
+    rows = map(json.loads, path.read_text(encoding='utf-8').splitlines())
+    return {row['pano_id']: row for row in rows}
+
+
+def load_wrong_frames(run_dir):
+    """{pano_id: reason} from store_wrong_frame.jsonl: the panos whose store JPEG was not the
+    whole panorama when a pass last looked. They are pending, not skipped."""
+    return {pid: row['reason'] for pid, row in _wrong_frame_rows(run_dir).items()}
+
+
+def update_wrong_frames(run_dir, found, whole=()):
+    """Rewrite store_wrong_frame.jsonl after a pass: add `found` ({pano_id: a
+    WrongFrame.failure}), drop the panos in `whole` (seen repaired) and every pano already
+    processed or skipped, whichever pass did that (an earlier one may have been interrupted
+    before it got here). Only `found` rows are `confirmed`: a pass also calls this with nothing
+    found as it starts, so a row it does not reach, or finds another failure for, stays listed
+    but unconfirmed, and provenance_gate.py counts that pano as pending. Rows have
+    store_skipped.jsonl's `pano_id` and `reason`, plus both sizes."""
+    import main
+    path = Path(run_dir) / WRONG_FRAME_LOG
+    gone = main.load_processed_ids(Path(run_dir) / 'already_processed.txt') | set(whole)
+    rows = {pid: {**row, 'confirmed': False}
+            for pid, row in _wrong_frame_rows(run_dir).items() if pid not in gone}
+    now = datetime.now(timezone.utc).isoformat(timespec='seconds')
+    rows.update({pid: {'pano_id': pid, 'reason': f['reason'], 'native': f['native'],
+                       'recorded': f['recorded'], 'at': now, 'confirmed': True} for pid, f in found.items()})
+    if rows or path.exists():
+        tmp = path.with_name(path.name + '.part')
+        tmp.write_text(''.join(json.dumps(r) + '\n' for r in rows.values()), encoding='utf-8')
+        tmp.replace(path)
+
+
+def wrong_frame_note(n):
+    return (f'{n} with a store JPEG that is not the whole panorama (see {WRONG_FRAME_LOG}): '
+            f'pending until the store file is repaired, a re-run alone does not help')
 
 
 # ---------------------------------------------------------------------------- manifest
@@ -770,18 +838,35 @@ def commit_guarded_skips(run_dir, f_cache, deferred, n_pass, accept_rate=False):
 def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=False):
     """--metadata-only: fill store_metadata/ without loading a model. Deterministic skips
     are cached exactly as the detection pass would cache them, under the same poison
-    guard."""
+    guard. Each pano's JPEG header is read too, so store_wrong_frame.jsonl is complete
+    before any detection (corner_posdetect.py select reads it at this point)."""
     import main
     done = main.load_processed_ids(run_dir / 'already_processed.txt')
     cache_dir = run_dir / METADATA_DIR
     counts = {'cached': 0, 'fetched': 0, 'skipped': 0, 'failed': 0}
     deferred, n_pass = [], 0
+    whole, wrong_frames = set(), {}
+    update_wrong_frames(run_dir, {})
+
+    def check_frame(pid, meta):
+        try:
+            recorded = (int(meta['width']), int(meta['height']))    # as pano_record_from_ps
+            with Image.open(jpg_path(store, layout, pid)) as im:
+                native = im.size
+        except (OSError, KeyError, TypeError, ValueError):   # unusable: the detection pass says so
+            return
+        if is_wrong_frame(native, recorded):
+            wrong_frames[pid] = WrongFrame(native, recorded).failure
+        else:
+            whole.add(pid)
+
     with open(run_dir / 'already_processed.txt', 'a', encoding='utf-8') as f_cache:
         for pid in ids:
             if pid in done:
                 continue
             if (cache_dir / f'{pid}.json').exists():
                 counts['cached'] += 1
+                check_frame(pid, fetch_metadata(server, pid, cache_dir)[1])
                 continue
             n_pass += 1
             if not jpg_path(store, layout, pid).is_file():
@@ -790,6 +875,7 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
                 status, reason = fetch_metadata(server, pid, cache_dir)
             if status == 'ok':
                 counts['fetched'] += 1
+                check_frame(pid, reason)
             elif status == 'skipped':
                 counts['skipped'] += 1
                 if reason in GUARDED_SKIPS:
@@ -804,7 +890,10 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
         refused = commit_guarded_skips(run_dir, f_cache, deferred, n_pass, accept_skip_rate)
     counts['skipped'] -= sum(refused.values())
     counts['failed'] += sum(refused.values())
+    update_wrong_frames(run_dir, wrong_frames, whole)
     print(f'-> metadata: {counts}')
+    if wrong_frames:
+        print(f'-> {wrong_frame_note(len(wrong_frames))}.')
     return counts
 
 
@@ -861,7 +950,11 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     started = datetime.now(timezone.utc).isoformat(timespec='seconds')
 
     done = main.load_processed_ids(run_dir / 'already_processed.txt')
-    todo = [pid for pid in ids if pid not in done]
+    # Panos last seen with a wrong-frame file go last: never cached, they would otherwise fill
+    # every --limit pass.
+    update_wrong_frames(run_dir, {})
+    listed = load_wrong_frames(run_dir)
+    todo = sorted((pid for pid in ids if pid not in done), key=lambda pid: pid in listed)
     if limit is not None:
         todo = todo[:limit]
     print(f'-> {len(ids)} ids, {len(set(ids) & done)} already done or skipped, '
@@ -870,7 +963,7 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     cache_dir = run_dir / METADATA_DIR
     counts = {'success': 0, 'skipped': 0, 'failed': 0}
     size_mismatch = 0
-    deferred = []
+    deferred, wrong_frames = [], {}
 
     def work(pid):
         box = {}
@@ -884,6 +977,8 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
             return fetched
         result = main._process(pid, thunk)
         result['native_size_mismatch'] = box.get('native_size_mismatch', False)
+        if box.get('reason') == FAIL_WRONG_FRAME:
+            result['wrong_frame'] = box
         return result
 
     t_pass = time.perf_counter()
@@ -898,6 +993,8 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
             it = futures
         for fut in it:
             result = fut.result()
+            if 'wrong_frame' in result:
+                wrong_frames[result['pano_id']] = result['wrong_frame']
             if result['status'] == 'skipped':
                 reason = result.get('reason', 'unknown')
                 if reason in GUARDED_SKIPS:
@@ -913,14 +1010,18 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     counts['skipped'] -= sum(refused.values())
     counts['failed'] += sum(refused.values())
 
+    update_wrong_frames(run_dir, wrong_frames)
+
     # record_run merges its `scan` dict into the entry; the store pass uses it for its own
     # counts, so the gate report can cite them from the manifest.
     main.record_run(run_dir / 'manifest.json', manifest, started, len(todo), counts['success'],
                     counts['skipped'], counts['failed'], phase='store', provenance=provenance,
                     scan={'native_size_mismatch': size_mismatch,
+                          'wrong_frame': len(wrong_frames),
                           'guarded_skips_refused': refused})
     print(f"-> {counts['success']} written, {counts['skipped']} skipped (see {SKIP_LOG}), "
-          f"{counts['failed']} failed (re-run to retry).")
+          f"{counts['failed'] - len(wrong_frames)} failed (re-run to retry)"
+          + (f", {wrong_frame_note(len(wrong_frames))}." if wrong_frames else "."))
     for t, detector in sorted(loaded.items()):
         if len(loaded) > 1:
             print(f'-> {t}:')

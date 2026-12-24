@@ -765,3 +765,187 @@ def test_server_mode_stays_curb_ramp_only(tmp_path):
     with pytest.raises(SystemExit):
         dfs.main_cli(_args(tmp_path / "run", store, "--ids", str(ids_file), "--types",
                            "Crosswalk", "--crosswalk-checkpoint", str(ckpt)))
+
+
+@pytest.mark.parametrize("native, recorded, status", [
+    ((13312, 6656), (16384, 8192), "failure"),     # the top-left 26x13 tiles of 32x16
+    ((13312, 6656), (13312, 6656), "success"),     # a pano that really is that size
+    ((16384, 8192), (13312, 6656), "failure"),     # that pano plus black filler
+    ((4096, 2048), (16384, 8192), "success"),      # a small copy of the whole pano
+])
+def test_a_store_file_that_is_not_the_whole_pano_is_never_detected_on(tmp_path, monkeypatch, native, recorded, status):
+    """#238: detections on such a file land on the wrong part of the street. Refused in
+    both modes from the JPEG header, before any decode, and retryable, so a repaired file is
+    picked up later."""
+    store = make_store(tmp_path / "store", ["AA1"], size=native)
+    decoded = []
+    convert = Image.Image.convert
+    monkeypatch.setattr(Image.Image, "convert",
+                        lambda im, *a, **k: decoded.append(im.size) or convert(im, *a, **k))
+    serve(monkeypatch, {"AA1": _Resp(200, _meta("AA1", width=recorded[0], height=recorded[1]))})
+    got = dfs.fetch_from_store("AA1", store, "sharded", SERVER, tmp_path / "cache")
+    block = {"panorama_id": "AA1", "width": recorded[0], "height": recorded[1]}
+    again = dfs.fetch_from_records("AA1", store, "sharded", {"AA1": block})
+    assert got["status"] == again["status"] == status
+    if status == "failure":
+        assert got["reason"] == again["reason"] == dfs.FAIL_WRONG_FRAME and not decoded
+
+
+def test_a_wrong_frame_pano_is_logged_counted_and_cleared_when_repaired(tmp_path, monkeypatch, detector, capsys):
+    """#238: never cached, but the run says which panos and how many, in the metadata pass
+    too; the provenance gate leaves them and their labels out, and counts them."""
+    import provenance_gate as pg
+    store = make_store(tmp_path / "store", ["AA1", "BB1"])
+    whole = (store / "AA" / "AA1.jpg").read_bytes()
+    Image.new("RGB", (13312, 6656)).save(store / "AA" / "AA1.jpg")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("AA1\nBB1\n", encoding="utf-8")
+    serve(monkeypatch, {"AA1": _Resp(200, _meta("AA1", width=16384, height=8192)),
+                        "BB1": _Resp(200, _meta("BB1"))})
+    run_dir = tmp_path / "run"
+    args = _args(run_dir, store, "--ids", str(ids_file))
+    for extra in (["--metadata-only"], ["--metadata-only"], [], []):   # fetched, cached, detect x2
+        dfs.main_cli(args + extra)
+        assert dfs.load_wrong_frames(run_dir) == {"AA1": dfs.FAIL_WRONG_FRAME}
+    out = capsys.readouterr().out
+    assert "0 failed (re-run to retry), 1 with a store JPEG that is not the whole panorama" in out
+    entry = json.loads((run_dir / "manifest.json").read_text())["runs"][-1]
+    assert (entry["wrong_frame"], entry["failed"]) == (1, 1)
+    row = json.loads((run_dir / dfs.WRONG_FRAME_LOG).read_text())
+    assert (row["native"], row["recorded"]) == ([13312, 6656], [16384, 8192])
+    assert main.load_processed_ids(run_dir / "already_processed.txt") == {"BB1"}
+    assert dfs.load_skips(run_dir) == {}
+
+    labels = [{"pano_id": "AA1"}, {"pano_id": "AA1"}, {"pano_id": "BB1"}]
+    cov = pg.coverage(labels, {"BB1": None}, *pg.load_selection(run_dir),
+                      wrong_frame=pg.load_wrong_frames(run_dir))
+    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (1, 2)
+    assert (cov["pending"], cov["labels_with_jpeg"]) == (0, 1)
+    cov = pg.coverage(labels, {"AA1": None, "BB1": None}, *pg.load_selection(run_dir),
+                      wrong_frame=pg.load_wrong_frames(run_dir))
+    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (0, 0)   # listed, but in the run
+
+    (store / "AA" / "AA1.jpg").write_bytes(whole)                       # repaired
+    dfs.main_cli(args)
+    assert dfs.load_wrong_frames(run_dir) == {}
+    assert main.load_processed_ids(run_dir / "already_processed.txt") == {"AA1", "BB1"}
+
+
+@pytest.fixture
+def cut_store(tmp_path, monkeypatch, detector):
+    """A run over named panos recorded at 16384x8192; those in `cut` have a 13312x6656 file
+    (sizes faked at Image.open, so no huge JPEG is written)."""
+    from types import SimpleNamespace
+    env = SimpleNamespace(store=tmp_path / "store", run=tmp_path / "run", cut=set())
+    real = Image.open
+
+    class Header:
+        def __init__(self, path):
+            self.path, self.size = path, (13312, 6656) if path.stem in env.cut else (16384, 8192)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def convert(self, mode):
+            return real(self.path).convert(mode)
+
+    monkeypatch.setattr(dfs.Image, "open", Header)
+
+    def start(ids, cut):
+        env.cut.update(cut)
+        make_store(env.store, ids)
+        (tmp_path / "ids.txt").write_text("".join(f"{i}\n" for i in ids), encoding="utf-8")
+        serve(monkeypatch, {i: _Resp(200, _meta(i, width=16384, height=8192)) for i in ids})
+
+    env.start = start
+    env.go = lambda *extra: dfs.main_cli(_args(env.run, env.store, "--ids", str(tmp_path / "ids.txt"),
+                                               "--workers", "1", *extra))
+    env.listed = lambda: sorted(dfs.load_wrong_frames(env.run))
+    env.confirmed = lambda: sorted(pid for pid, row in dfs._wrong_frame_rows(env.run).items()
+                                   if row["confirmed"])
+    env.done = lambda: sorted(main.load_processed_ids(env.run / "already_processed.txt"))
+    return env
+
+
+def test_an_interrupted_pass_does_not_leave_a_repaired_pano_listed(cut_store, monkeypatch):
+    env = cut_store
+    env.start(["AA1", "BB1", "CC1"], ["AA1", "CC1"])
+    env.go()
+    assert env.listed() == ["AA1", "CC1"]
+    env.cut.discard("AA1")
+    with monkeypatch.context() as m:
+        def die(*a, **k):
+            raise KeyboardInterrupt
+        m.setattr(dfs, "commit_guarded_skips", die)
+        with pytest.raises(KeyboardInterrupt):
+            env.go()
+    assert env.done() == ["AA1", "BB1"] and env.listed() == ["AA1", "CC1"]
+    assert env.confirmed() == []             # the dead pass confirmed nothing
+    env.go("--metadata-only")
+    assert env.listed() == ["CC1"]
+
+
+def test_limited_passes_get_past_wrong_frame_panos_and_keep_their_rows(cut_store):
+    env = cut_store
+    env.start(["AA1", "AA2", "BB1", "BB2"], ["AA1", "AA2"])
+    env.go("--limit", "2")
+    assert env.done() == [] and env.listed() == ["AA1", "AA2"]
+    assert env.confirmed() == ["AA1", "AA2"]
+    env.go("--limit", "2")
+    assert env.done() == ["BB1", "BB2"] and env.listed() == ["AA1", "AA2"]
+    assert env.confirmed() == []             # listed, but this pass did not reach them
+
+
+def test_a_listed_pano_whose_new_file_fails_to_decode_is_no_longer_confirmed(cut_store):
+    """An ordinary retryable failure is not a wrong frame: the provenance gate must see the pano
+    as pending again."""
+    import provenance_gate as pg
+    env = cut_store
+    env.start(["AA1", "BB1"], ["AA1"])
+    env.go()
+    assert env.confirmed() == ["AA1"] and set(pg.load_wrong_frames(env.run)) == {"AA1"}
+    env.cut.clear()
+    jpg = dfs.jpg_path(env.store, "sharded", "AA1")
+    jpg.write_bytes(jpg.read_bytes()[:300])
+    env.go()
+    assert env.done() == ["BB1"] and env.confirmed() == []
+    labels = [{"pano_id": "AA1"}, {"pano_id": "BB1"}]
+    cov = pg.coverage(labels, {"BB1": None}, *pg.load_selection(env.run),
+                      wrong_frame=pg.load_wrong_frames(env.run))
+    assert (cov["pending"], cov["wrong_frame_labels"], cov["labels_with_jpeg"]) == (1, 0, 2)
+
+
+def test_a_poisoned_pass_does_not_wipe_the_wrong_frame_list(cut_store):
+    env = cut_store
+    bad = [f"AA{k:02d}" for k in range(25)]
+    env.start(["BB1", *bad], bad)
+    env.go()
+    for pid in bad[:24]:
+        dfs.jpg_path(env.store, "sharded", pid).unlink()
+    env.go()
+    assert env.listed() == bad and env.done() == ["BB1"]
+
+
+def test_the_metadata_pass_checks_panos_whose_metadata_is_cached(cut_store):
+    env = cut_store
+    env.start(["AA1", "BB1"], [])
+    env.go("--metadata-only")
+    assert env.listed() == []
+    env.cut.add("AA1")
+    env.go("--metadata-only")
+    assert env.listed() == ["AA1"]
+    env.cut.clear()
+    env.go("--metadata-only")
+    assert env.listed() == []
+
+
+def test_the_metadata_pass_reads_sizes_as_the_detection_pass_does(cut_store, monkeypatch):
+    env = cut_store
+    env.start(["AA1", "BB1"], ["AA1"])
+    serve(monkeypatch, {"AA1": _Resp(200, _meta("AA1", width="16384", height="8192")),
+                        "BB1": _Resp(200, _meta("BB1", width=None))})
+    env.go("--metadata-only")
+    assert env.listed() == ["AA1"]
