@@ -12,7 +12,8 @@ sidewalk really absent there but unlabelled?
 
 ## Answer
 
-Of the 20 low views (18 on focus streets, 2 controls):
+Of the 19 low views on the sheet (17 on focus streets, 2 controls; the rig check's 20th low view, on 98:right, was
+not drawn into the sheet):
 
 | Jon's verdict | low views | where |
 |---|---|---|
@@ -21,10 +22,10 @@ Of the 20 low views (18 on focus streets, 2 controls):
 | none | 3 | 46:left (2), 82:left (1) |
 | can't tell | 1 | 82:left (fire station, wide concrete aprons) |
 
-Of the 38 views the model did **not** score low, Jon called 37 sidewalk and 1 partial (card 48, 46:left: "might
+Of the 39 views the model did **not** score low, Jon called 38 sidewalk and 1 partial (card 48, 46:left: "might
 just be a residence walkway but maybe an abruptly ending sidewalk").
 
-So the low tail is **mixed**: about 55% model misses, about 35% real gaps the expert labels do not record.
+So the low tail is **mixed**: about 58% model misses (11 of 19), about 37% real gaps (7 of 19) the expert labels do not record.
 
 - **Model misses, three kinds.**
   1. Tilted panoramas: street 18's four low views all come from 625051887284481 and 812899098230806. Mapillary
@@ -71,7 +72,7 @@ where a sidewalk exists. The low tail is therefore mostly model error, not missi
 2. storefront pavement (streets 30 and 82);
 3. surfaces that do not look like concrete sidewalk: gravel gaps (3 views) and grass overgrowth (46:left).
 
-Only the 82:left fire-station aprons stay genuinely unclear. So the earlier "about 35% real gaps" overstates it.
+Only the 82:left fire-station aprons stay genuinely unclear. So the "about 37% real gaps" above overstates it.
 Gaps the expert labels do not record are at most 2 views (card 3 and card 12).
 
 ### Correction: matched to each card's field of view (same day)

@@ -40,8 +40,9 @@ delegated agents. Follow-ups 1-3 on 2026-12-12, same model. Each part has its ow
    road segments they audited (361 labels). Mendota itself is all town, like Laurens. (expectation-rural.md)
 5. **The Mapillary min2 specificity loss (#216) is not a rig or sequence artifact**: the 20 low views of present faces
    spread over 9 of 13 sequences at the base rate and cluster by street (18, 30, 82). The expectation pilot reads those
-   streets as built-up tertiaries where sidewalks are expected, so they are most likely model misses; Jon's blind sheet
-   settles it. (rig_check/, expectation-pilot.md)
+   streets as built-up tertiaries where sidewalks are expected. Jon's blind sheet found the low tail mostly model error
+   (tilt, storefronts, gravel), with up to 5 views where the face truth may miss a real gap.
+   (rig_check/, expectation-pilot.md, review_sheet/RESULTS.md)
 6. **Second truth city: Columbus / Central Ohio, confirmed on the data.** Its public CC0 inventory codes absence
    explicitly ("None", "Missing Sidewalk", "Worn Path"). Joined per side to PS Columbus, it agrees with expert truth
    at kappa 0.75 on 975 sides (residential 0.72, arterials 0.45) and with PS's own verdict at 0.68 (absent precision
