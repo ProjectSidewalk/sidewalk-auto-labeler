@@ -55,8 +55,8 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 
 - Set, not tested: only two bad cases exist, and both helped choose the limits.
 - The sequence rule is also untested. Its 5% and the reuse of 0.5 s were chosen before it was run on any
-  city. How a sequence's turns are counted was changed after the first run, because chained turns had made
-  a whole winding road one turn. No run's verdict changed with it.
+  city. How a sequence's turns are counted was changed after the first run, because turns that follow
+  each other closely were being chained into one. No run's verdict changed with it.
 - Most sequences cannot be read alone (the table), so `ok` means no disagreement was *seen*. A late
   sequence with few turns stays hidden, except in how it widens the pooled interval.
 - On one endless bend every lag fits equally well, and only the interval's width shows it. In 40
