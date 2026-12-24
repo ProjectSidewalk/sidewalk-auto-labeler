@@ -16,7 +16,8 @@ Limits:
 - Run it on the raw GPS fix. On Mapillary's corrected (SfM) position it is nearly blind: heading and position come
   from one reconstruction, so they agree even when the whole track is displaced along the street.
 - It needs turns taken at speed, with panos at most MAX_GAP_S apart around them.
-- It is one number per contributor; `per_sequence` shows whether it is stable over sequences and dates.
+- It is one number per contributor, and an average when their sequences differ. `per_sequence` has each
+  sequence's own lag where its turns alone pass the same guards; compare those before trusting the pooled one.
 
 Example (the interval needs at least MIN_SEQUENCES sequences):
     r = turn_lag(x, y, camera_heading, sequence_id, captured_at_s)
@@ -35,15 +36,16 @@ MISFIT_CAP_DEG = 60.0
 MIN_SEQ_SAMPLES = 8      # below this a sequence is not used
 MIN_OWN_SAMPLES = 25     # a sequence gets its own lag from here
 MIN_SAMPLES = 50         # a contributor is judged from here
-MIN_SEQUENCES = 5        # and only then has an interval
+MIN_SEQUENCES = 5        # and only then has an interval, which resamples sequences...
+MIN_TURNS = 5            # ...as a sequence's own interval resamples its separate turns
 MAX_MISFIT_DEG = 20.0    # a worse best fit means heading and travel do not follow each other
 
 
 def _track(xy, t):
-    """Unique times and the mean position at each."""
+    """Unique times, the mean position at each, and the index of each pano's time."""
     times, inverse = np.unique(t, return_inverse=True)
     n = np.bincount(inverse)
-    return times, np.column_stack([np.bincount(inverse, xy[:, c]) / n for c in (0, 1)])
+    return times, np.column_stack([np.bincount(inverse, xy[:, c]) / n for c in (0, 1)]), inverse
 
 
 def _at(times, track, when):
@@ -56,13 +58,14 @@ def _groups(names):
 
 
 def _sequence_misfit(xy, heading, t):
-    """(summed misfit in degrees at each of LAGS_S, number of turn samples) of one sequence, or None."""
-    times, track = _track(xy, t)
+    """(misfit in degrees summed over each turn, one row per turn and one column per LAGS_S; number of turn
+    samples) of one sequence, or None. Samples within two heading windows (16 s) of a turn's first sample count
+    as that turn, so a winding road is many turns and one corner is not many."""
+    times, track, inverse = _track(xy, t)
     if len(times) < 15:
         return None
     # panos sharing a timestamp (whole-second clocks: 45% of one run's panos) get their mean heading, as
     # _track gives them their mean position
-    inverse = np.unique(t, return_inverse=True)[1]
     h = np.radians(heading)
     turn = np.unwrap(np.arctan2(np.bincount(inverse, np.sin(h)), np.bincount(inverse, np.cos(h))))
     gaps = np.diff(times)
@@ -84,7 +87,11 @@ def _sequence_misfit(xy, heading, t):
     z = np.exp(1j * (turn[use][moving][None] - course[:, moving]))
     mount = np.angle(np.median(z.real, axis=1) + 1j * np.median(z.imag, axis=1))     # the camera's angle on the car
     off = np.degrees(np.abs(np.angle(z * np.exp(-1j * mount)[:, None])))
-    return np.minimum(off, MISFIT_CAP_DEG).sum(axis=1), int(moving.sum())
+    when, starts = times[use][moving], [0]
+    for i in range(1, len(when)):
+        if when[i] - when[starts[-1]] > 4 * TURN_HALF_S:
+            starts.append(i)
+    return np.add.reduceat(np.minimum(off, MISFIT_CAP_DEG), starts, axis=1).T, int(moving.sum())
 
 
 def _best(misfit):
@@ -97,55 +104,62 @@ def _best(misfit):
     return float(LAGS_S[i])
 
 
+def _reading(misfit, samples, min_samples, min_rows, rows_are, n_boot, seed):
+    """The lag of a misfit table, with its interval from resampling the rows: sequences for a contributor,
+    turns for one sequence. Both go through the same guards. `reason` is None only when there is a reading."""
+    total = misfit.sum(axis=0)
+    out = {'lag_s': None, 'ci95': None, 'reason': None,
+           'misfit_at_zero_deg': round(float(total[int(np.argmin(np.abs(LAGS_S)))]) / samples, 1),
+           'misfit_at_best_deg': round(float(total.min()) / samples, 1)}
+    if len(misfit) < min_rows or samples < min_samples:
+        out['reason'] = f'too few turns: {samples} samples in {len(misfit)} {rows_are} (needs {min_samples} in {min_rows})'
+    elif out['misfit_at_best_deg'] > MAX_MISFIT_DEG:
+        out['reason'] = f"heading does not follow travel at any lag (misfit {out['misfit_at_best_deg']} degrees)"
+    elif int(np.argmin(total)) in (0, len(LAGS_S) - 1):
+        out['reason'] = f'best lag is at the end of the range searched ({LAGS_S[0]:g} to {LAGS_S[-1]:g} s)'
+    else:
+        draws = np.random.default_rng(seed).multinomial(len(misfit), np.full(len(misfit), 1 / len(misfit)), n_boot)
+        boot = [_best(m) for m in draws @ misfit]
+        out.update(lag_s=round(_best(total), 2),
+                   ci95=[round(float(v), 2) for v in np.percentile(boot, [2.5, 97.5])])
+    return out
+
+
 def turn_lag(x, y, heading_deg, sequence, time_s, n_boot=1000, seed=0):
     """The lag of one contributor's positions.
 
-    x, y: metres east and north, any position field. heading_deg: camera heading from the images. sequence: ids.
-    time_s: capture time in seconds. Returns a dict of plain Python values:
+    x, y: metres east and north, any position field. heading_deg: camera heading from the images. sequence: ids
+    (compared as text, so leave out panos that have none). time_s: capture time in seconds. Returns a dict of plain Python values:
 
     status            'ok', or 'cannot_judge' with `reason`
     lag_s, ci95       best lag and its 95% interval, resampling sequences (None when it cannot be judged)
     sequences, samples                           used by the test
     misfit_at_zero_deg, misfit_at_best_deg       mean heading misfit; a real lag lowers it clearly
-    per_sequence      {id: {'lag_s' (None under MIN_OWN_SAMPLES), 'samples', 'start_s'}}
+    per_sequence      {id: {'lag_s', 'ci95' (resampling its turns), 'reason', 'misfit_at_zero_deg',
+                      'misfit_at_best_deg', 'samples', 'turns', 'start_s'}}: lag_s is None, with the reason, where
+                      the sequence alone does not pass the guards. An interval can still be wide: read it.
     """
     xy = np.column_stack([np.asarray(x, float), np.asarray(y, float)])
     heading, t = np.asarray(heading_deg, float), np.asarray(time_s, float)
     known = np.isfinite(xy).all(axis=1) & np.isfinite(heading) & np.isfinite(t)
     xy, heading, t, sequence = xy[known], heading[known], t[known], np.asarray(sequence)[known]
-    used, per_sequence = [], {}
+    used, per_sequence, samples = [], {}, 0
     for name, ix in _groups(sequence).items():
         found = _sequence_misfit(xy[ix], heading[ix], t[ix])
         if found is None:
             continue
-        used.append(found)
-        per_sequence[name] = {'lag_s': round(_best(found[0]), 2) if found[1] >= MIN_OWN_SAMPLES else None,
-                              'samples': found[1], 'start_s': float(t[ix].min())}
-    samples = sum(n for _m, n in used)
-    out = {'status': 'cannot_judge', 'reason': None, 'lag_s': None, 'ci95': None, 'sequences': len(used),
-           'samples': samples, 'misfit_at_zero_deg': None, 'misfit_at_best_deg': None, 'per_sequence': per_sequence}
-    if not used:
-        out['reason'] = 'no sequence has enough turns taken at speed'
-        return out
-    misfit = np.array([m for m, _n in used])
-    total = misfit.sum(axis=0)
-    out['misfit_at_zero_deg'] = round(float(total[int(np.argmin(np.abs(LAGS_S)))]) / samples, 1)
-    out['misfit_at_best_deg'] = round(float(total.min()) / samples, 1)
-    if len(used) < MIN_SEQUENCES or samples < MIN_SAMPLES:
-        out['reason'] = (f'too few turns: {samples} samples in {len(used)} sequences '
-                         f'(needs {MIN_SAMPLES} in {MIN_SEQUENCES})')
-        return out
-    if out['misfit_at_best_deg'] > MAX_MISFIT_DEG:
-        out['reason'] = f"heading does not follow travel at any lag (misfit {out['misfit_at_best_deg']} degrees)"
-        return out
-    if int(np.argmin(total)) in (0, len(LAGS_S) - 1):
-        out['reason'] = f'best lag is at the end of the range searched ({LAGS_S[0]:g} to {LAGS_S[-1]:g} s)'
-        return out
-    rng = np.random.default_rng(seed)
-    boot = [_best(misfit[rng.integers(0, len(used), len(used))].sum(axis=0)) for _ in range(n_boot)]
-    out.update(status='ok', lag_s=round(_best(total), 2),
-               ci95=[round(float(v), 2) for v in np.percentile(boot, [2.5, 97.5])])
-    return out
+        by_turn, n = found
+        used.append(by_turn.sum(axis=0))
+        samples += n
+        per_sequence[name] = {**_reading(by_turn, n, MIN_OWN_SAMPLES, MIN_TURNS, 'turns', n_boot, seed),
+                              'samples': n, 'turns': len(by_turn), 'start_s': float(t[ix].min())}
+    if used:
+        out = _reading(np.array(used), samples, MIN_SAMPLES, MIN_SEQUENCES, 'sequences', n_boot, seed)
+    else:
+        out = {'lag_s': None, 'ci95': None, 'reason': 'no sequence has enough turns taken at speed',
+               'misfit_at_zero_deg': None, 'misfit_at_best_deg': None}
+    return {'status': 'cannot_judge' if out['reason'] else 'ok', **out, 'sequences': len(used), 'samples': samples,
+            'per_sequence': per_sequence}
 
 
 def turn_lag_by_contributor(contributor, x, y, heading_deg, sequence, time_s, **kwargs):
@@ -155,12 +169,20 @@ def turn_lag_by_contributor(contributor, x, y, heading_deg, sequence, time_s, **
 
 
 def shift_positions(x, y, sequence, time_s, lag_s):
-    """(x, y) with every pano moved along its own sequence's track to undo a lag. For analysis: moving panos whose
-    labels are live duplicates those labels (see position_check.py)."""
+    """(x, y, moved): every pano moved along its own sequence's track to undo a lag. `moved` is False, and the
+    position unchanged, where that is not possible: the corrected time is off the end of the track, the sequence has
+    under 4 separate times, or a value is not finite. Leave those out of any statistic on the shift.
+
+    For analysis: moving panos whose labels are live duplicates those labels (see position_check.py)."""
     xy, t = np.column_stack([np.asarray(x, float), np.asarray(y, float)]), np.asarray(time_s, float)
-    out = xy.copy()
+    out, moved = xy.copy(), np.zeros(len(t), bool)
+    known = np.isfinite(xy).all(axis=1) & np.isfinite(t)
     for ix in _groups(sequence).values():
-        times, track = _track(xy[ix], t[ix])
-        if len(times) >= 4:
-            out[ix] += _at(times, track, t[ix] + lag_s) - _at(times, track, t[ix])
-    return out[:, 0], out[:, 1]
+        ix = ix[known[ix]]
+        times, track, _ = _track(xy[ix], t[ix])
+        if len(times) < 4:
+            continue
+        ix = ix[(t[ix] + lag_s >= times[0]) & (t[ix] + lag_s <= times[-1])]
+        out[ix] += _at(times, track, t[ix] + lag_s) - _at(times, track, t[ix])
+        moved[ix] = True
+    return out[:, 0], out[:, 1], moved

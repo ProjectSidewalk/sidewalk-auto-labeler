@@ -39,7 +39,8 @@ def test_lag_is_recovered_with_its_sign(lag):
 
 def test_shift_undoes_the_lag():
     x, y, h, s, t = drive(3.0)
-    x2, y2 = gps_lag.shift_positions(x, y, s, t, 3.0)
+    x2, y2, moved = gps_lag.shift_positions(x, y, s, t, 3.0)
+    assert moved.mean() > .9
     assert abs(gps_lag.turn_lag(x2, y2, h, s, t, n_boot=50)['lag_s']) < 0.2
 
 
@@ -56,15 +57,62 @@ def test_too_little_evidence_is_not_a_zero():
 def test_contributors_are_separate_and_missing_values_are_dropped():
     a, b = drive(0.0, seed=1), drive(3.0, seed=2)
     x, y, h, s, t = (np.concatenate(v) for v in zip(a, b))
-    h[5] = np.nan
+    for column, at in ((x, 5), (h, 450), (t, 900)):      # one bad value would spoil its whole sequence
+        column[at] = np.nan
     r = gps_lag.turn_lag_by_contributor(np.repeat(['a', 'b'], [len(a[0]), len(b[0])]), x, y, h, s, t, n_boot=50)
     assert abs(r['a']['lag_s']) < 0.2 and abs(r['b']['lag_s'] - 3) < 0.2
+    assert r['a']['samples'] > gps_lag.turn_lag(*a, n_boot=1)['samples'] - 30
+    x2, y2, moved = gps_lag.shift_positions(x, y, s, t, 3.0)
+    assert not moved[[5, 900]].any() and np.isfinite(x2).sum() == len(x) - 1
 
 
-def test_panos_sharing_a_timestamp_do_not_invent_a_lag():
-    """A clock that writes whole seconds at two panos a second: position and heading are both averaged."""
+def test_panos_sharing_a_timestamp_get_their_mean_heading():
+    """A clock that writes whole seconds at two panos a second. The two headings differ by an amount that
+    changes from second to second, so no single one of them, and no mount angle, stands in for the mean."""
     x, y, h, s, t = drive(0.0)
-    half = [np.repeat(v, 2) for v in (x, y, h, s, t)]            # two panos per timestamp
-    half[2] = (half[2] + np.tile([-25.0, 25.0], len(x))) % 360   # whose headings differ, in file order
+    half = [np.repeat(v, 2) for v in (x, y, h, s, t)]
+    off = np.random.default_rng(3).uniform(-50, 50, len(x))
+    half[2] = (half[2] + np.ravel(np.column_stack([-off, off]))) % 360
     r = gps_lag.turn_lag(*half, n_boot=50)
-    assert r['status'] == 'ok' and abs(r['lag_s']) < 0.2
+    assert r['status'] == 'ok' and abs(r['lag_s']) < 0.1
+    assert r['misfit_at_best_deg'] < 5
+
+
+def test_a_best_lag_at_the_end_of_the_range_is_not_a_reading():
+    r = gps_lag.turn_lag(*drive(9.5), n_boot=50)
+    assert r['status'] == 'cannot_judge' and 'end of the range' in r['reason']
+    assert all(v['lag_s'] is None and 'end of the range' in v['reason'] for v in r['per_sequence'].values())
+
+
+def test_a_sequence_is_read_alone_only_under_the_pooled_guards():
+    x, y, h, s, t = drive(0.0)
+    bad = s == 's2'
+    h[bad] = np.random.default_rng(1).uniform(0, 360, bad.sum())
+    seqs = gps_lag.turn_lag(x, y, h, s, t, n_boot=100)['per_sequence']
+    assert all(v['ci95'][0] <= v['lag_s'] <= v['ci95'][1] for k, v in seqs.items() if k != 's2')
+    assert seqs.get('s2', {}).get('lag_s') is None
+    assert all(17 <= v['turns'] <= 20 for k, v in seqs.items() if k != 's2')     # a corner every 20 s for 380 s
+    sparse = (t % 4 == 0) & (t % 1000 < 160)                    # enough turns, too few samples of them
+    few = gps_lag.turn_lag(*(v[sparse] for v in drive(0.0)), n_boot=10)['per_sequence'].values()
+    assert any(v['turns'] >= gps_lag.MIN_TURNS and v['samples'] < gps_lag.MIN_OWN_SAMPLES for v in few)
+    assert all(v['lag_s'] is None for v in few)
+    # samples are not turns: one 60 s bend is 3 of them, however many panos it has
+    t = np.arange(0, 60, 0.5)
+    a = np.radians(6 * t)
+    one = gps_lag.turn_lag(-80 * np.cos(a), 80 * np.sin(a), np.degrees(a), ['s'] * len(t), t)['per_sequence']['s']
+    assert one['samples'] >= gps_lag.MIN_OWN_SAMPLES and one['turns'] == 3 and one['lag_s'] is None
+
+
+def test_a_gap_in_the_track_or_a_standing_car_is_no_turn_sample():
+    x, y, h, s, t = drive(0.0)
+    gappy = (t % 1000) % 25 < 18                                 # 8 s without a pano in every 25
+    assert gps_lag.turn_lag(*(v[gappy] for v in (x, y, h, s, t)), n_boot=10)['samples'] == 0
+    assert gps_lag.turn_lag(x / 100, y / 100, h, s, t, n_boot=10)['samples'] == 0
+
+
+def test_shift_says_which_panos_it_could_not_move():
+    x, y, h, s, t = drive(3.0, n_seq=1)
+    s[:2] = 'short'
+    x2, y2, moved = gps_lag.shift_positions(x, y, s, t, 3.0)
+    assert not moved[:2].any() and not moved[-3:].any() and moved[2:-3].all()    # no track 3 s past the end
+    assert (x2[~moved] == x[~moved]).all()

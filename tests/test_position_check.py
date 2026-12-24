@@ -454,13 +454,15 @@ def test_reposition_leaves_no_temp_file_on_error(tmp_path):
 
 # ---- GPS timing: reported, never gating
 
-def _timed_records(lag_s, frame, **kw):
+def _timed_records(lag_s, frame, prefix='', who='someone', scale=1.0, submitted_e=0.0, **kw):
+    """`scale` slows the car; `submitted_e` puts the submitted (SfM) position that far east of the raw fix."""
     from test_gps_lag import drive
     out = []
     for i, (x, y, h, seq, t) in enumerate(zip(*drive(lag_s, **kw))):
-        rec = _mapillary_record(f'p{i}', str(seq), (x, y), (x, y), frame)
+        x, y = x * scale, y * scale
+        rec = _mapillary_record(f'{prefix}p{i}', f'{prefix}{seq}', (x, y), (x + submitted_e, y), frame)
         rec['pano']['camera_heading'] = float(h)
-        rec['pano']['source_metadata'].update(captured_at=float(t) * 1000, creator={'username': 'someone'},
+        rec['pano']['source_metadata'].update(captured_at=float(t) * 1000, creator={'username': who},
                                               computed_compass_angle=float(h))
         out.append(rec)
     return out
@@ -520,3 +522,143 @@ def test_a_failing_timing_report_does_not_cost_the_check(capsys, monkeypatch):
     assert 'ZeroDivisionError' in result['gps_timing']['error'] and result['gps_timing']['contributors'] == []
     position_check.print_timing(result['gps_timing'])
     assert 'NOT RUN' in capsys.readouterr().out
+
+
+def _timing(records, frame):
+    pytest.importorskip('numpy')
+    timing = position_check.gps_timing(records, frame)
+    json.dumps(timing, allow_nan=False)
+    return timing
+
+
+def test_one_contributor_with_mixed_timing_is_never_ok(capsys):
+    """6 sequences on time and 2 late: the pooled lag reads 0 and hides 24 m on a quarter of the panos."""
+    frame = _frame()
+    timing = _timing(_timed_records(0.0, frame, n_seq=6)
+                     + _timed_records(3.0, frame, prefix='late', n_seq=2, seed=5), frame)
+    row, = timing['contributors']
+    assert abs(row['lag_s']) < 0.3                                       # what used to print as ok
+    assert row['verdict'] == 'cannot_judge' and 'interval' in row['reason']
+    assert (row['sequences_read_alone'], row['sequences_disagreeing']) == (8, 2)
+    assert row['disagreeing_panos_share'] == 0.25
+    position_check.print_timing(timing)
+    out = capsys.readouterr().out
+    assert '2 of 8' in out and '25.0%' in out and 'ok 0%' in out
+
+
+def test_a_narrow_interval_does_not_hide_late_sequences():
+    frame = _frame()
+    row, = _timing(_timed_records(0.0, frame, n_seq=28)
+                   + _timed_records(3.0, frame, prefix='late', n_seq=2, seed=5), frame)['contributors']
+    assert row['ci95'][1] - row['ci95'][0] < position_check.MAX_LAG_S    # so only the count can see them
+    assert row['verdict'] == 'cannot_judge' and 'sequences disagree' in row['reason']
+    assert (row['sequences_disagreeing'], row['sequences_read_alone']) == (2, 30)
+
+
+def test_one_endless_bend_says_nothing_about_the_lag():
+    """At a constant yaw rate every lag fits as well as any other, so the interval, not the best lag, speaks."""
+    np = pytest.importorskip('numpy')
+    frame, rng = _frame(), np.random.default_rng(0)
+    records = _timed_records(0.0, frame)
+    for i, rec in enumerate(records):
+        a = np.radians(9.0 * (i % 400))
+        lat, lng = frame.to_latlng(*(rng.normal(0, 0.3, 2) + [-51 * np.cos(a), 51 * np.sin(a)]))
+        meta = rec['pano']['source_metadata']
+        meta['geometry'] = {'type': 'Point', 'coordinates': [lng, lat]}
+        meta['computed_compass_angle'] = float(np.degrees(a) + rng.normal(0, 2)) % 360
+    row, = _timing(records, frame)['contributors']
+    assert row['samples'] > 1000 and row['verdict'] == 'cannot_judge' and 'not settled' in row['reason']
+    assert row['sequences_read_alone'] == 0
+
+
+def test_settled_and_disagreeing_lags():
+    settles, disagrees = position_check._settles, position_check._disagrees
+    assert settles([-0.2, 0.3]) and settles([2.3, 3.7]) and settles([-3.7, -2.3])    # wide, but all past the limit
+    assert not settles([-0.1, 0.6]) and not settles([0.3, 3.0]) and not settles([-3.0, 3.0])
+    assert not disagrees(0.3, 0.0) and not disagrees(1.4, 1.0) and not disagrees(-1.4, -1.0)
+    assert disagrees(0.9, 0.45) and disagrees(0.2, 0.6)                  # near each other, judged differently
+    assert disagrees(3.7, 3.0) and disagrees(-1.0, 1.0)                  # both over the limit, but not one lag
+
+
+def test_two_opposite_halves_are_not_one_lead():
+    frame = _frame()
+    row, = _timing(_timed_records(3.0, frame, n_seq=3)
+                   + _timed_records(-3.0, frame, prefix='early', n_seq=3, seed=5), frame)['contributors']
+    assert row['verdict'] == 'cannot_judge' and row['ci95'][0] < 0 < row['ci95'][1]
+
+
+def test_an_early_fix_is_refused_too(capsys):
+    frame = _frame()
+    timing = _timing(_timed_records(-1.5, frame), frame)
+    row, = timing['contributors']
+    assert row['verdict'] == 'propose_refusal' and abs(row['lag_s'] + 1.5) < .2
+    position_check.print_summary(_check(_timed_records(-1.5, frame), frame))      # the summary prints it
+    out = capsys.readouterr().out
+    line, = [ln for ln in out.splitlines() if ln.startswith('!! contributor')]
+    assert 'leads' in line and str(row['ci95'][0]) in line and 'proposed' in line and 'two known' in line
+
+
+def test_the_proposal_needs_both_a_lag_and_a_move():
+    frame = _frame()
+    slow, = _timing(_timed_records(1.0, frame, scale=0.3), frame)['contributors']
+    assert slow['lag_s'] > position_check.MAX_LAG_S and slow['submitted_move_m'] < position_check.MAX_LAG_MOVE_M
+    assert slow['verdict'] == 'ok'
+    far, = _timing(_timed_records(0.0, frame, submitted_e=8.0), frame)['contributors']
+    assert abs(far['lag_s']) < 0.2 and far['submitted_move_m'] > 7 and far['raw_move_m'] < 1
+    assert far['verdict'] == 'ok'
+
+
+def test_the_raw_fix_is_read_and_the_correction_undoes_its_lag():
+    """The submitted position is where the car really was; the raw fix is 3 s behind it."""
+    frame = _frame()
+    records, truth = _timed_records(3.0, frame), _timed_records(0.0, frame)
+    for rec, true in zip(records, truth):
+        rec['pano'].update(lat=true['pano']['lat'], lng=true['pano']['lng'])
+        rec['pano']['source_metadata']['computed_geometry'] = true['pano']['source_metadata']['computed_geometry']
+    row, = _timing(records, frame)['contributors']
+    assert abs(row['lag_s'] - 3) < .2 and row['raw_move_m'] > 15 and row['submitted_move_m'] < 2
+    assert row['verdict'] == 'ok'                  # late, but not what was submitted
+
+
+def test_contributors_are_judged_apart():
+    frame = _frame()
+    rows = _timing(_timed_records(0.0, frame, n_seq=6)
+                   + _timed_records(3.0, frame, prefix='b', who='other', n_seq=5, seed=5), frame)['contributors']
+    assert [(r['contributor'], r['verdict']) for r in rows] == [(1, 'ok'), (2, 'propose_refusal')]
+
+
+def test_panos_that_cannot_be_shifted_do_not_dilute_the_move():
+    frame = _frame()
+    records = _timed_records(3.0, frame, n_seq=5)
+    extra = _timed_records(3.0, frame, prefix='x', n_seq=6, seed=5)
+    for i, rec in enumerate(extra):
+        rec['pano']['sequence_id'] = f'pair{i // 2}'
+    row, = _timing(records + extra, frame)['contributors']
+    assert row['verdict'] == 'propose_refusal' and row['submitted_move_m'] > 15
+    assert row['panos_not_shifted'] >= len(extra)
+
+
+def test_odd_ids_and_contributors_without_usable_panos():
+    frame = _frame()
+    records = _timed_records(3.0, frame)
+    records[0]['pano']['source_metadata']['creator'] = 'a string'
+    for rec in records[1:900]:
+        rec['pano']['sequence_id'] = ''
+    bare = _timed_records(0.0, frame, prefix='n', who='nobody', n_seq=1)
+    for rec in bare:
+        del rec['pano']['source_metadata']['captured_at']
+    timing = _timing(records + bare, frame)
+    assert 'error' not in timing
+    main_row = timing['contributors'][0]
+    assert not {'', 'None'} & (set(main_row['largest_sequences']) | set(main_row['per_sequence']))
+    empty = next(r for r in timing['contributors'] if r['panos'] == len(bare))
+    assert set(empty) == set(main_row) and empty['lag_s'] is None and 'capture time' in empty['reason']
+
+
+def test_small_unjudged_contributors_are_counted_in_print(capsys):
+    frame = _frame()
+    records = _timed_records(0.0, frame)
+    for i in range(3):
+        records += _timed_records(0.0, frame, prefix=f'n{i}', who=f'n{i}', n_seq=1)[:50]
+    position_check.print_timing(_timing(records, frame))
+    assert "3 smaller contributor(s) (150 panos): can't judge" in capsys.readouterr().out
