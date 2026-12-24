@@ -1,0 +1,37 @@
+{
+ "P_not_expected_all_streets": 86,
+ "built_up": {
+  "False": 155,
+  "True": 9
+ },
+ "city_limits_relation": true,
+ "foot": {
+  "": 164
+ },
+ "highway": {
+  "primary": 6,
+  "residential": 110,
+  "secondary": 2,
+  "tertiary": 45,
+  "unclassified": 1
+ },
+ "lanes": {
+  "": 164
+ },
+ "maxspeed": {
+  "": 158,
+  "35.0": 6
+ },
+ "n_buildings": 45,
+ "n_destinations": 13,
+ "n_landuse_polys": 3,
+ "n_schools": 1,
+ "n_shops": 1,
+ "n_streets": 164,
+ "osm_elements": 295,
+ "osm_fetched_utc": "2026-12-11T18:16:01Z",
+ "osm_found": 164,
+ "sidewalk_tags": {
+  "": 164
+ }
+}
