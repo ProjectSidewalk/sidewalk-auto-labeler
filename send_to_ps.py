@@ -27,7 +27,7 @@ import sys
 import time
 from contextlib import ExitStack
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional, Set, Union
+from typing import Dict, Any, Iterable, Optional, Set, Union
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -49,6 +49,8 @@ load_dotenv()
 DEFAULT_ENDPOINT_URL = "http://localhost:9000/ai/submitLabelsOnPano"
 MAX_ATTEMPTS = 3
 RETRY_BACKOFF_SECONDS = [2, 8]
+LIVE_CHECK_USER_AGENT = ('sidewalk-auto-labeler send_to_ps.py '
+                         '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 
 # Project Sidewalk's pano_source enum (PanoSource in SidewalkWebpage). Legacy Stage-1
 # records store streetlevel's raw source string ("launch", "scout", ...) instead; any
@@ -1768,6 +1770,101 @@ def check_live_positions(input_file: Path, endpoint_url: str, trust_own_record: 
             f"--reposition-live-city overrides, once that decision is made.")
 
 
+def live_ai_labels(endpoint_url: str, types: Iterable[str]) -> Set[tuple]:
+    """The {(pano_id, label_type)} of the server's live AI labels of these types, from its
+    public API. One GET for the whole city, no API key sent.
+
+    Raises:
+        ValueError: if the answer cannot be trusted to be complete. GeoJSON and not CSV, because
+            this endpoint can answer 200 and then stop mid-body: a cut CSV can look whole, a cut
+            GeoJSON does not parse. Servers before v11.23.0 don't say who placed a label
+            (`label_source`), so they cannot answer either.
+    """
+    parts = urlparse(endpoint_url)
+    url = f"{parts.scheme}://{parts.netloc}/v3/api/rawLabels"
+    live = set()
+    try:
+        response = requests.get(
+            url, params={'labelSource': 'ai', 'labelType': ','.join(sorted(types)),
+                         'filetype': 'geojson', 'utm_source': 'team'},
+            headers={'User-Agent': LIVE_CHECK_USER_AGENT}, timeout=(30, 600))
+        if response.status_code != 200:
+            raise ValueError(f"HTTP {response.status_code}")
+        body = response.json()
+        if body['type'] != 'FeatureCollection':
+            raise ValueError("not a FeatureCollection")
+        for feature in body['features']:
+            label = feature['properties']
+            pano_id, label_type = label['pano_id'], label['label_type']
+            if not (isinstance(pano_id, str) and isinstance(label_type, str)):
+                raise ValueError("a label without a pano id or type")
+            if label['label_source'] == 'ai' and label_type in types:
+                live.add((pano_id, label_type))
+    except (requests.exceptions.RequestException, ValueError, KeyError, TypeError) as e:
+        raise ValueError(
+            f"{url} could not say which panos already hold live AI labels "
+            f"({type(e).__name__}: {e}), so this send could duplicate them. Try again later. "
+            f"--no-live-check sends without asking (recorded in the submission record).")
+    return live
+
+
+def check_not_already_live(input_file: Path, endpoint_url: str, campaigns: Dict[str, tuple],
+                           gates: Dict[str, Optional[float]], send_gates: Dict[str, Any]) -> None:
+    """Refuse a send that would label a pano the server already holds live AI labels of that
+    type on, by asking the server (live_ai_labels).
+
+    The other guards compare our own files, so they are silent when those are gone or belong to
+    another machine. That is how Vancouver, WA got 1,357 labels twice (issue #255). PS's own 409
+    (v11.19.0) now stops the same thing pano by pano; this stops it before the first POST and
+    names the lines. It sees no more than the public API serves: a label on a street without an
+    OSM way or outside the city's bounds, or of an excluded user, is left to the 409.
+
+    `campaigns` = {label type: (lines its sidecar holds, min_confidence, sidecar path)}. The
+    whole file is checked, whatever --limit is. Nothing left to send means no request.
+
+    Raises:
+        ValueError: naming the lines, or when the server cannot answer.
+    """
+    pending = []
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line_number, line in enumerate(f, 1):
+            types = [t for t, (sent, _, _) in campaigns.items() if line_number not in sent]
+            if not line.strip() or not types:
+                continue
+            try:
+                record = json.loads(line)
+                for t in types:
+                    if t not in record_types(record):
+                        continue
+                    payload = transform_record(
+                        record, campaigns[t][1], None,
+                        label_type=t if 'label_types' in record else None,
+                        range_gate=gates[t], send_gate=send_gates.get(t))
+                    if payload['labels']:
+                        pending.append((t, line_number, payload['pano']['pano_id']))
+            except Exception:
+                continue   # the send loop meets the same error, reports it and sends nothing
+    if not pending:
+        return
+    live = live_ai_labels(endpoint_url, campaigns)
+    print(f"Live check: the server lists live AI labels on {len(live)} (pano, type) pair(s).")
+    clashes: Dict[str, list] = {}
+    for t, line_number, pano_id in pending:
+        if (pano_id, t) in live:
+            clashes.setdefault(t, []).append(line_number)
+    if clashes:
+        named = "; ".join(
+            f"{t}: {', '.join(map(str, lines[:20]))}{', ...' if len(lines) > 20 else ''} "
+            f"({campaigns[t][2].name})" for t, lines in sorted(clashes.items()))
+        raise ValueError(
+            f"{sum(map(len, clashes.values()))} line(s) of {input_file.name} would label panos "
+            f"that already hold live AI labels of that type on {canonical_endpoint(endpoint_url)}. "
+            f"Lines, with the sidecar they are missing from: {named}. If an earlier run of this "
+            f"file sent them, restore that sidecar; for a line that was saved just as a run was "
+            f"killed, add its number to it. If another file sent them, this one must not go to "
+            f"this server. Nothing was sent. --no-live-check overrides (recorded).")
+
+
 def count_labels(input_file: Path, line_numbers: Set[int], min_confidence: float,
                  max_confidence: Optional[float] = None, mask_rig: bool = True,
                  label_type: Optional[str] = None, range_gate: RangeGate = True,
@@ -2009,7 +2106,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             range_gates: Optional[Dict[str, Optional[float]]] = None,
                             send_gates: Optional[Dict[str, Any]] = None,
                             gate_values: Optional[Dict[str, Dict[str, Any]]] = None,
-                            band_override: Optional[str] = None) -> None:
+                            band_override: Optional[str] = None,
+                            no_live_check: bool = False) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -2202,6 +2300,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         # in this city move on that date?" is answerable from git.
         state["reposition_live_city"] = {"overridden": True, "reason": live_override,
                                          "at_utc": now}
+    if no_live_check:
+        state["live_check"] = {"overridden": True, "reason": "--no-live-check", "at_utc": now}
     states[endpoint] = state
     record = {
         "input_file": input_file.name,
@@ -2268,6 +2368,7 @@ def process_jsonl_file(
     no_crosswalk_gate: bool = False,
     drop_ungated: bool = False,
     allow_band_old_server: bool = False,
+    no_live_check: bool = False,
 ) -> None:
     """
     Process a JSONL file containing detections from main.py by reading each line and sending
@@ -2316,6 +2417,8 @@ def process_jsonl_file(
         allow_band_old_server: Send a band, which a server from v11.19.0 on rejects (see
             ``check_band_server``). Only for a server known to be older; every other band
             guard still applies. Recorded on the band's entry.
+        no_live_check: Send without asking the server which panos already hold live AI labels
+            (see ``check_not_already_live``). Recorded.
     """
     input_file = Path(file_path)
 
@@ -2611,6 +2714,17 @@ def process_jsonl_file(
         print(f"WARNING (--reposition-live-city): {e}")
         live_override = str(e)
 
+    # ...and, last because it is the one guard that goes over the network, that the server does
+    # not already hold these labels. A band adds to panos that hold some, so it is not asked.
+    if no_live_check and not dry_run:
+        print("WARNING (--no-live-check): not asking the server which panos already hold live "
+              "AI labels.")
+    elif not dry_run and max_confidence is None:
+        check_not_already_live(
+            input_file, endpoint_url,
+            type_states or {file_types[0]: (submitted_lines, min_confidence, sidecar_path)},
+            gates, send_gates)
+
     success_count = 0
 
     empty_band_count = 0
@@ -2848,7 +2962,7 @@ def process_jsonl_file(
                                  for t, (_, confidence, path) in type_states.items()},
                                 min_confidence_from if multi_type else None,
                                 file_types, type_frames, store_note, gates,
-                                send_gates, gate_values, band_override)
+                                send_gates, gate_values, band_override, no_live_check)
         record_written = True
 
     # Print summary.
@@ -2952,6 +3066,13 @@ def main() -> None:
              "database first; PS has no API route for that, so it is a database step. Use it "
              "only for a whole-city repositioning decided on purpose (issue #62), never to get "
              "a file through; the reason is written into the submission record."
+    )
+    parser.add_argument(
+        "--no-live-check", action="store_true",
+        help="Send without first asking the server which panos already hold live AI labels of "
+             "the type. By default a send that would label such a pano is refused, and so is a "
+             "send to a server that can't answer (down, a cut-off answer, or older than "
+             "v11.23.0). Recorded in the submission record."
     )
     parser.add_argument(
         "--allow-mixed-decode", action="store_true",
@@ -3072,7 +3193,7 @@ def main() -> None:
                            args.reposition_live_city, args.allow_store_file,
                            args.allow_mixed_decode, args.allow_mixed_border,
                            args.no_crosswalk_gate, args.drop_ungated,
-                           args.allow_band_old_server)
+                           args.allow_band_old_server, args.no_live_check)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
 

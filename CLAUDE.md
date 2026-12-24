@@ -431,6 +431,10 @@ base labels.
   - a record with more lines than the sidecar;
   - sidecar lines that went to another endpoint;
   - a different `--min-confidence`.
+- **Live check** (`check_not_already_live`, #255): before the first POST a real send asks the
+  server's public API for its live AI labels and refuses if a line not in the sidecar would label
+  a pano that has some of that type, or if the server can't answer (`--no-live-check` overrides,
+  recorded). Dry runs and bands skip it.
 - To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix

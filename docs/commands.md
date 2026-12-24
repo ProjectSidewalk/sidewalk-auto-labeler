@@ -2027,4 +2027,6 @@ pytest
 # Submit a produced JSONL file to a Project Sidewalk endpoint
 python send_to_ps.py runs/bend/results.jsonl --dry-run
 python send_to_ps.py runs/bend/results.jsonl --endpoint https://<server>/ai/submitLabelsOnPano
+# A real send first downloads the city's live AI labels and refuses if it would label a pano that
+# already has some, or if the server can't answer. --no-live-check skips that, and is recorded.
 ```

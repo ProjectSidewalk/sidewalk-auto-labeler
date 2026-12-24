@@ -629,6 +629,21 @@ PS's `overwrite: true` retires the pano's live labels before inserting, so a ban
 sends the flag. The local guards below still matter: they catch a wrong file before any POST, and
 a pano whose labels were all deleted by hand is not protected by the 409.
 
+**Asking the server before the first POST** (`check_not_already_live`, issue #255). The guards below
+compare our own files, so they say nothing when those files are gone. That is how Vancouver, WA got
+1,357 labels twice in September 2025: the send was interrupted and started again, and the script kept
+no resume state yet. So a real send first GETs `/v3/api/rawLabels?labelSource=ai` for the file's
+types, once, and refuses the whole run when a line missing from its sidecar would label a pano that
+already holds live AI labels of the type, naming the lines. An answer that is not a complete
+GeoJSON FeatureCollection with `label_source` on every label refuses too, which includes every
+server before v11.23.0. `--no-live-check` overrides and is recorded; `--ignore-submission-guard`
+does not cover it. Dry runs, bands and runs with no label left to send ask nobody.
+With one sender the server's own 409 already prevents the same duplicates, and sees more: the public
+API leaves out labels on streets without an OSM way, outside the city's bounds, or by an excluded
+user, and an empty answer passes. What this adds is one refusal before anything is sent. Its cost is a
+whole-city download per run, and a run killed after a save but before the sidecar line needs that
+line added by hand before it can resume.
+
 Resume state is a `<file>.submitted` sidecar of **line numbers**, which silently stops
 describing the campaign if the JSONL is edited, if the sidecar is lost (deleted, or a run
 moved to a second machine), or if the same file is pointed at a second server — the first

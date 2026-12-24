@@ -22,6 +22,7 @@ for p in (str(REPO_ROOT / "scripts"), str(REPO_ROOT)):
     sys.path.insert(0, p)
 
 import requests  # noqa: E402
+import send_to_ps  # noqa: E402
 from streetlevel import streetview  # noqa: E402  (needs the path setup above)
 from streetlevel.streetview import api as streetview_api  # noqa: E402
 
@@ -38,6 +39,17 @@ def no_network(monkeypatch):
     monkeypatch.setattr(streetview_api, "find_panorama_by_id", blocked)
     for fn in ("get", "post"):
         monkeypatch.setattr(requests, fn, blocked)
+
+
+REAL_LIVE_AI_LABELS = getattr(send_to_ps, "live_ai_labels", None)
+
+
+@pytest.fixture(autouse=True)
+def server_without_labels(monkeypatch):
+    """send_to_ps asks the server for its live AI labels before a send; here it has none.
+    tests/test_live_check.py puts the real function back."""
+    monkeypatch.setattr(send_to_ps, "live_ai_labels", lambda endpoint_url, types: set(),
+                        raising=False)
 
 
 @pytest.fixture(autouse=True)
