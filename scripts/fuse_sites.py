@@ -65,7 +65,9 @@ opt-in on evidence; --implied-height is the instrument that measured why, and
 docs/camera-height-study.md has the numbers. For Mapillary/Panoramax, which serve no
 depth, `per-rig` reads a per-capture-rig height table, runs/<name>/camera_heights.json
 (issue #53; scripts/mapillary_height.py measures and writes it, bound to results.jsonl by
-its sha256) -- also opt-in, see docs/mapillary-camera-height.md.
+its sha256) -- also opt-in, see docs/mapillary-camera-height.md. `repeat-view` estimates a
+height per contributor and camera model from the run's own detections (opt-in;
+scripts/repeat_view_height.py, docs/repeat-view-height.md).
 
 Output: sites.jsonl (one site per line, fused position + covariance + members)
 and sites_meta.json (parameters, frame origin, drop counters) beside the input.
@@ -610,6 +612,10 @@ HEIGHT_TABLE_NAME = 'camera_heights.json'   # per-rig camera heights beside resu
 # the year itself (the new rig arrives in 2025 in Paterson, 2026 in Gainesville) or from
 # any GSV metadata field. scripts/inventory_oracle.py scores exactly this function.
 HEIGHT_AUTO = 'auto'
+# Opt-in: a height per contributor and camera model from the run's own repeat views
+# (scripts/repeat_view_height.py; docs/repeat-view-height.md). Crowdsourced runs only.
+HEIGHT_REPEAT_VIEW = 'repeat-view'
+RESOLVED_MODES = (HEIGHT_AUTO, HEIGHT_REPEAT_VIEW)   # load_at_height works the height out
 GSV_RIG_CUT_M = 2.1          # = height_qc.LOW_VINTAGE_M / OPTION_C[0] (a test ties them)
 GSV_RIG_LOW_M = 2.0
 GSV_RIG_HIGH_M = 2.5
@@ -1109,6 +1115,25 @@ def camera_height_counts(panos, params):
     return out
 
 
+def apply_repeat_view_heights(panos, results_path):
+    """(copies of `panos` for a geo.PER_RIG fuse, provenance) for --camera-height-m
+    repeat-view: a pano whose group passed repeat_view_height.accept takes that height and
+    its standard error; every other pano gets None, i.e. DEFAULT_CAMERA_HEIGHT_M. Raises
+    ValueError on a run holding GSV panos."""
+    import repeat_view_height as rvh   # numpy/scipy, needed by this mode only
+    heights, groups = rvh.pano_heights(results_path)
+    out = []
+    for p in panos:
+        h, se, group = heights.get(p.pano_id, (None, None, None))
+        out.append(replace(p, camera_height_m=h, camera_height_spread_m=se,
+                           camera_height_vintage_m=None, height_table=None,
+                           height_group=group))
+    used = sum(g.accepted for g in groups.values())
+    return out, {'mode': HEIGHT_REPEAT_VIEW, 'gsv_panos': 0,
+                 'resolved': f'{used} of {len(groups)} groups calibrated',
+                 'groups': {name: asdict(g) for name, g in groups.items()}}
+
+
 def height_table_path(camera_height, results_path, height_table=None):
     """The camera_heights.json a PER_RIG load reads (default: beside results.jsonl), or
     None for any other mode. Raises ValueError when per-rig has no table to read."""
@@ -1129,19 +1154,23 @@ def load_at_height(results_path, camera_height, *, depth_index=None, height_tabl
 
     fuse_sites' CLI, eval_sites, eval_ps_clustering and mined_precision all load through
     here, so `per-pano`, `per-rig` and `auto` cannot mean different things in different
-    scripts. `camera_height` is a number, geo.PER_PANO, geo.PER_RIG or HEIGHT_AUTO:
+    scripts. `camera_height` is a number, geo.PER_PANO, geo.PER_RIG, HEIGHT_REPEAT_VIEW or
+    HEIGHT_AUTO:
 
     - a number: every pano at it (the index is not read unless read_heights=True);
     - per-pano: the pano block's measured height, else depth/index.csv beside the file
       (or `depth_index`); unmeasured panos fall back to geo.DEFAULT_CAMERA_HEIGHT_M;
     - per-rig: camera_heights.json beside the file (or `height_table`);
+    - repeat-view: apply_repeat_view_heights, returned as a PER_RIG height with its
+      provenance in `auto`; resolve_auto=False returns the constant, as for auto;
     - auto: per-pano's heights, then resolve_auto_height (per-rig by capture year for GSV,
       the constant otherwise). resolve_auto=False keeps the heights unresolved and
       returns the constant, which is what --pose-ablation / --implied-height need.
 
     Returns (panos, skipped, height, auto): `height` is what FuseParams.camera_height_m
-    takes, `auto` is resolve_auto_height's provenance (None unless auto resolved). Raises
-    ValueError on a missing or mismatched height table (callers turn it into an exit).
+    takes, `auto` is the resolution's provenance (None unless auto or repeat-view
+    resolved). Raises ValueError on a missing or mismatched height table (callers turn it
+    into an exit).
 
     Example:
         >>> panos, skipped, height, auto = load_at_height('runs/richmond/results.jsonl',
@@ -1158,10 +1187,13 @@ def load_at_height(results_path, camera_height, *, depth_index=None, height_tabl
                                   allow_mixed_decode=allow_mixed_decode,
                                   allow_mixed_border=allow_mixed_border,
                                   label_type=label_type, require_types=require_types)
-    if camera_height != HEIGHT_AUTO:
+    if camera_height not in RESOLVED_MODES:
         return panos, skipped, camera_height, None
     if not resolve_auto:
         return panos, skipped, geo.DEFAULT_CAMERA_HEIGHT_M, None
+    if camera_height == HEIGHT_REPEAT_VIEW:
+        panos, provenance = apply_repeat_view_heights(panos, results_path)
+        return panos, skipped, geo.PER_RIG, provenance
     panos, height, auto = resolve_auto_height(panos)
     return panos, skipped, height, auto
 
@@ -1179,7 +1211,7 @@ def resolved_height_counts(panos, params, auto=None):
 
 def describe_auto(auto):
     """One line for how `auto` resolved, e.g. 'auto -> 2.6 (no GSV panos)'."""
-    return (f"auto -> {auto['resolved']}"
+    return (f"{auto.get('mode', HEIGHT_AUTO)} -> {auto['resolved']}"
             + (f" ({auto['reason']})" if 'reason' in auto else ''))
 
 
@@ -1221,6 +1253,9 @@ def height_resolution_lines(requested, panos, params, auto=None):
         if c.get('spread_definition'):
             lines.append(f"- {c['measured_from_index']} heights read from depth/index.csv; "
                          f"spread definition: {c['spread_definition']}")
+    for name, g in (c.get('groups') or {}).items():      # repeat-view
+        lines.append(f"  - {name}: " + (f"{g['height_m']:.2f} m" if g['accepted']
+                                        else f"abstains ({g['reason']})"))
     for year, a in (c.get('assignment') or {}).items():
         med = 'n/a' if a['median_m'] is None else f"{a['median_m']:.2f} m"
         lines.append(f"  - {year}: median {med}, {a['measured']} of {a['dated']} measured "
@@ -1320,7 +1355,7 @@ def camera_height_arg(value):
 
 
 def fuse_camera_height_arg(value):
-    """fuse_sites' own --camera-height-m: camera_height_arg plus HEIGHT_AUTO (#79). Also
+    """fuse_sites' own --camera-height-m: camera_height_arg plus RESOLVED_MODES (#79). Also
     the type of eval_ps_clustering's --camera-height-m and mined_precision's
     --camera-height, which accept `auto` explicitly (#56); eval_sites and the other
     analysis scripts keep camera_height_arg, so `auto` never reaches them by accident.
@@ -1329,7 +1364,7 @@ def fuse_camera_height_arg(value):
         >>> [fuse_camera_height_arg(v) for v in ('2.6', 'auto', 'per-pano', 'per-rig')]
         [2.6, 'auto', 'per-pano', 'per-rig']
     """
-    return value if value == HEIGHT_AUTO else camera_height_arg(value)
+    return value if value in RESOLVED_MODES else camera_height_arg(value)
 
 
 def build_parser():
@@ -1375,7 +1410,10 @@ def build_parser():
                          "each GSV pano's depth-measured height where it has one (#40; "
                          'opt-in -- see docs/camera-height-study.md), or "per-rig" for a '
                          "Mapillary/Panoramax run's camera_heights.json (#53; opt-in -- "
-                         'see docs/mapillary-camera-height.md)')
+                         'see docs/mapillary-camera-height.md), or "repeat-view" for a '
+                         'height per contributor and camera model estimated from ramps seen '
+                         'on different drives, 2.6 m where it abstains (Mapillary/Panoramax; '
+                         'opt-in -- see docs/repeat-view-height.md)')
     ap.add_argument('--height-table', type=Path, default=None,
                     help='camera_heights.json for --camera-height-m per-rig '
                          '(default: beside results.jsonl)')
@@ -1432,8 +1470,8 @@ def main(argv=None):
         max_range_m=args.max_range_m, gate_chi2=args.gate_chi2,
         max_match_m=args.max_match_m,
         residual_per_dof_max=args.residual_per_dof_max,
-        camera_height_m=(geo.DEFAULT_CAMERA_HEIGHT_M if args.camera_height_m == HEIGHT_AUTO
-                         else args.camera_height_m),
+        camera_height_m=(geo.DEFAULT_CAMERA_HEIGHT_M
+                         if args.camera_height_m in RESOLVED_MODES else args.camera_height_m),
         apply_pose=args.apply_pose,
         sigma_scale=args.sigma_scale, sigma_peak_px=args.sigma_peak_px,
         grade_source=args.grade_source)

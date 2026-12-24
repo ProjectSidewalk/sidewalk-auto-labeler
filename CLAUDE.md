@@ -93,6 +93,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `gsv_partial_pose.py` (+`_figures`) | fraction of GSV tilt in placement (#116) | `docs/gsv-partial-pose-study.md`; FAIL on recall → flat default, `partial` opt-in |
 | `fuse_sites.py --implied-height`, `height_qc.py`, `inventory_oracle.py` | camera height (#40/#44/#79) | `docs/camera-height-study.md`, `docs/placement-oracle.md`; per-rig (d) = `auto` |
 | `mapillary_height.py`, `height_gap.py` | Mapillary per-rig height (#53/#87/#89) | `docs/mapillary-camera-height.md`; applies nothing (all 2.6 m) |
+| `repeat_view_height.py` | height per contributor and camera from repeat views | `docs/repeat-view-height.md`; opt-in `--camera-height-m repeat-view`, helps Laurens, no gain elsewhere or on fresh Lyon |
 | `eval_sites.py` | fusion vs RampNet GT in world space | `docs/architecture.md` (Multi-view fusion) |
 | `heatmap_grid.py`, `subcell_decode.py` | 8-cell heatmap grid, sub-cell decode (#111), off-grid peaks (#151) | `docs/heatmap-grid.md`; sigma stays 1.0, decode opt-in |
 | `seam_band_130.py` | 360° seam band (#130) | `docs/seam-band-130.md`; `--border` opt-in |

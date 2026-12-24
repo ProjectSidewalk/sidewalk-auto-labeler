@@ -434,6 +434,10 @@ python scripts/mapillary_height.py --validate richmond laurens clovis morgantown
 # cells: estimator_validation_exploratory.csv); rule V never reads them. docs s8.3.
 python scripts/mapillary_height.py richmond laurens clovis morgantown annapolis
 python scripts/fuse_sites.py runs/annapolis --camera-height-m per-rig --out /tmp/s.jsonl
+# `repeat-view`: a height per contributor and camera model from ramps seen on different drives,
+# 2.6 m where it abstains. OPT-IN; matters for unusual cameras (Laurens) -- docs/repeat-view-height.md.
+python scripts/repeat_view_height.py runs/laurens
+python scripts/fuse_sites.py runs/laurens --camera-height-m repeat-view --out /tmp/s.jsonl
 # #87: B read at one association height is pulled toward it; as a fixed point it meets A (doc s7).
 # Its line fixed point amplifies bias by 1/(1-b_B); #89: neither estimator passes rule V in any city (docs s8).
 # `simulate` now draws the null at the injected noise (-> simulate_matched.csv); #87's committed

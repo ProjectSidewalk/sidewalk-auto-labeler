@@ -1127,6 +1127,17 @@ def load_city_files(city, benchmark_root, run_dir, read_heights=True, height_tab
     return verdict_panos, bundle_ops, run_panos
 
 
+def eval_height_arg(value):
+    """eval_sites' --camera-height-m: fs.camera_height_arg plus `repeat-view`. `auto` stays
+    refused, so no report changes frame by accident (#56).
+
+    Example:
+        >>> [eval_height_arg(v) for v in ('2.6', 'per-rig', 'repeat-view')]
+        [2.6, 'per-rig', 'repeat-view']
+    """
+    return value if value == fs.HEIGHT_REPEAT_VIEW else fs.camera_height_arg(value)
+
+
 def load_city_at_height(city, benchmark_root, run_dir, camera_height, read_heights=None,
                         results_path=None, label_type=registry.CURB_RAMP):
     """load_city_files with the run's camera height resolved by fs.load_at_height, the one
@@ -1166,11 +1177,12 @@ def main():
     ap.add_argument('--gt-merge-m', type=float, default=2.5)
     ap.add_argument('--radius-sweep', type=float, nargs='*',
                     default=[2.5, 5.0, 7.5, 10.0])
-    ap.add_argument('--camera-height-m', type=fs.camera_height_arg,
+    ap.add_argument('--camera-height-m', type=eval_height_arg,
                     default=geo.DEFAULT_CAMERA_HEIGHT_M,
                     help='raycast height for fusion AND GT placement: meters, or '
                          '"per-pano" for GSV depth-measured heights (#40), or "per-rig" '
-                         "for the run's camera_heights.json (#53). A non-default "
+                         "for the run's camera_heights.json (#53), or \"repeat-view\" "
+                         '(docs/repeat-view-height.md). A non-default '
                          'value needs --out, so it cannot overwrite the published report')
     # Default OFF, not FuseParams' `auto`: runs/<city>/fusion_eval/ reports were all
     # produced flat, and re-running with the defaults must still reproduce them.
@@ -1211,7 +1223,7 @@ def main():
                  f'scores at the CurbRamp tier {BENCHMARK_CONFIDENCE}; not yet per type')
     run_dir = args.run_dir or REPO_ROOT / 'runs' / args.city
     try:
-        verdict_panos, bundle_ops, run_panos, _height, _auto = load_city_at_height(
+        verdict_panos, bundle_ops, run_panos, height, resolution = load_city_at_height(
             args.city, args.benchmark_root, run_dir, args.camera_height_m,
             label_type=args.label_type)
     except ValueError as e:        # no table, one measured on another file, or a GSV run
@@ -1228,7 +1240,7 @@ def main():
                                 # only CurbRamp has committed pre-mask reports to reproduce
                                 mask_rig=(False if args.label_type == registry.CURB_RAMP
                                           else spec.mask_rig),
-                                camera_height_m=args.camera_height_m,
+                                camera_height_m=height,
                                 apply_pose=args.apply_pose, sigma_peak_px=args.sigma_peak_px)
     if args.pose_precondition:
         rows, info = pose_precondition(verdict_panos, bundle_ops, run_panos,
@@ -1248,6 +1260,9 @@ def main():
                            match_radius_m=args.match_radius_m,
                            gt_merge_m=args.gt_merge_m, prefused=prefused)
     sections = [format_report(args.city, result)]
+    if resolution is not None:      # repeat-view: say which height each group took
+        sections.append('\n'.join(fs.height_resolution_lines(
+            args.camera_height_m, run_panos, params, resolution)))
 
     sweep = [r for r in args.radius_sweep
              if abs(r - args.match_radius_m) > 1e-9]
