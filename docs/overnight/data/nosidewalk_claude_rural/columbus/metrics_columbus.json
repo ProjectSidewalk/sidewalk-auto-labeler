@@ -1,0 +1,1214 @@
+{
+ "analyses": {
+  "arterial": {
+   "ci95": {
+    "face_auc": [
+     0.869077,
+     0.969557
+    ],
+    "face_disc_auc": [
+     0.715,
+     0.94625
+    ],
+    "face_dom_precision": [
+     0.875,
+     1.0
+    ],
+    "face_dom_recall": [
+     0.472222,
+     0.805556
+    ],
+    "face_precision": [
+     1.0,
+     1.0
+    ],
+    "face_recall": [
+     0.3125,
+     0.65625
+    ],
+    "view_auc": [
+     0.845638,
+     0.937625
+    ],
+    "view_disc_auc": [
+     0.726665,
+     0.89639
+    ],
+    "view_dom_precision": [
+     0.666667,
+     0.858493
+    ],
+    "view_dom_recall": [
+     0.603765,
+     0.844841
+    ],
+    "view_precision": [
+     0.716046,
+     0.891902
+    ],
+    "view_recall": [
+     0.547166,
+     0.802146
+    ]
+   },
+   "dev": {
+    "n_absent": 8,
+    "n_present": 46
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 20,
+   "n_test_faces": 164,
+   "n_test_views": 476,
+   "non_inferiority": {
+    "face_auc_diff": -0.063188,
+    "face_auc_diff_ci": [
+     -0.119265,
+     -0.018346
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.052333,
+    "view_auc_diff_ci": [
+     -0.103114,
+     -0.007094
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.925456,
+    "face_disc_auc": 0.83125,
+    "face_dom_precision": 0.958333,
+    "face_dom_recall": 0.638889,
+    "face_n": 164,
+    "face_n_absent": 36,
+    "face_precision": 1.0,
+    "face_recall": 0.472222,
+    "view_auc": 0.894506,
+    "view_disc_auc": 0.815139,
+    "view_dom_precision": 0.767677,
+    "view_dom_recall": 0.72381,
+    "view_n": 476,
+    "view_n_absent": 105,
+    "view_precision": 0.806818,
+    "view_recall": 0.67619
+   },
+   "tau_domain": 0.59,
+   "tau_transfer": {
+    "domain_tau": 0.59,
+    "domain_tau_ok": true,
+    "label": "NEEDS PER-DOMAIN TAU",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": false
+   },
+   "verdict": "INCONCLUSIVE"
+  },
+  "expert_truth": {
+   "ci95": {
+    "face_auc": [
+     0.797351,
+     0.900138
+    ],
+    "face_disc_auc": [
+     0.586077,
+     0.875484
+    ],
+    "face_dom_precision": [
+     0.7857,
+     0.9182
+    ],
+    "face_dom_recall": [
+     0.612676,
+     0.748093
+    ],
+    "face_precision": [
+     0.783483,
+     0.925532
+    ],
+    "face_recall": [
+     0.488819,
+     0.656949
+    ],
+    "view_auc": [
+     0.793324,
+     0.882028
+    ],
+    "view_disc_auc": [
+     0.584211,
+     0.84064
+    ],
+    "view_dom_precision": [
+     0.767306,
+     0.890118
+    ],
+    "view_dom_recall": [
+     0.706916,
+     0.813953
+    ],
+    "view_precision": [
+     0.780484,
+     0.900007
+    ],
+    "view_recall": [
+     0.679505,
+     0.791866
+    ]
+   },
+   "dev": {
+    "n_absent": 70,
+    "n_present": 46
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 28,
+   "n_test_faces": 252,
+   "n_test_views": 728,
+   "non_inferiority": {
+    "face_auc_diff": -0.137654,
+    "face_auc_diff_ci": [
+     -0.1917,
+     -0.088483
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.10797,
+    "view_auc_diff_ci": [
+     -0.157269,
+     -0.064007
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.85099,
+    "face_disc_auc": 0.744231,
+    "face_dom_precision": 0.855856,
+    "face_dom_recall": 0.683453,
+    "face_n": 252,
+    "face_n_absent": 139,
+    "face_precision": 0.860215,
+    "face_recall": 0.57554,
+    "view_auc": 0.83887,
+    "view_disc_auc": 0.723456,
+    "view_dom_precision": 0.832432,
+    "view_dom_recall": 0.764268,
+    "view_n": 728,
+    "view_n_absent": 403,
+    "view_precision": 0.84375,
+    "view_recall": 0.736973
+   },
+   "tau_domain": 0.54,
+   "tau_transfer": {
+    "domain_tau": 0.54,
+    "domain_tau_ok": false,
+    "label": "NEITHER TAU MEETS THE BARS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": false
+   },
+   "verdict": "UNFIT"
+  },
+  "no_wp": {
+   "ci95": {
+    "face_auc": [
+     0.929225,
+     0.964932
+    ],
+    "face_disc_auc": [
+     0.809049,
+     0.917973
+    ],
+    "face_dom_precision": [
+     0.951327,
+     0.991111
+    ],
+    "face_dom_recall": [
+     0.573078,
+     0.683008
+    ],
+    "face_precision": [
+     0.951327,
+     0.991111
+    ],
+    "face_recall": [
+     0.573078,
+     0.683008
+    ],
+    "view_auc": [
+     0.894227,
+     0.927821
+    ],
+    "view_disc_auc": [
+     0.771615,
+     0.862249
+    ],
+    "view_dom_precision": [
+     0.870815,
+     0.91886
+    ],
+    "view_dom_recall": [
+     0.766928,
+     0.835501
+    ],
+    "view_precision": [
+     0.870815,
+     0.91886
+    ],
+    "view_recall": [
+     0.766928,
+     0.835501
+    ]
+   },
+   "dev": {
+    "n_absent": 147,
+    "n_present": 163
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 717,
+   "n_test_views": 2066,
+   "non_inferiority": {
+    "face_auc_diff": -0.039794,
+    "face_auc_diff_ci": [
+     -0.060961,
+     -0.022124
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.035038,
+    "view_auc_diff_ci": [
+     -0.055966,
+     -0.014776
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.94885,
+    "face_disc_auc": 0.865075,
+    "face_dom_precision": 0.972851,
+    "face_dom_recall": 0.628655,
+    "face_n": 717,
+    "face_n_absent": 342,
+    "face_precision": 0.972851,
+    "face_recall": 0.628655,
+    "view_auc": 0.911802,
+    "view_disc_auc": 0.818617,
+    "view_dom_precision": 0.895216,
+    "view_dom_recall": 0.80286,
+    "view_n": 2066,
+    "view_n_absent": 979,
+    "view_precision": 0.895216,
+    "view_recall": 0.80286
+   },
+   "tau_domain": 0.28,
+   "tau_transfer": {
+    "domain_tau": 0.28,
+    "domain_tau_ok": true,
+    "label": "TRANSFERS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": true
+   },
+   "verdict": "INCONCLUSIVE"
+  },
+  "primary": {
+   "ci95": {
+    "face_auc": [
+     0.929193,
+     0.96473
+    ],
+    "face_disc_auc": [
+     0.810137,
+     0.917286
+    ],
+    "face_dom_precision": [
+     0.951749,
+     0.99115
+    ],
+    "face_dom_recall": [
+     0.57103,
+     0.679306
+    ],
+    "face_precision": [
+     0.951749,
+     0.99115
+    ],
+    "face_recall": [
+     0.57103,
+     0.679306
+    ],
+    "view_auc": [
+     0.89419,
+     0.927489
+    ],
+    "view_disc_auc": [
+     0.772536,
+     0.862531
+    ],
+    "view_dom_precision": [
+     0.871332,
+     0.919139
+    ],
+    "view_dom_recall": [
+     0.765056,
+     0.832018
+    ],
+    "view_precision": [
+     0.871332,
+     0.919139
+    ],
+    "view_recall": [
+     0.765056,
+     0.832018
+    ]
+   },
+   "dev": {
+    "n_absent": 149,
+    "n_present": 163
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 720,
+   "n_test_views": 2073,
+   "non_inferiority": {
+    "face_auc_diff": -0.039828,
+    "face_auc_diff_ci": [
+     -0.060926,
+     -0.0222
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.035171,
+    "view_auc_diff_ci": [
+     -0.056209,
+     -0.014872
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.948815,
+    "face_disc_auc": 0.864709,
+    "face_dom_precision": 0.972973,
+    "face_dom_recall": 0.626087,
+    "face_n": 720,
+    "face_n_absent": 345,
+    "face_precision": 0.972973,
+    "face_recall": 0.626087,
+    "view_auc": 0.911669,
+    "view_disc_auc": 0.818838,
+    "view_dom_precision": 0.895573,
+    "view_dom_recall": 0.800203,
+    "view_n": 2073,
+    "view_n_absent": 986,
+    "view_precision": 0.895573,
+    "view_recall": 0.800203
+   },
+   "tau_domain": 0.28,
+   "tau_transfer": {
+    "domain_tau": 0.28,
+    "domain_tau_ok": true,
+    "label": "TRANSFERS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": true
+   },
+   "verdict": "INCONCLUSIVE"
+  },
+  "ps_presence": {
+   "ci95": {
+    "face_auc": [
+     0.843948,
+     0.895969
+    ],
+    "face_disc_auc": [
+     0.625436,
+     0.850915
+    ],
+    "face_dom_precision": [
+     0.936045,
+     0.979885
+    ],
+    "face_dom_recall": [
+     0.65318,
+     0.732656
+    ],
+    "face_precision": [
+     0.969161,
+     1.0
+    ],
+    "face_recall": [
+     0.402923,
+     0.489408
+    ],
+    "view_auc": [
+     0.824889,
+     0.870396
+    ],
+    "view_disc_auc": [
+     0.593814,
+     0.795853
+    ],
+    "view_dom_precision": [
+     0.919244,
+     0.961963
+    ],
+    "view_dom_recall": [
+     0.656923,
+     0.722993
+    ],
+    "view_precision": [
+     0.959404,
+     0.988969
+    ],
+    "view_recall": [
+     0.576698,
+     0.645983
+    ]
+   },
+   "dev": {
+    "n_absent": 213,
+    "n_present": 93
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 699,
+   "n_test_views": 2012,
+   "non_inferiority": {
+    "face_auc_diff": -0.117576,
+    "face_auc_diff_ci": [
+     -0.145189,
+     -0.091964
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.09816,
+    "view_auc_diff_ci": [
+     -0.12481,
+     -0.07361
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.871068,
+    "face_disc_auc": 0.742497,
+    "face_dom_precision": 0.95977,
+    "face_dom_recall": 0.692946,
+    "face_n": 699,
+    "face_n_absent": 482,
+    "face_precision": 0.986239,
+    "face_recall": 0.446058,
+    "view_auc": 0.84868,
+    "view_disc_auc": 0.694035,
+    "view_dom_precision": 0.9421,
+    "view_dom_recall": 0.689655,
+    "view_n": 2012,
+    "view_n_absent": 1392,
+    "view_precision": 0.97589,
+    "view_recall": 0.610632
+   },
+   "tau_domain": 0.845,
+   "tau_transfer": {
+    "domain_tau": 0.845,
+    "domain_tau_ok": true,
+    "label": "NEEDS PER-DOMAIN TAU",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": false
+   },
+   "verdict": "UNFIT"
+  },
+  "residential": {
+   "ci95": {
+    "face_auc": [
+     0.927097,
+     0.967454
+    ],
+    "face_disc_auc": [
+     0.811226,
+     0.936568
+    ],
+    "face_dom_precision": [
+     0.946341,
+     0.990477
+    ],
+    "face_dom_recall": [
+     0.588415,
+     0.699686
+    ],
+    "face_precision": [
+     0.946341,
+     0.990477
+    ],
+    "face_recall": [
+     0.588415,
+     0.699686
+    ],
+    "view_auc": [
+     0.886795,
+     0.925342
+    ],
+    "view_disc_auc": [
+     0.766106,
+     0.876506
+    ],
+    "view_dom_precision": [
+     0.878078,
+     0.931738
+    ],
+    "view_dom_recall": [
+     0.781564,
+     0.845976
+    ],
+    "view_precision": [
+     0.878078,
+     0.931738
+    ],
+    "view_recall": [
+     0.781564,
+     0.845976
+    ]
+   },
+   "dev": {
+    "n_absent": 141,
+    "n_present": 117
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 51,
+   "n_test_faces": 556,
+   "n_test_views": 1597,
+   "non_inferiority": {
+    "face_auc_diff": -0.039893,
+    "face_auc_diff_ci": [
+     -0.063199,
+     -0.019755
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.040521,
+    "view_auc_diff_ci": [
+     -0.06305,
+     -0.018127
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.948751,
+    "face_disc_auc": 0.879469,
+    "face_dom_precision": 0.970732,
+    "face_dom_recall": 0.644013,
+    "face_n": 556,
+    "face_n_absent": 309,
+    "face_precision": 0.970732,
+    "face_recall": 0.644013,
+    "view_auc": 0.906319,
+    "view_disc_auc": 0.822651,
+    "view_dom_precision": 0.905422,
+    "view_dom_recall": 0.814983,
+    "view_n": 1597,
+    "view_n_absent": 881,
+    "view_precision": 0.905422,
+    "view_recall": 0.814983
+   },
+   "tau_domain": 0.28,
+   "tau_transfer": {
+    "domain_tau": 0.28,
+    "domain_tau_ok": true,
+    "label": "TRANSFERS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": true
+   },
+   "verdict": "INCONCLUSIVE"
+  },
+  "truth_full": {
+   "ci95": {
+    "face_auc": [
+     0.960397,
+     0.986587
+    ],
+    "face_disc_auc": [
+     0.858633,
+     0.975966
+    ],
+    "face_dom_precision": [
+     0.962162,
+     1.0
+    ],
+    "face_dom_recall": [
+     0.569891,
+     0.699643
+    ],
+    "face_precision": [
+     0.945545,
+     0.990244
+    ],
+    "face_recall": [
+     0.659574,
+     0.776129
+    ],
+    "view_auc": [
+     0.927209,
+     0.956206
+    ],
+    "view_disc_auc": [
+     0.845912,
+     0.94129
+    ],
+    "view_dom_precision": [
+     0.869498,
+     0.920659
+    ],
+    "view_dom_recall": [
+     0.71624,
+     0.797215
+    ],
+    "view_precision": [
+     0.852939,
+     0.905916
+    ],
+    "view_recall": [
+     0.835004,
+     0.896737
+    ]
+   },
+   "dev": {
+    "n_absent": 118,
+    "n_present": 163
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 650,
+   "n_test_views": 1871,
+   "non_inferiority": {
+    "face_auc_diff": -0.014123,
+    "face_auc_diff_ci": [
+     -0.031167,
+     -0.000426
+    ],
+    "face_non_inferior": true,
+    "view_auc_diff": -0.004164,
+    "view_auc_diff_ci": [
+     -0.024239,
+     0.014407
+    ],
+    "view_non_inferior": true
+   },
+   "point": {
+    "face_auc": 0.974521,
+    "face_disc_auc": 0.923301,
+    "face_dom_precision": 0.983146,
+    "face_dom_recall": 0.636364,
+    "face_n": 650,
+    "face_n_absent": 275,
+    "face_precision": 0.970588,
+    "face_recall": 0.72,
+    "view_auc": 0.942676,
+    "view_disc_auc": 0.897186,
+    "view_dom_precision": 0.895928,
+    "view_dom_recall": 0.757653,
+    "view_n": 1871,
+    "view_n_absent": 784,
+    "view_precision": 0.880674,
+    "view_recall": 0.866071
+   },
+   "tau_domain": 0.23,
+   "tau_transfer": {
+    "domain_tau": 0.23,
+    "domain_tau_ok": true,
+    "label": "TRANSFERS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": true
+   },
+   "verdict": "FIT"
+  },
+  "truth_partial": {
+   "ci95": {
+    "face_auc": [
+     0.7762,
+     0.909724
+    ],
+    "face_disc_auc": [
+     0.661006,
+     0.840218
+    ],
+    "face_dom_precision": [
+     0.289452,
+     0.449116
+    ],
+    "face_dom_recall": [
+     0.726027,
+     0.924242
+    ],
+    "face_precision": [
+     0.571429,
+     0.90919
+    ],
+    "face_recall": [
+     0.154902,
+     0.367831
+    ],
+    "view_auc": [
+     0.743084,
+     0.840278
+    ],
+    "view_disc_auc": [
+     0.608134,
+     0.733487
+    ],
+    "view_dom_precision": [
+     0.234465,
+     0.358532
+    ],
+    "view_dom_recall": [
+     0.695871,
+     0.832435
+    ],
+    "view_precision": [
+     0.442545,
+     0.645467
+    ],
+    "view_recall": [
+     0.463532,
+     0.630257
+    ]
+   },
+   "dev": {
+    "n_absent": 31,
+    "n_present": 163
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 445,
+   "n_test_views": 1289,
+   "non_inferiority": {
+    "face_auc_diff": -0.140815,
+    "face_auc_diff_ci": [
+     -0.211745,
+     -0.077505
+    ],
+    "face_non_inferior": false,
+    "view_auc_diff": -0.155514,
+    "view_auc_diff_ci": [
+     -0.207685,
+     -0.105349
+    ],
+    "view_non_inferior": false
+   },
+   "point": {
+    "face_auc": 0.847829,
+    "face_disc_auc": 0.756901,
+    "face_dom_precision": 0.369427,
+    "face_dom_recall": 0.828571,
+    "face_n": 445,
+    "face_n_absent": 70,
+    "face_precision": 0.75,
+    "face_recall": 0.257143,
+    "view_auc": 0.791325,
+    "view_disc_auc": 0.673177,
+    "view_dom_precision": 0.295019,
+    "view_dom_recall": 0.762376,
+    "view_n": 1289,
+    "view_n_absent": 202,
+    "view_precision": 0.544554,
+    "view_recall": 0.544554
+   },
+   "tau_domain": 0.945,
+   "tau_transfer": {
+    "domain_tau": 0.945,
+    "domain_tau_ok": false,
+    "label": "NEITHER TAU MEETS THE BARS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": false
+   },
+   "verdict": "UNFIT"
+  },
+  "weighted": {
+   "ci95": {
+    "face_auc": [
+     0.957305,
+     0.982983
+    ],
+    "face_disc_auc": [
+     0.810137,
+     0.917286
+    ],
+    "face_dom_precision": [
+     0.979365,
+     1.0
+    ],
+    "face_dom_recall": [
+     0.570427,
+     0.688816
+    ],
+    "face_precision": [
+     0.969883,
+     0.994549
+    ],
+    "face_recall": [
+     0.610613,
+     0.722406
+    ],
+    "view_auc": [
+     0.935924,
+     0.961455
+    ],
+    "view_disc_auc": [
+     0.772536,
+     0.862531
+    ],
+    "view_dom_precision": [
+     0.913903,
+     0.951793
+    ],
+    "view_dom_recall": [
+     0.683927,
+     0.762789
+    ],
+    "view_precision": [
+     0.895013,
+     0.938011
+    ],
+    "view_recall": [
+     0.797692,
+     0.860386
+    ]
+   },
+   "dev": {
+    "n_absent": 149,
+    "n_present": 163
+   },
+   "disc_reported": true,
+   "n_disc_test_streets": 71,
+   "n_test_faces": 720,
+   "n_test_views": 2073,
+   "non_inferiority": {
+    "face_auc_diff": -0.016844,
+    "face_auc_diff_ci": [
+     -0.032984,
+     -0.003358
+    ],
+    "face_non_inferior": true,
+    "view_auc_diff": 0.003238,
+    "view_auc_diff_ci": [
+     -0.014912,
+     0.021059
+    ],
+    "view_non_inferior": true
+   },
+   "point": {
+    "face_auc": 0.9718,
+    "face_disc_auc": 0.864709,
+    "face_dom_precision": 0.991053,
+    "face_dom_recall": 0.631644,
+    "face_n": 720,
+    "face_n_absent": 345,
+    "face_precision": 0.983211,
+    "face_recall": 0.66789,
+    "view_auc": 0.950078,
+    "view_disc_auc": 0.818838,
+    "view_dom_precision": 0.933487,
+    "view_dom_recall": 0.724095,
+    "view_n": 2073,
+    "view_n_absent": 986,
+    "view_precision": 0.916859,
+    "view_recall": 0.831182
+   },
+   "tau_domain": 0.26,
+   "tau_transfer": {
+    "domain_tau": 0.26,
+    "domain_tau_ok": true,
+    "label": "TRANSFERS",
+    "seattle_tau": 0.28,
+    "seattle_tau_ok": true
+   },
+   "verdict": "FIT"
+  }
+ },
+ "cost": {
+  "calls": 2980,
+  "usd_per_1000_views": 1.846857,
+  "usd_total": 5.503635
+ },
+ "failures": {
+  "cannot_tell": 1,
+  "stop_reasons": {
+   "end_turn": 2980
+  },
+  "unparsed_end_turn": 0,
+  "views": 2980
+ },
+ "margins": {
+  "ni_auc": -0.05,
+  "teacher_auc": 0.95,
+  "teacher_precision": 0.9,
+  "transfer_recall": 0.52,
+  "unfit_auc_upper": 0.9
+ },
+ "n_boot": 2000,
+ "seattle_sonnet_test": {
+  "face": {
+   "face_auc": 0.988644,
+   "face_disc_auc": 0.895384,
+   "face_n": 502,
+   "face_n_absent": 251,
+   "face_precision": 0.964974,
+   "face_recall": 0.902561
+  },
+  "view": {
+   "view_auc": 0.94684,
+   "view_disc_auc": 0.857294,
+   "view_n": 2358,
+   "view_n_absent": 1169,
+   "view_precision": 0.880299,
+   "view_recall": 0.905902
+  }
+ },
+ "seed": 20261127,
+ "tier_descriptive": {
+  "faces": {
+   "full": {
+    "absent_at_0.28": 0.72,
+    "absent_at_columbus_tau": 0.72,
+    "median": 0.18,
+    "n": 275
+   },
+   "partial": {
+    "absent_at_0.28": 0.257143,
+    "absent_at_columbus_tau": 0.257143,
+    "median": 0.62,
+    "n": 70
+   },
+   "present_clean": {
+    "absent_at_0.28": 0.0,
+    "absent_at_columbus_tau": 0.0,
+    "median": 0.97,
+    "n": 290
+   },
+   "present_mixed": {
+    "absent_at_0.28": 0.070588,
+    "absent_at_columbus_tau": 0.070588,
+    "median": 0.94,
+    "n": 85
+   },
+   "wp": {
+    "absent_at_0.28": 0.333333,
+    "absent_at_columbus_tau": 0.333333,
+    "median": 0.705,
+    "n": 3
+   }
+  },
+  "views": {
+   "full|absent": {
+    "absent_at_0.28": 0.887566,
+    "median": 0.12,
+    "n": 756
+   },
+   "full|mixed": {
+    "absent_at_0.28": 0.263158,
+    "median": 0.88,
+    "n": 19
+   },
+   "full|nohit": {
+    "absent_at_0.28": 0.75,
+    "median": 0.23,
+    "n": 4
+   },
+   "full|present": {
+    "absent_at_0.28": 0.0,
+    "median": 0.88,
+    "n": 5
+   },
+   "partial|absent": {
+    "absent_at_0.28": 0.871795,
+    "median": 0.18,
+    "n": 117
+   },
+   "partial|mixed": {
+    "absent_at_0.28": 0.16129,
+    "median": 0.88,
+    "n": 31
+   },
+   "partial|nohit": {
+    "absent_at_0.28": 1.0,
+    "median": 0.28,
+    "n": 1
+   },
+   "partial|present": {
+    "absent_at_0.28": 0.037736,
+    "median": 0.97,
+    "n": 53
+   },
+   "present_clean|absent": {
+    "absent_at_0.28": 0.5,
+    "median": 0.45,
+    "n": 6
+   },
+   "present_clean|mixed": {
+    "absent_at_0.28": 0.0,
+    "median": 0.93,
+    "n": 7
+   },
+   "present_clean|present": {
+    "absent_at_0.28": 0.012165,
+    "median": 0.97,
+    "n": 822
+   },
+   "present_mixed|absent": {
+    "absent_at_0.28": 0.776316,
+    "median": 0.18,
+    "n": 76
+   },
+   "present_mixed|mixed": {
+    "absent_at_0.28": 0.305556,
+    "median": 0.88,
+    "n": 36
+   },
+   "present_mixed|nohit": {
+    "absent_at_0.28": 1.0,
+    "median": 0.18,
+    "n": 1
+   },
+   "present_mixed|present": {
+    "absent_at_0.28": 0.057554,
+    "median": 0.96,
+    "n": 139
+   }
+  }
+ },
+ "view_local": {
+  "ci95": {
+   "view_auc": [
+    0.968361,
+    0.98542
+   ],
+   "view_disc_auc": [
+    0.907471,
+    0.976551
+   ],
+   "view_dom_precision": [
+    0.96472,
+    0.986747
+   ],
+   "view_dom_recall": [
+    0.846781,
+    0.900634
+   ],
+   "view_precision": [
+    0.96472,
+    0.986747
+   ],
+   "view_recall": [
+    0.846781,
+    0.900634
+   ]
+  },
+  "n_absent": 955,
+  "n_views": 1974,
+  "point": {
+   "view_auc": 0.977852,
+   "view_disc_auc": 0.946649,
+   "view_dom_precision": 0.976608,
+   "view_dom_recall": 0.874346,
+   "view_n": 1974,
+   "view_n_absent": 955,
+   "view_precision": 0.976608,
+   "view_recall": 0.874346
+  },
+  "view_auc_diff_ci": [
+   0.015578,
+   0.045909
+  ],
+  "view_auc_diff_vs_seattle": 0.031012
+ },
+ "view_local_within_full_and_clean": {
+  "ci95": {
+   "view_auc": [
+    0.970029,
+    0.989529
+   ],
+   "view_disc_auc": [
+    0.897413,
+    0.988046
+   ],
+   "view_dom_precision": [
+    0.975383,
+    0.994152
+   ],
+   "view_dom_recall": [
+    0.856397,
+    0.913377
+   ],
+   "view_precision": [
+    0.975383,
+    0.994152
+   ],
+   "view_recall": [
+    0.856397,
+    0.913377
+   ]
+  },
+  "n_absent": 762,
+  "n_views": 1589,
+  "point": {
+   "view_auc": 0.980898,
+   "view_disc_auc": 0.948159,
+   "view_dom_precision": 0.98538,
+   "view_dom_recall": 0.884514,
+   "view_n": 1589,
+   "view_n_absent": 762,
+   "view_precision": 0.98538,
+   "view_recall": 0.884514
+  },
+  "view_auc_diff_ci": [
+   0.018128,
+   0.049485
+  ],
+  "view_auc_diff_vs_seattle": 0.034058
+ },
+ "view_local_within_partial_and_mixed": {
+  "ci95": {
+   "view_auc": [
+    0.940576,
+    0.978803
+   ],
+   "view_disc_auc": [
+    0.888425,
+    0.984092
+   ],
+   "view_dom_precision": [
+    0.901955,
+    0.976882
+   ],
+   "view_dom_recall": [
+    0.771421,
+    0.890055
+   ],
+   "view_precision": [
+    0.901955,
+    0.976882
+   ],
+   "view_recall": [
+    0.771421,
+    0.890055
+   ]
+  },
+  "n_absent": 193,
+  "n_views": 385,
+  "point": {
+   "view_auc": 0.960951,
+   "view_disc_auc": 0.940799,
+   "view_dom_precision": 0.94152,
+   "view_dom_recall": 0.834197,
+   "view_n": 385,
+   "view_n_absent": 193,
+   "view_precision": 0.94152,
+   "view_recall": 0.834197
+  },
+  "view_auc_diff_ci": [
+   -0.009783,
+   0.036687
+  ],
+  "view_auc_diff_vs_seattle": 0.014111
+ },
+ "worn_path": {
+  "face_auc_wp_vs_present": 0.90948,
+  "faces_wp": 5,
+  "faces_wp_absent_at_0.28": 1,
+  "faces_wp_scores": [
+   0.28,
+   0.54,
+   0.705,
+   0.8,
+   0.945
+  ],
+  "view_auc_local_wp_vs_local_present": 0.981773,
+  "views_local_wp": 14,
+  "views_local_wp_absent_at_0.28": 10
+ }
+}

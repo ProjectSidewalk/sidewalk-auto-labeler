@@ -261,7 +261,7 @@ All paths relative to the repo root. Outputs that are committed live in `docs/ov
 ```bash
 # inputs: the #5222 face table (Planning repo, origin/main) and the PS Seattle street edges
 git -C ../Planning show origin/main:reference/sidewalk-presence-sdot-study/results/sp_face.csv.gz > sp_face.csv.gz
-curl -o streets.geojson "https://sidewalk-sea.cs.washington.edu/v3/api/streets?filetype=geojson"
+curl -o streets.geojson "https://sidewalk-sea.cs.washington.edu/v3/api/streets?filetype=geojson&utm_source=team"
 python scripts/nosidewalk_zeroshot.py sample --sp-face sp_face.csv.gz --streets streets.geojson
 # (the committed population.json records both inputs' sha256; the streets API drifts)
 

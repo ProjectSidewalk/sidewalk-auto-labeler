@@ -93,6 +93,9 @@ ERA_POST179_FROM = '2023-03-29'
 # from it (an AI label), and more than this share of such labels refuses the run
 SELF_PAIR_PX = 1.0
 SELF_PAIR_MAX_SHARE = 0.01
+# Named in the /v3/api/ pulls' User-Agent, which PS logs per call (#218).
+USER_AGENT = ('sidewalk-auto-labeler label_frame_beta '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 
 _PT = ('https://raw.githubusercontent.com/ProjectSidewalk/sidewalk-panorama-tools/'
        '2d0fe60f5b86547381d048698714b42029901c7d/reports/data/')
@@ -895,7 +898,7 @@ def main(argv=None):
             sys.exit(f'{results}: no such file')
         pull = out / f'raw_labels_{args.label_type}.geojson'
         ar.fetch(args.server.rstrip('/') + ar.API_LABELS.format(args.label_type), pull,
-                 refresh=args.refresh)
+                 refresh=args.refresh, user_agent=USER_AGENT)
         name, url, fetched, sha, n = ar.snapshot_row(pull)
         labels, counts = load_api_labels(pull, args.city, set(args.exclude_user))
         panos = load_run_panos(results, args.city)

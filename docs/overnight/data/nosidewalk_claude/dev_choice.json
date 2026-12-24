@@ -1,0 +1,62 @@
+{
+ "config_sha256": {
+  "haiku": "054cab6f21f58d4e5fc0ea377c49df97a2471f41442bb2ce055348dc5df49b3f",
+  "opus": "b1c646bb0233d46d13ff956b11cc1081b7bb106ef01e47adb112333ff2cfa2f6",
+  "sonnet": "61d3af97483b19c1df76bc6c9f10490126d435f12e06be3bdc49760d8be8b25d"
+ },
+ "effort": {
+  "haiku": "low",
+  "opus": "low",
+  "sonnet": "low"
+ },
+ "gemini_taus_recomputed": {
+  "gemini-flash/p1": 0.02,
+  "gemini-neon/p1": 0.0575
+ },
+ "n_dev_common_observed": 89,
+ "n_dev_faces": 91,
+ "prompt_sha256": "b6e9c757cf43a874dce5a3d4488f11033bd0ef900d8e26982711d228e27e72ab",
+ "table": {
+  "gemini-flash/p1": {
+   "common_auc_w": 0.974714,
+   "common_disc_auc": 0.862245,
+   "coverage": 0.989011,
+   "own_auc_w": 0.975335,
+   "own_disc_auc": 0.862245
+  },
+  "gemini-neon/p1": {
+   "common_auc_w": 0.985404,
+   "common_disc_auc": 0.880102,
+   "coverage": 0.989011,
+   "own_auc_w": 0.985762,
+   "own_disc_auc": 0.880102
+  },
+  "haiku": {
+   "common_auc_w": 0.980863,
+   "common_disc_auc": 0.90051,
+   "coverage": 0.978022,
+   "own_auc_w": 0.980863,
+   "own_disc_auc": 0.90051
+  },
+  "opus": {
+   "common_auc_w": 0.995499,
+   "common_disc_auc": 0.951531,
+   "coverage": 0.989011,
+   "own_auc_w": 0.99561,
+   "own_disc_auc": 0.951531
+  },
+  "sonnet": {
+   "common_auc_w": 0.990888,
+   "common_disc_auc": 0.928571,
+   "coverage": 0.989011,
+   "own_auc_w": 0.991112,
+   "own_disc_auc": 0.928571
+  }
+ },
+ "target_recall": 0.67,
+ "taus": {
+  "haiku": 0.365,
+  "opus": 0.2,
+  "sonnet": 0.28
+ }
+}

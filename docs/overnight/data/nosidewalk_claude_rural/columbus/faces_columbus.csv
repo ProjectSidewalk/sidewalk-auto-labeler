@@ -1,0 +1,1033 @@
+face_uid,street_edge_id,street_side,way_type,region,len_m,stratum,split,weight,truth,tier,truth3,inv_S,inv_MUP,inv_X,inv_WP,inv_absent_frac_of_hits,hit_frac,expert_truth,ps_presence,n_lab,n_exp
+columbus-oh:415:left,415,left,residential,North Linden,101.9,D,dev,1.0,present,present_clean,S,10,0,0,0,0.0,1.0,present,absent,7,0
+columbus-oh:415:right,415,right,residential,North Linden,101.9,D,dev,1.0,absent,full,X,0,0,10,0,1.0,1.0,present,absent,9,0
+columbus-oh:416:left,416,left,residential,North Linden,101.2,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,19,7
+columbus-oh:416:right,416,right,residential,North Linden,101.2,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,15,5
+columbus-oh:417:left,417,left,residential,North Linden,102.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,4,1
+columbus-oh:417:right,417,right,residential,North Linden,102.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,4,1
+columbus-oh:418:left,418,left,residential,South Linden,91.6,M,dev,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,6,0
+columbus-oh:418:right,418,right,residential,South Linden,91.6,M,dev,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,5,0
+columbus-oh:419:left,419,left,residential,South Linden,91.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,,0,0
+columbus-oh:419:right,419,right,residential,South Linden,91.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,,0,0
+columbus-oh:420:left,420,left,residential,South Linden,94.6,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,present,0,0
+columbus-oh:420:right,420,right,residential,South Linden,94.6,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,present,0,0
+columbus-oh:423:left,423,left,residential,North Linden,55.9,A,test,1.896552,absent,full,X,0,0,6,0,1.0,1.0,absent,absent,3,3
+columbus-oh:423:right,423,right,residential,North Linden,55.9,A,test,1.896552,absent,full,X,0,0,6,0,1.0,1.0,absent,absent,3,3
+columbus-oh:424:left,424,left,residential,North Linden,355.5,A,test,1.896552,absent,full,X,0,0,36,0,1.0,1.0,absent,absent,43,15
+columbus-oh:424:right,424,right,residential,North Linden,355.5,A,test,1.896552,absent,full,X,0,0,36,0,1.0,1.0,absent,absent,44,15
+columbus-oh:426:left,426,left,residential,North Linden,113.7,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,7,7
+columbus-oh:426:right,426,right,residential,North Linden,113.7,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,7,7
+columbus-oh:427:left,427,left,residential,North Linden,139.1,M,dev,1.0,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,20,8
+columbus-oh:427:right,427,right,residential,North Linden,139.1,M,dev,1.0,absent,partial,X,4,0,10,0,0.714,1.0,absent,absent,13,5
+columbus-oh:430:left,430,left,residential,North Linden,113.4,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,9,1
+columbus-oh:430:right,430,right,residential,North Linden,113.4,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,9,1
+columbus-oh:432:left,432,left,residential,North Linden,199.0,M,dev,1.0,absent,partial,X,7,0,13,0,0.65,1.0,absent,absent,14,1
+columbus-oh:432:right,432,right,residential,North Linden,199.0,M,dev,1.0,absent,full,X,1,0,19,0,0.95,1.0,present,absent,18,0
+columbus-oh:513:left,513,left,residential,North Linden,112.6,M,test,1.0,absent,partial,X,5,0,6,0,0.545,1.0,present,absent,2,0
+columbus-oh:513:right,513,right,residential,North Linden,112.6,M,test,1.0,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,3,1
+columbus-oh:514:left,514,left,residential,North Linden,113.1,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,14,7
+columbus-oh:514:right,514,right,residential,North Linden,113.1,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,15,8
+columbus-oh:515:left,515,left,residential,North Linden,106.2,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,7,1
+columbus-oh:515:right,515,right,residential,North Linden,106.2,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,present,absent,4,0
+columbus-oh:516:left,516,left,residential,North Linden,157.7,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,11,1
+columbus-oh:516:right,516,right,residential,North Linden,157.7,A,test,1.896552,absent,full,X,1,0,15,0,0.938,1.0,absent,absent,13,2
+columbus-oh:517:left,517,left,residential,North Linden,79.4,A,dev,1.896552,absent,full,X,0,0,8,0,1.0,1.0,present,absent,5,0
+columbus-oh:517:right,517,right,residential,North Linden,79.4,A,dev,1.896552,absent,full,X,0,0,8,0,1.0,1.0,present,absent,5,0
+columbus-oh:518:left,518,left,residential,North Linden,98.4,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:518:right,518,right,residential,North Linden,98.4,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,2,0
+columbus-oh:519:left,519,left,residential,North Linden,100.9,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,absent,absent,19,7
+columbus-oh:519:right,519,right,residential,North Linden,100.9,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,absent,absent,18,7
+columbus-oh:520:left,520,left,residential,North Linden,80.9,M,test,1.0,absent,full,X,0,0,8,0,1.0,1.0,absent,absent,5,5
+columbus-oh:520:right,520,right,residential,North Linden,80.9,M,test,1.0,absent,partial,X,3,0,5,0,0.625,1.0,absent,absent,3,3
+columbus-oh:524:left,524,left,residential,North Linden,158.0,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,13,2
+columbus-oh:524:right,524,right,residential,North Linden,158.0,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,12,1
+columbus-oh:525:left,525,left,residential,North Linden,113.2,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,19,8
+columbus-oh:525:right,525,right,residential,North Linden,113.2,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,18,7
+columbus-oh:530:left,530,left,residential,South Linden,88.6,D,test,1.0,absent,full,X,0,0,9,0,1.0,1.0,,absent,3,0
+columbus-oh:530:right,530,right,residential,South Linden,88.6,D,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,2,0
+columbus-oh:821:left,821,left,residential,North Linden,272.1,D,dev,1.0,absent,full,X,5,0,22,0,0.815,1.0,absent,absent,24,13
+columbus-oh:821:right,821,right,residential,North Linden,272.1,D,dev,1.0,present,present_mixed,S,16,0,11,0,0.407,1.0,absent,absent,22,12
+columbus-oh:1479:left,1479,left,residential,The Ohio State University,246.7,P,test,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:1479:right,1479,right,residential,The Ohio State University,246.7,P,test,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:1648:left,1648,left,residential,North Linden,298.6,M,test,1.0,present,present_mixed,S,22,0,8,0,0.267,1.0,,absent,1,0
+columbus-oh:1648:right,1648,right,residential,North Linden,298.6,M,test,1.0,present,present_mixed,S,19,0,11,0,0.367,1.0,,absent,3,0
+columbus-oh:1997:left,1997,left,residential,North Linden,320.8,P,test,5.234483,present,present_clean,S,32,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:1997:right,1997,right,residential,North Linden,320.8,P,test,5.234483,present,present_clean,S,32,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2001:left,2001,left,residential,South Linden,230.9,A,dev,1.896552,absent,full,X,1,0,22,0,0.957,1.0,,,0,0
+columbus-oh:2001:right,2001,right,residential,South Linden,230.9,A,dev,1.896552,absent,full,X,0,0,23,0,1.0,1.0,,,0,0
+columbus-oh:2355:left,2355,left,tertiary,North Linden,258.5,P,dev,5.234483,present,present_clean,S,26,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2355:right,2355,right,tertiary,North Linden,258.5,P,dev,5.234483,present,present_clean,S,26,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2356:left,2356,left,tertiary,North Linden,177.4,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2356:right,2356,right,tertiary,North Linden,177.4,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2357:left,2357,left,tertiary,North Linden,51.1,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2357:right,2357,right,tertiary,North Linden,51.1,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2363:left,2363,left,tertiary,North Linden,111.5,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2363:right,2363,right,tertiary,North Linden,111.5,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2366:left,2366,left,residential,South Linden,230.6,W,test,1.0,present,present_clean,S,23,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:2366:right,2366,right,residential,South Linden,230.6,W,test,1.0,present,present_clean,S,22,0,0,1,0.043,1.0,,absent,3,0
+columbus-oh:2369:left,2369,left,residential,North Linden,170.7,A,dev,1.896552,absent,full,X,0,0,17,0,1.0,1.0,,absent,12,0
+columbus-oh:2369:right,2369,right,residential,North Linden,170.7,A,dev,1.896552,absent,full,X,0,0,17,0,1.0,1.0,,absent,12,0
+columbus-oh:2370:left,2370,left,residential,North Linden,157.5,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,3,0
+columbus-oh:2370:right,2370,right,residential,North Linden,157.5,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,3,0
+columbus-oh:2477:left,2477,left,residential,South Linden,93.5,M,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:2477:right,2477,right,residential,South Linden,93.5,M,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,4,0
+columbus-oh:2481:left,2481,left,residential,South Linden,138.8,M,dev,1.0,present,present_mixed,S,10,0,4,0,0.286,1.0,,,0,0
+columbus-oh:2481:right,2481,right,residential,South Linden,138.8,M,dev,1.0,present,present_mixed,S,10,0,4,0,0.286,1.0,,,0,0
+columbus-oh:2484:left,2484,left,residential,South Linden,285.8,P,test,5.234483,present,present_clean,S,29,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2484:right,2484,right,residential,South Linden,285.8,P,test,5.234483,present,present_clean,S,29,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2587:left,2587,left,residential,North Linden,111.5,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,12,3
+columbus-oh:2587:right,2587,right,residential,North Linden,111.5,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,7,2
+columbus-oh:2589:left,2589,left,residential,North Linden,161.4,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,8,8
+columbus-oh:2589:right,2589,right,residential,North Linden,161.4,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,8,8
+columbus-oh:2590:left,2590,left,residential,North Linden,81.7,A,dev,1.896552,absent,full,X,0,0,8,0,1.0,1.0,,absent,4,0
+columbus-oh:2590:right,2590,right,residential,North Linden,81.7,A,dev,1.896552,absent,full,X,0,0,8,0,1.0,1.0,,absent,4,0
+columbus-oh:2705:left,2705,left,residential,North Linden,97.6,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,6,2
+columbus-oh:2705:right,2705,right,residential,North Linden,97.6,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,4,1
+columbus-oh:2706:left,2706,left,residential,North Linden,199.2,M,test,1.0,absent,full,X,1,0,19,0,0.95,1.0,,absent,1,0
+columbus-oh:2706:right,2706,right,residential,North Linden,199.2,M,test,1.0,absent,partial,X,6,0,14,0,0.7,1.0,,absent,2,0
+columbus-oh:2707:left,2707,left,residential,North Linden,212.2,A,test,1.896552,absent,full,X,2,0,19,0,0.905,1.0,,absent,3,0
+columbus-oh:2707:right,2707,right,residential,North Linden,212.2,A,test,1.896552,absent,full,X,0,0,21,0,1.0,1.0,,absent,0,0
+columbus-oh:2710:left,2710,left,residential,North Linden,96.1,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,8,0
+columbus-oh:2710:right,2710,right,residential,North Linden,96.1,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,10,0
+columbus-oh:2711:left,2711,left,residential,North Linden,182.6,A,test,1.896552,absent,full,X,0,0,18,0,1.0,1.0,,absent,1,0
+columbus-oh:2711:right,2711,right,residential,North Linden,182.6,A,test,1.896552,absent,full,X,0,0,18,0,1.0,1.0,,absent,1,0
+columbus-oh:2718:left,2718,left,residential,North Linden,277.8,D,test,1.0,absent,partial,X,6,0,22,0,0.786,1.0,,absent,0,0
+columbus-oh:2718:right,2718,right,residential,North Linden,277.8,D,test,1.0,present,present_mixed,S,16,0,12,0,0.429,1.0,,absent,3,0
+columbus-oh:2727:left,2727,left,tertiary,North Linden,384.7,D,test,1.0,absent,partial,X,18,0,20,0,0.526,1.0,present,absent,1,0
+columbus-oh:2727:right,2727,right,tertiary,North Linden,384.7,D,test,1.0,present,present_mixed,S,20,0,18,0,0.474,1.0,present,absent,3,0
+columbus-oh:2729:left,2729,left,tertiary,North Linden,106.3,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2729:right,2729,right,tertiary,North Linden,106.3,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:2733:left,2733,left,tertiary,North Linden,169.1,P,test,5.234483,present,present_clean,S,17,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:2733:right,2733,right,tertiary,North Linden,169.1,P,test,5.234483,present,present_clean,S,17,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:2890:left,2890,left,residential,North Linden,99.2,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,8,0
+columbus-oh:2890:right,2890,right,residential,North Linden,99.2,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,,absent,10,0
+columbus-oh:2891:left,2891,left,residential,North Linden,117.9,A,dev,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,4,0
+columbus-oh:2891:right,2891,right,residential,North Linden,117.9,A,dev,1.896552,absent,full,X,1,0,11,0,0.917,1.0,,absent,4,0
+columbus-oh:2898:left,2898,left,residential,East Linden,152.1,D,test,1.0,present,present_clean,S,12,0,3,0,0.2,1.0,,absent,9,0
+columbus-oh:2898:right,2898,right,residential,East Linden,152.1,D,test,1.0,absent,partial,X,5,0,10,0,0.667,1.0,,absent,8,0
+columbus-oh:2899:left,2899,left,residential,East Linden,72.3,M,test,1.0,present,present_mixed,S,5,0,2,0,0.286,1.0,present,absent,3,0
+columbus-oh:2899:right,2899,right,residential,East Linden,72.3,M,test,1.0,present,present_clean,S,7,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:2900:left,2900,left,residential,East Linden,353.9,M,test,1.0,present,present_clean,S,35,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:2900:right,2900,right,residential,East Linden,353.9,M,test,1.0,present,present_mixed,S,23,0,12,0,0.343,1.0,present,absent,3,0
+columbus-oh:2901:left,2901,left,residential,North Linden,159.6,P,dev,5.234483,present,present_clean,S,15,0,1,0,0.062,1.0,,absent,1,0
+columbus-oh:2901:right,2901,right,residential,North Linden,159.6,P,dev,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,,absent,3,0
+columbus-oh:3017:left,3017,left,residential,North Linden,686.5,P,test,5.234483,present,present_clean,S,65,0,4,0,0.058,1.0,,absent,2,0
+columbus-oh:3017:right,3017,right,residential,North Linden,686.5,P,test,5.234483,present,present_clean,S,66,0,3,0,0.043,1.0,,absent,2,0
+columbus-oh:3157:left,3157,left,residential,East Linden,116.3,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,8,0
+columbus-oh:3157:right,3157,right,residential,East Linden,116.3,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,10,0
+columbus-oh:3163:left,3163,left,residential,The Ohio State University,70.8,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:3163:right,3163,right,residential,The Ohio State University,70.8,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:3183:left,3183,left,residential,North Linden,178.9,D,test,1.0,present,present_clean,S,18,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:3183:right,3183,right,residential,North Linden,178.9,D,test,1.0,absent,full,X,0,0,18,0,1.0,1.0,absent,absent,1,1
+columbus-oh:3184:left,3184,left,residential,North Linden,243.0,D,dev,1.0,present,present_clean,S,24,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:3184:right,3184,right,residential,North Linden,243.0,D,dev,1.0,absent,full,X,1,0,23,0,0.958,1.0,absent,absent,12,12
+columbus-oh:3187:left,3187,left,residential,North Linden,235.7,P,test,5.234483,present,present_clean,S,24,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:3187:right,3187,right,residential,North Linden,235.7,P,test,5.234483,present,present_clean,S,24,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:3283:left,3283,left,residential,South Linden,157.6,D,test,1.0,present,present_clean,S,16,0,0,0,0.0,1.0,,absent,2,0
+columbus-oh:3283:right,3283,right,residential,South Linden,157.6,D,test,1.0,absent,full,X,2,0,14,0,0.875,1.0,,absent,4,0
+columbus-oh:3375:left,3375,left,residential,North Linden,497.0,D,dev,1.0,absent,partial,X,21,0,29,0,0.58,1.0,,absent,3,0
+columbus-oh:3375:right,3375,right,residential,North Linden,497.0,D,dev,1.0,present,present_mixed,S,39,0,11,0,0.22,1.0,,absent,3,0
+columbus-oh:3470:left,3470,left,residential,Downtown,110.9,D,test,1.0,absent,partial,X,5,0,6,0,0.545,1.0,,absent,7,0
+columbus-oh:3470:right,3470,right,residential,Downtown,110.9,D,test,1.0,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:3500:left,3500,left,residential,North Linden,94.7,D,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,present,absent,4,0
+columbus-oh:3500:right,3500,right,residential,North Linden,94.7,D,test,1.0,absent,partial,X,3,0,6,0,0.667,1.0,present,absent,5,0
+columbus-oh:3503:left,3503,left,residential,North Linden,188.0,W,dev,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:3503:right,3503,right,residential,North Linden,188.0,W,dev,1.0,present,present_mixed,S,14,0,4,1,0.263,1.0,absent,absent,4,1
+columbus-oh:3504:left,3504,left,residential,North Linden,187.9,D,test,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:3504:right,3504,right,residential,North Linden,187.9,D,test,1.0,absent,partial,X,5,0,14,0,0.737,1.0,absent,absent,21,7
+columbus-oh:3640:left,3640,left,residential,The Ohio State University,80.4,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:3640:right,3640,right,residential,The Ohio State University,80.4,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,0.625,,absent,1,0
+columbus-oh:4080:left,4080,left,residential,North Linden,211.2,M,dev,1.0,present,present_mixed,S,14,0,7,0,0.333,1.0,,absent,5,0
+columbus-oh:4080:right,4080,right,residential,North Linden,211.2,M,dev,1.0,present,present_clean,S,17,0,4,0,0.19,1.0,,absent,2,0
+columbus-oh:4292:left,4292,left,residential,North Linden,187.2,W,test,1.0,present,present_clean,S,17,0,0,2,0.105,1.0,present,absent,0,0
+columbus-oh:4292:right,4292,right,residential,North Linden,187.2,W,test,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:4294:left,4294,left,residential,North Linden,187.7,W,test,1.0,present,present_clean,S,17,0,1,1,0.105,1.0,,absent,7,0
+columbus-oh:4294:right,4294,right,residential,North Linden,187.7,W,test,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:4297:left,4297,left,residential,North Linden,99.3,M,test,1.0,absent,full,X,2,0,8,0,0.8,1.0,,absent,2,0
+columbus-oh:4297:right,4297,right,residential,North Linden,99.3,M,test,1.0,absent,partial,X,4,0,6,0,0.6,1.0,,absent,1,0
+columbus-oh:4298:left,4298,left,residential,North Linden,201.3,M,test,1.0,present,present_mixed,S,13,0,7,0,0.35,1.0,,absent,5,0
+columbus-oh:4298:right,4298,right,residential,North Linden,201.3,M,test,1.0,present,present_clean,S,20,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:4299:left,4299,left,residential,North Linden,159.3,M,test,1.0,present,present_mixed,S,10,0,6,0,0.375,1.0,,absent,9,0
+columbus-oh:4299:right,4299,right,residential,North Linden,159.3,M,test,1.0,present,present_clean,S,16,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:4331:left,4331,left,residential,North Linden,109.1,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:4331:right,4331,right,residential,North Linden,109.1,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:4525:left,4525,left,residential,North Linden,111.2,D,test,1.0,absent,partial,X,4,0,7,0,0.636,1.0,present,absent,2,0
+columbus-oh:4525:right,4525,right,residential,North Linden,111.2,D,test,1.0,present,present_mixed,S,7,0,4,0,0.364,1.0,present,absent,2,0
+columbus-oh:4529:left,4529,left,residential,North Linden,279.4,M,dev,1.0,absent,partial,X,8,0,20,0,0.714,1.0,absent,absent,2,1
+columbus-oh:4529:right,4529,right,residential,North Linden,279.4,M,dev,1.0,absent,partial,X,11,0,17,0,0.607,1.0,absent,absent,2,1
+columbus-oh:4582:left,4582,left,residential,East Linden,96.1,M,test,1.0,present,present_mixed,S,5,0,5,0,0.5,1.0,,absent,8,0
+columbus-oh:4582:right,4582,right,residential,East Linden,96.1,M,test,1.0,present,present_mixed,S,5,0,5,0,0.5,1.0,,absent,12,0
+columbus-oh:4586:left,4586,left,residential,East Linden,115.5,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,13,0
+columbus-oh:4586:right,4586,right,residential,East Linden,115.5,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,13,0
+columbus-oh:4802:left,4802,left,residential,North Linden,109.1,A,dev,1.896552,absent,full,X,2,0,9,0,0.818,1.0,absent,absent,6,6
+columbus-oh:4802:right,4802,right,residential,North Linden,109.1,A,dev,1.896552,absent,full,X,2,0,9,0,0.818,1.0,absent,absent,6,6
+columbus-oh:5010:left,5010,left,residential,North Linden,172.6,M,dev,1.0,present,present_mixed,S,13,0,4,0,0.235,1.0,,absent,1,0
+columbus-oh:5010:right,5010,right,residential,North Linden,172.6,M,dev,1.0,present,present_clean,S,16,0,1,0,0.059,1.0,,absent,2,0
+columbus-oh:5012:left,5012,left,residential,North Linden,101.9,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,,absent,2,0
+columbus-oh:5012:right,5012,right,residential,North Linden,101.9,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,,absent,2,0
+columbus-oh:5013:left,5013,left,residential,North Linden,96.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:5013:right,5013,right,residential,North Linden,96.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:5016:left,5016,left,residential,North Linden,92.4,D,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:5016:right,5016,right,residential,North Linden,92.4,D,test,1.0,absent,partial,X,4,0,5,0,0.556,1.0,present,absent,1,0
+columbus-oh:5018:left,5018,left,residential,North Linden,106.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,7,6
+columbus-oh:5018:right,5018,right,residential,North Linden,106.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,8,6
+columbus-oh:5019:left,5019,left,residential,North Linden,182.2,A,test,1.896552,absent,full,X,0,0,18,0,1.0,1.0,absent,absent,12,11
+columbus-oh:5019:right,5019,right,residential,North Linden,182.2,A,test,1.896552,absent,full,X,0,0,18,0,1.0,1.0,absent,absent,12,10
+columbus-oh:5020:left,5020,left,residential,North Linden,122.2,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,absent,absent,7,7
+columbus-oh:5020:right,5020,right,residential,North Linden,122.2,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,absent,absent,8,8
+columbus-oh:5022:left,5022,left,residential,North Linden,85.4,M,dev,1.0,present,present_mixed,S,6,0,3,0,0.333,1.0,absent,absent,3,3
+columbus-oh:5022:right,5022,right,residential,North Linden,85.4,M,dev,1.0,present,present_mixed,S,6,0,3,0,0.333,1.0,absent,absent,3,3
+columbus-oh:5094:left,5094,left,residential,South Linden,101.8,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,,0,0
+columbus-oh:5094:right,5094,right,residential,South Linden,101.8,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,,0,0
+columbus-oh:5189:left,5189,left,residential,North Linden,113.6,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,2,0
+columbus-oh:5189:right,5189,right,residential,North Linden,113.6,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,0,0
+columbus-oh:5192:left,5192,left,residential,North Linden,112.9,D,test,1.0,absent,full,X,0,0,11,0,1.0,1.0,present,absent,1,0
+columbus-oh:5192:right,5192,right,residential,North Linden,112.9,D,test,1.0,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:5194:left,5194,left,residential,North Linden,110.3,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,5,0
+columbus-oh:5194:right,5194,right,residential,North Linden,110.3,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,6,0
+columbus-oh:5196:left,5196,left,residential,North Linden,80.1,D,dev,1.0,present,present_mixed,S,4,0,4,0,0.5,1.0,present,absent,4,0
+columbus-oh:5196:right,5196,right,residential,North Linden,80.1,D,dev,1.0,absent,full,X,0,0,8,0,1.0,1.0,present,absent,6,0
+columbus-oh:5198:left,5198,left,residential,North Linden,100.8,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,4,2
+columbus-oh:5198:right,5198,right,residential,North Linden,100.8,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,absent,absent,4,2
+columbus-oh:5199:left,5199,left,residential,North Linden,80.6,D,test,1.0,absent,full,X,0,0,8,0,1.0,1.0,absent,absent,3,1
+columbus-oh:5199:right,5199,right,residential,North Linden,80.6,D,test,1.0,present,present_mixed,S,4,0,4,0,0.5,1.0,absent,absent,3,1
+columbus-oh:5200:left,5200,left,residential,North Linden,103.3,D,dev,1.0,present,present_clean,S,10,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:5200:right,5200,right,residential,North Linden,103.3,D,dev,1.0,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,5,5
+columbus-oh:5256:left,5256,left,residential,North Linden,160.3,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,1,0
+columbus-oh:5256:right,5256,right,residential,North Linden,160.3,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,3,0
+columbus-oh:5257:left,5257,left,residential,North Linden,218.2,M,test,1.0,absent,full,X,0,0,22,0,1.0,1.0,,absent,5,0
+columbus-oh:5257:right,5257,right,residential,North Linden,218.2,M,test,1.0,absent,partial,X,8,0,14,0,0.636,1.0,,absent,7,0
+columbus-oh:5529:left,5529,left,residential,South Linden,104.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,11,0
+columbus-oh:5529:right,5529,right,residential,South Linden,104.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,11,0
+columbus-oh:5530:left,5530,left,residential,South Linden,97.9,A,dev,1.896552,absent,full,X,2,0,8,0,0.8,1.0,,absent,5,0
+columbus-oh:5530:right,5530,right,residential,South Linden,97.9,A,dev,1.896552,absent,full,X,2,0,8,0,0.8,1.0,,absent,4,0
+columbus-oh:5535:left,5535,left,residential,South Linden,91.5,A,dev,1.896552,absent,full,X,1,0,8,0,0.889,1.0,,absent,2,0
+columbus-oh:5535:right,5535,right,residential,South Linden,91.5,A,dev,1.896552,absent,full,X,1,0,8,0,0.889,1.0,,absent,1,0
+columbus-oh:5537:left,5537,left,residential,South Linden,215.1,D,test,1.0,absent,partial,X,8,0,14,0,0.636,1.0,,absent,10,0
+columbus-oh:5537:right,5537,right,residential,South Linden,215.1,D,test,1.0,present,present_mixed,S,13,0,9,0,0.409,1.0,,absent,7,0
+columbus-oh:5538:left,5538,left,residential,South Linden,230.4,P,test,5.234483,present,present_clean,S,23,0,0,0,0.0,1.0,,absent,3,0
+columbus-oh:5538:right,5538,right,residential,South Linden,230.4,P,test,5.234483,present,present_clean,S,20,0,3,0,0.13,1.0,,absent,3,0
+columbus-oh:5539:left,5539,left,residential,South Linden,98.7,D,test,1.0,absent,partial,X,4,0,6,0,0.6,1.0,,absent,3,0
+columbus-oh:5539:right,5539,right,residential,South Linden,98.7,D,test,1.0,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:5543:left,5543,left,residential,North Linden,101.5,D,dev,1.0,absent,full,X,2,0,8,0,0.8,1.0,,absent,2,0
+columbus-oh:5543:right,5543,right,residential,North Linden,101.5,D,dev,1.0,present,present_clean,S,9,0,1,0,0.1,1.0,,present,0,0
+columbus-oh:5612:left,5612,left,residential,North Linden,271.0,M,test,1.0,absent,partial,X,8,0,19,0,0.704,1.0,,absent,6,0
+columbus-oh:5612:right,5612,right,residential,North Linden,271.0,M,test,1.0,absent,partial,X,7,0,20,0,0.741,1.0,,absent,5,0
+columbus-oh:5639:left,5639,left,tertiary,Downtown,153.8,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:5639:right,5639,right,tertiary,Downtown,153.8,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:5704:left,5704,left,residential,North Linden,346.7,A,test,1.896552,absent,full,X,2,0,33,0,0.943,1.0,,absent,9,0
+columbus-oh:5704:right,5704,right,residential,North Linden,346.7,A,test,1.896552,absent,full,X,5,0,30,0,0.857,1.0,,absent,10,0
+columbus-oh:5943:left,5943,left,residential,North Linden,261.3,M,test,1.0,present,present_clean,S,26,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:5943:right,5943,right,residential,North Linden,261.3,M,test,1.0,present,present_mixed,S,17,0,9,0,0.346,1.0,,absent,1,0
+columbus-oh:5967:left,5967,left,residential,Downtown,134.8,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:5967:right,5967,right,residential,Downtown,134.8,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6008:left,6008,left,residential,North Linden,495.1,P,test,5.234483,present,present_clean,S,50,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6008:right,6008,right,residential,North Linden,495.1,P,test,5.234483,present,present_clean,S,50,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6443:left,6443,left,residential,North Linden,81.1,D,test,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:6443:right,6443,right,residential,North Linden,81.1,D,test,1.0,absent,full,X,1,0,7,0,0.875,1.0,,absent,2,0
+columbus-oh:6446:left,6446,left,residential,North Linden,82.7,D,dev,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6446:right,6446,right,residential,North Linden,82.7,D,dev,1.0,absent,partial,X,2,0,6,0,0.75,1.0,,absent,3,0
+columbus-oh:6447:left,6447,left,residential,North Linden,94.1,D,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:6447:right,6447,right,residential,North Linden,94.1,D,test,1.0,absent,full,X,0,0,9,0,1.0,1.0,,absent,2,0
+columbus-oh:6449:left,6449,left,residential,North Linden,105.4,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6449:right,6449,right,residential,North Linden,105.4,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6707:left,6707,left,tertiary,The Ohio State University,393.3,P,dev,5.234483,present,present_clean,S,39,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6707:right,6707,right,tertiary,The Ohio State University,393.3,P,dev,5.234483,present,present_clean,S,39,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6910:left,6910,left,residential,East Linden,172.6,P,dev,5.234483,present,present_clean,S,17,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:6910:right,6910,right,residential,East Linden,172.6,P,dev,5.234483,present,present_clean,S,17,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:7089:left,7089,left,residential,South Linden,101.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,6,0
+columbus-oh:7089:right,7089,right,residential,South Linden,101.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,7,0
+columbus-oh:7090:left,7090,left,residential,South Linden,239.1,M,test,1.0,present,present_clean,S,24,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:7090:right,7090,right,residential,South Linden,239.1,M,test,1.0,present,present_mixed,S,12,0,12,0,0.5,1.0,,absent,3,0
+columbus-oh:7113:left,7113,left,residential,North Linden,158.3,M,test,1.0,absent,partial,X,6,0,10,0,0.625,1.0,,absent,4,0
+columbus-oh:7113:right,7113,right,residential,North Linden,158.3,M,test,1.0,absent,full,X,0,0,16,0,1.0,1.0,,absent,2,0
+columbus-oh:7114:left,7114,left,residential,North Linden,188.3,M,test,1.0,absent,partial,X,8,0,11,0,0.579,1.0,,absent,4,0
+columbus-oh:7114:right,7114,right,residential,North Linden,188.3,M,test,1.0,absent,full,X,0,0,19,0,1.0,1.0,,absent,2,0
+columbus-oh:7119:left,7119,left,residential,East Linden,77.0,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:7119:right,7119,right,residential,East Linden,77.0,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:7120:left,7120,left,residential,East Linden,90.7,D,test,1.0,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,8,1
+columbus-oh:7120:right,7120,right,residential,East Linden,90.7,D,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:7122:left,7122,left,residential,East Linden,212.3,D,dev,1.0,absent,partial,X,10,0,11,0,0.524,1.0,,absent,14,0
+columbus-oh:7122:right,7122,right,residential,East Linden,212.3,D,dev,1.0,present,present_clean,S,21,0,0,0,0.0,1.0,,absent,3,0
+columbus-oh:7228:left,7228,left,residential,South Linden,112.4,M,test,1.0,absent,partial,X,5,0,6,0,0.545,1.0,,absent,1,0
+columbus-oh:7228:right,7228,right,residential,South Linden,112.4,M,test,1.0,absent,full,X,2,0,9,0,0.818,1.0,,absent,5,0
+columbus-oh:7229:left,7229,left,residential,South Linden,94.8,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,7,7
+columbus-oh:7229:right,7229,right,residential,South Linden,94.8,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,7,7
+columbus-oh:7230:left,7230,left,residential,South Linden,94.9,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,6,6
+columbus-oh:7230:right,7230,right,residential,South Linden,94.9,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,7,7
+columbus-oh:7234:left,7234,left,residential,South Linden,94.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,4,4
+columbus-oh:7234:right,7234,right,residential,South Linden,94.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,5,5
+columbus-oh:7236:left,7236,left,residential,South Linden,92.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,present,absent,1,0
+columbus-oh:7236:right,7236,right,residential,South Linden,92.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,2,2
+columbus-oh:7237:left,7237,left,residential,South Linden,91.7,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,13,13
+columbus-oh:7237:right,7237,right,residential,South Linden,91.7,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,16,16
+columbus-oh:7238:left,7238,left,residential,South Linden,95.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,6,6
+columbus-oh:7238:right,7238,right,residential,South Linden,95.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,6,6
+columbus-oh:7239:left,7239,left,residential,South Linden,95.1,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,5,5
+columbus-oh:7239:right,7239,right,residential,South Linden,95.1,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,6,6
+columbus-oh:7243:left,7243,left,residential,South Linden,94.6,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,5,5
+columbus-oh:7243:right,7243,right,residential,South Linden,94.6,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,6,6
+columbus-oh:7393:left,7393,left,residential,North Linden,787.9,M,test,1.0,absent,partial,X,19,0,60,0,0.759,1.0,,absent,73,0
+columbus-oh:7393:right,7393,right,residential,North Linden,787.9,M,test,1.0,absent,full,X,4,0,75,0,0.949,1.0,,absent,76,0
+columbus-oh:7687:left,7687,left,residential,North Linden,222.1,M,test,1.0,present,present_mixed,S,15,0,7,0,0.318,1.0,,absent,1,0
+columbus-oh:7687:right,7687,right,residential,North Linden,222.1,M,test,1.0,present,present_clean,S,22,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:7699:left,7699,left,residential,North Linden,252.5,A,test,1.896552,absent,full,X,0,0,25,0,1.0,1.0,absent,absent,28,12
+columbus-oh:7699:right,7699,right,residential,North Linden,252.5,A,test,1.896552,absent,full,X,0,0,25,0,1.0,1.0,absent,absent,28,14
+columbus-oh:7701:left,7701,left,residential,North Linden,94.1,A,test,1.896552,absent,full,X,1,0,8,0,0.889,1.0,absent,absent,6,1
+columbus-oh:7701:right,7701,right,residential,North Linden,94.1,A,test,1.896552,absent,full,X,1,0,8,0,0.889,1.0,absent,absent,7,1
+columbus-oh:7974:left,7974,left,residential,North Linden,88.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,6,0
+columbus-oh:7974:right,7974,right,residential,North Linden,88.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,5,0
+columbus-oh:7976:left,7976,left,residential,North Linden,119.4,A,dev,1.896552,absent,full,X,0,0,12,0,1.0,1.0,absent,absent,7,5
+columbus-oh:7976:right,7976,right,residential,North Linden,119.4,A,dev,1.896552,absent,full,X,0,0,12,0,1.0,1.0,absent,absent,6,5
+columbus-oh:7981:left,7981,left,residential,North Linden,107.6,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:7981:right,7981,right,residential,North Linden,107.6,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:8186:left,8186,left,residential,North Linden,116.0,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,3,0
+columbus-oh:8186:right,8186,right,residential,North Linden,116.0,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,3,0
+columbus-oh:8432:left,8432,left,residential,North Linden,217.6,M,dev,1.0,present,present_mixed,S,17,0,5,0,0.227,1.0,,absent,1,0
+columbus-oh:8432:right,8432,right,residential,North Linden,217.6,M,dev,1.0,present,present_mixed,S,17,0,5,0,0.227,1.0,,absent,1,0
+columbus-oh:8439:left,8439,left,residential,North Linden,197.2,M,test,1.0,present,present_mixed,S,15,0,5,0,0.25,1.0,,absent,2,0
+columbus-oh:8439:right,8439,right,residential,North Linden,197.2,M,test,1.0,present,present_clean,S,16,0,4,0,0.2,1.0,,absent,2,0
+columbus-oh:8442:left,8442,left,residential,North Linden,75.2,D,test,1.0,absent,full,X,0,0,8,0,1.0,1.0,,absent,3,0
+columbus-oh:8442:right,8442,right,residential,North Linden,75.2,D,test,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:8443:left,8443,left,residential,North Linden,94.4,D,dev,1.0,absent,full,X,0,0,9,0,1.0,1.0,,absent,8,0
+columbus-oh:8443:right,8443,right,residential,North Linden,94.4,D,dev,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:8444:left,8444,left,residential,North Linden,106.3,D,test,1.0,absent,full,X,0,0,11,0,1.0,1.0,,absent,10,0
+columbus-oh:8444:right,8444,right,residential,North Linden,106.3,D,test,1.0,present,present_clean,S,11,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:8654:left,8654,left,tertiary,Downtown,323.1,M,test,1.0,absent,partial,X,14,0,18,0,0.562,1.0,,absent,20,0
+columbus-oh:8654:right,8654,right,tertiary,Downtown,323.1,M,test,1.0,absent,full,X,2,0,30,0,0.938,1.0,,absent,27,0
+columbus-oh:8657:left,8657,left,tertiary,Downtown,57.8,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:8657:right,8657,right,tertiary,Downtown,57.8,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,absent,5,0
+columbus-oh:8771:left,8771,left,residential,South Linden,89.0,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,,0,0
+columbus-oh:8771:right,8771,right,residential,South Linden,89.0,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,,0,0
+columbus-oh:8772:left,8772,left,residential,South Linden,197.8,D,test,1.0,present,present_mixed,S,14,0,6,0,0.3,1.0,,absent,5,0
+columbus-oh:8772:right,8772,right,residential,South Linden,197.8,D,test,1.0,absent,full,X,1,0,19,0,0.95,1.0,,absent,11,0
+columbus-oh:8791:left,8791,left,residential,North Linden,161.7,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,3,0
+columbus-oh:8791:right,8791,right,residential,North Linden,161.7,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,3,0
+columbus-oh:8792:left,8792,left,residential,North Linden,84.2,A,test,1.896552,absent,full,X,0,0,8,0,1.0,1.0,absent,absent,3,3
+columbus-oh:8792:right,8792,right,residential,North Linden,84.2,A,test,1.896552,absent,full,X,0,0,8,0,1.0,1.0,absent,absent,3,3
+columbus-oh:8793:left,8793,left,residential,North Linden,171.9,A,test,1.896552,absent,full,X,0,0,17,0,1.0,1.0,absent,absent,2,1
+columbus-oh:8793:right,8793,right,residential,North Linden,171.9,A,test,1.896552,absent,full,X,0,0,17,0,1.0,1.0,absent,absent,2,1
+columbus-oh:8798:left,8798,left,residential,North Linden,116.8,A,test,1.896552,absent,full,X,1,0,11,0,0.917,1.0,absent,absent,13,6
+columbus-oh:8798:right,8798,right,residential,North Linden,116.8,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,absent,absent,13,5
+columbus-oh:8816:left,8816,left,residential,The Ohio State University,64.7,D,dev,1.0,absent,full,X,0,0,6,0,1.0,1.0,,present,0,0
+columbus-oh:8816:right,8816,right,residential,The Ohio State University,64.7,D,dev,1.0,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:8929:left,8929,left,residential,North Linden,205.2,P,test,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:8929:right,8929,right,residential,North Linden,205.2,P,test,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9183:left,9183,left,residential,Downtown,248.4,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9183:right,9183,right,residential,Downtown,248.4,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9184:left,9184,left,residential,Downtown,44.5,P,test,5.234483,present,present_clean,S,4,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9184:right,9184,right,residential,Downtown,44.5,P,test,5.234483,present,present_clean,S,4,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9574:left,9574,left,residential,North Linden,314.1,A,test,1.896552,absent,full,X,0,0,31,0,1.0,1.0,,absent,10,0
+columbus-oh:9574:right,9574,right,residential,North Linden,314.1,A,test,1.896552,absent,full,X,0,0,31,0,1.0,1.0,,absent,4,0
+columbus-oh:9695:left,9695,left,residential,Downtown,90.4,M,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9695:right,9695,right,residential,Downtown,90.4,M,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,6,0
+columbus-oh:9735:left,9735,left,residential,North Linden,93.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,2,0
+columbus-oh:9735:right,9735,right,residential,North Linden,93.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,4,0
+columbus-oh:9737:left,9737,left,residential,North Linden,90.7,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,9,1
+columbus-oh:9737:right,9737,right,residential,North Linden,90.7,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,11,3
+columbus-oh:9739:left,9739,left,residential,North Linden,91.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,4,0
+columbus-oh:9739:right,9739,right,residential,North Linden,91.4,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,3,0
+columbus-oh:9781:left,9781,left,residential,South Linden,103.6,M,test,1.0,absent,full,X,0,0,10,0,1.0,1.0,,absent,2,0
+columbus-oh:9781:right,9781,right,residential,South Linden,103.6,M,test,1.0,absent,partial,X,4,0,6,0,0.6,1.0,,absent,3,0
+columbus-oh:9854:left,9854,left,residential,Downtown,306.3,D,dev,1.0,present,present_mixed,S,18,0,13,0,0.419,1.0,,absent,9,0
+columbus-oh:9854:right,9854,right,residential,Downtown,306.3,D,dev,1.0,absent,full,X,0,0,31,0,1.0,1.0,,absent,28,0
+columbus-oh:9958:left,9958,left,residential,Downtown,333.0,M,test,1.0,present,present_clean,S,33,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:9958:right,9958,right,residential,Downtown,333.0,M,test,1.0,present,present_mixed,S,17,0,16,0,0.485,1.0,,absent,19,0
+columbus-oh:9995:left,9995,left,residential,South Linden,246.4,W,dev,1.0,present,present_clean,S,25,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:9995:right,9995,right,residential,South Linden,246.4,W,dev,1.0,present,present_clean,S,20,0,0,5,0.2,1.0,,absent,1,0
+columbus-oh:10045:left,10045,left,residential,North Linden,333.1,P,dev,5.234483,present,present_clean,S,33,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10045:right,10045,right,residential,North Linden,333.1,P,dev,5.234483,present,present_clean,S,32,0,0,0,0.0,0.97,,present,0,0
+columbus-oh:10046:left,10046,left,residential,North Linden,102.6,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,5,5
+columbus-oh:10046:right,10046,right,residential,North Linden,102.6,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,5,5
+columbus-oh:10049:left,10049,left,residential,North Linden,88.6,M,test,1.0,present,present_mixed,S,6,0,3,0,0.333,1.0,,present,0,0
+columbus-oh:10049:right,10049,right,residential,North Linden,88.6,M,test,1.0,present,present_clean,S,8,0,1,0,0.111,1.0,,present,0,0
+columbus-oh:10050:left,10050,left,residential,North Linden,102.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:10050:right,10050,right,residential,North Linden,102.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,7,0
+columbus-oh:10051:left,10051,left,residential,North Linden,65.0,A,test,1.896552,absent,full,X,0,0,6,0,1.0,1.0,,absent,6,0
+columbus-oh:10051:right,10051,right,residential,North Linden,65.0,A,test,1.896552,absent,full,X,0,0,6,0,1.0,1.0,,absent,5,0
+columbus-oh:10054:left,10054,left,residential,North Linden,88.9,D,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,3,0
+columbus-oh:10054:right,10054,right,residential,North Linden,88.9,D,test,1.0,absent,full,X,1,0,8,0,0.889,1.0,,absent,5,0
+columbus-oh:10068:left,10068,left,residential,South Linden,89.9,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,8,8
+columbus-oh:10068:right,10068,right,residential,South Linden,89.9,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,10,9
+columbus-oh:10069:left,10069,left,residential,South Linden,109.7,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,1,0
+columbus-oh:10069:right,10069,right,residential,South Linden,109.7,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,2,0
+columbus-oh:10072:left,10072,left,residential,South Linden,92.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,3,0
+columbus-oh:10072:right,10072,right,residential,South Linden,92.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,5,0
+columbus-oh:10293:left,10293,left,residential,North Linden,187.9,P,dev,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10293:right,10293,right,residential,North Linden,187.9,P,dev,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10297:left,10297,left,residential,North Linden,106.3,A,test,1.896552,absent,full,X,1,0,10,0,0.909,1.0,present,absent,4,0
+columbus-oh:10297:right,10297,right,residential,North Linden,106.3,A,test,1.896552,absent,full,X,1,0,10,0,0.909,1.0,absent,absent,5,1
+columbus-oh:10469:left,10469,left,tertiary,Downtown,133.4,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10469:right,10469,right,tertiary,Downtown,133.4,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10473:left,10473,left,tertiary,Downtown,131.3,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:10473:right,10473,right,tertiary,Downtown,131.3,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:10474:left,10474,left,tertiary,Downtown,107.7,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:10474:right,10474,right,tertiary,Downtown,107.7,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:10622:left,10622,left,residential,North Linden,187.4,D,dev,1.0,absent,partial,X,4,0,15,0,0.789,1.0,absent,absent,15,1
+columbus-oh:10622:right,10622,right,residential,North Linden,187.4,D,dev,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,present,absent,2,0
+columbus-oh:11082:left,11082,left,residential,South Linden,112.6,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,6,0
+columbus-oh:11082:right,11082,right,residential,South Linden,112.6,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,5,0
+columbus-oh:11083:left,11083,left,residential,South Linden,112.5,A,dev,1.896552,absent,full,X,2,0,9,0,0.818,1.0,,absent,5,0
+columbus-oh:11083:right,11083,right,residential,South Linden,112.5,A,dev,1.896552,absent,full,X,1,0,10,0,0.909,1.0,,absent,5,0
+columbus-oh:11123:left,11123,left,primary,Downtown,108.1,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11123:right,11123,right,primary,Downtown,108.1,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11124:left,11124,left,primary,Downtown,120.8,P,test,5.234483,present,present_clean,S,11,0,1,0,0.083,1.0,,present,0,0
+columbus-oh:11124:right,11124,right,primary,Downtown,120.8,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11125:left,11125,left,primary,Downtown,106.0,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11125:right,11125,right,primary,Downtown,106.0,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11602:left,11602,left,residential,Downtown,149.4,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11602:right,11602,right,residential,Downtown,149.4,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11817:left,11817,left,residential,South Linden,91.0,D,dev,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,present,absent,3,0
+columbus-oh:11817:right,11817,right,residential,South Linden,91.0,D,dev,1.0,absent,full,X,0,0,9,0,1.0,1.0,present,absent,7,0
+columbus-oh:11820:left,11820,left,residential,North Linden,321.2,P,test,5.234483,present,present_clean,S,32,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11820:right,11820,right,residential,North Linden,321.2,P,test,5.234483,present,present_clean,S,32,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:11821:left,11821,left,residential,South Linden,89.8,M,test,1.0,absent,partial,X,2,0,7,0,0.778,1.0,absent,absent,11,7
+columbus-oh:11821:right,11821,right,residential,South Linden,89.8,M,test,1.0,absent,partial,X,2,0,7,0,0.778,1.0,absent,absent,12,7
+columbus-oh:11826:left,11826,left,residential,North Linden,198.4,A,test,1.896552,absent,full,X,1,0,19,0,0.95,1.0,present,absent,17,0
+columbus-oh:11826:right,11826,right,residential,North Linden,198.4,A,test,1.896552,absent,full,X,4,0,16,0,0.8,1.0,present,absent,17,0
+columbus-oh:11827:left,11827,left,residential,North Linden,141.9,A,test,1.896552,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,6,1
+columbus-oh:11827:right,11827,right,residential,North Linden,141.9,A,test,1.896552,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,6,1
+columbus-oh:11830:left,11830,left,residential,North Linden,354.7,M,test,1.0,absent,partial,X,12,0,23,0,0.657,1.0,absent,absent,29,1
+columbus-oh:11830:right,11830,right,residential,North Linden,354.7,M,test,1.0,absent,partial,X,14,0,21,0,0.6,1.0,absent,absent,24,1
+columbus-oh:11832:left,11832,left,residential,North Linden,112.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,11,2
+columbus-oh:11832:right,11832,right,residential,North Linden,112.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,11,2
+columbus-oh:11878:left,11878,left,residential,South Linden,91.3,M,dev,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:11878:right,11878,right,residential,South Linden,91.3,M,dev,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,4,0
+columbus-oh:12102:left,12102,left,residential,North Linden,227.0,M,test,1.0,absent,partial,X,5,0,18,0,0.783,1.0,present,absent,9,0
+columbus-oh:12102:right,12102,right,residential,North Linden,227.0,M,test,1.0,absent,partial,X,9,0,14,0,0.609,1.0,present,absent,6,0
+columbus-oh:12103:left,12103,left,residential,North Linden,233.2,M,test,1.0,absent,partial,X,10,0,13,0,0.565,1.0,,absent,19,0
+columbus-oh:12103:right,12103,right,residential,North Linden,233.2,M,test,1.0,absent,partial,X,6,0,17,0,0.739,1.0,,absent,18,0
+columbus-oh:12105:left,12105,left,residential,South Linden,230.0,M,test,1.0,absent,full,X,1,0,22,0,0.957,1.0,,absent,6,0
+columbus-oh:12105:right,12105,right,residential,South Linden,230.0,M,test,1.0,absent,partial,X,5,0,18,0,0.783,1.0,,absent,4,0
+columbus-oh:12107:left,12107,left,residential,North Linden,316.1,D,test,1.0,present,present_mixed,S,16,0,16,0,0.5,1.0,absent,absent,19,10
+columbus-oh:12107:right,12107,right,residential,North Linden,316.1,D,test,1.0,absent,partial,X,14,0,18,0,0.562,1.0,absent,absent,20,11
+columbus-oh:12108:left,12108,left,residential,North Linden,385.7,D,test,1.0,absent,partial,X,9,0,30,0,0.769,1.0,absent,absent,42,17
+columbus-oh:12108:right,12108,right,residential,North Linden,385.7,D,test,1.0,present,present_mixed,S,21,0,18,0,0.462,1.0,absent,absent,25,11
+columbus-oh:12109:left,12109,left,residential,North Linden,314.2,M,dev,1.0,absent,full,X,2,0,29,0,0.935,1.0,present,absent,30,0
+columbus-oh:12109:right,12109,right,residential,North Linden,314.2,M,dev,1.0,absent,partial,X,15,0,16,0,0.516,1.0,absent,absent,20,1
+columbus-oh:12237:left,12237,left,residential,Downtown,86.2,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:12237:right,12237,right,residential,Downtown,86.2,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,8,0
+columbus-oh:12372:left,12372,left,residential,North Linden,193.4,M,test,1.0,present,present_mixed,S,13,0,6,0,0.316,1.0,,absent,2,0
+columbus-oh:12372:right,12372,right,residential,North Linden,193.4,M,test,1.0,present,present_mixed,S,13,0,6,0,0.316,1.0,,absent,2,0
+columbus-oh:12374:left,12374,left,residential,North Linden,233.5,M,test,1.0,absent,full,X,1,0,22,0,0.957,1.0,,present,0,0
+columbus-oh:12374:right,12374,right,residential,North Linden,233.5,M,test,1.0,absent,partial,X,10,0,13,0,0.565,1.0,,absent,4,0
+columbus-oh:12376:left,12376,left,residential,North Linden,315.5,M,test,1.0,present,present_clean,S,32,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:12376:right,12376,right,residential,North Linden,315.5,M,test,1.0,present,present_mixed,S,23,0,9,0,0.281,1.0,,absent,21,0
+columbus-oh:12377:left,12377,left,residential,North Linden,386.6,P,dev,5.234483,present,present_clean,S,39,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:12377:right,12377,right,residential,North Linden,386.6,P,dev,5.234483,present,present_clean,S,39,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:12378:left,12378,left,residential,North Linden,313.8,D,dev,1.0,absent,partial,X,15,0,16,0,0.516,1.0,,absent,18,0
+columbus-oh:12378:right,12378,right,residential,North Linden,313.8,D,dev,1.0,present,present_mixed,S,17,0,14,0,0.452,1.0,,absent,15,0
+columbus-oh:12606:left,12606,left,residential,North Linden,279.4,M,test,1.0,absent,partial,X,7,0,21,0,0.75,1.0,,absent,8,0
+columbus-oh:12606:right,12606,right,residential,North Linden,279.4,M,test,1.0,absent,full,X,0,0,28,0,1.0,1.0,,absent,8,0
+columbus-oh:12609:left,12609,left,residential,North Linden,101.3,A,test,1.896552,absent,full,X,2,0,8,0,0.8,1.0,absent,absent,7,3
+columbus-oh:12609:right,12609,right,residential,North Linden,101.3,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,absent,absent,7,3
+columbus-oh:12610:left,12610,left,residential,North Linden,112.8,M,dev,1.0,absent,partial,X,4,0,7,0,0.636,1.0,absent,absent,8,5
+columbus-oh:12610:right,12610,right,residential,North Linden,112.8,M,dev,1.0,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,9,6
+columbus-oh:12635:left,12635,left,tertiary,Downtown,148.5,M,dev,1.0,present,present_mixed,S,9,0,6,0,0.4,1.0,present,absent,6,0
+columbus-oh:12635:right,12635,right,tertiary,Downtown,148.5,M,dev,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:12889:left,12889,left,residential,East Linden,83.5,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:12889:right,12889,right,residential,East Linden,83.5,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,absent,5,0
+columbus-oh:12938:left,12938,left,residential,North Linden,427.3,M,test,1.0,absent,partial,X,17,0,26,0,0.605,1.0,,absent,18,0
+columbus-oh:12938:right,12938,right,residential,North Linden,427.3,M,test,1.0,absent,partial,X,10,0,33,0,0.767,1.0,,absent,7,0
+columbus-oh:13036:left,13036,left,residential,South Linden,194.8,M,dev,1.0,present,present_clean,S,10,0,0,0,0.0,0.526,absent,absent,5,2
+columbus-oh:13036:right,13036,right,residential,South Linden,194.8,M,dev,1.0,present,present_mixed,S,9,0,3,0,0.25,0.632,absent,absent,4,3
+columbus-oh:13040:left,13040,left,residential,South Linden,261.1,M,test,1.0,present,present_mixed,S,14,0,12,0,0.462,1.0,absent,absent,14,12
+columbus-oh:13040:right,13040,right,residential,South Linden,261.1,M,test,1.0,present,present_mixed,S,18,0,8,0,0.308,1.0,absent,absent,12,11
+columbus-oh:13050:left,13050,left,residential,North Linden,291.0,P,dev,5.234483,present,present_clean,S,29,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:13050:right,13050,right,residential,North Linden,291.0,P,dev,5.234483,present,present_clean,S,29,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:13142:left,13142,left,residential,South Linden,299.6,P,test,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:13142:right,13142,right,residential,South Linden,299.6,P,test,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:13702:left,13702,left,tertiary,Downtown,130.9,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:13702:right,13702,right,tertiary,Downtown,130.9,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:13994:left,13994,left,residential,Downtown,66.4,A,test,1.896552,absent,full,X,0,0,7,0,1.0,1.0,,absent,1,0
+columbus-oh:13994:right,13994,right,residential,Downtown,66.4,A,test,1.896552,absent,full,X,0,0,7,0,1.0,1.0,,absent,0,0
+columbus-oh:15169:left,15169,left,residential,South Linden,190.2,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,,,0,0
+columbus-oh:15169:right,15169,right,residential,South Linden,190.2,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,,,0,0
+columbus-oh:15429:left,15429,left,residential,Downtown,210.0,M,test,1.0,present,present_mixed,S,11,0,10,0,0.476,1.0,,absent,5,0
+columbus-oh:15429:right,15429,right,residential,Downtown,210.0,M,test,1.0,present,present_clean,S,21,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:15432:left,15432,left,residential,Downtown,74.4,P,dev,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15432:right,15432,right,residential,Downtown,74.4,P,dev,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15434:left,15434,left,residential,Downtown,181.3,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15434:right,15434,right,residential,Downtown,181.3,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15473:left,15473,left,residential,North Linden,97.9,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:15473:right,15473,right,residential,North Linden,97.9,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:15474:left,15474,left,residential,North Linden,100.8,W,test,1.0,absent,full,X,0,0,10,0,1.0,1.0,,absent,0,0
+columbus-oh:15474:right,15474,right,residential,North Linden,100.8,W,test,1.0,absent,full,X,0,0,7,3,1.0,1.0,,absent,2,0
+columbus-oh:15476:left,15476,left,residential,North Linden,293.3,D,test,1.0,absent,full,X,0,0,29,0,1.0,1.0,,absent,15,0
+columbus-oh:15476:right,15476,right,residential,North Linden,293.3,D,test,1.0,present,present_clean,S,29,0,0,0,0.0,1.0,,absent,2,0
+columbus-oh:15479:left,15479,left,residential,North Linden,100.7,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,0,0
+columbus-oh:15479:right,15479,right,residential,North Linden,100.7,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,2,0
+columbus-oh:15568:left,15568,left,residential,North Linden,102.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,3,1
+columbus-oh:15568:right,15568,right,residential,North Linden,102.3,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,present,absent,2,0
+columbus-oh:15659:left,15659,left,primary,Downtown,152.0,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15659:right,15659,right,primary,Downtown,152.0,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15766:left,15766,left,residential,South Linden,72.0,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:15766:right,15766,right,residential,South Linden,72.0,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:16226:left,16226,left,residential,North Linden,73.2,A,dev,1.896552,absent,full,X,0,0,7,0,1.0,1.0,absent,absent,4,4
+columbus-oh:16226:right,16226,right,residential,North Linden,73.2,A,dev,1.896552,absent,full,X,0,0,7,0,1.0,1.0,absent,absent,5,4
+columbus-oh:16230:left,16230,left,residential,North Linden,84.6,A,test,1.896552,absent,full,X,1,0,7,0,0.875,1.0,,absent,2,0
+columbus-oh:16230:right,16230,right,residential,North Linden,84.6,A,test,1.896552,absent,full,X,1,0,7,0,0.875,1.0,,absent,2,0
+columbus-oh:16292:left,16292,left,residential,North Linden,283.6,A,test,1.896552,absent,full,X,1,0,27,0,0.964,1.0,,absent,4,0
+columbus-oh:16292:right,16292,right,residential,North Linden,283.6,A,test,1.896552,absent,full,X,1,0,27,0,0.964,1.0,,absent,4,0
+columbus-oh:16396:left,16396,left,residential,South Linden,103.1,D,dev,1.0,present,present_mixed,S,7,0,0,3,0.3,1.0,,absent,1,0
+columbus-oh:16396:right,16396,right,residential,South Linden,103.1,D,dev,1.0,absent,full,X,1,0,9,0,0.9,1.0,,absent,2,0
+columbus-oh:16400:left,16400,left,residential,South Linden,97.3,M,dev,1.0,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:16400:right,16400,right,residential,South Linden,97.3,M,dev,1.0,absent,partial,X,4,0,6,0,0.6,1.0,,absent,2,0
+columbus-oh:16403:left,16403,left,residential,South Linden,113.8,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,4,0
+columbus-oh:16403:right,16403,right,residential,South Linden,113.8,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,3,0
+columbus-oh:16753:left,16753,left,residential,North Linden,214.2,A,dev,1.896552,absent,full,X,3,0,18,0,0.857,1.0,absent,absent,3,3
+columbus-oh:16753:right,16753,right,residential,North Linden,214.2,A,dev,1.896552,absent,full,X,1,0,20,0,0.952,1.0,absent,absent,3,3
+columbus-oh:16756:left,16756,left,residential,North Linden,230.2,A,test,1.896552,absent,full,X,1,0,22,0,0.957,1.0,absent,absent,12,12
+columbus-oh:16756:right,16756,right,residential,North Linden,230.2,A,test,1.896552,absent,full,X,2,0,21,0,0.913,1.0,absent,absent,12,12
+columbus-oh:16875:left,16875,left,residential,North Linden,90.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,present,absent,5,0
+columbus-oh:16875:right,16875,right,residential,North Linden,90.3,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,absent,absent,5,1
+columbus-oh:16876:left,16876,left,residential,North Linden,160.9,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,3,1
+columbus-oh:16876:right,16876,right,residential,North Linden,160.9,A,dev,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,6,2
+columbus-oh:16877:left,16877,left,residential,North Linden,99.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,present,absent,6,0
+columbus-oh:16877:right,16877,right,residential,North Linden,99.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,present,absent,6,0
+columbus-oh:17055:left,17055,left,residential,South Linden,238.6,M,test,1.0,present,present_mixed,S,15,0,9,0,0.375,1.0,absent,absent,16,10
+columbus-oh:17055:right,17055,right,residential,South Linden,238.6,M,test,1.0,present,present_clean,S,20,0,4,0,0.167,1.0,absent,absent,6,5
+columbus-oh:17223:left,17223,left,primary,Downtown,151.8,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17223:right,17223,right,primary,Downtown,151.8,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17253:left,17253,left,residential,South Linden,101.5,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:17253:right,17253,right,residential,South Linden,101.5,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:17256:left,17256,left,residential,South Linden,93.0,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,2,0
+columbus-oh:17256:right,17256,right,residential,South Linden,93.0,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,4,0
+columbus-oh:17286:left,17286,left,tertiary,North Linden,218.3,P,dev,5.234483,present,present_clean,S,22,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17286:right,17286,right,tertiary,North Linden,218.3,P,dev,5.234483,present,present_clean,S,22,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17290:left,17290,left,tertiary,North Linden,95.4,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:17290:right,17290,right,tertiary,North Linden,95.4,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:17327:left,17327,left,residential,North Linden,79.0,A,test,1.896552,absent,full,X,0,0,8,0,1.0,1.0,,absent,1,0
+columbus-oh:17327:right,17327,right,residential,North Linden,79.0,A,test,1.896552,absent,full,X,0,0,8,0,1.0,1.0,,absent,1,0
+columbus-oh:17335:left,17335,left,residential,North Linden,418.0,P,test,5.234483,present,present_clean,S,42,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:17335:right,17335,right,residential,North Linden,418.0,P,test,5.234483,present,present_clean,S,42,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:17337:left,17337,left,residential,North Linden,245.9,P,test,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:17337:right,17337,right,residential,North Linden,245.9,P,test,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:17339:left,17339,left,residential,North Linden,238.4,M,test,1.0,present,present_clean,S,24,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:17339:right,17339,right,residential,North Linden,238.4,M,test,1.0,present,present_mixed,S,18,0,6,0,0.25,1.0,absent,absent,4,4
+columbus-oh:17369:left,17369,left,tertiary,Downtown,136.6,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17369:right,17369,right,tertiary,Downtown,136.6,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:17478:left,17478,left,residential,East Linden,545.9,M,test,1.0,present,present_mixed,S,28,0,26,0,0.481,0.982,absent,absent,121,1
+columbus-oh:17478:right,17478,right,residential,East Linden,545.9,M,test,1.0,present,present_mixed,S,43,0,11,0,0.204,0.982,absent,absent,113,1
+columbus-oh:17489:left,17489,left,residential,North Linden,282.0,P,dev,5.234483,present,present_clean,S,24,0,4,0,0.143,1.0,,absent,1,0
+columbus-oh:17489:right,17489,right,residential,North Linden,282.0,P,dev,5.234483,present,present_clean,S,28,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18283:left,18283,left,residential,North Linden,267.9,M,test,1.0,present,present_mixed,S,19,0,8,0,0.296,1.0,absent,absent,9,5
+columbus-oh:18283:right,18283,right,residential,North Linden,267.9,M,test,1.0,present,present_clean,S,24,0,3,0,0.111,1.0,absent,absent,5,2
+columbus-oh:18293:left,18293,left,residential,North Linden,62.4,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18293:right,18293,right,residential,North Linden,62.4,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18344:left,18344,left,residential,North Linden,172.9,M,test,1.0,present,present_mixed,S,12,0,5,0,0.294,1.0,,absent,3,0
+columbus-oh:18344:right,18344,right,residential,North Linden,172.9,M,test,1.0,present,present_clean,S,17,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:18345:left,18345,left,residential,North Linden,334.8,P,dev,5.234483,present,present_clean,S,33,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18345:right,18345,right,residential,North Linden,334.8,P,dev,5.234483,present,present_clean,S,29,0,4,0,0.121,1.0,,absent,1,0
+columbus-oh:18398:left,18398,left,residential,East Linden,191.6,M,dev,1.0,absent,partial,X,8,0,11,0,0.579,1.0,present,absent,13,0
+columbus-oh:18398:right,18398,right,residential,East Linden,191.6,M,dev,1.0,absent,full,X,0,0,19,0,1.0,1.0,absent,absent,18,2
+columbus-oh:18446:left,18446,left,residential,Downtown,104.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,4,0
+columbus-oh:18446:right,18446,right,residential,Downtown,104.6,A,test,1.896552,absent,full,X,2,0,8,0,0.8,1.0,,absent,1,0
+columbus-oh:18712:left,18712,left,residential,North Linden,249.5,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:18712:right,18712,right,residential,North Linden,249.5,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:18713:left,18713,left,residential,North Linden,231.0,P,test,5.234483,present,present_clean,S,23,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:18713:right,18713,right,residential,North Linden,231.0,P,test,5.234483,present,present_clean,S,22,0,1,0,0.043,1.0,present,present,0,0
+columbus-oh:18720:left,18720,left,residential,North Linden,80.5,D,dev,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18720:right,18720,right,residential,North Linden,80.5,D,dev,1.0,absent,full,X,1,0,7,0,0.875,1.0,,absent,1,0
+columbus-oh:18723:left,18723,left,residential,North Linden,82.6,D,test,1.0,absent,full,X,1,0,7,0,0.875,1.0,,absent,2,0
+columbus-oh:18723:right,18723,right,residential,North Linden,82.6,D,test,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:18726:left,18726,left,residential,North Linden,124.5,M,test,1.0,present,present_clean,S,12,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18726:right,18726,right,residential,North Linden,124.5,M,test,1.0,present,present_mixed,S,8,0,4,0,0.333,1.0,,absent,3,0
+columbus-oh:18747:left,18747,left,tertiary,North Linden,349.3,D,test,1.0,absent,partial,X,15,0,20,0,0.571,1.0,,absent,4,0
+columbus-oh:18747:right,18747,right,tertiary,North Linden,349.3,D,test,1.0,present,present_clean,S,35,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18827:left,18827,left,residential,South Linden,298.6,P,dev,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:18827:right,18827,right,residential,South Linden,298.6,P,dev,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:18848:left,18848,left,tertiary,Downtown,151.9,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18848:right,18848,right,tertiary,Downtown,151.9,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:18858:left,18858,left,residential,North Linden,139.7,M,test,1.0,present,present_clean,S,14,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:18858:right,18858,right,residential,North Linden,139.7,M,test,1.0,present,present_mixed,S,10,0,4,0,0.286,1.0,absent,absent,11,5
+columbus-oh:18859:left,18859,left,residential,North Linden,150.2,D,dev,1.0,absent,partial,X,4,0,11,0,0.733,1.0,absent,absent,17,6
+columbus-oh:18859:right,18859,right,residential,North Linden,150.2,D,dev,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:18860:left,18860,left,residential,North Linden,526.3,M,dev,1.0,present,present_mixed,S,33,0,20,0,0.377,1.0,,absent,10,0
+columbus-oh:18860:right,18860,right,residential,North Linden,526.3,M,dev,1.0,present,present_mixed,S,33,0,20,0,0.377,1.0,,absent,11,0
+columbus-oh:18861:left,18861,left,residential,North Linden,199.6,A,test,1.896552,absent,full,X,1,0,19,0,0.95,1.0,absent,absent,13,1
+columbus-oh:18861:right,18861,right,residential,North Linden,199.6,A,test,1.896552,absent,full,X,1,0,19,0,0.95,1.0,absent,absent,9,1
+columbus-oh:18862:left,18862,left,residential,North Linden,210.5,A,test,1.896552,absent,full,X,1,0,20,0,0.952,1.0,,absent,11,0
+columbus-oh:18862:right,18862,right,residential,North Linden,210.5,A,test,1.896552,absent,full,X,1,0,20,0,0.952,1.0,,absent,10,0
+columbus-oh:18924:left,18924,left,residential,North Linden,86.9,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,4,0
+columbus-oh:18924:right,18924,right,residential,North Linden,86.9,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,3,0
+columbus-oh:18927:left,18927,left,residential,North Linden,111.5,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,2,0
+columbus-oh:18927:right,18927,right,residential,North Linden,111.5,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,0,0
+columbus-oh:19003:left,19003,left,residential,North Linden,115.8,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,6,0
+columbus-oh:19003:right,19003,right,residential,North Linden,115.8,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,6,0
+columbus-oh:19169:left,19169,left,residential,North Linden,129.9,M,test,1.0,present,present_mixed,S,7,0,6,0,0.462,1.0,,absent,2,0
+columbus-oh:19169:right,19169,right,residential,North Linden,129.9,M,test,1.0,present,present_mixed,S,7,0,6,0,0.462,1.0,,absent,3,0
+columbus-oh:19174:left,19174,left,residential,North Linden,314.7,P,test,5.234483,present,present_clean,S,31,0,0,0,0.0,1.0,,,0,0
+columbus-oh:19174:right,19174,right,residential,North Linden,314.7,P,test,5.234483,present,present_clean,S,31,0,0,0,0.0,1.0,,,0,0
+columbus-oh:19176:left,19176,left,residential,North Linden,107.3,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,7,0
+columbus-oh:19176:right,19176,right,residential,North Linden,107.3,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,8,0
+columbus-oh:19183:left,19183,left,residential,South Linden,89.8,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:19183:right,19183,right,residential,South Linden,89.8,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:19191:left,19191,left,residential,South Linden,87.6,M,dev,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:19191:right,19191,right,residential,South Linden,87.6,M,dev,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,1,0
+columbus-oh:19193:left,19193,left,residential,North Linden,96.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,9,0
+columbus-oh:19193:right,19193,right,residential,North Linden,96.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,8,0
+columbus-oh:19199:left,19199,left,residential,North Linden,101.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,3,1
+columbus-oh:19199:right,19199,right,residential,North Linden,101.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,4,1
+columbus-oh:19201:left,19201,left,residential,North Linden,113.0,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,4,1
+columbus-oh:19201:right,19201,right,residential,North Linden,113.0,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,4,1
+columbus-oh:19203:left,19203,left,residential,North Linden,111.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,1,1
+columbus-oh:19203:right,19203,right,residential,North Linden,111.9,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,3,1
+columbus-oh:19204:left,19204,left,residential,North Linden,110.4,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,14,5
+columbus-oh:19204:right,19204,right,residential,North Linden,110.4,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,16,6
+columbus-oh:19205:left,19205,left,residential,North Linden,156.6,M,dev,1.0,present,present_mixed,S,9,0,7,0,0.438,1.0,absent,absent,9,4
+columbus-oh:19205:right,19205,right,residential,North Linden,156.6,M,dev,1.0,present,present_mixed,S,12,0,4,0,0.25,1.0,absent,absent,6,3
+columbus-oh:19371:left,19371,left,residential,North Linden,119.0,A,dev,1.896552,absent,full,X,1,0,11,0,0.917,1.0,absent,absent,14,6
+columbus-oh:19371:right,19371,right,residential,North Linden,119.0,A,dev,1.896552,absent,full,X,1,0,11,0,0.917,1.0,absent,absent,14,7
+columbus-oh:19433:left,19433,left,residential,South Linden,100.7,P,dev,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:19433:right,19433,right,residential,South Linden,100.7,P,dev,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:19436:left,19436,left,residential,North Linden,232.9,M,test,1.0,present,present_mixed,S,14,0,9,0,0.391,1.0,absent,absent,7,1
+columbus-oh:19436:right,19436,right,residential,North Linden,232.9,M,test,1.0,present,present_clean,S,21,0,2,0,0.087,1.0,present,absent,2,0
+columbus-oh:19438:left,19438,left,residential,North Linden,228.7,A,test,1.896552,absent,full,X,1,0,22,0,0.957,1.0,,absent,20,0
+columbus-oh:19438:right,19438,right,residential,North Linden,228.7,A,test,1.896552,absent,full,X,1,0,22,0,0.957,1.0,,absent,14,0
+columbus-oh:19439:left,19439,left,residential,North Linden,228.6,M,dev,1.0,present,present_clean,S,21,0,2,0,0.087,1.0,,absent,4,0
+columbus-oh:19439:right,19439,right,residential,North Linden,228.6,M,dev,1.0,present,present_mixed,S,17,0,6,0,0.261,1.0,,absent,4,0
+columbus-oh:19441:left,19441,left,residential,North Linden,258.2,A,dev,1.896552,absent,full,X,0,0,26,0,1.0,1.0,,absent,11,0
+columbus-oh:19441:right,19441,right,residential,North Linden,258.2,A,dev,1.896552,absent,full,X,0,0,26,0,1.0,1.0,,absent,9,0
+columbus-oh:19536:left,19536,left,residential,North Linden,239.2,A,dev,1.896552,absent,full,X,0,0,24,0,1.0,1.0,,absent,3,0
+columbus-oh:19536:right,19536,right,residential,North Linden,239.2,A,dev,1.896552,absent,full,X,0,0,24,0,1.0,1.0,,absent,3,0
+columbus-oh:19576:left,19576,left,residential,South Linden,89.8,D,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,1,0
+columbus-oh:19576:right,19576,right,residential,South Linden,89.8,D,test,1.0,absent,full,X,0,0,9,0,1.0,1.0,,absent,5,0
+columbus-oh:19766:left,19766,left,primary,East Linden,135.5,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,,absent,13,0
+columbus-oh:19766:right,19766,right,primary,East Linden,135.5,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,,absent,8,0
+columbus-oh:19794:left,19794,left,primary,North Linden,126.1,M,test,1.0,present,present_clean,S,12,0,1,0,0.077,1.0,,present,0,0
+columbus-oh:19794:right,19794,right,primary,North Linden,126.1,M,test,1.0,present,present_mixed,S,7,0,6,0,0.462,1.0,,present,0,0
+columbus-oh:19795:left,19795,left,primary,North Linden,86.0,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:19795:right,19795,right,primary,North Linden,86.0,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:19823:left,19823,left,primary,Downtown,117.5,P,dev,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:19823:right,19823,right,primary,Downtown,117.5,P,dev,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:20120:left,20120,left,residential,North Linden,335.1,M,test,1.0,present,present_mixed,S,23,0,11,0,0.324,1.0,,absent,3,0
+columbus-oh:20120:right,20120,right,residential,North Linden,335.1,M,test,1.0,present,present_clean,S,29,0,5,0,0.147,1.0,,absent,4,0
+columbus-oh:20181:left,20181,left,residential,Downtown,92.2,D,test,1.0,absent,full,X,1,0,8,0,0.889,1.0,,absent,12,0
+columbus-oh:20181:right,20181,right,residential,Downtown,92.2,D,test,1.0,present,present_clean,S,9,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:20182:left,20182,left,residential,Downtown,148.7,D,test,1.0,absent,full,X,2,0,13,0,0.867,1.0,,absent,18,0
+columbus-oh:20182:right,20182,right,residential,Downtown,148.7,D,test,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:20183:left,20183,left,residential,Downtown,151.8,D,dev,1.0,absent,full,X,1,0,14,0,0.933,1.0,,absent,20,0
+columbus-oh:20183:right,20183,right,residential,Downtown,151.8,D,dev,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:20637:left,20637,left,residential,North Linden,227.5,A,dev,1.896552,absent,full,X,0,0,23,0,1.0,1.0,absent,absent,6,1
+columbus-oh:20637:right,20637,right,residential,North Linden,227.5,A,dev,1.896552,absent,full,X,4,0,19,0,0.826,1.0,absent,absent,5,1
+columbus-oh:20642:left,20642,left,residential,North Linden,580.0,A,dev,1.896552,absent,full,X,0,0,58,0,1.0,1.0,present,absent,25,0
+columbus-oh:20642:right,20642,right,residential,North Linden,580.0,A,dev,1.896552,absent,full,X,0,0,58,0,1.0,1.0,absent,absent,3,1
+columbus-oh:20927:left,20927,left,tertiary,Downtown,131.7,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:20927:right,20927,right,tertiary,Downtown,131.7,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:20968:left,20968,left,residential,South Linden,102.4,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,,absent,2,0
+columbus-oh:20968:right,20968,right,residential,South Linden,102.4,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,1,0
+columbus-oh:20972:left,20972,left,residential,South Linden,93.7,A,test,1.896552,absent,full,X,0,0,9,0,1.0,1.0,,absent,4,0
+columbus-oh:20972:right,20972,right,residential,South Linden,93.7,A,test,1.896552,absent,full,X,1,0,8,0,0.889,1.0,,absent,3,0
+columbus-oh:21002:left,21002,left,residential,South Linden,120.0,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:21002:right,21002,right,residential,South Linden,120.0,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:21005:left,21005,left,residential,South Linden,275.6,P,test,5.234483,present,present_clean,S,28,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:21005:right,21005,right,residential,South Linden,275.6,P,test,5.234483,present,present_clean,S,28,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:21006:left,21006,left,residential,South Linden,112.5,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:21006:right,21006,right,residential,South Linden,112.5,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:21102:left,21102,left,residential,North Linden,151.3,A,test,1.896552,absent,full,X,0,0,15,0,1.0,1.0,absent,absent,9,7
+columbus-oh:21102:right,21102,right,residential,North Linden,151.3,A,test,1.896552,absent,full,X,0,0,15,0,1.0,1.0,absent,absent,9,7
+columbus-oh:21556:left,21556,left,residential,North Linden,114.1,D,test,1.0,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:21556:right,21556,right,residential,North Linden,114.1,D,test,1.0,absent,full,X,1,0,10,0,0.909,1.0,absent,absent,3,1
+columbus-oh:21559:left,21559,left,residential,North Linden,200.8,D,test,1.0,present,present_clean,S,20,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:21559:right,21559,right,residential,North Linden,200.8,D,test,1.0,absent,full,X,0,0,20,0,1.0,1.0,absent,absent,1,1
+columbus-oh:21560:left,21560,left,residential,North Linden,56.5,D,test,1.0,present,present_clean,S,6,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:21560:right,21560,right,residential,North Linden,56.5,D,test,1.0,absent,full,X,1,0,5,0,0.833,1.0,absent,absent,3,3
+columbus-oh:21561:left,21561,left,residential,North Linden,111.8,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,6,0
+columbus-oh:21561:right,21561,right,residential,North Linden,111.8,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,7,0
+columbus-oh:21602:left,21602,left,residential,East Linden,329.7,M,test,1.0,present,present_mixed,S,26,0,7,0,0.212,1.0,,absent,13,0
+columbus-oh:21602:right,21602,right,residential,East Linden,329.7,M,test,1.0,present,present_mixed,S,26,0,7,0,0.212,1.0,,absent,16,0
+columbus-oh:21640:left,21640,left,tertiary,North Linden,241.0,M,test,1.0,present,present_mixed,S,19,0,5,0,0.208,1.0,,absent,1,0
+columbus-oh:21640:right,21640,right,tertiary,North Linden,241.0,M,test,1.0,present,present_mixed,S,14,0,10,0,0.417,1.0,,absent,1,0
+columbus-oh:21872:left,21872,left,residential,North Linden,315.6,D,dev,1.0,present,present_clean,S,32,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:21872:right,21872,right,residential,North Linden,315.6,D,dev,1.0,absent,partial,X,13,0,18,1,0.594,1.0,absent,absent,12,12
+columbus-oh:21873:left,21873,left,residential,North Linden,385.3,D,dev,1.0,present,present_mixed,S,20,0,19,0,0.487,1.0,absent,absent,13,13
+columbus-oh:21873:right,21873,right,residential,North Linden,385.3,D,dev,1.0,absent,partial,X,16,0,23,0,0.59,1.0,absent,absent,13,13
+columbus-oh:21874:left,21874,left,residential,North Linden,315.7,M,test,1.0,absent,partial,X,8,0,24,0,0.75,1.0,absent,absent,16,16
+columbus-oh:21874:right,21874,right,residential,North Linden,315.7,M,test,1.0,absent,partial,X,13,0,19,0,0.594,1.0,absent,absent,12,12
+columbus-oh:22134:left,22134,left,residential,Downtown,131.6,P,dev,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:22134:right,22134,right,residential,Downtown,131.6,P,dev,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,absent,4,0
+columbus-oh:22593:left,22593,left,residential,South Linden,274.2,M,dev,1.0,present,present_mixed,S,19,0,8,0,0.296,1.0,,absent,1,0
+columbus-oh:22593:right,22593,right,residential,South Linden,274.2,M,dev,1.0,present,present_mixed,S,19,0,8,0,0.296,1.0,,absent,0,0
+columbus-oh:22595:left,22595,left,residential,South Linden,145.8,P,dev,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:22595:right,22595,right,residential,South Linden,145.8,P,dev,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:22597:left,22597,left,residential,South Linden,282.3,M,dev,1.0,present,present_mixed,S,19,0,9,0,0.321,1.0,,absent,2,0
+columbus-oh:22597:right,22597,right,residential,South Linden,282.3,M,dev,1.0,present,present_mixed,S,19,0,9,0,0.321,1.0,,absent,1,0
+columbus-oh:22870:left,22870,left,residential,North Linden,187.8,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:22870:right,22870,right,residential,North Linden,187.8,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:22871:left,22871,left,residential,North Linden,187.4,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:22871:right,22871,right,residential,North Linden,187.4,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:22874:left,22874,left,residential,North Linden,284.3,D,test,1.0,present,present_clean,S,28,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:22874:right,22874,right,residential,North Linden,284.3,D,test,1.0,absent,partial,X,12,0,16,0,0.571,1.0,,absent,12,0
+columbus-oh:22878:left,22878,left,residential,North Linden,135.9,A,test,1.896552,absent,full,X,0,0,14,0,1.0,1.0,,absent,10,0
+columbus-oh:22878:right,22878,right,residential,North Linden,135.9,A,test,1.896552,absent,full,X,0,0,14,0,1.0,1.0,,absent,9,0
+columbus-oh:23017:left,23017,left,residential,North Linden,567.7,M,test,1.0,absent,partial,X,18,0,39,0,0.684,1.0,,absent,36,0
+columbus-oh:23017:right,23017,right,residential,North Linden,567.7,M,test,1.0,absent,partial,X,27,0,30,0,0.526,1.0,,absent,16,0
+columbus-oh:23181:left,23181,left,residential,North Linden,173.7,D,test,1.0,present,present_mixed,S,12,0,5,0,0.294,1.0,,absent,3,0
+columbus-oh:23181:right,23181,right,residential,North Linden,173.7,D,test,1.0,absent,full,X,0,0,17,0,1.0,1.0,,absent,11,0
+columbus-oh:23182:left,23182,left,residential,North Linden,245.5,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:23182:right,23182,right,residential,North Linden,245.5,P,dev,5.234483,present,present_clean,S,25,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:23224:left,23224,left,residential,Downtown,108.2,D,test,1.0,present,present_mixed,S,7,0,4,0,0.364,1.0,,absent,4,0
+columbus-oh:23224:right,23224,right,residential,Downtown,108.2,D,test,1.0,absent,full,WP,1,0,4,6,0.909,1.0,,absent,2,0
+columbus-oh:23225:left,23225,left,residential,Downtown,41.7,D,test,1.0,present,present_mixed,S,3,0,1,0,0.25,1.0,,absent,1,0
+columbus-oh:23225:right,23225,right,residential,Downtown,41.7,D,test,1.0,absent,partial,X,1,0,3,0,0.75,1.0,,absent,1,0
+columbus-oh:23715:left,23715,left,residential,North Linden,101.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,9,1
+columbus-oh:23715:right,23715,right,residential,North Linden,101.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,present,absent,7,0
+columbus-oh:23904:left,23904,left,residential,South Linden,263.1,D,test,1.0,present,present_clean,S,26,0,0,0,0.0,1.0,,,0,0
+columbus-oh:23904:right,23904,right,residential,South Linden,263.1,D,test,1.0,absent,partial,X,10,0,16,0,0.615,1.0,,absent,2,0
+columbus-oh:23906:left,23906,left,residential,South Linden,99.0,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:23906:right,23906,right,residential,South Linden,99.0,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,2,0
+columbus-oh:23913:left,23913,left,primary,Downtown,229.1,M,dev,1.0,present,present_mixed,S,17,0,6,0,0.261,1.0,present,present,0,0
+columbus-oh:23913:right,23913,right,primary,Downtown,229.1,M,dev,1.0,present,present_clean,S,23,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:23914:left,23914,left,secondary,Downtown,161.3,D,test,1.0,present,present_clean,S,16,0,0,0,0.0,1.0,present,absent,4,0
+columbus-oh:23914:right,23914,right,secondary,Downtown,161.3,D,test,1.0,absent,partial,X,5,0,11,0,0.688,1.0,absent,absent,14,2
+columbus-oh:24050:left,24050,left,residential,North Linden,107.1,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:24050:right,24050,right,residential,North Linden,107.1,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:24058:left,24058,left,residential,North Linden,108.9,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:24058:right,24058,right,residential,North Linden,108.9,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:24062:left,24062,left,residential,North Linden,288.8,M,test,1.0,present,present_mixed,S,23,0,6,0,0.207,1.0,,absent,2,0
+columbus-oh:24062:right,24062,right,residential,North Linden,288.8,M,test,1.0,present,present_clean,S,29,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:24063:left,24063,left,residential,North Linden,232.4,D,test,1.0,absent,full,X,3,0,20,0,0.87,1.0,,absent,4,0
+columbus-oh:24063:right,24063,right,residential,North Linden,232.4,D,test,1.0,present,present_mixed,S,13,0,10,0,0.435,1.0,,absent,4,0
+columbus-oh:24064:left,24064,left,residential,North Linden,258.2,M,test,1.0,present,present_mixed,S,14,0,12,0,0.462,1.0,,absent,9,0
+columbus-oh:24064:right,24064,right,residential,North Linden,258.2,M,test,1.0,present,present_mixed,S,16,0,10,0,0.385,1.0,,absent,6,0
+columbus-oh:24065:left,24065,left,residential,North Linden,141.3,M,test,1.0,present,present_mixed,S,10,0,4,0,0.286,1.0,,absent,4,0
+columbus-oh:24065:right,24065,right,residential,North Linden,141.3,M,test,1.0,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:24066:left,24066,left,residential,North Linden,83.7,D,dev,1.0,absent,full,X,1,0,7,0,0.875,1.0,,absent,6,0
+columbus-oh:24066:right,24066,right,residential,North Linden,83.7,D,dev,1.0,present,present_mixed,S,6,0,2,0,0.25,1.0,,absent,1,0
+columbus-oh:24067:left,24067,left,residential,North Linden,229.3,D,dev,1.0,absent,partial,X,9,0,14,0,0.609,1.0,,absent,29,0
+columbus-oh:24067:right,24067,right,residential,North Linden,229.3,D,dev,1.0,present,present_clean,S,19,0,4,0,0.174,1.0,,absent,8,0
+columbus-oh:24069:left,24069,left,residential,North Linden,301.9,W,test,1.0,absent,full,X,4,0,25,1,0.867,1.0,,absent,10,0
+columbus-oh:24069:right,24069,right,residential,North Linden,301.9,W,test,1.0,absent,full,X,5,0,25,0,0.833,1.0,,absent,14,0
+columbus-oh:24132:left,24132,left,residential,South Linden,118.5,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,,0,0
+columbus-oh:24132:right,24132,right,residential,South Linden,118.5,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,,0,0
+columbus-oh:24335:left,24335,left,residential,Downtown,131.5,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:24335:right,24335,right,residential,Downtown,131.5,P,test,5.234483,present,present_clean,S,13,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:24662:left,24662,left,residential,South Linden,83.4,D,test,1.0,absent,partial,X,2,0,6,0,0.75,1.0,,absent,3,0
+columbus-oh:24662:right,24662,right,residential,South Linden,83.4,D,test,1.0,present,present_clean,S,8,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:24683:left,24683,left,residential,North Linden,144.6,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,present,absent,9,0
+columbus-oh:24683:right,24683,right,residential,North Linden,144.6,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,7,1
+columbus-oh:24684:left,24684,left,residential,North Linden,181.6,A,dev,1.896552,absent,full,X,2,0,16,0,0.889,1.0,,absent,10,0
+columbus-oh:24684:right,24684,right,residential,North Linden,181.6,A,dev,1.896552,absent,full,X,0,0,18,0,1.0,1.0,,absent,8,0
+columbus-oh:25021:left,25021,left,residential,North Linden,214.3,P,dev,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25021:right,25021,right,residential,North Linden,214.3,P,dev,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25161:left,25161,left,tertiary,Downtown,647.9,D,test,1.0,present,present_clean,S,63,0,0,0,0.0,0.969,,absent,6,0
+columbus-oh:25161:right,25161,right,tertiary,Downtown,647.9,D,test,1.0,absent,full,X,0,0,65,0,1.0,1.0,,absent,41,0
+columbus-oh:25322:left,25322,left,secondary,Downtown,78.1,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25322:right,25322,right,secondary,Downtown,78.1,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25338:left,25338,left,tertiary,North Linden,182.3,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25338:right,25338,right,tertiary,North Linden,182.3,P,test,5.234483,present,present_clean,S,18,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25348:left,25348,left,residential,North Linden,100.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,6,0
+columbus-oh:25348:right,25348,right,residential,North Linden,100.5,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,3,0
+columbus-oh:25351:left,25351,left,residential,North Linden,70.7,M,test,1.0,absent,full,X,1,0,6,0,0.857,1.0,,absent,6,0
+columbus-oh:25351:right,25351,right,residential,North Linden,70.7,M,test,1.0,absent,partial,X,2,0,5,0,0.714,1.0,,absent,4,0
+columbus-oh:25354:left,25354,left,residential,North Linden,114.7,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,15,7
+columbus-oh:25354:right,25354,right,residential,North Linden,114.7,A,dev,1.896552,absent,full,X,0,0,11,0,1.0,1.0,absent,absent,14,8
+columbus-oh:25355:left,25355,left,residential,North Linden,279.1,M,test,1.0,absent,partial,X,6,0,22,0,0.786,1.0,absent,absent,32,12
+columbus-oh:25355:right,25355,right,residential,North Linden,279.1,M,test,1.0,absent,full,X,5,0,23,0,0.821,1.0,absent,absent,28,11
+columbus-oh:25356:left,25356,left,residential,North Linden,99.9,A,test,1.896552,absent,full,X,2,0,8,0,0.8,1.0,absent,absent,5,4
+columbus-oh:25356:right,25356,right,residential,North Linden,99.9,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,absent,absent,9,4
+columbus-oh:25357:left,25357,left,residential,North Linden,99.4,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25357:right,25357,right,residential,North Linden,99.4,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25407:left,25407,left,secondary,Downtown,55.9,P,dev,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25407:right,25407,right,secondary,Downtown,55.9,P,dev,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25466:left,25466,left,primary,Downtown,44.0,P,dev,5.234483,present,present_clean,S,2,0,0,0,0.0,0.5,,absent,4,0
+columbus-oh:25466:right,25466,right,primary,Downtown,44.0,P,dev,5.234483,present,present_clean,S,4,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:25526:left,25526,left,secondary,Downtown,78.9,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25526:right,25526,right,secondary,Downtown,78.9,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25528:left,25528,left,primary,Downtown,118.0,A,test,1.896552,absent,full,X,1,0,11,0,0.917,1.0,,absent,1,0
+columbus-oh:25528:right,25528,right,primary,Downtown,118.0,A,test,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,absent,1,0
+columbus-oh:25529:left,25529,left,primary,Downtown,588.7,A,test,1.896552,absent,full,X,0,0,59,0,1.0,1.0,,absent,36,0
+columbus-oh:25529:right,25529,right,primary,Downtown,588.7,A,test,1.896552,absent,full,X,0,0,59,0,1.0,1.0,,absent,63,0
+columbus-oh:25535:left,25535,left,residential,Downtown,156.9,P,test,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25535:right,25535,right,residential,Downtown,156.9,P,test,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,,absent,2,0
+columbus-oh:25587:left,25587,left,residential,Downtown,138.3,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25587:right,25587,right,residential,Downtown,138.3,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25598:left,25598,left,secondary,Downtown,283.0,P,test,5.234483,present,present_clean,S,28,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25598:right,25598,right,secondary,Downtown,283.0,P,test,5.234483,present,present_clean,S,28,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25801:left,25801,left,tertiary,The Ohio State University,325.2,D,test,1.0,present,present_clean,S,33,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:25801:right,25801,right,tertiary,The Ohio State University,325.2,D,test,1.0,absent,full,X,6,0,27,0,0.818,1.0,absent,absent,25,11
+columbus-oh:25967:left,25967,left,primary,South Linden,110.8,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25967:right,25967,right,primary,South Linden,110.8,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:25985:left,25985,left,primary,South Linden,102.1,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25985:right,25985,right,primary,South Linden,102.1,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25996:left,25996,left,primary,North Linden,110.1,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:25996:right,25996,right,primary,North Linden,110.1,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:26014:left,26014,left,residential,North Linden,321.3,M,test,1.0,present,present_mixed,S,21,0,11,0,0.344,1.0,absent,absent,3,1
+columbus-oh:26014:right,26014,right,residential,North Linden,321.3,M,test,1.0,present,present_mixed,S,21,0,11,0,0.344,1.0,present,absent,5,0
+columbus-oh:26084:left,26084,left,tertiary,South Linden,57.5,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:26084:right,26084,right,tertiary,South Linden,57.5,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:26193:left,26193,left,secondary,Downtown,150.0,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:26193:right,26193,right,secondary,Downtown,150.0,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:26678:left,26678,left,residential,The Ohio State University,114.2,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:26678:right,26678,right,residential,The Ohio State University,114.2,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:26744:left,26744,left,primary,Downtown,156.2,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,1,0
+columbus-oh:26744:right,26744,right,primary,Downtown,156.2,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,,absent,0,0
+columbus-oh:26849:left,26849,left,tertiary,The Ohio State University,782.5,D,test,1.0,absent,full,X,2,0,36,20,0.966,0.744,present,absent,1,0
+columbus-oh:26849:right,26849,right,tertiary,The Ohio State University,782.5,D,test,1.0,present,present_mixed,S,39,0,0,24,0.381,0.808,absent,absent,12,2
+columbus-oh:26850:left,26850,left,tertiary,The Ohio State University,260.2,D,test,1.0,present,present_clean,S,26,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:26850:right,26850,right,tertiary,The Ohio State University,260.2,D,test,1.0,absent,full,X,0,0,26,0,1.0,1.0,absent,absent,53,11
+columbus-oh:26871:left,26871,left,tertiary,The Ohio State University,549.4,P,test,5.234483,present,present_clean,S,37,0,0,0,0.0,0.673,present,present,0,0
+columbus-oh:26871:right,26871,right,tertiary,The Ohio State University,549.4,P,test,5.234483,present,present_clean,S,55,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:26952:left,26952,left,tertiary,North Linden,147.1,M,test,1.0,absent,full,X,0,0,15,0,1.0,1.0,,absent,0,0
+columbus-oh:26952:right,26952,right,tertiary,North Linden,147.1,M,test,1.0,absent,partial,X,7,0,8,0,0.533,1.0,,absent,2,0
+columbus-oh:26958:left,26958,left,residential,North Linden,765.5,A,dev,1.896552,absent,full,X,7,0,70,0,0.909,1.0,,absent,22,0
+columbus-oh:26958:right,26958,right,residential,North Linden,765.5,A,dev,1.896552,absent,full,X,0,0,77,0,1.0,1.0,,absent,0,0
+columbus-oh:26959:left,26959,left,residential,North Linden,112.6,A,test,1.896552,absent,full,X,1,0,10,0,0.909,1.0,,present,0,0
+columbus-oh:26959:right,26959,right,residential,North Linden,112.6,A,test,1.896552,absent,full,X,0,0,11,0,1.0,1.0,,absent,5,0
+columbus-oh:26963:left,26963,left,residential,North Linden,118.4,A,dev,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,present,0,0
+columbus-oh:26963:right,26963,right,residential,North Linden,118.4,A,dev,1.896552,absent,full,X,0,0,12,0,1.0,1.0,,present,0,0
+columbus-oh:26984:left,26984,left,tertiary,South Linden,69.0,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:26984:right,26984,right,tertiary,South Linden,69.0,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:27031:left,27031,left,tertiary,Downtown,642.2,D,test,1.0,absent,full,X,1,0,63,0,0.984,1.0,,absent,7,0
+columbus-oh:27031:right,27031,right,tertiary,Downtown,642.2,D,test,1.0,present,present_clean,S,62,0,0,0,0.0,0.969,,absent,0,0
+columbus-oh:27224:left,27224,left,primary,Downtown,576.4,D,test,1.0,present,present_clean,S,58,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:27224:right,27224,right,primary,Downtown,576.4,D,test,1.0,absent,full,X,10,0,48,0,0.828,1.0,,absent,10,0
+columbus-oh:27374:left,27374,left,tertiary,North Linden,127.6,D,test,1.0,absent,full,X,0,0,13,0,1.0,1.0,,absent,5,0
+columbus-oh:27374:right,27374,right,tertiary,North Linden,127.6,D,test,1.0,present,present_mixed,S,7,0,6,0,0.462,1.0,,absent,1,0
+columbus-oh:27651:left,27651,left,primary,Downtown,465.6,D,test,1.0,absent,partial,X,10,0,37,0,0.787,1.0,,absent,35,0
+columbus-oh:27651:right,27651,right,primary,Downtown,465.6,D,test,1.0,present,present_clean,S,47,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27652:left,27652,left,primary,Downtown,74.7,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27652:right,27652,right,primary,Downtown,74.7,P,test,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27655:left,27655,left,primary,Downtown,204.1,D,test,1.0,absent,partial,X,7,0,13,0,0.65,1.0,,absent,16,0
+columbus-oh:27655:right,27655,right,primary,Downtown,204.1,D,test,1.0,present,present_clean,S,20,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27676:left,27676,left,primary,Downtown,104.0,D,dev,1.0,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27676:right,27676,right,primary,Downtown,104.0,D,dev,1.0,absent,partial,X,4,0,6,0,0.6,1.0,,present,0,0
+columbus-oh:27819:left,27819,left,secondary,North Linden,155.1,P,dev,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27819:right,27819,right,secondary,North Linden,155.1,P,dev,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:27871:left,27871,left,residential,Downtown,205.3,D,test,1.0,absent,partial,X,6,0,15,0,0.714,1.0,,absent,15,0
+columbus-oh:27871:right,27871,right,residential,Downtown,205.3,D,test,1.0,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28040:left,28040,left,primary,Downtown,74.3,P,dev,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28040:right,28040,right,primary,Downtown,74.3,P,dev,5.234483,present,present_clean,S,7,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28050:left,28050,left,tertiary,Downtown,135.8,P,dev,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28050:right,28050,right,tertiary,Downtown,135.8,P,dev,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28241:left,28241,left,residential,Downtown,80.9,P,dev,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28241:right,28241,right,residential,Downtown,80.9,P,dev,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:28960:left,28960,left,residential,Downtown,87.0,D,test,1.0,present,present_mixed,S,5,0,4,0,0.444,1.0,,absent,0,0
+columbus-oh:28960:right,28960,right,residential,Downtown,87.0,D,test,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,4,0
+columbus-oh:29012:left,29012,left,residential,South Linden,191.2,M,dev,1.0,absent,partial,X,8,0,11,0,0.579,1.0,absent,absent,7,7
+columbus-oh:29012:right,29012,right,residential,South Linden,191.2,M,dev,1.0,absent,partial,X,9,0,10,0,0.526,1.0,absent,absent,14,13
+columbus-oh:29013:left,29013,left,residential,South Linden,276.0,D,test,1.0,absent,full,X,0,0,28,0,1.0,1.0,,present,0,0
+columbus-oh:29013:right,29013,right,residential,South Linden,276.0,D,test,1.0,present,present_clean,S,28,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29017:left,29017,left,residential,South Linden,91.8,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29017:right,29017,right,residential,South Linden,91.8,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29024:left,29024,left,residential,South Linden,93.3,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29024:right,29024,right,residential,South Linden,93.3,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29025:left,29025,left,residential,South Linden,90.2,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29025:right,29025,right,residential,South Linden,90.2,P,test,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:29042:left,29042,left,residential,Downtown,119.3,W,test,1.0,present,present_mixed,S,8,0,2,2,0.333,1.0,,absent,5,0
+columbus-oh:29042:right,29042,right,residential,Downtown,119.3,W,test,1.0,present,present_clean,S,12,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:29045:left,29045,left,secondary,Downtown,164.1,P,dev,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:29045:right,29045,right,secondary,Downtown,164.1,P,dev,5.234483,present,present_clean,S,16,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:29046:left,29046,left,secondary,Downtown,101.6,D,test,1.0,present,present_clean,S,10,0,0,0,0.0,1.0,present,absent,6,0
+columbus-oh:29046:right,29046,right,secondary,Downtown,101.6,D,test,1.0,absent,full,X,1,0,6,0,0.857,0.7,absent,absent,8,1
+columbus-oh:29050:left,29050,left,residential,Downtown,150.6,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:29050:right,29050,right,residential,Downtown,150.6,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:30932:left,30932,left,residential,East Linden,391.8,M,dev,1.0,present,present_mixed,S,20,0,19,0,0.487,1.0,absent,absent,36,1
+columbus-oh:30932:right,30932,right,residential,East Linden,391.8,M,dev,1.0,present,present_mixed,S,20,0,19,0,0.487,1.0,absent,absent,38,1
+columbus-oh:30944:left,30944,left,residential,North Linden,99.2,M,test,1.0,absent,partial,X,3,0,7,0,0.7,1.0,,absent,2,0
+columbus-oh:30944:right,30944,right,residential,North Linden,99.2,M,test,1.0,absent,full,X,0,0,10,0,1.0,1.0,,absent,2,0
+columbus-oh:30947:left,30947,left,residential,North Linden,218.4,A,test,1.896552,absent,full,X,0,0,22,0,1.0,1.0,,absent,15,0
+columbus-oh:30947:right,30947,right,residential,North Linden,218.4,A,test,1.896552,absent,full,X,0,0,22,0,1.0,1.0,,absent,13,0
+columbus-oh:30949:left,30949,left,residential,North Linden,157.4,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,4,2
+columbus-oh:30949:right,30949,right,residential,North Linden,157.4,A,test,1.896552,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,6,2
+columbus-oh:31139:left,31139,left,residential,Downtown,179.7,D,test,1.0,present,present_clean,S,18,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31139:right,31139,right,residential,Downtown,179.7,D,test,1.0,absent,full,X,0,0,18,0,1.0,1.0,,absent,11,0
+columbus-oh:31169:left,31169,left,residential,South Linden,228.6,D,dev,1.0,absent,partial,X,11,0,12,0,0.522,1.0,,absent,5,0
+columbus-oh:31169:right,31169,right,residential,South Linden,228.6,D,dev,1.0,present,present_clean,S,12,0,0,0,0.0,0.522,,absent,4,0
+columbus-oh:31274:left,31274,left,residential,Downtown,202.6,D,test,1.0,present,present_clean,S,18,0,2,0,0.1,1.0,,absent,3,0
+columbus-oh:31274:right,31274,right,residential,Downtown,202.6,D,test,1.0,absent,full,X,1,0,19,0,0.95,1.0,,absent,8,0
+columbus-oh:31657:left,31657,left,residential,North Linden,339.0,M,dev,1.0,present,present_mixed,S,24,0,10,0,0.294,1.0,,absent,2,0
+columbus-oh:31657:right,31657,right,residential,North Linden,339.0,M,dev,1.0,present,present_clean,S,34,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31675:left,31675,left,tertiary,North Linden,203.8,W,dev,1.0,absent,full,X,3,0,9,8,0.85,1.0,,absent,3,0
+columbus-oh:31675:right,31675,right,tertiary,North Linden,203.8,W,dev,1.0,absent,partial,WP,8,0,4,8,0.6,1.0,,absent,2,0
+columbus-oh:31724:left,31724,left,residential,The Ohio State University,103.8,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:31724:right,31724,right,residential,The Ohio State University,103.8,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31728:left,31728,left,residential,The Ohio State University,301.0,P,test,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31728:right,31728,right,residential,The Ohio State University,301.0,P,test,5.234483,present,present_clean,S,30,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31777:left,31777,left,primary,Downtown,90.7,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31777:right,31777,right,primary,Downtown,90.7,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31961:left,31961,left,residential,North Linden,192.9,M,test,1.0,present,present_clean,S,19,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:31961:right,31961,right,residential,North Linden,192.9,M,test,1.0,present,present_mixed,S,13,0,6,0,0.316,1.0,,present,0,0
+columbus-oh:31963:left,31963,left,residential,North Linden,233.5,A,test,1.896552,absent,full,X,0,0,23,0,1.0,1.0,,absent,2,0
+columbus-oh:31963:right,31963,right,residential,North Linden,233.5,A,test,1.896552,absent,full,X,0,0,23,0,1.0,1.0,,absent,2,0
+columbus-oh:31964:left,31964,left,residential,North Linden,315.7,M,dev,1.0,absent,partial,X,8,0,24,0,0.75,1.0,,absent,7,0
+columbus-oh:31964:right,31964,right,residential,North Linden,315.7,M,dev,1.0,absent,partial,X,15,0,17,0,0.531,1.0,,absent,4,0
+columbus-oh:31965:left,31965,left,residential,North Linden,386.6,M,dev,1.0,present,present_mixed,S,28,0,11,0,0.282,1.0,,absent,10,0
+columbus-oh:31965:right,31965,right,residential,North Linden,386.6,M,dev,1.0,present,present_mixed,S,28,0,11,0,0.282,1.0,,absent,5,0
+columbus-oh:31966:left,31966,left,residential,North Linden,313.3,M,test,1.0,absent,partial,X,7,0,24,0,0.774,1.0,,absent,12,0
+columbus-oh:31966:right,31966,right,residential,North Linden,313.3,M,test,1.0,absent,partial,X,14,0,17,0,0.548,1.0,,absent,10,0
+columbus-oh:31971:left,31971,left,residential,North Linden,102.7,A,test,1.896552,absent,full,X,2,0,8,0,0.8,1.0,,absent,4,0
+columbus-oh:31971:right,31971,right,residential,North Linden,102.7,A,test,1.896552,absent,full,X,2,0,8,0,0.8,1.0,,absent,3,0
+columbus-oh:32005:left,32005,left,primary,Downtown,257.7,M,test,1.0,absent,partial,X,5,0,14,0,0.737,0.731,,absent,2,0
+columbus-oh:32005:right,32005,right,primary,Downtown,257.7,M,test,1.0,absent,full,X,0,0,20,0,1.0,0.769,,absent,21,0
+columbus-oh:32050:left,32050,left,secondary,Downtown,154.9,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:32050:right,32050,right,secondary,Downtown,154.9,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:32554:left,32554,left,residential,North Linden,123.4,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:32554:right,32554,right,residential,North Linden,123.4,P,test,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:32643:left,32643,left,residential,Downtown,130.7,D,test,1.0,absent,full,X,0,0,13,0,1.0,1.0,,absent,17,0
+columbus-oh:32643:right,32643,right,residential,Downtown,130.7,D,test,1.0,present,present_mixed,S,8,0,5,0,0.385,1.0,,absent,4,0
+columbus-oh:32975:left,32975,left,tertiary,The Ohio State University,254.8,M,test,1.0,absent,full,X,2,0,21,0,0.913,0.92,,present,0,0
+columbus-oh:32975:right,32975,right,tertiary,The Ohio State University,254.8,M,test,1.0,absent,partial,X,11,0,14,0,0.56,1.0,,absent,2,0
+columbus-oh:33030:left,33030,left,tertiary,Downtown,115.4,D,test,1.0,present,present_clean,S,11,0,0,0,0.0,0.917,,present,0,0
+columbus-oh:33030:right,33030,right,tertiary,Downtown,115.4,D,test,1.0,absent,full,X,0,0,12,0,1.0,1.0,,present,0,0
+columbus-oh:33031:left,33031,left,tertiary,Downtown,111.2,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:33031:right,33031,right,tertiary,Downtown,111.2,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:33603:left,33603,left,residential,Downtown,557.1,D,dev,1.0,present,present_mixed,S,28,0,28,0,0.5,1.0,,absent,19,0
+columbus-oh:33603:right,33603,right,residential,Downtown,557.1,D,dev,1.0,absent,full,X,0,0,52,0,1.0,0.929,,absent,8,0
+columbus-oh:33670:left,33670,left,secondary,Downtown,148.2,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:33670:right,33670,right,secondary,Downtown,148.2,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:33673:left,33673,left,secondary,Downtown,148.3,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:33673:right,33673,right,secondary,Downtown,148.3,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:33699:left,33699,left,tertiary,Downtown,149.5,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:33699:right,33699,right,tertiary,Downtown,149.5,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:33701:left,33701,left,secondary,Downtown,282.8,M,test,1.0,present,present_clean,S,28,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:33701:right,33701,right,secondary,Downtown,282.8,M,test,1.0,present,present_mixed,S,16,0,12,0,0.429,1.0,absent,absent,49,28
+columbus-oh:33867:left,33867,left,primary,Downtown,120.1,P,dev,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:33867:right,33867,right,primary,Downtown,120.1,P,dev,5.234483,present,present_clean,S,12,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34023:left,34023,left,residential,Downtown,74.9,M,dev,1.0,absent,partial,X,3,0,4,0,0.571,1.0,,absent,15,0
+columbus-oh:34023:right,34023,right,residential,Downtown,74.9,M,dev,1.0,absent,partial,X,2,0,5,0,0.714,1.0,,absent,14,0
+columbus-oh:34094:left,34094,left,secondary,The Ohio State University,79.6,P,test,5.234483,present,present_clean,S,6,0,0,0,0.0,0.75,present,present,0,0
+columbus-oh:34094:right,34094,right,secondary,The Ohio State University,79.6,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:34096:left,34096,left,secondary,The Ohio State University,84.4,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34096:right,34096,right,secondary,The Ohio State University,84.4,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,0.625,,present,0,0
+columbus-oh:34098:left,34098,left,residential,North Linden,214.5,D,test,1.0,present,present_mixed,S,13,0,8,0,0.381,1.0,absent,absent,22,7
+columbus-oh:34098:right,34098,right,residential,North Linden,214.5,D,test,1.0,absent,partial,X,8,0,13,0,0.619,1.0,absent,absent,21,8
+columbus-oh:34103:left,34103,left,secondary,South Linden,137.4,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34103:right,34103,right,secondary,South Linden,137.4,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34343:left,34343,left,residential,South Linden,214.9,P,test,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,,0,0
+columbus-oh:34343:right,34343,right,residential,South Linden,214.9,P,test,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,,0,0
+columbus-oh:34347:left,34347,left,residential,South Linden,83.6,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34347:right,34347,right,residential,South Linden,83.6,P,test,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34349:left,34349,left,secondary,South Linden,106.6,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34349:right,34349,right,secondary,South Linden,106.6,P,dev,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34354:left,34354,left,residential,South Linden,93.2,M,dev,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,2,0
+columbus-oh:34354:right,34354,right,residential,South Linden,93.2,M,dev,1.0,absent,full,X,1,0,8,0,0.889,1.0,,absent,3,0
+columbus-oh:34355:left,34355,left,residential,South Linden,89.8,M,test,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,2,0
+columbus-oh:34355:right,34355,right,residential,South Linden,89.8,M,test,1.0,absent,partial,X,2,0,7,0,0.778,1.0,,absent,2,0
+columbus-oh:34357:left,34357,left,tertiary,South Linden,137.6,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34357:right,34357,right,tertiary,South Linden,137.6,P,test,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34368:left,34368,left,primary,South Linden,49.5,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34368:right,34368,right,primary,South Linden,49.5,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34380:left,34380,left,primary,South Linden,195.2,M,test,1.0,present,present_mixed,S,14,0,6,0,0.3,1.0,,present,0,0
+columbus-oh:34380:right,34380,right,primary,South Linden,195.2,M,test,1.0,present,present_mixed,S,13,0,7,0,0.35,1.0,,present,0,0
+columbus-oh:34494:left,34494,left,secondary,Downtown,150.1,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:34494:right,34494,right,secondary,Downtown,150.1,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:34611:left,34611,left,residential,Downtown,149.3,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34611:right,34611,right,residential,Downtown,149.3,P,test,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34871:left,34871,left,tertiary,North Linden,95.1,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34871:right,34871,right,tertiary,North Linden,95.1,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34880:left,34880,left,secondary,North Linden,100.5,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:34880:right,34880,right,secondary,North Linden,100.5,P,test,5.234483,present,present_clean,S,10,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35047:left,35047,left,tertiary,The Ohio State University,321.8,D,test,1.0,absent,full,X,0,0,32,0,1.0,1.0,present,absent,1,0
+columbus-oh:35047:right,35047,right,tertiary,The Ohio State University,321.8,D,test,1.0,present,present_mixed,S,20,0,12,0,0.375,1.0,absent,absent,22,7
+columbus-oh:35050:left,35050,left,tertiary,The Ohio State University,317.9,D,test,1.0,present,present_mixed,S,21,0,10,0,0.323,0.969,present,absent,5,0
+columbus-oh:35050:right,35050,right,tertiary,The Ohio State University,317.9,D,test,1.0,absent,full,X,0,0,32,0,1.0,1.0,absent,absent,32,12
+columbus-oh:35052:left,35052,left,tertiary,The Ohio State University,66.2,W,test,1.0,absent,full,WP,0,0,0,7,1.0,1.0,,present,0,0
+columbus-oh:35052:right,35052,right,tertiary,The Ohio State University,66.2,W,test,1.0,absent,full,X,1,0,5,1,0.857,1.0,,present,0,0
+columbus-oh:35054:left,35054,left,residential,The Ohio State University,66.9,W,test,1.0,present,present_mixed,S,3,0,0,3,0.5,0.857,,absent,0,0
+columbus-oh:35054:right,35054,right,residential,The Ohio State University,66.9,W,test,1.0,present,present_mixed,S,3,0,3,0,0.5,0.857,,absent,3,0
+columbus-oh:35108:left,35108,left,tertiary,The Ohio State University,257.5,D,test,1.0,absent,full,X,0,0,26,0,1.0,1.0,present,absent,0,0
+columbus-oh:35108:right,35108,right,tertiary,The Ohio State University,257.5,D,test,1.0,present,present_clean,S,26,0,0,0,0.0,1.0,absent,absent,5,2
+columbus-oh:35122:left,35122,left,secondary,Downtown,344.2,P,dev,5.234483,present,present_clean,S,34,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35122:right,35122,right,secondary,Downtown,344.2,P,dev,5.234483,present,present_clean,S,34,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35134:left,35134,left,tertiary,Downtown,355.2,M,test,1.0,present,present_mixed,S,22,0,14,0,0.389,1.0,,absent,8,0
+columbus-oh:35134:right,35134,right,tertiary,Downtown,355.2,M,test,1.0,present,present_clean,S,36,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:35197:left,35197,left,residential,North Linden,219.4,P,test,5.234483,present,present_clean,S,22,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35197:right,35197,right,residential,North Linden,219.4,P,test,5.234483,present,present_clean,S,22,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35198:left,35198,left,residential,North Linden,102.0,A,dev,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,6,0
+columbus-oh:35198:right,35198,right,residential,North Linden,102.0,A,dev,1.896552,absent,full,X,0,0,9,0,1.0,0.9,,absent,2,0
+columbus-oh:35199:left,35199,left,residential,North Linden,99.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,6,0
+columbus-oh:35199:right,35199,right,residential,North Linden,99.6,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,7,0
+columbus-oh:35200:left,35200,left,residential,North Linden,104.7,A,test,1.896552,absent,full,X,1,0,9,0,0.9,1.0,,absent,7,0
+columbus-oh:35200:right,35200,right,residential,North Linden,104.7,A,test,1.896552,absent,full,X,0,0,10,0,1.0,1.0,,absent,6,0
+columbus-oh:35203:left,35203,left,residential,North Linden,355.0,M,test,1.0,present,present_mixed,S,27,0,8,0,0.229,1.0,,absent,2,0
+columbus-oh:35203:right,35203,right,residential,North Linden,355.0,M,test,1.0,present,present_clean,S,30,0,5,0,0.143,1.0,,absent,2,0
+columbus-oh:35204:left,35204,left,residential,North Linden,92.8,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35204:right,35204,right,residential,North Linden,92.8,P,dev,5.234483,present,present_clean,S,9,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35209:left,35209,left,residential,North Linden,161.8,D,test,1.0,present,present_clean,S,16,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:35209:right,35209,right,residential,North Linden,161.8,D,test,1.0,absent,full,X,1,0,15,0,0.938,1.0,,absent,8,0
+columbus-oh:35216:left,35216,left,residential,South Linden,142.9,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,,absent,13,0
+columbus-oh:35216:right,35216,right,residential,South Linden,142.9,A,dev,1.896552,absent,full,X,2,0,12,0,0.857,1.0,,absent,13,0
+columbus-oh:35219:left,35219,left,residential,South Linden,143.2,M,test,1.0,absent,partial,X,5,0,9,0,0.643,1.0,,absent,8,0
+columbus-oh:35219:right,35219,right,residential,South Linden,143.2,M,test,1.0,absent,partial,X,6,0,8,0,0.571,1.0,,absent,7,0
+columbus-oh:35222:left,35222,left,residential,South Linden,142.1,D,test,1.0,present,present_clean,S,14,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:35222:right,35222,right,residential,South Linden,142.1,D,test,1.0,absent,partial,X,5,0,9,0,0.643,1.0,,absent,8,0
+columbus-oh:35223:left,35223,left,residential,South Linden,101.6,D,test,1.0,present,present_clean,S,9,0,1,0,0.1,1.0,present,absent,1,0
+columbus-oh:35223:right,35223,right,residential,South Linden,101.6,D,test,1.0,absent,full,X,2,0,8,0,0.8,1.0,absent,absent,11,3
+columbus-oh:35224:left,35224,left,residential,South Linden,138.2,M,test,1.0,present,present_clean,S,14,0,0,0,0.0,1.0,present,,0,0
+columbus-oh:35224:right,35224,right,residential,South Linden,138.2,M,test,1.0,present,present_mixed,S,7,0,7,0,0.5,1.0,absent,absent,4,4
+columbus-oh:35225:left,35225,left,residential,South Linden,288.7,M,test,1.0,present,present_mixed,S,17,0,12,0,0.414,1.0,absent,absent,10,7
+columbus-oh:35225:right,35225,right,residential,South Linden,288.7,M,test,1.0,present,present_mixed,S,20,0,9,0,0.31,1.0,absent,absent,7,7
+columbus-oh:35228:left,35228,left,residential,North Linden,292.8,M,test,1.0,present,present_mixed,S,22,0,7,0,0.241,1.0,,absent,5,0
+columbus-oh:35228:right,35228,right,residential,North Linden,292.8,M,test,1.0,present,present_clean,S,29,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35234:left,35234,left,residential,North Linden,385.1,M,test,1.0,absent,partial,X,18,0,21,0,0.538,1.0,absent,absent,15,1
+columbus-oh:35234:right,35234,right,residential,North Linden,385.1,M,test,1.0,absent,partial,X,17,0,22,0,0.564,1.0,absent,absent,14,1
+columbus-oh:35236:left,35236,left,residential,North Linden,129.6,A,test,1.896552,absent,full,X,0,0,13,0,1.0,1.0,absent,absent,11,1
+columbus-oh:35236:right,35236,right,residential,North Linden,129.6,A,test,1.896552,absent,full,X,0,0,13,0,1.0,1.0,absent,absent,10,1
+columbus-oh:35299:left,35299,left,tertiary,North Linden,139.7,P,dev,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35299:right,35299,right,tertiary,North Linden,139.7,P,dev,5.234483,present,present_clean,S,14,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35300:left,35300,left,tertiary,North Linden,189.2,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35300:right,35300,right,tertiary,North Linden,189.2,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35456:left,35456,left,residential,North Linden,187.9,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35456:right,35456,right,residential,North Linden,187.9,P,test,5.234483,present,present_clean,S,19,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:35458:left,35458,left,residential,North Linden,211.2,P,test,5.234483,present,present_clean,S,21,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35458:right,35458,right,residential,North Linden,211.2,P,test,5.234483,present,present_clean,S,19,0,2,0,0.095,1.0,,absent,2,0
+columbus-oh:35474:left,35474,left,residential,Downtown,52.7,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35474:right,35474,right,residential,Downtown,52.7,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35518:left,35518,left,residential,Downtown,150.1,P,dev,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35518:right,35518,right,residential,Downtown,150.1,P,dev,5.234483,present,present_clean,S,15,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:35541:left,35541,left,secondary,Downtown,75.8,P,dev,5.234483,present,present_clean,S,8,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:35541:right,35541,right,secondary,Downtown,75.8,P,dev,5.234483,present,present_clean,S,7,0,1,0,0.125,1.0,present,absent,2,0
+columbus-oh:35542:left,35542,left,residential,Downtown,212.8,D,test,1.0,absent,partial,X,9,0,12,0,0.571,1.0,absent,absent,39,28
+columbus-oh:35542:right,35542,right,residential,Downtown,212.8,D,test,1.0,present,present_clean,S,21,0,0,0,0.0,1.0,absent,absent,8,6
+columbus-oh:35582:left,35582,left,residential,Downtown,255.2,M,dev,1.0,present,present_clean,S,25,0,0,0,0.0,0.962,,present,0,0
+columbus-oh:35582:right,35582,right,residential,Downtown,255.2,M,dev,1.0,present,present_mixed,S,17,0,9,0,0.346,1.0,,absent,8,0
+columbus-oh:35584:left,35584,left,residential,Downtown,226.2,P,test,5.234483,present,present_clean,S,22,0,1,0,0.043,1.0,,present,0,0
+columbus-oh:35584:right,35584,right,residential,Downtown,226.2,P,test,5.234483,present,present_clean,S,23,0,0,0,0.0,1.0,,absent,1,0
+columbus-oh:35609:left,35609,left,secondary,Downtown,130.5,D,test,1.0,present,present_clean,S,13,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:35609:right,35609,right,secondary,Downtown,130.5,D,test,1.0,absent,full,X,0,0,13,0,1.0,1.0,,absent,20,0
+columbus-oh:35612:left,35612,left,residential,Downtown,130.8,D,test,1.0,absent,full,X,0,0,13,0,1.0,1.0,,absent,13,0
+columbus-oh:35612:right,35612,right,residential,Downtown,130.8,D,test,1.0,present,present_clean,S,13,0,0,0,0.0,1.0,,absent,0,0
+columbus-oh:35616:left,35616,left,primary,Downtown,149.8,M,test,1.0,present,present_mixed,S,8,0,7,0,0.467,1.0,,absent,7,0
+columbus-oh:35616:right,35616,right,primary,Downtown,149.8,M,test,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:35637:left,35637,left,residential,Downtown,185.4,M,dev,1.0,present,present_mixed,S,11,0,8,0,0.421,1.0,present,absent,1,0
+columbus-oh:35637:right,35637,right,residential,Downtown,185.4,M,dev,1.0,present,present_clean,S,18,0,1,0,0.053,1.0,present,absent,0,0
+columbus-oh:35638:left,35638,left,residential,Downtown,158.5,D,dev,1.0,present,present_clean,S,16,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:35638:right,35638,right,residential,Downtown,158.5,D,dev,1.0,absent,full,X,0,0,16,0,1.0,1.0,absent,absent,2,2
+columbus-oh:35647:left,35647,left,primary,Downtown,149.0,M,test,1.0,present,present_mixed,S,11,0,4,0,0.267,1.0,,absent,8,0
+columbus-oh:35647:right,35647,right,primary,Downtown,149.0,M,test,1.0,present,present_clean,S,15,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36240:left,36240,left,residential,Downtown,242.0,D,dev,1.0,present,present_clean,S,24,0,0,0,0.0,1.0,present,absent,0,0
+columbus-oh:36240:right,36240,right,residential,Downtown,242.0,D,dev,1.0,absent,full,X,2,0,22,0,0.917,1.0,absent,absent,72,29
+columbus-oh:36241:left,36241,left,residential,Downtown,241.7,D,test,1.0,absent,full,X,2,0,22,0,0.917,1.0,present,present,0,0
+columbus-oh:36241:right,36241,right,residential,Downtown,241.7,D,test,1.0,present,present_clean,S,24,0,0,0,0.0,1.0,present,absent,1,0
+columbus-oh:36305:left,36305,left,secondary,The Ohio State University,400.7,D,dev,1.0,present,present_clean,S,40,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36305:right,36305,right,secondary,The Ohio State University,400.7,D,dev,1.0,absent,full,X,0,0,40,0,1.0,1.0,,absent,36,0
+columbus-oh:36489:left,36489,left,tertiary,Downtown,53.2,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36489:right,36489,right,tertiary,Downtown,53.2,P,test,5.234483,present,present_clean,S,5,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36532:left,36532,left,secondary,North Linden,113.0,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36532:right,36532,right,secondary,North Linden,113.0,P,test,5.234483,present,present_clean,S,11,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36579:left,36579,left,secondary,The Ohio State University,260.3,D,test,1.0,absent,full,X,4,0,22,0,0.846,1.0,absent,absent,17,8
+columbus-oh:36579:right,36579,right,secondary,The Ohio State University,260.3,D,test,1.0,present,present_clean,S,26,0,0,0,0.0,1.0,present,absent,2,0
+columbus-oh:36580:left,36580,left,tertiary,The Ohio State University,488.1,D,test,1.0,absent,full,WP,3,0,0,45,0.938,0.98,present,absent,0,0
+columbus-oh:36580:right,36580,right,tertiary,The Ohio State University,488.1,D,test,1.0,present,present_clean,S,33,0,0,0,0.0,0.673,present,absent,4,0
+columbus-oh:36581:left,36581,left,tertiary,The Ohio State University,584.3,W,test,1.0,present,present_mixed,S,29,0,0,16,0.356,0.776,present,present,0,0
+columbus-oh:36581:right,36581,right,tertiary,The Ohio State University,584.3,W,test,1.0,present,present_mixed,S,39,0,0,19,0.328,1.0,present,absent,1,0
+columbus-oh:36590:left,36590,left,tertiary,The Ohio State University,368.8,W,dev,1.0,absent,full,X,0,0,37,0,1.0,1.0,absent,absent,54,16
+columbus-oh:36590:right,36590,right,tertiary,The Ohio State University,368.8,W,dev,1.0,absent,partial,WP,16,0,0,21,0.568,1.0,absent,absent,44,11
+columbus-oh:36595:left,36595,left,residential,North Linden,170.8,A,dev,1.896552,absent,full,X,0,0,17,0,1.0,1.0,,absent,2,0
+columbus-oh:36595:right,36595,right,residential,North Linden,170.8,A,dev,1.896552,absent,full,X,0,0,17,0,1.0,1.0,,absent,3,0
+columbus-oh:36596:left,36596,left,residential,North Linden,109.9,D,dev,1.0,present,present_clean,S,11,0,0,0,0.0,1.0,present,present,0,0
+columbus-oh:36596:right,36596,right,residential,North Linden,109.9,D,dev,1.0,absent,full,X,2,0,9,0,0.818,1.0,absent,absent,6,6
+columbus-oh:36597:left,36597,left,residential,North Linden,139.3,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,5,1
+columbus-oh:36597:right,36597,right,residential,North Linden,139.3,A,dev,1.896552,absent,full,X,0,0,14,0,1.0,1.0,absent,absent,5,1
+columbus-oh:36601:left,36601,left,residential,North Linden,109.1,D,dev,1.0,present,present_mixed,S,7,0,4,0,0.364,1.0,absent,absent,8,4
+columbus-oh:36601:right,36601,right,residential,North Linden,109.1,D,dev,1.0,absent,full,X,1,0,10,0,0.909,1.0,absent,absent,13,7
+columbus-oh:36984:left,36984,left,tertiary,North Linden,367.2,P,test,5.234483,present,present_clean,S,37,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36984:right,36984,right,tertiary,North Linden,367.2,P,test,5.234483,present,present_clean,S,37,0,0,0,0.0,1.0,,present,0,0
+columbus-oh:36987:left,36987,left,residential,North Linden,113.8,M,dev,1.0,absent,full,X,1,0,10,0,0.909,1.0,,absent,6,0
+columbus-oh:36987:right,36987,right,residential,North Linden,113.8,M,dev,1.0,absent,partial,X,3,0,8,0,0.727,1.0,,absent,3,0
+columbus-oh:36988:left,36988,left,residential,North Linden,114.6,A,test,1.896552,absent,full,X,1,0,10,0,0.909,1.0,,absent,5,0
+columbus-oh:36988:right,36988,right,residential,North Linden,114.6,A,test,1.896552,absent,full,X,1,0,10,0,0.909,1.0,,absent,6,0
+columbus-oh:36996:left,36996,left,residential,North Linden,151.4,M,test,1.0,absent,partial,X,7,0,8,0,0.533,1.0,,absent,2,0
+columbus-oh:36996:right,36996,right,residential,North Linden,151.4,M,test,1.0,absent,full,X,0,0,15,0,1.0,1.0,,absent,3,0

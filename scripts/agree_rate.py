@@ -93,8 +93,12 @@ PANO_RADII = (0.011, 0.022, 0.033, 0.05)
 WORLD_RADII = (2.5, 5.0, 7.5)
 WORLD_RADIUS = 5.0
 LABEL_TYPES = ('CurbRamp', 'NoCurbRamp')
-API_LABELS = '/v3/api/rawLabels?labelType={}&filetype=geojson'
-API_REGIONS = '/v3/api/regions?filetype=geojson'
+# utm_source=team makes PS's admin API Analytics page count these pulls as ours (#218,
+# SidewalkWebpage#5533); PS logs each call's User-Agent, and ours names the script.
+API_LABELS = '/v3/api/rawLabels?labelType={}&filetype=geojson&utm_source=team'
+API_REGIONS = '/v3/api/regions?filetype=geojson&utm_source=team'
+USER_AGENT = ('sidewalk-auto-labeler agree_rate '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 # A region counts as part of the run's footprint when this share of its area lies
 # inside the run polygon. The boundary was dissolved from the opened regions, so real
 # members sit at ~1.0 and neighbours at ~0.0; the threshold only has to split them.
@@ -108,8 +112,9 @@ NEAREST_PANO_M = 30.0
 
 # ----------------------------------------------------------------------------- inputs
 
-def fetch(url, dest, refresh=False):
-    """GET url into dest once, and record where and when it came from.
+def fetch(url, dest, refresh=False, *, user_agent):
+    """GET url into dest once, and record where and when it came from. `user_agent` names
+    the calling script (#218).
 
     A copy of eval_ps_clustering.fetch (that module imports pandas at import time, which
     the CI test environment does not have). The pull IS the frozen snapshot, so a cache
@@ -123,7 +128,8 @@ def fetch(url, dest, refresh=False):
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + '.part')
-    with urllib.request.urlopen(url, timeout=300) as r:  # noqa: S310 (https, fixed host)
+    req = urllib.request.Request(url, headers={'User-Agent': user_agent})
+    with urllib.request.urlopen(req, timeout=300) as r:  # noqa: S310 (https, fixed host)
         tmp.write_bytes(r.read())
     try:
         n = len(json.loads(tmp.read_text(encoding='utf-8'))['features'])
@@ -767,8 +773,8 @@ def main():
     if args.server:
         base = args.server.rstrip('/')
         for t in LABEL_TYPES:
-            fetch(base + API_LABELS.format(t), paths[t], args.refresh)
-        fetch(base + API_REGIONS, regions_path, args.refresh)
+            fetch(base + API_LABELS.format(t), paths[t], args.refresh, user_agent=USER_AGENT)
+        fetch(base + API_REGIONS, regions_path, args.refresh, user_agent=USER_AGENT)
     elif args.refresh:
         raise SystemExit('--refresh needs --server')
     for p in (*paths.values(), regions_path):

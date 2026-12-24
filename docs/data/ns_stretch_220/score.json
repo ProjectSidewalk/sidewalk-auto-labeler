@@ -1,0 +1,285 @@
+{
+ "sheet": "ns_stretch_220",
+ "rater": "jonf",
+ "interim": false,
+ "score_commit": "77377b9de82e5634d31f798e77e75eaa42a9ac58",
+ "at": "2026-12-15T00:10:14+00:00",
+ "verdicts_sha256": "9e1c2a383ce3decbea945b391494bf6566eb314c5f08928f4bbf77c73a7a9078",
+ "build_cards_sha256": "e5df3d876e8b5cb847a5e2f95427935ac39dd3d655945bfb77b0aa225de4332d",
+ "images_sha256": "4843ebf6d01c824b5304f39685d0420c3e9c910bcd3d5ea0454c829de88e1b7b",
+ "rubric_sha256": "77bba991f1e741d530163f9e05eb2ec874f3d3f70ba48e3331e1ff40c4e74e61",
+ "face_readout_sha256": "dcc1cb712b09a176c5c979b00d66e00a32dc49e88b1e2cb8d6cef0496370c7c7",
+ "undecided": 0,
+ "groups": {
+  "C1": {
+   "cards": 20,
+   "by_answer": {
+    "present": 0,
+    "missing_part": 1,
+    "missing_all": 19,
+    "cant_tell": 0,
+    "undecided": 0
+   },
+   "missing": 20,
+   "rated_present_or_missing": 20,
+   "cant_tell": 0,
+   "missing_share": 1.0,
+   "wilson95": [
+    0.8389,
+    1.0
+   ]
+  },
+  "C2": {
+   "cards": 20,
+   "by_answer": {
+    "present": 20,
+    "missing_part": 0,
+    "missing_all": 0,
+    "cant_tell": 0,
+    "undecided": 0
+   },
+   "missing": 0,
+   "rated_present_or_missing": 20,
+   "cant_tell": 0,
+   "missing_share": 0.0,
+   "wilson95": [
+    0.0,
+    0.1611
+   ]
+  },
+  "D1": {
+   "cards": 48,
+   "by_answer": {
+    "present": 0,
+    "missing_part": 8,
+    "missing_all": 39,
+    "cant_tell": 1,
+    "undecided": 0
+   },
+   "missing": 47,
+   "rated_present_or_missing": 47,
+   "cant_tell": 1,
+   "missing_share": 1.0,
+   "wilson95": [
+    0.9244,
+    1.0
+   ]
+  },
+  "D2": {
+   "cards": 10,
+   "by_answer": {
+    "present": 3,
+    "missing_part": 1,
+    "missing_all": 5,
+    "cant_tell": 1,
+    "undecided": 0
+   },
+   "missing": 6,
+   "rated_present_or_missing": 9,
+   "cant_tell": 1,
+   "missing_share": 0.6667,
+   "wilson95": [
+    0.3542,
+    0.8794
+   ]
+  }
+ },
+ "b1": {
+  "reading": "D1 sides are correct detections (lower bound > 0.5)",
+  "calibration": {
+   "C1_missing_share": 1.0,
+   "C2_missing_share": 0.0,
+   "unreliable": false,
+   "rule": "unreliable if C1 < 0.7 or C2 > 0.3"
+  }
+ },
+ "precision_rescore": {
+  "applies": true,
+  "rule": "a B1 result only when D1 reads as correct detections (lower bound > 0.5); descriptive otherwise",
+  "R": {
+   "flagged": 114,
+   "precision": 0.4912,
+   "precision_rescored": 0.9561,
+   "present_flags_rated_missing": 53,
+   "false_alarms": 58
+  },
+  "Q": {
+   "flagged": 24,
+   "precision": 0.75,
+   "precision_rescored": 1.0,
+   "present_flags_rated_missing": 6,
+   "false_alarms": 6
+  }
+ },
+ "descriptive": {
+  "cant_tell_per_group": {
+   "C1": 0,
+   "C2": 0,
+   "D1": 1,
+   "D2": 1
+  },
+  "without_flagged_cards": {
+   "flags": [
+    "gate_far",
+    "gate_missing",
+    "padded_photo",
+    "photo_missing"
+   ],
+   "n_left_out": 55,
+   "groups": {
+    "C1": {
+     "cards": 8,
+     "by_answer": {
+      "present": 0,
+      "missing_part": 0,
+      "missing_all": 8,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 8,
+     "rated_present_or_missing": 8,
+     "cant_tell": 0,
+     "missing_share": 1.0,
+     "wilson95": [
+      0.6756,
+      1.0
+     ]
+    },
+    "C2": {
+     "cards": 10,
+     "by_answer": {
+      "present": 10,
+      "missing_part": 0,
+      "missing_all": 0,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 0,
+     "rated_present_or_missing": 10,
+     "cant_tell": 0,
+     "missing_share": 0.0,
+     "wilson95": [
+      0.0,
+      0.2775
+     ]
+    },
+    "D1": {
+     "cards": 21,
+     "by_answer": {
+      "present": 0,
+      "missing_part": 2,
+      "missing_all": 19,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 21,
+     "rated_present_or_missing": 21,
+     "cant_tell": 0,
+     "missing_share": 1.0,
+     "wilson95": [
+      0.8454,
+      1.0
+     ]
+    },
+    "D2": {
+     "cards": 4,
+     "by_answer": {
+      "present": 2,
+      "missing_part": 0,
+      "missing_all": 2,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 2,
+     "rated_present_or_missing": 4,
+     "cant_tell": 0,
+     "missing_share": 0.5,
+     "wilson95": [
+      0.15,
+      0.85
+     ]
+    }
+   }
+  },
+  "without_seen_before": {
+   "seen_before": [
+    "c001",
+    "c002"
+   ],
+   "groups": {
+    "C1": {
+     "cards": 19,
+     "by_answer": {
+      "present": 0,
+      "missing_part": 1,
+      "missing_all": 18,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 19,
+     "rated_present_or_missing": 19,
+     "cant_tell": 0,
+     "missing_share": 1.0,
+     "wilson95": [
+      0.8318,
+      1.0
+     ]
+    },
+    "C2": {
+     "cards": 20,
+     "by_answer": {
+      "present": 20,
+      "missing_part": 0,
+      "missing_all": 0,
+      "cant_tell": 0,
+      "undecided": 0
+     },
+     "missing": 0,
+     "rated_present_or_missing": 20,
+     "cant_tell": 0,
+     "missing_share": 0.0,
+     "wilson95": [
+      0.0,
+      0.1611
+     ]
+    },
+    "D1": {
+     "cards": 47,
+     "by_answer": {
+      "present": 0,
+      "missing_part": 8,
+      "missing_all": 38,
+      "cant_tell": 1,
+      "undecided": 0
+     },
+     "missing": 46,
+     "rated_present_or_missing": 46,
+     "cant_tell": 1,
+     "missing_share": 1.0,
+     "wilson95": [
+      0.9229,
+      1.0
+     ]
+    },
+    "D2": {
+     "cards": 10,
+     "by_answer": {
+      "present": 3,
+      "missing_part": 1,
+      "missing_all": 5,
+      "cant_tell": 1,
+      "undecided": 0
+     },
+     "missing": 6,
+     "rated_present_or_missing": 9,
+     "cant_tell": 1,
+     "missing_share": 0.6667,
+     "wilson95": [
+      0.3542,
+      0.8794
+     ]
+    }
+   }
+  }
+ }
+}

@@ -69,6 +69,9 @@ OUT_NAME = 'inventory_clustering'
 POOLED = REPO_ROOT / 'runs' / '_pooled' / OUT_NAME
 SERVERS = {'gainesville': 'https://sidewalk-gainesville.cs.washington.edu',
            'vancouver': 'https://sidewalk-vancouver.cs.washington.edu'}
+# Named in the /v3/api/ pulls' User-Agent, which PS logs per call (#218).
+USER_AGENT = ('sidewalk-auto-labeler inventory_clustering '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 # Cities with an inventory. A bare `score` scores the two Part 2 cities only: Vancouver
 # (#56) needs untracked pulls (the gate's frozen labels, the deployed clusters, the
 # streets) and the store-rebuilt run, so it is scored only when named.
@@ -425,7 +428,7 @@ def streets_for(city, out):
     if city not in SERVERS:
         return None
     path = out / 'streets.geojson'
-    epc.fetch(SERVERS[city] + epc.API_STREETS, path)
+    epc.fetch(SERVERS[city] + epc.API_STREETS, path, user_agent=USER_AGENT)
     return path
 
 

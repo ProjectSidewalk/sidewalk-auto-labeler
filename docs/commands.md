@@ -40,11 +40,18 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Footway: segmenter vs depth study](#footway-segmenter-vs-depth-study)
 - [NoSidewalk zero-shot study (Seattle vs SDOT)](#nosidewalk-zero-shot-study-seattle-vs-sdot)
 - [NoSidewalk on Laurens (expert labels, Mapillary + GSV)](#nosidewalk-on-laurens-expert-labels-mapillary--gsv)
+- [Sideless NoSidewalk labels on Laurens (hand sides)](#sideless-nosidewalk-labels-on-laurens-hand-sides)
+- [NoSidewalk teacher labels (#220 Phase 1)](#nosidewalk-teacher-labels-220-phase-1)
 - [Position check and reposition](#position-check-and-reposition)
 - [Post-submission coverage check](#post-submission-coverage-check)
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
+- [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
+- [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
+- [Crosswalk harvest label set L2](#crosswalk-harvest-label-set-l2)
+- [Crosswalk gate on GSV: prospective test (Teaneck, St. Louis)](#crosswalk-gate-on-gsv-prospective-test-teaneck-st-louis)
+- [Overnight Crosswalk study (E1 to E5, 2026-12-08)](#overnight-crosswalk-study-e1-to-e5-2026-12-08)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -696,6 +703,22 @@ python scripts/eval_ps_clustering.py vancouver --offline --no-gt --min-confidenc
 python scripts/inventory_clustering.py score vancouver                # descriptive, no verdict
 ```
 
+## Range-aware clustering distance (#215)
+
+```bash
+# RANGE-AWARE DISTANCE (#215) -- a pre-registered STUDY, not production; docs/uncertainty-distance.md.
+# uncertainty_distance.py (repo root, numpy + stdlib) keeps PS's 7.5 m tolerance in every direction and
+# adds an along-ray term that grows with flat range; eval_ps_clustering.unc_partition runs the PS
+# algorithm over it. `fit` re-fuses the seven non-Richmond fit cities in the server frame (2.341 m,
+# flat, cap 12 m, gate off, tier 0.55), places every member with ps_placement, drops sites within 50 m
+# of a benchmark pano, and fits sigma_theta per source (far band, Gaussian + uniform mixture) plus the
+# pre-registered grid. Read-only on runs/ and the benchmark; no network; never touches Richmond.
+# Needs pandas scipy haversine (analysis-only). Writes runs/_pooled/unc_distance/fit.json (tracked).
+python scripts/unc_distance_study.py fit --runs-root runs --benchmark-root ../RampNet/benchmark \
+    --out runs/_pooled/unc_distance
+# Phase 1b (scoring: the unc arms on Richmond, the human-only check, the verdict) is not built yet.
+```
+
 ## Runs rebuilt from the pano store; provenance gate
 
 ```bash
@@ -835,6 +858,36 @@ python scripts/label_frame_beta.py pool-detect --ids runs/_pooled/label_frame_be
 python scripts/label_frame_beta.py pool --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
     --detections runs/_pooled/label_frame_beta/pool_detections.jsonl   # -> runs/_pooled/label_frame_beta/
 ```
+
+## Per-type clustering (Crosswalk, NoSidewalk)
+
+`scripts/clustering_per_type.py` measures how Project Sidewalk's server clustering treats Crosswalk
+and NoSidewalk, offline, on a committed snapshot of public `/v3/api` pulls
+(`docs/figures/clustering-per-type/data/`, gzipped). Findings and the replication table:
+[docs/clustering-per-type.md](clustering-per-type.md) (SidewalkWebpage#6117, #210).
+
+```bash
+pip install pandas scipy haversine matplotlib   # analysis extras
+python scripts/clustering_per_type.py all       # every published number, ~4 min, no network
+python scripts/clustering_per_type.py figures   # the two figures + CSVs, byte-identical
+# On your own pulls or another AI run:
+python scripts/clustering_per_type.py step1 <pulls_dir> out.json [city ...]
+python scripts/clustering_per_type.py step2 <pulls_dir>/<city> {sdot,osm} <gt_file> out.json
+python scripts/clustering_per_type.py ai runs/<name>/results.jsonl <pulls_dir>/<city> out.json [--static-filter]
+```
+
+Notes:
+- `label_id` is per city. Every subcommand reads one city's files at a time, so ids never meet
+  across cities; `step1` still builds `<city>:<label_id>` and asserts it unique.
+- The offline rule is rebuilt on exactly the labels the server clustered (the clusters API lists
+  them); it reproduces 98-100% of served clusters, which is what makes the arms comparable.
+- `ai` applies what `send_to_ps.py` would (the type's operational tier, rig mask and range gate)
+  and treats every AI label as one user. `--static-filter` is off by default: in Richmond it drops
+  real crosswalks. `--placement ps` places labels with the server's own toLatLng
+  (`ps_placement.label_latlng`) instead of the labeler's flat raycast.
+- `ai` also runs two detector-free controls (one point at each camera position). They score 70-82%
+  on "more clusters than legs", so that share saturates with label density and cannot rank AI
+  rules; quote it only beside the controls, and prefer clusters per leg or an inventory.
 
 ## Mined-positive precision
 
@@ -1184,6 +1237,61 @@ python scripts/nosidewalk_laurens.py score --confirm <later faces dir>   # ONCE,
 python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/figures/nosidewalk-laurens/
 ```
 
+## Sideless NoSidewalk labels on Laurens (hand sides)
+
+```bash
+# SIDELESS NOSIDEWALK (follow-up to #208/#209) -- a STUDY; docs/nosidewalk-laurens-sides.md.
+# PS stores no street_side within 1 m of the centerline (SidewalkWebpage#2886). Jon hand-sided the 159 expert
+# NoSidewalk labels in that band; score compares the heading rule with them and re-reads #209 with them
+# (truth_hand, a named post-hoc sensitivity: #209's primary is unchanged). The page is NOT blind to the rule:
+# its side marks encode the heading rule's answer (score: rule.page_marks, 159/159), so 155/159 agreement is
+# not an independent accuracy. The blind re-rate (page --blind 40, seed 20261209) is: 36/38 (2 can't tell),
+# in side_metrics.json rule.blind; score reads side_verdicts_blind.json when it is present. A second look at the
+# 2 blind disagreements (page --second-look, compass + PS link, NOT blind) sided with the rule on both; it is
+# reported apart (rule.blind.second_look), never folded into 36/38.
+python scripts/nosidewalk_sides.py prepare                 # reads #209's committed snapshot; byte-identical
+python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
+                                                           # on recycle: crops from the PS pano store
+python scripts/nosidewalk_sides.py page --out <dir>        # local review page (needs network: Leaflet, Esri tiles);
+                                                           # --recheck <ids>: same page, those ids only, not blind
+python scripts/nosidewalk_sides.py page --out <dir> --blind 40   # side_blind.html: seeded 40, no marks/ray/ticks/PS link
+python scripts/nosidewalk_sides.py page --out <dir> --second-look 3242,964   # side_adjudicate.html
+python scripts/nosidewalk_sides.py score                   # COMMITTED files only; byte-identical
+python scripts/nosidewalk_sides.py figures --img <dir>/img # docs/figures/nosidewalk-laurens-sides/misses.jpg
+```
+
+## NoSidewalk teacher labels (#220 Phase 1)
+
+```bash
+# NS TEACHER (#220 Phase 1) -- Sonnet 5.5 teacher labels for NoSidewalk option B, and the Columbus
+# re-frame fix; docs/ns-teacher-220.md. A data-generation STEP, not production: Claude is a teacher,
+# never part of the shipped pipeline. Spends real API money: `batch` reads ANTHROPIC_API_KEY_CLAUDE20
+# inside the process only and stops a chunk when measured spend (the ledger's `batch` rows) + the
+# in-flight estimate + the chunk would pass min(--max-usd, HARD_CAP_USD). The split is per street,
+# f(sha256(salt:city:street_edge_id)), pre-registered; never change it after views are sent.
+# Private data (pano ids, views, answers) stays under NS_TEACHER_WORK (default runs/_teacher,
+# gitignored); the repo gets code, the rule, the batch-level ledger and aggregates.
+python scripts/ns_teacher.py fetch-panos                       # each city's /adminapi/panos (public)
+python scripts/ns_teacher.py plan --store-list <file> --target 40000 --oversample 1.2   # no request; views_spec + jobs
+nice -n 10 python3 scripts/ns_teacher_render.py --jobs jobs.csv --out /scratch/jonf/ns_teacher/<run> \
+    --store-root <PS pano store> --workers 16   # on recycle; a 13312 x 6656 file is PADDED into
+                                                # 16384 x 8192 (top-left), views > 25% black skipped
+python scripts/ns_teacher.py register --run main --render-log <render_log.csv>
+python scripts/ns_teacher.py batch --run main --order-seed 20261214 --limit 500 --no-wait      # the pilot
+python scripts/ns_teacher.py collect --run main [--wait]
+python scripts/ns_teacher.py export --run main                 # answers.csv
+# Unanswered requests (errored, expired, no result line) are listed per batch (`not_succeeded`) and
+# sent again by the next `batch`, at most MAX_ATTEMPTS = 3 times per view (then `given_up` in
+# batches.json); views in an uncollected batch are never sent twice. `export` appends derived columns
+# and leaves every existing one unchanged: pano_multi_split, drop_one_pano_one_split (the bake-off's
+# rule 3 on the sent views, as registered), bench_pano (bench street OR a pano of a human-truth
+# sample) and drop_one_pano_one_split_pool (rule 3 evaluated on the rendered pool). Which rule-3
+# column the bake-off uses is its decision D19 (docs/nosidewalk-phase1-bakeoff.md).
+python scripts/ns_teacher.py fix-plan                          # Part 1: PR 231's mis-framed Columbus views;
+python scripts/ns_teacher.py fix-score                         # then render/register/batch --run fix
+python scripts/ns_teacher.py summary
+```
+
 ## NoSidewalk along the street on Laurens (stretches, low-tail face statistics)
 
 ```bash
@@ -1332,6 +1440,176 @@ python scripts/review_order.py runs/richmond \
     --ranker-run /path/to/validator-run --city richmond-va   # + --ranker-server <host> without rawlabels/cities.json
 python scripts/review_order.py runs/richmond \
     --endpoint https://sidewalk-richmond.cs.washington.edu/ai/submitLabelsOnPano --check
+```
+
+## Review sheets (shared module) and the tilt sheet
+
+```bash
+# REVIEW SHEETS (#222). scripts/review_sheet.py build_card_sheet() turns a sheet script's cards
+# into one self-contained page: aria-pressed verdict buttons, a note per card, a zoom view with a
+# Pannellum look-around (jsDelivr, integrity-hashed, loaded on first zoom), PS's image
+# adjustments, number-key shortcuts, hide-decided passes, browser storage and Export JSON. Design:
+# docs/architecture.md "Review sheets". Pages open from disk; imagery and built pages are never
+# committed, only the selection.
+#
+# Optional per sheet: reference_html (a collapsible section under the intro, open until there is
+# saved work, then folded), a hint line per verdict ((value, label, hint) triples),
+# verdict_aliases (old -> new values, applied whenever stored or earlier work is read; a card
+# keeps verdict_was until re-rated, and the export records the map as verdict_aliases),
+# level_grid (cyan verticals and a red horizon over the look-around, with a toggle; while the
+# lines are on, the view's pitch is held at 0, since they are true only then) and
+# card_min_px (wider card columns). None of them touches the item list or the storage key.
+#
+# SCOPE (#242): the module is for card-based GT pages, one verdict per card (crosswalks, curb ramps,
+# NoSidewalk). Per card, optional: caption (under a single image, aria-describedby, also in the zoom
+# view), zoom_img (sharper zoom image), zoom_img_clean (the same without baked-in marks). A data: URI
+# img is kept only in its <img>, not repeated in the config.
+#
+# KEYS: 1-9 rate the card you are on and move to the next undecided; 0 clears; n = Next undecided;
+# Enter opens the zoom view, Esc closes it; in the zoom view a verdict click rates and moves on (a
+# click that clears stays; with nothing left undecided it stays and says so), ArrowLeft/ArrowRight
+# (or Previous/Next card) step the shown cards, held at the ends, except while the look-around is
+# up (its arrows turn the view); m shows/hides marks (overlay marks, or the clean image); [ and ]
+# step a card's photos; L loads the look-around (look_on_demand); Ctrl+Z (or Undo) undoes the
+# last verdict change. Hide decided is remembered per sheet (reviewsheet-ui:<sheet>).
+# LOCKOUT (input_lock_ms=, default 400, 0 = off; recorded in the page config as inputLockMs; the DC
+# G2 stage-2 rule, #246): verdict clicks and keys (1-9, 0) are ignored, silently, for that long after
+# each card is shown (the page moves on to it, and again once the zoom view's image has loaded), so a
+# double-click or a held key cannot rate the next card too. A held key never repeats a verdict (a
+# held Enter on a verdict button clicks once). A click after the lockout counts whatever the OS
+# counts it as, so a slow double-click setting does not drop deliberate clicks.
+# The restart on image load happens only while the zoom view is open, and not after an image error.
+# A verdict counts once the lockout ends even if a slow zoom image is still loading (local pages load
+# well within 400 ms). A dropped input changes nothing on screen or in the live region.
+#
+# EXPORT: <sheet>[__<label>]__<YYYY-MM-DD_HHMM>.json, local time (export_label=, e.g. the rater;
+# the old export_name= still works, its stem becomes the label). Every card carries rated_at (time
+# of its last verdict change) when it has one, and carried: true when its verdict came over
+# unchanged. review_sheet.newest_export(dir, sheet, label) finds the latest file.
+#
+# CARRY-OVER: saved verdicts live in the browser under reviewsheet:<sheet>:<items_sha>, so a page
+# rebuilt with other cards gets a new key. When that key is empty (first open of the rebuilt
+# page), carry_over (default on, but only when the sheet is built with a bind=: without one a
+# positional card id such as c001 would match another item) copies each of this page's cards from
+# earlier versions of the same sheet saved with the same bind (bind_sha, stored on every save, with
+# saved_at, which orders the earlier versions): the newer rated_at wins
+# outright (a later clear beats an older verdict), then a card with a rated_at beats one without, then
+# decided beats undecided; the card's note and
+# the newest version's review notes come along. A note has no time of its own: between versions with
+# the same verdict and rated_at, the one saved last (saved_at; any save restamps it) wins, note and all. The page starts EMPTY when: the bind differs (another rater, rubric or
+# image set); the earlier saves predate #242 (no bind_sha); another browser or profile; or the key
+# already holds anything. legacy_import={'key': 'cw274-rate-<label>', 'shape': 'cw274_v1'} then
+# fills cards still undecided from a RampNet score_274.py crosswalk page (empty verdict -> null,
+# rated_at "prefill" -> carried, the legacy undo stack is not read). Earlier keys and the legacy key
+# are only read, never changed; the banner names what came. A carried verdict that is not one of
+# the sheet's verdicts (a missing verdict_aliases entry) is left out, and the banner counts it; when
+# nothing else came, nothing is written, so a rebuild with the alias added still carries them. The
+# legacy key never fills a card an earlier version decided, cleared or had such a verdict on. If writing the carried work fails, it
+# stays in the tab with the save-failed banner until a save works. Checked 2026-12-15 in
+# Chrome 158 with a throwaway profile: file:// pages in different folders share one localStorage
+# (location.origin is "file://"), so a new page opened from any folder can read an older page's
+# saves. Jon rates in Chrome; other browsers were not checked. Carry-over runs once, at the first
+# open of the rebuilt page: verdicts made on the old page after that are not picked up (the "Earlier
+# work" notice only counts them). Exporting before a rebuild stays the safe habit.
+#
+# VENDOR into another repo (a copy, pinned by hash; no build-time self-check). INTERIM ONLY: the
+# module's long-term home is sidewalk-panorama-tools (Planning#57 Q3 = a, panorama-tools#276), as
+# package data; this repo's callers then import it from there and this copy goes.
+python scripts/review_sheet.py vendor ../OtherRepo/tools/review_sheet
+#   copies review_sheet.py, review_sheet.js, review_sheet_page.html and vendor/PanoImageAdjustments.js
+#   and writes REVIEW_SHEET_VENDOR.json (source repo, HEAD commit, clean in git or not, sha256 per
+#   file; vendor from a clean checkout). In the consumer repo: add `tools/review_sheet/** text eol=lf`
+#   to .gitattributes (a CRLF checkout changes the hashes), and a test that re-hashes each file
+#   against the manifest, so a local edit fails CI instead of drifting; re-vendor to update.
+#
+# ARCHIVE a finished GT effort (Jon's rule: archive what cannot be rebuilt): copy the page bundle
+# (index.html, img/, pano/, the build or selection record) and Jon's exports into the archive
+# folder, then write a manifest beside them:
+#   cd <archive>/<effort> && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+#   sha256sum -c SHA256SUMS      # verify after the copy
+#
+# TILT SHEET (#223), the first sheet, a binary fallen-rig check: are Mapillary panos with a
+# placeholder (level to 1e-6 deg) or over-tilt pose clearly tilted or broken in the image? Verdicts
+# fine ("Looks fine"), tilted ("Clearly tilted or broken"), cant_tell; slight tilts are #225's
+# (automatic estimator). At Jon's request this replaced a three-level rating (level, slight_tilt,
+# strong_tilt, cant_tell); answers made under it are aliased (level and slight_tilt -> fine,
+# strong_tilt -> tilted), with the same storage key. select reads the nine Mapillary runs' local
+# results.jsonl (refuses if any is missing) and writes docs/data/tilt_check_223/selection.csv
+# plus selection.json (seed, rule, per-run line count and sha256 of the records; a re-select
+# from changed records is refused without --accept-changed-records), both committed: 30
+# over_tilt (census), 50 placeholder (geo.is_placeholder_pose; 13 large sequences always + 18 of
+# 99 small ones, <= 2 panos each, inclusion weight per row), 15 control (ordinary pose under 15
+# deg) and 5 control_tilted (ordinary poses with a high SfM tilt, 15-40 deg: they test whether SfM
+# tilt shows in the image, not a miss rate, since a high SfM tilt does not prove a tilted image).
+# Neither control stratum has a known answer: score both by their recorded SfM tilt band
+# (sfm_tilt_deg), not as "level expected". fetch downloads each card's whole equirect (img/,
+# 1024x512), its look-around file (pano/, 2048 wide) and the reference panorama (reference/;
+# laurens 605609095941616, never a card, though two cards share its sequence: flag them in the
+# analysis); needs MAPILLARY_ACCESS_TOKEN (env or the checkout's
+# .env, never printed).
+# Only a Graph API 400/404 marks a pano unavailable (an image 404 is an expired signed URL: retry).
+# A pano Mapillary no longer serves goes into unavailable.txt (committed): re-run select, which
+# replaces it within its own sequence or stratum, then fetch. page refuses until every selected
+# pano is fetched, then renders from the local pano files (no network) each card's image: four
+# 90-degree level views (front/right/back/left, 4 x 320 px) with cyan plumb lines every 50 px and
+# a red mid-height horizon (grid/), plus the reference strip: the reference panorama rolled 0, 2,
+# 5, 10, 20, 45 and 90 deg, drawn the same way: up to 10 deg captioned "looks fine", from 20 deg
+# "clearly tilted". The decision rule: if you have to study it, it looks fine. The zoom view has the same grid over
+# the look-around. Score per run and with the weights (later, under #223): not a simple sample.
+python scripts/tilt_review_sheet.py select --runs-root /path/to/main/checkout/runs
+python scripts/tilt_review_sheet.py fetch
+python scripts/tilt_review_sheet.py page      # -> docs/data/tilt_check_223/index.html (open in a browser)
+```
+
+## NoSidewalk stretch review sheet (#220)
+
+```bash
+# Jon's blind review of amendment B1's 98 stretches (docs/nosidewalk-side-intervals-eval.md, amendments B1
+# and B3; design: docs/nosidewalk-review-sheet-design.md). One local page per rater on the review-sheet
+# module, 2-5 photos per card aimed along the stretch, gates A and B drawn on the photos, a minimap. Zero
+# spend, no network but Pannellum on first look-around. The bundle (runs/_review/ns_stretch_220/,
+# ..._practice/ for --practice) is git-ignored; plan refuses one git would track. Only the main bundle's
+# build.json and score.json are copied to docs/data/ns_stretch_220/ (no pano id, face id or group).
+# First, on recycle, the size of each candidate's file in the store the worker will read (JPEG headers only;
+# ids: one pano id per line). A 13312 x 6656 file of a pano recorded as 16384 x 8192 is the top-left 13/16 of
+# its tile grid: plan keeps it as 'padded' (black frame, flagged padded_photo, no photo over 25% black, full
+# panos first); any other size mismatch is dropped.
+python3 ns_stretch_render.py --census /scratch/<user>/ns_dims.txt --ids <pano ids> \
+    --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh
+python scripts/ns_stretch_review.py plan --key <cards_key.json> --streets <streets.geojson.gz> \
+    --panos <panos.json> --store-list <store_list.txt> --store-dims <ns_dims.txt> \
+    [--seen-before c001,c002] [--practice] [--replace-pages]
+#   Every input is pinned by sha256 (the key and the --store-dims census only for the main bundle).
+#   A re-plan with the same cards, render jobs and rubric (e.g. a new --seen-before) keeps the render
+#   and page records. A plan that would change any of them refuses, writing nothing, while a page is
+#   built; --replace-pages goes ahead, drops the records and renames each void index__<rater>.html
+#   to .void.html.
+# Photos: on recycle, with the standalone worker (numpy + Pillow only; selftest proves it renders the
+# repo's bytes). It stamps --out with the jobs file's sha256 and refuses other jobs: use a fresh --out.
+# Output made before the stamp existed: write the sha256 of the render_jobs.json it was rendered from as
+# the only line of <out>/jobs.sha256, then ingest (ingest's refusal prints the hash).
+nice -n 10 python3 ns_stretch_render.py --jobs render_jobs.json \
+    --store /projects/makeabilitylab/sidewalk_panos/Panoramas/columbus-oh --out /scratch/<user>/ns_out --workers 8
+python scripts/ns_stretch_review.py render --ingest <the worker's --out, pulled back>   # or --store <local store>
+#   render checks every file before it changes the bundle. Other images void the pages; the same images
+#   (e.g. the same output ingested again) keep them.
+python scripts/ns_stretch_review.py page --rater jonf        # -> <bundle>/index__jonf.html
+python scripts/ns_stretch_review.py score --rater jonf [--interim]
+# After PR 234's readout fix: B1's precision re-score from the committed D1/D2 answers (no bundle needed)
+python scripts/ns_stretch_review.py rescore --face-readout docs/overnight/data/nosidewalk_side_intervals_eval/face_readout.csv \
+    --face-readout docs/overnight/data/nosidewalk_side_intervals_eval/face_readout_inclusive.csv \
+    --out docs/data/ns_stretch_220/rescore_pr234.json
+#   reads the newest <bundle>/<sheet>__jonf__<YYYY-MM-DD_HHMM>.json (move the download there), else the
+#   older verdicts__jonf.json; --verdicts PATH overrides.
+python scripts/ns_stretch_review.py selftest [--pano <a local store jpg>]
+#   page refuses a cards.json, image set or rubric other than the ones plan and render recorded, missing
+#   planned images, and files the plan does not name (delete an OS file such as Thumbs.db). The items hash (the storage key) binds the rater, the rubric, cards.json and
+#   the images, not the commit, so a page rebuilt after a code fix keeps its ratings. score, though,
+#   compares the export's whole meta (commit included) with build.json's page: after any page rebuild,
+#   reload the page and export again before scoring. score refuses a practice bundle, another sheet, a
+#   changed key, unknown answers, and undecided cards without --interim (never published; shares not
+#   printed). The precision re-score carries `applies`: it is a B1 result only when D1 reads as correct
+#   detections.
 ```
 
 ## Crosswalk detector (second label type)
@@ -1578,6 +1856,118 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 # SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond
+```
+
+## Crosswalk harvest training labels
+
+Rules, schema, counts and hashes: [crosswalk-harvest-labels.md](crosswalk-harvest-labels.md) (#244). CPU
+only (klone: `sbatch`, never a login node). Every path comes from the CLI; `--root` is the harvest root
+and the other inputs default to its layout (`opus/cards.csv`, `opus/panos.csv`,
+`opus/results/mlyh_claude-opus-5-5.jsonl`, `train/records.jsonl`, `train/dets_s4.jsonl`,
+`train/vistas/train/`, `vectors/<area>/inventory.geojson`, `selection/sealed_ids.txt`, `PLAN.md`).
+
+```bash
+# SMOKE: the first 50 panos by id. --out must not exist; a build is never overwritten.
+python scripts/harvest_labels.py --root <harvest root> --out <out>/smoke50 --limit 50
+
+# BUILD 1 (before Jon rates). --trainer-py runs the pinned RampNet trainer's own validators
+# (supervision_mode, supervision_ignore_boxes, supervision_negative_points, lifted out of train.py
+# with ast; train.py itself is never imported) over every rampnet/*.json and records its sha256.
+# --expect-sha256 NAME=HASH refuses a changed input (names as in MANIFEST.json "inputs", including
+# vistas, the hash of the grids' VISTAS_SHA256SUMS, checked once the grids are read).
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 \
+    --trainer-py <RampNet>/stage_two/train.py --expect-projections 3445 \
+    --expect-sha256 plan=<PLAN.md sha256>
+
+# Rebuild and compare (byte for byte, through SHA256SUMS):
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 --trainer-py <...> --check
+
+# SHEETS. A: the held inventory cards (Opus not_crosswalk on a qualifying piece), from build 1.
+# B: a seeded 50 of the crosswalk_no_inventory cards; draw-j4 writes the ids once, before rendering.
+python scripts/harvest_review_sheet.py sheet-a --labels-dir <out>/build1 --store-dir <harvest root>/train/store --out <sheets>/a
+python scripts/harvest_review_sheet.py draw-j4 --labels-dir <out>/build1 --out <sheets>/b/draw_j4.json
+python scripts/harvest_review_sheet.py sheet-b --draw <sheets>/b/draw_j4.json --opus-items <harvest root>/opus/items.jsonl --out <sheets>/b
+python scripts/harvest_review_sheet.py score --export <harvest_j4_244_verdicts.json>   # precision, Wilson 95%
+
+# BUILD 2: Jon's sheet A export. Its sheet slug and items hash must match this build's held pieces
+# (sheet ids are <card_id>.<piece hash>, so a changed piece refuses);
+# crosswalk -> positive (why jon_review), everything else stays ignore. New --out, own manifest.
+python scripts/harvest_labels.py --root <harvest root> --out <out>/build2 \
+    --ratings <harvest_j2_244_verdicts.json> --trainer-py <...>
+```
+
+Refusals: a path with a `sealed` component, a record whose split is not `train`, a pano in
+`sealed_ids.txt`, a missing / duplicate / unknown Opus verdict or reason, a frozen `vistas_xw_002`
+that the grid does not reproduce, a recomputed projection count or position that differs from
+`panos.csv` / `cards.csv`, a det or vis card within 0.03 of any projection, and a negative within
+the trainer's 0.05 of a positive.
+
+## Crosswalk harvest label set L2
+
+`scripts/harvest_promote.py` (#247): a post-pass over a finished `harvest_labels.py` build (L1) that
+adds the paint-backed `crosswalk_no_inventory` cards as positives (L2). The rule, its clarifications
+and the assertions are in [crosswalk-harvest-labels.md](crosswalk-harvest-labels.md#amendment-l2-dated-2026-12-16-promoting-the-paint-backed-crosswalk_no_inventory-cards-247).
+CPU only (klone: `sbatch`). Run it from the builder's commit: it refuses if `harvest_labels.py`
+differs from the file that made the base build. Five pins are required.
+
+```bash
+PINS="--expect-sha256 base=<sha256 of <L1>/SHA256SUMS> --expect-sha256 sheet_b=<export sha256> \
+      --expect-sha256 sheet_b_draw=<draw_j4.json sha256> --expect-sha256 amendment=<sha256> \
+      --expect-sha256 clarifications=<sha256>"
+IN="--base-build <L1> --root <harvest root> --sheet-b <harvest_j4_244_verdicts.json> \
+    --sheet-b-draw <draw_j4.json> --amendment <amendment.md> --clarifications <DECISIONS.md>"
+
+# Counts only (steps 1-4): counts.promotion and the duplicate diagnostics under both readings
+# (plain split and the proposed merge). Writes nothing.
+python scripts/harvest_promote.py $IN $PINS --counts-only
+
+# Build L2. --out refuses unless both radii are given (the duplicate rule is pending): 0 0 is the
+# plain split, 0.05 0.05 the proposal. --count-window defaults to the pre-registered 900 1208
+# promoted cards. --trainer-py as in the builder. An existing <out>.partial refuses (never deleted).
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <RampNet>/stage_two/train.py
+
+# Rebuild and compare (same radii):
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <...> --check
+```
+
+## Crosswalk gate on GSV: prospective test (Teaneck, St. Louis)
+
+Pre-registration, result and full replication (with the lab-share archive's path and sha256):
+[crosswalk_gsv_test_20261208/RESULTS.md](crosswalk_gsv_test_20261208/RESULTS.md).
+
+```bash
+# GSV E1 TEST (2026-12-08/09). draw_areas.py drew the areas (seed 20261208; --citywide-cells = St.
+# Louis's Amendment 1); gsv_test.py `sample` drew 80 + 10 cards per city, `fetch` built the
+# candidates CSV for RampNet's score_274.py cards page, `freeze` read the merged gate files
+# (Amendment 2), `table`/`human` give the city-wide and exploratory human-label numbers. The
+# gate files came from scripts/build_crosswalk_gate.py at adcf2b21 (klone/gsv_gate.sbatch).
+# NOT USED for any reported number (pre-Amendment-2 path): klone/gsv_e1.sbatch, `gsv_test.py
+# points`, the --e1 options, and overnight vistas_pano_gate.py --fetch-gsv.
+# Offline from committed files: score.py reproduces score.json byte for byte (its
+# precision_e1_unsure_as_no is a not-pre-registered worst case); figures.py draws fig_precision.
+D=docs/crosswalk_gsv_test_20261208
+python scripts/crosswalk_gsv_test_20261208/score.py --freeze $D/e1_freeze_gsv_2026-12-08.json \
+    --ratings teaneck=$D/ratings_teaneck.csv --ratings st-louis=$D/ratings_st-louis.csv --out $D/score.json
+python scripts/crosswalk_gsv_test_20261208/figures.py --dir $D
+```
+
+## Overnight Crosswalk study (E1 to E5, 2026-12-08)
+
+Results, the map from the hand-off's scratch names to the committed files, and what was not
+committed: [overnight_crosswalk_20261208/RESULTS.md](overnight_crosswalk_20261208/RESULTS.md)
+(preface). Inputs (Jon's Juneau votes, run files, marks, Graph API caches) are not in the repo,
+so these scripts document how each committed JSON was made; they do not rerun offline.
+
+```bash
+# E1 vistas_pano_gate.py (GPU; the segmenter gate, superseded in the send path by
+#    scripts/build_crosswalk_gate.py) + e1_score.py.  E2 static_breaker.py, e2_juneau.py,
+#    e2_report.py, e2_corroboration_sample.py.  E3 e3_recall.py.  E4 e4_gemini_marks.py,
+#    e4_placebo.py.  E5 rig_scout.py, densest_core.py, e5_aggregate.py.  Day 2 day2_freeze.py,
+#    day2_city_table.py.  Shared Juneau weighting: juneau_scoring.py.  klone/: the sbatch files.
+# Each script's docstring gives its exact usage, e.g.:
+python scripts/overnight_20261208/e1_score.py <e1 out dir> <votes csv> <juneau_probe.json> <out.json>
 ```
 
 ## Tests

@@ -1,0 +1,9 @@
+{
+ "page": "nosidewalk_sides_208_adjudicate",
+ "exported": "2026-12-09T23:16:45.849Z",
+ "n_items": 2,
+ "verdicts": {
+  "laurens:3242": "left",
+  "laurens:964": "right"
+ }
+}
