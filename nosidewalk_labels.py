@@ -246,18 +246,22 @@ def label_points(ref, profs, params, tags=None):
     return sorted(kept, key=lambda q: (q['seg'], q['side'], q['s']))
 
 
-def assign_hosts(points, views, panos, params):
+def assign_hosts(points, views, panos, params, settle=None):
     """(hosted points, unhosted points). A point's host is a panorama whose own view of that side also
     says "no sidewalk" and whose view (90 degrees wide) contains the point, within reach: the newest capture month, then the nearest along the street.
 
     The pixel is the inverse of the SERVER's placement (``ps_placement``: its camera height, not ours),
-    so the label lands on the map where the point is. ``panos``: {pano_id: pano block}."""
+    so the label lands on the map where the point is. ``panos``: {pano_id: pano block}.
+
+    ``settle(view, rel_deg, range_m)`` (``nosidewalk_ground.Settler``), when given, returns (range or None, status):
+    the first host in that order showing usable ground takes the label there, else the first showing a road edge
+    ('edge'), and a label whose hosts all show neither stays where it was with ``ground`` = 'flagged'."""
     by = defaultdict(list)
     for v in views:
         by[(v['seg'], v['side'])].append(v)
     hosted, lost = [], []
     for p in points:
-        best = None
+        hosts = []
         for v in by[(p['seg'], p['side'])]:
             gap = abs(v['s'] - p['s'])
             if gap > params.host_reach_m or v['p'] <= params.tau:
@@ -267,14 +271,36 @@ def assign_hosts(points, views, panos, params):
                                           camera_height=ps_placement.CAMERA_HEIGHT_M)
             if pr is None or not params.host_range_m[0] <= pr.range_m <= params.host_range_m[1]:
                 continue
-            if abs(geo.norm_deg((pr.x_norm - 0.5) * 360 - v['yaw'])) > HALF_VIEW_DEG:
+            rel = geo.norm_deg((pr.x_norm - 0.5) * 360 - v['yaw'])
+            if abs(rel) > HALF_VIEW_DEG:
                 continue
-            key = (str(pano.get('capture_date') or ''), -round(gap, 3), v['pano_id'])
-            if best is None or key > best[0]:
-                best = (key, pr)
-        if best is None:
+            hosts.append((str(pano.get('capture_date') or ''), -round(gap, 3), v['pano_id'], v, pr, rel))
+        if not hosts:
             lost.append(p)
             continue
-        hosted.append({**p, 'pano_id': best[0][2], 'x': best[1].x_norm % 1.0, 'y': best[1].y_norm,
-                       'range_m': best[1].range_m})
+        hosts.sort(key=lambda h: h[:3], reverse=True)
+
+        def label(h, **extra):
+            return {**p, 'pano_id': h[2], 'x': h[4].x_norm % 1.0, 'y': h[4].y_norm, 'range_m': h[4].range_m, **extra}
+        if settle is None:
+            hosted.append(label(hosts[0]))
+            continue
+        found = None
+        for h in hosts:
+            d, status = settle(h[3], h[5], h[4].range_m)
+            if d is not None and (found is None or status != 'edge'):
+                found = h, d, status
+                if status != 'edge':
+                    break
+        if found is None:
+            hosted.append(label(hosts[0], ground='flagged', host_changed=False))
+            continue
+        h, d, status = found
+        q = label(h, ground=status, host_changed=h is not hosts[0])
+        if d != h[4].range_m:
+            pano = panos[h[2]]
+            b = math.radians(pano['camera_heading'] + (q['x'] - 0.5) * 360)
+            q['lat'], q['lng'] = geo.LocalFrame(pano['lat'], pano['lng']).to_latlng(d * math.sin(b), d * math.cos(b))
+            q['y'], q['range_m'] = 0.5 + math.atan2(ps_placement.CAMERA_HEIGHT_M, d) / math.pi, d
+        hosted.append(q)
     return hosted, lost

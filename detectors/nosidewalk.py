@@ -29,6 +29,33 @@ _MEAN = np.array([.485, .456, .406], np.float32)
 _STD = np.array([.229, .224, .225], np.float32)
 
 
+SEGMENTER_REVISION = '4772b6bf101d91f2534c106dc524d906aeb3c68a'   # facebook/mask2former-swin-large-mapillary-vistas-semantic
+
+
+class VistasSegmenter:
+    """Mapillary Vistas class index per pixel of one ``lateral_view``, for ``nosidewalk_ground``."""
+
+    def __init__(self, model_dir):
+        import torch
+        from transformers import AutoImageProcessor, Mask2FormerForUniversalSegmentation
+        self.torch = torch
+        self.device = 'cuda' if torch.cuda.is_available() else 'cpu'
+        self.proc = AutoImageProcessor.from_pretrained(model_dir, local_files_only=True)
+        self.net = Mask2FormerForUniversalSegmentation.from_pretrained(
+            model_dir, local_files_only=True).to(self.device).eval()
+        self.names = {int(k): v for k, v in self.net.config.id2label.items()}
+
+    def __call__(self, view):
+        from PIL import Image
+        q = self.proc(images=[Image.fromarray(view)], return_tensors='pt', do_resize=False)
+        with self.torch.inference_mode():
+            o = self.net(pixel_values=q['pixel_values'].to(self.device), pixel_mask=q['pixel_mask'].to(self.device))
+            s = self.torch.einsum('bqc,bqhw->bchw', o.class_queries_logits.softmax(-1)[..., :-1],
+                                  o.masks_queries_logits.sigmoid())
+            s = self.torch.nn.functional.interpolate(s, size=view.shape[:2], mode='bilinear', align_corners=False)
+        return s[0].argmax(0).to(self.torch.uint8).cpu().numpy()
+
+
 class NoSidewalkDetector:
     """The registry's entry for NoSidewalk. It exists to refuse a per-pano run with a useful message."""
 

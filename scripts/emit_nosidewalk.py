@@ -34,10 +34,12 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 sys.path.insert(0, str(ROOT))           # first: scripts/position_check.py is a shim of the root module
 
 import main as labeler                        # noqa: E402
+import nosidewalk_ground                      # noqa: E402
 import nosidewalk_labels as nl                # noqa: E402
 import position_check                         # noqa: E402
 from detectors import DEFAULT_BORDER, registry  # noqa: E402
 from detectors.checkpoints import provenance_for_checkpoint, sha256_hex  # noqa: E402
+from detectors.nosidewalk import SEGMENTER_REVISION  # noqa: E402
 
 SCORE_FIELDS = ('pano_id', 'seg', 'side', 'p')
 LABEL_FIELDS = ('pano_id', 'seg', 'side', 's', 's0', 's1', 'verdict', 'confidence', 'lat', 'lng', 'x', 'y',
@@ -108,7 +110,38 @@ def score_views(views, path, args):
     return missing
 
 
-def emit(records, coords, tags, scores, params):
+def settler(args, out, ids):
+    """nosidewalk_ground.Settler over ``out/seg/<pano>_<street>_<side>.png``, segmenting a view the first time
+    it is asked for. None without ``--segmenter``."""
+    if not args.segmenter:
+        return None
+    if not args.panos:
+        raise SystemExit('--segmenter needs --panos')
+    if SEGMENTER_REVISION not in Path(args.segmenter).resolve().name:
+        raise SystemExit(f'--segmenter must be the snapshot directory of revision {SEGMENTER_REVISION}')
+    import numpy as np
+    from PIL import Image
+    from detect_from_store import jpg_path, store_layout
+    from detectors.nosidewalk import VistasSegmenter, lateral_view
+    net, cache, layout = VistasSegmenter(args.segmenter), out / 'seg', store_layout(args.panos, ids)
+    cache.mkdir(exist_ok=True)
+
+    def seg_of(v):
+        png = cache / f"{v['pano_id']}_{v['seg']}_{v['side']}.png"
+        if not png.exists():
+            try:
+                im = Image.open(jpg_path(args.panos, layout, v['pano_id'])).convert('RGB')
+            except (OSError, SyntaxError):
+                return None
+            im = im.resize((4096, 2048), Image.BICUBIC) if im.width > 4096 else im
+            tmp = png.with_suffix('.tmp')
+            Image.fromarray(net(lateral_view(np.asarray(im).astype(np.float32), v['yaw']))).save(tmp, 'PNG')
+            tmp.replace(png)
+        return np.asarray(Image.open(png))
+    return nosidewalk_ground.Settler(seg_of, net.names)
+
+
+def emit(records, coords, tags, scores, params, settle=None):
     """(hosted labels, unhosted points, scored views, profiles) from the run's records and view scores."""
     ref = nl.gg.RefSegments(coords)
     views = []
@@ -118,17 +151,17 @@ def emit(records, coords, tags, scores, params):
             views.append({**v, 'p': p})
     profs = nl.profiles(views, ref, params)
     points = nl.label_points(ref, profs, params, tags)
-    hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params)
+    hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params, settle)
     return hosted, lost, views, profs
 
 
-def result_lines(records, hosted, views, provenance, params):
+def result_lines(records, hosted, views, provenance, params, frame=nl.FRAME):
     """One multi-type record per panorama that was looked at, in the source file's order."""
     looked = {v['pano_id'] for v in views}
     by = {}
     for p in hosted:
         by.setdefault(p['pano_id'], []).append((p['x'], p['y'], p['confidence'], registry.NO_SIDEWALK))
-    marks = {registry.NO_SIDEWALK: {labeler.RECORD_DECODE_KEY: nl.FRAME, labeler.RECORD_BORDER_KEY: DEFAULT_BORDER,
+    marks = {registry.NO_SIDEWALK: {labeler.RECORD_DECODE_KEY: frame, labeler.RECORD_BORDER_KEY: DEFAULT_BORDER,
                                     labeler.STORAGE_FLOOR_KEY: params.tau}}
     for r in records:
         pid = r['pano']['panorama_id']
@@ -145,6 +178,8 @@ def main():
     ap.add_argument('--checkpoint', required=True, help='the student heads (probe_feats1024.pt)')
     ap.add_argument('--panos', help='pano store: <id[:2]>/<id>.jpg or <id>.jpg')
     ap.add_argument('--backbone', help='local facebook/dinov3-vitl16-pretrain-lvd1689m directory')
+    ap.add_argument('--segmenter', help='local Mask2Former-Vistas snapshot: move each dot onto visible ground '
+                                        '(nosidewalk_ground.py); without it the pixel comes from the map alone')
     ap.add_argument('--osm', help='OSM streets payload (default: the run dir\'s osm_streets.json)')
     ap.add_argument('--batch', type=int, default=8, help='panoramas per forward pass (two views each)')
     ap.add_argument('--workers', type=int, default=8)
@@ -168,13 +203,14 @@ def main():
         raise SystemExit(f'{out} already holds a results.jsonl this command did not make; use a new --out')
     if mpath.exists() and json.loads(mpath.read_text())['nosidewalk']['source'] != source:
         raise SystemExit(f'{out} was made from other inputs; use a new --out')
+    frame = nosidewalk_ground.FRAME if args.segmenter else nl.FRAME
     old = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
     manifest = {'run_name': out.name, 'created_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
                 **{k: old[k] for k in ('source_geojson', 'area_hash', 'imagery_source', 'mapillary_position')
                    if k in old},
                 **labeler._manifest_model_blocks({registry.NO_SIDEWALK: provenance}),
                 'nosidewalk': {'status': 'PROPOSAL, dry run only', 'source': source, 'params': asdict(params)}}
-    manifest['models'][registry.NO_SIDEWALK].update({labeler.RECORD_DECODE_KEY: nl.FRAME,
+    manifest['models'][registry.NO_SIDEWALK].update({labeler.RECORD_DECODE_KEY: frame,
                                                      labeler.STORAGE_FLOOR_KEY: params.tau})
     labeler.save_manifest(mpath, manifest)
     shutil.copyfile(run / 'area.geojson', out / 'area.geojson')
@@ -184,21 +220,25 @@ def main():
     missing = score_views(plan, out / 'view_scores.csv', args)
     if missing:
         print(f'WARNING: {len(missing)} panoramas have no readable image in the store; their sides go unseen')
-    hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params)
+    hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params,
+                                      settler(args, out, [v['pano_id'] for v in plan]))
     if not views:
         raise SystemExit('no usable side view: nothing written (check --results, the streets and the store)')
     tmp = out / 'results.jsonl.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        for n, line in enumerate(result_lines(records, hosted, views, provenance, params), 1):
+        for n, line in enumerate(result_lines(records, hosted, views, provenance, params, frame), 1):
             f.write(json.dumps(line) + '\n')
     tmp.replace(out / 'results.jsonl')
     with open(out / 'labels.csv', 'w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, LABEL_FIELDS, extrasaction='ignore')
+        w = csv.DictWriter(f, LABEL_FIELDS + (('ground', 'host_changed') if args.segmenter else ()), extrasaction='ignore')
         w.writeheader()
         w.writerows(hosted)
     verdicts = Counter(nl.stretches(p, params)['verdict'] for p in profs.values())
     manifest['nosidewalk'].update(views=len(views), panos=n, panos_without_image=len(missing), labels=len(hosted),
                                   points_without_host=len(lost), side_verdicts=dict(verdicts))
+    if args.segmenter:
+        manifest['nosidewalk'].update(segmenter_revision=SEGMENTER_REVISION, ground=dict(Counter(p['ground'] for p in hosted)),
+                                      host_changed=sum(p['host_changed'] for p in hosted))
     labeler.save_manifest(mpath, manifest)
     print(json.dumps({k: v for k, v in manifest['nosidewalk'].items() if k not in ('source', 'params')}))
     print(f'-> {out / "results.jsonl"}. Check it: python send_to_ps.py {out / "results.jsonl"} --dry-run')

@@ -1615,7 +1615,8 @@ python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <sto
 # (both on klone; the module checks each file's sha256). --results = the file PS received. Resumable; with
 # view_scores.csv complete it runs on the CPU without --panos/--backbone.
 python scripts/emit_nosidewalk.py runs/juneau --results results.check.jsonl --panos <store>/juneau-ak \
-    --checkpoint probe_feats1024.pt --backbone <dinov3-vitl16-pretrain-lvd1689m dir> --out runs/juneau_nosidewalk
+    --checkpoint probe_feats1024.pt --backbone <dinov3-vitl16-pretrain-lvd1689m dir> --out runs/juneau_nosidewalk \
+    --segmenter <mask2former-swin-large-mapillary-vistas-semantic snapshot dir>   # optional: dots on visible ground
 python send_to_ps.py runs/juneau_nosidewalk/results.jsonl --dry-run
 # Label-level scoring on Laurens (development data) from cached view scores (CSV view_id,p_missing).
 python scripts/nosidewalk_label_eval.py --scores stored_view_scores.csv --results results.raw.jsonl --out <dir>

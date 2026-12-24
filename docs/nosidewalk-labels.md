@@ -77,6 +77,32 @@ No NoSidewalk labels exist there, so the check, written down before any score wa
 | none | 13 | 3,232 | 85.5% [61.1, 96.4] | 5.75 |
 | no tag | 91 | 20,432 | 54.1% [44.6, 63.7] | 3.56 |
 
-Claude also looked at 48 random labels (not ground truth): none on the wrong side and none beside a plainly visible
-sidewalk, though in several a parked car or the capture car's roof hides the strip that matters. About a quarter of the
-dots sat on a wall, building, guardrail or treetop, because the point assumes flat ground and Juneau is steep.
+Claude also looked at 48 random labels from the map-only placement (not ground truth): none on the wrong side and none
+beside a plainly visible sidewalk, though in several a parked car or the capture car's roof hides the strip that matters.
+
+## Dots on visible ground (`--segmenter`)
+
+The map-only pixel assumes flat ground, so in steep Juneau half the dots land on a wall, building, rail or plants. With
+`--segmenter`, `nosidewalk_ground.py` reads a Mapillary Vistas segmentation of the hosting view along the dot's
+bearing: keep a dot already on ground; else the nearest strip of ground, toward the road first; else the line where the
+road meets plants, a wall or a rail ("edge"). The first host in the usual order showing ground wins, then the first showing
+an edge. If none does (mostly parked cars, or a mapped centreline so far off that the road edge would fall within
+1.5 m of it), the label stays put and `labels.csv` says `flagged`. No label is dropped. The idea of reading the
+road edge from the image comes from the NoCurbRamp "rule D" work.
+
+The server computes the map position from the pixel, so the label moves on the map too, along its bearing only.
+
+The rule was designed on half of Juneau's streets and frozen. Then a blind model read (Claude Fable, not ground truth)
+judged 200 labels from the other 44 streets (40 of them in the sample) once, both placements, shuffled:
+
+| held-back half, n 200 | map only | with segmenter | difference |
+|---|---|---|---|
+| on ground beside the road | 34.0% [27.3, 41.5] | 66.0% [56.3, 74.2] | +32.0 [23.1, 39.6] |
+| wall, building, plants, rail | 50.0% | 22.0% | -28.0 [-35.4, -19.1] |
+| roadway or vehicle | 16.0% | 12.0% | -4.0 [-8.5, +0.8] |
+| on ground, the 152 not flagged | 41.4% | 83.6% [76.4, 89.7] | +42.1 [31.3, 51.6] |
+
+66 labels got better and 2 got worse. Over all 1,002 labels 211 are flagged; only 10% of flagged ones sit on ground.
+On Laurens, precision (0.881 / 0.835) and recall where seen (0.794 / 0.910) do not change when recomputed from
+the moved positions, no label changes side, and the distance from the centreline stays about 1.7 m more than the nearest expert label's
+(median difference 1.73 to 1.47 m on Mapillary, 1.70 to 1.72 m on GSV). Laurens is flat: 81 to 87% of its dots are kept where they were.

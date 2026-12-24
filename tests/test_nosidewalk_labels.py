@@ -3,9 +3,11 @@ point, the record PS would get, and the block on sending it."""
 import json
 import math
 
+import numpy as np
 import pytest
 
 import geo
+import nosidewalk_ground as ng
 import nosidewalk_labels as nl
 import ps_placement
 import send_to_ps
@@ -162,6 +164,28 @@ def test_command_end_to_end_from_cached_scores(tmp_path, monkeypatch):
                           capture_output=True, text=True, cwd=tmp_path)
     assert done.returncode == 0, done.stderr
     assert sum(len(json.loads(x)['detections']) for x in (out / 'results.jsonl').read_text().splitlines()) == 5
+
+
+def test_dots_move_to_visible_ground_and_the_map_follows():
+    """Road to 4 m from the camera, a verge to 5 m, a wall behind: every dot goes to the verge, on its own side."""
+    recs, streets = _records(range(2, 60, 5)), {'a': _street((0, 0), (60, 0))}
+    before, _, views = _run(streets, recs, lambda seg, side, s: .9 if side == 1 else .1)
+    names = {0: 'Wall', 1: 'Terrain', 2: 'Road', 3: 'Car'}
+    seg = np.zeros((1024, 1024), np.uint8)
+    seg[ng.view_pixel(0, ng.depression(5))[1]:], seg[ng.view_pixel(0, ng.depression(4))[1]:] = 1, 2
+    panos = {r['pano']['panorama_id']: r['pano'] for r in recs}
+    pts = [{k: v for k, v in p.items() if k not in ('pano_id', 'x', 'y', 'range_m')} for p in before]
+    after, lost = nl.assign_hosts(pts, views, panos, P, ng.Settler(lambda v: seg, names))
+    assert not lost and len(after) == len(before) and {p['ground'] for p in after} == {'moved'}
+    for p, q in zip(before, after):
+        assert q['x'] == p['x'] and q['range_m'] < p['range_m']
+        pano = panos[q['pano_id']]
+        lat, lng = ps_placement.label_latlng(pano['lat'], pano['lng'], q['x'] * 11000, q['y'] * 5500, 11000, 5500,
+                                             pano['camera_heading'])
+        assert geo.haversine_m(lat, lng, q['lat'], q['lng']) < 0.05        # where the server will put it
+    # Nothing but a parked car in view: the label stays where it was, flagged.
+    flagged, _ = nl.assign_hosts(pts, views, panos, P, ng.Settler(lambda v: np.full((1024, 1024), 3), names))
+    assert [(p['x'], p['y'], p['ground']) for p in flagged] == [(p['x'], p['y'], 'flagged') for p in before]
 
 
 def test_record_and_payload(results_file):
