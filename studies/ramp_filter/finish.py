@@ -26,6 +26,6 @@ z = norm.ppf(.975)
 def wil(x, n):
     p = x / n; c = (p + z*z/2/n) / (1 + z*z/n); h = z * np.sqrt(p*(1-p)/n + z*z/4/n/n) / (1 + z*z/n); return c - h, c + h
 tot = [0, 0, 0]
-for g, x, n, a in (("ps", 2, 102, len(N)), ("ai", 2, 60, 240)):
+for g, x, n, a in (("ps", 2, 102, len(N)), ("ai", 1, 60, 240)):
     e = [x / n * a, wil(x, n)[0] * a, wil(x, n)[1] * a]; tot = [s + t for s, t in zip(tot, e)]; print(g, "available", a, "estimate %.0f [%.0f, %.0f]" % tuple(e))
 print("sum of ends: %.0f [%.0f, %.0f]" % tuple(tot))

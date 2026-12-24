@@ -7,7 +7,7 @@ needed all three clauses. The third fails, so no filter was trained, no rule was
 |---|---|---|---|
 | F1 enough rejected labels with pixels | 400 panos, 10 cities, none over half | 543 panos (638 labels), 26 cities, largest 35% | pass |
 | F2 the detector makes these mistakes | 200 | 250 peaks on people's points (released, >= 0.30) + 240 rejected AI labels | pass |
-| F3 rolled curbs can be found, outside Rio Linda | about 50, 2 cities | about 15 (7 + 8; adding interval ends 4 to 53) | **fail** |
+| F3 rolled curbs can be found, outside Rio Linda | about 50, 2 cities | about 11 (7 + 4; adding interval ends 3 to 47) | **fail** |
 
 F2 was not blind: the 240 (as 233) had been seen in an earlier doc before the rule was written.
 
@@ -15,9 +15,13 @@ F2 was not blind: the 240 (as 233) had been seen in an earlier doc before the ru
   Vancouver WA 62, Richmond 48, Juneau 24). All but 3 of the people's are on GSV; 178 of the AI's are on Mapillary. Confirmed 63,366.
 - No comment on a CurbRamp label names a rolled or mountable curb. Driveways are the named cause (644 rejected labels).
 - Blind cause reading by Claude Opus 5.6 (an opinion, not ground truth), 237 crops. On Rio Linda it found 17 of 20 rolled corners and
-  cleared 47 of 55 others (balanced accuracy 0.85, bar 0.75). Elsewhere it called 2 of 102 and 2 of 60 rolled. Its false-alarm rate on
-  Rio Linda (8 of 55) means those 4 are also compatible with none. The 102 came from the first half of the detection run.
+  cleared 48 of 55 others (balanced accuracy 0.86, bar 0.75). Elsewhere it called 2 of 102 and 1 of 60 rolled. Its false-alarm rate on
+  Rio Linda (7 of 55) means those 3 are also compatible with none. The 102 came from the first half of the detection run.
 - Weights check: peaks equal the stored caches exactly on Rio Linda and Laurens Mapillary, both models.
+
+- Slip: 8 of the 237 codes were miscopied when saved, and this was noticed after the key was opened. They were restored from the
+  transcript of the original reading. The miscopied file gave 0.85, 2 of 102, 2 of 60 and about 15 points: the same verdict. The reads were
+  hashed and scored in one step, not committed before the key was opened.
 
 ## The bar a filter would have to beat (no training here)
 
