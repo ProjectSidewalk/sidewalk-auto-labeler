@@ -397,8 +397,9 @@ def nothing_was_saved(answer) -> bool:
     is not read as its echo.
 
     True for a connection that was never made (a connect timeout, a refused connection, a
-    failed name lookup, of the server or of a proxy) and for PS's own 500, whose transaction keeps nothing. A read
-    timeout, a dropped connection or a proxy's 5xx is False: the request may have been saved.
+    failed name lookup, of the server or of a proxy) and for PS's own 500, whose transaction
+    keeps nothing. A read timeout, a dropped connection or a proxy's 5xx is False: the request
+    may have been saved.
 
     An SSLError is True as well. It is nearly always a failed handshake, before any request
     left, but a corrupt TLS record in the reply raises it too, after PS may have saved. The
