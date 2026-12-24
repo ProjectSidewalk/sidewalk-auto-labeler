@@ -16,7 +16,7 @@ anything under MIN_SHIFT_M, and a shift by a whole block onto a parallel street.
     python scripts/position_shift_study.py runs/clovis --osm ... --out x.json --plant 0,3,5,8,10
 
 --plant moves every group by that many metres in a seeded random direction first, and reports how
-many are found. The streets file is fetched once if missing (position_check.load_or_fetch_streets).
+many are found. The streets file is fetched once if missing (position_check.fetch_osm_streets).
 """
 import argparse
 import collections
