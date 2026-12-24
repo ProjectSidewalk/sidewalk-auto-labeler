@@ -40,7 +40,7 @@ from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE,
                        beyond_range_gate, borders_in_file, decodes_in_file, on_camera_rig,
                        ps_pixel, single_border, single_decode)
 from detectors.registry import (CURB_RAMP, detections_of_type, provenance_for,
-                                record_types, spec_for, type_markers)
+                                record_types, spec_for, type_markers, DRY_RUN_ONLY)
 
 # Local secrets (e.g. PS_INTERNAL_API_KEY) from ./.env; real env vars win.
 load_dotenv()
@@ -2206,6 +2206,14 @@ def process_jsonl_file(
 
     # Fail before opening the file: a cleartext key leaks on the very first request.
     check_endpoint_security(endpoint_url, None if dry_run else api_key)
+
+    # A type that is only a proposal (#220) is never sent. No flag overrides this: approving the
+    # type means taking it out of registry.DRY_RUN_ONLY.
+    if not dry_run:
+        blocked = sorted(DRY_RUN_ONLY.intersection(file_label_types(input_file)))
+        if blocked:
+            raise ValueError(f"{input_file.name} holds {', '.join(blocked)} labels, which may only be "
+                             f"dry-run (detectors.registry.DRY_RUN_ONLY): sending them is not approved.")
 
     # A record of unknown provenance can never land (issue #39); say so before sending any.
     if not dry_run:

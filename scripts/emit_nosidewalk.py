@@ -1,0 +1,204 @@
+"""Turn a finished run into a NoSidewalk results file (#220). PROPOSAL: dry run only, sends nothing.
+
+    python scripts/emit_nosidewalk.py runs/juneau --results results.check.jsonl \\
+        --panos <store> --checkpoint probe_feats1024.pt --backbone <dinov3-vitl16 dir> \\
+        --out runs/juneau_nosidewalk
+    python send_to_ps.py runs/juneau_nosidewalk/results.jsonl --dry-run
+
+Reads the run's pano blocks (positions exactly as in ``--results``: use the file Project Sidewalk received)
+and the run's OSM streets (position_check's cache, fetched if missing), scores two side views per panorama
+on the GPU, and writes to ``--out``:
+
+- ``results.jsonl``: one line per panorama that was looked at, in the multi-type record format, with its
+  NoSidewalk labels (often none). ``send_to_ps.py`` refuses to send it (registry.DRY_RUN_ONLY).
+- ``view_scores.csv``: every view's P(no sidewalk). Appended as it goes, so a killed run resumes; with it
+  complete, ``--panos``, ``--checkpoint`` still name the model but no image is read.
+- ``labels.csv``: one row per label (map position, street, side, stretch) for review.
+- ``manifest.json``, ``area.geojson``: as any run. Run scripts/position_check.py on it as usual.
+
+Design and limits: docs/nosidewalk-labels.md. Placement logic: nosidewalk_labels.py.
+"""
+import argparse
+import csv
+import json
+import shutil
+import sys
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / 'scripts'))
+
+import main as labeler                        # noqa: E402
+import nosidewalk_labels as nl                # noqa: E402
+import position_check                         # noqa: E402
+from detectors import DEFAULT_BORDER, registry  # noqa: E402
+from detectors.checkpoints import provenance_for_checkpoint, sha256_hex  # noqa: E402
+
+SCORE_FIELDS = ('pano_id', 'seg', 'side', 'p')
+LABEL_FIELDS = ('pano_id', 'seg', 'side', 's', 's0', 's1', 'verdict', 'confidence', 'lat', 'lng', 'x', 'y',
+                'range_m')
+
+
+def read_scores(path):
+    """{(pano_id, street, side): p}; a half-written last line of a killed run is dropped."""
+    out = {}
+    if path.exists():
+        with open(path, newline='', encoding='utf-8') as f:
+            for r in csv.DictReader(f):
+                try:
+                    out[(r['pano_id'], r['seg'], int(r['side']))] = float(r['p'])
+                except (TypeError, ValueError):
+                    continue
+    return out
+
+
+def score_views(views, path, args):
+    """Fill ``path`` with every view's score, skipping those already there. Returns ids with no image."""
+    import numpy as np
+    from detect_from_store import jpg_path, store_layout
+    done = read_scores(path)
+    todo = {}
+    for v in views:
+        if (v['pano_id'], v['seg'], v['side']) not in done:
+            todo.setdefault(v['pano_id'], []).append(v)
+    if not todo:
+        return set()
+    if not args.panos or not args.backbone:
+        raise SystemExit(f'{len(todo)} panoramas still need scoring: give --panos and --backbone')
+    from PIL import Image
+    from detectors.nosidewalk import NoSidewalkStudent, lateral_view
+    layout = store_layout(args.panos, list(todo))
+    model = NoSidewalkStudent(args.checkpoint, args.backbone)
+
+    def render(pid):
+        p = jpg_path(args.panos, layout, pid)
+        if not p.is_file():
+            return pid, None
+        im = Image.open(p).convert('RGB')
+        im = im.resize((4096, 2048), Image.BICUBIC) if im.width > 4096 else im     # the training width
+        a = np.asarray(im).astype(np.float32)
+        return pid, [lateral_view(a, v['yaw']) for v in todo[pid]]
+
+    # Rewrite rather than append, so a torn last line cannot corrupt the next one.
+    tmp = path.with_suffix('.tmp')
+    with open(tmp, 'w', newline='', encoding='utf-8') as f:
+        w = csv.writer(f)
+        w.writerow(SCORE_FIELDS)
+        w.writerows((*k, p) for k, p in done.items())
+    tmp.replace(path)
+    missing, ids, t0 = set(), list(todo), time.time()
+    with open(path, 'a', newline='', encoding='utf-8') as f, ThreadPoolExecutor(args.workers) as ex:
+        w = csv.writer(f)
+        for i in range(0, len(ids), args.batch):
+            got = list(ex.map(render, ids[i:i + args.batch]))
+            missing |= {pid for pid, im in got if im is None}
+            got = [(pid, im) for pid, im in got if im is not None]
+            if got:
+                ps = model.score([x for _, im in got for x in im])
+                keys = [(v['pano_id'], v['seg'], v['side']) for pid, _ in got for v in todo[pid]]
+                w.writerows((*k, round(float(p), 6)) for k, p in zip(keys, ps))
+                f.flush()
+            if i // args.batch % 50 == 0:
+                print(f'  {i + len(got)}/{len(ids)} panoramas, {time.time() - t0:.0f} s', flush=True)
+    return missing
+
+
+def emit(records, coords, tags, scores, params):
+    """(hosted labels, unhosted points, scored views, profiles) from the run's records and view scores."""
+    ref = nl.gg.RefSegments(coords)
+    views = []
+    for v in nl.plan_views(records, ref, tags, params):
+        p = scores.get((v['pano_id'], v['seg'], v['side']))
+        if p is not None:
+            views.append({**v, 'p': p})
+    profs = nl.profiles(views, ref, params)
+    points = nl.label_points(ref, profs, params, tags)
+    hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params)
+    return hosted, lost, views, profs
+
+
+def result_lines(records, hosted, views, provenance, params):
+    """One multi-type record per panorama that was looked at, in the source file's order."""
+    looked = {v['pano_id'] for v in views}
+    by = {}
+    for p in hosted:
+        by.setdefault(p['pano_id'], []).append((p['x'], p['y'], p['confidence'], registry.NO_SIDEWALK))
+    marks = {registry.NO_SIDEWALK: {labeler.RECORD_DECODE_KEY: nl.FRAME, labeler.RECORD_BORDER_KEY: DEFAULT_BORDER,
+                                    labeler.STORAGE_FLOOR_KEY: params.tau}}
+    for r in records:
+        pid = r['pano']['panorama_id']
+        if pid in looked:
+            yield labeler.build_output_line({'detections': by.get(pid, []), 'pano': r['pano'],
+                                             'type_markers': marks}, {registry.NO_SIDEWALK: provenance})
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('run_dir')
+    ap.add_argument('--results', default='results.jsonl', help='file in run_dir whose positions PS holds')
+    ap.add_argument('--out', required=True, help='new run directory')
+    ap.add_argument('--checkpoint', required=True, help='the student heads (probe_feats1024.pt)')
+    ap.add_argument('--panos', help='pano store: <id[:2]>/<id>.jpg or <id>.jpg')
+    ap.add_argument('--backbone', help='local facebook/dinov3-vitl16-pretrain-lvd1689m directory')
+    ap.add_argument('--osm', help='OSM streets payload (default: the run dir\'s osm_streets.json)')
+    ap.add_argument('--batch', type=int, default=8, help='panoramas per forward pass (two views each)')
+    ap.add_argument('--workers', type=int, default=8)
+    args = ap.parse_args()
+    run, out = Path(args.run_dir), Path(args.out)
+    if out.resolve() == run.resolve():
+        raise SystemExit('--out must be a new directory, not the source run')
+    params = nl.EmitParams(tau=registry.spec_for(registry.NO_SIDEWALK).operational_confidence)
+    provenance = provenance_for_checkpoint(sha256_hex(Path(args.checkpoint).read_bytes()),
+                                           label_type=registry.NO_SIDEWALK)
+    src = run / args.results
+    records = [json.loads(line) for line in open(src, encoding='utf-8') if line.strip()]
+    area = json.loads((run / 'area.geojson').read_text(encoding='utf-8'))
+    payload, osm_path, _ = position_check.load_or_fetch_streets(run, area, args.osm)
+    coords, tags = nl.streets_from_osm(payload)
+    out.mkdir(parents=True, exist_ok=True)
+    source = {'results': src.as_posix(), 'results_sha256': position_check.file_sha256(src),
+              'osm_sha256': position_check.file_sha256(osm_path), 'checkpoint': provenance['model_revision']}
+    mpath = out / 'manifest.json'
+    if mpath.exists() and json.loads(mpath.read_text())['nosidewalk']['source'] != source:
+        raise SystemExit(f'{out} was made from other inputs; use a new --out')
+    old = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
+    manifest = {'run_name': out.name, 'created_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
+                **{k: old[k] for k in ('source_geojson', 'area_hash', 'imagery_source', 'mapillary_position')
+                   if k in old},
+                **labeler._manifest_model_blocks({registry.NO_SIDEWALK: provenance}),
+                'nosidewalk': {'status': 'PROPOSAL, dry run only', 'source': source, 'params': asdict(params)}}
+    manifest['models'][registry.NO_SIDEWALK].update({labeler.RECORD_DECODE_KEY: nl.FRAME,
+                                                     labeler.STORAGE_FLOOR_KEY: params.tau})
+    labeler.save_manifest(mpath, manifest)
+    shutil.copyfile(run / 'area.geojson', out / 'area.geojson')
+
+    plan = nl.plan_views(records, nl.gg.RefSegments(coords), tags, params)
+    print(f'{len(records)} panoramas, {len(coords)} streets, {len(plan)} side views planned', flush=True)
+    missing = score_views(plan, out / 'view_scores.csv', args)
+    if missing:
+        print(f'WARNING: {len(missing)} panoramas have no image in the store; their sides go unseen')
+    hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params)
+    tmp = out / 'results.jsonl.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        for n, line in enumerate(result_lines(records, hosted, views, provenance, params), 1):
+            f.write(json.dumps(line) + '\n')
+    tmp.replace(out / 'results.jsonl')
+    with open(out / 'labels.csv', 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, LABEL_FIELDS, extrasaction='ignore')
+        w.writeheader()
+        w.writerows(hosted)
+    verdicts = Counter(nl.stretches(p, params)['verdict'] for p in profs.values())
+    manifest['nosidewalk'].update(views=len(views), panos=n, panos_without_image=len(missing), labels=len(hosted),
+                                  points_without_host=len(lost), side_verdicts=dict(verdicts))
+    labeler.save_manifest(mpath, manifest)
+    print(json.dumps({k: v for k, v in manifest['nosidewalk'].items() if k not in ('source', 'params')}))
+    print(f'-> {out / "results.jsonl"}. Check it: python send_to_ps.py {out / "results.jsonl"} --dry-run')
+
+
+if __name__ == '__main__':
+    main()

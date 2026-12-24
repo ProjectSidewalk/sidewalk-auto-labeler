@@ -1,0 +1,130 @@
+"""NoSidewalk labels from per-view answers (#220, proposal): placement, partial sides, one host per
+point, the record PS would get, and the block on sending it."""
+import json
+import math
+
+import pytest
+
+import geo
+import nosidewalk_labels as nl
+import ps_placement
+import send_to_ps
+from detectors import registry
+from detectors.checkpoints import KNOWN_CHECKPOINTS, provenance_for_checkpoint
+
+NS = registry.NO_SIDEWALK
+P = nl.EmitParams()
+F = geo.LocalFrame(42.84, -94.85)
+
+
+def _street(*en):
+    return [F.to_latlng(e, n) for e, n in en]
+
+
+def _records(es, n=0.0, prefix='p', date='2025-11'):
+    """Panoramas driving east along y = n, camera facing east."""
+    out = []
+    for i, e in enumerate(es):
+        lat, lng = F.to_latlng(e, n)
+        out.append({'pano': {'panorama_id': f'{prefix}{i}', 'lat': lat, 'lng': lng, 'camera_heading': 90.0,
+                             'camera_pitch': None, 'camera_roll': None, 'source': 'mapillary',
+                             'width': 5760, 'height': 2880, 'capture_date': date, 'copyright': 'x'}})
+    return out
+
+
+def _run(streets, records, answer, tags=None, params=P):
+    """(hosted, lost, views): ``answer(seg, side, s)`` stands in for the model."""
+    ref = nl.gg.RefSegments(streets)
+    views = [{**v, 'p': answer(v['seg'], v['side'], v['s'])}
+             for v in nl.plan_views(records, ref, tags or {}, params)]
+    pts = nl.label_points(ref, nl.profiles(views, ref, params), params, tags)
+    return (*nl.assign_hosts(pts, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params), views)
+
+
+def test_views_face_the_sides():
+    ref = nl.gg.RefSegments({'a': _street((0, 0), (100, 0))})
+    v = nl.plan_views(_records([50]), ref, {}, P)
+    assert {x['side']: round(x['yaw']) for x in v} == {1: -90, -1: 90}      # left = north of an eastbound street
+
+
+def test_sidewalk_that_ends_partway_is_labelled_only_where_missing():
+    """90 of 120 m have a sidewalk: a 75th-percentile pool calls the side present; the profile must not."""
+    hosted, lost, _ = _run({'a': _street((0, 0), (120, 0))}, _records(range(2, 120, 5)),
+                           lambda seg, side, s: .95 if side == 1 and s > 90 else .05)
+    assert not lost and {p['side'] for p in hosted} == {1}
+    assert len(hosted) in (2, 3) and min(p['s'] for p in hosted) > 88
+
+
+def test_one_label_per_place_on_the_right_ground():
+    """Each point has one host, points are about 12 m apart, and the SERVER's own placement of the pixel
+    lands on the point: 6 m north of the street."""
+    recs = _records(range(2, 120, 5)) + _records(range(4, 120, 5), n=1.0, prefix='q', date='2024-05')
+    hosted, _, _ = _run({'a': _street((0, 0), (120, 0))}, recs, lambda seg, side, s: .9 if side == 1 else .1)
+    s = [p['s'] for p in hosted]
+    assert len(s) == 10 and all(9 <= b - a <= 15 for a, b in zip(s, s[1:]))
+    pano = {r['pano']['panorama_id']: r['pano'] for r in recs}
+    for p in hosted:
+        q = pano[p['pano_id']]
+        assert p['pano_id'].startswith('p')          # the newer capture hosts
+        lat, lng = ps_placement.label_latlng(q['lat'], q['lng'], p['x'] * 5760, p['y'] * 2880, 5760, 2880, 90.0)
+        e, n = F.to_enu(lat, lng)
+        assert math.hypot(e - p['s'], n - 6.0) < 0.1
+
+
+def test_no_labels_in_junctions_or_between_twin_carriageways():
+    cross = {'a': _street((0, 0), (120, 0)), 'b': _street((60, -50), (60, 50))}
+    hosted, _, _ = _run(cross, _records(range(2, 120, 5)), lambda *k: .9)
+    assert hosted and all(abs(p['s'] - 60) >= P.clear_m - .1 for p in hosted if p['seg'] == 'a')
+    twin = {'a': _street((0, 0), (120, 0)), 'b': _street((120, 12), (0, 12))}
+    hosted, _, _ = _run(twin, _records(range(2, 120, 5)), lambda *k: .9)
+    assert {(p['seg'], p['side']) for p in hosted} == {('a', -1)}
+    # The same road cut into two ways is one road: the joint is not a junction.
+    joined = {'a': _street((0, 0), (60, 0)), 'b': _street((60, 0), (120, 0))}
+    hosted, _, _ = _run(joined, _records(range(2, 120, 5)), lambda *k: .9)
+    assert any(abs(p['s'] - 60) < 8 for p in hosted if p['seg'] == 'a')
+
+
+def test_unseen_is_not_missing_and_limited_access_is_skipped():
+    st = {'a': _street((0, 0), (200, 0))}
+    hosted, _, _ = _run(st, _records(range(2, 60, 5)), lambda *k: .9)
+    assert max(p['s'] for p in hosted) < 66
+    for tags in ({'highway': 'motorway_link'}, {'highway': 'trunk', 'motorroad': 'yes'}, {'foot': 'no'}):
+        assert _run(st, _records(range(2, 60, 5)), lambda *k: .9, {'a': tags})[0] == []
+    assert nl.expected({'highway': 'tertiary', 'sidewalk': 'no'}) and nl.expected({'highway': 'trunk'})
+
+
+@pytest.fixture
+def results_file(tmp_path):
+    import emit_nosidewalk as cli
+    sha = next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS)
+    recs = _records(range(2, 60, 5))
+    hosted, _, views = _run({'a': _street((0, 0), (60, 0))}, recs, lambda seg, side, s: .9 if side == 1 else .1)
+    path = tmp_path / 'results.jsonl'
+    path.write_text(''.join(json.dumps(x) + '\n' for x in cli.result_lines(
+        recs, hosted, views, provenance_for_checkpoint(sha, label_type=NS), P)))
+    return path, hosted
+
+
+def test_record_and_payload(results_file):
+    path, hosted = results_file
+    lines = [json.loads(x) for x in path.read_text().splitlines()]
+    assert len(lines) == 12 and all(registry.record_types(r) == [NS] for r in lines)
+    assert lines[0]['models'][NS]['detection_decode'] == nl.FRAME
+    sent = [send_to_ps.transform_record(r, label_type=NS) for r in lines]
+    assert {s['label_type'] for s in sent} == {NS} and sum(len(s['labels']) for s in sent) == len(hosted)
+
+
+def test_real_send_is_refused_and_dry_run_works(results_file, monkeypatch, capsys):
+    path, _ = results_file
+    monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk', lambda *a, **k: pytest.fail('sent'))
+    with pytest.raises(ValueError, match='may only be dry-run'):
+        send_to_ps.process_jsonl_file(str(path), 'https://x.example/ai/submitLabelsOnPano', 'key',
+                                      ignore_guard=True, ignore_position_check=True)
+    send_to_ps.process_jsonl_file(str(path), 'https://x.example/ai/submitLabelsOnPano', None, dry_run=True)
+    assert 'NoSidewalk' in capsys.readouterr().out
+    assert sorted(p.name for p in path.parent.iterdir()) == ['results.jsonl']
+
+
+def test_main_refuses_it_as_a_per_pano_detector():
+    with pytest.raises(SystemExit, match='emit_nosidewalk'):
+        registry.load_detectors([NS])

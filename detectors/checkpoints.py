@@ -27,7 +27,8 @@ from detectors import API_VERSION, ModelProvenanceError, ps_training_date
 
 #: model_id prefix per label type: ``<prefix>@<first 12 hex of the sha256>``. Every row PS
 #: already holds starts ``rampnet-``, which this keeps (Jon's call; PR description).
-MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk'}
+MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk',
+                   'NoSidewalk': 'nosidewalk-student'}   # proposal (#220): Jon has not picked this name
 
 #: model_repo written when an unknown checkpoint runs under --allow-unknown-model-revision.
 UNKNOWN_CHECKPOINT_REPO = 'unpublished:unknown-checkpoint'
@@ -46,6 +47,14 @@ KNOWN_CHECKPOINTS = {
                 'RampNet#274. 360,360,378 bytes. Copies: klone /gscratch/makelab/jonf/'
                 'crosswalk274/v4_s1/, lab share /projects/makeabilitylab/RampNet/archives/'
                 'stage1_crosswalk_detector_274/checkpoints/crosswalk_s4/'},
+    '5149a350f7505c2773a876b77a5cb4eb7e8a3fa87b54bf7102411e801feca817': {
+        'name': 'nosidewalk_student_v2_1024',
+        'label_type': 'NoSidewalk',
+        'training_date': '2026-12-21',
+        'model_repo': 'unpublished:sidewalk-auto-labeler#220/nosidewalk_student_v2_1024',
+        'note': 'PROPOSAL, dry run only (registry.DRY_RUN_ONLY). Three heads on frozen DINOv3 '
+                'ViT-L/16 features (detectors/nosidewalk.py), klone xwalk_push_1221/nosw_train/'
+                'probe_feats1024.pt. 3,005,629 bytes.'},
 }
 
 # The network the checkpoint is loaded into: RampNet's rampnet/model.py, vendored verbatim as

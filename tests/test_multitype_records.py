@@ -41,11 +41,11 @@ def test_curb_ramp_spec_references_the_module_constants():
     assert (s.storage_floor, s.operational_confidence, s.benchmark_confidence, s.mask_rig) \
         == (DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE, BENCHMARK_CONFIDENCE, True)
     assert (s.module, s.cls) == ('detectors.curb_ramp', 'CurbRampDetector')
-    assert list(reg.SPECS) == ['CurbRamp', 'Crosswalk']
+    assert list(reg.SPECS) == ['CurbRamp', 'Crosswalk', 'NoSidewalk']
 
 
 def test_spec_for_unknown_lists_known_types():
-    with pytest.raises(reg.UnknownLabelTypeError, match='known: Crosswalk, CurbRamp'):
+    with pytest.raises(reg.UnknownLabelTypeError, match='known: Crosswalk, CurbRamp, NoSidewalk'):
         reg.spec_for('Bollard')
 
 
@@ -302,7 +302,7 @@ def test_types_flag_parses_and_rejects_unknown(monkeypatch, capsys):
     import main
     assert main.parse_types_arg('CurbRamp') == ['CurbRamp']
     assert main.parse_types_arg('Crosswalk,CurbRamp') == ['Crosswalk', 'CurbRamp']
-    with pytest.raises(argparse.ArgumentTypeError, match='known: Crosswalk, CurbRamp'):
+    with pytest.raises(argparse.ArgumentTypeError, match='known: Crosswalk, CurbRamp, NoSidewalk'):
         main.parse_types_arg('Bollard')
     monkeypatch.setattr(sys, 'argv', ['main.py', 'x.geojson', '--types', 'Bollard'])
     with pytest.raises(SystemExit) as e:

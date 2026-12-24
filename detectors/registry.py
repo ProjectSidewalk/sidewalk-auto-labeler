@@ -41,6 +41,12 @@ from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE, BORDER_KEEP, DECODE
 
 CURB_RAMP = 'CurbRamp'
 CROSSWALK = 'Crosswalk'
+NO_SIDEWALK = 'NoSidewalk'
+
+# Types send_to_ps.py will only dry-run. NoSidewalk (#220) is a proposal: Jon has not approved a send,
+# its label quality is known only on development data, and an unvalidated AI NoSidewalk label would flip
+# a street side to "absent" in the server's own side inference (SidewalkWebpage#5279).
+DRY_RUN_ONLY = frozenset({NO_SIDEWALK})
 
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
@@ -119,6 +125,11 @@ SPECS = {
     CROSSWALK: DetectorSpec(CROSSWALK, 'detectors.crosswalk', 'CrosswalkDetector',
                             0.05, 0.23, 0.23, True, BORDER_KEEP, 5.625,
                             send_gate='crosswalk_gate_v1'),
+    # The NoSidewalk student (#220, proposal; DRY_RUN_ONLY). Not a per-pano detector: its class only
+    # refuses, and scripts/emit_nosidewalk.py writes the file. Every stored label is already placed and
+    # above the floor, so the floor and the operating point are one number (docs/nosidewalk-labels.md).
+    NO_SIDEWALK: DetectorSpec(NO_SIDEWALK, 'detectors.nosidewalk', 'NoSidewalkDetector',
+                              0.5, 0.5, 0.5, True),
 }
 
 
