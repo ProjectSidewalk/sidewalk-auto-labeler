@@ -920,6 +920,36 @@ there is.
 
 ## Step 2: Vancouver (run 2026-09-28): the gate stopped, then an amended scope was scored
 
+> **Correction (2026-12-24): the live Vancouver labels hold 1,357 duplicates.** 1,357 spots carry
+> two identical AI labels each (same pano, pixel, confidence and position): 2,714 labels on 710
+> panos. The provenance gate's report counted them; this section did not account for them. The
+> first copies date from the city's first two minutes of sending, so an interrupted send that was
+> then restarted is the likely cause (inferred from ids and times; no send log survives). Labels one
+> user placed on one pano never share a cluster, so the two copies always sit in different clusters,
+> usually at the same point, and read as fragmentation. Every arm built from the live labels below
+> holds both copies. The offline arms (one record per pano) do not.
+>
+> The 7.5 m server rule, re-run with and without the extra copy of each pair (AI labels
+> and server positions from the public API on 2026-12-24, inventory re-fetched the same day):
+>
+> | `ps @ 7.5 m`, server placement | published | with duplicates | without |
+> |---|---:|---:|---:|
+> | AI labels | 64,814 | 64,814 | 63,457 |
+> | clusters | 17,451 | 17,433 | 17,060 |
+> | near 5 m | 0.274 | 0.274 | 0.240 |
+> | near 7.5 m | 0.515 | 0.514 | 0.491 |
+> | near 12.5 m | 0.769 | 0.769 | 0.756 |
+> | inventory split r5 | 0.138 | 0.137 (1,325 / 9,695) | 0.112 (1,090 / 9,693) |
+>
+> So duplicates account for about 18% of this arm's split rate. **The fusion arms were not re-run**
+> (they need `results.jsonl`, which was not on the machine used), and their numbers below still
+> include the duplicates. **Do not quote the `fusion_server+attach` 0.120 against `ps @ 7.5 m` 0.138
+> split comparison until both arms are re-run without them.** The other live-label fragmentation and
+> split numbers below (`deployed`, `ps_repro`, the other `ps @` arms, and the `mapped` table) are
+> affected too, by amounts not measured here. The tables below are left as published. The provenance gate still
+> fails without the duplicates. Pairs, scripts and input hashes:
+> [`docs/data/vancouver_dups/`](data/vancouver_dups/README.md).
+
 Issue [#56](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/56). The runbook above
 was followed through step 4. **The gate returned STOP, and Arm Z, run after it, failed too.** Depth,
 fusion and the benchmark bundle do not depend on the gate, so they were run. On 2026-09-29 the
@@ -1131,6 +1161,8 @@ what the tables below compare against.
 
 #### (b) Fragmentation proxy (the confirmatory test)
 
+*Includes 1,357 duplicate labels; see the 2026-12-24 correction at the top of Step 2.*
+
 Share of an arm's clusters with another cluster of the same arm within r, clusters at the
 mean of their labels' server positions. 2.6 m frame for the fusion arms, from
 `runs/vancouver/ps_clustering_eval/arms.csv` (`near5`, `near7_5`, `near12_5`,
@@ -1197,6 +1229,8 @@ label for label (0.733). Richmond read 0.996 and Laurens 0.945, but the ceiling 
 `ps_repro` itself reproduces only 0.765 of `deployed`.
 
 #### Inventory placement (descriptive; `inventory_clustering.py score vancouver`)
+
+*Includes 1,357 duplicate labels; see the 2026-12-24 correction at the top of Step 2.*
 
 Visible pool 10,685 of 11,355 ramps within 20 m of one of the run's 28,830 panos; r = 5 m.
 The split rate depends on the placement frame, and which arm reads lower depends on it too.
@@ -1320,6 +1354,7 @@ Every number above that
 scores fragmentation depends on where a cluster is placed (the Vancouver split rates move from
 0.255 / 0.200 / 0.092 in the raycast frame to 0.196 / 0.138 / 0.201 / 0.120 at server placement;
 the Vancouver section's all-label table, after PR #118's re-score).
+Those rates include the 1,357 duplicate labels in the 2026-12-24 correction above.
 RampNet#224 replaces placement with membership: reviewers correct seeded clusters one
 intersection or mid-block window at a time, producing a label -> ramp assignment on the frozen
 label pull, so every arm scores against the same answer with no radius or camera height. The
