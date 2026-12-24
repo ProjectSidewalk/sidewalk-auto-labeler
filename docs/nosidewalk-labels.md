@@ -82,19 +82,27 @@ five panoramas per street are places no view reached.
 |---|---|---|---|---|---|---|---|
 | 1 per street | 7 | 107 | 12 | 0.888 | 0.136 | 85% | 1% |
 | 3 per street | 21 | 310 | 41 | 0.868 | 0.432 | 52% | 4% |
-| 5 per street | 35 | 551 | 83 | 0.849 | 0.603 | 33% | 4% |
-| one every 12 m | 40 | 691 | 100 | 0.855 | 0.765 | 15% | 5% |
-| all | 81 | 1,118 | 154 | 0.862 [0.816, 0.904] | 0.853 [0.791, 0.904] | 8% | 3% |
+| 5 per street, spread out | 35 | 551 | 83 | 0.849 | 0.603 | 33% | 4% |
+| one about every 25 m | 40 | 691 | 100 | 0.855 | 0.765 | 15% | 5% |
+| no two within 10 m | 67 | 1,007 | 149 | 0.852 | 0.836 | 9% | 3% |
+| all, about every 12 m | 81 | 1,118 | 154 | 0.862 [0.816, 0.904] | 0.853 [0.791, 0.904] | 8% | 3% |
 
 So the command uses every panorama. What this does and does not show:
 
 - The student was not trained on Laurens (its 1,000 training panoramas come from eight East Coast areas). But its training
   script printed Laurens scores and the placement rules were designed there, so these numbers may be optimistic.
 - On the same metres, more panoramas do not add false answers: 16.0% of seen metres without an expert label are called
-  missing at five per street, 15.1% with all. False labels rise from 83 to 154 because more street is seen.
+  missing at five per street, 15.1% with all. The newly reached metres are harder (25%), and false labels rise from 83 to 154.
 - Precision differs a lot by street: median 0.91 over the 90 streets with labels, mean 0.73, and 18 streets are below one half.
-- The score is a weighted mean, not a count or a maximum, so `tau` needs no density term, and it was never tuned. But all Street View
-  panoramas still give only one or two per metre. Denser Mapillary drives were not tested (imagery unavailable that day).
+- **Expect much lower precision where most streets have sidewalks.** About half the seen places here truly lack one. On sides
+  with a sidewalk this puts 0.69 false labels per 100 m (Juneau against OpenStreetMap: 0.55). If only 10 to 20% of
+  sides lacked one, precision would be roughly 0.4 to 0.6. Judge a new city by those rates, not by pooled precision.
+- The score is a weighted mean, not a count or a maximum, so `tau` needs no density term, and it was never tuned. All Street View
+  panoramas give one or two per metre. On Juneau, going from 1.0 to 3.3 Mapillary views per metre moved the missing share on the same
+  metres of OSM-sidewalk sides from 9.0% to 8.0%. Dense Mapillary on Laurens was not tested.
+- Holding labels under 0.8 confidence was tried and not adopted: it halved labels on sidewalk sides on Laurens Mapillary, but cut them only
+  22% on Juneau, short of the 40% fixed beforehand.
+- This scoring passes only the street class, so lane offsets, medians and expressways are not exercised, and no label is held back.
 
 **Ends.** With every Street View panorama, 52 of 86 seen "ends abruptly" labels have an emitted end within 12 m. About 40
 other readouts (narrower kernels, answers per band of image columns, a two-state change-point path) were tried on half
