@@ -218,8 +218,9 @@ included: $74.534** (measured = each answer's `usage` at list batch prices, not 
 Per-city counts are in `docs/data/ns_teacher_220/teacher_summary.json`; the batch-level ledger is
 `batch_ledger.jsonl`.
 
-**Not sent:** 7,824 rendered views (the end of the street order). They keep their splits and can be sent
-later from `runs/_teacher/main` with `ns_teacher.py batch --run main --order-seed 20261214`.
+**Not sent:** 7,824 rendered views (the end of the street order). They keep their splits. They
+were labelled the next day as a run of their own, `reserve` (below). Don't send them with `batch --run main`:
+that would pay twice and rewrite main's pinned `answers.csv`, so it refuses once the reserve has batches.
 
 ## Reserve (D12, 2026-12-15)
 
@@ -236,3 +237,8 @@ reading the JPEGs from main's `views/`.
   ($74.534), this task's total is **$88.992**, inside the approved $100.
 - **Main unchanged:** sha256 of `main/answers.csv` (`0aa895a7…cfcc6`, the pinned value), `main/batches.json`,
   `main/views.csv` and main's `batch_ledger.jsonl` are identical before and after the reserve run.
+- **Re-export the reserve before using it (correction, 2026-12-24).** Its `answers.csv` was written with
+  `drop_one_pano_one_split_pool` read from the reserve's own 7,824 views, which misses a pano whose other views
+  are in main. `export --run reserve` now reads main's `views.csv` (the full pool) and costs nothing. The other
+  two split columns, `pano_multi_split` and `drop_one_pano_one_split`, still describe one run only: any
+  training set that joins the two runs must apply rule 3 to the joined table. Nothing has used the reserve yet.

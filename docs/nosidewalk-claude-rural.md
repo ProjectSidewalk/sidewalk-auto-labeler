@@ -11,6 +11,7 @@ Columbus: $8 from the same kind of credit).
 > `ok`" below only means the render ran. The Columbus numbers here are as first published. Corrected, on the views that
 > could be re-rendered: face AUC 0.941 (was 0.949), full vs present 0.970 (0.975), partial vs present 0.831 (0.848),
 > view AUC against local truth 0.977 (0.978). No verdict changes. See [ns-teacher-220.md](ns-teacher-220.md), Part 1.
+> `nosidewalk_claude_columbus.py register` now drops such views, so a re-run registers fewer than the published 2,980.
 
 **Columbus in brief** (amendment A2, section 5; truth = the Central Ohio sidewalk inventory per side). On 720 test
 faces and 2,073 test views, face AUC **0.949** [0.929, 0.965], view AUC 0.912 [0.894, 0.927]; verdict

@@ -6,6 +6,8 @@ import hashlib
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 import ns_teacher as nt  # noqa: E402
 import ns_teacher_render as ntr  # noqa: E402
@@ -272,6 +274,40 @@ class _FakeBatches:
         from types import SimpleNamespace
         self.created.append([r['custom_id'] for r in requests])
         return SimpleNamespace(id=f'msgbatch_new{len(self.created)}')
+
+
+def test_reserve_export_reads_the_split_of_a_pano_from_main_too(tmp_path, monkeypatch):
+    """Catches the reserve's pool column blind to views that are in main: a reserve train view whose
+    pano has a test view in main must be dropped."""
+    from types import SimpleNamespace
+    main = _run_dir(tmp_path, monkeypatch, [
+        ('vTest', 'c', 'P', 'test', 'False'), ('vTrain', 'c', 'P', 'train', 'False'),
+        ('vOther', 'c', 'O', 'train', 'False')])
+    pool, d = nt.read_csv(main / 'views.csv'), tmp_path / 'reserve'
+    d.mkdir()
+    nt.write_csv(d / 'views.csv', pool[1:], list(pool[0]))
+    monkeypatch.setitem(nt.RUNS, 'reserve', {'dir': d, 'pool': main / 'views.csv'})
+    for v in ('vTrain', 'vOther'):
+        nt.nc.write_json_atomic(nt.cache_path('reserve', v), {
+            'view_id': v, 'text': ANSWER, 'finish_reason': 'STOP', 'model': 'm', 'stop_reason': 'end_turn',
+            'input_tokens': 1, 'output_tokens': 1, 'usd': 0.001, 'batch_id': 'msgbatch_0'})
+    nt.cmd_export(SimpleNamespace(run='reserve'))
+    got = {r['view_id']: r['drop_one_pano_one_split_pool'] for r in nt.read_csv(d / 'answers.csv')}
+    assert got == {'vTrain': 'True', 'vOther': 'False'}
+
+
+def test_the_real_reserve_run_takes_its_pool_from_main():
+    assert nt.RUNS['reserve']['pool'] == nt.RUNS['main']['dir'] / 'views.csv'
+
+
+def test_main_batch_refuses_once_the_reserve_was_sent(tmp_path, monkeypatch):
+    """Catches a second paid send of the views the reserve run already labelled."""
+    _run_dir(tmp_path, monkeypatch, [('v0', 'c', 'p0', 'train', 'False')])
+    monkeypatch.setitem(nt.RUNS, 'reserve', {'dir': tmp_path / 'reserve'})
+    assert len(_batch(monkeypatch).created) == 1                      # control: no reserve batches yet
+    nt.nc.write_json_atomic(nt.state_path('reserve'), {'batches': [{'id': 'msgbatch_9'}]})
+    with pytest.raises(SystemExit, match='pay twice'):
+        _batch(monkeypatch)
 
 
 def _batch(monkeypatch, **kw):

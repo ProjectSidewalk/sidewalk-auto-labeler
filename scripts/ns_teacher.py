@@ -266,7 +266,8 @@ RUNS = {
     # state, cache, answers and ledger, so nothing of main's changes (answers.csv is pinned by
     # sha256 in docs/nosidewalk-phase1-bakeoff.md); the views are read from main's directory.
     'reserve': {'dir': WORK / 'reserve', 'views': WORK / 'main' / 'views',
-                'ledger': WORK / 'reserve' / 'batch_ledger.jsonl', 'cap': 16.0},
+                'ledger': WORK / 'reserve' / 'batch_ledger.jsonl', 'cap': 16.0,
+                'pool': WORK / 'main' / 'views.csv'},      # its panos can have views in main
 }
 LEDGER = WORK / 'batch_ledger.jsonl'
 
@@ -510,6 +511,9 @@ def in_flight_estimate(state, per_view):
 
 def cmd_batch(args):
     nc.check_prompt()
+    if args.run == 'main' and 'reserve' in RUNS and (nc.read_json(state_path('reserve')) or {}).get('batches'):
+        sys.exit("main's unsent views were labelled as the run `reserve`: sending them again would "
+                 "pay twice and rewrite main's pinned answers.csv")
     from anthropic.types.message_create_params import MessageCreateParamsNonStreaming
     from anthropic.types.messages.batch_create_params import Request
     d = run_dir(args.run)
@@ -590,7 +594,10 @@ def cmd_export(args):
     if rows and 'split' in rows[0]:                 # derived columns; existing ones unchanged
         drops = one_pano_one_split_drops(rows)
         multi = {k for k, v in pano_splits(rows).items() if len(v) > 1}
-        drops_pool = one_pano_one_split_drops(rows, pool=views)
+        # The whole rendered pool. The reserve's own views.csv leaves out the views main sent, so
+        # a pano split between the two runs would look like a one-split pano (review of PR 231).
+        pool = RUNS[args.run].get('pool')
+        drops_pool = one_pano_one_split_drops(rows, pool=read_csv(pool) if pool else views)
         bp = bench_pano_flags(rows, benchmark_panos())
         for r in rows:
             r['pano_multi_split'] = (r['city'], r['pano_id']) in multi

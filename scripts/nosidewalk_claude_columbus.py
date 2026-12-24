@@ -383,7 +383,9 @@ def cmd_build(args):  # noqa: C901  (one linear pipeline)
 
 def cmd_register(args):
     """The rendered views, checked: one file per view spec, panos that failed or carry an edge
-    black band over EDGE_BAND_MAX dropped (pre-registered); sha256 and bytes recorded."""
+    black band over EDGE_BAND_MAX dropped (pre-registered); sha256 and bytes recorded. A view cut
+    from a file that is not the pano's recorded size is mis-aimed and is dropped too; that check was
+    added 2026-12-24, after the published run (632 of its 2,980 views, see the doc's correction)."""
     spec = nsz.read_csv(OUT / 'views_spec_columbus.csv')
     log = {r['pano_id']: r for r in nsz.read_csv(args.render_log)}
     nsz.write_csv(OUT / 'render_log.csv', sorted(log.values(), key=lambda r: r['pano_id']),
@@ -393,6 +395,9 @@ def cmd_register(args):
         lg = log.get(v['pano_id'])
         if lg is None or lg['status'] != 'ok':
             drop['render_failed'] += 1
+            continue
+        if (int(lg['src_w']), int(lg['src_h'])) != (int(v['pano_w']), int(v['pano_h'])):
+            drop['source_size_mismatch'] += 1
             continue
         if max(float(lg['black_bottom']), float(lg['black_right'])) > EDGE_BAND_MAX:
             drop['edge_black_band'] += 1
