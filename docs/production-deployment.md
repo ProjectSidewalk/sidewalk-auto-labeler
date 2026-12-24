@@ -446,22 +446,30 @@ below it still submit, as "checked, nothing found". Lowering the flag is the dan
 direction, not omitting it.
 
 **A city that is already live at an older, higher threshold** does not get re-submitted:
-PS is insert-only, so that would double its labels. It gets the *band* the new threshold
-adds, on top of the campaign the record shows complete:
+the server refuses panos that already hold live AI labels of the type (409, since
+SidewalkWebpage v11.19.0), and an older server would double its labels. The labels the new
+threshold adds are a *band*. **Only a server older than v11.19.0 can take one**; on a current
+server there is no supported way to add them, and `send_to_ps.py` refuses a band before its first
+POST. The dry run works anywhere and says the real send would be refused. If you have confirmed
+that the server is older, `--allow-band-old-server` sends the band, on top of the campaign the
+record shows complete, and is recorded:
 
 ```bash
 python send_to_ps.py runs/<city>/results.jsonl --endpoint <test>     --min-confidence 0.30 --max-confidence 0.55 --dry-run   # count what would ship
-python send_to_ps.py runs/<city>/results.jsonl --endpoint <test> --min-confidence 0.30 --max-confidence 0.55
-python send_to_ps.py runs/<city>/results.jsonl --endpoint <prod> --min-confidence 0.30 --max-confidence 0.55
+python send_to_ps.py runs/<city>/results.jsonl --endpoint <test> --min-confidence 0.30 --max-confidence 0.55 --allow-band-old-server
+python send_to_ps.py runs/<city>/results.jsonl --endpoint <prod> --min-confidence 0.30 --max-confidence 0.55 --allow-band-old-server
 ```
 
-The guard allows a band only when the record shows that endpoint complete at exactly
-`--max-confidence` on the unchanged file; progress lives in
+Under the override the guard still allows a band only when the record shows that
+endpoint complete at exactly `--max-confidence` on the unchanged file; progress lives in
 `<file>.band-0.3-0.55.submitted` (move it aside between test and prod exactly like the
 base sidecar), records with nothing in the band are marked done without a POST, and the
 record gains a `bands` entry per endpoint.
 
 ### A city that predates the storage floor
+
+This route ends in a band, so it too is only for a server older than v11.19.0 (above). Check that
+before spending GPU time on it.
 
 If the run's manifest has no `detection_storage_floor`, `results.jsonl` holds nothing below
 0.55 and there is no band in it. **Do not point a band at that file** — it would POST
@@ -485,7 +493,8 @@ lng and heading to be unchanged. `--write-band-file` writes `results.band.jsonl`
 record where the pano reproduced, the **old** record where it did not (so its band is empty
 and it is never POSTed) — asserts that the file's labels at the server's tier are exactly the
 live ones, and derives `results.band.jsonl.submission.json` from the old campaign. **Ship
-from `results.band.jsonl`**, which the ordinary band guard accepts with no override:
+from `results.band.jsonl`**, which the band's record guards accept without
+`--ignore-submission-guard` (the real send still needs `--allow-band-old-server`):
 
 ```bash
 python scripts/position_check.py runs/<city> --results runs/<city>/results.band.jsonl   # Mapillary only

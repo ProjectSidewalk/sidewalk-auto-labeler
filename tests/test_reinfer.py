@@ -226,7 +226,8 @@ def test_derived_record_lets_the_ordinary_band_guard_pass(tmp_path, monkeypatch)
     sent = []
     monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk",
                         lambda payload, url, key=None: sent.append(payload) or _OK)
-    send_to_ps.process_jsonl_file(str(band), PROD, min_confidence=0.30, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(band), PROD, min_confidence=0.30, max_confidence=0.55,
+                                  allow_band_old_server=True)
     # Only A had anything in the band; B was carried over and so is skipped without a POST.
     assert [p["pano"]["pano_id"] for p in sent] == ["A"]
     assert [lbl["confidence"] for lbl in sent[0]["labels"]] == [0.4]

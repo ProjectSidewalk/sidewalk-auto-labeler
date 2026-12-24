@@ -66,7 +66,8 @@ hold nothing below the tier the server has, so their band is empty and `send_to_
 them without a POST. That gives the file one property, which is asserted before it is left
 on disk: **its labels at and above the server's tier are exactly the ones already live**. A
 derived `<band file>.submission.json` therefore describes a real campaign, and the ordinary
-band guard applies with no override.
+band guards apply without --ignore-submission-guard. The band itself can only go to a Project
+Sidewalk server older than v11.19.0 (send_to_ps.py refuses it without --allow-band-old-server).
 
 **The peak decode** (#111). A re-inference uses the run's own decode (manifest.json
 `detection_decode`, argmax when absent) unless `--decode` says otherwise, and an existing
@@ -815,6 +816,8 @@ def main_cli(argv=None):
         if band_labels is not None:
             print(f"-> a band [{args.band_floor}, {tier}) from this file would ship "
                   f"{band_labels} label(s).")
+        print("-> send_to_ps.py refuses a band unless --allow-band-old-server: Project Sidewalk "
+              "v11.19.0+ rejects panos that already hold live AI labels.")
         return
 
     import main  # noqa: E402
