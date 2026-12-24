@@ -1781,7 +1781,9 @@ Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
 # it, so a re-run tries every one again. With --no-fetch the reason is `not in`, `wrong frame in` or
 # `unreadable in --store`. The FIRST rebuild over a cache from before #238's check measures its
 # full-size GSV panos (16384x8192, 13312x6656) again, once: those entries do not say where their
-# pixels came from (crosswalk-send-gate.md, "Where the pixels came from"). Retry BEFORE the first send: a started campaign resumes
+# pixels came from (crosswalk-send-gate.md, "Where the pixels came from"). Entries a started gated
+# campaign is bound to are kept, a test server's included; the log names the endpoints, and
+# --remeasure-despite <test endpoint> measures them again before the prod send. Retry BEFORE the first send: a started campaign resumes
 # under a rebuilt gate only if every verdict in the file is unchanged. The gate file is tracked. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch

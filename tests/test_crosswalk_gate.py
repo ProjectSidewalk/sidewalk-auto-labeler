@@ -531,8 +531,8 @@ def gate_env(monkeypatch, tmp_path):
     return env
 
 
-def _jpeg(path, size):
-    Image.new('RGB', size).save(path)
+def _jpeg(path, size, color=0):
+    Image.new('RGB', size, color).save(path)
 
 
 def test_a_fetched_measurement_survives_a_bad_store_file(gate_env):
@@ -610,7 +610,7 @@ def test_a_legacy_measurement_of_unknown_origin_is_measured_again_once(gate_env)
     assert env.build('--no-fetch')['pixel_origins'] == {'legacy': 1} and len(env.masks) == n
 
 
-def test_a_started_campaign_keeps_its_verdicts_under_a_rebuild(gate_env, monkeypatch):
+def test_a_started_campaign_keeps_its_verdicts_under_a_rebuild(gate_env, monkeypatch, capsys):
     """The verdicts a gated campaign is bound to do not move: its legacy entries are kept over a
     wrong-frame store file with --no-fetch, counted in the gate file, and the resume goes
     through. Not for an ungated campaign, for a line appended later, or for other points."""
@@ -631,15 +631,17 @@ def test_a_started_campaign_keeps_its_verdicts_under_a_rebuild(gate_env, monkeyp
     doc = env.build('--no-fetch')
     assert doc['no_pixels'] == {} and doc['pixel_origins'] == {'legacy_kept_started': 1}
     assert env.digest() == before and len(env.masks) == 1
+    assert f'KEPT, unverified: bound by {PROD} (1 line(s))' in capsys.readouterr().out
     send_to_ps.process_jsonl_file(str(env.path), PROD)              # resumes, no refusal
 
-    # The binding is the longest one of any endpoint, in either record shape.
+    # Every bound endpoint, in either record shape.
     entry = json.loads(record)['endpoints'][PROD]
     short = dict(entry, crosswalk_gate=dict(value, verdicts_lines=0))
-    started = env.cg.started_verdict_lines
-    for endpoints, want in (({'a': short, 'b': entry}, 1), ({'a': {'types': {'Crosswalk': entry}}}, 1),
-                            ({'a': dict(entry, submitted_lines=0)}, 0),
-                            ({'a': dict(entry, crosswalk_gate={'overridden': True})}, 0), ({}, 0)):
+    started = env.cg.started_campaigns
+    for endpoints, want in (({'a': short, 'b': entry}, {'b': 1}),
+                            ({'a': {'types': {'Crosswalk': entry}}}, {'a': 1}),
+                            ({'a': dict(entry, submitted_lines=0)}, {}),
+                            ({'a': dict(entry, crosswalk_gate={'overridden': True})}, {}), ({}, {})):
         rec_path.write_text(json.dumps({'endpoints': endpoints}), encoding='utf-8')
         assert started(env.path) == want
     rec_path.write_text('{', encoding='utf-8')
@@ -658,12 +660,60 @@ def test_a_started_campaign_keeps_its_verdicts_under_a_rebuild(gate_env, monkeyp
     assert 'G1' in env.build('--no-fetch')['no_pixels']
 
 
+def test_a_test_campaign_can_be_released_so_its_entries_are_measured_again(gate_env, monkeypatch, capsys):
+    """#238: --remeasure-despite <endpoint> gives up the verdicts a disposable (test) campaign is
+    bound to. The change is warned about, recorded in the gate file for good, and any other
+    endpoint's binding still holds."""
+    env, test_ep = gate_env, 'https://ps-test.example/ai/submitLabelsOnPano'
+    env.build(store=False)
+    env.rewrite(seg_dist={'0': None, '1': None, '2': None})    # the old mask missed the paint
+    env.build(store=False)
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(env.path), test_ep)
+    env.legacy()
+    legacy = env.cache.read_text(encoding='utf-8')
+
+    with pytest.raises(SystemExit, match='ps-test'):          # a typo names the choices
+        env.build('--remeasure-despite', PROD, store=False)
+    n = len(env.masks)
+    capsys.readouterr()
+    doc = env.build('--remeasure-despite', test_ep + '/', store=False)
+    out = capsys.readouterr().out
+    assert len(env.masks) == n + 1 and doc['pixel_origins'] == {'source': 1}
+    want = {'endpoints': [test_ep], 'panos': 1, 'verdicts_changed': 1}
+    assert doc['remeasured_despite'] == want
+    assert 'WARNING' in out and test_ep in out and '1 verdict(s) changed' in out
+    assert env.build(store=False)['remeasured_despite'] == want              # stays on record
+    with pytest.raises(ValueError, match='different keep/drop verdicts'):
+        send_to_ps.process_jsonl_file(str(env.path), test_ep, limit=1)       # its campaign is over
+
+    # Another endpoint is bound too and was not released: nothing is measured again.
+    rec_path = Path(f'{env.path}.submission.json')
+    record = json.loads(rec_path.read_text(encoding='utf-8'))
+    record['endpoints'][PROD] = record['endpoints'][test_ep]
+    rec_path.write_text(json.dumps(record), encoding='utf-8')
+    env.cache.write_text(legacy, encoding='utf-8')
+    n = len(env.masks)
+    capsys.readouterr()
+    doc = env.build('--remeasure-despite', test_ep, store=False)
+    assert len(env.masks) == n and doc['pixel_origins'] == {'legacy_kept_started': 1}
+    assert 'remeasured_despite' not in doc and 'WARNING' not in capsys.readouterr().out
+
+    # Released with no pixels to measure: the labels drop, and the record survives a later retry.
+    del record['endpoints'][PROD]
+    rec_path.write_text(json.dumps(record), encoding='utf-8')
+    doc = env.build('--remeasure-despite', test_ep, '--no-fetch', store=False)
+    assert doc['no_pixels'] and doc['remeasured_despite']['verdicts_changed'] == 0
+    assert env.build(store=False)['remeasured_despite'] == want
+
+
 def test_a_truncated_store_file_gives_no_pixels(tmp_path):
     """#238: 13312x6656 holds the top-left tiles of a 16384x8192 pano, so its pixels sit in
     the wrong place. A pano recorded at that size is whole."""
     import build_crosswalk_gate as b
-    _jpeg(tmp_path / 'G1.jpg', CUT)
+    _jpeg(tmp_path / 'G1.jpg', CUT, (200, 100, 50))
     image, native, why = b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 16384, 'height': 8192})
     assert image is None and native is None and why == 'wrong frame in --store'
     image, native, why = b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 13312, 'height': 6656})
-    assert image is not None and native == CUT and why is None
+    assert native == CUT and why is None
+    assert np.abs(np.asarray(image.convert('RGB')).mean((0, 1)) - (200, 100, 50)).max() < 3   # real pixels

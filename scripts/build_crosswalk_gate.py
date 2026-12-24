@@ -34,7 +34,9 @@ came from (`pixels`: store or source, `native_size` for a store file), and a reb
 whatever the store holds by then. An entry cached before that was recorded is measured again, once,
 if the pano's recorded size is one those files occur at (16384x8192 or 13312x6656, so every
 full-size GSV pano); without pixels it becomes `no_pixels`. Entries on the lines a started, gated
-campaign is bound to are kept instead. The gate file counts all of this in `pixel_origins`.
+campaign is bound to are kept instead, a test server's campaign included; the log names the
+endpoints, and --remeasure-despite ENDPOINT gives one up. The gate file counts all of this in
+`pixel_origins` (and `remeasured_despite`).
 
 Usage (GPU; klone `sal` env, or any CUDA box):
 
@@ -233,6 +235,12 @@ def unknown_origin(entry, pano):
     return 'pixels' not in entry and can_be_wrong_frame(recorded_size(pano))
 
 
+def keeps(entry):
+    """{detection index: keep?} of a cache entry, under the rule."""
+    return {str(i): cg.verdict(entry['seg_dist'].get(str(i)), entry.get('no_pixels'))
+            for i, _, _ in entry['points']}
+
+
 def source_name(pano):
     """The sources/ module for a pano block (legacy GSV records store streetlevel's string)."""
     src = pano.get('source')
@@ -275,6 +283,11 @@ def main(argv=None):
                          'operating point); a send may not reach below it')
     ap.add_argument('--checkpoint', help='local snapshot directory of the segmenter (offline '
                                          'cache); default: the hub id at the pinned revision')
+    ap.add_argument('--remeasure-despite', action='append', default=[], metavar='ENDPOINT',
+                    help='measure again the legacy entries this endpoint\'s started campaign is '
+                         'bound to (repeatable; for a disposable campaign, e.g. a test server). '
+                         'If a verdict changes that campaign cannot resume. Recorded in the gate '
+                         'file; entries another endpoint is bound to are still kept')
     a = ap.parse_args(argv)
 
     results = Path(a.results)
@@ -290,10 +303,20 @@ def main(argv=None):
     with open(results, encoding='utf-8') as f:
         records = [json.loads(line) for line in f if line.strip()]
     try:
-        bound_lines = cg.started_verdict_lines(results)
+        campaigns = cg.started_campaigns(results)
     except ValueError as e:
         raise SystemExit(str(e))
-    bound = {rec['pano']['panorama_id'] for rec in records[:bound_lines]}
+    released = {e.rstrip('/') for e in a.remeasure_despite}
+    if released - set(campaigns):
+        raise SystemExit(f'--remeasure-despite {", ".join(sorted(released - set(campaigns)))}: no '
+                         f'started, gated campaign there. The record has: '
+                         f'{", ".join(sorted(campaigns)) or "none"}')
+
+    def bound_panos(endpoints):
+        n = max((campaigns[e] for e in endpoints), default=0)
+        return {rec['pano']['panorama_id'] for rec in records[:n]}
+    keeping = sorted(set(campaigns) - released)
+    bound, given_up = bound_panos(keeping), bound_panos(released)
     todo, points, panos = [], {}, {}
     for rec in records:
         cands = cg.candidates(rec, floor)
@@ -324,7 +347,8 @@ def main(argv=None):
         if e.get('pixels') == 'store':
             return not is_wrong_frame(e['native_size'], recorded_size(pano))
         # An unknown origin is measured again, once, unless a started campaign is bound to the
-        # verdict: PS already holds labels sent under it.
+        # verdict (PS already holds labels sent under it) and was not named in
+        # --remeasure-despite.
         return pid in bound or not unknown_origin(e, pano)
     todo = [rec for rec in todo if not reusable(rec['pano'])]
     legacy = {pid for pid, e in cached.items() if pid in panos and e['points'] == points[pid]
@@ -335,8 +359,15 @@ def main(argv=None):
             f'and may be of a store file that is not the whole panorama (#238): measuring them '
             f'again, once')
     if legacy & bound:
-        log(f'{len(legacy & bound)} such measurement(s) KEPT, unverified: a campaign already sent '
-            f'is bound to their verdicts')
+        log(f'{len(legacy & bound)} such measurement(s) KEPT, unverified: bound by '
+            f'{", ".join(f"{e} ({campaigns[e]} line(s))" for e in keeping)}. If every one of those '
+            f'campaigns is disposable (a test server), pass --remeasure-despite <endpoint> for each '
+            f'before sending anywhere else')
+    replacing = (legacy & given_up) - bound
+    if replacing:
+        log(f'WARNING: measuring again {len(replacing)} pano(s) whose verdicts the started '
+            f'campaign(s) at {", ".join(sorted(released))} are bound to. If any verdict changes, '
+            f'those campaigns cannot resume, and labels already sent there stay as they are')
     log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
         f'{len(points) - len(todo)} cached, {len(todo)} to measure')
 
@@ -369,6 +400,7 @@ def main(argv=None):
                 if no_pixels and pid in legacy:
                     no_pixels = (f'legacy measurement of unknown pixel origin, and no pixels to '
                                  f'measure it again: {no_pixels}')
+                old = cached.get(pid) or {}
                 entry = {'pano_id': pid, 'points': points[pid], 'identity': identity,
                          'pixels': None if image is None else pixels,
                          'native_size': None if native is None else list(native),
@@ -377,6 +409,11 @@ def main(argv=None):
                 if image is not None:
                     xw = seg.crosswalk_mask(image, maps)
                     entry['seg_dist'] = {str(i): mask_distance(xw, x, y) for i, x, y in points[pid]}
+                # What --remeasure-despite gave up, carried along so that no later rebuild loses it.
+                if pid in replacing:
+                    entry['replaced'] = {'endpoints': sorted(released), 'keep': keeps(old)}
+                elif 'replaced' in old and (old['points'], old['identity']) == (points[pid], identity):
+                    entry['replaced'] = old['replaced']
                 kind = 'measured' if image is not None else 'retryable' if retryable else 'no_pixels'
                 status[kind] = status.get(kind, 0) + 1
                 cache.write(json.dumps(entry) + '\n')
@@ -402,6 +439,15 @@ def main(argv=None):
             origins[origin] = origins.get(origin, 0) + 1
     doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION, environments,
                         origins)
+    replaced = [cached[pid] for pid in panos if 'replaced' in cached[pid]]
+    if replaced:
+        changed = sum(k != e['replaced']['keep'][i] for e in replaced for i, k in keeps(e).items())
+        doc['remeasured_despite'] = {
+            'endpoints': sorted({x for e in replaced for x in e['replaced']['endpoints']}),
+            'panos': len(replaced), 'verdicts_changed': changed}
+        log(f'WARNING: {len(replaced)} pano(s) were measured again despite the campaign(s) at '
+            f'{", ".join(doc["remeasured_despite"]["endpoints"])}: {changed} verdict(s) changed '
+            f'(recorded in the gate file)')
     cg.write_gate(gate_path, doc)
     log(f'wrote {gate_path}: {json.dumps(doc["counts"])}')
     if doc['no_pixels']:

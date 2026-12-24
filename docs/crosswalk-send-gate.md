@@ -59,7 +59,15 @@ chose to drop labels without pixels rather than fall back to it.
     again, once; with no pixels to do so it is listed as a `legacy measurement of unknown pixel
     origin` and its labels drop. At any other recorded size it is reused.
   - Exception: entries on the lines a started, gated campaign is bound to (the largest
-    `verdicts_lines` of any endpoint with sent lines) are kept, so its verdicts do not move.
+    `verdicts_lines` of any endpoint with sent lines) are kept, so its verdicts do not move. A
+    campaign to the **test server** counts too. The build's `KEPT, unverified` line names the
+    endpoints.
+  - **Before the first prod send**, if only a test campaign binds them, rebuild with
+    `--remeasure-despite <test endpoint>`: those entries are measured again, and
+    their labels drop if there are no pixels to do it with. Entries that an endpoint not named is
+    also bound to stay kept. If a verdict changes, the named campaign can no longer resume.
+    The build warns, and the gate file keeps `remeasured_despite` (endpoints, panos, verdicts
+    changed), also after later rebuilds.
   - The gate file counts panos by origin in `pixel_origins`: `store`, `source`, `legacy` (reused,
     cannot be a wrong frame) and `legacy_kept_started` (kept, unverified). `send_to_ps.py` does
     not check it. A rebuilt gate always has a new sha256, so a resume goes through the verdict

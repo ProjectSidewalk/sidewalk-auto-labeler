@@ -148,25 +148,27 @@ def sendable(detection):
         y, spec.min_depression_deg)
 
 
-def started_verdict_lines(results_path):
-    """How many leading non-blank lines of the results file have verdicts a gated campaign is
-    already bound to: the largest `verdicts_lines` in its submission record over the endpoints
-    that hold sent lines (the endpoint entry, or its types.Crosswalk). 0 without one; a campaign
-    sent ungated binds nothing. Raises ValueError when the record cannot be read."""
+def started_campaigns(results_path):
+    """{endpoint: how many leading non-blank lines of the results file its gated campaign is bound
+    to the verdicts of} (`verdicts_lines`), from the submission record, for the endpoints that
+    hold sent lines (the endpoint entry, or its types.Crosswalk). A campaign sent ungated binds
+    nothing. Raises ValueError when the record cannot be read."""
     path = Path(f'{results_path}.submission.json')
     if not path.exists():
-        return 0
-    lines = 0
+        return {}
+    bound = {}
     try:
-        for endpoint in json.loads(path.read_text(encoding='utf-8')).get('endpoints', {}).values():
+        endpoints = json.loads(path.read_text(encoding='utf-8')).get('endpoints', {})
+        for name, endpoint in endpoints.items():
             for entry in (endpoint, (endpoint.get('types') or {}).get(LABEL_TYPE) or {}):
                 gate = entry.get('crosswalk_gate') or {}
-                if entry.get('submitted_lines') and not gate.get('overridden'):
-                    lines = max(lines, gate.get('verdicts_lines') or 0)
+                lines = gate.get('verdicts_lines') or 0
+                if entry.get('submitted_lines') and not gate.get('overridden') and lines > 0:
+                    bound[name] = max(lines, bound.get(name, 0))
     except (OSError, ValueError, AttributeError, TypeError) as e:
         raise ValueError(f'{path.name} is unreadable ({e}), so the verdicts a started campaign is '
                          f'bound to are unknown. Restore it before rebuilding the gate.') from None
-    return lines
+    return bound
 
 
 def build_gate(results_path, records, distances, min_confidence, segmenter_revision,
