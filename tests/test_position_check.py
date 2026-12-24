@@ -498,12 +498,25 @@ def test_the_camera_compass_is_never_used_for_timing():
     assert row['verdict'] == 'cannot_judge' and row['panos_usable'] == 0
 
 
-def test_odd_metadata_costs_the_timing_report_not_the_check(capsys):
+def test_an_odd_pano_is_left_out_of_the_timing_report():
+    pytest.importorskip('numpy')
+    frame = _frame()
+    recs = _timed_records(3.0, frame)
+    recs[5]['pano']['source_metadata']['captured_at'] = '2026-05-01T10:00:00Z'
+    recs[6]['pano']['source_metadata']['computed_compass_angle'] = float('nan')
+    recs[7]['pano']['sequence_id'] = None
+    row, = position_check.gps_timing(recs, frame)['contributors']
+    assert row['panos_usable'] == row['panos'] - 3 and row['verdict'] == 'propose_refusal'
+    assert row['raw_move_m'] > 15 and 'NaN' not in json.dumps(row)
+
+
+def test_a_failing_timing_report_does_not_cost_the_check(capsys, monkeypatch):
     frame = _frame()
     recs = _timed_records(3.0, frame) if pytest.importorskip('numpy') else []
-    recs[5]['pano']['source_metadata']['captured_at'] = '2026-05-01T10:00:00Z'
+    import gps_lag
+    monkeypatch.setattr(gps_lag, 'turn_lag', lambda *a, **k: 1 / 0)
     result = _check(recs, frame)
     assert result['rule'] == position_check.RULE and 'flagged_sequences' in result
-    assert 'ValueError' in result['gps_timing']['error'] and result['gps_timing']['contributors'] == []
+    assert 'ZeroDivisionError' in result['gps_timing']['error'] and result['gps_timing']['contributors'] == []
     position_check.print_timing(result['gps_timing'])
     assert 'NOT RUN' in capsys.readouterr().out

@@ -41,7 +41,12 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 - Only panos with Mapillary's image-derived heading (`computed_compass_angle`) are used. The camera's
   own compass, which `camera_heading` falls back to, is often the GPS course: on Laurens it reads a
   0.95 s trail instead of the lead. Every pano in the runs above has the image-derived one.
-- An error in this report is recorded as `gps_timing.error` and printed as NOT RUN; the cross-track
+- `raw_move_m` is the lag alone, in metres along the track. `submitted_move_m`, which the proposal
+  reads, also holds any offset between the SfM and raw positions, so on an SfM run it can pass 3 m
+  with little lag (Petersburg: 3.0 m at 0.2 s). The 0.5 s limit is what keeps that from a refusal.
+- Checked on the five runs kept locally: thinning twice as coarsely moves the lag by at most 0.12 s,
+  and fixing the camera's mount angle per sequence by at most 0.01 s.
+- A pano with an odd value or no sequence is left out. An error in this report is recorded as `gps_timing.error` and printed as NOT RUN; the cross-track
   check and its verdict are written as usual.
 - The raw fix is always the one tested. On Mapillary's SfM position the test is nearly blind, because
   heading and position come from one reconstruction. An SfM run is judged by its distance from the

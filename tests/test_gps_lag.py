@@ -59,3 +59,12 @@ def test_contributors_are_separate_and_missing_values_are_dropped():
     h[5] = np.nan
     r = gps_lag.turn_lag_by_contributor(np.repeat(['a', 'b'], [len(a[0]), len(b[0])]), x, y, h, s, t, n_boot=50)
     assert abs(r['a']['lag_s']) < 0.2 and abs(r['b']['lag_s'] - 3) < 0.2
+
+
+def test_panos_sharing_a_timestamp_do_not_invent_a_lag():
+    """A clock that writes whole seconds at two panos a second: position and heading are both averaged."""
+    x, y, h, s, t = drive(0.0)
+    half = [np.repeat(v, 2) for v in (x, y, h, s, t)]            # two panos per timestamp
+    half[2] = (half[2] + np.tile([-25.0, 25.0], len(x))) % 360   # whose headings differ, in file order
+    r = gps_lag.turn_lag(*half, n_boot=50)
+    assert r['status'] == 'ok' and abs(r['lag_s']) < 0.2

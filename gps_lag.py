@@ -60,7 +60,11 @@ def _sequence_misfit(xy, heading, t):
     times, track = _track(xy, t)
     if len(times) < 15:
         return None
-    turn = np.unwrap(np.radians(heading[np.unique(t, return_index=True)[1]]))
+    # panos sharing a timestamp (whole-second clocks: 45% of one run's panos) get their mean heading, as
+    # _track gives them their mean position
+    inverse = np.unique(t, return_inverse=True)[1]
+    h = np.radians(heading)
+    turn = np.unwrap(np.arctan2(np.bincount(inverse, np.sin(h)), np.bincount(inverse, np.cos(h))))
     gaps = np.diff(times)
     lo, hi = np.searchsorted(times, times - CONTEXT_S), np.searchsorted(times, times + CONTEXT_S)
     unbroken = np.array([a > 0 and b < len(times) and gaps[a - 1:b].max() <= MAX_GAP_S for a, b in zip(lo, hi)])

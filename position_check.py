@@ -833,24 +833,30 @@ def gps_timing(records, frame):
             taken = (p.get('source_metadata') or {}).get('captured_at')
             # camera_heading falls back to the camera's own compass; that one is not from the images
             turned = (p.get('source_metadata') or {}).get('computed_compass_angle')
-            if raw is None or not taken or turned is None:
+            if raw is None or not taken or turned is None or p.get('sequence_id') is None:
                 continue
-            (e, n), (se, sn) = frame.to_enu(*raw), frame.to_enu(p['lat'], p['lng'])
-            for col, v in zip((x, y, sx, sy, heading, seq, t),
-                              (e, n, se, sn, float(turned), str(p.get('sequence_id')),
-                               float(taken) / 1000)):
+            try:   # one odd pano is left out, not the contributor
+                (e, n), (se, sn) = frame.to_enu(*raw), frame.to_enu(p['lat'], p['lng'])
+                values = (e, n, se, sn, float(turned), float(taken) / 1000)
+            except (TypeError, ValueError):
+                continue
+            if not all(math.isfinite(v) for v in values):
+                continue
+            for col, v in zip((x, y, sx, sy, heading, t, seq), values + (str(p['sequence_id']),)):
                 col.append(v)
         row = {'contributor': i, 'panos': len(panos), 'panos_usable': len(x),
                'largest_sequences': sorted(sizes, key=lambda k: (-sizes[k], k))[:3],
-               'verdict': 'cannot_judge', 'reason': 'no pano has a raw fix, an image-derived heading and a capture time',
-               'submitted_move_m': None}
+               'verdict': 'cannot_judge', 'reason': 'no pano has a raw fix, an image-derived heading, a sequence and a capture time',
+               'submitted_move_m': None, 'raw_move_m': None}
         if x:
             r = gps_lag.turn_lag(x, y, heading, seq, t)
             row.update({k: v for k, v in r.items() if k != 'status'})
             if r['status'] == 'ok':
                 cx, cy = gps_lag.shift_positions(x, y, seq, t, r['lag_s'])
-                move = float(np.median(np.hypot(cx - np.array(sx), cy - np.array(sy))))
-                row['submitted_move_m'] = round(move, 1)
+                move = round(float(np.median(np.hypot(cx - np.array(sx), cy - np.array(sy)))), 1)
+                row['submitted_move_m'] = move    # the verdict reads the value that is written
+                # the lag alone, along the track: submitted_move_m also holds any SfM-to-raw offset
+                row['raw_move_m'] = round(float(np.median(np.hypot(cx - np.array(x), cy - np.array(y)))), 1)
                 row['verdict'] = ('propose_refusal' if abs(r['lag_s']) > MAX_LAG_S and move > MAX_LAG_MOVE_M
                                   else 'ok')
         rows.append(row)
