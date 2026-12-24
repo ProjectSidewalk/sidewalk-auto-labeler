@@ -18,8 +18,7 @@ new RULES_VERSION and a sentence here. **v2** (review, same day, no new data rea
 before the EARLIEST AI vote on the label, where v1 took the latest since VOTES_SINCE; a `votes` row must
 still hold MIN_VOTES with its busiest voter taken out, or it reads `too few`; a baseline of 0, or
 a live count of 0 against any baseline, is a `count` alarm whatever the slack; and the report no
-longer turns today's counts into the next expectation. `docs/live-report/2026-12-24.md` was
-written under v1 and has not been re-run:
+longer turns today's counts into the next expectation:
 
 - `count`: the live count is off the baseline by more than COUNT_SLACK or COUNT_SLACK_SHARE of
   it, whichever is larger. AI labels in a city with no baseline are an alarm too. The baseline

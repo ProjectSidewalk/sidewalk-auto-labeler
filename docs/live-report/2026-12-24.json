@@ -1,14 +1,19 @@
 {
  "date": "2026-12-24",
- "rules_version": "live-report-v1",
- "cities_read": 49,
+ "rules_version": "live-report-v2",
+ "cities_read": 44,
  "alarms": [
   "count: juneau-ak NoCurbRamp has 6 live, expected none on record",
   "count: vancouver-wa CurbRamp has 64814 live, expected none on record",
-  "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give",
-  "votes: Obstacle, seattle-wa: people agree with 363/422 (86.0%) of the AI's Agrees (votes before the AI's), below 0.92"
+  "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give"
  ],
- "unread": [],
+ "unread": [
+  "amsterdam (HTTPError: HTTP Error 502: Proxy Error)",
+  "chicago-il (HTTPError: HTTP Error 502: Proxy Error)",
+  "seattle-wa (HTTPError: HTTP Error 502: Proxy Error)",
+  "st-louis-mo (HTTPError: HTTP Error 502: Proxy Error)",
+  "washington-dc (HTTPError: HTTP Error 502: Proxy Error)"
+ ],
  "placed": [
   {
    "city": "juneau-ak",
@@ -17,7 +22,8 @@
    "expected": 4932,
    "exact": 0,
    "near": 0,
-   "seam": 0
+   "seam": 0,
+   "no_size": 0
   },
   {
    "city": "juneau-ak",
@@ -26,7 +32,8 @@
    "expected": null,
    "exact": 0,
    "near": 0,
-   "seam": 0
+   "seam": 0,
+   "no_size": 0
   },
   {
    "city": "laurens-ia",
@@ -35,7 +42,8 @@
    "expected": 1575,
    "exact": 0,
    "near": 0,
-   "seam": 0
+   "seam": 0,
+   "no_size": 0
   },
   {
    "city": "richmond-va",
@@ -44,7 +52,8 @@
    "expected": 12962,
    "exact": 0,
    "near": 0,
-   "seam": 0
+   "seam": 0,
+   "no_size": 0
   },
   {
    "city": "vancouver-wa",
@@ -53,7 +62,8 @@
    "expected": null,
    "exact": 1357,
    "near": 0,
-   "seam": 0
+   "seam": 0,
+   "no_size": 0
   }
  ],
  "votes": [
@@ -61,26 +71,13 @@
    "when": "after",
    "type": "Crosswalk",
    "place": "all cities",
-   "agree": 1273,
-   "votes": 1278,
-   "voters": 42,
-   "top_voter_share": 0.672926447574335,
-   "unsure_agree": 252,
-   "unsure_votes": 292,
-   "p": 0.9999812204944111,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "Crosswalk",
-   "place": "chicago-il",
-   "agree": 905,
-   "votes": 908,
-   "voters": 10,
-   "top_voter_share": 0.947136563876652,
-   "unsure_agree": 151,
-   "unsure_votes": 172,
-   "p": 0.9785840307569981,
+   "agree": 147,
+   "votes": 148,
+   "voters": 24,
+   "top_voter_share": 0.20270270270270271,
+   "unsure_agree": 22,
+   "unsure_votes": 30,
+   "p": 0.9996942824541449,
    "alarm": false
   },
   {
@@ -132,8 +129,8 @@
    "top_voter_share": 0.5217391304347826,
    "unsure_agree": 7,
    "unsure_votes": 8,
-   "p": 0.9999999999999933,
-   "alarm": false
+   "p": null,
+   "alarm": null
   },
   {
    "when": "after",
@@ -146,32 +143,6 @@
    "unsure_agree": 1,
    "unsure_votes": 7,
    "p": 0.8542195983764049,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "Crosswalk",
-   "place": "seattle-wa",
-   "agree": 9,
-   "votes": 9,
-   "voters": 4,
-   "top_voter_share": 0.6666666666666666,
-   "unsure_agree": 5,
-   "unsure_votes": 5,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
-   "type": "Crosswalk",
-   "place": "st-louis-mo",
-   "agree": 212,
-   "votes": 213,
-   "voters": 8,
-   "top_voter_share": 0.8215962441314554,
-   "unsure_agree": 74,
-   "unsure_votes": 85,
-   "p": 0.9999999999999881,
    "alarm": false
   },
   {
@@ -191,26 +162,13 @@
    "when": "after",
    "type": "CurbRamp",
    "place": "all cities",
-   "agree": 2561,
-   "votes": 2581,
-   "voters": 92,
-   "top_voter_share": 0.6745447500968617,
-   "unsure_agree": 639,
-   "unsure_votes": 734,
-   "p": 0.9999898485623646,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "CurbRamp",
-   "place": "chicago-il",
-   "agree": 1857,
-   "votes": 1864,
-   "voters": 29,
-   "top_voter_share": 0.9340128755364807,
-   "unsure_agree": 310,
-   "unsure_votes": 367,
-   "p": 0.9855759084605726,
+   "agree": 377,
+   "votes": 380,
+   "voters": 48,
+   "top_voter_share": 0.22894736842105262,
+   "unsure_agree": 116,
+   "unsure_votes": 134,
+   "p": 0.9999983448255122,
    "alarm": false
   },
   {
@@ -286,10 +244,10 @@
    "votes": 38,
    "voters": 8,
    "top_voter_share": 0.5,
-   "unsure_agree": 5,
-   "unsure_votes": 6,
-   "p": 0.9999999999999991,
-   "alarm": false
+   "unsure_agree": 6,
+   "unsure_votes": 8,
+   "p": null,
+   "alarm": null
   },
   {
    "when": "after",
@@ -315,32 +273,6 @@
    "unsure_agree": 27,
    "unsure_votes": 32,
    "p": 1.0,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "CurbRamp",
-   "place": "seattle-wa",
-   "agree": 18,
-   "votes": 20,
-   "voters": 3,
-   "top_voter_share": 0.7,
-   "unsure_agree": 29,
-   "unsure_votes": 34,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
-   "type": "CurbRamp",
-   "place": "st-louis-mo",
-   "agree": 302,
-   "votes": 309,
-   "voters": 15,
-   "top_voter_share": 0.5145631067961165,
-   "unsure_agree": 182,
-   "unsure_votes": 197,
-   "p": 0.9498908146502044,
    "alarm": false
   },
   {
@@ -384,42 +316,16 @@
   },
   {
    "when": "after",
-   "type": "CurbRamp",
-   "place": "washington-dc",
-   "agree": 7,
-   "votes": 8,
-   "voters": 5,
-   "top_voter_share": 0.375,
-   "unsure_agree": 3,
-   "unsure_votes": 4,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
    "type": "NoCurbRamp",
    "place": "all cities",
-   "agree": 214,
-   "votes": 223,
-   "voters": 32,
-   "top_voter_share": 0.5695067264573991,
-   "unsure_agree": 507,
-   "unsure_votes": 755,
-   "p": 0.811032023184347,
+   "agree": 64,
+   "votes": 69,
+   "voters": 20,
+   "top_voter_share": 0.14492753623188406,
+   "unsure_agree": 115,
+   "unsure_votes": 182,
+   "p": 0.6653573205600416,
    "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "NoCurbRamp",
-   "place": "chicago-il",
-   "agree": 2,
-   "votes": 4,
-   "voters": 3,
-   "top_voter_share": 0.5,
-   "unsure_agree": 79,
-   "unsure_votes": 221,
-   "p": null,
-   "alarm": null
   },
   {
    "when": "after",
@@ -463,32 +369,6 @@
   {
    "when": "after",
    "type": "NoCurbRamp",
-   "place": "seattle-wa",
-   "agree": 5,
-   "votes": 5,
-   "voters": 3,
-   "top_voter_share": 0.6,
-   "unsure_agree": 41,
-   "unsure_votes": 58,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
-   "type": "NoCurbRamp",
-   "place": "st-louis-mo",
-   "agree": 143,
-   "votes": 145,
-   "voters": 7,
-   "top_voter_share": 0.8758620689655172,
-   "unsure_agree": 267,
-   "unsure_votes": 286,
-   "p": 0.9999999999999944,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "NoCurbRamp",
    "place": "walla-walla-wa",
    "agree": 18,
    "votes": 21,
@@ -496,33 +376,20 @@
    "top_voter_share": 0.38095238095238093,
    "unsure_agree": 26,
    "unsure_votes": 45,
-   "p": 0.24637293996584583,
-   "alarm": false
+   "p": null,
+   "alarm": null
   },
   {
    "when": "after",
    "type": "Obstacle",
    "place": "all cities",
-   "agree": 243,
-   "votes": 268,
-   "voters": 38,
-   "top_voter_share": 0.5,
-   "unsure_agree": 561,
-   "unsure_votes": 783,
-   "p": 0.3041936590929569,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "Obstacle",
-   "place": "chicago-il",
-   "agree": 21,
-   "votes": 27,
-   "voters": 7,
-   "top_voter_share": 0.7407407407407407,
-   "unsure_agree": 60,
-   "unsure_votes": 132,
-   "p": 0.10533637714739211,
+   "agree": 48,
+   "votes": 53,
+   "voters": 21,
+   "top_voter_share": 0.1320754716981132,
+   "unsure_agree": 189,
+   "unsure_votes": 254,
+   "p": 0.41476064076722263,
    "alarm": false
   },
   {
@@ -593,32 +460,6 @@
   {
    "when": "after",
    "type": "Obstacle",
-   "place": "seattle-wa",
-   "agree": 17,
-   "votes": 22,
-   "voters": 4,
-   "top_voter_share": 0.6818181818181818,
-   "unsure_agree": 18,
-   "unsure_votes": 60,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
-   "type": "Obstacle",
-   "place": "st-louis-mo",
-   "agree": 157,
-   "votes": 166,
-   "voters": 10,
-   "top_voter_share": 0.8072289156626506,
-   "unsure_agree": 294,
-   "unsure_votes": 337,
-   "p": 0.8883864762499439,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "Obstacle",
    "place": "walla-walla-wa",
    "agree": 29,
    "votes": 32,
@@ -633,26 +474,13 @@
    "when": "after",
    "type": "SurfaceProblem",
    "place": "all cities",
-   "agree": 508,
-   "votes": 543,
-   "voters": 53,
-   "top_voter_share": 0.4088397790055249,
-   "unsure_agree": 475,
-   "unsure_votes": 640,
-   "p": 0.5839893606045722,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "SurfaceProblem",
-   "place": "chicago-il",
-   "agree": 110,
-   "votes": 122,
-   "voters": 8,
-   "top_voter_share": 0.819672131147541,
-   "unsure_agree": 196,
-   "unsure_votes": 281,
-   "p": 0.3086801863353778,
+   "agree": 107,
+   "votes": 121,
+   "voters": 39,
+   "top_voter_share": 0.09917355371900827,
+   "unsure_agree": 104,
+   "unsure_votes": 156,
+   "p": 0.19503105483899189,
    "alarm": false
   },
   {
@@ -678,8 +506,8 @@
    "top_voter_share": 0.30434782608695654,
    "unsure_agree": 35,
    "unsure_votes": 62,
-   "p": 0.7169921634304145,
-   "alarm": false
+   "p": null,
+   "alarm": null
   },
   {
    "when": "after",
@@ -736,54 +564,28 @@
   {
    "when": "after",
    "type": "SurfaceProblem",
-   "place": "seattle-wa",
-   "agree": 1,
-   "votes": 1,
-   "voters": 1,
-   "top_voter_share": 1.0,
-   "unsure_agree": 6,
-   "unsure_votes": 12,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "after",
-   "type": "SurfaceProblem",
-   "place": "st-louis-mo",
-   "agree": 298,
-   "votes": 311,
-   "voters": 15,
-   "top_voter_share": 0.7138263665594855,
-   "unsure_agree": 170,
-   "unsure_votes": 193,
-   "p": 0.6879773462374434,
-   "alarm": false
-  },
-  {
-   "when": "after",
-   "type": "SurfaceProblem",
    "place": "walla-walla-wa",
-   "agree": 23,
-   "votes": 23,
-   "voters": 8,
-   "top_voter_share": 0.2608695652173913,
-   "unsure_agree": 53,
-   "unsure_votes": 68,
-   "p": 0.9999999999999984,
+   "agree": 31,
+   "votes": 35,
+   "voters": 16,
+   "top_voter_share": 0.17142857142857143,
+   "unsure_agree": 54,
+   "unsure_votes": 70,
+   "p": 0.31103102658649867,
    "alarm": false
   },
   {
    "when": "before",
    "type": "Crosswalk",
    "place": "all cities",
-   "agree": 3507,
-   "votes": 3575,
-   "voters": 333,
-   "top_voter_share": 0.06769230769230769,
-   "unsure_agree": 267,
-   "unsure_votes": 332,
-   "p": 1.0,
-   "alarm": false
+   "agree": 11,
+   "votes": 11,
+   "voters": 4,
+   "top_voter_share": 0.45454545454545453,
+   "unsure_agree": 0,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
   },
   {
    "when": "before",
@@ -801,19 +603,6 @@
   {
    "when": "before",
    "type": "Crosswalk",
-   "place": "chicago-il",
-   "agree": 4,
-   "votes": 4,
-   "voters": 2,
-   "top_voter_share": 0.75,
-   "unsure_agree": 0,
-   "unsure_votes": 0,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "before",
-   "type": "Crosswalk",
    "place": "sao-paulo-brazil",
    "agree": 8,
    "votes": 8,
@@ -821,32 +610,6 @@
    "top_voter_share": 0.625,
    "unsure_agree": 0,
    "unsure_votes": 0,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "before",
-   "type": "Crosswalk",
-   "place": "seattle-wa",
-   "agree": 3477,
-   "votes": 3545,
-   "voters": 324,
-   "top_voter_share": 0.06600846262341326,
-   "unsure_agree": 264,
-   "unsure_votes": 328,
-   "p": 0.9999999999999433,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "Crosswalk",
-   "place": "st-louis-mo",
-   "agree": 15,
-   "votes": 15,
-   "voters": 5,
-   "top_voter_share": 0.4666666666666667,
-   "unsure_agree": 3,
-   "unsure_votes": 3,
    "p": null,
    "alarm": null
   },
@@ -867,25 +630,12 @@
    "when": "before",
    "type": "CurbRamp",
    "place": "all cities",
-   "agree": 4217,
-   "votes": 4321,
-   "voters": 623,
-   "top_voter_share": 0.0745197870863226,
-   "unsure_agree": 464,
-   "unsure_votes": 620,
-   "p": 0.9999999999996871,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "CurbRamp",
-   "place": "chicago-il",
-   "agree": 13,
-   "votes": 14,
+   "agree": 21,
+   "votes": 21,
    "voters": 7,
-   "top_voter_share": 0.2857142857142857,
-   "unsure_agree": 3,
-   "unsure_votes": 4,
+   "top_voter_share": 0.23809523809523808,
+   "unsure_agree": 8,
+   "unsure_votes": 11,
    "p": null,
    "alarm": null
   },
@@ -931,46 +681,7 @@
   {
    "when": "before",
    "type": "CurbRamp",
-   "place": "seattle-wa",
-   "agree": 4161,
-   "votes": 4262,
-   "voters": 606,
-   "top_voter_share": 0.07508212106992022,
-   "unsure_agree": 438,
-   "unsure_votes": 588,
-   "p": 0.9999999999997182,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "CurbRamp",
-   "place": "st-louis-mo",
-   "agree": 21,
-   "votes": 23,
-   "voters": 6,
-   "top_voter_share": 0.6086956521739131,
-   "unsure_agree": 13,
-   "unsure_votes": 14,
-   "p": 0.4795209609983778,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "CurbRamp",
    "place": "waltham-ma",
-   "agree": 1,
-   "votes": 1,
-   "voters": 1,
-   "top_voter_share": 1.0,
-   "unsure_agree": 1,
-   "unsure_votes": 1,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "before",
-   "type": "CurbRamp",
-   "place": "washington-dc",
    "agree": 1,
    "votes": 1,
    "voters": 1,
@@ -984,25 +695,12 @@
    "when": "before",
    "type": "NoCurbRamp",
    "place": "all cities",
-   "agree": 465,
-   "votes": 495,
-   "voters": 239,
-   "top_voter_share": 0.046464646464646465,
-   "unsure_agree": 935,
-   "unsure_votes": 1171,
-   "p": 0.9243152206586274,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "NoCurbRamp",
-   "place": "chicago-il",
-   "agree": 2,
-   "votes": 2,
-   "voters": 2,
-   "top_voter_share": 0.5,
-   "unsure_agree": 10,
-   "unsure_votes": 15,
+   "agree": 10,
+   "votes": 14,
+   "voters": 4,
+   "top_voter_share": 0.42857142857142855,
+   "unsure_agree": 6,
+   "unsure_votes": 16,
    "p": null,
    "alarm": null
   },
@@ -1034,53 +732,14 @@
   },
   {
    "when": "before",
-   "type": "NoCurbRamp",
-   "place": "seattle-wa",
-   "agree": 439,
-   "votes": 464,
-   "voters": 228,
-   "top_voter_share": 0.04956896551724138,
-   "unsure_agree": 902,
-   "unsure_votes": 1122,
-   "p": 0.9719250480441561,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "NoCurbRamp",
-   "place": "st-louis-mo",
+   "type": "Obstacle",
+   "place": "all cities",
    "agree": 14,
    "votes": 15,
    "voters": 6,
-   "top_voter_share": 0.4666666666666667,
-   "unsure_agree": 17,
-   "unsure_votes": 18,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "before",
-   "type": "Obstacle",
-   "place": "all cities",
-   "agree": 392,
-   "votes": 455,
-   "voters": 203,
-   "top_voter_share": 0.054945054945054944,
-   "unsure_agree": 1020,
-   "unsure_votes": 1511,
-   "p": 0.0012755004106237001,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "Obstacle",
-   "place": "chicago-il",
-   "agree": 2,
-   "votes": 4,
-   "voters": 3,
-   "top_voter_share": 0.5,
-   "unsure_agree": 1,
-   "unsure_votes": 2,
+   "top_voter_share": 0.26666666666666666,
+   "unsure_agree": 24,
+   "unsure_votes": 26,
    "p": null,
    "alarm": null
   },
@@ -1094,32 +753,6 @@
    "top_voter_share": 0.2857142857142857,
    "unsure_agree": 22,
    "unsure_votes": 24,
-   "p": null,
-   "alarm": null
-  },
-  {
-   "when": "before",
-   "type": "Obstacle",
-   "place": "seattle-wa",
-   "agree": 363,
-   "votes": 422,
-   "voters": 191,
-   "top_voter_share": 0.054502369668246446,
-   "unsure_agree": 981,
-   "unsure_votes": 1466,
-   "p": 0.0007352790801610633,
-   "alarm": true
-  },
-  {
-   "when": "before",
-   "type": "Obstacle",
-   "place": "st-louis-mo",
-   "agree": 13,
-   "votes": 14,
-   "voters": 5,
-   "top_voter_share": 0.5714285714285714,
-   "unsure_agree": 13,
-   "unsure_votes": 16,
    "p": null,
    "alarm": null
   },
@@ -1140,25 +773,12 @@
    "when": "before",
    "type": "SurfaceProblem",
    "place": "all cities",
-   "agree": 712,
-   "votes": 773,
-   "voters": 269,
-   "top_voter_share": 0.10996119016817593,
-   "unsure_agree": 726,
-   "unsure_votes": 987,
-   "p": 0.5049375181622091,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "SurfaceProblem",
-   "place": "chicago-il",
    "agree": 2,
-   "votes": 2,
-   "voters": 2,
-   "top_voter_share": 0.5,
-   "unsure_agree": 1,
-   "unsure_votes": 1,
+   "votes": 5,
+   "voters": 4,
+   "top_voter_share": 0.4,
+   "unsure_agree": 3,
+   "unsure_votes": 4,
    "p": null,
    "alarm": null
   },
@@ -1178,67 +798,41 @@
   {
    "when": "before",
    "type": "SurfaceProblem",
-   "place": "seattle-wa",
-   "agree": 681,
-   "votes": 732,
-   "voters": 250,
-   "top_voter_share": 0.1133879781420765,
-   "unsure_agree": 718,
-   "unsure_votes": 976,
-   "p": 0.7358314315489841,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "SurfaceProblem",
-   "place": "st-louis-mo",
-   "agree": 19,
-   "votes": 22,
-   "voters": 6,
-   "top_voter_share": 0.5454545454545454,
-   "unsure_agree": 3,
-   "unsure_votes": 4,
-   "p": 0.26381828783201633,
-   "alarm": false
-  },
-  {
-   "when": "before",
-   "type": "SurfaceProblem",
    "place": "walla-walla-wa",
-   "agree": 9,
-   "votes": 16,
-   "voters": 12,
-   "top_voter_share": 0.125,
-   "unsure_agree": 2,
-   "unsure_votes": 3,
+   "agree": 1,
+   "votes": 4,
+   "voters": 3,
+   "top_voter_share": 0.5,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
    "p": null,
    "alarm": null
   }
  ],
  "cast": {
   "CurbRamp": {
-   "Unsure": 7451,
-   "Agree": 47481
-  },
-  "Obstacle": {
-   "Unsure": 6703,
-   "Agree": 2428
-  },
-  "SurfaceProblem": {
-   "Unsure": 6021,
-   "Agree": 11580
+   "Agree": 5653,
+   "Unsure": 698
   },
   "Crosswalk": {
-   "Unsure": 1201,
-   "Agree": 6889
+   "Agree": 2058,
+   "Unsure": 338
   },
   "NoCurbRamp": {
-   "Agree": 1370,
-   "Unsure": 6434
+   "Agree": 285,
+   "Unsure": 548
+  },
+  "Obstacle": {
+   "Unsure": 816,
+   "Agree": 311
+  },
+  "SurfaceProblem": {
+   "Unsure": 1009,
+   "Agree": 1392
   }
  },
  "overlap_caveat": "Labels in the current validators' training lists are left out; lists of older validators were not checked.",
- "training_labels_left_out": 1050,
+ "training_labels_left_out": 0,
  "expected_next": {
   "richmond-va": {
    "CurbRamp": 12962
@@ -1251,16 +845,6 @@
   }
  },
  "pulls": {
-  "amsterdam": {
-   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
-   "validations_sha256": {
-    "CurbRamp": "7944ca4b58c0c25f287fa9b284f6e48bb03746309f511162bf43d1c0a2442c7e",
-    "NoCurbRamp": "4ac23c25ce7c78d00b25dcadab28680c626c83bc0ee13d3e98b380a274cda6f6",
-    "Obstacle": "b2901d1a5de1c213f81c526ad29a83ad586b89c92347c8be67d41f3bdc56f75a",
-    "SurfaceProblem": "ea88e03bdcada1f14303124e12a6da83ab8134f1df81a88b4dd2ed052e6d3232",
-    "Crosswalk": "6f2a7634e9ba17b25b193897e54e0f0d1eaa0534c3ab586aee951f72fac0d838"
-   }
-  },
   "auckland": {
    "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
    "validations_sha256": {
@@ -1319,16 +903,6 @@
     "Obstacle": "3ab1fa8db00614d46b7c93e171755a2400f21957c7d5eef6c41e56798cd7338f",
     "SurfaceProblem": "151531cad507930997840f6397159b5798b3c046348fbf16d4b28170fd7c0cb3",
     "Crosswalk": "134d4616123eea468f8857b6af7aa28b0ae9befab2a2dd27b2c313e2ac829eca"
-   }
-  },
-  "chicago-il": {
-   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
-   "validations_sha256": {
-    "CurbRamp": "c05a7c18292c4ceff9e9ddc16a86c87c85de83b31d696a16a1d1e64cc49d679f",
-    "NoCurbRamp": "53ef056c3bc954be2332ce902746a0d8eee92a1b1eded4ee0748b631db2b8908",
-    "Obstacle": "65a7178c693b0fabeeefc6698fd6e4bd4d403f22eab0c13a7499fbb883144fd4",
-    "SurfaceProblem": "d942f7bc8bf396d2bd3400ad81de61bab476bebd683134f8e419b836780883c9",
-    "Crosswalk": "d23a24c3e6e417d0eee50d36028cd9b1b02e3737a1d4d8cf88dedecb72316db0"
    }
   },
   "cliffside-park-nj": {
@@ -1631,16 +1205,6 @@
     "Crosswalk": "7ff98205fe87a8ddd5caa3ed934b4081a149af4b6195996967a53aaea2d9301d"
    }
   },
-  "seattle-wa": {
-   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
-   "validations_sha256": {
-    "CurbRamp": "0d8dee27cd9120bbd83750ef6822ccef2060e77418346dd49a00870c9c637b90",
-    "NoCurbRamp": "c6e908f83af4ecff0da356db3ffd8017fc03695a4100da72b5ea2a5a637538dd",
-    "Obstacle": "467350c533d0fa3289508c7980dd324e22f097e8134cd246793552b829c40cfc",
-    "SurfaceProblem": "fbbcadace8812c61d200fda5c44810734f74940e2d68780a642aef647336af6e",
-    "Crosswalk": "6a8feeb68e1e6fe58beaa03b296f4898d5664b120f0233e6d906c3e1477ad675"
-   }
-  },
   "spgg": {
    "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
    "validations_sha256": {
@@ -1649,16 +1213,6 @@
     "Obstacle": "fbc424b24034ea045837a2547fba2680156959942249d2a641187f091c9ddb1c",
     "SurfaceProblem": "35895f17e2700a716238aa5435aaa1e9192076ac5cd6bc0752b2d081b93dc7ec",
     "Crosswalk": "339d928c87bf5c383753499a9db5c60849be22c29ff2db2917b168a70d19cadb"
-   }
-  },
-  "st-louis-mo": {
-   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
-   "validations_sha256": {
-    "CurbRamp": "8983b422e3a5f258b2b4fc3599b25a9407fff464a3c80550ebb277dd0e7a9d0b",
-    "NoCurbRamp": "2a5f744d6a271044913d8d55ba5f63b427fba0240c25b16afdbe26374fe9d5ad",
-    "Obstacle": "7807aa1a5e0d4bd2ce050901b121416c8823b50446625947b5e7a218f4b702a7",
-    "SurfaceProblem": "502b0e3bf218993974c79d18096fd9e7b86e0aef44ddbbc90071c4a159bf4082",
-    "Crosswalk": "86427505bea0679237783021676f4f3671727626bf7f98d184800b1ad35727a5"
    }
   },
   "teaneck-nj": {
@@ -1721,16 +1275,6 @@
     "Crosswalk": "dccb7caed4a959eeb3805823ceace696a53739606983821763027d7f14ca86c6"
    }
   },
-  "washington-dc": {
-   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
-   "validations_sha256": {
-    "CurbRamp": "56386cbaad7102bcd99b9c24b1d382520b64b6250ec0db36dadde6133b31b5f6",
-    "NoCurbRamp": "9eaf35099047a03aacf5758f9ea1c26780cd045f82626643e55e034dcb4de8b0",
-    "Obstacle": "c65ab8456cdc9c6dbde5af172fdc9a89baa30ae2a5d270e18c37090aafc06ca8",
-    "SurfaceProblem": "f16b3dc6a36d256a2b63df1f607c590cab19721b20ef95c3776eff4c042b8a0f",
-    "Crosswalk": "c9046f9e16c5a21d48a245ff0faefae3e05b283cb68073d8909960aa538c1563"
-   }
-  },
   "west-chester-pa": {
    "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
    "validations_sha256": {
@@ -1742,5 +1286,5 @@
    }
   }
  },
- "pulled_at": "2026-12-24T16:06:48+00:00"
+ "pulled_at": "2026-12-24T18:33:05+00:00"
 }
