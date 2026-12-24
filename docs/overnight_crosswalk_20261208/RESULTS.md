@@ -260,9 +260,10 @@ catches only the vehicle, as intended; one turn-lane label is also caught.
 | Static, unless E1 (our segmenter) ≤ 0.02 corroborates (added after E1 finished) | 0.734 [0.656, 0.800] | 1.00 | 208 | 99 |
 | Static or tripped, unless E1-corroborated | 0.734 [0.656, 0.800] | 1.00 | 208 | 99 |
 
-Labels kept city-wide: Mapillary variant 3,437 (static only) / 3,371 (static or tripped); E1 variant 3,465 /
-3,453. The E1 variant releases more of the tripped sequences (E1 corroborates GoPro Agree labels the provider
-polygons miss). Disagree kept stays 99 in every variant: the rule only targets the vehicle, and the 37
+Labels kept city-wide: E1 variant 3,465 (static only) / 3,453 (static or tripped). There is no such count for the
+Mapillary variant: its distances exist only for the 344 voted labels. (Corrected 2026-12-24: an earlier version gave
+3,437 / 3,371, which counted every unvoted held label as uncorroborated, and from that said the E1 variant releases
+more. Precision and the voted counts are unaffected.) Disagree kept stays 99 in every variant: the rule only targets the vehicle, and the 37
 static Disagree labels it removes are not corroborated by either segmenter. (`out/e2/e2_report.json`; the pre-E1 run is `e2_report_noe1.json`.)
 
 Reading: on Juneau the vehicle class is small city-wide (roofs are concentrated in the non-random voted set),

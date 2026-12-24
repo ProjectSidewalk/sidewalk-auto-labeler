@@ -79,6 +79,10 @@ def main():
             rules.setdefault("static_or_tripped_uncorroborated_e1", {})[u] = not ((st or tr) and not ce)
     rep["juneau_votes"] = {k: {"weighted": js.weighted(votes, keep), "votes": js.vote_counts(votes, keep)}
                            for k, keep in rules.items()}
+    # the Mapillary distance exists only for voted labels, so a city-wide kept count is unknown (as in e1_score.py)
+    for k in rules:
+        if k.endswith("_mly"):
+            rep["juneau_votes"][k]["weighted"]["labels_kept"] = None
     rep["juneau_tripped_sequences"] = sorted(tripped)
     json.dump(rep, open(os.path.join(out, "e2_report.json"), "w"), indent=1)
     print(json.dumps(rep, indent=1))

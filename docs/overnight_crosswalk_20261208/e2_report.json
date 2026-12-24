@@ -424,7 +424,7 @@
      1.0,
      1.0
     ],
-    "labels_kept": 3437,
+    "labels_kept": null,
     "n_sample": 79
    },
    "votes": {
@@ -446,7 +446,7 @@
      1.0,
      1.0
     ],
-    "labels_kept": 3371,
+    "labels_kept": null,
     "n_sample": 79
    },
    "votes": {
