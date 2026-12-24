@@ -188,6 +188,37 @@ def test_dots_move_to_visible_ground_and_the_map_follows():
     assert [(p['x'], p['y'], p['ground']) for p in flagged] == [(p['x'], p['y'], 'flagged') for p in before]
 
 
+def test_own_leg_counts_as_another_street_and_an_overpass_does_not():
+    recs = _records(range(2, 100, 5))
+    say = lambda seg, side, s: .9 if (seg, side) == ('a', 1) else .1        # noqa: E731
+    hosted, _, _ = _run({'a': _street((0, 0), (100, 0))}, recs, say)
+    # The same street turns back 9 m to the north: its far leg would run where the labels go.
+    back, _, _ = _run({'a': _street((0, 0), (100, 0), (100, 9), (0, 9))}, recs, say)
+    assert len(hosted) == 8 and len(back) == 1
+    # A street that crosses mid-block breaks the labels there; one that passes over it does not.
+    cross = {'a': _street((0, 0), (100, 0)), 'b': _street((50, -60), (50, 60))}
+    def at_crossing(tags):
+        return [p for p in _run(cross, recs, say, tags=tags)[0] if abs(p['s'] - 50) < P.clear_m]
+    assert not at_crossing({}) and at_crossing({'b': {'bridge': 'yes', 'layer': '1'}})
+
+
+def test_held_labels_stay_in_the_file_and_are_never_sent(tmp_path):
+    import emit_nosidewalk as cli
+    recs = _records(range(2, 60, 5))
+    hosted, _, views = _run({'a': _street((0, 0), (60, 0))}, recs, lambda seg, side, s: .9 if side == 1 else .1)
+    marked = [{**p, 'hold': nl.hold_reason({'ground': 'flagged' if i == 0 else 'kept'},
+                                           {'expressway': 'yes'} if i == 1 else {})} for i, p in enumerate(hosted)]
+    assert [p['hold'] for p in marked] == ['no visible ground', 'expressway'] + [None] * (len(hosted) - 2)
+    prov = {**provenance_for_checkpoint(next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS),
+                                        label_type=NS)}
+    lines = list(cli.result_lines(recs, marked, views, prov, P))
+    assert sum(len(x['detections']) for x in lines) == len(hosted)
+    assert sum(len(send_to_ps.transform_record(x, label_type=NS)['labels']) for x in lines) == len(hosted) - 2
+    path = tmp_path / 'r.jsonl'
+    path.write_text(''.join(json.dumps(x) + '\n' for x in lines))
+    assert send_to_ps.count_labels(path, set(range(1, len(lines) + 1)), .5) == len(hosted) - 2
+
+
 def test_record_and_payload(results_file):
     path, hosted = results_file
     lines = [json.loads(x) for x in path.read_text().splitlines()]

@@ -48,6 +48,10 @@ NO_SIDEWALK = 'NoSidewalk'
 # a street side to "absent" in the server's own side inference (SidewalkWebpage#5279).
 DRY_RUN_ONLY = frozenset({NO_SIDEWALK})
 
+# A detection with this key (value: the reason) stays in the results file for review and is held back by
+# send_to_ps.transform_record (#220: a dot on no visible ground, an expressway).
+HOLD_KEY = 'hold'
+
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
 # submission's labelType, so it must be one of these; tests pin every SPECS key to it.

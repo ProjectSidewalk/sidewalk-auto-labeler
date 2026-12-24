@@ -67,6 +67,16 @@ def expected(tags):
     return not (hw.startswith('motorway') or tags.get('motorroad') == 'yes' or tags.get('foot') == 'no')
 
 
+def hold_reason(point, tags):
+    """Why this label stays in the file but is not sent, or None. An expressway passes ``expected`` (Jon's rule names
+    only motorways), but whether to label one is his call, so its labels wait."""
+    if point.get('ground') == 'flagged':
+        return 'no visible ground'
+    if tags.get('expressway') == 'yes':
+        return 'expressway'
+    return None
+
+
 def usable_pose(pano):
     """False for a Mapillary panorama with no real reconstruction (missing, failed, or the exactly level
     placeholder): those images can be rolled by up to 90 degrees, and a side view of one is not a side view."""
@@ -103,23 +113,57 @@ def _length(ref, seg):
     return float(ref._own['ln'][m].sum())
 
 
+def level(tags):
+    """A way's height level: its ``layer`` tag, else 1 for a bridge and -1 for a tunnel, else 0."""
+    try:
+        return int(tags['layer'])
+    except (KeyError, ValueError):
+        return 1 if tags.get('bridge') not in (None, 'no') else -1 if tags.get('tunnel') == 'yes' else 0
+
+
+OWN_LEG_M = 20.0        # a street's own leg counts as another street when it is this far away along the street
+
+
 class OtherStreets:
     """Distance from a point to the nearest street that is not the given one. Two ways that meet end to
-    end along one road are the same road there, so a way sharing an endpoint and direction is not other."""
+    end along one road are the same road there, so a way sharing an endpoint and direction is not other.
+    A street over or under this one (another ``level``, no shared node) is not other either; this
+    street's own far leg (a loop, a lollipop, a hairpin) is, given the place ``s`` along it."""
 
-    def __init__(self, ref, frame, max_turn_deg=30.0):
+    def __init__(self, ref, frame, tags=None, max_turn_deg=30.0):
         ax, ay, ux, uy, ln, seg = ref._pieces(frame)
+        self.level = np.array([level((tags or {}).get(k, {})) for k in ref.ids])
+        self.nodes = [set(ref.coords[k]) for k in ref.ids]
+        self.s0, self.total = ref._own['s0'], np.zeros(len(ref.ids))
+        np.add.at(self.total, seg, ref._own['ln'])
+        self._ln = ref._own['ln']
+        self._apart = {}
         self.frame, self.p, self.ref, self.turn = frame, (ax, ay, ux, uy, ln, seg), ref, max_turn_deg
         self.dirs = np.degrees(np.arctan2(ux, uy)) % 180
 
-    def distance(self, lat, lng, seg_id, bearing_deg, crossing_only=False):
+    def _over_or_under(self, ix):
+        """Per street index: passes over or under street ``ix`` without meeting it."""
+        if ix not in self._apart:
+            self._apart[ix] = np.array([lv != self.level[ix] and not (self.nodes[ix] & nd)
+                                        for lv, nd in zip(self.level, self.nodes)])
+        return self._apart[ix]
+
+    def distance(self, lat, lng, seg_id, bearing_deg, crossing_only=False, s=None):
         """Metres to the nearest piece of another street (``crossing_only``: of one not parallel to it). A continuation (a piece nearly parallel and
         in line with this one) does not count; a parallel piece off to the side (a twin carriageway) does."""
         ax, ay, ux, uy, ln, seg = self.p
         e, n = self.frame.to_enu(lat, lng)
         t = np.clip((e - ax) * ux + (n - ay) * uy, 0, ln)
         d = np.hypot(e - ax - t * ux, n - ay - t * uy)
-        other = seg != self.ref.ids.index(seg_id)
+        ix = self.ref.ids.index(seg_id)
+        other = (seg != ix) & ~self._over_or_under(ix)[seg]
+        if s is not None:
+            own = seg == ix
+            gap = np.maximum(0, np.maximum(self.s0 - s, s - self.s0 - self._ln))
+            c = self.ref.coords[seg_id]
+            if c[0] == c[-1]:           # closed: the short way round
+                gap = np.minimum(gap, np.maximum(0, self.total[ix] - np.maximum(s - self.s0, self.s0 + self._ln - s)))
+            other |= own & (gap > OWN_LEG_M)
         turn = np.abs((self.dirs - bearing_deg + 90) % 180 - 90)
         end = (t <= 0) | (t >= ln)      # nearest at an endpoint: the piece lies ahead or behind, not beside
         ok = other & ~((turn <= self.turn) & (end | crossing_only))
@@ -160,7 +204,7 @@ def plan_views(records, ref, tags, params):
     if not recs:
         return []
     frame = geo.LocalFrame(recs[0]['pano']['lat'], recs[0]['pano']['lng'])
-    near = OtherStreets(ref, frame)
+    near = OtherStreets(ref, frame, tags)
     en = np.array([frame.to_enu(r['pano']['lat'], r['pano']['lng']) for r in recs])
     lk = ref.lookup_enu(frame, en[:, 0], en[:, 1])
     out = []
@@ -169,7 +213,7 @@ def plan_views(records, ref, tags, params):
         b = float(lk['dir_deg'][i])
         if lk['dist'][i] > params.max_cross_m or not expected(tags.get(seg, {})):
             continue
-        if near.distance(p['lat'], p['lng'], seg, b, crossing_only=True) < params.min_junction_m:
+        if near.distance(p['lat'], p['lng'], seg, b, crossing_only=True, s=float(lk['s'][i])) < params.min_junction_m:
             continue
         for side in (1, -1):                      # +1 left of the polyline's direction, as RefSegments
             out.append({'pano_id': p['panorama_id'], 'seg': seg, 'side': side, 's': float(lk['s'][i]),
@@ -211,7 +255,7 @@ def label_points(ref, profs, params, tags=None):
     tags = tags or {}
     any_pt = next(iter(ref.coords.values()))[0]
     frame = geo.LocalFrame(*any_pt)
-    near = OtherStreets(ref, frame)
+    near = OtherStreets(ref, frame, tags)
     out = []
     for (seg, side), prof in sorted(profs.items(), key=str):
         off = side_offset_m(tags.get(seg, {}), params)
@@ -226,7 +270,7 @@ def label_points(ref, profs, params, tags=None):
                 a, b = (si.point_at(ref, seg, s + k, 0) for k in (-1, 1))
                 (e0, n0), (e1, n1) = frame.to_enu(*a), frame.to_enu(*b)
                 bearing = math.degrees(math.atan2(e1 - e0, n1 - n0))
-                if (near.distance(lat, lng, seg, bearing) < params.clear_m
+                if (near.distance(lat, lng, seg, bearing, s=s) < params.clear_m
                         or faces_median(near, tags, seg, *si.point_at(ref, seg, s, 0), bearing, side)):
                     continue
                 i = int(np.argmin(np.abs(prof['s'] - s)))

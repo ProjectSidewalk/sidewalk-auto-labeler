@@ -43,7 +43,7 @@ from detectors.nosidewalk import SEGMENTER_REVISION  # noqa: E402
 
 SCORE_FIELDS = ('pano_id', 'seg', 'side', 'p')
 LABEL_FIELDS = ('pano_id', 'seg', 'side', 's', 's0', 's1', 'verdict', 'confidence', 'lat', 'lng', 'x', 'y',
-                'range_m')
+                  'range_m', 'hold')
 
 
 def read_scores(path):
@@ -152,6 +152,7 @@ def emit(records, coords, tags, scores, params, settle=None):
     profs = nl.profiles(views, ref, params)
     points = nl.label_points(ref, profs, params, tags)
     hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params, settle)
+    hosted = [{**p, 'hold': nl.hold_reason(p, tags.get(p['seg'], {}))} for p in hosted]
     return hosted, lost, views, profs
 
 
@@ -160,14 +161,20 @@ def result_lines(records, hosted, views, provenance, params, frame=nl.FRAME):
     looked = {v['pano_id'] for v in views}
     by = {}
     for p in hosted:
-        by.setdefault(p['pano_id'], []).append((p['x'], p['y'], p['confidence'], registry.NO_SIDEWALK))
+        by.setdefault(p['pano_id'], []).append(p)
     marks = {registry.NO_SIDEWALK: {labeler.RECORD_DECODE_KEY: frame, labeler.RECORD_BORDER_KEY: DEFAULT_BORDER,
                                     labeler.STORAGE_FLOOR_KEY: params.tau}}
     for r in records:
         pid = r['pano']['panorama_id']
         if pid in looked:
-            yield labeler.build_output_line({'detections': by.get(pid, []), 'pano': r['pano'],
-                                             'type_markers': marks}, {registry.NO_SIDEWALK: provenance})
+            here = by.get(pid, [])
+            line = labeler.build_output_line(
+                {'detections': [(p['x'], p['y'], p['confidence'], registry.NO_SIDEWALK) for p in here],
+                 'pano': r['pano'], 'type_markers': marks}, {registry.NO_SIDEWALK: provenance})
+            for d, p in zip(line['detections'], here):
+                if p.get('hold'):
+                    d[registry.HOLD_KEY] = p['hold']
+            yield line
 
 
 def main():
@@ -235,6 +242,7 @@ def main():
         w.writerows(hosted)
     verdicts = Counter(nl.stretches(p, params)['verdict'] for p in profs.values())
     manifest['nosidewalk'].update(views=len(views), panos=n, panos_without_image=len(missing), labels=len(hosted),
+                                  held_back=dict(Counter(p['hold'] for p in hosted if p['hold'])),
                                   points_without_host=len(lost), side_verdicts=dict(verdicts))
     if args.segmenter:
         manifest['nosidewalk'].update(segmenter_revision=SEGMENTER_REVISION, ground=dict(Counter(p['ground'] for p in hosted)),
