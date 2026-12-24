@@ -462,3 +462,258 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
     assert calls['fetch'] == [] and calls['mask'][-1] == (6, 3)
     assert doc['no_pixels'] == {'G3': 'not in --store (--no-fetch)',
                                 'G4': 'not in --store (--no-fetch)'}
+
+
+WHOLE, CUT = (16384, 8192), (13312, 6656)     # #238: a CUT file for a WHOLE pano is not whole
+
+
+@pytest.fixture
+def gate_env(monkeypatch, tmp_path):
+    """main() on one pano recorded at WHOLE, a fake segmenter (paint under detection 0) and a
+    fake source answering env.answer. env.masks / env.fetched count the work done."""
+    from types import SimpleNamespace
+    import build_crosswalk_gate as b
+    import crosswalk_gate as cg
+    import sources
+    line = _line(monkeypatch, 'G1', XW)
+    line['pano']['width'], line['pano']['height'] = WHOLE
+    path = _write(tmp_path / 'run' / 'results.jsonl', [line])
+    store = tmp_path / 'store'
+    store.mkdir()
+    env = SimpleNamespace(b=b, cg=cg, path=path, store=store, masks=[], fetched=[], line=line,
+                          answer={'status': 'success', 'image': Image.new('RGB', (8, 4))},
+                          cache=path.with_name('crosswalk_gate.json.cache.jsonl'))
+
+    class FakeSegmenter:
+        revision = cg.SEGMENTER_REVISION
+        environment = {'torch': 'fake'}
+
+        def __init__(self, checkpoint=None):
+            pass
+
+        def crosswalk_mask(self, image, maps):
+            env.masks.append(image.size)
+            m = np.zeros((1024, 2048), bool)
+            m[int(0.60 * 1024), int(0.50 * 2048)] = True
+            return m
+
+    class FakeSource:
+        def prepare(self):
+            pass
+
+        def fetch_pano(self, pid, lat, lng):
+            env.fetched.append(pid)
+            return dict(env.answer)
+
+    monkeypatch.setattr(b, 'Segmenter', FakeSegmenter)
+    monkeypatch.setattr(b, 'view_maps', lambda yaw: None)
+    monkeypatch.setattr(b.time, 'sleep', lambda s: None)
+    monkeypatch.setattr(sources, 'get_source', lambda name: FakeSource())
+
+    def build(*extra, store=True):
+        return b.main([str(path), *(['--store', str(env.store)] if store else []), *extra])
+
+    def entries():
+        return [json.loads(x) for x in env.cache.read_text(encoding='utf-8').splitlines()]
+
+    def rewrite(**changes):
+        """Rewrite the last cache entry; a change to None drops the key."""
+        e = {k: v for k, v in {**entries()[-1], **changes}.items() if v is not None or k == 'no_pixels'}
+        env.cache.write_text(json.dumps(e) + '\n', encoding='utf-8')
+
+    def digest(n_lines=1):
+        sha, size = cg.file_digest(path)
+        return cg.load_for_send(path, sha, size, 0.23).verdict_digest(path, n_lines)
+
+    env.build, env.entries, env.rewrite, env.digest = build, entries, rewrite, digest
+    env.legacy = lambda: rewrite(pixels=None, native_size=None)
+    env.gone = {'status': 'skipped', 'reason': 'Image no longer exists'}
+    return env
+
+
+def _jpeg(path, size, color=0):
+    Image.new('RGB', size, color).save(path)
+
+
+def test_a_fetched_measurement_survives_a_bad_store_file(gate_env):
+    """#238: the pano was fetched because its store file is not the whole panorama. That
+    measurement is good, so a rebuild keeps it: with the same store, with --no-fetch, once the
+    source no longer serves the pano, and whatever the store file has become."""
+    env, jpg = gate_env, gate_env.store / 'G1.jpg'
+    _jpeg(jpg, CUT)
+    doc = env.build()
+    assert env.fetched == ['G1'] and env.masks == [(8, 4)] and doc['no_pixels'] == {}
+    assert doc['pixel_origins'] == {'source': 1}
+    before = env.digest()
+    env.answer = env.gone
+    env.build()
+    env.build('--no-fetch')
+    jpg.write_bytes(b'not a jpeg')
+    env.build('--no-fetch')
+    jpg.unlink()
+    doc = env.build('--no-fetch')
+    assert doc['no_pixels'] == {} and env.digest() == before
+    assert env.fetched == ['G1'] and len(env.masks) == 1 and len(env.entries()) == 1
+
+
+@pytest.mark.parametrize('bad, why', [(None, 'not in'), ('cut', 'wrong frame in'),
+                                      ('text', 'unreadable in'), ('short', 'unreadable in')])
+def test_an_unusable_store_file_is_fetched_or_listed_with_its_reason(gate_env, bad, why):
+    """A missing, wrong-frame, non-JPEG or truncated file never stops the build."""
+    env, jpg = gate_env, gate_env.store / 'G1.jpg'
+    if bad == 'cut':
+        _jpeg(jpg, CUT)
+    elif bad == 'text':
+        jpg.write_bytes(b'not a jpeg')
+    elif bad == 'short':
+        _jpeg(jpg, (640, 320))
+        jpg.write_bytes(jpg.read_bytes()[:700])
+    assert env.build('--no-fetch')['no_pixels'] == {'G1': f'{why} --store (--no-fetch)'}
+    assert env.build()['no_pixels'] == {} and env.fetched == ['G1']
+
+
+def test_a_store_measurement_records_its_size_and_is_reused_unless_wrong(gate_env):
+    env = gate_env
+    _jpeg(env.store / 'G1.jpg', (4096, 2048))
+    assert env.build('--no-fetch')['pixel_origins'] == {'store': 1}
+    assert (env.entries()[0]['pixels'], env.entries()[0]['native_size']) == ('store', [4096, 2048])
+    env.build(store=False)
+    assert len(env.masks) == 1 and not env.fetched
+    env.rewrite(native_size=list(CUT))                      # no build writes this: a guard
+    env.build(store=False)
+    assert env.fetched == ['G1']
+
+
+def test_a_legacy_measurement_of_unknown_origin_is_measured_again_once(gate_env):
+    """An entry cached before origins were recorded may come from a wrong-frame file, and a
+    store repaired since cannot clear it. Without pixels it fails closed. A pano whose recorded
+    size rules a wrong frame out keeps its entry."""
+    env = gate_env
+    env.build()
+    env.legacy()
+    env.build(store=False)
+    env.build(store=False)
+    assert len(env.masks) == 2 and env.fetched == ['G1', 'G1']      # again, but only once
+    for answer, extra in ((env.gone, ()), (None, ('--no-fetch',))):
+        env.answer = {'status': 'success', 'image': Image.new('RGB', (8, 4))}
+        env.build()
+        env.legacy()
+        env.answer = answer
+        reason = env.build(*extra)['no_pixels']['G1']
+        assert reason.startswith('legacy measurement of unknown pixel origin')
+    env.answer = {'status': 'success', 'image': Image.new('RGB', (8, 4))}
+    env.build()
+    env.legacy()
+    env.line['pano']['width'], env.line['pano']['height'] = 5760, 2880
+    _write(env.path, [env.line])
+    n = len(env.masks)
+    assert env.build('--no-fetch')['pixel_origins'] == {'legacy': 1} and len(env.masks) == n
+
+
+def test_a_started_campaign_keeps_its_verdicts_under_a_rebuild(gate_env, monkeypatch, capsys):
+    """The verdicts a gated campaign is bound to do not move: its legacy entries are kept over a
+    wrong-frame store file with --no-fetch, counted in the gate file, and the resume goes
+    through. Not for an ungated campaign, for a line appended later, or for other points."""
+    env = gate_env
+    env.build()
+    env.legacy()
+    _jpeg(env.store / 'G1.jpg', CUT)
+    second = json.loads(json.dumps(env.line))
+    second['pano']['panorama_id'] = 'G2'
+    before = env.digest()
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(env.path), PROD)
+    rec_path = Path(f'{env.path}.submission.json')
+    record = rec_path.read_text(encoding='utf-8')
+    value = json.loads(record)['endpoints'][PROD]['crosswalk_gate']
+    assert value['verdicts_sha256'] == before
+
+    doc = env.build('--no-fetch')
+    assert doc['no_pixels'] == {} and doc['pixel_origins'] == {'legacy_kept_started': 1}
+    assert env.digest() == before and len(env.masks) == 1
+    assert f'KEPT, unverified: bound by {PROD} (1 line(s))' in capsys.readouterr().out
+    send_to_ps.process_jsonl_file(str(env.path), PROD)              # resumes, no refusal
+
+    # Every bound endpoint, in either record shape.
+    entry = json.loads(record)['endpoints'][PROD]
+    short = dict(entry, crosswalk_gate=dict(value, verdicts_lines=0))
+    started = env.cg.started_campaigns
+    for endpoints, want in (({'a': short, 'b': entry}, {'b': 1}),
+                            ({'a': {'types': {'Crosswalk': entry}}}, {'a': 1}),
+                            ({'a': dict(entry, submitted_lines=0)}, {}),
+                            ({'a': dict(entry, crosswalk_gate={'overridden': True})}, {}), ({}, {})):
+        rec_path.write_text(json.dumps({'endpoints': endpoints}), encoding='utf-8')
+        assert started(env.path) == want
+    rec_path.write_text('{', encoding='utf-8')
+    with pytest.raises(SystemExit, match='submission.json'):
+        env.build('--no-fetch')
+    rec_path.write_text(record, encoding='utf-8')
+
+    # G2 is appended after the last record write, with a legacy entry of its own.
+    _write(env.path, [env.line, second])
+    g1 = env.entries()[-1]
+    env.cache.write_text(''.join(json.dumps(dict(g1, pano_id=p)) + '\n' for p in ('G1', 'G2')),
+                         encoding='utf-8')
+    assert list(env.build('--no-fetch')['no_pixels']) == ['G2']
+    assert env.digest() == before
+    env.rewrite(pano_id='G1', no_pixels=None, seg_dist={}, points=[[0, 0.1, 0.1]])
+    assert 'G1' in env.build('--no-fetch')['no_pixels']
+
+
+def test_a_test_campaign_can_be_released_so_its_entries_are_measured_again(gate_env, monkeypatch, capsys):
+    """#238: --remeasure-despite <endpoint> gives up the verdicts a disposable (test) campaign is
+    bound to. The change is warned about, recorded in the gate file for good, and any other
+    endpoint's binding still holds."""
+    env, test_ep = gate_env, 'https://ps-test.example/ai/submitLabelsOnPano'
+    env.build(store=False)
+    env.rewrite(seg_dist={'0': None, '1': None, '2': None})    # the old mask missed the paint
+    env.build(store=False)
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(env.path), test_ep)
+    env.legacy()
+    legacy = env.cache.read_text(encoding='utf-8')
+
+    with pytest.raises(SystemExit, match='ps-test'):          # a typo names the choices
+        env.build('--remeasure-despite', PROD, store=False)
+    n = len(env.masks)
+    capsys.readouterr()
+    doc = env.build('--remeasure-despite', test_ep + '/', store=False)
+    out = capsys.readouterr().out
+    assert len(env.masks) == n + 1 and doc['pixel_origins'] == {'source': 1}
+    want = {'endpoints': [test_ep], 'panos': 1, 'verdicts_changed': 1}
+    assert doc['remeasured_despite'] == want
+    assert 'WARNING' in out and test_ep in out and '1 verdict(s) changed' in out
+    assert env.build(store=False)['remeasured_despite'] == want              # stays on record
+    with pytest.raises(ValueError, match='different keep/drop verdicts'):
+        send_to_ps.process_jsonl_file(str(env.path), test_ep, limit=1)       # its campaign is over
+
+    # Another endpoint is bound too and was not released: nothing is measured again.
+    rec_path = Path(f'{env.path}.submission.json')
+    record = json.loads(rec_path.read_text(encoding='utf-8'))
+    record['endpoints'][PROD] = record['endpoints'][test_ep]
+    rec_path.write_text(json.dumps(record), encoding='utf-8')
+    env.cache.write_text(legacy, encoding='utf-8')
+    n = len(env.masks)
+    capsys.readouterr()
+    doc = env.build('--remeasure-despite', test_ep, store=False)
+    assert len(env.masks) == n and doc['pixel_origins'] == {'legacy_kept_started': 1}
+    assert 'remeasured_despite' not in doc and 'WARNING' not in capsys.readouterr().out
+
+    # Released with no pixels to measure: the labels drop, and the record survives a later retry.
+    del record['endpoints'][PROD]
+    rec_path.write_text(json.dumps(record), encoding='utf-8')
+    doc = env.build('--remeasure-despite', test_ep, '--no-fetch', store=False)
+    assert doc['no_pixels'] and doc['remeasured_despite']['verdicts_changed'] == 0
+    assert env.build(store=False)['remeasured_despite'] == want
+
+
+def test_a_truncated_store_file_gives_no_pixels(tmp_path):
+    """#238: 13312x6656 holds the top-left tiles of a 16384x8192 pano, so its pixels sit in
+    the wrong place. A pano recorded at that size is whole."""
+    import build_crosswalk_gate as b
+    _jpeg(tmp_path / 'G1.jpg', CUT, (200, 100, 50))
+    image, native, why = b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 16384, 'height': 8192})
+    assert image is None and native is None and why == 'wrong frame in --store'
+    image, native, why = b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 13312, 'height': 6656})
+    assert native == CUT and why is None
+    assert np.abs(np.asarray(image.convert('RGB')).mean((0, 1)) - (200, 100, 50)).max() < 3   # real pixels

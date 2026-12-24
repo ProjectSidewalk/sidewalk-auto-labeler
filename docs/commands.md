@@ -734,6 +734,12 @@ python scripts/unc_distance_study.py fit --runs-root runs --benchmark-root ../Ra
 # `metadata_404_null_field_or_no_file` -- NOT "no backup": the server 404s on a null pano_data
 # field (usually camera_pitch) as well as on a missing file. jpg_missing and that 404 are
 # poison-guarded (> 5% of a pass, min 20: not cached; --accept-skip-rate after a hand check).
+# A store JPEG that is not the whole panorama (13312x6656 recorded as 16384x8192, or the reverse;
+# store_frame.py, #238) fails as `jpg_wrong_frame`: never cached, so the pano stays pending until
+# the store file is repaired. Those panos are listed in store_wrong_frame.jsonl (rewritten by every
+# pass, --metadata-only included) and counted as `wrong_frame` in the manifest's run entry;
+# provenance_gate.py leaves them and their labels out of its coverage floor and always prints how
+# many (0 included), corner_posdetect.py select treats them as unusable.
 # A store-built run is fenced off both ways: main.py refuses a manifest with `pixels`, the
 # runner refuses a run dir main.py wrote, and send_to_ps.py refuses the file when it carries
 # CurbRamp labels (those are the live ones; --allow-store-file overrides). A store-built file of
@@ -1857,12 +1863,18 @@ Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
 # BUILD (GPU; klone or any CUDA box): crosswalk_gate.json beside results.jsonl. Runs the Vistas
 # segmenter (pinned revision) on every pano with a Crosswalk detection >= 0.23 and writes one
 # verdict per detection, bound to the results file's sha256 + byte length. Pixels: --store first
-# (<id[:2]>/<id>.jpg or <id>.jpg), else the run's own source (fetch_pano, as main.py; Mapillary
+# (<id[:2]>/<id>.jpg or <id>.jpg; a file that is not the whole panorama (#238) or does not decode is
+# never measured), else the run's own source (fetch_pano, as main.py; Mapillary
 # needs MAPILLARY_ACCESS_TOKEN). A retryable fetch failure is retried (--fetch-retries 3, backoff
 # --fetch-backoff 15 60 240 s); a pano still without pixels is listed in the gate's no_pixels and
 # its labels dropped, and the run ends with "NOT GATED: N pano(s) ... M sendable label(s)".
 # Resumable through <gate>.cache.jsonl (not tracked); a pano without pixels is never reused from
-# it, so a re-run tries every one again. Retry BEFORE the first send: a started campaign resumes
+# it, so a re-run tries every one again. With --no-fetch the reason is `not in`, `wrong frame in` or
+# `unreadable in --store`. The FIRST rebuild over a cache from before #238's check measures its
+# full-size GSV panos (16384x8192, 13312x6656) again, once: those entries do not say where their
+# pixels came from (crosswalk-send-gate.md, "Where the pixels came from"). Entries a started gated
+# campaign is bound to are kept, a test server's included; the log names the endpoints, and
+# --remeasure-despite <test endpoint> measures them again before the prod send. Retry BEFORE the first send: a started campaign resumes
 # under a rebuilt gate only if every verdict in the file is unchanged. The gate file is tracked. About 1.4 s per pano on a klone GPU, 1.6 s on the RTX 3070.
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk
 python scripts/build_crosswalk_gate.py runs/<city>_crosswalk --store <store> --no-fetch
