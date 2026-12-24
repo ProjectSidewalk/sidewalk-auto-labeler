@@ -120,6 +120,8 @@ MAX_IQR_RATIO = 1.5          # ...and when its cross-track spread is not more th
 # acts on it; making it block a send is Jon's call. The limits were set on the 9 contributors that
 # can be judged, one in each of 9 runs (docs/position-timing.md): two are bad (|lag| 1.18 and
 # 3.06 s), and the largest lag of the other seven is 0.2 s. With two bad cases they are set, not tested.
+# The Laurens lead fitted to ramp positions is about 1.4 s, outside the turn test's own interval:
+# that interval is resampling spread only, so read a lag as good to about 0.25 s, not to its interval.
 TIMING_RULE = 'gps-lag-v1 (proposed)'
 MAX_LAG_S = 0.5              # 5 m at 10 m/s. Size, not significance: Juneau's 0.04 s "excludes 0"
 MAX_LAG_MOVE_M = 3.0         # ...and undoing it moves the median pano, as submitted, at least this far
@@ -804,6 +806,8 @@ def gps_timing(records, frame):
       propose_refusal  |lag| > MAX_LAG_S and submitted_move_m > MAX_LAG_MOVE_M
       ok               judged, and not that
       cannot_judge     too few turns, no raw fix or no capture time; `reason` says which. Not a pass.
+    Only panos with Mapillary's image-derived heading (`computed_compass_angle`) are used: the
+    camera's own compass is often the GPS course, which hides a lag or invents one.
     Contributors are numbered, not named; `largest_sequences` says whose panos they are. Returns
     None for a run with no Mapillary panos."""
     by_who = defaultdict(list)
@@ -827,16 +831,18 @@ def gps_timing(records, frame):
             sizes[str(p.get('sequence_id'))] += 1
             raw = pano_positions(p).get('raw')
             taken = (p.get('source_metadata') or {}).get('captured_at')
-            if raw is None or not taken or p.get('camera_heading') is None:
+            # camera_heading falls back to the camera's own compass; that one is not from the images
+            turned = (p.get('source_metadata') or {}).get('computed_compass_angle')
+            if raw is None or not taken or turned is None:
                 continue
             (e, n), (se, sn) = frame.to_enu(*raw), frame.to_enu(p['lat'], p['lng'])
             for col, v in zip((x, y, sx, sy, heading, seq, t),
-                              (e, n, se, sn, p['camera_heading'], str(p.get('sequence_id')),
+                              (e, n, se, sn, float(turned), str(p.get('sequence_id')),
                                float(taken) / 1000)):
                 col.append(v)
         row = {'contributor': i, 'panos': len(panos), 'panos_usable': len(x),
                'largest_sequences': sorted(sizes, key=lambda k: (-sizes[k], k))[:3],
-               'verdict': 'cannot_judge', 'reason': 'no pano has a raw fix, a heading and a capture time',
+               'verdict': 'cannot_judge', 'reason': 'no pano has a raw fix, an image-derived heading and a capture time',
                'submitted_move_m': None}
         if x:
             r = gps_lag.turn_lag(x, y, heading, seq, t)
@@ -850,6 +856,15 @@ def gps_timing(records, frame):
         rows.append(row)
     return {'rule': TIMING_RULE, 'max_lag_s': MAX_LAG_S, 'max_lag_move_m': MAX_LAG_MOVE_M,
             'contributors': rows}
+
+
+def _gps_timing_or_error(records, frame):
+    """gps_timing, or its error as a value: a report that gates nothing must never cost a run its
+    cross-track check, which is the one send_to_ps.py requires."""
+    try:
+        return gps_timing(records, frame)
+    except Exception as exc:   # noqa: BLE001 (odd metadata of any kind)
+        return {'rule': TIMING_RULE, 'error': f'{type(exc).__name__}: {exc}', 'contributors': []}
 
 
 def check_run(manifest, area, records, osm_payload, threshold_m=GROSS_OFF_STREET_M,
@@ -1041,7 +1056,7 @@ def check_run(manifest, area, records, osm_payload, threshold_m=GROSS_OFF_STREET
         'axes': index.axes(),
         'fields': fields,
         'sfm_vs_raw_drift': drift,
-        'gps_timing': gps_timing(records, frame),
+        'gps_timing': _gps_timing_or_error(records, frame),
         'paired': paired_run,
         'sequences': sequences,
         'flagged_sequences': flagged,

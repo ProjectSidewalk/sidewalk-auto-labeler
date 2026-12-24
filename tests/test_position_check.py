@@ -460,7 +460,8 @@ def _timed_records(lag_s, frame, **kw):
     for i, (x, y, h, seq, t) in enumerate(zip(*drive(lag_s, **kw))):
         rec = _mapillary_record(f'p{i}', str(seq), (x, y), (x, y), frame)
         rec['pano']['camera_heading'] = float(h)
-        rec['pano']['source_metadata'].update(captured_at=float(t) * 1000, creator={'username': 'someone'})
+        rec['pano']['source_metadata'].update(captured_at=float(t) * 1000, creator={'username': 'someone'},
+                                              computed_compass_angle=float(h))
         out.append(rec)
     return out
 
@@ -485,3 +486,24 @@ def test_an_on_time_fix_is_ok_and_too_few_turns_is_not():
     few = verdict(_timed_records(3.0, frame, turns=False))
     assert few['verdict'] == 'cannot_judge' and few['reason'] and few['lag_s'] is None
     assert position_check.gps_timing([{'pano': {'source': 'gsv', 'lat': 0, 'lng': 0}}], frame) is None
+
+
+def test_the_camera_compass_is_never_used_for_timing():
+    pytest.importorskip('numpy')
+    frame = _frame()
+    recs = _timed_records(3.0, frame)
+    for rec in recs:
+        del rec['pano']['source_metadata']['computed_compass_angle']     # camera_heading is still there
+    row, = position_check.gps_timing(recs, frame)['contributors']
+    assert row['verdict'] == 'cannot_judge' and row['panos_usable'] == 0
+
+
+def test_odd_metadata_costs_the_timing_report_not_the_check(capsys):
+    frame = _frame()
+    recs = _timed_records(3.0, frame) if pytest.importorskip('numpy') else []
+    recs[5]['pano']['source_metadata']['captured_at'] = '2026-05-01T10:00:00Z'
+    result = _check(recs, frame)
+    assert result['rule'] == position_check.RULE and 'flagged_sequences' in result
+    assert 'ValueError' in result['gps_timing']['error'] and result['gps_timing']['contributors'] == []
+    position_check.print_timing(result['gps_timing'])
+    assert 'NOT RUN' in capsys.readouterr().out

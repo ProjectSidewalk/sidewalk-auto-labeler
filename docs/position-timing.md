@@ -35,6 +35,14 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 ## Limits
 
 - Set, not tested: only two bad cases exist, and both helped choose the limits.
+- The interval is resampling spread, not accuracy. Laurens reads a 1.18 s lead here, but about 1.4 s
+  (1.4 to 1.6) when fitted to ramp positions, which is outside the interval. Read a lag as good to
+  about 0.25 s. Both values are far past the 0.5 s limit.
+- Only panos with Mapillary's image-derived heading (`computed_compass_angle`) are used. The camera's
+  own compass, which `camera_heading` falls back to, is often the GPS course: on Laurens it reads a
+  0.95 s trail instead of the lead. Every pano in the runs above has the image-derived one.
+- An error in this report is recorded as `gps_timing.error` and printed as NOT RUN; the cross-track
+  check and its verdict are written as usual.
 - The raw fix is always the one tested. On Mapillary's SfM position the test is nearly blind, because
   heading and position come from one reconstruction. An SfM run is judged by its distance from the
   corrected raw fix instead, which also counts ordinary SfM differences.
