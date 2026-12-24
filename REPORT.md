@@ -40,6 +40,45 @@ The existing validator misses the example bar (30% for 1 point). With one pooled
 
 Rio Linda: hold unchanged. Both detectors make the same rolled-curb mistake (DINOv3 repeats 20 of 20).
 
-Not tested: whether a filter for other causes (driveways, plain corners) could be trained from these votes. The stop rule ended the track first.
+The question of ordinary false ramps is part 2, below.
 Data: `../ramp-filter-data/` (Mac) and `/gscratch/scrubbed/jfroehli/overnight_1223/ramp-filter/` (klone, 67 MB, purged after 21 days).
 Reproduce: `score_reads.py`, `match.py`, `finish.py`, `existing_tools.py`.
+
+# Part 2: ordinary false ramps (plan `studies/ramp_filter/PLAN2.md`, d38b914, committed before any count or fit)
+
+**Stopped at the development gate.** The new check does not clearly beat the existing validator. The held-out cities (Laurens, Richmond,
+Juneau, Vancouver WA) were not read by it, so no Fable or Neon critique was needed. Nothing is packaged.
+
+Trained on 16,916 voted points (5,787 false, 11,129 true) outside every development and held-out city: frozen DINOv3 ViT-L features, one logistic
+regression. It learned the votes well (AUC on left-out cities 0.90 and 0.93) but on reviewed detections it is no better than the validator
+(AUC alone 0.78 against 0.80).
+
+8 development towns, detections >= 0.30, one global cutoff giving up at most 1 point of recall. Gain is against the baseline, by town.
+
+| released detector: 282 false, 1,719 true | removed | gain, points | 97.5% by town | 95% by pano | worst town |
+|---|---|---|---|---|---|
+| threshold | 11% | -13.5 | [-25.8, -6.8] | [-21.1, -5.9] | Bayonne -2.0 |
+| **baseline: validator + detector** | 24% | | | | Clovis -3.1 |
+| A1: check + detector | 20% | -4.3 | [-10.3, +3.6] | [-10.5, +4.5] | Bayonne -3.0 |
+| A2: check + validator + detector | 27% | +2.8 | [-5.5, +9.7] | [-5.8, +10.5] | Bayonne -3.3 |
+
+The bar was +5 points, interval above zero, no town over 2 points. A2 fails all three. On DINOv3 seed 1 detections (409 false) A2 gains
++2.7 [-2.0, +12.0] and Bayonne loses 3.7. manual_gold (338 false): baseline 22%, A1 25%, A2 22%.
+The cutoffs are picked on the rows scored, for every arm.
+
+## Is the existing validator safe as an optional gate today? No.
+
+13 towns, cutoff per imagery source, each town judged with a cutoff picked on the other towns of its source (`validator_gate.py`).
+
+| cutoff rule | false removed: threshold / validator (12 towns, no Panoramax) | gain, 95% by town | towns losing over 2 points with the validator |
+|---|---|---|---|
+| (a) 1% of pooled ramps | 12% / 19% | +7 [+1, +14] | 5 of 13: Clovis 3.1, Juneau 3.0, Sao Paulo 2.5, Laurens GSV 2.3, Bayonne 2.3 |
+| (b) no other town loses over 1% | 6% / 6% | -1 [-3, +2] | none (worst 1.4) |
+
+A cutoff that helps is not safe, and the safe one is no better than raising the threshold. Per-source cutoffs do not cure the losses.
+Sao Paulo fitted the validator's weights. Panoramax has one town (Bayonne, scored with the Mapillary cutoff), so it cannot be certified.
+
+HOLD.md: the cause was already corrected on main (PR 237, merged 2026-12-24). Local branch `overnight/rio-linda-hold-note` (d8eddb2) drafts
+the remaining update: RampNet PR 321 is merged, and nothing tried so far lifts the hold.
+
+Not verified: other crop scales, fine-tuning, or training on reviewed detections instead of votes. The plan allowed one recipe.

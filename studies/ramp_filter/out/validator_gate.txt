@@ -1,0 +1,34 @@
+cutoff rule a
+  gsv       bend                 false  22 | threshold removes  2, loses 1.2 | validator removes  2, loses 0.3
+  gsv       gainesville          false  35 | threshold removes  4, loses 0.7 | validator removes  7, loses 0.4
+  gsv       laurens_gsv          false  12 | threshold removes  2, loses 1.8 | validator removes  3, loses 2.3  UNSAFE
+  gsv       paterson             false  15 | threshold removes  1, loses 0.3 | validator removes  1, loses 0.3
+  gsv       sao_paulo            false  55 | threshold removes  4, loses 1.4 | validator removes 12, loses 2.5  UNSAFE
+  mapillary annapolis            false  26 | threshold removes  3, loses 1.0 | validator removes  7, loses 0.0
+  mapillary budapest_district5   false  80 | threshold removes 10, loses 1.7 | validator removes  8, loses 0.3
+  mapillary clovis               false  28 | threshold removes  4, loses 1.0 | validator removes 10, loses 3.1  UNSAFE
+  mapillary juneau               false  22 | threshold removes  3, loses 2.4 | validator removes  6, loses 3.0  UNSAFE
+  mapillary laurens_mapillary    false  17 | threshold removes  2, loses 1.2 | validator removes  2, loses 0.4
+  mapillary morgantown           false  27 | threshold removes  4, loses 0.4 | validator removes 11, loses 0.7
+  mapillary richmond             false  28 | threshold removes  5, loses 0.0 | validator removes  1, loses 0.6
+  panoramax bayonne              false  49 | threshold removes  2, loses 2.0 | validator removes 15, loses 2.3  UNSAFE
+  == gsv: threshold 0.09 validator 0.18 gain +0.09 town [+0.01, +0.13] worst loss thr 1.8 val 2.5
+  == mapillary: threshold 0.14 validator 0.20 gain +0.06 town [-0.02, +0.18] worst loss thr 2.4 val 3.1
+  == all: threshold 0.12 validator 0.19 gain +0.07 town [+0.01, +0.14] worst loss thr 2.4 val 3.1
+cutoff rule b
+  gsv       bend                 false  22 | threshold removes  1, loses 0.9 | validator removes  1, loses 0.0
+  gsv       gainesville          false  35 | threshold removes  1, loses 0.4 | validator removes  4, loses 0.0
+  gsv       laurens_gsv          false  12 | threshold removes  1, loses 0.9 | validator removes  1, loses 1.4
+  gsv       paterson             false  15 | threshold removes  1, loses 0.3 | validator removes  0, loses 0.0
+  gsv       sao_paulo            false  55 | threshold removes  3, loses 1.4 | validator removes  6, loses 0.4
+  mapillary annapolis            false  26 | threshold removes  3, loses 0.3 | validator removes  1, loses 0.0
+  mapillary budapest_district5   false  80 | threshold removes  4, loses 0.3 | validator removes  2, loses 0.3
+  mapillary clovis               false  28 | threshold removes  1, loses 0.5 | validator removes  0, loses 0.5
+  mapillary juneau               false  22 | threshold removes  2, loses 1.0 | validator removes  1, loses 1.0
+  mapillary laurens_mapillary    false  17 | threshold removes  1, loses 0.4 | validator removes  0, loses 0.0
+  mapillary morgantown           false  27 | threshold removes  4, loses 0.0 | validator removes  4, loses 0.0
+  mapillary richmond             false  28 | threshold removes  1, loses 0.0 | validator removes  1, loses 0.0
+  panoramax bayonne              false  49 | threshold removes  1, loses 1.7 | validator removes  7, loses 0.7
+  == gsv: threshold 0.05 validator 0.09 gain +0.04 town [-0.03, +0.07] worst loss thr 1.4 val 1.4
+  == mapillary: threshold 0.07 validator 0.04 gain -0.03 town [-0.05, -0.02] worst loss thr 1.0 val 1.0
+  == all: threshold 0.06 validator 0.06 gain -0.01 town [-0.03, +0.02] worst loss thr 1.4 val 1.4
