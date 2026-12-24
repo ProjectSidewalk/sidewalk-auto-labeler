@@ -95,7 +95,10 @@ def test_a_sequence_is_read_alone_only_under_the_pooled_guards():
     sparse = (t % 4 == 0) & (t % 1000 < 160)                    # enough turns, too few samples of them
     few = gps_lag.turn_lag(*(v[sparse] for v in drive(0.0)), n_boot=10)['per_sequence'].values()
     assert any(v['turns'] >= gps_lag.MIN_TURNS and v['samples'] < gps_lag.MIN_OWN_SAMPLES for v in few)
-    assert all(v['lag_s'] is None for v in few)
+    assert all(v['lag_s'] is None and str(gps_lag.MIN_OWN_SAMPLES) in v['reason'] for v in few)
+    thin = (t % 5 == 0) & (t % 1000 < 100)                      # enough sequences, too few samples in all
+    r = gps_lag.turn_lag(*(v[thin] for v in drive(0.0)), n_boot=10)
+    assert r['sequences'] >= gps_lag.MIN_SEQUENCES and r['samples'] < gps_lag.MIN_SAMPLES and r['lag_s'] is None
     # samples are not turns: one 60 s bend is 3 of them, however many panos it has
     t = np.arange(0, 60, 0.5)
     a = np.radians(6 * t)

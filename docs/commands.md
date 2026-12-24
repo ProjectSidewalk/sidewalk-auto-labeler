@@ -1350,8 +1350,9 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>
 # beside manifest.json. A partial Overpass answer (HTTP 200 + `remark`) is refused and never
 # cached.
 # It also REPORTS each Mapillary contributor's GPS timing (`gps_timing`, gps_lag.py; needs numpy): does
-# the raw fix trail or lead the images along the street? Prints ok / would refuse / can't judge and how
-# many sequences disagree. It gates nothing and changes no exit status: docs/position-timing.md.
+# the raw fix trail or lead the images along the street? Prints a pooled
+# verdict, what share of the panos was read sequence by sequence, and the sequences that disagree.
+# It gates nothing and changes no exit status: docs/position-timing.md.
 python scripts/position_check.py runs/laurens --report
 python scripts/position_check.py runs/laurens --report --labels <ps_v3_rawLabels.geojson> \
     --reference runs/laurens_gsv     # optional: the server's own placements; a second run over

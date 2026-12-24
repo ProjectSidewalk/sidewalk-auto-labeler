@@ -73,7 +73,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent
@@ -125,13 +125,11 @@ MAX_IQR_RATIO = 1.5          # ...and when its cross-track spread is not more th
 # Two of the seven (Rio Linda and one more) were read with the original script, not with this code.
 # The 1.4 s (Laurens) is the lead fitted to ramp positions; the turn test itself reads 1.18 s, and
 # its interval does not cover 1.4. That interval is resampling spread only, so read a lag as good
-# to about 0.25 s.
+# to about 0.25 s. The same 0.5 s says when a lag is read closely enough to use, and when some
+# sequences' lag differs enough from the pooled one to be listed.
 TIMING_RULE = 'gps-lag-v1 (proposed)'
 MAX_LAG_S = 0.5              # 5 m at 10 m/s. Size, not significance: Juneau's 0.04 s "excludes 0"
 MAX_LAG_MOVE_M = 3.0         # ...and undoing it moves the median pano, as submitted, at least this far
-# When a contributor's sequences disagree, the pooled lag is an average of nothing real, so it is
-# never `ok`. The share was chosen before it was run on any city, and it is untested.
-MAX_DISAGREEING_SHARE = 0.05
 MIN_PRINT_SHARE = 0.05       # smaller contributors are counted together in the printed summary
 HIST_HALF_WIDTH_M = 25   # signed-offset histograms cover [-25, 25) in 1 m bins
 
@@ -810,16 +808,20 @@ def gps_timing(records, frame):
     (heading and position come from one reconstruction). `submitted_move_m` is then how far the
     median SUBMITTED position lies from the lag-corrected raw one.
 
-    One row per contributor, largest first, with a verdict:
+    One row per contributor, largest first, with a verdict on the lag POOLED over their sequences:
       propose_refusal  |lag| > MAX_LAG_S and submitted_move_m > MAX_LAG_MOVE_M
-      ok               judged, and not that
-      cannot_judge     not a pass; `reason` says why. Too few turns, no raw fix or capture time; an
-                       interval that leaves the lag open (_settles); or no refusal, but sequences
-                       holding more than MAX_DISAGREEING_SHARE of the panos disagree with the pooled lag.
-    A sequence disagrees when its OWN lag, under the same guards, is on the other side of MAX_LAG_S or
-    more than MAX_LAG_S from the pooled one. The share is over panos in sequences that can be read
-    alone; the others say nothing either way, and `sequences_read_alone` says how few there may be.
+      lag_small_move   |lag| > MAX_LAG_S, but the submitted positions are within MAX_LAG_MOVE_M
+      no_lag_found     not a certificate: read it with `coverage` and `disagreeing`
+      cannot_judge     `reason` says why: too few turns, no raw fix or capture time, or an interval wider
+                       than MAX_LAG_S (a refusal may be wider if it is wholly past MAX_LAG_S on one side)
     A cannot_judge row can still carry lag_s and ci95: read its `reason` first.
+
+    The pooled lag is an average, so `coverage` says what share of the contributor's panos sit in
+    sequences read alone (own interval within MAX_LAG_S), in ones with turns but not read alone, and in
+    ones without usable turns. `disagreeing` lists what is over MAX_LAG_S from the pooled lag, or from 0
+    where that is itself within MAX_LAG_S or absent, later and earlier apart: sequences read alone, and the others
+    that lean that way, pooled into one reading. An item with a `reason` could not be read; it is still
+    counted, because half a contributor could be in it. Neither changes the verdict.
     Only panos with Mapillary's image-derived heading (`computed_compass_angle`) are used: the
     camera's own compass is often the GPS course, which hides a lag or invents one.
     Contributors are numbered, not named; `largest_sequences` says whose panos they are. Returns
@@ -869,14 +871,12 @@ def gps_timing(records, frame):
         row = {'contributor': i, 'panos': len(panos), 'panos_usable': len(x),
                'largest_sequences': sorted(sizes, key=lambda k: (-sizes[k], k))[:3],
                'verdict': 'cannot_judge', 'submitted_move_m': None, 'raw_move_m': None,
-               'panos_not_shifted': None, 'sequences_read_alone': 0, 'sequences_disagreeing': None,
-               'disagreeing_panos_share': None, **{k: v for k, v in r.items() if k != 'status'}}
+               'panos_not_shifted': None, **{k: v for k, v in r.items() if k != 'status'}}
         if not x:
             row['reason'] = 'no pano has a raw fix, an image-derived heading, a sequence and a capture time'
-        alone = {k: v for k, v in r['per_sequence'].items() if v['ci95'] and _settles(v['ci95'])}
-        row['sequences_read_alone'] = len(alone)
+        row['coverage'], row['disagreeing'] = _by_sequence(r, len(panos), x, y, heading, seq, t)
         if r['status'] == 'ok':
-            lag = r['lag_s']
+            lag, (low, high) = r['lag_s'], r['ci95']
             cx, cy, moved = gps_lag.shift_positions(x, y, seq, t, lag)
             median_m = lambda ax, ay: round(float(np.median(  # noqa: E731
                 np.hypot(cx - np.array(ax), cy - np.array(ay))[moved])), 1)
@@ -884,34 +884,57 @@ def gps_timing(records, frame):
             # the lag alone, along the track: submitted_move_m also holds any SfM-to-raw offset
             row['raw_move_m'] = median_m(x, y)
             row['panos_not_shifted'] = int((~moved).sum())
-            differ = {k for k, v in alone.items() if _disagrees(v['lag_s'], lag)}
-            row['sequences_disagreeing'] = len(differ)
-            if alone:
-                share = sum(s in differ for s in seq) / sum(s in alone for s in seq)
-                row['disagreeing_panos_share'] = round(share, 3)
-            if not _settles(r['ci95']):
-                row['reason'] = (f"the lag is not settled: its 95% interval, {_interval(r['ci95'])}, is wider "
-                                 f"than {MAX_LAG_S} s")
-            elif abs(lag) > MAX_LAG_S and row['submitted_move_m'] > MAX_LAG_MOVE_M:
+            close, wholly_past = not _apart(low, high), low > MAX_LAG_S or high < -MAX_LAG_S
+            over = abs(lag) > MAX_LAG_S
+            if over and row['submitted_move_m'] > MAX_LAG_MOVE_M and (close or wholly_past):
                 row['verdict'] = 'propose_refusal'
-            elif alone and share > MAX_DISAGREEING_SHARE:
-                row['reason'] = f"its sequences disagree, so the pooled lag ({lag} s) is an average"
+            elif not close:
+                row['reason'] = f"the lag's 95% interval, {_interval(r['ci95'])}, is wider than {MAX_LAG_S} s"
             else:
-                row['verdict'] = 'ok'
+                row['verdict'] = 'lag_small_move' if over else 'no_lag_found'
         rows.append(row)
     return {'rule': TIMING_RULE, 'max_lag_s': MAX_LAG_S, 'max_lag_move_m': MAX_LAG_MOVE_M,
-            'max_disagreeing_share': MAX_DISAGREEING_SHARE, 'contributors': rows}
+            'contributors': rows}
 
 
-def _settles(ci95):
-    """Is a lag's interval narrow enough to compare with MAX_LAG_S, or wholly beyond it on one side?"""
-    low, high = ci95
-    return high - low <= MAX_LAG_S or low > MAX_LAG_S or high < -MAX_LAG_S
+def _apart(a_s, b_s):
+    """Do two lags differ by more than MAX_LAG_S? Rounded as they are written, so 0.5 s is never over."""
+    return round(abs(a_s - b_s), 2) > MAX_LAG_S
 
 
-def _disagrees(own_s, pooled_s):
-    """Is a sequence's own lag over MAX_LAG_S from the pooled one, or on the other side of that limit?"""
-    return abs(own_s - pooled_s) > MAX_LAG_S or (abs(own_s) > MAX_LAG_S) != (abs(pooled_s) > MAX_LAG_S)
+def _by_sequence(pooled, panos, x, y, heading, seq, t):
+    """(coverage, disagreeing) of one contributor, as gps_timing describes them."""
+    import numpy as np
+    import gps_lag
+    n, readings = Counter(seq), pooled['per_sequence']
+    share = lambda ids: round(sum(n[k] for k in ids) / panos, 4)  # noqa: E731
+    alone = [k for k, v in readings.items() if v['ci95'] and not _apart(*v['ci95'])]
+    others = [k for k in readings if k not in set(alone)]
+    coverage = {'sequences_read_alone': len(alone), 'sequences_with_turns': len(readings), 'sequences': len(n),
+                'read_alone_share': share(alone), 'not_read_alone_share': share(others),
+                'no_turns_share': round(1 - share(readings), 4)}
+    centre = pooled['lag_s'] if _apart(pooled['lag_s'] or 0.0, 0.0) else 0.0
+    disagreeing = []
+    for how, ids in (('alone', alone), ('together', others)):
+        for side in (1, -1):
+            off = sorted((k for k in ids if _apart(readings[k]['rough_lag_s'], centre)
+                          and (readings[k]['rough_lag_s'] - centre) * side > 0), key=lambda k: (-n[k], k))
+            if not off:
+                continue
+            item = {'read': how, 'sequences': len(off), 'largest_sequences': off[:3], 'panos_share': share(off)}
+            if how == 'alone':
+                lags = [readings[k]['lag_s'] for k in off]
+                item.update(lag_s=[min(lags), max(lags)], ci95=None, reason=None)
+            else:
+                ix = np.flatnonzero(np.isin(seq, off))
+                r = gps_lag.turn_lag(*(np.array(c)[ix] for c in (x, y, heading, seq, t)))
+                item.update({k: r[k] for k in ('lag_s', 'ci95', 'reason')})
+                # these were picked for being off, so an interval clear of the pooled lag proves nothing;
+                # a narrow one does say they share a lag
+                if r['ci95'] and _apart(*r['ci95']):
+                    item['reason'] = f"their interval, {_interval(r['ci95'])}, is wider than {MAX_LAG_S} s"
+            disagreeing.append(item)
+    return coverage, disagreeing
 
 
 def _interval(ci95):
@@ -1433,41 +1456,52 @@ def print_summary(result):
 
 
 def print_timing(timing):
-    """The GPS timing lines: every refusal the proposed rule would make, and what it could not judge."""
+    """The GPS timing lines: per contributor the pooled verdict, how much of it was read sequence by
+    sequence, and everything that disagrees with it."""
     if timing.get('error'):
         print(f"\nGPS timing (late or early raw fix): NOT RUN, {timing['error']}")
         return
     rows = timing['contributors']
     total = sum(r['panos'] for r in rows) or 1
-    share = {v: sum(r['panos'] for r in rows if r['verdict'] == v) / total
-             for v in ('ok', 'propose_refusal', 'cannot_judge')}
-    print(f"\nGPS timing (late or early raw fix; reported, blocks nothing), share of panos: ok "
-          f"{share['ok']:.0%}, would refuse {share['propose_refusal']:.0%}, can't judge "
-          f"{share['cannot_judge']:.0%}")
-    small = []
+    names = {'no_lag_found': 'no lag found', 'lag_small_move': 'lag found but a small move',
+             'propose_refusal': 'would refuse', 'cannot_judge': "can't judge"}
+    tally = lambda some, of: ', '.join(  # noqa: E731
+        f"{name} {sum(r['panos'] for r in some if r['verdict'] == v) / of:.0%}" for v, name in names.items()
+        if any(r['verdict'] == v for r in some))
+    look = sum(any(not d['reason'] for d in r['disagreeing']) for r in rows)
+    print(f"\nGPS timing (late or early raw fix; reported, blocks nothing), share of panos: {tally(rows, total)}"
+          + (f". SEQUENCES TO LOOK AT in {look} contributor(s), below" if look else ''))
+    small = [r for r in rows if r['panos'] < MIN_PRINT_SHARE * total and r['verdict'] != 'propose_refusal'
+             and not r['disagreeing']]
     for r in rows:
-        who = f"contributor {r['contributor']} ({r['panos']} panos)"
-        apart = ''
-        if r['sequences_disagreeing'] is not None:
-            apart = f"; {r['sequences_disagreeing']} of {r['sequences_read_alone']} sequences that can be read alone disagree"
-            if r['sequences_disagreeing']:
-                apart += f" ({r['disagreeing_panos_share']:.1%} of their panos)"
+        if r in small:
+            continue
+        who, c = f"contributor {r['contributor']} ({r['panos']} panos)", r['coverage']
         if r['verdict'] == 'propose_refusal':
             print(f"!! {who}, e.g. sequence {r['largest_sequences'][0]}: the raw fix "
                   f"{'trails' if r['lag_s'] > 0 else 'leads'} the images by about {abs(r['lag_s'])} s (95% interval "
-                  f"{_interval(r['ci95'])}; read it as good to about 0.25 s){apart}. The submitted position is a "
+                  f"{_interval(r['ci95'])}; read it as good to about 0.25 s). The submitted position is a "
                   f"median {r['submitted_move_m']} m from the corrected one. Over the proposed limits ({MAX_LAG_S} s "
                   f"and {MAX_LAG_MOVE_M} m), which were set on two known cases and not tested. The error is in the "
                   f"raw fix itself, so raw GPS is not a remedy.")
-        elif r['panos'] < MIN_PRINT_SHARE * total and not r['sequences_disagreeing']:
-            if r['verdict'] == 'cannot_judge':
-                small.append(r)
         elif r['verdict'] == 'cannot_judge':
-            print(f"   {who}: can't judge, {r['reason']}{apart}")
+            print(f"   {who}: can't judge, {r['reason']}")
         else:
-            print(f"   {who}: ok, lag {r['lag_s']} s{apart}")
+            print(f"   {who}: {names[r['verdict']]}, pooled {r['lag_s']} s ({_interval(r['ci95'])})")
+        print(f"      read alone: {c['sequences_read_alone']} of {c['sequences']} sequences, "
+              f"{c['read_alone_share']:.1%} of the panos; turns but not read alone {c['not_read_alone_share']:.1%}, "
+              f"no usable turns {c['no_turns_share']:.1%}")
+        for d in r['disagreeing']:
+            what = f"{d['sequences']} sequence(s), {d['panos_share']:.1%} of the panos, e.g. {d['largest_sequences'][0]}"
+            if d['reason']:
+                print(f"      not settled: {what}, lean over {MAX_LAG_S} s away; {d['reason']}")
+            elif d['read'] == 'alone':
+                print(f"      LOOK AT {what}: read alone at {_interval(d['lag_s'])}")
+            else:
+                print(f"      LOOK AT {what}: read together at {d['lag_s']} s ({_interval(d['ci95'])})")
     if small:
-        print(f"   {len(small)} smaller contributor(s) ({sum(r['panos'] for r in small)} panos): can't judge; reasons in the JSON")
+        panos = sum(r['panos'] for r in small)
+        print(f"   {len(small)} smaller contributor(s) ({panos} panos): {tally(small, panos)}; details in the JSON")
 
 
 def main(argv=None):

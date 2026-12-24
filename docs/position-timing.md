@@ -11,41 +11,53 @@ not read the new field. Turning the proposal below into a gate is Jon's decision
 ## Proposed refusal (`gps-lag-v1`)
 
 Refuse when the raw fix is more than **0.5 s** off and undoing that moves the median submitted
-position more than **3 m**. Three verdicts per contributor, and the summary prints the share of panos
-under each:
+position more than **3 m**. Each contributor gets one verdict, on the lag pooled over their sequences:
 
 - `propose_refusal`: over both limits.
-- `ok`: judged, and neither of the other two.
-- `cannot_judge`: not a pass. `reason` says why, and one of these holds:
-  - too few turns, or no raw fix, image-derived heading, sequence or capture time;
-  - the lag's 95% interval is wider than 0.5 s and not wholly past 0.5 s on one side;
-  - no refusal, but the contributor's **sequences disagree**: more than **5%** of the panos sit in
-    sequences whose own lag is over 0.5 s from the pooled one, or on the other side of the 0.5 s limit.
+- `lag_small_move`: over 0.5 s, but the submitted positions are within 3 m of the corrected ones.
+- `no_lag_found`: the pooled lag is within 0.5 s. **This certifies nothing**; read it with the coverage.
+- `cannot_judge`: `reason` says why. Too few turns; no raw fix, image-derived heading, sequence or
+  capture time; or a 95% interval wider than 0.5 s. A refusal alone may rest on a wider interval, if it
+  lies wholly past 0.5 s on one side.
 
-The pooled lag is an average, so without the last two a contributor with a quarter of the panos 3 s
-late read as 0 s and `ok`. A sequence's own lag counts only when that sequence passes the same guards
-(misfit, range end, interval; at least 25 samples in 5 turns). The 5% is of the panos in sequences that
-can be read alone. How many could be read, and how many disagree, is printed for every judged
-contributor.
+## What the pooled lag can hide
 
-| Run | Lag, s (95%) | Submitted position vs corrected, median | Sequences read alone (disagree) | Proposed |
+The pooled lag is an average: a contributor with half the panos 3 s late can read 0 s with an interval
+0.03 s wide. So every verdict is printed with two more things, which never change it:
+
+- **Coverage** (`coverage`): the share of the contributor's panos in sequences *read alone* (the same
+  guards as the pooled lag, at least 25 samples in 5 turns, and an interval within 0.5 s), in sequences
+  with turns that could not be read alone, and in sequences without usable turns.
+- **What disagrees** (`disagreeing`): readings more than 0.5 s from the pooled lag, or from 0 where the
+  pooled lag is itself within 0.5 s. Sequences read alone are listed as they are. The others are sorted by
+  the way each one leans, and those leaning late, and those leaning early, are pooled into one reading
+  each. If that reading's interval is within 0.5 s the line says `LOOK AT`. If not it says `not settled`,
+  with the count and the share, since half a contributor could be in it.
+
+A late sequence without usable turns is seen by neither. It is only in the "no usable turns" share.
+
+| Run | Pooled lag, s (95%) | Submitted position vs corrected, median | Panos in sequences read alone / with turns, not alone / no turns | Verdict |
 |---|---|---|---|---|
+| Laurens (local file, SfM submitted) | about -1.4 (this test reads -1.18; see Limits) | 3.9 m | 66% / 31% / 3% | refuse |
+| Annapolis | 0.00 (-0.01, 0.02) | 0.3 m | 13% / 32% / 55% | no lag found |
+| Clovis | -0.04 (-0.05, -0.03) | 1.1 m | 14% / 29% / 58% | no lag found |
+| Juneau, largest contributor (92%) | 0.04 (0.01, 0.08) | 1.0 m | 23% / 56% / 21% | no lag found |
+| Morgantown | 0.03 (-0.05, 0.09) | 1.9 m | 9% / 38% / 53% | no lag found; 1 sequence to look at |
+| Richmond | | | 0% read alone | can't judge: too few turns |
 | Honolulu (earlier code) | 3.06 (2.74, 3.35) | 26.2 m | not re-read | refuse |
-| Laurens (local file, SfM submitted) | about -1.4 (this test reads -1.18; see Limits) | 3.9 m | 11 of 17 (0) | refuse |
-| Petersburg (earlier code) | -0.20 (-0.32, -0.11) | 3.0 m | not re-read | ok before the sequence rule |
-| Clovis | -0.04 (-0.05, -0.03) | 1.1 m | 30 of 133 (0) | ok |
-| Juneau, largest contributor (92%) | 0.04 (0.01, 0.08) | 1.0 m | 3 of 15 (0) | ok |
-| Annapolis | 0.00 (-0.01, 0.02) | 0.3 m | 21 of 139 (0) | ok |
-| Morgantown | 0.03 (-0.05, 0.09) | 1.9 m | 10 of 67 (1) | **can't judge**: sequences disagree |
-| Richmond | | | | can't judge: too few turns |
+| Petersburg (earlier code) | -0.20 (-0.32, -0.11) | 3.0 m | not re-read | no lag found, by the pooled lag |
 
-**Morgantown was `ok` before the sequence rule.** One sequence reads -0.88 s (-0.99, -0.65) and holds
-5.4% of the panos that can be read alone, just over the 5% limit. Thinned twice as coarsely that
-sequence can no longer be read and the run is `ok` again, so treat this as "one sequence to look at",
-not as a bad run.
+**Morgantown rests on little.** Its one sequence to look at reads -0.88 s (-0.99, -0.65), from 50 samples,
+and holds 0.5% of the contributor's panos. The fit is weak (misfit 9.2 to 7.1 degrees, where eight
+of the other nine sequences read alone are at 2.8 or less), and some other ways of counting turns leave it out of the list.
+Another 11 sequences (5.5%) lean late or early without settling. None of this is a finding.
+
+**Richmond rests on less.** It is live and cannot be judged. Three sequences of its second-largest
+contributor, 62% of that contributor's panos, lean 0.9 to 1.2 s late. Each interval is wider than 0.5 s
+and three sequences are too few to pool. That is a reason to look, not a finding.
 
 Rio Linda (-0.14 s) and one more run (0.05 s) were read with the original script, not through this
-code. Neither has been through the sequence rule.
+code. Neither they nor Honolulu and Petersburg have been read sequence by sequence.
 
 **Laurens is live on the raw fix**, which this test puts a median of about 6 m from the corrected
 position (5.8 m by the original script). Its live labels were not checked against ground truth here.
@@ -54,13 +66,14 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 ## Limits
 
 - Set, not tested: only two bad cases exist, and both helped choose the limits.
-- The sequence rule is also untested. Its 5% and the reuse of 0.5 s were chosen before it was run on any
-  city. How a sequence's turns are counted was changed after the first run, because turns that follow
-  each other closely were being chained into one. No run's verdict changed with it.
-- Most sequences cannot be read alone (the table), so `ok` means no disagreement was *seen*. A late
-  sequence with few turns stays hidden, except in how it widens the pooled interval.
+- The listing of sequences is also untested on real mixed timing, because no run is known to have it. On
+  synthetic contributors with 7% to 50% of the panos 0.6 to 3 s off, in sequences long or too short to
+  read alone, it listed them every time (at 0.6 s, 22 of the 28 late sequences).
+- "Leaning" sequences are picked for being off, so how many lean means little by itself, and an interval
+  clear of 0 would prove nothing. Only a narrow one says that they share a lag.
 - On one endless bend every lag fits equally well, and only the interval's width shows it. In 40
-  synthetic contributors of that kind, 2 still had an interval that looked settled.
+  synthetic contributors of that kind none had one within 0.5 s, but 2 had one wholly past 0.5 s, which the
+  proposal would refuse.
 - The interval is resampling spread, not accuracy. Laurens' lead is about 1.4 s (1.4 to 1.6) when
   fitted to ramp positions; this test reads 1.18 s (-1.20, -1.16), which does not cover it. Use 1.4 s
   for Laurens, and read any lag from this test as good to about 0.25 s. Both values are far past the
@@ -85,10 +98,8 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
   heading and position come from one reconstruction. An SfM run is judged by its distance from the
   corrected raw fix instead, which also counts ordinary SfM differences.
 - One lag per contributor. Honolulu's differs by month (about 2.3 to 3.7 s); see `per_sequence`,
-  where `lag_s` is null, with a reason, for a sequence that does not pass the guards alone.
-- Richmond, which is live, cannot be judged: 5 sequences with enough turns are needed. Its second-largest
-  contributor (21% of the panos) has 4, and 3 of them alone read a trail of 0.9 to 1.2 s with wide
-  intervals. That is a reason to look, not a finding.
+  where `lag_s` is null, with a reason, for a sequence under the guards. One with an interval over 0.5 s keeps
+  its `lag_s` but is not read alone; `rough_lag_s` is unguarded and only says which way it leans.
 - GSV and Panoramax are not covered: they serve no second fix, and no capture time to the second is
   read here. Their checks carry `gps_timing: null`.
 - When the raw fix is late or early, `reposition.py` to raw does not help. The check says so.

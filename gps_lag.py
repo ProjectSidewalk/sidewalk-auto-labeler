@@ -17,7 +17,8 @@ Limits:
   from one reconstruction, so they agree even when the whole track is displaced along the street.
 - It needs turns taken at speed, with panos at most MAX_GAP_S apart around them.
 - It is one number per contributor, and an average when their sequences differ. `per_sequence` has each
-  sequence's own lag where its turns alone pass the same guards; compare those before trusting the pooled one.
+  sequence's own lag where its turns alone pass the same guards; compare those before trusting the pooled one
+  (`position_check.gps_timing` does).
 
 Example (the interval needs at least MIN_SEQUENCES sequences):
     r = turn_lag(x, y, camera_heading, sequence_id, captured_at_s)
@@ -112,7 +113,8 @@ def _reading(misfit, samples, min_samples, min_rows, rows_are, n_boot, seed):
            'misfit_at_zero_deg': round(float(total[int(np.argmin(np.abs(LAGS_S)))]) / samples, 1),
            'misfit_at_best_deg': round(float(total.min()) / samples, 1)}
     if len(misfit) < min_rows or samples < min_samples:
-        out['reason'] = f'too few turns: {samples} samples in {len(misfit)} {rows_are} (needs {min_samples} in {min_rows})'
+        out['reason'] = (f'too few turns: {samples} samples in {len(misfit)} {rows_are} '
+                         f'(needs {min_samples} samples and {min_rows} {rows_are})')
     elif out['misfit_at_best_deg'] > MAX_MISFIT_DEG:
         out['reason'] = f"heading does not follow travel at any lag (misfit {out['misfit_at_best_deg']} degrees)"
     elif int(np.argmin(total)) in (0, len(LAGS_S) - 1):
@@ -136,8 +138,9 @@ def turn_lag(x, y, heading_deg, sequence, time_s, n_boot=1000, seed=0):
     sequences, samples                           used by the test
     misfit_at_zero_deg, misfit_at_best_deg       mean heading misfit; a real lag lowers it clearly
     per_sequence      {id: {'lag_s', 'ci95' (resampling its turns), 'reason', 'misfit_at_zero_deg',
-                      'misfit_at_best_deg', 'samples', 'turns', 'start_s'}}: lag_s is None, with the reason, where
-                      the sequence alone does not pass the guards. An interval can still be wide: read it.
+                      'misfit_at_best_deg', 'rough_lag_s', 'samples', 'turns', 'start_s'}}: lag_s is None, with the
+                      reason, where the sequence alone does not pass the guards. An interval can still be wide:
+                      read it. rough_lag_s is always there and unguarded: which way a sequence leans, no more.
     """
     xy = np.column_stack([np.asarray(x, float), np.asarray(y, float)])
     heading, t = np.asarray(heading_deg, float), np.asarray(time_s, float)
@@ -152,7 +155,7 @@ def turn_lag(x, y, heading_deg, sequence, time_s, n_boot=1000, seed=0):
         used.append(by_turn.sum(axis=0))
         samples += n
         per_sequence[name] = {**_reading(by_turn, n, MIN_OWN_SAMPLES, MIN_TURNS, 'turns', n_boot, seed),
-                              'samples': n, 'turns': len(by_turn), 'start_s': float(t[ix].min())}
+                              'rough_lag_s': round(_best(by_turn.sum(axis=0)), 2), 'samples': n, 'turns': len(by_turn), 'start_s': float(t[ix].min())}
     if used:
         out = _reading(np.array(used), samples, MIN_SAMPLES, MIN_SEQUENCES, 'sequences', n_boot, seed)
     else:
@@ -170,8 +173,8 @@ def turn_lag_by_contributor(contributor, x, y, heading_deg, sequence, time_s, **
 
 def shift_positions(x, y, sequence, time_s, lag_s):
     """(x, y, moved): every pano moved along its own sequence's track to undo a lag. `moved` is False, and the
-    position unchanged, where that is not possible: the corrected time is off the end of the track, the sequence has
-    under 4 separate times, or a value is not finite. Leave those out of any statistic on the shift.
+    position unchanged, where that is not possible: the corrected time is off the end of the track, or a value
+    is not finite. Leave those out of any statistic on the shift.
 
     For analysis: moving panos whose labels are live duplicates those labels (see position_check.py)."""
     xy, t = np.column_stack([np.asarray(x, float), np.asarray(y, float)]), np.asarray(time_s, float)
@@ -180,7 +183,7 @@ def shift_positions(x, y, sequence, time_s, lag_s):
     for ix in _groups(sequence).values():
         ix = ix[known[ix]]
         times, track, _ = _track(xy[ix], t[ix])
-        if len(times) < 4:
+        if not len(times):
             continue
         ix = ix[(t[ix] + lag_s >= times[0]) & (t[ix] + lag_s <= times[-1])]
         out[ix] += _at(times, track, t[ix] + lag_s) - _at(times, track, t[ix])
