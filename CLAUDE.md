@@ -403,8 +403,8 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
   unchanged. `check_source_metadata_size` refuses an over-cap record.
 
 **Submission guards.** PS (v11.19.0+, SW#5382) answers **409** when the pano already holds live AI
-labels of the type; nothing is written. The sender counts it as sent only after an unanswered
-attempt whose labels it matches. **Bands therefore no longer work against a live server** (the
+labels of the type; nothing is written. The sender counts it as sent only after an attempt that
+may have been saved, if pano, type and label count all match. **Bands therefore no longer work against a live server** (the
 first 409 stops one); never resend one with `overwrite: true`, which retires the base labels.
 
 - Resume state is `<file>.submitted` (line numbers), plus `<file>.submission.json`. That holds

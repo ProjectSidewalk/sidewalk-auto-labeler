@@ -1,5 +1,6 @@
 """Unit tests for send_to_ps.py's record transform, endpoint guard and resume sidecar."""
 import json
+import socket
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1670,13 +1671,31 @@ def _one_line(tmp_path):
     return path, payload["pano"]["pano_id"], len(payload["labels"])
 
 
-def test_409_after_a_timeout_means_the_first_attempt_was_saved(tmp_path, monkeypatch):
+def _read_timeout():
+    return send_to_ps.requests.exceptions.ReadTimeout("slow")
+
+
+def _ps_500():
+    return _response(500, {"status": "Error", "message": "Failed to save AI label data."})
+
+
+@pytest.mark.parametrize("earlier", [
+    lambda: [_read_timeout()],
+    lambda: [send_to_ps.requests.exceptions.ConnectionError("Connection aborted.")],
+    lambda: [_response(502, {})],                       # a proxy's, so PS may have saved
+    lambda: [_response(500, {"message": "other"})],     # a 500, but not PS's failed write
+    # A later attempt that saved nothing does not settle the first one.
+    lambda: [_read_timeout(), _ps_500()],
+    lambda: [_read_timeout(), send_to_ps.requests.exceptions.ConnectTimeout("never left")],
+], ids=["read-timeout", "dropped", "proxy-502", "other-500", "timeout-then-ps-500",
+        "timeout-then-no-connection"])
+def test_409_after_an_unclear_attempt_means_it_was_saved(tmp_path, monkeypatch, earlier):
     path, pid, n = _one_line(tmp_path)
     assert n
-    calls = _posts(monkeypatch, [send_to_ps.requests.exceptions.ReadTimeout("slow"),
-                                 _conflict(n, pid)])
+    answers = earlier() + [_conflict(n, pid)]
+    calls = _posts(monkeypatch, answers)
     send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
-    assert len(calls) == 2
+    assert len(calls) == len(answers)
     assert send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted") == {1}
 
 
@@ -1684,12 +1703,14 @@ def test_409_after_a_timeout_means_the_first_attempt_was_saved(tmp_path, monkeyp
     lambda pid, n: [_conflict(n, pid)],                                       # no earlier attempt
     lambda pid, n: [send_to_ps.requests.exceptions.ReadTimeout("slow"),
                     _conflict(n + 1, pid)],                                   # other labels
+    lambda pid, n: [_read_timeout(), _conflict(n, "OTHER")],                  # other pano
+    lambda pid, n: [_read_timeout(), _conflict(float(n), pid)],               # not a count
     lambda pid, n: [_response(502, {}), _conflict(n, pid, "Crosswalk")],      # other type
     lambda pid, n: [send_to_ps.requests.exceptions.ConnectTimeout("never left"),
                     _conflict(n, pid)],                                       # nothing was sent
-    lambda pid, n: [_response(500, {"status": "Error",
-                                    "message": "Failed to save AI label data."}),
-                    _conflict(n, pid)],                                       # PS rolled back
+    lambda pid, n: [send_to_ps.requests.exceptions.SSLError("bad certificate"),
+                    _conflict(n, pid)],                                       # nor here
+    lambda pid, n: [_ps_500(), _conflict(n, pid)],                            # PS rolled back
 ])
 def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, answers):
     path, pid, n = _one_line(tmp_path)
@@ -1698,6 +1719,33 @@ def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, ans
     assert not send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
     assert "already holds live AI labels" in capsys.readouterr().out
     assert all("overwrite" not in c for c in calls)
+
+
+@pytest.mark.parametrize("os_error", [
+    ConnectionRefusedError(61, "Connection refused"),
+    socket.gaierror(8, "nodename nor servname provided"),
+], ids=["refused", "dns"])
+def test_a_409_after_no_connection_is_not_counted_as_sent(tmp_path, monkeypatch, os_error):
+    """requests has no class of its own for these: both are a plain ConnectionError, so
+    requests builds the exception here; the stubbed connect keeps it off the network."""
+    def no_connection(*args, **kwargs):
+        raise os_error
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setattr("urllib3.util.connection.create_connection", no_connection)
+    with pytest.raises(send_to_ps.requests.exceptions.ConnectionError) as failed:
+        send_to_ps.requests.Session().post("http://ps.example/ai", json={})
+    assert type(failed.value) is send_to_ps.requests.exceptions.ConnectionError
+
+    path, pid, n = _one_line(tmp_path)
+    calls = _posts(monkeypatch, [failed.value, _conflict(n, pid)])
+    send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
+    assert len(calls) == 2
+    assert not send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
+
+
+def test_a_409_never_matches_a_payload_without_labels():
+    payload = {"pano": {"pano_id": "PID"}, "labels": []}
+    assert not send_to_ps.landed_on_earlier_attempt(_conflict(0), payload)
 
 
 def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
@@ -1713,7 +1761,7 @@ def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
     assert len(calls) == 1
 
 
-def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypatch):
+def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypatch, capsys):
     """PID1 holds one base label and the band sends one: after a timeout that left
     nothing saved, the 409 names one label. That is the base label, not the band's."""
     path = _banded_jsonl(tmp_path, 6)
@@ -1727,5 +1775,6 @@ def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypat
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
                                       min_confidence=0.3, max_confidence=0.55)
     assert len(calls) == 2
+    assert '"existing_label_count": 1' in capsys.readouterr().out   # the server's own words
     band_sidecar = tmp_path / "results.jsonl.band-0.3-0.55.submitted"
     assert not send_to_ps.load_submitted_lines(band_sidecar)

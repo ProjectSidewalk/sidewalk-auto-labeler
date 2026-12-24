@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
+from urllib3.exceptions import NewConnectionError
 
 import crosswalk_gate
 import position_check
@@ -392,15 +393,27 @@ def landed_on_earlier_attempt(response: requests.Response, payload: Dict[str, An
 
 
 def nothing_was_saved(answer) -> bool:
-    """Whether a failed attempt certainly wrote nothing, so a later 409 cannot be its echo.
+    """Whether to take a failed attempt as having written nothing, so that a later 409
+    is not read as its echo.
 
-    True for a connection that was never made (ConnectTimeout, SSLError: no request left)
-    and for PS's own 500, whose transaction keeps nothing. A read timeout, a dropped
-    connection or a proxy's 5xx is False: the request may have been saved.
+    True for a connection that was never made (a connect timeout, a refused connection, a
+    failed name lookup) and for PS's own 500, whose transaction keeps nothing. A read
+    timeout, a dropped connection or a proxy's 5xx is False: the request may have been saved.
+
+    An SSLError is True as well. It is nearly always a failed handshake, before any request
+    left, but a corrupt TLS record in the reply raises it too, after PS may have saved. The
+    409 is then an error and the line needs adding to the sidecar by hand, which is louder
+    than counting a line as sent that never was.
     """
     if isinstance(answer, requests.exceptions.RequestException):
-        return isinstance(answer, (requests.exceptions.ConnectTimeout,
-                                   requests.exceptions.SSLError))
+        if isinstance(answer, (requests.exceptions.ConnectTimeout,
+                               requests.exceptions.SSLError)):
+            return True
+        # requests has no class of its own for a refused connection or a failed lookup: both
+        # are a plain ConnectionError around urllib3's MaxRetryError, whose reason tells
+        # (NameResolutionError is a NewConnectionError).
+        cause = answer.args[0] if answer.args else None
+        return isinstance(getattr(cause, 'reason', None), NewConnectionError)
     try:
         return (answer.status_code == 500
                 and answer.json().get('message') == PS_FAILED_WRITE_MESSAGE)
@@ -459,15 +472,15 @@ def send_to_project_sidewalk(
             if response.status_code == 200:
                 return response
 
-            if (response.status_code == 409 and unclear_attempt
-                    and landed_on_earlier_attempt(response, payload)):
-                return response   # the caller says what it makes of it
-
             # Print the error response body for diagnosis.
             try:
                 print(json.dumps(response.json(), indent=2))
             except json.JSONDecodeError:
                 print(response.text)
+
+            if (response.status_code == 409 and unclear_attempt
+                    and landed_on_earlier_attempt(response, payload)):
+                return response   # the caller says what it makes of it
 
             if response.status_code == 409:
                 raise LiveLabelsConflict("PS already holds live AI labels of this type on this "
