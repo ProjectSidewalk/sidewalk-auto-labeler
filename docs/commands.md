@@ -48,6 +48,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
 - [Crosswalk send gate](#crosswalk-send-gate)
 - [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
+- [Crosswalk harvest label set L2](#crosswalk-harvest-label-set-l2)
 - [Tests](#tests)
 - [Submit to Project Sidewalk](#submit-to-project-sidewalk)
 
@@ -1791,6 +1792,36 @@ Refusals: a path with a `sealed` component, a record whose split is not `train`,
 that the grid does not reproduce, a recomputed projection count or position that differs from
 `panos.csv` / `cards.csv`, a det or vis card within 0.03 of any projection, and a negative within
 the trainer's 0.05 of a positive.
+
+## Crosswalk harvest label set L2
+
+`scripts/harvest_promote.py` (#247): a post-pass over a finished `harvest_labels.py` build (L1) that
+adds the paint-backed `crosswalk_no_inventory` cards as positives (L2). The rule, its clarifications
+and the assertions are in [crosswalk-harvest-labels.md](crosswalk-harvest-labels.md#amendment-l2-dated-2026-12-16-promoting-the-paint-backed-crosswalk_no_inventory-cards-247).
+CPU only (klone: `sbatch`). Run it from the builder's commit: it refuses if `harvest_labels.py`
+differs from the file that made the base build. Five pins are required.
+
+```bash
+PINS="--expect-sha256 base=<sha256 of <L1>/SHA256SUMS> --expect-sha256 sheet_b=<export sha256> \
+      --expect-sha256 sheet_b_draw=<draw_j4.json sha256> --expect-sha256 amendment=<sha256> \
+      --expect-sha256 clarifications=<sha256>"
+IN="--base-build <L1> --root <harvest root> --sheet-b <harvest_j4_244_verdicts.json> \
+    --sheet-b-draw <draw_j4.json> --amendment <amendment.md> --clarifications <DECISIONS.md>"
+
+# Counts only (steps 1-4): counts.promotion and the duplicate diagnostics under both readings
+# (plain split and the proposed merge). Writes nothing.
+python scripts/harvest_promote.py $IN $PINS --counts-only
+
+# Build L2. --out refuses unless both radii are given (the duplicate rule is pending): 0 0 is the
+# plain split, 0.05 0.05 the proposal. --count-window defaults to the pre-registered 900 1208
+# promoted cards. --trainer-py as in the builder. An existing <out>.partial refuses (never deleted).
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <RampNet>/stage_two/train.py
+
+# Rebuild and compare (same radii):
+python scripts/harvest_promote.py $IN $PINS --out <out>/build3_L2 --merge-radius <R> --l1-positive-radius <R> \
+    --trainer-py <...> --check
+```
 
 ## Tests
 
