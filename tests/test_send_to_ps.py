@@ -1134,7 +1134,8 @@ def test_band_ships_only_the_new_labels_and_skips_empty_records(tmp_path, monkey
     assert len(sent) == 6
     del sent[:]
 
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3", "PID5"]
     assert all([l["confidence"] for l in p["labels"]] == [0.4] for p in sent)
     # The band's sidecar marks every line handled, POSTed or not; the base one is untouched.
@@ -1151,7 +1152,8 @@ def test_band_ships_only_the_new_labels_and_skips_empty_records(tmp_path, monkey
 
     # Re-running the band sends nothing more.
     del sent[:]
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert sent == []
 
 
@@ -1161,12 +1163,14 @@ def test_band_resumes_from_its_own_sidecar(tmp_path, monkeypatch):
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
     del sent[:]
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True,
                                   limit=3)                      # lines 1-3: PID1, PID3 POSTed
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3"]
     state = _read_record(tmp_path)["endpoints"][PROD]
     assert state["bands"]["0.3-0.55"]["submitted_lines"] == 3
     assert state["min_confidence"] == 0.55           # not complete yet: server still at 0.55
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3", "PID5"]
     assert _read_record(tmp_path)["endpoints"][PROD]["min_confidence"] == 0.3
 
@@ -1195,7 +1199,8 @@ def test_band_refusals(tmp_path, monkeypatch, setup, message):
     del sent[:]
     with pytest.raises(ValueError, match=message):
         send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3,
-                                      max_confidence=max_conf)
+                                      max_confidence=max_conf,
+                                      allow_band_old_server=True)
     assert sent == []
 
 
@@ -1207,13 +1212,16 @@ def test_band_sidecar_from_another_endpoint_is_refused(tmp_path, monkeypatch):
     for url in (TEST, PROD):
         send_to_ps.process_jsonl_file(str(path), url, min_confidence=0.55)
         (tmp_path / "results.jsonl.submitted").unlink()
-    send_to_ps.process_jsonl_file(str(path), TEST, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), TEST, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     del sent[:]
     with pytest.raises(ValueError, match="Move the band sidecar aside"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert sent == []
     (tmp_path / "results.jsonl.band-0.3-0.55.submitted").unlink()
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3"]
     record = _read_record(tmp_path)
     assert record["endpoints"][TEST]["min_confidence"] == 0.3
@@ -1227,7 +1235,8 @@ def test_base_resume_after_a_band_never_suggests_an_upward_band(tmp_path, monkey
     path = _banded_jsonl(tmp_path, 4)
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     del sent[:]
     with pytest.raises(ValueError, match="already holds every label") as excinfo:
         send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
@@ -1259,7 +1268,8 @@ def test_band_dry_run_prints_only_band_payloads_and_records_nothing(tmp_path, mo
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
     before = (tmp_path / "results.jsonl.submission.json").read_text()
     send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True, min_confidence=0.3,
-                                  max_confidence=0.55)
+                                  max_confidence=0.55,
+                                  allow_band_old_server=True)
     out = capsys.readouterr().out
     assert out.count('"pano_id"') == 2
     assert not (tmp_path / "results.jsonl.band-0.3-0.55.submitted").exists()
@@ -1289,7 +1299,8 @@ def test_band_re_run_after_a_gap_fill_refuses_instead_of_resending(tmp_path, mon
     path = _banded_jsonl(tmp_path, 4)
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert _read_record(tmp_path)["endpoints"][PROD]["min_confidence"] == 0.3
 
     _append_banded(path, ["PID5", "PID6"])
@@ -1299,7 +1310,8 @@ def test_band_re_run_after_a_gap_fill_refuses_instead_of_resending(tmp_path, mon
 
     del sent[:]
     with pytest.raises(ValueError, match="belong to the BASE campaign"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert sent == []
 
 
@@ -1312,7 +1324,8 @@ def test_band_over_a_file_with_nothing_in_the_band_is_refused(tmp_path, monkeypa
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
     del sent[:]
     with pytest.raises(ValueError, match="holds no labels at all in"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert sent == []
     # The record must be exactly as the base campaign left it.
     assert _read_record(tmp_path)["endpoints"][PROD]["min_confidence"] == 0.55
@@ -1325,7 +1338,8 @@ def test_band_refusal_names_the_storage_floor_when_the_run_records_one(tmp_path,
     _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
     with pytest.raises(ValueError, match="detection_storage_floor is 0.55"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
 
 
 def test_lost_band_sidecar_on_a_complete_band_is_a_noop(tmp_path, monkeypatch, capsys):
@@ -1334,12 +1348,14 @@ def test_lost_band_sidecar_on_a_complete_band_is_a_noop(tmp_path, monkeypatch, c
     path = _banded_jsonl(tmp_path, 4)
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     before = (tmp_path / "results.jsonl.submission.json").read_text()
     (tmp_path / "results.jsonl.band-0.3-0.55.submitted").unlink()
 
     del sent[:]
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert sent == []
     assert "Nothing to do" in capsys.readouterr().out
     assert (tmp_path / "results.jsonl.submission.json").read_text() == before
@@ -1351,10 +1367,12 @@ def test_lost_band_sidecar_noop_is_not_downgraded_by_the_override(tmp_path, monk
     path = _banded_jsonl(tmp_path, 4)
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     (tmp_path / "results.jsonl.band-0.3-0.55.submitted").unlink()
     del sent[:]
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True,
                                   ignore_guard=True)
     assert sent == []
 
@@ -1365,9 +1383,11 @@ def test_a_second_band_chains_below_the_first(tmp_path, monkeypatch):
     path = _banded_jsonl(tmp_path, 4)
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     del sent[:]
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.2, max_confidence=0.3)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.2, max_confidence=0.3,
+                                  allow_band_old_server=True)
     assert len(sent) == 4 and all(len(p["labels"]) == 1 for p in sent)
     state = _read_record(tmp_path)["endpoints"][PROD]
     assert state["min_confidence"] == 0.2
@@ -1382,9 +1402,11 @@ def test_band_completion_adds_its_labels_exactly_once(tmp_path, monkeypatch):
     path = _banded_jsonl(tmp_path, 4)
     _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     total = _read_record(tmp_path)["endpoints"][PROD]["labels_submitted"]
-    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True)
     assert _read_record(tmp_path)["endpoints"][PROD]["labels_submitted"] == total
 
 
@@ -1395,6 +1417,7 @@ def test_a_band_forced_onto_a_file_with_no_record_still_writes_a_readable_one(tm
     path = _banded_jsonl(tmp_path, 4)
     _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                  allow_band_old_server=True,
                                   ignore_guard=True)
     record_path = tmp_path / "results.jsonl.submission.json"
     send_to_ps.load_submission_record(record_path)          # must not raise
@@ -1415,7 +1438,8 @@ def test_a_band_on_a_record_with_no_threshold_says_so(tmp_path, monkeypatch):
     record_path.write_text(json.dumps(record))
     del sent[:]
     with pytest.raises(ValueError, match="predates threshold tracking"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert sent == []
 
 
@@ -1489,7 +1513,8 @@ def test_a_band_that_is_all_rig_detections_is_refused(tmp_path, monkeypatch):
     send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
     del sent[:]
     with pytest.raises(ValueError, match="holds no labels at all in"):
-        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55)
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert sent == []
 
 
@@ -1779,6 +1804,60 @@ def test_a_409_never_matches_zero_labels_or_a_boolean_count():
     assert not send_to_ps.landed_on_earlier_attempt(_conflict(True), payload)   # True == 1
 
 
+def _live_at_055(tmp_path, monkeypatch):
+    """A file whose 0.55 campaign is complete on PROD, and the list later POSTs land in."""
+    path = _banded_jsonl(tmp_path, 6)
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
+    del sent[:]
+    return path, sent
+
+
+BAND = {"min_confidence": 0.3, "max_confidence": 0.55}
+
+
+@pytest.mark.parametrize("ignore_guard", [False, True])
+def test_a_band_is_refused_before_the_first_post(tmp_path, monkeypatch, ignore_guard):
+    """PS v11.19.0+ would take it only on panos without labels and 409 the rest. The general
+    guard override does not cover it: that one is about the record and the sidecar."""
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    before = _read_record(tmp_path)
+    with pytest.raises(ValueError, match=r"v11\.19\.0.*--allow-band-old-server"):
+        send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=ignore_guard, **BAND)
+    assert sent == []
+    assert _read_record(tmp_path) == before
+    assert not list(tmp_path.glob("*.band-*"))
+
+
+def test_a_band_dry_run_prints_its_plan_and_says_the_send_would_be_refused(
+        tmp_path, monkeypatch, capsys):
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    capsys.readouterr()
+    send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True, **BAND)
+    out = capsys.readouterr().out
+    assert out.count("a real run would REFUSE") == 2       # before the payloads and after them
+    assert "--allow-band-old-server" in out
+    assert out.count('"confidence": 0.4') == 3             # the whole plan is still there
+    send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True, allow_band_old_server=True,
+                                  **BAND)
+    assert "would REFUSE" not in capsys.readouterr().out
+    assert sent == []
+
+
+def test_the_old_server_override_reaches_the_band_and_is_recorded_on_it(tmp_path, monkeypatch):
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.argv", ["send_to_ps.py", str(path), "--endpoint", PROD,
+                                     "--min-confidence", "0.3", "--max-confidence", "0.55",
+                                     "--allow-band-old-server"])
+    send_to_ps.main()
+    assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3", "PID5"]
+    state = _read_record(tmp_path)["endpoints"][PROD]
+    override = state["bands"]["0.3-0.55"]["old_server_override"]
+    assert override["overridden"] is True and override["at_utc"]
+    assert "v11.19.0" in override["reason"]
+    assert "old_server_override" not in state              # the base campaign needed none
+
+
 def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
     path = _banded_jsonl(tmp_path, 6)
     ok = SimpleNamespace(status_code=200, ok=True, text="")
@@ -1788,7 +1867,8 @@ def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
     calls = _posts(monkeypatch, [_conflict(1)] * 6)
     with pytest.raises(ValueError, match="overwrite=true"):
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
-                                      min_confidence=0.3, max_confidence=0.55)
+                                      min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert len(calls) == 1
 
 
@@ -1804,7 +1884,8 @@ def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypat
                                  _conflict(1, "PID1")])
     with pytest.raises(ValueError, match="overwrite=true"):
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
-                                      min_confidence=0.3, max_confidence=0.55)
+                                      min_confidence=0.3, max_confidence=0.55,
+                                      allow_band_old_server=True)
     assert len(calls) == 2
     assert '"existing_label_count": 1' in capsys.readouterr().out   # the server's own words
     band_sidecar = tmp_path / "results.jsonl.band-0.3-0.55.submitted"
