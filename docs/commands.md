@@ -840,13 +840,18 @@ python scripts/server_agree_check.py laurens --human auto --results runs/laurens
 # LIVE REPORT (scripts/live_report.py; reports in docs/live-report/). Read-only, public API, public
 # cities only. Counts the AI's live labels against a baseline, looks for panos sent twice, and
 # compares the AI validator's Agree votes with human votes cast before them. The alarm rules and
-# their false-alarm limit are at the top of the script; exit status 1 = an alarm, 2 = a city was
-# not read. --baseline is docs/live-report/baseline.json, edited by hand after a send or once an
-# alarm is settled; a report never sets its own expectation. A second run on
-# the same day overwrites the report, notes added by hand included.
+# their false-alarm limit are at the top of the script.
+# Exit status: 0 quiet, 10 an alarm, 20 a city was not read, 30 both; 1 or 2 = it crashed or was
+# called wrongly, so there is no report.
+# Nothing is overwritten: <date>.md, then <date>-2.md. Hand notes go in <date>.notes.md. The answers
+# and each report's JSON stay out of git, in <out>/raw/<date>/ (they hold user ids); a second run that
+# day (UTC) asks only for what is missing. --raw <new folder> asks afresh, --raw <old folder> recomputes.
+# --baseline is docs/live-report/baseline.json, edited by hand after a send or once an alarm is
+# settled; its "acknowledged" list holds accepted states by exact alarm text, so a changed number
+# alarms again.
 # --training-lists leaves out labels the validators trained on; without it the report says so.
 python scripts/live_report.py --baseline docs/live-report/baseline.json --out docs/live-report \
-    --training-lists ~/Data/sidewalk-validator-ai-retrain-2026-10/round3
+    --training-lists <folder of the validator's training lists>
 ```
 
 ## Label-frame beta

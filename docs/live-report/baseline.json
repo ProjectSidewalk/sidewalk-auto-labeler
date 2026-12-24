@@ -1,8 +1,17 @@
 {
- "note": "Live AI labels each city should hold, from the submission records, written before the first report (2026-12-24). Richmond: results.band.jsonl's total; the 72 re-sent panos replaced their old labels. Laurens: 1,733 sent less the 158 on the camera rig (detectors.on_camera_rig), which are not live. Juneau: 4,823 + 109 from the expansion.",
+ "note": "Live AI labels each city should hold, changed only by hand. From the submission records, written before the first report (2026-12-24): Richmond, results.band.jsonl's total; the 72 re-sent panos replaced their old labels. Laurens, 1,733 sent less the 158 on the camera rig (detectors.on_camera_rig), which are not live. Juneau, 4,823 + 109 from the expansion. Vancouver has no submission record: 64,814 is what the server held on 2026-12-24, the 1,357 doubles included, so it shows change from that day and says nothing about what was lost before.",
  "expected": {
   "richmond-va": {"CurbRamp": 12962},
   "laurens-ia": {"CurbRamp": 1575},
-  "juneau-ak": {"CurbRamp": 4932}
- }
+  "juneau-ak": {"CurbRamp": 4932},
+  "vancouver-wa": {"CurbRamp": 64814}
+ },
+ "acknowledged": [
+  {"city": "vancouver-wa",
+   "alarm": "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give",
+   "why": "sent twice in September 2025; tracked in https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/255"},
+  {"city": "juneau-ak",
+   "alarm": "count: juneau-ak NoCurbRamp has 6 live, expected none on record",
+   "why": "sent as CurbRamp and typed NoCurbRamp since: 4,926 + 6 = 4,932, the number sent"}
+ ]
 }
