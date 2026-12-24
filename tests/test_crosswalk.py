@@ -17,6 +17,13 @@ REPO = Path(__file__).resolve().parents[1]
 S4_SHA = 'ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4'
 
 
+@pytest.fixture(autouse=True)
+def no_send_gate(monkeypatch):
+    """These tests pin the Crosswalk send path's other guards. The send gate has its own tests
+    (tests/test_crosswalk_gate.py), and here it would refuse every send for want of a gate file."""
+    monkeypatch.setitem(reg.SPECS, 'Crosswalk', reg.SPECS['Crosswalk']._replace(send_gate=None))
+
+
 # --- the spec --------------------------------------------------------------------------
 
 def test_crosswalk_spec_values():

@@ -17,7 +17,14 @@ predictions to a Project Sidewalk (PS) server. This repo is production-only:
 enumerate -> thin -> detect -> submit. Ground truth, the GT gallery and P/R scoring live in
 ProjectSidewalk/RampNet (`rampnet.validation`, `scripts/gt_gallery.py`, `benchmark/<city>/`).
 The one hand-off to RampNet is the native-res imagery bundle, because only this repo can
-fetch pixels.
+fetch pixels. Review pages that need pixels or run records live here too
+(the shared review-sheet module, below).
+
+**No paid model APIs in production (Jon, 2026-12-12; #220).** Whatever ships, from detection to
+submission, runs on our own fine-tuned models or open-weight models, locally or on lab hosts.
+Frontier APIs (Claude, Gemini) are for experiments, teacher labels and a reference ceiling
+only, never a dependency of a production path. Pay for those runs with the monthly Claude API
+credits first, since they expire (`claude-accounts.md` in Jon's dotfiles).
 
 ## Core commands
 
@@ -91,6 +98,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `seam_band_130.py` | 360° seam band (#130) | `docs/seam-band-130.md`; `--border` opt-in |
 | `reprojection_residual.py` | GT-free leave-one-view-out residual (#36) | `docs/reprojection-residual.md` |
 | `eval_ps_clustering.py`, `clustering_metrics.py`, `clustering_eval_pooled.py`, `inventory_clustering.py`, `split_figures.py`, `ps_placement.py` (repo root) | PS server clustering vs fusion (SW#4706, #106, #56) | `docs/ps-clustering-eval.md` |
+| `unc_distance_study.py`, `uncertainty_distance.py` (repo root) | range-aware clustering distance, fit per source (#215) | `docs/uncertainty-distance.md`; sigma_theta frozen (GSV 1.44°, Mapillary 1.74°), not scored yet |
 | `clustering_per_type.py` | per-type clustering on PS: Crosswalk/NoSidewalk under the server rule, AI Crosswalk (SW#6117, #210) | `docs/clustering-per-type.md`; along-the-leg FAILS; AI Crosswalk median 6 clusters/leg (2.25 per-pano grouped); over-legs share SATURATES (camera control 70-82%), needs an inventory |
 | `export_cluster_review.py`, `cluster_review_score.py`, `corner_inventory.py` | cluster-review GT (RampNet#224) and the corner inventory (RampNet#238), Vancouver | `docs/ps-clustering-eval.md`, `docs/corner-inventory.md` |
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
@@ -106,12 +114,25 @@ named here. Verdicts are summarised only where they set a production default.
 | `depth_at_detection.py` | depth plane under each detection (#47) | `docs/depth-at-detection-study.md`; no FP filter |
 | `aerial_sidewalks.py`, `aerial_fetch_tiles.py`, `t2n_convert.py` | Tile2Net aerial polygons (#104) | `docs/aerial-sidewalk-study.md`; NEGATIVE |
 | `footway_segmentation.py` | segmenter vs depth (#47 step 2) | `docs/footway-depth-study.md` |
+| `nosidewalk_zeroshot.py` | zero-shot NoSidewalk per face, Seattle vs SDOT | `docs/overnight/nosidewalk_zeroshot.md`; CONTINUE |
+| `nosidewalk_laurens.py` | #201's arm on Laurens vs expert labels, Mapillary + GSV (#208) | `docs/nosidewalk-laurens.md`; AUC 0.82 Mly / 0.84 GSV, R2 fails (recall 0.44), full faces transfer; discordant AUC 0.58/0.59 (CI holds 0.5), so #201's gate is not met |
+| `nosidewalk_sides.py` | hand sides for sideless NoSidewalk labels (PS: none within 1 m) | `docs/nosidewalk-laurens-sides.md`; blind re-rate: heading rule 36/38 vs Jon (first pass 155/159 NOT independent: page drew the rule's side); #209 barely moves |
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
+| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared module for card-based GT pages (#222, #242: undo, export naming, carry-over); the #223 tilt sheet. Moving to sidewalk-panorama-tools (panorama-tools#276) | `docs/architecture.md`, commands.md "Review sheets"; vendored PS file pinned by sha256 |
+| `ns_stretch_review.py`, `ns_stretch_render.py` | NoSidewalk stretch review sheet: B1's 98 stretches (#220) | `docs/nosidewalk-review-sheet-design.md`, eval doc amendment B3 |
+| `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
+| `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
+| `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
+| `harvest_labels.py`, `harvest_review_sheet.py`, `harvest_promote.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, Jon's two rating sheets (#244), and label set L2, a post-pass adding Opus-confirmed paint-backed cards (#247) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`); L2 duplicate rule pending |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
+
+Every PS `/v3/api/` pull a script builds carries `utm_source=team` (PS's API Analytics page
+counts it as ours) and a `sidewalk-auto-labeler <script> (+<repo url>)` User-Agent, which PS
+logs per call (#218). The shared `fetch` helpers take `user_agent=` as a required keyword.
 
 ## Architecture (digest)
 
@@ -309,6 +330,14 @@ view of a site.
   in a sloped frame, also move its origin to the foot of the perpendicular
   (`ground_frame_fields`).
 
+### Extent fusion (`ground_grid.py`)
+
+Crosswalk and NoSidewalk are extents, so they fuse on a ground grid, not as points: per-view footprints, the
+`observed` layer plus named evidence channels, and per-view (never per-layer) combination within a pano. Readouts
+are per label type (`readout_crossings`; NoSidewalk's `side_intervals.readout_side_intervals`: absent runs
+per (segment, side), unknown never read as absent, hand-off from a pano that saw an absent bin). Not wired into any
+script or into sending yet. Full text: [docs/architecture.md](docs/architecture.md) "Extent fusion".
+
 ### GSV depth (`depth.py`, `scripts/harvest_depth.py`)
 
 `depth.py` (stdlib-only) parses GSV's depth payload, which is **planes plus a per-pixel plane
@@ -456,5 +485,11 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
   `{CurbRamp}`.
 - **`send_to_ps.py`** guards decode/border per type, against only campaigns that sent that
   type; bands are refused on any file that is not CurbRamp-only.
+- **Crosswalk send gate** (`crosswalk_gate.py`, `scripts/build_crosswalk_gate.py`): a Crosswalk
+  send needs `crosswalk_gate.json` built for that exact file (GPU), keeps only what it keeps,
+  and records the rule; `--no-crosswalk-gate` sends ungated (recorded). One rule, and one set of
+  verdicts on the whole file (sent or not) as of the last record write, per campaign. No pixels = dropped; a gate listing such panos refuses
+  unless `--drop-ungated` (recorded). The gate file is tracked in git.
+  `docs/crosswalk-send-gate.md`.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).

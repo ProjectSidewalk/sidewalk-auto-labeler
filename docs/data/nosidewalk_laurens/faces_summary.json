@@ -1,0 +1,104 @@
+{
+ "audit_status_counts": {
+  "expert_complete": 111,
+  "expert_started": 4,
+  "nonexpert_complete": 14,
+  "nonexpert_started": 32,
+  "unaudited": 3
+ },
+ "cutoff": "2026-12-09T04:20:00+00:00",
+ "dev_fraction": 0.3,
+ "direction_disagreeing_dropped": [
+  "laurens:850",
+  "laurens:871",
+  "laurens:872",
+  "laurens:2885",
+  "laurens:2974",
+  "laurens:2979",
+  "laurens:2980",
+  "laurens:2981",
+  "laurens:3282",
+  "laurens:3645",
+  "laurens:5353",
+  "laurens:5511",
+  "laurens:5513"
+ ],
+ "direction_rule_assigned_labels": 54,
+ "eligible_streets": 159,
+ "expert_complete": 111,
+ "expert_complete_ineligible": {
+  "laurens:124": "length 20.4 m"
+ },
+ "expert_ns_labels_at_cutoff": 1791,
+ "expert_ns_on_streets_outside_study": 88,
+ "expert_ns_sideless": 159,
+ "mly_run_records_sha256": "a7da290de5b0576cf5f54ab5bc1615a52fba766c47da3acb97e57c272860340a",
+ "patterns": {
+  "AA": 59,
+  "AP": 18,
+  "AU": 8,
+  "PP": 25
+ },
+ "seed": 20261208,
+ "side_alignment": {
+  "agree": 1632,
+  "disagree_label_uids": [],
+  "n": 1632
+ },
+ "snapshot": "snapshot_2026-12-09",
+ "split_streets": {
+  "dev": 33,
+  "test": 77
+ },
+ "streets": 164,
+ "study_km": 15.01,
+ "study_streets": 110,
+ "tier_counts": {
+  "": 76,
+  "full": 83,
+  "partial": 61
+ },
+ "truth_counts": {
+  "truth": {
+   "absent": 144,
+   "present": 68,
+   "unknown": 8
+  },
+  "truth_2lab": {
+   "absent": 135,
+   "excluded": 9,
+   "present": 68,
+   "unknown": 8
+  },
+  "truth_dir": {
+   "absent": 145,
+   "present": 70,
+   "unknown": 5
+  },
+  "truth_dropdis": {
+   "absent": 143,
+   "present": 68,
+   "unknown": 9
+  },
+  "truth_full": {
+   "absent": 83,
+   "excluded": 61,
+   "present": 68,
+   "unknown": 8
+  },
+  "truth_mid": {
+   "absent": 138,
+   "excluded": 6,
+   "present": 68,
+   "unknown": 8
+  },
+  "truth_unk_absent": {
+   "absent": 152,
+   "present": 68
+  },
+  "truth_unk_present": {
+   "absent": 144,
+   "present": 76
+  }
+ }
+}

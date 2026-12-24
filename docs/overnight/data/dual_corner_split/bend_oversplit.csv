@@ -1,0 +1,25 @@
+city,tier,frame,setting,set,sites,ramps8_0,ramps8_1,ramps8_2plus,share_one_ramp
+bend,0.3000,auto,rule,rule,11671,1251,3859,6561,0.3306
+bend,0.3000,auto,rule,random_split,11671,1251,3859,6561,0.3306
+bend,0.3000,auto,rule,all_multi_member_sites,11671,1251,3859,6561,0.3306
+bend,0.3000,auto,knee,rule,2610,247,761,1602,0.2916
+bend,0.3000,auto,knee,random_split,2610,290,904,1416,0.3464
+bend,0.3000,auto,knee,all_multi_member_sites,11671,1251,3859,6561,0.3306
+bend,0.3000,2.6 m,rule,rule,11654,1249,3905,6500,0.3351
+bend,0.3000,2.6 m,rule,random_split,11654,1249,3905,6500,0.3351
+bend,0.3000,2.6 m,rule,all_multi_member_sites,11654,1249,3905,6500,0.3351
+bend,0.3000,2.6 m,knee,rule,2084,190,551,1343,0.2644
+bend,0.3000,2.6 m,knee,random_split,2084,218,750,1116,0.3599
+bend,0.3000,2.6 m,knee,all_multi_member_sites,11654,1249,3905,6500,0.3351
+bend,0.5500,auto,rule,rule,11671,1251,3859,6561,0.3306
+bend,0.5500,auto,rule,random_split,11671,1251,3859,6561,0.3306
+bend,0.5500,auto,rule,all_multi_member_sites,11671,1251,3859,6561,0.3306
+bend,0.5500,auto,knee,rule,2610,247,761,1602,0.2916
+bend,0.5500,auto,knee,random_split,2610,290,904,1416,0.3464
+bend,0.5500,auto,knee,all_multi_member_sites,11671,1251,3859,6561,0.3306
+bend,0.5500,2.6 m,rule,rule,11654,1249,3905,6500,0.3351
+bend,0.5500,2.6 m,rule,random_split,11654,1249,3905,6500,0.3351
+bend,0.5500,2.6 m,rule,all_multi_member_sites,11654,1249,3905,6500,0.3351
+bend,0.5500,2.6 m,knee,rule,2084,190,551,1343,0.2644
+bend,0.5500,2.6 m,knee,random_split,2084,218,750,1116,0.3599
+bend,0.5500,2.6 m,knee,all_multi_member_sites,11654,1249,3905,6500,0.3351

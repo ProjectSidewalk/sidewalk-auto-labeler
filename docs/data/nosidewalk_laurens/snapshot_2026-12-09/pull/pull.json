@@ -1,0 +1,13 @@
+{
+ "cutoff": "2026-12-09T04:20:00Z",
+ "cutoff_fixed_at": "2026-12-09T04:20:19Z",
+ "db_host": "makelab1 (production Postgres, port 5434, read-only session)",
+ "db_started": "2026-12-09T04:20:31Z",
+ "db_finished": "2026-12-09T04:20:35Z",
+ "raw_labels_url": "https://sidewalk-laurens.cs.washington.edu/v3/api/rawLabels?filetype=csv",
+ "raw_labels_started": "2026-12-09T04:20:41Z",
+ "raw_labels_finished": "2026-12-09T04:20:42Z",
+ "streets_url": "https://sidewalk-laurens.cs.washington.edu/v3/api/streets?filetype=geojson",
+ "streets_started": "2026-12-09T04:20:42Z",
+ "streets_finished": "2026-12-09T04:20:43Z"
+}

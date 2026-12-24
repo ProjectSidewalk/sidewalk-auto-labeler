@@ -110,8 +110,12 @@ from detectors.registry import record_types  # noqa: E402
 SUBMIT_PATH = '/ai/submitLabelsOnPano'
 API_PANOS = '/adminapi/panos'
 API_LABELS_ALL = '/labels/all'
-API_RAW_LABELS = '/v3/api/rawLabels?labelType={label_type}&filetype=geojson'
+API_RAW_LABELS = '/v3/api/rawLabels?labelType={label_type}&filetype=geojson&utm_source=team'
 API_METADATA = '/backupImage/{pano_id}/metadata'
+# utm_source=team makes PS's admin API Analytics page count the rawLabels pull as ours (#218,
+# SidewalkWebpage#5533); PS logs each call's User-Agent, and ours names the script.
+USER_AGENT = ('sidewalk-auto-labeler coverage_check '
+              '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
 
 DEFAULT_MAX_CONFIRM = 500      # above this many probes, stop and say so rather than fan out
 PROBE_SPACING_S = 0.2          # between sequential metadata probes
@@ -141,7 +145,7 @@ def fetch_json(url):
     """GET `url` and return the raw body bytes. The single network entry point for pulls
     (tests monkeypatch it). Raises PullError on anything but a 200."""
     try:
-        r = requests.get(url, timeout=PULL_TIMEOUT_S)
+        r = requests.get(url, timeout=PULL_TIMEOUT_S, headers={'User-Agent': USER_AGENT})
     except requests.RequestException as exc:
         raise PullError(f'{url}: {exc}') from exc
     if r.status_code != 200:
@@ -187,7 +191,10 @@ def _cached(url, dest):
         meta = json.loads(side.read_text(encoding='utf-8'))
     except ValueError:
         return None
-    if not isinstance(meta, dict) or meta.get('url') != url:
+    # A pull cached before #218 recorded its URL without utm_source=team, which does not
+    # change what the server sends: still the same pull.
+    if not isinstance(meta, dict) or meta.get('url') not in (
+            url, url.replace('&utm_source=team', '')):
         return None
     body = dest.read_bytes()
     if hashlib.sha256(body).hexdigest() != meta.get('sha256'):

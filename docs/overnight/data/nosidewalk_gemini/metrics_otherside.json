@@ -1,0 +1,83 @@
+{
+ "ci95": {
+  "common_gem_auc_w": [
+   0.984325,
+   0.994659
+  ],
+  "common_gem_swap_auc_w": [
+   0.852875,
+   0.895994
+  ],
+  "common_seg_auc_w": [
+   0.922602,
+   0.9667
+  ],
+  "common_seg_swap_auc_w": [
+   0.831087,
+   0.887689
+  ],
+  "diff_swap_auc_w": [
+   -0.01343,
+   0.04296
+  ],
+  "gem_street_mean_disc_auc": [
+   0.5,
+   0.5
+  ],
+  "gem_swap_auc_w": [
+   0.853746,
+   0.895317
+  ],
+  "gem_swap_disc_auc": [
+   0.049849,
+   0.131181
+  ],
+  "seg_street_mean_disc_auc": [
+   0.5,
+   0.5
+  ],
+  "seg_swap_auc_w": [
+   0.831885,
+   0.888107
+  ],
+  "seg_swap_disc_auc": [
+   0.101143,
+   0.21939
+  ]
+ },
+ "n_test": 509,
+ "partner_faces": {
+  "ap_faces": 357,
+  "scored": 356,
+  "with_views": 357
+ },
+ "point": {
+  "common_gem_auc_w": 0.990094,
+  "common_gem_swap_auc_w": 0.873888,
+  "common_n": 495,
+  "common_seg_auc_w": 0.946832,
+  "common_seg_swap_auc_w": 0.859792,
+  "diff_swap_auc_w": 0.014096,
+  "gem_street_mean_disc_auc": 0.5,
+  "gem_street_mean_n_disc": 146,
+  "gem_swap_auc_w": 0.874195,
+  "gem_swap_disc_auc": 0.087728,
+  "gem_swap_n": 501,
+  "seg_street_mean_disc_auc": 0.5,
+  "seg_street_mean_n_disc": 144,
+  "seg_swap_auc_w": 0.860321,
+  "seg_swap_disc_auc": 0.158372,
+  "seg_swap_n": 496
+ },
+ "pre_registered": {
+  "config": "neon/p1",
+  "config_sha256": "665a4c3b91450f218f2f365d4cdb05da57ba72a1bcec914b260d585f0ecdaea9",
+  "gate": "segmentation swap_auc_w, swap_disc_auc and street_mean_disc_auc reproduce PR 201 (point and CI, 6 decimals)",
+  "n_boot": 2000,
+  "n_views": 1635,
+  "seed": 20261127,
+  "split": "test-other",
+  "view_list_sha256": "6e5637f7b9a6c30f195865a5432baf51a6d6685a9d5ce6798ed5f028302ae41b"
+ },
+ "reproduces_pr_201": true
+}

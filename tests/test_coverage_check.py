@@ -259,13 +259,26 @@ def test_pull_set_is_fresh_by_default_and_reuse_is_guarded(tmp_path, monkeypatch
         cc.pull_set(specs, tmp_path, reuse=True)
 
 
+def test_reuse_accepts_a_cache_pulled_before_the_team_tag(tmp_path, monkeypatch):
+    """#218 added utm_source=team to the rawLabels URL; a cache recorded without it is the same
+    pull, so --reuse-pulls (offline re-runs) still reads it rather than pulling fresh."""
+    url = SERVER + cc.API_RAW_LABELS.format(label_type="CurbRamp")
+    monkeypatch.setattr(cc, "fetch_json", lambda u: b'[1]')
+    cc.pull_set([("r.json", url)], tmp_path)
+    side = tmp_path / "r.json.source.json"
+    meta = json.loads(side.read_text())
+    side.write_text(json.dumps({**meta, "url": url.replace("&utm_source=team", "")}))
+    monkeypatch.setattr(cc, "fetch_json", lambda u: pytest.fail("must reuse the cache"))
+    assert cc.pull_set([("r.json", url)], tmp_path, reuse=True)["r.json"][0]["reused"]
+
+
 def _server_payloads(backed, pitch=None):
     ids = {p: i for i, p in enumerate(sorted(backed), 1)}
     return {
         "/adminapi/panos": [{"pano_id": p, "has_labels": True} for p in backed],
         "/labels/all": {"type": "FeatureCollection", "features": [
             _feature(ids[p], backup=b) for p, b in backed.items()]},
-        "/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson": {
+        cc.API_RAW_LABELS.format(label_type="CurbRamp"): {
             "type": "FeatureCollection", "features": [
                 _feature(ids[p], p, pitch=(pitch or {}).get(p)) for p in backed]}}
 
@@ -291,7 +304,7 @@ def test_main_end_to_end_exit_codes_and_report(run_dir, monkeypatch):
     assert "(cached)" in (run_dir / "coverage" / "report.md").read_text(encoding="utf-8")
     assert not (run_dir / "coverage" / "missing.csv").exists()
 
-    payloads["/v3/api/rawLabels?labelType=CurbRamp&filetype=geojson"]["features"][-1][
+    payloads[cc.API_RAW_LABELS.format(label_type="CurbRamp")]["features"][-1][
         "properties"]["camera_pitch"] = None               # C3 now has no pose on the server
     status["C3"] = 404
     assert cc.main(argv) == cc.EXIT_OK                     # a fresh pull: unconfirmed only

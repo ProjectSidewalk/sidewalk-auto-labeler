@@ -1,0 +1,4 @@
+sample,n_labels,dropped,precision_none,precision_c,delta,delta_lo,delta_hi,removed_agree,removed_disagree
+full_sample,80,,0.7218,0.7544,0.0325,0.0039,0.0598,1,6
+minus_first_batch_sample_labels,75,juneau-ak:5474 juneau-ak:5565 juneau-ak:6970 juneau-ak:7354 juneau-ak:8186,0.7299,0.7552,0.0253,0.0,0.0488,1,4
+minus_rampnet298_brick_list,77,juneau-ak:6970 juneau-ak:7354 juneau-ak:8186,0.7263,0.7491,0.0228,0.0,0.0457,1,4

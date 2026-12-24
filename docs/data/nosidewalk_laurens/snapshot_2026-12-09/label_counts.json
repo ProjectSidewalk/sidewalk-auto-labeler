@@ -1,0 +1,19 @@
+{
+ "csv_expert_nosidewalk_at_cutoff": 1791,
+ "csv_nosidewalk_by_user": {
+  "jon": 1613,
+  "mikey": 178,
+  "other": 238
+ },
+ "csv_nosidewalk_by_user_at_cutoff": {
+  "jon": 1613,
+  "mikey": 178,
+  "other": 238
+ },
+ "csv_rows": 5268,
+ "csv_rows_after_cutoff": 0,
+ "db_expert_nosidewalk_live_at_cutoff": 1791,
+ "db_expert_nosidewalk_rows": 1830,
+ "only_in_csv": [],
+ "only_in_db": []
+}

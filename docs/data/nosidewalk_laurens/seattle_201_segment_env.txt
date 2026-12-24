@@ -1,0 +1,49 @@
+# #201's Seattle segmentation environment, for clarification C3 of docs/nosidewalk-laurens.md.
+# Read 2026-12-08 (read-only) on klone from #201's work dir
+# /gscratch/scrubbed/jfroehli/nosidewalk-zeroshot-2026-11 (scrubbed storage, purged after 21 days),
+# so it is committed here. Lines kept from each segment log: the transformers load report and the
+# segment lines (ANSI codes and progress bars stripped); sha256 is of the whole log on klone.
+# The Laurens counterpart is committed in full: klone_logs/nszs-43953739.out and
+# segment_manifest.json.gz.
+== nszs-seg-43578022.out sha256 4d13aa4d3e372555f727fbab80767b4c878537e718d1489212815bbdf8397748
+[transformers] Mask2FormerForUniversalSegmentation LOAD REPORT from: facebook/mask2former-swin-large-mapillary-vistas-semantic
+Key                                                                                                                      | Status     | 
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+segment: 4716 images, 4716 to do, device cuda, torch.float16, revision 4772b6bf101d91f2534c106dc524d906aeb3c68a
+segment: 4716 label maps -> /gscratch/scrubbed/jfroehli/nosidewalk-zeroshot-2026-11/work/labels
+== nszs-seg-43578147.out sha256 f90b02a650463d82b450dd2808bc51ac686de2a72f1beb2ca3478087e2972137
+[transformers] Mask2FormerForUniversalSegmentation LOAD REPORT from: facebook/mask2former-swin-large-mapillary-vistas-semantic
+Key                                                                                                                      | Status     | 
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+segment: 6836 images, 2120 to do, device cuda, torch.float16, revision 4772b6bf101d91f2534c106dc524d906aeb3c68a
+== nszs-seg-43578297.out sha256 2531eff89b221855d6070f979be45bf379f8153d4747c9c450491262cd501a07
+[transformers] Mask2FormerForUniversalSegmentation LOAD REPORT from: facebook/mask2former-swin-large-mapillary-vistas-semantic
+Key                                                                                                                      | Status     | 
+model.pixel_level_module.encoder.swin.encoder.layers.{0, 1, 2, 3}.blocks.{0...17}.attention.self.relative_position_index | UNEXPECTED | 
+model.pixel_level_module.encoder.swin.layernorm.weight                                                                   | MISSING    | 
+model.pixel_level_module.encoder.swin.layernorm.bias                                                                     | MISSING    | 
+- UNEXPECTED:	can be ignored when loading from different task/architecture; not ok if you expect identical arch.
+- MISSING:	those params were newly initialized because missing from the checkpoint. Consider training on your downstream task.
+segment: 5776 images, 1060 to do, device cuda, torch.float16, revision 4772b6bf101d91f2534c106dc524d906aeb3c68a
+segment: 5776 label maps -> /gscratch/scrubbed/jfroehli/nosidewalk-zeroshot-2026-11/work/labels
+== work/labels/segment_manifest.json sha256 9549065df899ed855f1290d9da2aba650545e80780059169a3094c29e489cb47
+{
+ "model_id": "facebook/mask2former-swin-large-mapillary-vistas-semantic",
+ "model_revision": "4772b6bf101d91f2534c106dc524d906aeb3c68a",
+ "torch": "2.6.0",
+ "transformers": "5.15.0",
+ "device": "NVIDIA A40",
+ "dtype": "torch.float16",
+ "n_inputs": 5776,
+ "n_outputs": 5776
+}
+== segment.slurm interpreter
+PY=/gscratch/makelab/jonf/envs/sidewalkcv2/bin/python

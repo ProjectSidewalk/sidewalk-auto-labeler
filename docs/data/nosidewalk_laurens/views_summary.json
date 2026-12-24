@@ -1,0 +1,29 @@
+{
+ "band_records": {
+  "gsv": 1480,
+  "mly": 1526
+ },
+ "gsv": {
+  "distinct_image_sha256": 739,
+  "failed_pano_ids": [
+   "vWBIWkdjM4v39tyyYQJAxQ"
+  ],
+  "live_vs_record_heading_max_abs_deg": 0.04837,
+  "n_heading_compared": 739,
+  "panos": 740,
+  "status": {
+   "metadata": 1,
+   "ok": 739
+  }
+ },
+ "mly": {
+  "distinct_image_sha256": 762,
+  "failed_pano_ids": [],
+  "live_vs_record_heading_max_abs_deg": 5e-05,
+  "n_heading_compared": 762,
+  "panos": 762,
+  "status": {
+   "ok": 762
+  }
+ }
+}
