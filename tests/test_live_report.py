@@ -61,14 +61,17 @@ def test_duplicates_are_told_apart():
             ('CurbRamp', 'near'): 1}
     for dx, dy in ((10, 0), (0, 10)):
         assert not pairs([label('P', 100, 200), label('P', 100 + dx, 200 + dy)])
-    # One copy retyped by a person is still a double.
-    assert pairs([label('P', 5, 5, 'NoCurbRamp'), label('P', 5, 5)]) == {
-        ('CurbRamp', 'exact'): 1}
+    # One copy retyped by a person is still a double, the same one in either order.
+    retyped = [label('P', 5, 5, 'NoCurbRamp'), label('P', 5, 5)]
+    both = [report({'x': r}, {'x': {'CurbRamp': 1, 'NoCurbRamp': 1}})['alarms']
+            for r in (retyped, retyped[::-1])]
+    assert pairs(retyped) == pairs(retyped[::-1]) == {('CurbRamp', 'exact'): 1}
+    assert both[0] == both[1] and len(both[0]) == 1 and lr.digest(r['label_id'] for r in retyped) in both[0][0]
 
 
 @pytest.mark.parametrize('bad', [{'pano_id': ''}, {'pano_x': ''}, {'pano_y': 'nan'},
                                  {'pano_width': '0'}, {'pano_height': ''}, {'pano_x': '-1'},
-                                 {'pano_y': '513'}, {'pano_width': 'inf'}])
+                                 {'pano_x': '1025'}, {'pano_y': '513'}, {'pano_width': 'inf'}])
 def test_labels_that_cannot_be_placed_are_an_alarm_not_a_pair(bad):
     doc = report({'x': [{**label('P', 1, 1), **bad}] * 2}, {'x': {'CurbRamp': 2}})
     assert len(doc['alarms']) == 1 and doc['alarms'][0].startswith('unplaced: x CurbRamp has 2')
@@ -172,6 +175,9 @@ def test_low_agreement_is_found_and_one_loud_voter_is_not_enough():
     assert lr.FAMILY_ALPHA / 2 > alone[0]['p'] > lr.FAMILY_ALPHA / 40 and alone[0]['alarm']
     crowd = lr.vote_rows(weak + [v for i in range(38) for v in as_votes([(5, 5)] * 6, city=f'd{i}')])
     assert not any(r['alarm'] for r in crowd)
+    # Only rows that could be tested count: as many with too few votes change nothing.
+    few = [v for i in range(40) for v in as_votes([(1, 1)], city=f'e{i}', ty='Crosswalk')]
+    assert [r['alarm'] for r in lr.vote_rows(weak + few) if r['type'] == 'Obstacle'] == [True, True]
 
 
 def test_one_person_voting_in_two_cities_is_one_voter():
@@ -253,7 +259,10 @@ def test_the_report_holds_the_caveat_and_no_voter(dropped):
 
 def test_the_report_says_how_little_the_votes_test_could_see():
     some = report({'c': []}, {}, as_votes([(5, 5)] * 6) + as_votes([(1, 1)], ty='Crosswalk'))
-    none = report({'c': []}, {}, as_votes([(1, 1)]))
+    none = report({'c': []}, {}, as_votes([(1, 1)]) + as_votes([(0, 2)], ai='Unsure'))
+    # Too few votes to test must never read as a pass, in the table either.
+    assert '| Obstacle | c | 1/1 (100.0%) | 1 | 0/2 (0.0%) | too few |' in lr.markdown(none)
+    assert 'no alarm |' not in lr.markdown(none) and '| no alarm |' in lr.markdown(some)
     top = lr.markdown(some).split('## ')[0]
     assert "2 of 4 rows of the AI's Agree votes had enough" in top and '1 time in 10' in top
     top = lr.markdown(none).split('## ')[0]

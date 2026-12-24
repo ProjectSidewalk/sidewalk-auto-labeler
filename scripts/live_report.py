@@ -32,9 +32,10 @@ and are not alarms. The text of a label alarm ends in a digest of the label ids 
 labels alarm again even in the same number; so does a state that is gone.
 
 How sharp `votes` is (2,000 simulated reports, ten cities, 93 votes by 12 uneven voters each): with
-every city at the floor, 1 of the 2,000 raised it; one city really at 0.75 is caught 11% of the time,
-at 0.80 3%. That is the price of no one voter being able to raise it. People's votes are not ground
-truth either: volunteers lean towards Agree, and which labels they see is not random.
+every city at the floor, 1 of the 2,000 raised it; one city really at 0.75 is caught about 1 time in
+10 (11%), at 0.80 about 1 in 30 (3%). That is the price of no one voter being able to raise it.
+People's votes are not ground truth either: volunteers lean towards Agree, and which labels they see
+is not random.
 
 Known limits: an export cut off cleanly at a line end looks whole. An AI vote that a re-vote overwrote
 is not served, nor are votes on labels retyped outside VOTE_TYPES. Votes on deleted labels are served
