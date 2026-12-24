@@ -1,9 +1,9 @@
 """Pull every public city's CurbRamp labels from the Project Sidewalk API into one compact table.
 
 One request at a time, tagged utm_source=team. Rows are keyed on (city, label_id): label_id alone repeats
-across cities. Output (git-ignored): <out>/labels.csv.gz and <out>/pull.json (url, time, sha256, rows).
+across cities. Output (git-ignored): <out>/labels_<type>.csv.gz and <out>/pull_<type>.json (url, time, sha256, rows).
 
-Usage: python pull_labels.py OUT_DIR
+Usage: python pull_labels.py OUT_DIR [CurbRamp|NoCurbRamp]
 """
 import csv, gzip, hashlib, io, json, pathlib, sys, time, urllib.request
 
@@ -25,18 +25,18 @@ def get(url):
     raise err
 
 
-def main(out):
+def main(out, ltype="CurbRamp"):
     out = pathlib.Path(out); out.mkdir(parents=True, exist_ok=True)
     csv.field_size_limit(10**9)
     cities = json.loads(get("https://sidewalk-teaneck.cs.washington.edu/v3/api/cities?utm_source=team"))["cities"]
     log = []
-    with gzip.open(out / "labels.csv.gz", "wt", newline="") as f:
+    with gzip.open(out / f"labels_{ltype}.csv.gz", "wt", newline="") as f:
         w = csv.writer(f)
         w.writerow(["label_uid", "city", "country", "ai", *KEEP, "votes", "comments"])
         for c in cities:
             if c["visibility"] != "public" or not c.get("url"):
                 continue
-            url = f"{c['url']}/v3/api/rawLabels?labelType=CurbRamp&filetype=csv&utm_source=team"
+            url = f"{c['url']}/v3/api/rawLabels?labelType={ltype}&filetype=csv&utm_source=team"
             raw = get(url)
             seen = set()
             for r in csv.DictReader(io.StringIO(raw.decode())):
@@ -50,8 +50,8 @@ def main(out):
                             fetched=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())))
             print(c["city_id"], len(seen), flush=True)
             time.sleep(1)
-    (out / "pull.json").write_text(json.dumps(log, indent=1))
+    (out / f"pull_{ltype}.json").write_text(json.dumps(log, indent=1))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:3])
