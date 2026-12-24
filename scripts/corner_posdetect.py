@@ -204,6 +204,9 @@ def cmd_select(args):
     run_ids = run_pano_ids(results)
     radius = args.radius_m if args.radius_m is not None else build['params']['obs_m']
     store_skips = with_wrong_frames(args.store_skips)
+    if args.gsv_fallback and not store_skips:
+        print("note: no --store-skips given. If the new run's directory has a "
+              'store_wrong_frame.jsonl, pass it, or its panos count as usable.', file=sys.stderr)
     skips = (read_skips(store_skips) if (args.store_skips or args.gsv_fallback)
              else None)
     rows, chosen = select(records, build, ps_panos, store_ids, run_ids, radius, skips)

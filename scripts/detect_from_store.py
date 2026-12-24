@@ -677,12 +677,16 @@ def load_wrong_frames(run_dir):
     return {pid: row['reason'] for pid, row in _wrong_frame_rows(run_dir).items()}
 
 
-def update_wrong_frames(run_dir, looked_at, found):
-    """Rewrite store_wrong_frame.jsonl after a pass: drop the panos in `looked_at` (a repaired
-    file clears its pano), add `found` ({pano_id: a WrongFrame.failure}). Rows have
-    store_skipped.jsonl's `pano_id` and `reason`, plus both sizes."""
+def update_wrong_frames(run_dir, found, whole=()):
+    """Rewrite store_wrong_frame.jsonl after a pass: add `found` ({pano_id: a
+    WrongFrame.failure}), drop the panos in `whole` (seen repaired) and every pano already
+    processed or skipped, whichever pass did that (an earlier one may have been interrupted
+    before it got here). Rows have store_skipped.jsonl's `pano_id` and `reason`, plus both
+    sizes."""
+    import main
     path = Path(run_dir) / WRONG_FRAME_LOG
-    rows = {pid: row for pid, row in _wrong_frame_rows(run_dir).items() if pid not in looked_at}
+    gone = main.load_processed_ids(Path(run_dir) / 'already_processed.txt') | set(whole)
+    rows = {pid: row for pid, row in _wrong_frame_rows(run_dir).items() if pid not in gone}
     now = datetime.now(timezone.utc).isoformat(timespec='seconds')
     rows.update({pid: {'pano_id': pid, 'reason': f['reason'], 'native': f['native'],
                        'recorded': f['recorded'], 'at': now} for pid, f in found.items()})
@@ -838,18 +842,19 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
     cache_dir = run_dir / METADATA_DIR
     counts = {'cached': 0, 'fetched': 0, 'skipped': 0, 'failed': 0}
     deferred, n_pass = [], 0
-    looked_at, wrong_frames = set(), {}
+    whole, wrong_frames = set(), {}
 
     def check_frame(pid, meta):
-        recorded = (meta.get('width'), meta.get('height'))
         try:
+            recorded = (int(meta['width']), int(meta['height']))    # as pano_record_from_ps
             with Image.open(jpg_path(store, layout, pid)) as im:
                 native = im.size
-        except OSError:      # missing or unreadable: the detection pass says so
+        except (OSError, KeyError, TypeError, ValueError):   # unusable: the detection pass says so
             return
-        looked_at.add(pid)
         if is_wrong_frame(native, recorded):
             wrong_frames[pid] = WrongFrame(native, recorded).failure
+        else:
+            whole.add(pid)
 
     with open(run_dir / 'already_processed.txt', 'a', encoding='utf-8') as f_cache:
         for pid in ids:
@@ -881,7 +886,7 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
         refused = commit_guarded_skips(run_dir, f_cache, deferred, n_pass, accept_skip_rate)
     counts['skipped'] -= sum(refused.values())
     counts['failed'] += sum(refused.values())
-    update_wrong_frames(run_dir, looked_at, wrong_frames)
+    update_wrong_frames(run_dir, wrong_frames, whole)
     print(f'-> metadata: {counts}')
     if wrong_frames:
         print(f'-> {wrong_frame_note(len(wrong_frames))}.')
@@ -941,7 +946,10 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     started = datetime.now(timezone.utc).isoformat(timespec='seconds')
 
     done = main.load_processed_ids(run_dir / 'already_processed.txt')
-    todo = [pid for pid in ids if pid not in done]
+    # Panos last seen with a wrong-frame file go last: never cached, they would otherwise fill
+    # every --limit pass.
+    listed = load_wrong_frames(run_dir)
+    todo = sorted((pid for pid in ids if pid not in done), key=lambda pid: pid in listed)
     if limit is not None:
         todo = todo[:limit]
     print(f'-> {len(ids)} ids, {len(set(ids) & done)} already done or skipped, '
@@ -950,7 +958,7 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     cache_dir = run_dir / METADATA_DIR
     counts = {'success': 0, 'skipped': 0, 'failed': 0}
     size_mismatch = 0
-    deferred, looked_at, wrong_frames = [], set(), {}
+    deferred, wrong_frames = [], {}
 
     def work(pid):
         box = {}
@@ -982,8 +990,6 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
             result = fut.result()
             if 'wrong_frame' in result:
                 wrong_frames[result['pano_id']] = result['wrong_frame']
-            elif result['status'] != 'failure':
-                looked_at.add(result['pano_id'])
             if result['status'] == 'skipped':
                 reason = result.get('reason', 'unknown')
                 if reason in GUARDED_SKIPS:
@@ -999,7 +1005,7 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     counts['skipped'] -= sum(refused.values())
     counts['failed'] += sum(refused.values())
 
-    update_wrong_frames(run_dir, looked_at, wrong_frames)
+    update_wrong_frames(run_dir, wrong_frames)
 
     # record_run merges its `scan` dict into the entry; the store pass uses it for its own
     # counts, so the gate report can cite them from the manifest.

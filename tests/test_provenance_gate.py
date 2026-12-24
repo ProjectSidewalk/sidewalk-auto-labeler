@@ -150,6 +150,21 @@ def test_coverage_counts_pending_jpegless_and_the_404_set(tmp_path):
     assert (cov["unserved_panos"], cov["unserved_labeled_panos"], cov["unserved_labels"]) == (2, 1, 2)
 
 
+def test_the_report_says_which_pending_panos_have_a_wrong_frame_file(tmp_path):
+    """#238: the reason reaches the printed verdict and the report; the rule is unchanged."""
+    run_dir = _run(tmp_path, [("P1", [_det(1000, 4000, 0.9)])])
+    (run_dir / "store_ids.txt").write_text("P1\nCUT\nPENDING\n", encoding="utf-8")
+    (run_dir / "store_wrong_frame.jsonl").write_text(
+        json.dumps({"pano_id": "CUT", "reason": "jpg_wrong_frame"}) + "\n", encoding="utf-8")
+    labels_path = _labels(tmp_path, [("P1", 1000, 4000, AI), ("CUT", 1, 1, AI), ("CUT", 2, 2, AI)])
+    out = tmp_path / "gate"
+    pg.main(["city", "--run-dir", str(run_dir), "--labels", str(labels_path), "--out", str(out)])
+    report = (out / "report.md").read_text(encoding="utf-8")
+    assert "**Verdict: UNDETERMINED** -- 2 selected pano(s) still pending (1 of them because " \
+           "the store JPEG is not the whole panorama" in report
+    assert "1 pano(s), carrying 2 (66.67%) of the AI labels" in report
+
+
 def test_draw_control_is_seeded_and_labeled_only(tmp_path):
     run = {f"P{i:03d}": (W, H, []) for i in range(300)}
     labels = [{"pano_id": f"P{i:03d}"} for i in range(0, 300, 2)] + [{"pano_id": "NOTRUN"}]
