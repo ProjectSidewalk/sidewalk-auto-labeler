@@ -661,7 +661,8 @@ def cmd_score(args):  # noqa: C901 (one linear report)
                                                  and r['answer'] == '' for r in a),
                         'unobserved_views': sum(r['p_present'] is None for r in a)}
 
-    cost = cost_summary()
+    # On a clean checkout the working ledger is absent: use the committed copy (USD rounded).
+    cost = cost_summary(read_ledger() or read_ledger(DATA_DIR / 'usage_ledger.jsonl'))
     teacher = recommend(claude, point, cis, comparisons, failures, cost)
     metrics = {'n_test': len(test), 'taus': tau, 'point': point, 'ci95': cis,
                'verdict_201_rule': verdicts, 'comparison_with_gemini': comparisons,

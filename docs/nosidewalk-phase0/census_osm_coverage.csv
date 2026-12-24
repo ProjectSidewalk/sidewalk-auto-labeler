@@ -1,0 +1,7 @@
+city_id,streets,faces,street_way_found_share,street_any_sidewalk_tag_share,face_tag_call_share,face_parallel_sidewalk_share,face_parallel_any_footway_share,face_combined_call_share,face_tag_present,face_tag_absent,face_tag_separate,face_tag_yes_unsided,face_tag_no_tag,osm_base
+laurens-ia,163,326,1.0,0.0,0.0,0.248,0.255,0.248,0,0,0,0,326,2026-12-11T18:43:06Z
+rio-linda-ca,473,946,1.0,0.055,0.055,0.032,0.033,0.06,15,12,25,0,894,2026-12-11T18:59:35Z
+mendota-il,520,1040,1.0,0.04,0.04,0.029,0.029,0.04,0,12,30,0,998,2026-12-11T19:00:36Z
+teaneck-nj,1526,3052,1.0,0.049,0.049,0.094,0.116,0.11,11,42,97,0,2902,2026-12-11T19:18:46Z
+seattle-wa,18097,36194,1.0,0.825,0.821,0.793,0.802,0.907,430,4561,24720,2,6481,2026-12-11T19:20:50Z
+washington-dc,13315,26630,0.999,0.873,0.872,0.784,0.791,0.901,226,3967,19029,0,3408,2026-12-11T20:19:05Z

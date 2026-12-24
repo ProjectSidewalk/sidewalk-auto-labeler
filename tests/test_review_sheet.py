@@ -393,7 +393,9 @@ def test_rendered_page(tmp_path):
     for i in static:
         assert p.ids.count(i) == 1, i
     prefixes = set(re.findall(r"\$\('([a-z]+-)' \+ \w+\)", js))
-    assert prefixes == {'card-', 'img-', 'note-', 'open-', 'state-'}
+    # 'aside-' is optional (a card's aside_html, #220 stretch sheet); the JS checks it for null
+    assert prefixes == {'card-', 'img-', 'note-', 'open-', 'state-', 'aside-'}
+    prefixes.discard('aside-')
     for prefix in prefixes:
         for cid in ('p:1.x', '7'):
             assert p.ids.count(prefix + cid) == 1, prefix + cid
@@ -561,3 +563,357 @@ assert.equal(rs.rsOrphans(so, 'tilt', K, A)[0].decided, 4);
     page = sheet(verdicts=[('fine', 'Looks fine', 'upright <b>'), ('tilted', 'Tilted')], verdict_aliases={'level': 'fine'})
     assert '<span class="rs-hint"><span class="rs-sr">: </span>upright &lt;b&gt;</span>' in page
     assert '"verdictAliases": {"level": "fine"}' in page and '"verdicts": [["fine", "Looks fine"], ["tilted", "Tilted"]]' in page
+
+
+# --- #220 stretch sheet additions: views, marks, pins, aside, bind, export meta ---------------
+
+def views_card(cid='c1', n=3, **extra):
+    views = [{'img': f'img/{cid}_{k}.jpg', 'alt': f'Photo {k} alt', 'caption': f'aimed {k} m after A',
+              'pano_id': f'{cid}_1', 'yaw': -10.0 * k, 'pitch': -20.0,
+              'marks': [{'kind': 'polyline', 'points': [[10, 80], [40, 60]], 'role': 'line'},
+                        {'kind': 'label', 'x': 25, 'y': 40, 'text': 'A<'}] if k == 1 else [],
+              'pins': [{'yaw': 12.5, 'pitch': -5, 'text': 'B, 14 m'}]} for k in range(1, n + 1)]
+    return dict({'id': cid, 'label': f'Card {cid}', 'views': views,
+                 'aside_html': '<svg role="img" aria-label="map"><line data-rs-view="1"/></svg>'}, **extra)
+
+
+def test_views_card_renders_with_alt_captions_and_marks(tmp_path):
+    """A card with `views` renders every photo, in order, with its alt text, a numbered badge, its
+    caption (tied to the button by aria-describedby), the marks overlay and the aside; ids stay
+    unique across cards; and the config carries no marks or aside (the static HTML holds them).
+    Kills: photos out of order, a missing caption or alt, photo k > 1 reusing photo 1's ids,
+    marks or the aside duplicated into the config, an unescaped mark label."""
+    from html.parser import HTMLParser
+    page = sheet(cards=[views_card('c1'), views_card('c2', n=2), {'id': 'c3', 'label': 'C', 'img': 'i.jpg', 'alt': 'a'}],
+                 look_on_demand=True)
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.ids, self.imgs, self.desc = [], [], {}
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if 'id' in a:
+                self.ids.append(a['id'])
+            if tag == 'img' and a.get('id', '').startswith('img-'):
+                self.imgs.append((a['id'], a['src'], a['alt']))
+            if 'aria-describedby' in a:
+                self.desc[a['id']] = a['aria-describedby']
+
+    p = P()
+    p.feed(page)
+    assert len(p.ids) == len(set(p.ids))
+    assert [i for i in p.imgs if i[0].startswith('img-c1')] == [
+        ('img-c1', 'img/c1_1.jpg', 'Photo 1 alt'), ('img-c1~2', 'img/c1_2.jpg', 'Photo 2 alt'),
+        ('img-c1~3', 'img/c1_3.jpg', 'Photo 3 alt')]
+    assert p.desc['open-c1~2'] == 'cap-c1~2' and 'cap-c1~2' in p.ids
+    assert '<figcaption id="cap-c1~3">aimed 3 m after A</figcaption>' in page
+    assert page.count('class="rs-badge" aria-hidden="true">2</span>') == 2
+    assert page.count('<svg class="rs-marks"') == 2                                  # photo 1 of c1 and of c2
+    assert '>A&lt;</text>' in page and 'points="10,80 40,60"' in page
+    assert page.count('<div class="rs-aside" id="aside-c1">') == 1
+    cfg = json.loads(page.split('rsMount(')[-1].rsplit(');', 1)[0])
+    assert cfg['views'] is True and cfg['marks'] is True and cfg['lookOnDemand'] is True
+    c1 = cfg['cards'][0]
+    assert 'aside_html' not in c1 and all('marks' not in v for v in c1['views'])
+    assert c1['views'][1]['pins'] == [{'yaw': 12.5, 'pitch': -5.0, 'text': 'B, 14 m'}]
+    assert c1['img'] == 'img/c1_1.jpg'
+    plain = json.loads(sheet().split('rsMount(')[-1].rsplit(');', 1)[0])
+    assert not {'views', 'marks', 'lookOnDemand', 'exportMeta'} & set(plain)    # other sheets unchanged
+    for bad in (dict(views=[]), dict(img='x.jpg'), dict(pano_id='p')):
+        with pytest.raises(ValueError):
+            sheet(cards=[views_card('c1', **bad)])
+    for vbad in ({'alt': ''}, {'img': ''}, {'marks': [{'kind': 'polyline', 'points': [[1, 2]]}]},
+                 {'marks': [{'kind': 'polyline', 'points': [[1, 2], [3, 4]], 'role': 'band'}]},
+                 {'marks': [{'kind': 'circle'}]}, {'pins': [{'yaw': 1, 'text': ''}]}, {'yaw': 'north'},
+                 {'pano_id': 'a:b'}):
+        c = views_card('c1')
+        c['views'][1] = dict(c['views'][1], **vbad)
+        with pytest.raises(ValueError):
+            sheet(cards=[c])
+    if NODE is None:
+        if os.environ.get('CI'):
+            pytest.fail('node is required under CI')
+        pytest.skip('node not installed')
+    scripts = re.findall(r'<script>\n(.*?)</script>', page, flags=re.S)
+    f = tmp_path / 'inline.js'
+    f.write_text('\n;\n'.join(scripts), encoding='utf-8')
+    r = subprocess.run([NODE, '--check', str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+
+
+def test_bind_changes_the_items_hash_and_storage_key(tmp_path):
+    """bind is mixed into the items hash, so another rater, rubric or image set gets another
+    storage key and export hash, and starts empty; without bind the hash is unchanged.
+    Kills: bind ignored, bind replacing the ids (two card sets under one bind collide), and a
+    changed hash for sheets that pass no bind."""
+    ids = ['c001', 'c002']
+    legacy = hashlib.sha256(json.dumps(sorted(ids), separators=(',', ':')).encode()).hexdigest()[:16]
+    assert rs.items_sha(ids) == legacy == rs.items_sha(ids, bind=None)
+    a, b = rs.items_sha(ids, bind='rater=jonf'), rs.items_sha(ids, bind='rater=other')
+    assert len({legacy, a, b}) == 3
+    assert rs.items_sha(['c001'], bind='rater=jonf') != a
+    cfg = lambda h: json.loads(h.split('rsMount(')[-1].rsplit(');', 1)[0])  # noqa: E731
+    assert cfg(sheet(bind='x'))['itemsSha'] == rs.items_sha(['p:1.x', '7'], bind='x') != cfg(sheet())['itemsSha']
+    run_node(tmp_path, f'''
+const st = fakeStorage();
+const k1 = rs.rsStateKey('ns', {json.dumps(a)}), k2 = rs.rsStateKey('ns', {json.dumps(b)});
+rs.rsUpdate(st, k1, [{{type: 'rate', id: 'c001', verdict: 'level'}}], rs.rsEmptyState(), 'T');
+assert.equal(rs.rsBootstrap(st, k1, 'T').state.cards.c001.verdict, 'level');
+assert.deepEqual(rs.rsBootstrap(st, k2, 'T').state.cards, {{}});            // another bind starts empty
+assert.equal(rs.rsOrphans(st, 'ns', k2)[0].decided, 1);                    // and the earlier work is offered
+''')
+
+
+def test_export_meta_keys_and_view_helpers(tmp_path):
+    """export_meta is exported as `meta`, after the seven keys, and is absent without it; the new
+    keys (m, [, ], l) act only on sheets that turn them on and keep every old guard; photo steps
+    stop at the ends; pins become always-visible labelled hot spots; the marks box fits a contained image.
+    Kills: meta dropped or replacing a pinned key, m/[/]/l active on the tilt sheet, a digit
+    rule broken by the new keys, a step that wraps or overruns."""
+    out = run_node(tmp_path, r'''
+let s = rs.rsApply(rs.rsEmptyState(), {type: 'rate', id: 'c1', verdict: 'level'});
+const M = {rater: 'jonf', rubric_version: 1, rubric_sha256: 'ab', cards_sha256: 'cd', images_sha256: 'ef', tool_commit: '12'};
+const e = rs.rsExport(s, {sheet: 'ns', itemsSha: 'x', order: ['c1'], adjustments: {}, now: 'T', exportMeta: M});
+M.rater = 'changed';                                                       // a copy, not a reference
+console.log(JSON.stringify(e));
+assert.equal('meta' in rs.rsExport(s, {sheet: 'ns', itemsSha: 'x', order: ['c1'], adjustments: {}, now: 'T'}), false);
+const base = {shortcuts: true, zoomOpen: true, current: 'c1', verdicts: CFG.verdicts};
+const on = Object.assign({}, base, {marks: true, views: true, look: true});
+const K = (key, c, extra) => rs.rsKeyAction(Object.assign({key, targetTag: 'DIV'}, extra), c);
+for (const k of ['m', '[', ']', 'l']) assert.equal(K(k, base), null, k);  // off unless the sheet turns them on
+assert.deepEqual(K('m', on), {type: 'marks'});
+assert.deepEqual(K('m', Object.assign({}, on, {zoomOpen: false, current: null})), {type: 'marks'});
+assert.deepEqual(K('[', on), {type: 'view', step: -1}); assert.deepEqual(K(']', on), {type: 'view', step: 1});
+assert.deepEqual(K('l', on), {type: 'look'});
+assert.equal(K('[', Object.assign({}, on, {zoomOpen: false})), null);
+assert.equal(K('l', Object.assign({}, on, {zoomOpen: false})), null);
+for (const extra of [{targetTag: 'TEXTAREA'}, {ctrlKey: true}, {repeat: true}]) {
+  for (const k of ['m', '[', 'l']) assert.equal(K(k, on, extra), null, k + JSON.stringify(extra));
+}
+assert.equal(K('m', Object.assign({}, on, {shortcuts: false})), null);
+assert.deepEqual(K('2', on), {type: 'rate', id: 'c1', verdict: 'slight_tilt', advance: true});
+assert.deepEqual([rs.rsStepView(1, 3, -1), rs.rsStepView(1, 3, 1), rs.rsStepView(3, 3, 1)], [1, 2, 3]);
+assert.equal(rs.rsViewDomId('img-', 'c2', 1), 'img-c2'); assert.equal(rs.rsViewDomId('open-', 'c2', 3), 'open-c2~3');
+const hs = rs.rsHotSpots([{yaw: 3, pitch: -4, text: 'A, 9 m'}]);
+assert.deepEqual(hs.map(({createTooltipFunc, ...h}) => h),
+                 [{yaw: 3, pitch: -4, type: 'info', cssClass: 'rs-pin', createTooltipArgs: 'A, 9 m'}]);
+assert.equal(hs[0].createTooltipFunc, rs.rsPinLabel);
+// the label is the pin's text, set as text (never parsed as HTML), and its accessible name (review 1 S7, N6)
+const kids = [], attrs = {};
+const span = {};
+const div = {ownerDocument: {createElement: (t) => Object.assign(span, {tag: t})},
+             appendChild: (c) => kids.push(c), setAttribute: (k, v) => { attrs[k] = v; }};
+rs.rsPinLabel(div, '<b>B</b>, 14 m');
+assert.deepEqual([kids.length, span.tag, span.textContent, 'innerHTML' in span], [1, 'span', '<b>B</b>, 14 m', false]);
+assert.deepEqual(attrs, {role: 'img', 'aria-label': '<b>B</b>, 14 m'});
+assert.deepEqual(rs.rsHotSpots(undefined), []);
+// the look-around opens at the photo's own yaw and pitch, the pitch held level under the grid
+const vc = rs.rsViewerConfig({yaw: -37.5, pitch: -20, pins: [{yaw: 1, pitch: 2, text: 'A, 3 m'}]}, 'data:x', false, true);
+assert.deepEqual([vc.yaw, vc.pitch, vc.panorama, vc.hotSpots.length], [-37.5, -20, 'data:x', 1]);
+assert.equal(rs.rsViewerConfig({yaw: 12, pitch: -20}, 's', true, true).pitch, 0);
+assert.equal(rs.rsViewerConfig({}, 's', false, false).yaw, 0);
+assert.deepEqual(rs.rsFitBox(200, 100, 50, 50), {left: 50, top: 0, width: 100, height: 100});
+assert.deepEqual(rs.rsFitBox(100, 300, 50, 50), {left: 0, top: 100, width: 100, height: 100});
+''')
+    e = json.loads(out)
+    assert list(e) == PINNED_EXPORT_KEYS + ['meta']
+    assert e['meta']['rater'] == 'jonf'
+    assert '"exportMeta": {"rater": "jonf"}' in sheet(export_meta={'rater': 'jonf'})
+    with pytest.raises(ValueError):
+        sheet(export_meta=['not', 'a', 'dict'])
+
+
+def test_zoom_bar_hides_and_look_around_sits_outside_the_photo_steps():
+    """Review 1 B1: the zoom view's photo-step bar is hidden on cards without views, which needs a [hidden]
+    rule that beats the bar's own display: flex; and Look around is not inside that bar, so hiding the steps
+    on a single-image look-on-demand card does not hide it. Kills: the [hidden] rule removed (the steps show
+    as two dead buttons on every tilt-sheet card), Look around moved back into the step bar."""
+    from html.parser import HTMLParser
+    tpl = rs.TEMPLATE.read_text(encoding='utf-8')
+    assert re.search(r'\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}', tpl)
+
+    class P(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.stack, self.parents, self.hidden = [], {}, set()
+
+        def handle_starttag(self, tag, attrs):
+            a = dict(attrs)
+            if a.get('id'):
+                self.parents[a['id']] = [x for x in self.stack if x]
+                if 'hidden' in a:
+                    self.hidden.add(a['id'])
+            if tag not in ('img', 'input', 'br', 'meta', 'link'):
+                self.stack.append(a.get('id'))
+
+        def handle_endtag(self, tag):
+            if tag not in ('img', 'input', 'br', 'meta', 'link') and self.stack:
+                self.stack.pop()
+
+    p = P()
+    p.feed(tpl)
+    assert 'rs-zoom-viewbar' not in p.parents['rs-look'] and 'rs-zoom-tools' in p.parents['rs-look']
+    assert 'rs-zoom-viewbar' in p.parents['rs-view-next']
+    assert {'rs-zoom-tools', 'rs-zoom-viewbar', 'rs-look'} <= p.hidden
+
+
+def test_marks_casing_is_dark_under_every_role():
+    """Review 1 S1: each polyline is a casing (rs-mk-case) under a coloured top layer (rs-mk-top); the layer
+    class is never a role name, and the CSS colours only the top layer by role. The overlay is hidden from
+    screen readers (the caption says what it shows). Kills: role 'line' sharing the top layer's class (its
+    casing drawn yellow), the overlay exposed to screen readers."""
+    svg = rs._marks_svg([{'kind': 'polyline', 'points': [[1, 2], [3, 4]], 'role': r} for r in rs.MARK_ROLES])
+    classes = re.findall(r'<polyline class="([^"]+)"', svg)
+    assert classes == [c for r in rs.MARK_ROLES for c in (f'rs-mk-case rs-mk-{r}', f'rs-mk-top rs-mk-{r}')]
+    assert 'aria-hidden="true"' in svg.split('>', 1)[0]
+    css = rs.TEMPLATE.read_text(encoding='utf-8')
+    for r in rs.MARK_ROLES:                       # a role class is styled only together with the top layer
+        for m in re.finditer(rf'\.rs-mk-{r}\b([^{{,]*)', css):
+            assert '.rs-mk-top' in m.group(1), m.group(0)
+    assert re.search(r'\.rs-marks \.rs-mk-case \{ stroke: #000;', css)
+
+
+def test_zoom_view_layout_focus_and_look_phases(tmp_path):
+    """Review 2 S2, N5, N8: the zoom view's bar visibility, focus target and look-around phases are pure
+    functions, so each rule is pinned here. Kills: the tools bar hidden on a single-image look-on-demand
+    card (B1's simple fix), the step bar never hidden, the aside only on cards with views (N11), the empty
+    stage tabbable (N6), focus not kept on a step or moved to the other step (S6), a hidden control kept
+    focused (N8), focus to the empty stage (N6), the close back to photo 1 (N4), a press while loading
+    ignored or restarting it, a failed look-around kept in place (N5)."""
+    run_node(tmp_path, r'''
+const L = (o) => rs.rsZoomLayout(Object.assign({views: false, lookOnDemand: false, lookable: false,
+                                                aside: false, caption: false}, o));
+// a single-image look-on-demand card: no steps, but Look around and its bar show (B1)
+assert.deepEqual(L({lookOnDemand: true, lookable: true}),
+                 {viewbar: false, look: true, tools: true, aside: false, caption: false, viewerTab: -1});
+// the tilt sheet's shape: nothing in the bar, the stage tabbable (it loads at once)
+assert.deepEqual(L({lookable: true, aside: true}),
+                 {viewbar: false, look: false, tools: false, aside: true, caption: false, viewerTab: 0});
+// several photos: steps, caption, aside; a photo without a panorama has no Look around
+assert.deepEqual(L({views: true, lookOnDemand: true, aside: true, caption: true}),
+                 {viewbar: true, look: false, tools: true, aside: true, caption: true, viewerTab: -1});
+assert.equal(L({lookable: true, caption: true}).caption, false);   // a caption needs views
+
+const F = (o) => rs.rsZoomFocus(Object.assign({keep: true, active: null, unusable: new Set(),
+                                               lookOnDemand: true, looking: false}, o));
+assert.equal(F({active: 'rs-view-next'}), 'rs-view-next');                          // a step keeps focus
+assert.equal(F({active: 'rs-view-next', unusable: new Set(['rs-view-next'])}), 'rs-view-prev');
+assert.equal(F({active: 'rs-view-prev', unusable: new Set(['rs-view-prev'])}), 'rs-view-next');
+assert.equal(F({active: 'rs-view-next', unusable: new Set(['rs-view-next', 'rs-view-prev'])}), 'rs-zoom-title');
+assert.equal(F({active: 'rs-look', unusable: new Set(['rs-look'])}), 'rs-zoom-title');   // hidden (N8)
+assert.equal(F({active: 'rs-look'}), 'rs-look');
+assert.equal(F({active: 'rs-look', looking: true}), 'rs-look');
+assert.equal(F({keep: false, active: 'rs-look'}), 'rs-zoom-title');               // opened from the grid
+assert.equal(F({keep: false, looking: true}), 'rs-viewer');
+assert.equal(F({keep: false, lookOnDemand: false}), 'rs-viewer');                  // loads at once
+assert.equal(F({active: null}), 'rs-zoom-title');
+
+assert.equal(rs.rsCloseView('c002', 'c002', 3), 3);    // back to the photo that opened it (N4)
+assert.equal(rs.rsCloseView('c003', 'c002', 3), 1);    // moved on to another card: its first photo
+
+const S = rs.rsLookStep;
+assert.deepEqual(S('photo', 'press'), {phase: 'loading', act: 'start'});
+assert.deepEqual(S('loading', 'press'), {phase: 'photo', act: 'cancel'});   // a press cancels a pending load
+assert.deepEqual(S('look', 'press'), {phase: 'photo', act: 'back'});
+assert.deepEqual(S('loading', 'loaded'), {phase: 'look', act: null});
+assert.deepEqual(S('photo', 'loaded'), {phase: 'photo', act: null});         // a load after a cancel
+assert.deepEqual(S('loading', 'failed'), {phase: 'photo', act: 'drop'});     // the failed viewer goes
+assert.deepEqual(S('look', 'failed'), {phase: 'photo', act: 'drop'});
+''')
+
+
+def test_zoom_view_markup_the_focus_rules_rely_on():
+    """Review 2 S2: the markup and glue the zoom view's focus and key rules need, pinned where a behaviour
+    test would need a browser. Kills: the key named as a lower-case l (S8) in the button, its label or the
+    keys help; the zoom heading not focusable (N6's focus target); the photo list losing role=list (N6); the
+    highlight drawn as an outline over the focus ring (S6); the pin label CSS removed (S7); a photo step that
+    drops keepFocus (S6)."""
+    tpl = rs.TEMPLATE.read_text(encoding='utf-8')
+    js = rs.MODULE_JS.read_text(encoding='utf-8')
+    assert '<button type="button" id="rs-look" hidden>Look around <kbd>L</kbd></button>' in tpl
+    assert re.search(r'<h2 id="rs-zoom-title" tabindex="-1"', tpl)
+    assert '.rs-view.rs-hl .rs-viewbtn { box-shadow:' in tpl and 'rs-hl .rs-viewbtn { outline' not in tpl
+    assert '.pnlm-hotspot-base.rs-pin {' in tpl
+    assert "k.textContent = 'L';" in js and "if (k !== zoomK) openZoom(zoomId, k, true);" in js
+    views = rs._views_html({'id': 'c1', 'views': [{'img': 'a.jpg', 'alt': 'a', 'caption': 'x', 'marks': []},
+                                                  {'img': 'b.jpg', 'alt': 'b', 'caption': '', 'marks': []}]})
+    assert '<ol class="rs-views" role="list"' in views
+    assert "' <kbd>L</kbd> (with or without Shift)" in Path(rs.__file__).read_text(encoding='utf-8')
+
+
+def test_click_hide_undo_and_reclick_clear(tmp_path):
+    """A verdict click hides its card at once under Hide decided (a re-click that clears it does not);
+    re-clicking the chosen verdict clears it; Ctrl+Z / Cmd+Z is undo outside text entry, shortcuts on
+    or off; the undo stack restores the verdict fields exactly, survives storage as JSON, lives
+    outside the state prefix (never an orphan), and leaves the state key alone."""
+    run_node(tmp_path, r'''
+let s = rs.rsEmptyState();
+// re-click clears
+s = rs.rsApply(s, rs.rsResolve(s, {type: 'rate', id: 'a', verdict: 'level', toggle: true}));
+assert.equal(s.cards.a.verdict, 'level');
+assert.deepEqual(rs.rsResolve(s, {type: 'rate', id: 'a', verdict: 'level', toggle: true}), {type: 'clear', id: 'a'});
+// click hide
+assert.equal(rs.rsClickHides(s, 'a', true), true);
+assert.equal(rs.rsClickHides(s, 'a', false), false);
+assert.equal(rs.rsClickHides(s, 'b', true), false);                   // undecided (a cleared re-click) stays
+// Ctrl+Z / Cmd+Z
+const ctx = {shortcuts: true, zoomOpen: false, current: 'a', verdicts: CFG.verdicts};
+const K = (key, extra, c) => rs.rsKeyAction(Object.assign({key, targetTag: 'BUTTON'}, extra), Object.assign({}, ctx, c));
+assert.deepEqual(K('z', {ctrlKey: true}), {type: 'undo'});
+assert.deepEqual(K('Z', {metaKey: true}), {type: 'undo'});
+assert.deepEqual(K('z', {ctrlKey: true}, {shortcuts: false, current: null, zoomOpen: true}), {type: 'undo'});
+assert.equal(K('z', {ctrlKey: true, shiftKey: true}), null);           // redo is not ours
+assert.equal(K('z', {ctrlKey: true, altKey: true}), null);
+assert.equal(K('z', {ctrlKey: true, targetTag: 'TEXTAREA'}), null);   // the browser's own text undo
+assert.equal(K('z', {metaKey: true, targetTag: 'INPUT', targetType: 'text'}), null);
+assert.equal(K('z'), null);                                            // a bare z is nothing
+// undo stack
+let u = [];
+const before0 = s.cards.b;                                             // undefined: never rated
+s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'cant_tell', adjust: {shadows: 3}});
+u = rs.rsUndoPush(u, 'b', before0, s.cards.b);
+assert.deepEqual(u, [{id: 'b', prev: null}]);
+const before1 = s.cards.b;
+s = rs.rsApply(s, {type: 'rate', id: 'b', verdict: 'level'});
+u = rs.rsUndoPush(u, 'b', before1, s.cards.b);
+assert.deepEqual(u[1], {id: 'b', prev: {verdict: 'cant_tell', adjust: {shadows: 3}}});
+assert.equal(rs.rsUndoPush(u, 'b', s.cards.b, s.cards.b), u);          // no change, nothing recorded
+s = rs.rsApply(s, {type: 'note', id: 'b', text: 'kept'});
+u = rs.rsUndoLoad(JSON.stringify(u));                                 // round trip through storage
+let r = rs.rsUndoPop(u);
+s = rs.rsApply(s, rs.rsUndoAction(r.entry));
+assert.deepEqual(s.cards.b, {verdict: 'cant_tell', note: 'kept', looked_around: false, adjust: {shadows: 3}});
+r = rs.rsUndoPop(r.stack);
+s = rs.rsApply(s, rs.rsUndoAction(r.entry));
+assert.equal(s.cards.b.verdict, null);
+assert.equal(s.cards.b.adjust, undefined);
+assert.equal(s.cards.b.note, 'kept');
+assert.deepEqual(rs.rsUndoPop(r.stack), {stack: [], entry: null});
+// verdict_was comes back with the verdict it described
+const aliased = {verdict: 'fine', verdict_was: 'level'};
+const e = rs.rsUndoPush([], 'c', aliased, {verdict: 'bad'})[0];
+assert.deepEqual(rs.rsApply(rs.rsEmptyState(), rs.rsUndoAction(e)).cards.c,
+                 {verdict: 'fine', verdict_was: 'level', note: '', looked_around: false});
+// a restore supersedes a queued rate for the same card, and replays idempotently
+const q = rs.rsQueue([{type: 'rate', id: 'b', verdict: 'level', adjust: null}], {type: 'restore', id: 'b', prev: null});
+assert.deepEqual(q, [{type: 'restore', id: 'b', prev: null}]);
+// limit, unreadable stacks
+let big = [];
+for (let i = 0; i < 505; i++) big = rs.rsUndoPush(big, 'x' + i, undefined, {verdict: 'level'});
+assert.equal(big.length, 500);
+assert.equal(big[0].id, 'x5');
+for (const raw of [null, '', 'nope', '{}', '[1, {"id": 2}]']) assert.deepEqual(rs.rsUndoLoad(raw), [], raw);
+// the undo key is not under the state prefix: no orphan, and the state key is unchanged
+assert.equal(rs.rsStateKey('sh', 'abc'), 'reviewsheet:sh:abc');
+const st = fakeStorage({'reviewsheet:sh:abc': '{"cards":{}}', [rs.rsUndoKey('sh', 'abc')]: '[]'});
+assert.deepEqual(rs.rsOrphans(st, 'sh', 'reviewsheet:sh:abc'), []);
+''')
+
+
+def test_page_has_the_undo_button():
+    """The Undo button is in the bar, starts disabled and names its shortcut."""
+    html_text = (REPO / 'scripts/review_sheet_page.html').read_text(encoding='utf-8')
+    m = re.search(r'<button[^>]*id="rs-undo"[^>]*>', html_text)
+    assert m and 'aria-keyshortcuts="Control+Z"' in m.group(0) and 'disabled' in m.group(0)

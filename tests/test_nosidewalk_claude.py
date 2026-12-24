@@ -2,6 +2,7 @@
 
 Each test names the bug it exists to catch.
 """
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -68,3 +69,10 @@ def test_spend_counts_call_rows_only():
 def test_kappa_and_spearman():
     assert nc.cohen_kappa(['a', 'b', 'a', 'b'], ['a', 'b', 'a', 'b']) == 1.0
     assert abs(nc.spearman([1, 2, 3], [3, 2, 1]) + 1.0) < 1e-12
+
+
+def test_committed_ledger_gives_the_committed_cost():
+    """Catches a clean checkout scoring with an empty ledger, which wrote every cost as zero."""
+    cost = nc.cost_summary(nc.read_ledger(nc.DATA_DIR / 'usage_ledger.jsonl'))
+    committed = json.loads((nc.DATA_DIR / 'metrics.json').read_text(encoding='utf-8'))['cost']
+    assert abs(cost['total_usd'] - committed['total_usd']) < 0.01
