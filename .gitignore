@@ -288,6 +288,3 @@ docs/figures/mined-precision/data/step4/richmond_f01/*.jsonl
 !runs/vancouver_posdetect241/store_ids.txt
 !runs/vancouver_posdetect241/sites_meta.json
 !runs/vancouver_posdetect241_gsv/sites_meta.json
-# Live report (scripts/live_report.py): the reports, hand notes and baseline are tracked. The
-# answers they are computed from hold user ids and stay local, with each report as JSON.
-docs/live-report/raw/

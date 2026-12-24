@@ -7,11 +7,9 @@
   "vancouver-wa": {"CurbRamp": 64814}
  },
  "acknowledged": [
-  {"city": "vancouver-wa",
-   "alarm": "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give",
+  {"alarm": "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give [labels a1d2009a25]",
    "why": "sent twice in September 2025; tracked in https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/255"},
-  {"city": "juneau-ak",
-   "alarm": "count: juneau-ak NoCurbRamp has 6 live, expected none on record",
+  {"alarm": "count: juneau-ak NoCurbRamp has 6 live, expected none on record [labels 17c3eb4977]",
    "why": "sent as CurbRamp and typed NoCurbRamp since: 4,926 + 6 = 4,932, the number sent"}
  ]
 }

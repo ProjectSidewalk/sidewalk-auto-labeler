@@ -844,11 +844,12 @@ python scripts/server_agree_check.py laurens --human auto --results runs/laurens
 # Exit status: 0 quiet, 10 an alarm, 20 a city was not read, 30 both; 1 or 2 = it crashed or was
 # called wrongly, so there is no report.
 # Nothing is overwritten: <date>.md, then <date>-2.md. Hand notes go in <date>.notes.md. The answers
-# and each report's JSON stay out of git, in <out>/raw/<date>/ (they hold user ids); a second run that
-# day (UTC) asks only for what is missing. --raw <new folder> asks afresh, --raw <old folder> recomputes.
+# and each report's JSON stay out of git, in <out>/raw/<date>/ (they hold user ids; the folder
+# ignores itself); a second run that day (UTC) asks only for what is missing. To ask afresh, move that
+# folder away.
 # --baseline is docs/live-report/baseline.json, edited by hand after a send or once an alarm is
-# settled; its "acknowledged" list holds accepted states by exact alarm text, so a changed number
-# alarms again.
+# settled; its "acknowledged" list holds accepted states by exact alarm text, with a digest
+# of the labels behind it, so any change alarms again.
 # --training-lists leaves out labels the validators trained on; without it the report says so.
 python scripts/live_report.py --baseline docs/live-report/baseline.json --out docs/live-report \
     --training-lists <folder of the validator's training lists>

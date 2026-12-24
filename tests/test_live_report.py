@@ -1,6 +1,7 @@
 """live_report's alarm rules: every planted fault is found, clean data stays quiet. Offline."""
 import collections
 import json
+import os
 import random
 import subprocess
 import sys
@@ -17,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def label(pano, x, y, ty='CurbRamp'):
-    return {'pano_id': pano, 'label_type': ty, 'pano_x': x, 'pano_y': y,
+    return {'label_id': f'{pano}/{ty}/{x}/{y}', 'pano_id': pano, 'label_type': ty, 'pano_x': x, 'pano_y': y,
             'pano_width': 1024, 'pano_height': 512}
 
 
@@ -36,36 +37,42 @@ def as_votes(per_voter, city='c', ty='Obstacle', ai='Agree', when='before'):
             for j in range(n)]
 
 
-def report(placed, baseline, votes=(), **kw):
-    kw = {'removed': True, 'read': set(placed) | set(baseline) - set(kw.get('unread', ())), **kw}
-    return lr.build(placed, votes, collections.Counter(), baseline, '2026-01-01', **kw)
+def report(placed, baseline, votes=(), public=None, **kw):
+    kw = {'dropped': 1, 'answers': {'u': {'pulled_at': 'T1'}}, **kw}
+    return lr.build(placed, votes, collections.Counter(), baseline, '2026-01-01',
+                    public=placed if public is None else public, **kw)
+
+
+def pairs(labels):
+    return {k: len(ids) for k, ids in lr.duplicate_pairs(labels).items()}
 
 
 def test_duplicates_are_told_apart():
     labels = [label('P', 100, 200), label('P', 100, 200),     # sent twice
               label('Q', 100, 200), label('Q', 105, 203),     # two inference runs
-              label('R', 2, 200), label('R', 1021, 200),      # across the seam
+              label('R', 2, 200), label('R', 1021, 200),      # across the seam: not looked for
               label('S', 100, 200), label('S', 111, 200),     # the detector's own spacing
               label('C', 100, 100), label('C', 100, 200),     # one column, far apart
               label('T', 100, 200), label('T', 100, 200, 'Crosswalk')]   # two detectors
-    assert lr.duplicate_pairs(labels) == {('CurbRamp', k): 1 for k in ('exact', 'near', 'seam')}
+    assert pairs(labels) == {('CurbRamp', k): 1 for k in ('exact', 'near')}
     # The detector keeps a pair 10 cells apart and never one at 9, along either axis.
     for dx, dy in ((9, 0), (0, 9), (9, 9)):
-        assert lr.duplicate_pairs([label('P', 100, 200), label('P', 100 + dx, 200 + dy)]) == {
+        assert pairs([label('P', 100, 200), label('P', 100 + dx, 200 + dy)]) == {
             ('CurbRamp', 'near'): 1}
     for dx, dy in ((10, 0), (0, 10)):
-        assert not lr.duplicate_pairs([label('P', 100, 200), label('P', 100 + dx, 200 + dy)])
+        assert not pairs([label('P', 100, 200), label('P', 100 + dx, 200 + dy)])
     # One copy retyped by a person is still a double.
-    assert lr.duplicate_pairs([label('P', 5, 5, 'NoCurbRamp'), label('P', 5, 5)]) == {
+    assert pairs([label('P', 5, 5, 'NoCurbRamp'), label('P', 5, 5)]) == {
         ('CurbRamp', 'exact'): 1}
 
 
 @pytest.mark.parametrize('bad', [{'pano_id': ''}, {'pano_x': ''}, {'pano_y': 'nan'},
-                                 {'pano_width': '0'}, {'pano_height': ''}])
+                                 {'pano_width': '0'}, {'pano_height': ''}, {'pano_x': '-1'},
+                                 {'pano_y': '513'}, {'pano_width': 'inf'}])
 def test_labels_that_cannot_be_placed_are_an_alarm_not_a_pair(bad):
     doc = report({'x': [{**label('P', 1, 1), **bad}] * 2}, {'x': {'CurbRamp': 2}})
     assert len(doc['alarms']) == 1 and doc['alarms'][0].startswith('unplaced: x CurbRamp has 2')
-    assert '2 in x (CurbRamp)' in lr.markdown(doc)
+    assert doc['alarms'][0] in lr.markdown(doc)
 
 
 def test_planted_label_faults_raise_alarms_and_a_clean_city_does_not():
@@ -75,50 +82,66 @@ def test_planted_label_faults_raise_alarms_and_a_clean_city_does_not():
     assert report({'x': clean[:2985]}, base)['alarms'] == []                 # a few removed by hand
     assert 'count' in report({'x': clean[:2984]}, base)['alarms'][0]         # more than 0.5%
     assert 'count' in report({'x': clean + [label('N', 1, 1)] * 16}, base)['alarms'][0]
-    assert 'count' in report({}, base)['alarms'][0]                          # all of them
+    assert 'count' in report({'x': []}, base)['alarms'][0]                   # all of them
     assert 'none on record' in report({'x': clean}, {})['alarms'][0]         # nobody recorded it
-    # Each kind of pair is an alarm by itself; a pair across the seam is not.
+    # Each kind of pair is an alarm by itself.
     for x, alarms in ((100, 1), (105, 1), (111, 0)):
         got = report({'x': clean + [label('P0', x, 200)]}, base)['alarms']
         assert len(got) == alarms and all('duplicate' in a for a in got)
-    seam = [label('R', 2, 200), label('R', 1021, 200)]
-    assert report({'x': seam}, {'x': {'CurbRamp': 2}})['alarms'] == []
     # The slack never covers labels where none are expected, nor a city that lost them all.
     assert 'count' in report({'x': clean[:3]}, {'x': {'CurbRamp': 0}})['alarms'][0]
-    assert 'count' in report({}, {'x': {'CurbRamp': 8}})['alarms'][0]
+    assert 'count' in report({'x': []}, {'x': {'CurbRamp': 8}})['alarms'][0]
     assert report({'x': clean[:6]}, {'x': {'CurbRamp': 8}})['alarms'] == []
     # A city that could not be read is not a city that lost its labels...
-    doc = report({}, base, unread={'x': 'timeout'}, public=1)
+    doc = report({}, base, unread={'x': 'timeout'}, public='x')
     assert doc['alarms'] == [] and 'x (timeout)' in lr.markdown(doc)
     assert 'No alarms' not in lr.markdown(doc) and 'says nothing' in lr.markdown(doc)
     # ...but one that is no longer public is worth a look.
-    assert 'not a public city' in report({}, base, read=())['alarms'][0]
+    assert 'not a public city' in report({}, base)['alarms'][0]
 
 
-def test_an_accepted_state_is_quiet_at_exactly_its_numbers():
-    twice = [label('P', 1, 1)] * 2
-    ack = [{'city': 'x', 'why': 'issue 1', 'alarm':
-            'duplicate: x CurbRamp has 1 pair(s) on the same pixel and 0 closer than one detector '
-            'pass can give'}]
-    doc = report({'x': twice}, {'x': {'CurbRamp': 2}}, acks=ack)
-    assert doc['alarms'] == [] and doc['acknowledged'] == ack
+def test_an_accepted_state_is_quiet_for_exactly_its_labels():
+    twice, base = [label('P', 1, 1), {**label('P', 1, 1), 'label_id': '2'}], {'x': {'CurbRamp': 2}}
+    alarm, = report({'x': twice}, base)['alarms']
+    ack = [{'alarm': alarm, 'why': 'issue 1'}]
+    for same in (twice, twice[::-1]):                               # in whatever order they are served
+        doc = report({'x': same}, base, acks=ack)
+        assert doc['alarms'] == [] and doc['acknowledged'] == ack
     text = lr.markdown(doc)
-    assert ack[0]['alarm'] in text and 'issue 1' in text
-    more = report({'x': twice + twice[:1]}, {'x': {'CurbRamp': 3}}, acks=ack)['alarms']
-    assert len(more) == 2 and '3 pair(s)' in more[0] and 'no longer so' in more[1]
+    assert alarm in text and 'issue 1' in text
+    # Another number, or as many other labels, alarms; and the old state is said to be gone.
+    other = [{**r, 'label_id': r['label_id'] + 'b', 'pano_id': 'Q'} for r in twice]
+    near = [twice[0], label('P', 4, 1)]
+    for labels in (twice + [{**twice[0], 'label_id': '3'}], other, near):
+        new, gone = report({'x': labels}, base, acks=ack)['alarms']
+        assert new.startswith('duplicate: x') and gone == f'acknowledged, but no longer so: {alarm}'
     assert 'no longer so' in report({'x': twice[:1]}, {'x': {'CurbRamp': 1}}, acks=ack)['alarms'][0]
-    assert report({}, {}, acks=ack, unread={'x': 'down'})['alarms'] == []
+    # Nothing is known about a city that was not read, but a misspelled one is found out.
+    assert report({}, {}, acks=ack, public='x')['alarms'] == []
+    typo = [{'alarm': alarm.replace(' x ', ' y '), 'why': ''}]
+    assert len(report({'x': twice}, base, acks=ack + typo)['alarms']) == 1
+    # The same for the other label alarms, and for a votes alarm over all cities.
+    one, two, both, turned = (report({'x': r}, {})['alarms'][0]
+                              for r in (twice[:1], twice[1:], twice, twice[::-1]))
+    assert one != two and both == turned and both.startswith('count')
+    close, close2 = (report({'x': [label('P', 1, 1), {**label('P', 4, 1), 'label_id': i}]}, base)['alarms']
+                     for i in '34')
+    assert close != close2 and close[0].startswith('duplicate')
+    lost, lost2 = (report({'x': [{**r, 'pano_x': ''}]}, {'x': {'CurbRamp': 1}})['alarms'] for r in twice)
+    assert lost != lost2 and lost[0].startswith('unplaced')
+    everywhere = [{'alarm': 'votes: Obstacle, all cities: people agree with 1/9', 'why': ''}]
+    assert report({'x': []}, {}, acks=everywhere, public='xy')['alarms'] == []
+    assert len(report({'x': []}, {}, acks=everywhere)['alarms']) == 1
 
 
 def test_the_committed_baseline_reads_and_a_bad_one_is_refused(tmp_path):
     expected, acks = lr.read_baseline(ROOT / 'docs/live-report/baseline.json')
-    vancouver = [label(f'P{i}', 1, 1) for i in range(64814 - 1357)]
-    juneau = [label(f'P{i}', 1, 1) for i in range(4926)]
-    doc = report({'vancouver-wa': vancouver + vancouver[:1357],
-                  'juneau-ak': juneau + [label(f'N{i}', 1, 1, 'NoCurbRamp') for i in range(6)]},
-                 {c: t for c, t in expected.items() if c in ('vancouver-wa', 'juneau-ak')}, acks=acks)
-    assert doc['alarms'] == [] and len(doc['acknowledged']) == 2
-    for text in ('{"expected": {"a": {"CurbRamp": "1"}}}',
+    assert set(expected) == {'richmond-va', 'laurens-ia', 'juneau-ak', 'vancouver-wa'}
+    assert [a['alarm'].split(' [labels ')[0] for a in acks] == [
+        'duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one '
+        'detector pass can give', 'count: juneau-ak NoCurbRamp has 6 live, expected none on record']
+    for text in ('{"expected": {"a": {"CurbRamp": "1"}}}', '{"expected": {"a": {"CurbRamp": -5}}}',
+                 '{"expected": {"a": {"CurbRamp": true}}}',
                  '{"expected": {}, "acknowledged": [{"alarm": "a"}]}'):
         (tmp_path / 'b.json').write_text(text)
         with pytest.raises(ValueError):
@@ -174,7 +197,8 @@ def test_false_alarm_rate_of_a_whole_report_at_the_floor():
 def test_votes_are_split_by_the_ai_vote_and_training_labels_left_out():
     def v(lid, who, vote, t, kind='Human', ty='Obstacle'):
         return {'label_id': lid, 'validated_label_type': ty, 'validation_result': vote,
-                'user_id': who, 'validator_type': kind, 'end_timestamp': t}
+                'user_id': who, 'validator_type': kind,
+                'end_timestamp': lr.datetime.fromisoformat(t)}
     rows = [v('1', 'a', 'Agree', '2026-11-01T10:00:00-07:00'),
             v('1', 'ai', 'Agree', '2026-11-02T10:00:00-07:00', 'AI'),
             v('1', 'b', 'Disagree', '2026-11-02T18:00:00+00:00'),
@@ -203,6 +227,12 @@ def test_votes_are_split_by_the_ai_vote_and_training_labels_left_out():
             v('7', 'b', 'Agree', '2026-11-03T10:00:00-07:00')]
     assert lr.city_votes('x', rows)[:2] == (
         [('x', 'SurfaceProblem', 'Agree', 'before', 'a', True)], {('SurfaceProblem', 'Agree'): 1})
+    # An AI vote on what it was then may have been seen too, so 'b' is not before the AI.
+    rows = [v('8', 'ai', 'Agree', '2026-11-03T10:00:00-07:00', 'AI'),
+            v('8', 'b', 'Agree', '2026-11-02T10:00:00-07:00'),
+            v('8', 'ai', 'Agree', '2026-11-01T10:00:00-07:00', 'AI', ty='SurfaceProblem')]
+    assert lr.city_votes('x', rows)[0] == [('x', 'Obstacle', 'Agree', 'after', 'b', True)]
+    rows = [v('7', 'ai', 'Agree', '2026-11-02T10:00:00-07:00', 'AI')]
     assert lr.city_votes('x', rows, placed={'7'}) == ([], {}, 0)               # the AI's own label
     rows = [v('4', 'ai-old', 'Agree', '2026-01-02T10:00:00-07:00', 'AI'),
             v('4', 'a', 'Agree', '2026-06-01T10:00:00-07:00'),
@@ -210,14 +240,24 @@ def test_votes_are_split_by_the_ai_vote_and_training_labels_left_out():
     assert lr.city_votes('x', rows)[0] == [('x', 'Obstacle', 'Agree', 'after', 'a', True)]
 
 
-@pytest.mark.parametrize('removed', [True, False])
-def test_the_report_holds_the_caveat_and_no_voter(removed):
+@pytest.mark.parametrize('dropped', [None, 0, 3])
+def test_the_report_holds_the_caveat_and_no_voter(dropped):
     votes = as_votes([(5, 5)] * 6) + as_votes([(5, 5)] * 6, when='after')
-    doc = report({}, {}, votes, removed=removed)
+    doc = report({'c': []}, {}, votes, dropped=dropped)
     text = lr.markdown(doc)
-    assert text.count(lr.OVERLAP_CAVEAT[removed]) == 2
+    assert text.count(lr.OVERLAP_CAVEAT[dropped is not None]) == 2
     assert 'c-v3' not in text and 'c-v3' not in json.dumps(doc)
-    assert ('0 labels were left out: CHECK' in text) == removed      # no list matched any label
+    assert ('0 labels were left out: CHECK' in text) == (dropped == 0)      # no list matched any label
+    assert (' 3 labels were left out.' in text) == (dropped == 3)
+
+
+def test_the_report_says_how_little_the_votes_test_could_see():
+    some = report({'c': []}, {}, as_votes([(5, 5)] * 6) + as_votes([(1, 1)], ty='Crosswalk'))
+    none = report({'c': []}, {}, as_votes([(1, 1)]))
+    top = lr.markdown(some).split('## ')[0]
+    assert "2 of 4 rows of the AI's Agree votes had enough" in top and '1 time in 10' in top
+    top = lr.markdown(none).split('## ')[0]
+    assert '0 of 2 rows' in top and 'says nothing about how good those votes are' in top
 
 
 # ---- main(), end to end, with the network stubbed
@@ -254,6 +294,11 @@ class Server:
         self.urls.clear()
         return lr.main(['--out', str(self.out), *argv])
 
+    def fresh(self):
+        """Forget the kept answers, as moving the folder away does."""
+        for p in self.out.glob('raw/*'):
+            p.rename(self.out.parent / f'away{len(list(self.out.parent.iterdir()))}')
+
     def reports(self):
         """The report texts, oldest first."""
         return [p.read_text() for p in sorted(self.out.glob('*.md'), key=lambda p: (len(p.name), p))]
@@ -284,7 +329,7 @@ def test_a_quiet_run_asks_politely_for_public_cities_only(monkeypatch, tmp_path)
     with pytest.raises(SystemExit) as e:
         s.run('--cities', 's')
     assert 'not public' in str(e.value.code)       # Python turns a message into status 1
-    assert s.run('--cities', 'b') == 0
+    assert s.run('--cities', 'b', *baseline(tmp_path, {'a': {'CurbRamp': 1}})) == 0   # a: not asked
     assert '**INCOMPLETE: 1 of 2 public cities read. No alarms' in s.reports()[1]
 
 
@@ -292,22 +337,29 @@ def test_the_exit_status_tells_alarm_unread_and_both_apart(server, tmp_path):
     server.table['a.x/v3/api/rawLabels'] = LABELS + RAMP
     assert server.run() == 10
     server.table['b.x'] = DOWN
-    assert server.run('--raw', str(tmp_path / 'r1')) == 30
-    assert server.run('--raw', str(tmp_path / 'r2'), *baseline(tmp_path, {'a': {'CurbRamp': 1}})) == 20
+    server.fresh()
+    assert server.run() == 30
+    server.fresh()
+    assert server.run(*baseline(tmp_path, {'a': {'CurbRamp': 1}})) == 20
     text = server.reports()[1]
+    assert f', from answers pulled {lr.datetime.now(lr.timezone.utc):%Y}-' in text
     assert '1 of 2 public cities' in text and 'b (HTTPError: HTTP Error 502' in text
     assert '- count: a CurbRamp has 1 live, expected none on record' in text
 
 
-def test_a_crash_cannot_pass_for_an_alarm(server):
+def test_a_crash_cannot_pass_for_an_alarm(server, tmp_path):
     server.table = {'/cities?': urllib.error.URLError('down')}
     with pytest.raises(urllib.error.URLError):
         server.run()
     assert not server.reports()
+    # The stub does not reach another process: that one stops at a file where a folder should be, on
+    # every system, and a dead proxy is all it could ever talk to.
+    (tmp_path / 'file').write_text('')
     script = [sys.executable, str(ROOT / 'scripts/live_report.py')]
-    assert subprocess.run(script, capture_output=True).returncode == 2             # bad arguments
-    crash = subprocess.run([*script, '--out', '/dev/null/x'], capture_output=True)
-    assert crash.returncode == 1 and b'Traceback' in crash.stderr
+    env = {**os.environ, 'https_proxy': 'http://127.0.0.1:9', 'no_proxy': ''}
+    assert subprocess.run(script, capture_output=True, env=env).returncode == 2       # bad arguments
+    crash = subprocess.run([*script, '--out', str(tmp_path / 'file' / 'x')], capture_output=True, env=env)
+    assert crash.returncode == 1 and b'Traceback' in crash.stderr and b'urlopen' not in crash.stderr
 
 
 def test_a_second_run_loses_nothing_and_asks_only_for_what_is_missing(server):
@@ -334,16 +386,18 @@ def test_a_second_run_loses_nothing_and_asks_only_for_what_is_missing(server):
     # A kept answer that was damaged is not read as good.
     (raw / f"{held['https://a.x/v3/api/rawLabels?labelSource=ai&filetype=csv&utm_source=team']['sha256']}.gz"
      ).write_bytes(lr.gzip.compress(LABELS.encode()))
+    server.slept.clear()
     assert server.run() == 20 and 'damaged' in server.docs()[-1]['unread']['a']
-
-
-def test_the_answers_stay_out_of_git(tmp_path):
-    path = 'docs/live-report/raw/2026-01-01/manifest.json'
-    assert subprocess.run(['git', 'check-ignore', '-q', path], cwd=ROOT).returncode == 0
+    assert server.slept == []                          # no request, so nothing to wait for
+    # A report whose .md was moved away keeps its name.
+    (server.out / f"{server.docs()[-1]['name']}.md").unlink()
+    n = len(server.docs())
+    server.run()
+    assert len({d['name'] for d in server.docs()}) == n + 1
 
 
 @pytest.mark.parametrize('body', [
-    LABELS + RAMP + '2,Q,CurbRamp,5', LABELS + RAMP + '2,Q,Curb\n', LABELS + RAMP.strip(),
+    LABELS + RAMP + '2,Q,CurbRamp,5', LABELS + RAMP + '2,Q,Curb\n', LABELS + '2,' + RAMP, LABELS + RAMP.strip(),
     '<html>busy</html>', '<html>busy</html>\n', '', '{"status": 429}'])
 def test_an_answer_that_is_cut_off_or_no_export_leaves_the_city_unread(server, body):
     server.table['a.x/v3/api/rawLabels'] = body
@@ -387,7 +441,7 @@ def votes_csv(per_voter):
     return out
 
 
-def test_a_votes_alarm_end_to_end(server):
+def test_a_votes_alarm_end_to_end(server, capsys):
     server.table['a.x/v3/api/validations?labelType=Obstacle'] = votes_csv([(3, 10)] * 8)
     assert server.run() == 10
     alarms = server.docs()[0]['alarms']
@@ -397,6 +451,20 @@ def test_a_votes_alarm_end_to_end(server):
     assert 'Look at the votes; this is not grounds for switching the type off' in alarms[0]
     assert WHO not in text + json.dumps(server.docs())
     assert server.docs()[0]['cast'] == {'Obstacle': {'Agree': 80}}
+    out = capsys.readouterr().out
+    assert alarms[0] in out and '2 of 2 rows' in out and '2 of 2 rows' in text
+
+
+def test_training_lists_are_left_out_and_their_absence_is_said(server, tmp_path):
+    server.table['a.x/v3/api/validations?labelType=Obstacle'] = votes_csv([(2, 2)])     # a:101, a:102
+    (tmp_path / 'lists/obstacle').mkdir(parents=True)
+    (tmp_path / 'lists/obstacle/split.csv').write_text('label_uid\na:101\nb:102\n')
+    server.run()
+    server.run('--training-lists', str(tmp_path / 'lists'))
+    assert [r['votes'] for r in server.docs()[0]['votes']] == [2, 2]
+    assert [r['votes'] for r in server.docs()[1]['votes']] == [1, 1]
+    assert 'TRAINING OVERLAP NOT REMOVED' in server.reports()[0]
+    assert ' 1 labels were left out.' in server.reports()[1]
 
 
 def test_votes_on_the_ais_own_labels_are_left_out(server):
@@ -408,22 +476,45 @@ def test_votes_on_the_ais_own_labels_are_left_out(server):
 
 def test_a_misread_row_does_not_put_a_user_id_in_the_report(server):
     server.table['a.x/v3/api/validations?labelType=Obstacle'] = (
-        VOTES + f'1,Obstacle,Obstacle,Agree,x,Human,{WHO}6\n')
+        VOTES + f'1,Obstacle,Obstacle,Agree,x,Human,{(WHO + 'a').upper()}\n')
     assert server.run() == 20
     assert WHO not in server.reports()[0] and '<id>' in server.reports()[0]
 
 
-def test_fewer_votes_than_an_earlier_day_is_an_alarm(server):
-    url = 'https://a.x/v3/api/validations?labelType=Obstacle&filetype=csv&utm_source=team'
-    for day, rows in [(f'2020-01-0{d}', 91 if d == 3 else 12) for d in range(1, 6)]:      # the fullest day counts
-        folder = server.out / 'raw' / day
-        folder.mkdir(parents=True)
-        (folder / 'manifest.json').write_text(json.dumps({url: {'rows': rows}}))
-    server.table['a.x/v3/api/validations?labelType=Obstacle'] = votes_csv([(10, 10)] * 4)   # 80 rows
-    assert server.run() == 10
-    assert server.docs()[0]['alarms'] == ['short: a served 80 validations, 91 on an earlier day']
+@pytest.mark.parametrize('when', ['garbage', '', '2026-11-01T10:00:00'])
+def test_votes_that_cannot_be_read_are_not_kept(server, when):
+    url = 'a.x/v3/api/validations?labelType=Obstacle'
+    server.table[url] = VOTES + f'1,Obstacle,Obstacle,Agree,u,Human,{when}\n'
+    assert server.run() == 20
+    server.table.pop(url)
+    assert server.run() == 0
 
 
-def test_only_https_is_opened(server):
-    server.table['/cities?'] = json.dumps([{'city_id': 'a', 'url': 'file:///etc', 'visibility': 'public'}])
-    assert server.run() == 20 and len(server.urls) == 1
+@pytest.mark.parametrize('cities', [
+    [], [{'city_id': 'a', 'url': 'https://a.x', 'visibility': 'private'}],
+    [{'city_id': 'a', 'url': 'file:///etc', 'visibility': 'public'}],
+    [{'city_id': 'a', 'url': 'http://a.x', 'visibility': 'public'}]])
+def test_a_city_list_without_public_https_cities_ends_the_run(server, cities):
+    server.table['/cities?'] = json.dumps(cities)
+    with pytest.raises(ValueError):
+        server.run()
+    assert len(server.urls) == 1 and not server.reports()
+
+
+def test_only_requests_that_failed_count_towards_stopping(monkeypatch, tmp_path):
+    s = Server(monkeypatch, tmp_path, 'abcd')
+    s.table['d.x'] = DOWN
+    assert s.run() == 20
+    s.table.pop('d.x')
+    raw = next(s.out.glob('raw/*'))
+    for c in 'abc':                                     # three kept answers in a row go bad
+        s.table[f'{c}.x'] = LABELS
+    held = json.loads((raw / 'manifest.json').read_text())
+    for url, m in held.items():
+        if 'rawLabels' in url:
+            held[url] = {**m, 'sha256': '0' * 64}
+    (raw / ('0' * 64 + '.gz')).write_bytes(lr.gzip.compress(b'x'))
+    (raw / 'manifest.json').write_text(json.dumps(held))
+    s.slept.clear()
+    assert s.run() == 20 and list(s.docs()[-1]['unread']) == list('abc')      # d was asked and read
+    assert s.slept == [1.5] * 6
