@@ -1240,18 +1240,14 @@
  "overlap_caveat": "Labels in the current validators' training lists are left out; lists of older validators were not checked.",
  "training_labels_left_out": 1050,
  "expected_next": {
-  "juneau-ak": {
-   "CurbRamp": 4926,
-   "NoCurbRamp": 6
+  "richmond-va": {
+   "CurbRamp": 12962
   },
   "laurens-ia": {
    "CurbRamp": 1575
   },
-  "richmond-va": {
-   "CurbRamp": 12962
-  },
-  "vancouver-wa": {
-   "CurbRamp": 64814
+  "juneau-ak": {
+   "CurbRamp": 4932
   }
  },
  "pulls": {

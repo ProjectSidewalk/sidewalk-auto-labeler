@@ -8,15 +8,24 @@ Two questions, public cities only, GET requests to the public API only:
    duplicates (same pano and pixel) and near duplicates.
 2. **The AI validator's Agree votes on people's labels** (`/v3/api/validations`). Per type and city:
    how often the human votes cast BEFORE the AI's vote say Agree too. Later votes may have been
-   made by someone who saw the AI's, so they are shown and tested apart. Labels in the
-   validator's own training lists (`--training-lists`) are left out.
+   made by someone who saw the AI's, so they are shown and tested apart. "Before" means before
+   the earliest AI vote the export shows on that label, of any date; an earlier AI vote that a
+   re-vote overwrote on the server cannot be seen. Labels in the validator's own training lists
+   (`--training-lists`) are left out.
 
-Alarm rules, fixed before the first run on real data (2026-12-24). Changing one means a new
-RULES_VERSION and a sentence in the report's doc:
+Alarm rules. v1 was fixed before the first run on real data (2026-12-24). Changing one means a
+new RULES_VERSION and a sentence here. **v2** (review, same day, no new data read): "before" is
+before the EARLIEST AI vote on the label, where v1 took the latest since VOTES_SINCE; a `votes` row must
+still hold MIN_VOTES with its busiest voter taken out, or it reads `too few`; a baseline of 0, or
+a live count of 0 against any baseline, is a `count` alarm whatever the slack; and the report no
+longer turns today's counts into the next expectation. `docs/live-report/2026-12-24.md` was
+written under v1 and has not been re-run:
 
 - `count`: the live count is off the baseline by more than COUNT_SLACK or COUNT_SLACK_SHARE of
-  it, whichever is larger. AI labels in a city with no baseline are an alarm too. A city's first
-  baseline is written by hand from its submission records.
+  it, whichever is larger. AI labels in a city with no baseline are an alarm too. The baseline
+  is written by hand from the submission records and changed only by hand (after a send, or once
+  an alarm is settled): a report never sets its own expectation, or each alarm would fire once
+  and a slow loss never.
 - `duplicate`: any pair on one pano closer than the detector's own peak spacing. One forward pass
   cannot produce it, so the pano was sent twice (or by two inference runs). Pairs that are only
   that close across the 0/360 seam are counted but raise no alarm: a detector run with
@@ -25,7 +34,8 @@ RULES_VERSION and a sentence in the report's doc:
   website asks for before the AI may vote, and still do with the busiest voter taken out. The
   test allows for voters who differ (VOTER_ICC) and for the number of rows tested, so that a report on data that is really at the floor raises a
   false `votes` alarm at most FAMILY_ALPHA of the time. A row needs MIN_VOTES votes by MIN_VOTERS
-  people; under that it reads `too few`, which is not a pass.
+  people, and MIN_VOTES still with its busiest voter left out; under that it reads `too few`,
+  which is not a pass.
 
 How sharp `votes` is (simulated, ten cities, 93 votes by 12 uneven voters each): with every city at
 the floor, 0.5% of reports raise it; one city really at 0.75 is caught 22% of the time, at 0.80 8%.
@@ -62,11 +72,13 @@ REPO = Path(__file__).resolve().parents[1]
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-RULES_VERSION = 'live-report-v1'
+RULES_VERSION = 'live-report-v2'
 COUNT_SLACK = 10
 COUNT_SLACK_SHARE = 0.005
 HEATMAP = (1024, 512)          # RampNet's output grid
-PEAK_SPACING = 9.5             # its peaks are > 10 cells apart; half a cell for pixel rounding
+PEAK_SPACING = 9.5             # its peaks are at least 10 cells apart (a pair at exactly 10 is
+                               # kept); rounding to pixels moves a pair 0.25 cell closer at most
+                               # on a 4096 px pano. Sub-cell decoding (not live) would need 8.5.
 AGREE_FLOOR = 0.92             # SidewalkWebpage conf ai-validation-min-accuracy (every city)
 VOTER_ICC = 0.10               # assumed: how alike one person's votes are, beyond the average
 FAMILY_ALPHA = 0.05
@@ -117,11 +129,17 @@ def duplicate_pairs(labels):
     return exact, near, seam
 
 
+def unsized(labels):
+    """How many labels have no pano size, so duplicate_pairs cannot place them."""
+    return sum(not (float(r['pano_width'] or 0) and float(r['pano_height'] or 0)) for r in labels)
+
+
 def count_alarm(live, expected):
-    """Whether a live count is too far from its baseline (None = no baseline)."""
-    if expected is None:
+    """Whether a live count is too far from its baseline (None = no baseline). The slack never
+    covers labels where none are expected, nor a city that has lost them all."""
+    if not expected:
         return live > 0
-    return abs(live - expected) > max(COUNT_SLACK, COUNT_SLACK_SHARE * expected)
+    return live == 0 or abs(live - expected) > max(COUNT_SLACK, COUNT_SLACK_SHARE * expected)
 
 
 # ------------------------------------------------------------------------------- the AI's Agree votes
@@ -166,7 +184,8 @@ def vote_rows(votes):
         agree, n = (sum(c[i] for c in voters.values()) for i in (0, 1))
         un = cells.get((when, ty, place, 'Unsure'), {}).values()
         per = sorted((tuple(c) for c in voters.values()), key=lambda c: (c[1], -c[0]))
-        testable = n >= MIN_VOTES and len(voters) >= MIN_VOTERS
+        testable = (n >= MIN_VOTES and len(voters) >= MIN_VOTERS
+                    and n - per[-1][1] >= MIN_VOTES)   # the second test needs votes too
         rows.append({'when': when, 'type': ty, 'place': place, 'agree': agree, 'votes': n,
                      'voters': len(voters), 'top_voter_share': max(c[1] for c in voters.values()) / n,
                      'unsure_agree': sum(c[0] for c in un), 'unsure_votes': sum(c[1] for c in un),
@@ -190,14 +209,16 @@ def city_votes(city, rows, trained=frozenset(), since=VOTES_SINCE):
         if not ai:
             continue
         last = max(ai, key=lambda v: datetime.fromisoformat(v['end_timestamp']))
+        # A person may have seen ANY earlier AI vote, an older validator's included.
+        first = min(datetime.fromisoformat(v['end_timestamp']) for v in vs
+                    if v['validator_type'] == 'AI')
         cast[last['label_type'], last['validation_result']] += 1
         if f'{city}:{label_id}' in trained:
             dropped += 1
             continue
-        t = datetime.fromisoformat(last['end_timestamp'])
         for v in vs:
             if v['validator_type'] == 'Human' and v['validation_result'] in ('Agree', 'Disagree'):
-                when = 'before' if datetime.fromisoformat(v['end_timestamp']) < t else 'after'
+                when = 'before' if datetime.fromisoformat(v['end_timestamp']) < first else 'after'
                 out.append((city, last['label_type'], last['validation_result'], when,
                             v['user_id'], v['validation_result'] == 'Agree'))
     return out, cast, dropped
@@ -260,6 +281,9 @@ def markdown(doc):
         exp = 'no baseline' if r['expected'] is None else r['expected']
         L.append(f"| {r['city']} | {r['type']} | {r['live']} | {exp} | {r['exact']} | {r['near']} "
                  f"| {r['seam']} |")
+    blind = [f"{r['no_size']} in {r['city']} ({r['type']})" for r in doc['placed'] if r.get('no_size')]
+    if blind:
+        L += ['', '**Not checked for duplicates (no pano size):** ' + '; '.join(blind)]
     for when, title in (('before', "Human votes cast before the AI's"),
                         ('after', "Human votes cast after the AI's (may be influenced by it)")):
         L += ['', f"## The AI's Agree votes: {title}", '', doc['overlap_caveat'], '',
@@ -294,7 +318,8 @@ def build(placed, votes, cast, baseline, today, *, removed, dropped=0, unread=()
             exact, near, seam = duplicate_pairs(by_type[ty])
             live, exp = len(by_type[ty]), baseline.get(city, {}).get(ty)
             rows.append({'city': city, 'type': ty, 'live': live, 'expected': exp,
-                         'exact': exact, 'near': near, 'seam': seam})
+                         'exact': exact, 'near': near, 'seam': seam,
+                         'no_size': unsized(by_type[ty])})
             if count_alarm(live, exp):
                 alarms.append(f'count: {city} {ty} has {live} live, expected '
                               f'{"none on record" if exp is None else exp}')
@@ -318,11 +343,9 @@ def build(placed, votes, cast, baseline, today, *, removed, dropped=0, unread=()
 
 
 def _next_baseline(rows, baseline, skipped):
-    """Today's counts, keeping the old expectation for a city that could not be read."""
-    out = collections.defaultdict(dict, {c: dict(t) for c, t in baseline.items() if c in skipped})
-    for r in rows:
-        out[r['city']][r['type']] = r['live']
-    return dict(out)
+    """The baseline this report was given, unchanged, so that passing a report as the next
+    `--baseline` carries the hand-written expectation forward and never today's counts."""
+    return {c: dict(t) for c, t in baseline.items()}
 
 
 def read_baseline(path):

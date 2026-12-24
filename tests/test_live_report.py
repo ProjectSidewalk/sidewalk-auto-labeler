@@ -52,6 +52,14 @@ def test_planted_label_faults_raise_alarms_and_a_clean_city_does_not():
     assert 'count' in report({}, base)['alarms'][0]                          # all of them
     assert 'none on record' in report({'x': clean}, {})['alarms'][0]         # nobody recorded it
     assert 'duplicate' in report({'x': clean + clean[:1]}, base)['alarms'][0]
+    # The slack never covers labels where none are expected, nor a city that lost them all.
+    assert 'count' in report({'x': clean[:3]}, {'x': {'CurbRamp': 0}})['alarms'][0]
+    assert 'count' in report({}, {'x': {'CurbRamp': 8}})['alarms'][0]
+    assert report({'x': clean[:6]}, {'x': {'CurbRamp': 8}})['alarms'] == []
+    # A report never sets its own expectation: an alarm would fire once, a slow loss never.
+    assert report({'x': clean[:2900], 'y': clean}, base)['expected_next'] == base
+    no_size = [dict(label('P', 1, 1), pano_width='')]
+    assert '1 in x (CurbRamp)' in lr.markdown(report({'x': no_size}, {'x': {'CurbRamp': 1}}))
     # A city that could not be read is not a city that lost its labels.
     doc = report({}, base, unread=['x (timeout)'])
     assert doc['alarms'] == [] and doc['expected_next'] == base and 'x (timeout)' in lr.markdown(doc)
@@ -64,6 +72,8 @@ def test_low_agreement_is_found_and_one_loud_voter_is_not_enough():
     assert found >= 90
     many = as_votes([(5, 5)] * 6 + [(30, 100)])
     assert not any(r['alarm'] for r in lr.vote_rows(many))
+    lone = lr.vote_rows(as_votes([(1, 50)] + [(0, 1)] * 4))     # 54 votes, 4 without the busiest
+    assert [r['alarm'] for r in lone] == [None, None]
     few = lr.vote_rows(as_votes([(0, 4)] * 4))
     assert [r['alarm'] for r in few] == [None, None]      # too few to test: neither alarm nor pass
 
@@ -97,6 +107,11 @@ def test_votes_are_split_by_the_ai_vote_and_training_labels_left_out():
     assert got == [('x', 'Obstacle', 'Agree', 'before', 'a', True),
                    ('x', 'Obstacle', 'Agree', 'after', 'b', False)]
     assert cast == {('Obstacle', 'Agree'): 2} and dropped == 1
+    # "Before" is before the earliest AI vote of any date: 'a' voted after an older validator did.
+    rows = [v('4', 'ai-old', 'Agree', '2026-01-02T10:00:00-07:00', 'AI'),
+            v('4', 'a', 'Agree', '2026-06-01T10:00:00-07:00'),
+            v('4', 'ai', 'Agree', '2026-11-02T10:00:00-07:00', 'AI')]
+    assert lr.city_votes('x', rows)[0] == [('x', 'Obstacle', 'Agree', 'after', 'a', True)]
 
 
 @pytest.mark.parametrize('removed', [True, False])
