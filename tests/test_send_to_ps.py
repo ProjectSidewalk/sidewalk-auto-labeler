@@ -1662,6 +1662,19 @@ def _conflict(count, pano_id="PID", label_type="CurbRamp"):
                            "label_type": label_type, "existing_label_count": count})
 
 
+def _refused_connection():
+    """What requests raises when the socket never opens (connection refused, unknown host)."""
+    from urllib3.exceptions import MaxRetryError, NewConnectionError
+    reason = NewConnectionError(None, "Connection refused")
+    return send_to_ps.requests.exceptions.ConnectionError(MaxRetryError(None, "/ai", reason))
+
+
+def test_a_dropped_connection_may_have_been_saved_but_a_refused_one_was_not():
+    dropped = send_to_ps.requests.exceptions.ConnectionError("Connection aborted.")
+    assert not send_to_ps.nothing_was_saved(dropped)
+    assert send_to_ps.nothing_was_saved(_refused_connection())
+
+
 def _one_line(tmp_path):
     path = tmp_path / "results.jsonl"
     path.write_text(json.dumps(main.build_output_line(make_process_result(), make_provenance()))
@@ -1687,6 +1700,7 @@ def test_409_after_a_timeout_means_the_first_attempt_was_saved(tmp_path, monkeyp
     lambda pid, n: [_response(502, {}), _conflict(n, pid, "Crosswalk")],      # other type
     lambda pid, n: [send_to_ps.requests.exceptions.ConnectTimeout("never left"),
                     _conflict(n, pid)],                                       # nothing was sent
+    lambda pid, n: [_refused_connection(), _conflict(n, pid)],                # nothing was sent
     lambda pid, n: [_response(500, {"status": "Error",
                                     "message": "Failed to save AI label data."}),
                     _conflict(n, pid)],                                       # PS rolled back

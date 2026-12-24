@@ -394,13 +394,20 @@ def landed_on_earlier_attempt(response: requests.Response, payload: Dict[str, An
 def nothing_was_saved(answer) -> bool:
     """Whether a failed attempt certainly wrote nothing, so a later 409 cannot be its echo.
 
-    True for a connection that was never made (ConnectTimeout, SSLError: no request left)
-    and for PS's own 500, whose transaction keeps nothing. A read timeout, a dropped
-    connection or a proxy's 5xx is False: the request may have been saved.
+    True for a connection that was never made (ConnectTimeout, SSLError, a refused
+    connection or a name that did not resolve: no request left) and for PS's own 500, whose
+    transaction keeps nothing. A read timeout, a dropped connection or a proxy's 5xx is
+    False: the request may have been saved.
     """
     if isinstance(answer, requests.exceptions.RequestException):
-        return isinstance(answer, (requests.exceptions.ConnectTimeout,
-                                   requests.exceptions.SSLError))
+        if isinstance(answer, (requests.exceptions.ConnectTimeout,
+                               requests.exceptions.SSLError)):
+            return True
+        # requests wraps urllib3's MaxRetryError; its reason says the socket never opened
+        # (NameResolutionError is a NewConnectionError).
+        from urllib3.exceptions import NewConnectionError
+        inner = answer.args[0] if answer.args else None
+        return isinstance(getattr(inner, 'reason', inner), NewConnectionError)
     try:
         return (answer.status_code == 500
                 and answer.json().get('message') == PS_FAILED_WRITE_MESSAGE)
