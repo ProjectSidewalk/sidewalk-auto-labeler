@@ -1706,3 +1706,21 @@ def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
                                       min_confidence=0.3, max_confidence=0.55)
     assert len(calls) == 1
+
+
+def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypatch):
+    """PID1 holds one base label and the band sends one: after a timeout that never reached
+    PS, the 409 names one label. That is the base label, not the band's."""
+    path = _banded_jsonl(tmp_path, 6)
+    ok = SimpleNamespace(status_code=200, ok=True, text="")
+    with monkeypatch.context() as m:
+        m.setattr(send_to_ps, "send_to_project_sidewalk", lambda *a, **k: ok)
+        send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai", min_confidence=0.55)
+    calls = _posts(monkeypatch, [send_to_ps.requests.exceptions.ConnectTimeout("never arrived"),
+                                 _conflict(1, "PID1")])
+    with pytest.raises(ValueError, match="overwrite=true"):
+        send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
+                                      min_confidence=0.3, max_confidence=0.55)
+    assert len(calls) == 2
+    band_sidecar = tmp_path / "results.jsonl.band-0.3-0.55.submitted"
+    assert not send_to_ps.load_submitted_lines(band_sidecar)

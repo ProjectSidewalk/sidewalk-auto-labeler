@@ -413,6 +413,8 @@ def send_to_project_sidewalk(
         falsy for a 4xx: test the result with ``is not None``.) Any other 409 raises
         LiveLabelsConflict: nothing was written, and resending with PS's ``overwrite`` flag
         would retire the live labels, so this never sets it.
+        A band's caller must not trust the returned 409 (process_jsonl_file does not): the
+        pano's base labels alone can match the count sent.
     """
     headers = {
         'Content-Type': 'application/json',
@@ -2678,6 +2680,15 @@ def process_jsonl_file(
 
                         # Send POST request.
                         response = send_to_project_sidewalk(payload, endpoint_url, api_key)
+
+                        if (max_confidence is not None
+                                and getattr(response, 'status_code', None) == 409):
+                            # A band's pano holds base labels, and those alone can match the
+                            # count sent (one base label, one band label). So in a band a
+                            # 409 never proves that an earlier attempt landed.
+                            raise LiveLabelsConflict(
+                                "PS already holds live AI labels of this type on this pano; "
+                                "in a band that does not show the band's labels were saved")
 
                         if response is not None:   # a 409 that counts as sent is falsy
                             success_count += 1
