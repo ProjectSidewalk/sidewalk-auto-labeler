@@ -1,0 +1,8 @@
+{
+ "note": "Live AI labels each city should hold, from the submission records, written before the first report (2026-12-24). Richmond: results.band.jsonl's total; the 72 re-sent panos replaced their old labels. Laurens: 1,733 sent less the 158 on the camera rig (detectors.on_camera_rig), which are not live. Juneau: 4,823 + 109 from the expansion.",
+ "expected": {
+  "richmond-va": {"CurbRamp": 12962},
+  "laurens-ia": {"CurbRamp": 1575},
+  "juneau-ak": {"CurbRamp": 4932}
+ }
+}

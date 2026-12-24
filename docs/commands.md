@@ -28,6 +28,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Runs rebuilt from the pano store; provenance gate](#runs-rebuilt-from-the-pano-store-provenance-gate)
 - [AI-vs-crowd agree rate](#ai-vs-crowd-agree-rate)
 - [Server-side read (validation precision, auditor agreement)](#server-side-read-validation-precision-auditor-agreement)
+- [Live report](#live-report)
 - [Label-frame beta](#label-frame-beta)
 - [Mined-positive precision](#mined-positive-precision)
 - [Site explorer](#site-explorer)
@@ -825,6 +826,19 @@ python scripts/agree_rate.py gainesville --server https://sidewalk-gainesville.c
 # only to the untracked as_served/ subdir, the tracked copy is always redacted, and an unredacted
 # pull at a tracked path is refused.
 python scripts/server_agree_check.py laurens --human auto --results runs/laurens/results.raw.jsonl
+```
+
+## Live report
+
+```bash
+# LIVE REPORT (scripts/live_report.py; reports in docs/live-report/). Read-only, public API, public
+# cities only. Counts the AI's live labels against a baseline, looks for panos sent twice, and
+# compares the AI validator's Agree votes with human votes cast before them. The alarm rules and
+# their false-alarm limit are at the top of the script; exit status 1 = an alarm, 2 = a city was
+# not read. Pass the last report's JSON as --baseline. After a send, edit the expected count first.
+# --training-lists leaves out labels the validators trained on; without it the report says so.
+python scripts/live_report.py --baseline docs/live-report/baseline.json --out docs/live-report \
+    --training-lists ~/Data/sidewalk-validator-ai-retrain-2026-10/round3
 ```
 
 ## Label-frame beta
