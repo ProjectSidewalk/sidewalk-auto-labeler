@@ -48,6 +48,22 @@ chose to drop labels without pixels rather than fall back to it.
   saying how many panos and sendable labels it could not gate. A pano without pixels is never
   reused from the build cache, so every re-run tries it again (fetching, or a completed
   `--store`). Retry before the first send: see "one set of verdicts" below.
+- **Where the pixels came from (#238).** Some store files are not the whole panorama
+  (13312×6656 recorded as 16384×8192, and the reverse; `store_frame.py`), so a mask made on one
+  is in the wrong place. The build never measures such a file, or one that does not decode: it
+  fetches the pano instead, or lists it (`wrong frame in --store`, `unreadable in --store`). Each
+  cache entry records its origin (`pixels`: `store` or `source`, with a store file's
+  `native_size`), and is reused on that alone, whatever the store or the source hold later.
+  - An entry cached before origins were recorded cannot be cleared by a store repaired since. If
+    the pano is recorded at 16384×8192 or 13312×6656 (every full-size GSV pano) it is measured
+    again, once; with no pixels to do so it is listed as a `legacy measurement of unknown pixel
+    origin` and its labels drop. At any other recorded size it is reused.
+  - Exception: entries on the lines a started, gated campaign is bound to (the largest
+    `verdicts_lines` of any endpoint with sent lines) are kept, so its verdicts do not move.
+  - The gate file counts panos by origin in `pixel_origins`: `store`, `source`, `legacy` (reused,
+    cannot be a wrong frame) and `legacy_kept_started` (kept, unverified). `send_to_ps.py` does
+    not check it. A rebuilt gate always has a new sha256, so a resume goes through the verdict
+    comparison below, as before.
 - The gate file is **tracked in git** (whitelisted in `.gitignore`, like `position_check.json`):
   it is the record of which detections a gated campaign sent. Its build cache
   (`*.crosswalk_gate.json.cache.jsonl`) is not.

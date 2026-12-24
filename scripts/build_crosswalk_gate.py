@@ -28,6 +28,14 @@ identity match, so a pure append to the results file (a gap fill) only measures 
 and the panos already judged keep their verdicts (which is what lets a started campaign resume
 under the rebuilt gate; see send_to_ps.check_send_gate_on_resume).
 
+A store file that is not the whole panorama (store_frame.py, #238) or does not decode is never
+measured: the pano is fetched, or listed in `no_pixels`. Each cache entry records where its pixels
+came from (`pixels`: store or source, `native_size` for a store file), and a rebuild reuses it
+whatever the store holds by then. An entry cached before that was recorded is measured again, once,
+if the pano's recorded size is one those files occur at (16384x8192 or 13312x6656, so every
+full-size GSV pano); without pixels it becomes `no_pixels`. Entries on the lines a started, gated
+campaign is bound to are kept instead. The gate file counts all of this in `pixel_origins`.
+
 Usage (GPU; klone `sal` env, or any CUDA box):
 
     python scripts/build_crosswalk_gate.py runs/rio_linda_crosswalk
@@ -51,7 +59,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import crosswalk_gate as cg  # noqa: E402
-from detect_from_store import is_wrong_frame  # noqa: E402
+from store_frame import can_be_wrong_frame, is_wrong_frame  # noqa: E402
 
 VIEW = cg.SEGMENTER['views']['size']
 PITCH = cg.SEGMENTER['views']['pitch']
@@ -195,25 +203,34 @@ def store_file(store, pano_id):
     return None
 
 
-def store_wrong_frame(store, pano):
-    """Whether the store holds a file for this pano that is not the whole panorama (#238).
-    Reads the JPEG header only."""
+def store_image(store, pano):
+    """(image, native size, None) from a local store, or (None, None, why it cannot be used):
+    no file, one that is not the whole panorama (#238), or one that does not decode. The pano is
+    then fetched instead. One open per pano; the frame check reads the header only."""
     p = store_file(store, pano['panorama_id'])
     if p is None:
-        return False
-    with Image.open(p) as im:
-        return is_wrong_frame(im.size, (pano.get('width'), pano.get('height')))
+        return None, None, 'not in --store'
+    try:
+        with Image.open(p) as im:
+            native = im.size
+            if is_wrong_frame(native, recorded_size(pano)):
+                return None, None, 'wrong frame in --store'
+            im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
+            im.load()
+            return im, native, None
+    except OSError:      # UnidentifiedImageError included
+        return None, None, 'unreadable in --store'
 
 
-def store_image(store, pano):
-    """The pano's JPEG from a local store, or None. A file that is not the whole panorama
-    (#238) is None too, so the pano is fetched instead."""
-    p = store_file(store, pano['panorama_id'])
-    if p is None or store_wrong_frame(store, pano):
-        return None
-    im = Image.open(p)
-    im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
-    return im
+def recorded_size(pano):
+    return pano.get('width'), pano.get('height')
+
+
+def unknown_origin(entry, pano):
+    """Whether a cached measurement may have been made on a wrong-frame store file (#238): it was
+    cached before entries recorded their pixels' origin, and the pano's recorded size is one such
+    files occur at. What the store holds now cannot clear it."""
+    return 'pixels' not in entry and can_be_wrong_frame(recorded_size(pano))
 
 
 def source_name(pano):
@@ -272,12 +289,18 @@ def main(argv=None):
 
     with open(results, encoding='utf-8') as f:
         records = [json.loads(line) for line in f if line.strip()]
-    todo, points = [], {}
+    try:
+        bound_lines = cg.started_verdict_lines(results)
+    except ValueError as e:
+        raise SystemExit(str(e))
+    bound = {rec['pano']['panorama_id'] for rec in records[:bound_lines]}
+    todo, points, panos = [], {}, {}
     for rec in records:
         cands = cg.candidates(rec, floor)
         if cands:
             pid = rec['pano']['panorama_id']
             points[pid] = [[i, d['x_normalized'], d['y_normalized']] for i, d in cands]
+            panos[pid] = rec['pano']
             todo.append(rec)
 
     cached = {}
@@ -293,12 +316,27 @@ def main(argv=None):
         e = cached.get(pid)
         # A pano without pixels is never reused: whether pixels can be had depends on the
         # store, --no-fetch and the source's mood, not on the pano, so every run tries again.
-        # Nor is one whose store file is a wrong frame (#238): an entry cached before that
-        # check may have been measured on it, and the entry does not say where its pixels
-        # came from.
-        return (e is not None and e['points'] == points[pid] and not e.get('no_pixels')
-                and e.get('identity') == identity and not store_wrong_frame(a.store, pano))
+        if (e is None or e['points'] != points[pid] or e.get('no_pixels')
+                or e.get('identity') != identity):
+            return False
+        # The entry's own origin decides, never the store's present state (#238). Store pixels
+        # are checked before they are measured, so the size test is only a guard.
+        if e.get('pixels') == 'store':
+            return not is_wrong_frame(e['native_size'], recorded_size(pano))
+        # An unknown origin is measured again, once, unless a started campaign is bound to the
+        # verdict: PS already holds labels sent under it.
+        return pid in bound or not unknown_origin(e, pano)
     todo = [rec for rec in todo if not reusable(rec['pano'])]
+    legacy = {pid for pid, e in cached.items() if pid in panos and e['points'] == points[pid]
+              and not e.get('no_pixels') and e.get('identity') == identity
+              and unknown_origin(e, panos[pid])}
+    if legacy - bound:
+        log(f'{len(legacy - bound)} cached measurement(s) do not say where their pixels came from '
+            f'and may be of a store file that is not the whole panorama (#238): measuring them '
+            f'again, once')
+    if legacy & bound:
+        log(f'{len(legacy & bound)} such measurement(s) KEPT, unverified: a campaign already sent '
+            f'is bound to their verdicts')
     log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
         f'{len(points) - len(todo)} cached, {len(todo)} to measure')
 
@@ -315,12 +353,12 @@ def main(argv=None):
                 pano = rec['pano']
                 pid = pano['panorama_id']
                 t0 = time.time()
-                image, no_pixels, retryable = store_image(a.store, pano), None, False
+                image, native, unusable = store_image(a.store, pano)
+                pixels, no_pixels, retryable = 'store', None, False
                 if image is None and a.no_fetch:
-                    no_pixels = ('wrong frame in --store (--no-fetch)'
-                                 if store_wrong_frame(a.store, pano)
-                                 else 'not in --store (--no-fetch)')
+                    no_pixels = f'{unusable} (--no-fetch)'
                 elif image is None:
+                    pixels = 'source'
                     name = source_name(pano)
                     source = get_source(name)
                     if name not in prepared:
@@ -328,7 +366,12 @@ def main(argv=None):
                         prepared.add(name)
                     image, no_pixels, retryable = fetch_with_retries(
                         source, pano, a.fetch_retries, a.fetch_backoff)
+                if no_pixels and pid in legacy:
+                    no_pixels = (f'legacy measurement of unknown pixel origin, and no pixels to '
+                                 f'measure it again: {no_pixels}')
                 entry = {'pano_id': pid, 'points': points[pid], 'identity': identity,
+                         'pixels': None if image is None else pixels,
+                         'native_size': None if native is None else list(native),
                          'revision': seg.revision, 'environment': seg.environment,
                          'no_pixels': no_pixels, 'retryable': retryable, 'seg_dist': {}}
                 if image is not None:
@@ -350,7 +393,15 @@ def main(argv=None):
         key = json.dumps(cached[pid].get('environment'), sort_keys=True)
         envs[key] = envs.get(key, 0) + 1
     environments = [dict(json.loads(k) or {}, panos=n) for k, n in sorted(envs.items())]
-    doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION, environments)
+    origins = {}
+    for pid, pano in panos.items():
+        e = cached[pid]
+        if not e.get('no_pixels'):
+            origin = e.get('pixels') or ('legacy_kept_started' if unknown_origin(e, pano)
+                                         else 'legacy')
+            origins[origin] = origins.get(origin, 0) + 1
+    doc = cg.build_gate(results, records, distances, floor, cg.SEGMENTER_REVISION, environments,
+                        origins)
     cg.write_gate(gate_path, doc)
     log(f'wrote {gate_path}: {json.dumps(doc["counts"])}')
     if doc['no_pixels']:
