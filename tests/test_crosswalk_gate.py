@@ -462,3 +462,13 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
     assert calls['fetch'] == [] and calls['mask'][-1] == (6, 3)
     assert doc['no_pixels'] == {'G3': 'not in --store (--no-fetch)',
                                 'G4': 'not in --store (--no-fetch)'}
+
+
+def test_a_truncated_store_file_gives_no_pixels(tmp_path):
+    """#238: 13312x6656 holds the top-left tiles of a 16384x8192 pano, so its pixels sit in
+    the wrong place. A pano recorded at that size is whole."""
+    import build_crosswalk_gate as b
+    Image.new('RGB', (13312, 6656)).save(tmp_path / 'G1.jpg')
+    assert b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 16384, 'height': 8192}) is None
+    whole = b.store_image(tmp_path, {'panorama_id': 'G1', 'width': 13312, 'height': 6656})
+    assert whole is not None

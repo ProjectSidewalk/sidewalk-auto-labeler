@@ -152,6 +152,14 @@ SKIP_NO_JPEG = 'jpg_missing'
 SKIP_METADATA_UNSERVED = 'metadata_404_null_field_or_no_file'
 SKIP_METADATA_INCOMPLETE = 'metadata_incomplete'
 SKIP_NOT_AN_IMAGE = 'jpg_unreadable'
+# Store files that are not the whole panorama although they are 2:1 (#238), as (native,
+# recorded): the top-left 26x13 of a 32x16 tile grid, and the reverse, a smaller pano on a
+# larger canvas with black filler right and below (32 of 32 such files in a 2026-12 census).
+# Every detection on either would land on the wrong spot. Other size differences (a 4096 px
+# copy) are whole and only counted, as before. Not cached, so a pano whose file is repaired
+# (sidewalk-panorama-tools#274) is picked up by the next run.
+WRONG_FRAME_SIZES = {((13312, 6656), (16384, 8192)), ((16384, 8192), (13312, 6656))}
+FAIL_WRONG_FRAME = 'jpg_wrong_frame'
 
 # Poison guard (as harvest_depth.NO_DEPTH_ALARM_*): these two outcomes are what a wrong or
 # unmounted --store, a stray layout, or a wrong --server produce for EVERY pano, so above
@@ -576,6 +584,15 @@ def load_store_image(path):
     return panorama.normalize_image(image), native
 
 
+def is_wrong_frame(native, recorded):
+    """Whether a store JPEG is known not to be the whole panorama (WRONG_FRAME_SIZES).
+
+    Example: is_wrong_frame((13312, 6656), (16384, 8192)) -> True; a pano recorded at
+    13312x6656 -> False.
+    """
+    return (tuple(native), tuple(recorded)) in WRONG_FRAME_SIZES
+
+
 def fetch_from_store(pano_id, store, layout, server, cache_dir):
     """main.py's source contract (`fetch_pano`), for a store pano: success with the pano
     block and image, or a deterministic 'skipped' / retryable 'failure' with a reason."""
@@ -594,6 +611,8 @@ def fetch_from_store(pano_id, store, layout, server, cache_dir):
         image, native = load_store_image(path)
     except UnidentifiedImageError:
         return {'status': 'skipped', 'reason': SKIP_NOT_AN_IMAGE}
+    if is_wrong_frame(native, (pano['width'], pano['height'])):
+        return {'status': 'failure', 'reason': FAIL_WRONG_FRAME}
     result = {'status': 'success', 'pano': pano, 'image': image}
     if native != (pano['width'], pano['height']):
         result['native_size_mismatch'] = True
@@ -612,6 +631,8 @@ def fetch_from_records(pano_id, store, layout, blocks):
         image, native = load_store_image(path)
     except UnidentifiedImageError:
         return {'status': 'skipped', 'reason': SKIP_NOT_AN_IMAGE}
+    if is_wrong_frame(native, (pano.get('width'), pano.get('height'))):
+        return {'status': 'failure', 'reason': FAIL_WRONG_FRAME}
     result = {'status': 'success', 'pano': pano, 'image': image}
     if native != (pano.get('width'), pano.get('height')):
         result['native_size_mismatch'] = True

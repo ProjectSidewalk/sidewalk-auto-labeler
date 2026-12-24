@@ -765,3 +765,25 @@ def test_server_mode_stays_curb_ramp_only(tmp_path):
     with pytest.raises(SystemExit):
         dfs.main_cli(_args(tmp_path / "run", store, "--ids", str(ids_file), "--types",
                            "Crosswalk", "--crosswalk-checkpoint", str(ckpt)))
+
+
+@pytest.mark.parametrize("native, recorded, status", [
+    ((13312, 6656), (16384, 8192), "failure"),     # the top-left 26x13 tiles of 32x16
+    ((13312, 6656), (13312, 6656), "success"),     # a pano that really is that size
+    ((16384, 8192), (13312, 6656), "failure"),     # that pano plus black filler
+    ((4096, 2048), (16384, 8192), "success"),      # a small copy of the whole pano
+])
+def test_a_store_file_that_is_not_the_whole_pano_is_never_detected_on(tmp_path, monkeypatch, native, recorded, status):
+    """#238: detections on such a file land on the wrong part of the street. Refused in
+    both modes, and retryable, so a repaired file is picked up later."""
+    store = make_store(tmp_path / "store", ["AA1"])
+    monkeypatch.setattr(dfs, "load_store_image", lambda path: ("image", native))
+    meta = _meta("AA1")
+    meta["width"], meta["height"] = recorded
+    serve(monkeypatch, {"AA1": _Resp(200, meta)})
+    got = dfs.fetch_from_store("AA1", store, "sharded", "https://ps.example", tmp_path / "cache")
+    assert got["status"] == status
+    block = {"panorama_id": "AA1", "width": recorded[0], "height": recorded[1]}
+    assert dfs.fetch_from_records("AA1", store, "sharded", {"AA1": block})["status"] == status
+    if status == "failure":
+        assert got["reason"] == dfs.FAIL_WRONG_FRAME

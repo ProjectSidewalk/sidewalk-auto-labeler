@@ -51,6 +51,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 import crosswalk_gate as cg  # noqa: E402
+from detect_from_store import is_wrong_frame  # noqa: E402
 
 VIEW = cg.SEGMENTER['views']['size']
 PITCH = cg.SEGMENTER['views']['pitch']
@@ -184,13 +185,18 @@ class Segmenter:
         return xw
 
 
-def store_image(store, pano_id):
-    """The pano's JPEG from a local store (sharded or flat layout), or None."""
+def store_image(store, pano):
+    """The pano's JPEG from a local store (sharded or flat layout), or None. A file that
+    is not the whole panorama (#238) is None too, so the pano is fetched instead."""
     if store is None:
         return None
+    pano_id = pano['panorama_id']
     for p in (Path(store) / pano_id[:2] / f'{pano_id}.jpg', Path(store) / f'{pano_id}.jpg'):
         if p.is_file():
             im = Image.open(p)
+            if is_wrong_frame(im.size, (pano.get('width'), pano.get('height'))):
+                im.close()
+                return None
             im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
             return im
     return None
@@ -291,9 +297,9 @@ def main(argv=None):
                 pano = rec['pano']
                 pid = pano['panorama_id']
                 t0 = time.time()
-                image, no_pixels, retryable = store_image(a.store, pid), None, False
+                image, no_pixels, retryable = store_image(a.store, pano), None, False
                 if image is None and a.no_fetch:
-                    no_pixels = 'not in --store (--no-fetch)'
+                    no_pixels = 'not in --store (--no-fetch)'   # or a wrong frame there
                 elif image is None:
                     name = source_name(pano)
                     source = get_source(name)
