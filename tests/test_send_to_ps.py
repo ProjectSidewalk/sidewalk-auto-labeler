@@ -1829,6 +1829,37 @@ def test_a_band_is_refused_before_the_first_post(tmp_path, monkeypatch, ignore_g
     assert not list(tmp_path.glob("*.band-*"))
 
 
+def test_a_band_left_partway_is_refused_without_the_override(tmp_path, monkeypatch):
+    """The state a band stopped by a 409 is left in: its sidecar and record entry exist."""
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1, allow_band_old_server=True, **BAND)
+    band_sidecar = tmp_path / "results.jsonl.band-0.3-0.55.submitted"
+    assert send_to_ps.load_submitted_lines(band_sidecar) == {1}
+    before = _read_record(tmp_path)
+    del sent[:]
+    with pytest.raises(ValueError, match="--allow-band-old-server"):
+        send_to_ps.process_jsonl_file(str(path), PROD, **BAND)
+    assert sent == []
+    assert send_to_ps.load_submitted_lines(band_sidecar) == {1}
+    assert _read_record(tmp_path) == before
+
+
+def test_a_capped_band_is_refused_without_the_override(tmp_path, monkeypatch):
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="--allow-band-old-server"):
+        send_to_ps.process_jsonl_file(str(path), PROD, limit=1, **BAND)
+    assert sent == []
+
+
+def test_the_command_line_refuses_a_band_without_the_override(tmp_path, monkeypatch):
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    monkeypatch.setattr("sys.argv", ["send_to_ps.py", str(path), "--endpoint", PROD,
+                                     "--min-confidence", "0.3", "--max-confidence", "0.55"])
+    with pytest.raises(SystemExit, match="--allow-band-old-server"):
+        send_to_ps.main()
+    assert sent == []
+
+
 def test_a_band_dry_run_prints_its_plan_and_says_the_send_would_be_refused(
         tmp_path, monkeypatch, capsys):
     path, sent = _live_at_055(tmp_path, monkeypatch)
