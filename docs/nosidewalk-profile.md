@@ -29,8 +29,10 @@ every stage-1 dev number are unchanged.
 >    the Seattle tau 0.49 to 0.75 at unchanged specificity 0.979. Mapillary `min2` (not selected; dev chose q75)
 >    goes 0.801 to 0.896 overall (+0.094 [+0.039, +0.152]) and recall 0.43 to 0.85, but specificity falls from 1.000
 >    to 0.894, as dev warned. `score_face.json` `face.<src>.point` / `ci95`.
-> 3. **Attribution: the gain is pooling, not order.** GSV `run2` (0.917) sits inside its station-shuffled range
->    (0.871 to 0.916), so neighbouring-view order adds nothing detectable. `face.gsv.run2_shuffled`.
+> 3. **Attribution: the gain is mostly pooling, not order.** GSV `run2` (0.917) is just above the 95% range of its
+>    station-shuffled version (0.871 to 0.916; mean 0.894), so neighbouring-view order may add a little (about 0.02).
+>    Mapillary `run2` (0.865) is inside its range (0.819 to 0.878), and `min2`, which ignores order, scores higher
+>    than `run2` on GSV. `face.<src>.run2_shuffled`. (Corrected 2026-12-24: this said GSV was inside the range.)
 > 4. **Seattle test (descriptive, not fresh):** GSV `min2` 0.967 [0.949, 0.981] vs `q75` 0.947; Mapillary `min2`
 >    0.774 vs `q75` 0.788. `seattle_test_descriptive`.
 
@@ -261,8 +263,9 @@ present ones absent, and there it helps on both sources: on GSV at no specificit
 points of specificity. None of these rows is a registered test; they are what section 1.5 required be reported so
 that nothing regresses silently, and nothing did on GSV.
 
-**Attribution.** GSV `run2` 0.917, against 0.895 [0.871, 0.916] for `run2` with station order shuffled within each
-face (200 shuffles): at the edge of the shuffled range, so adjacency adds little or nothing beyond pooling. `min` and
+**Attribution.** GSV `run2` 0.917, against 0.894 [0.871, 0.916] for `run2` with station order shuffled within each
+face (200 shuffles; brackets are the central 95%): just above the shuffled range, so adjacency may add a little
+(about 0.02) beyond pooling. Mapillary: 0.865 against 0.848 [0.819, 0.878], inside it. `min` and
 `min2` ignore position.
 
 **Seattle test split (descriptive; #201 already scored it with q75):** weighted AUC GSV `q75` 0.947, `min2` 0.967
