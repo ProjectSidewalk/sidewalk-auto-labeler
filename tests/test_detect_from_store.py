@@ -793,7 +793,7 @@ def test_a_store_file_that_is_not_the_whole_pano_is_never_detected_on(tmp_path, 
 
 def test_a_wrong_frame_pano_is_logged_counted_and_cleared_when_repaired(tmp_path, monkeypatch, detector, capsys):
     """#238: never cached, but the run says which panos and how many, in the metadata pass
-    too; the provenance gate reports them, still pending and still in its denominator."""
+    too; the provenance gate leaves them and their labels out, and counts them."""
     import provenance_gate as pg
     store = make_store(tmp_path / "store", ["AA1", "BB1"])
     whole = (store / "AA" / "AA1.jpg").read_bytes()
@@ -820,10 +820,10 @@ def test_a_wrong_frame_pano_is_logged_counted_and_cleared_when_repaired(tmp_path
     cov = pg.coverage(labels, {"BB1": None}, *pg.load_selection(run_dir),
                       wrong_frame=pg.load_wrong_frames(run_dir))
     assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (1, 2)
-    assert (cov["pending"], cov["labels_with_jpeg"]) == (1, 3)          # neither rule changes
+    assert (cov["pending"], cov["labels_with_jpeg"]) == (0, 1)
     cov = pg.coverage(labels, {"AA1": None, "BB1": None}, *pg.load_selection(run_dir),
                       wrong_frame=pg.load_wrong_frames(run_dir))
-    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (0, 0)   # listed, not pending
+    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (0, 0)   # listed, but in the run
 
     (store / "AA" / "AA1.jpg").write_bytes(whole)                       # repaired
     dfs.main_cli(args)

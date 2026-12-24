@@ -735,8 +735,8 @@ python scripts/unc_distance_study.py fit --runs-root runs --benchmark-root ../Ra
 # store_frame.py, #238) fails as `jpg_wrong_frame`: never cached, so the pano stays pending until
 # the store file is repaired. Those panos are listed in store_wrong_frame.jsonl (rewritten by every
 # pass, --metadata-only included) and counted as `wrong_frame` in the manifest's run entry;
-# provenance_gate.py reports them and their labels, corner_posdetect.py select treats them as
-# unusable.
+# provenance_gate.py leaves them and their labels out of its coverage floor and always prints how
+# many (0 included), corner_posdetect.py select treats them as unusable.
 # A store-built run is fenced off both ways: main.py refuses a manifest with `pixels`, the
 # runner refuses a run dir main.py wrote, and send_to_ps.py refuses the file when it carries
 # CurbRamp labels (those are the live ones; --allow-store-file overrides). A store-built file of

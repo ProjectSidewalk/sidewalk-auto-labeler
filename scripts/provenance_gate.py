@@ -46,7 +46,11 @@ would have read it as a different pipeline. The amended rule has two arms and tw
     and the Z share is then over the panos that survived, not over the draw.
   * Coverage floor (UNDETERMINED otherwise). No pano may be pending -- every selected id is
     processed or cached-skipped -- AND joinable labels must be >= COVERAGE_FLOOR (0.95) of
-    the AI labels whose pano has a store JPEG. The metadata-404 set
+    the AI labels whose pano has a usable store JPEG. A pano whose store JPEG is not the whole
+    panorama (store_wrong_frame.jsonl, #238) is left out of both, like one with no JPEG
+    (Jon, 2026-12-24): it says nothing about the pipeline. The printed result and the report
+    always say how many labels and panos that left out, 0 included; there is no minimum number
+    of labels, so read a PASS beside that share. The metadata-404 set
     (`metadata_404_null_field_or_no_file`: a null pano_data field or no server-side file,
     most often a null camera_pitch) is reported by count and as a share, so a non-random
     hole in the denominator is visible.
@@ -122,7 +126,7 @@ from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE, DECODE_ARGMAX,  # n
 PASS_SHARE = 0.98             # Arms S and Z: share of joinable AI labels that must match
 TOLERANCE_PX = 1              # Arm Z (and exact_share): per axis, native pixels
 STORE_SLACK_PX = 1            # Arm S: +/-(W/1024 + 1) x, +/-(H/512 + 1) y -- a cell + rounding
-COVERAGE_FLOOR = 0.95         # joinable / AI labels whose pano has a store JPEG
+COVERAGE_FLOOR = 0.95         # joinable / AI labels whose pano has a usable store JPEG
 EXTRA_DETECTION_BOUND = 0.02  # unclaimed tier detections on labeled panos / joinable labels
 CONTROL_SIZE = 200            # Arm Z: labeled panos drawn for the zoom-3 control...
 CONTROL_SEED = 56             # ...with this seed
@@ -199,15 +203,13 @@ ARM_NAMES = {'S': 'Arm S (store usability)', 'Z': 'Arm Z (pipeline identity)',
 
 
 def verdict(store_matched, joinable, labels_with_jpeg, pending, extra_detections,
-            control_matched=None, control_joinable=None, wrong_frame=0):
+            control_matched=None, control_joinable=None):
     """(verdict, detail) under the pre-registered, amended rule (module docstring).
 
     `store_matched` / `joinable`: Arm S's matches and joinable labels. `labels_with_jpeg`:
-    AI labels whose pano has a store JPEG; `pending`: selected panos neither processed nor
+    AI labels whose pano has a usable store JPEG (`coverage`); `pending`: selected panos neither processed nor
     cached-skipped. `extra_detections`: tier detections on labeled panos that no label
     claims. `control_matched` / `control_joinable`: Arm Z, or None without a control.
-    `wrong_frame`: how many of the pending panos have a store JPEG that is not the whole
-    panorama (#238); it changes the reason text only.
 
     `detail` holds each share (None where undefined), `failing` (the arms that STOP it) and
     `reason` (why UNDETERMINED, else None).
@@ -231,14 +233,12 @@ def verdict(store_matched, joinable, labels_with_jpeg, pending, extra_detections
         'pending': pending, 'failing': [], 'reason': None,
     }
     if pending:
-        detail['reason'] = f'{pending} selected pano(s) still pending' + (
-            f' ({wrong_frame} of them because the store JPEG is not the whole panorama, which '
-            f'only a repaired store file clears)' if wrong_frame else '')
+        detail['reason'] = f'{pending} selected pano(s) still pending'
     elif not joinable:
         detail['reason'] = 'no joinable label'
     elif detail['coverage_share'] < COVERAGE_FLOOR:
         detail['reason'] = (f'joinable labels are {detail["coverage_share"]:.4f} of the AI labels '
-                            f'whose pano has a store JPEG (floor {COVERAGE_FLOOR})')
+                            f'whose pano has a usable store JPEG (floor {COVERAGE_FLOOR})')
     elif control_joinable is not None and not control_joinable:
         detail['reason'] = 'the control holds no joinable label'
     if detail['reason']:
@@ -431,7 +431,7 @@ def miss_class(dims_differ, near_cells, near_tier_cells, sub_tier):
     return 'beyond'
 
 
-def join(labels, run, selected=None, skips=None, tolerance=store_tolerance):
+def join(labels, run, selected=None, skips=None, tolerance=store_tolerance, wrong_frame=None):
     """Score every AI label against the run under `tolerance` ((W, H) -> (tx, ty)).
     Returns a dict of tallies and rows; see the module docstring for what each diagnostic
     means. `matched_ids` is the set of matched label_ids (for the arm comparison);
@@ -457,6 +457,8 @@ def join(labels, run, selected=None, skips=None, tolerance=store_tolerance):
                 why = 'not selected'
             elif pid in skips:
                 why = f'skipped: {skips[pid]}'
+            elif pid in (wrong_frame or ()):
+                why = 'store JPEG is not the whole panorama (left out)'
             else:
                 why = 'not processed yet (pending or failed)'
             out['not_in_run'][why] += len(labs)
@@ -541,23 +543,24 @@ def join(labels, run, selected=None, skips=None, tolerance=store_tolerance):
 
 def coverage(labels, run, selected=None, skips=None, wrong_frame=None):
     """The coverage floor's inputs. `pending`: selected panos (else, without a selection,
-    labeled panos) neither in the run nor cached-skipped. `labels_with_jpeg`: AI labels
-    whose pano was not skipped `jpg_missing` (a label on a pano never selected counts: its
+    labeled panos) neither in the run, cached-skipped nor wrong-frame. `labels_with_jpeg`: AI
+    labels whose pano was not skipped `jpg_missing` and is not wrong-frame (a label on a pano never selected counts: its
     JPEG was never looked for). The metadata-404 set, by panos and by labels on them.
-    `wrong_frame_*`: the pending panos in `wrong_frame` (load_wrong_frames) and the labels on
-    them; reported only, they stay pending and in `labels_with_jpeg`."""
+    `wrong_frame_*`: the unprocessed panos in `wrong_frame` (load_wrong_frames) and the labels
+    on them, which are left out."""
     skips = skips or {}
     labeled = {lab['pano_id'] for lab in labels}
     universe = selected if selected is not None else labeled
-    pending = sorted(p for p in universe if p not in run and p not in skips)
+    unprocessed = {p for p in universe if p not in run and p not in skips}
+    wrong = unprocessed & set(wrong_frame or ())
+    pending = sorted(unprocessed - wrong)
     no_jpeg = {p for p, r in skips.items() if r == SKIP_NO_JPEG}
     unserved = {p for p, r in skips.items() if r == SKIP_METADATA_UNSERVED and p in universe}
-    wrong = set(pending) & set(wrong_frame or ())
     return {'pending': len(pending), 'pending_examples': pending[:5],
             'wrong_frame_panos': len(wrong),
             'wrong_frame_labels': sum(1 for lab in labels if lab['pano_id'] in wrong),
             'n_selected': len(universe), 'labels': len(labels),
-            'labels_with_jpeg': sum(1 for lab in labels if lab['pano_id'] not in no_jpeg),
+            'labels_with_jpeg': sum(1 for lab in labels if lab['pano_id'] not in no_jpeg | wrong),
             'unserved_panos': len(unserved),
             'unserved_labeled_panos': len(unserved & labeled),
             'unserved_labels': sum(1 for lab in labels if lab['pano_id'] in unserved)}
@@ -598,8 +601,14 @@ def _verdict_for(res, cov, control=None):
     return verdict(res['matched'], res['joinable'], cov['labels_with_jpeg'], cov['pending'],
                    res['unlabeled_dets']['labeled_panos'],
                    None if control is None else control['matched'],
-                   None if control is None else control['joinable'],
-                   wrong_frame=cov['wrong_frame_panos'])
+                   None if control is None else control['joinable'])
+
+
+def left_out_text(cov):
+    """What the wrong-frame store files (#238) took out of the coverage floor, 0 included."""
+    share = cov['wrong_frame_labels'] / cov['labels'] if cov['labels'] else 0
+    return (f'left out: {cov["wrong_frame_labels"]:,} ({100 * share:.2f}%) of the AI labels, on '
+            f'{cov["wrong_frame_panos"]:,} pano(s) whose store JPEG is not the whole panorama')
 
 
 def rule_lines(rule):
@@ -710,7 +719,9 @@ def render(city, res, cov, ai_user, users, pull_line, results_path, n_run,
         *([f'> **Exploratory:** {exploratory}', ''] if exploratory else []),
         *rule_lines(rule),
         f'- **Coverage floor:** UNDETERMINED unless no selected pano is pending and joinable '
-        f'labels are >= {COVERAGE_FLOOR} of the AI labels whose pano has a store JPEG.',
+        f'labels are >= {COVERAGE_FLOOR} of the AI labels whose pano has a usable store JPEG. A '
+        f'JPEG that is not the whole panorama (#238) is not usable: its pano is not pending and '
+        f'its labels are left out.',
         f'- **Precision (P):** detections >= {TIER} on labeled panos that no label claims must be '
         f'<= {EXTRA_DETECTION_BOUND} x joinable labels, else STOP. Soft-deleted AI labels are a '
         f'known source of such detections: a STOP here is a signal to investigate, not a verdict '
@@ -724,7 +735,7 @@ def render(city, res, cov, ai_user, users, pull_line, results_path, n_run,
         f'{fmt(res["within_1px"] / res["joinable"] if res["joinable"] else None)} | -- | -- |',
         f'| Arm Z share | {fmt(d["control_share"])} | >= {PASS_SHARE} | '
         f'{"not run" if control is None else "n/a" if d["control_share"] is None else "fail" if "Z" in d["failing"] else "pass"} |',
-        f'| coverage (joinable / labels with a JPEG) | {fmt(d["coverage_share"])} | >= {COVERAGE_FLOOR} | '
+        f'| coverage (joinable / labels with a usable JPEG) | {fmt(d["coverage_share"])} | >= {COVERAGE_FLOOR} | '
         f'{"n/a" if d["coverage_share"] is None else "fail" if d["coverage_share"] < COVERAGE_FLOOR else "pass"} |',
         f'| pending selected panos | {cov["pending"]:,} | 0 | {"fail" if cov["pending"] else "pass"} |',
         f'| unclaimed tier detections / joinable | {fmt(d["extra_ratio"])} | <= {EXTRA_DETECTION_BOUND} | '
@@ -744,13 +755,10 @@ def render(city, res, cov, ai_user, users, pull_line, results_path, n_run,
     lines += [
         f'- Generated {datetime.now(timezone.utc).isoformat(timespec="seconds")}', '',
         '## Coverage', '',
-        f'- Selected panos: {cov["n_selected"]:,}; pending (neither processed nor cached-skipped): '
+        f'- Selected panos: {cov["n_selected"]:,}; pending (neither processed, cached-skipped nor left out): '
         f'{cov["pending"]:,}' + (f', e.g. {", ".join(cov["pending_examples"])}' if cov['pending'] else ''),
-        f'- Pending because the store JPEG is not the whole panorama (`store_wrong_frame.jsonl`, '
-        f'#238): {cov["wrong_frame_panos"]:,} pano(s), carrying '
-        f'{pct(cov["wrong_frame_labels"], cov["labels"])} of the AI labels (counted below as '
-        f'having a store JPEG)',
-        f'- AI labels: {cov["labels"]:,}; on a pano with a store JPEG: {cov["labels_with_jpeg"]:,}; '
+        f'- L{left_out_text(cov)[1:]} (`store_wrong_frame.jsonl`, #238)',
+        f'- AI labels: {cov["labels"]:,}; on a pano with a usable store JPEG: {cov["labels_with_jpeg"]:,}; '
         f'joinable: {res["joinable"]:,}',
         f'- Metadata 404 (`{SKIP_METADATA_UNSERVED}`: a null pano_data field -- most often '
         f'camera_pitch -- or no server-side file): {pct(cov["unserved_panos"], cov["n_selected"])} '
@@ -897,8 +905,9 @@ def main(argv=None):
         return 0
 
     selected, skips = load_selection(run_dir)
-    res = join(labels, run, selected, skips, tolerance=tol_s)
-    cov = coverage(labels, run, selected, skips, load_wrong_frames(run_dir))
+    wrong_frame = load_wrong_frames(run_dir)
+    res = join(labels, run, selected, skips, tolerance=tol_s, wrong_frame=wrong_frame)
+    cov = coverage(labels, run, selected, skips, wrong_frame)
     control = arms = control_draw = None
     if args.control is not None:
         if not args.control.exists():
@@ -926,6 +935,7 @@ def main(argv=None):
     mc = res['miss_classes']
     print(f'  misses: {mc["below_tier_in_tolerance"]:,} below tier in tolerance, '
           f'{mc["tier_flip"]:,} tier flips, {mc["beyond"]:,} beyond (Arm S)')
+    print(f'  {left_out_text(cov)}')
     return {'PASS': 0, 'STOP': 1}.get(v, 2)
 
 
