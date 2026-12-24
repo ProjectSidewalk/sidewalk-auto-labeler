@@ -235,10 +235,18 @@ clustering report is unaffected either way — of the cities involved only `laur
 after the storage floor, so everywhere else the stored file has no sub-0.55 band for the tier
 to select.
 
-A city that went live at the old threshold gets the new labels as a **band**:
-`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55` ships exactly
-`0.30 <= c < 0.55`, only on top of a campaign the record shows complete at 0.55 on the
-unchanged file, from its own sidecar (`<file>.band-0.3-0.55.submitted`), skipping records
+The labels a lower threshold adds to a city that is already live are a **band**, and **a
+current server takes none**. Since SidewalkWebpage v11.19.0 (SidewalkWebpage#5382) PS answers 409
+for a pano that already holds live AI labels of the type, so a band would insert only on the panos
+without any and never complete. `send_to_ps.py` therefore refuses a band before its first POST
+(`check_band_server`). A dry run prints the plan and says so. `--allow-band-old-server` lets one
+through to a server confirmed to be older; the band's record entry keeps it as
+`old_server_override`, and every other guard below still applies. `--ignore-submission-guard` does
+not lift this refusal.
+
+On such an older server, `send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55
+--allow-band-old-server` ships exactly `0.30 <= c < 0.55`, only on top of a
+campaign the record shows complete at 0.55 on the unchanged file, from its own sidecar (`<file>.band-0.3-0.55.submitted`), skipping records
 with nothing in the band (the server already holds them as checked); the record gains
 `bands` per endpoint and the endpoint's `min_confidence` drops once the band covers the
 file. The guard refuses a band that could insert a label twice, and every refusal below is
@@ -265,8 +273,8 @@ may actually ship from (`results.band.jsonl`): the new record where the pano rep
 **old** record where it did not, so those panos have an empty band and are never POSTed. It
 asserts, against what it wrote, that the file's labels at the server's tier are exactly the
 live ones, and derives `results.band.jsonl.submission.json` from the old campaign — which is
-what lets the ordinary band guard pass with **no override**. Ship from `results.band.jsonl`,
-never from `results.f01.jsonl`.
+what lets the band's record guards pass without `--ignore-submission-guard`. Ship from
+`results.band.jsonl`, never from `results.f01.jsonl`.
 
 `--verify` also prints a **coarse-cell diagnostic** (#111): for every pano whose pixel keys
 differ, how old and new keys pair one-to-one within +/-1 coarse heatmap cell (same cell, 3<->4
@@ -604,6 +612,22 @@ inside the blob, because PS does not read the top-level `source_detail`. Every k
 present, `null` for legacy records. Places, artworks, neighbors, street names, address and
 building levels stay JSONL-only. Mapillary/Panoramax blobs go unchanged.
 `check_source_metadata_size` refuses an over-cap record before its POST (not sidecar'd).
+
+**The server refuses most duplicates too.** Since SidewalkWebpage v11.19.0 (SidewalkWebpage#5382) a
+submission with labels gets a 409, and nothing is written, when the pano already holds live AI
+labels of that type. The body carries `pano_id`, `label_type` and `existing_label_count`.
+This is not a lock: by the server's own comment, two first submissions of a pano that overlap in
+time can both count zero live labels, and then both are inserted.
+`send_to_project_sidewalk` treats a 409 as sent only when an earlier attempt of the same call got
+no clear answer (read timeout, dropped connection, a proxy's 5xx; not a connection never made
+(connect timeout, refused, failed name lookup, to PS or to a proxy), nor a TLS error, nor PS's own
+500, which keeps nothing) and the body matches the pano, type and label count just sent:
+that attempt is taken as saved. Any other 409 is an error for that line. A band never uses that rule, because the pano's base labels alone can match the count. A **band** adds
+labels to panos that already hold some, so the server would refuse it pano by pano. It is refused
+here before the first POST, and under `--allow-band-old-server` the first 409 stops the run.
+PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent that way would delete the higher-confidence labels it was meant to sit beside. The labeler never
+sends the flag. The local guards below still matter: they catch a wrong file before any POST, and
+a pano whose labels were all deleted by hand is not protected by the 409.
 
 Resume state is a `<file>.submitted` sidecar of **line numbers**, which silently stops
 describing the campaign if the JSONL is edited, if the sidecar is lost (deleted, or a run

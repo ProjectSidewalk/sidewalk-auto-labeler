@@ -33,6 +33,7 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
+from urllib3 import exceptions as urllib3_errors
 
 import crosswalk_gate
 import position_check
@@ -257,8 +258,9 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
 
     max_confidence (exclusive) selects a BAND instead: only detections with
     min_confidence <= c < max_confidence. That is how a city already live at one
-    threshold receives the labels a lower one adds (issue #20): PS is insert-only, so
-    the labels the server already holds must not be sent again.
+    threshold receives the labels a lower one adds (issue #20), without sending again the
+    labels the server already holds. Only a server older than v11.19.0 takes one
+    (check_band_server).
 
     mask_rig drops detections that are too steeply below the horizon to be on the street
     at all — they are on the camera vehicle (see detectors.on_camera_rig). Pass False only
@@ -368,6 +370,65 @@ def split_record(data: Dict[str, Any], min_confidence: Optional[float] = None,
             for t in record_types(data)]
 
 
+# AiController.submitAiLabel's 500 body: the write failed and the transaction kept nothing.
+PS_FAILED_WRITE_MESSAGE = 'Failed to save AI label data.'
+
+
+class LiveLabelsConflict(ValueError):
+    """PS answered 409: the pano already holds live AI labels of the submitted type."""
+
+
+def landed_on_earlier_attempt(response: requests.Response, payload: Dict[str, Any]) -> bool:
+    """Whether PS's 409 describes exactly this payload's labels (see send_to_project_sidewalk).
+
+    Example body: {"pano_id": "abc", "label_type": "CurbRamp", "existing_label_count": 3, ...}
+    """
+    try:
+        body = response.json()
+        count = body['existing_label_count']
+        return (body['pano_id'] == payload['pano']['pano_id']
+                and body['label_type'] == (payload.get('label_type') or CURB_RAMP)
+                and type(count) is int and count == len(payload['labels']) > 0)
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
+def nothing_was_saved(answer) -> bool:
+    """Whether to take a failed attempt as having written nothing, so that a later 409
+    is not read as its echo.
+
+    True for a connection that was never made (a connect timeout, a refused connection, a
+    failed name lookup, of the server or of a proxy) and for PS's own 500, whose transaction
+    keeps nothing. A read timeout, a dropped connection or a proxy's 5xx is False: the request
+    may have been saved.
+
+    An SSLError is True as well. It is nearly always a failed handshake, before any request
+    left, but a corrupt TLS record in the reply raises it too, after PS may have saved. The
+    409 is then an error and the line needs adding to the sidecar by hand, which is louder
+    than counting a line as sent that never was.
+    """
+    if isinstance(answer, requests.exceptions.RequestException):
+        if isinstance(answer, (requests.exceptions.ConnectTimeout,
+                               requests.exceptions.SSLError)):
+            return True
+        # requests has no class of its own for a refused connection or a failed lookup: both
+        # are a plain ConnectionError around urllib3's MaxRetryError, whose reason tells
+        # (NameResolutionError is a NewConnectionError).
+        reason = getattr(answer.args[0] if answer.args else None, 'reason', None)
+        # Behind a proxy these are wrapped once more, and so is a connection dropped after the
+        # proxy took the request, so judge the original error.
+        if isinstance(reason, urllib3_errors.ProxyError):
+            reason = reason.original_error
+        return isinstance(reason, (urllib3_errors.NewConnectionError,
+                                   urllib3_errors.ConnectTimeoutError,
+                                   urllib3_errors.SSLError))
+    try:
+        return (answer.status_code == 500
+                and answer.json().get('message') == PS_FAILED_WRITE_MESSAGE)
+    except (ValueError, AttributeError):
+        return False
+
+
 def send_to_project_sidewalk(
     payload: Dict[str, Any], endpoint_url: str, api_key: Optional[str] = None
 ) -> Optional[requests.Response]:
@@ -384,7 +445,20 @@ def send_to_project_sidewalk(
     Returns:
         The response object if successful, None if an error occurred. Retries up to
         MAX_ATTEMPTS times with backoff on connection errors and 5xx responses; 4xx
-        responses are treated as permanent and not retried.
+        responses are treated as permanent and not retried, with one exception:
+
+        PS answers 409 when the pano already holds live AI labels of this type
+        (SidewalkWebpage#5382, v11.19.0). If an earlier attempt of THIS call got no clear
+        answer (a read timeout, a dropped connection, a proxy's 5xx; not a connection that was
+        never made, nor PS's own 500: nothing_was_saved), that attempt may have been
+        saved, and the 409 is how the retry finds out. When the 409 names this pano and type
+        and exactly as many labels as we sent, the 409 response is returned as a success
+        (landed_on_earlier_attempt), so the line reaches the sidecar. (requests.Response is
+        falsy for a 4xx: test the result with ``is not None``.) Any other 409 raises
+        LiveLabelsConflict: nothing was written, and resending with PS's ``overwrite`` flag
+        would retire the live labels, so this never sets it.
+        A band's caller must not trust the returned 409 (process_jsonl_file does not): the
+        pano's base labels alone can match the count sent.
     """
     headers = {
         'Content-Type': 'application/json',
@@ -393,6 +467,7 @@ def send_to_project_sidewalk(
     if api_key:
         headers['Authorization'] = f'Bearer {api_key}'
 
+    unclear_attempt = False   # an earlier try may have been saved without us hearing so
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = requests.post(
@@ -411,12 +486,22 @@ def send_to_project_sidewalk(
             except json.JSONDecodeError:
                 print(response.text)
 
+            if (response.status_code == 409 and unclear_attempt
+                    and landed_on_earlier_attempt(response, payload)):
+                return response   # the caller says what it makes of it
+
+            if response.status_code == 409:
+                raise LiveLabelsConflict("PS already holds live AI labels of this type on this "
+                                         "pano and refused the submission; nothing was written")
+
             # 4xx means the payload or auth is wrong; retrying won't help.
             if 400 <= response.status_code < 500:
                 print(f"Permanent error (HTTP {response.status_code}); not retrying.")
                 return None
+            unclear_attempt = unclear_attempt or not nothing_was_saved(response)
 
         except requests.exceptions.RequestException as e:
+            unclear_attempt = unclear_attempt or not nothing_was_saved(e)
             print(f"Error sending POST request (attempt {attempt}/{MAX_ATTEMPTS}): {e}")
 
         if attempt < MAX_ATTEMPTS:
@@ -770,7 +855,8 @@ def check_resume_state(record: Dict[str, Any], digest: str, submitted_lines: Set
     other difference still refuses.
 
     A BAND campaign (max_confidence set, issue #20) is the one legitimate way to send a
-    second threshold to a server: it ships exactly the labels between the new threshold and
+    second threshold to a server, and only to one older than v11.19.0 (check_band_server,
+    which process_jsonl_file asks first): it ships exactly the labels between the new threshold and
     the one the server holds. So it is allowed only on top of a complete campaign at
     exactly max_confidence, on the unchanged file, and it resumes from its own sidecar
     (see check_band_state).
@@ -920,7 +1006,9 @@ def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: S
         # [min, max)). Say what is actually true instead.
         if min_confidence < recorded_confidence:
             route = (f"to ADD the labels a lower threshold finds, send them as a band: "
-                     f"--min-confidence {min_confidence} --max-confidence {recorded_confidence}.")
+                     f"--min-confidence {min_confidence} --max-confidence {recorded_confidence}, "
+                     f"which only a server older than v11.19.0 accepts "
+                     f"(--allow-band-old-server).")
         else:
             route = (f"This run's threshold is HIGHER, so {endpoint} already holds every label "
                      f"it would send - there is nothing to add, and no band goes upward.")
@@ -930,6 +1018,26 @@ def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: S
             f"one threshold's labels, and the record can only count at one. Use "
             f"--min-confidence {recorded_confidence}; {route} --ignore-submission-guard overrides."
         )
+
+
+def check_band_server(min_confidence: float, max_confidence: float) -> None:
+    """Refuse a band before its first POST: current servers cannot take one.
+
+    Since v11.19.0 PS answers 409 for a pano that already holds live AI labels of the type,
+    which is every pano the base campaign labeled. A band would insert only on the panos
+    without any, then stop at the first 409, and could never complete. The sender cannot see
+    the server's version, so --allow-band-old-server is the operator's word that it is older.
+
+    Raises:
+        ValueError: always; process_jsonl_file downgrades it under the override.
+    """
+    raise ValueError(
+        f"a band ({band_key(min_confidence, max_confidence)}, --max-confidence) adds labels to "
+        f"panos that already hold some, and since v11.19.0 Project Sidewalk answers 409 for "
+        f"any pano that already holds live AI labels of the type (SidewalkWebpage#5382). It "
+        f"would insert labels only on the panos that have none yet and could never complete. "
+        f"If you have confirmed that this server is older than v11.19.0, pass "
+        f"--allow-band-old-server (recorded in the submission record).")
 
 
 def check_band_state(record: Dict[str, Any], digest: str, band_lines: Set[int],
@@ -1900,7 +2008,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             store_note: Optional[str] = None,
                             range_gates: Optional[Dict[str, Optional[float]]] = None,
                             send_gates: Optional[Dict[str, Any]] = None,
-                            gate_values: Optional[Dict[str, Dict[str, Any]]] = None) -> None:
+                            gate_values: Optional[Dict[str, Dict[str, Any]]] = None,
+                            band_override: Optional[str] = None) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -1942,6 +2051,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     gets `crosswalk_gate` = the rule, the segmenter revision and the gate file's sha256, or
     {overridden, reason} under --no-crosswalk-gate, and its labels are recounted through the
     same gate. Absent for every type without a send gate, so a CurbRamp record is unchanged.
+
+    `band_override` is why a band was refused before --allow-band-old-server let it through
+    (check_band_server); it goes on the band's entry as `old_server_override`.
     """
     send_gates = send_gates or {}
     gate_values = gate_values or {}
@@ -1983,6 +2095,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
             "last_submission_utc": now,
             "last_run_host": socket.gethostname(),
         })
+        if band_override is not None:
+            band["old_server_override"] = {"overridden": True, "reason": band_override,
+                                           "at_utc": now}
         bands[key] = band
         state["bands"] = bands
         if len(submitted_lines) >= total_lines and not was_complete:
@@ -2152,6 +2267,7 @@ def process_jsonl_file(
     allow_mixed_border: bool = False,
     no_crosswalk_gate: bool = False,
     drop_ungated: bool = False,
+    allow_band_old_server: bool = False,
 ) -> None:
     """
     Process a JSONL file containing detections from main.py by reading each line and sending
@@ -2180,7 +2296,8 @@ def process_jsonl_file(
         max_confidence: Send a BAND, ``min_confidence <= c < max_confidence``, on top of a
             complete campaign at exactly ``max_confidence`` (issue #20). Records with no band
             label are not POSTed (the server already holds them as checked) but are marked
-            done in the band's own sidecar, ``<file>.band-<min>-<max>.submitted``.
+            done in the band's own sidecar, ``<file>.band-<min>-<max>.submitted``. Refused
+            before the first POST unless ``allow_band_old_server``.
         reposition_live_city: Submit a file whose panos sit at other coordinates than
             where the newest campaign on this endpoint put the same panos - which duplicates
             live labels unless they are retired (soft-deleted) in the database first (see
@@ -2196,6 +2313,9 @@ def process_jsonl_file(
             the run. The override is written into the submission record.
         drop_ungated: Send through a gate that lists panos it could not judge (no pixels
             after retries), dropping their labels; refused without it. Recorded.
+        allow_band_old_server: Send a band, which a server from v11.19.0 on rejects (see
+            ``check_band_server``). Only for a server known to be older; every other band
+            guard still applies. Recorded on the band's entry.
     """
     input_file = Path(file_path)
 
@@ -2290,6 +2410,25 @@ def process_jsonl_file(
         # per type here, so the check is repeated (a dry run included) with the real value.
         raise ValueError(f"--min-confidence {min_confidence} must be below --max-confidence "
                          f"{max_confidence}: a band is [min, max).")
+
+    # Asked before the band's other guards, whose advice (finish the base campaign, re-infer
+    # the run) is wasted work on a server that takes no band. --ignore-submission-guard does
+    # not cover it: that one is about the record and the sidecar.
+    band_override: Optional[str] = None
+    band_refusal: Optional[str] = None        # what a dry run says instead of refusing
+    if max_confidence is not None:
+        try:
+            check_band_server(min_confidence, max_confidence)
+        except ValueError as e:
+            if allow_band_old_server:
+                band_override = str(e)
+                if not dry_run:
+                    print(f"WARNING (--allow-band-old-server): {e}")
+            elif dry_run:
+                band_refusal = str(e)
+                print(f"NOTE (dry run, band): a real run would REFUSE: {e}")
+            else:
+                raise
 
     # Load resume state: line numbers that already got a 200 on a previous run (or, for a
     # band campaign, lines already handled by that band - sent, or empty and skipped).
@@ -2481,6 +2620,7 @@ def process_jsonl_file(
     gated_detections = {t: 0 for t in file_types if gates[t] is not None}   # issue #192
     send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
     gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
+    band_stop: Optional[str] = None           # PS refused a band on a pano that has labels
     attempted = 0          # records touched this run; what --limit caps
     limit_reached = False
     interrupted = False
@@ -2637,7 +2777,20 @@ def process_jsonl_file(
                         # Send POST request.
                         response = send_to_project_sidewalk(payload, endpoint_url, api_key)
 
-                        if response:
+                        if (max_confidence is not None
+                                and getattr(response, 'status_code', None) == 409):
+                            # A band's pano holds base labels, and those alone can match the
+                            # count sent (one base label, one band label). So in a band a
+                            # 409 never proves that an earlier attempt landed.
+                            raise LiveLabelsConflict(
+                                "PS already holds live AI labels of this type on this pano; "
+                                "in a band that does not show the band's labels were saved")
+
+                        if response is not None:   # a 409 that counts as sent is falsy
+                            if getattr(response, 'status_code', None) == 409:
+                                print(f"{where}: HTTP 409 after an unanswered attempt, naming "
+                                      f"this pano, type and label count: taken as that "
+                                      f"attempt having been saved. Counted as sent.")
                             success_count += 1
                             sidecars[label_type].write(f"{line_number}\n")
                             sidecars[label_type].flush()
@@ -2649,9 +2802,27 @@ def process_jsonl_file(
                         error_count += 1
                         print(f"{where}: REFUSED - {e}")
 
+                    except LiveLabelsConflict as e:
+                        error_count += 1
+                        print(f"{where}: REFUSED - {e}")
+                        if max_confidence is not None:
+                            # A band adds labels to panos that already hold some, which PS
+                            # refuses pano by pano (v11.19.0+). Going on would land it only on
+                            # the panos that had none, and never complete.
+                            band_stop = (
+                                f"{where}: {e}. A band adds labels to panos that already have "
+                                f"some, and PS has refused that since v11.19.0 "
+                                f"(SidewalkWebpage#5382). Do not resend it with overwrite=true: "
+                                f"that retires the pano's higher-confidence labels and leaves "
+                                f"only the band. Lines already sent are in the sidecar.")
+                            break
+
                     except Exception as e:
                         error_count += 1
                         print(f"{where}: Unexpected error - {e}")
+
+                if band_stop:
+                    break
 
     except IOError as e:
         print(f"Error reading file: {e}")
@@ -2677,7 +2848,7 @@ def process_jsonl_file(
                                  for t, (_, confidence, path) in type_states.items()},
                                 min_confidence_from if multi_type else None,
                                 file_types, type_frames, store_note, gates,
-                                send_gates, gate_values)
+                                send_gates, gate_values, band_override)
         record_written = True
 
     # Print summary.
@@ -2695,6 +2866,8 @@ def process_jsonl_file(
         print(f"Band [{min_confidence}, {max_confidence}): detections outside it (not submitted): "
               f"{filtered_detections}; records with nothing in the band (not POSTed, marked "
               f"done): {empty_band_count}")
+        if band_refusal:   # again here: the payloads have scrolled the first one away
+            print(f"NOTE (dry run, band): a real run would REFUSE this band: {band_refusal}")
     if gated_detections:
         # Only for a file with a gated type, so an ungated (CurbRamp) run prints as before.
         print("Held back by the range gate (issue #192; kept in the file, not submitted): "
@@ -2717,6 +2890,8 @@ def process_jsonl_file(
         raise SystemExit(130)
     if gate_stop:
         raise ValueError(f"stopped: {gate_stop}")
+    if band_stop:
+        raise ValueError(f"stopped: {band_stop}")
 
 
 def main() -> None:
@@ -2847,10 +3022,19 @@ def main() -> None:
         "--max-confidence", type=float, default=None,
         help="Submit only the BAND --min-confidence <= confidence < this value, on top of a "
              "campaign already complete at exactly this threshold (issue #20: the operating "
-             "point moved from 0.55 to 0.30, and PS is insert-only, so a live city gets the "
-             "new labels as `--min-confidence 0.30 --max-confidence 0.55`). Records with "
+             "point moved from 0.55 to 0.30). REFUSED unless --allow-band-old-server: Project "
+             "Sidewalk v11.19.0 and later reject panos that already hold live AI labels of the "
+             "type. --dry-run still prints the plan. Records with "
              "nothing in the band are not POSTed. Progress lives in "
              "<file>.band-<min>-<max>.submitted; the record gains a `bands` entry per endpoint."
+    )
+    parser.add_argument(
+        "--allow-band-old-server", action="store_true",
+        help="Send a --max-confidence band to a server you have confirmed is older than "
+             "v11.19.0. A newer one answers 409 for every pano that already holds live AI "
+             "labels of the type (SidewalkWebpage#5382), so the band would insert labels only "
+             "on panos without any and stop there, incomplete. Every other band guard still "
+             "applies; the override is written into the submission record."
     )
     args = parser.parse_args()
 
@@ -2887,7 +3071,8 @@ def main() -> None:
                            args.ignore_position_check, args.max_confidence,
                            args.reposition_live_city, args.allow_store_file,
                            args.allow_mixed_decode, args.allow_mixed_border,
-                           args.no_crosswalk_gate, args.drop_ungated)
+                           args.no_crosswalk_gate, args.drop_ungated,
+                           args.allow_band_old_server)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
 
