@@ -30,13 +30,21 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
    inverts the server's placement (`ps_placement`, its 2.34 m camera), so the map position is the intended one.
 6. **Expectation.** Jon's rule on #220 (2026-12-12): label every street, rural ones too. The only exclusions are
    limited-access roads (`motorway*`, `motorroad=yes`) and `foot=no`.
+7. **Held back by default.** A detection carrying `hold` in `results.jsonl` is never submitted, with no override, and
+   the sender counts it apart. Reasons: `no visible ground` (the segmenter flagged the dot), `ground not checked`
+   (made without `--segmenter`) and
+   `expressway` (`expressway=yes`: Jon's rule names only motorways, so these are kept for him to decide, not dropped).
+8. **Odd streets.** A street's own far leg (a loop or hairpin, more than 20 m away along the street) counts as another
+   street, so a point or view beside it is dropped as at a junction. A street above or below (`layer`, `bridge` or
+   `tunnel` differs, and no shared node) does not count.
 
 ## What is wrong with it
 
 - `tau` = 0.5 is the student's natural midpoint and was not tuned. The other constants come from #216/#233 or from
   the expert labels (along-street gap: median 7.8 m, 75th percentile 12.2 m). A sweep on Laurens Mapillary moved
   precision by under 2 points for any spacing from 6 to 24 m.
-- A stretch under 10 m gets no label at all.
+- A stretch under 10 m gets no label. Labelling 5 to 10 m ones on Laurens (tuning half, dense Street View) added 13 labels,
+  about 5 of them right, so the manifest counts them (`short_stretches`) instead.
 - The point's sideways offset is a rule, not a measurement. On wide or oddly drawn streets it can land in the
   road or against a building.
 - The view is one answer for about 14 m of street, so an end is only known to within several metres.
@@ -45,7 +53,6 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
 - Corners: the 8 m rule also drops the few legitimate points opposite a T junction.
 - An old panorama counts as much as a new one in the profile; only the host prefers the newest.
 - Existing human NoSidewalk labels are not consulted, so a send would add AI labels beside them.
-- A street's own return leg (a loop) is not treated as another street, and an overpass counts as a junction.
 
 ## Results
 
@@ -64,9 +71,35 @@ counts as right when an expert NoSidewalk label lies within 12 m on the same sid
 | partial sides: the same with one 75th-percentile score per side | 0.372 | 0.626 |
 
 One-score-per-side pooling has the higher precision overall (0.953 / 0.921) because it skips those partial sides.
-**Where the sidewalk ends is not established**: only 38% (Mapillary, n 65) and 26% (GSV, n 58) of the expert
-"ends abruptly" labels that were seen have an emitted end within 12 m. Precision here mostly measures picking the
+From so few panoramas the end of a sidewalk is poorly located: 38% (Mapillary, n 65) and 26% (GSV, n 58) of the
+expert "ends abruptly" labels that were seen have an emitted end within 12 m. Precision here mostly measures picking the
 right side: about 80% of the places seen on a side with both states are within 12 m of an expert label anyway.
+
+**How many panoramas (Street View, same streets and labels, model unchanged).** Coverage was the gap: most missed labels at
+five panoramas per street are places no view reached.
+
+| panoramas | per km | labels | false | precision | recall of all 1,703 | no view reached it | seen, model said sidewalk |
+|---|---|---|---|---|---|---|---|
+| 1 per street | 7 | 107 | 12 | 0.888 | 0.136 | 85% | 1% |
+| 3 per street | 21 | 310 | 41 | 0.868 | 0.432 | 52% | 4% |
+| 5 per street | 35 | 551 | 83 | 0.849 | 0.603 | 33% | 4% |
+| one every 12 m | 40 | 691 | 100 | 0.855 | 0.765 | 15% | 5% |
+| all | 81 | 1,118 | 154 | 0.862 [0.816, 0.904] | 0.853 [0.791, 0.904] | 8% | 3% |
+
+So the command uses every panorama. What this does and does not show:
+
+- The student was not trained on Laurens (its 1,000 training panoramas come from eight East Coast areas). But its training
+  script printed Laurens scores and the placement rules were designed there, so these numbers may be optimistic.
+- On the same metres, more panoramas do not add false answers: 16.0% of seen metres without an expert label are called
+  missing at five per street, 15.1% with all. False labels rise from 83 to 154 because more street is seen.
+- Precision differs a lot by street: median 0.91 over the 90 streets with labels, mean 0.73, and 18 streets are below one half.
+- The score is a weighted mean, not a count or a maximum, so `tau` needs no density term, and it was never tuned. But all Street View
+  panoramas still give only one or two per metre. Denser Mapillary drives were not tested (imagery unavailable that day).
+
+**Ends.** With every Street View panorama, 52 of 86 seen "ends abruptly" labels have an emitted end within 12 m. About 40
+other readouts (narrower kernels, answers per band of image columns, a two-state change-point path) were tried on half
+the streets; the best gained 0.03 F1 [-0.02, 0.08] on the other half, so none was adopted. Only 43 of 194 emitted ends have
+such a label nearby (experts tagged just 96), so **an emitted end is not reliable**.
 
 **Juneau, a full run** (Mapillary, 3,896 panoramas, 7,792 views, 1,002 labels, 97 points dropped for want of a host).
 No NoSidewalk labels exist there, so the check, written down before any score was read, is OpenStreetMap:

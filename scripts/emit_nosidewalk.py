@@ -243,6 +243,7 @@ def main():
     verdicts = Counter(nl.stretches(p, params)['verdict'] for p in profs.values())
     manifest['nosidewalk'].update(views=len(views), panos=n, panos_without_image=len(missing), labels=len(hosted),
                                   held_back=dict(Counter(p['hold'] for p in hosted if p['hold'])),
+                                  short_stretches=sum(nl.short_stretches(q, params) for q in profs.values()),
                                   points_without_host=len(lost), side_verdicts=dict(verdicts))
     if args.segmenter:
         manifest['nosidewalk'].update(segmenter_revision=SEGMENTER_REVISION, ground=dict(Counter(p['ground'] for p in hosted)),

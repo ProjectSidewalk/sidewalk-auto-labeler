@@ -24,7 +24,7 @@ Example:
 """
 import math
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -70,7 +70,9 @@ def expected(tags):
 def hold_reason(point, tags):
     """Why this label stays in the file but is not sent, or None. An expressway passes ``expected`` (Jon's rule names
     only motorways), but whether to label one is his call, so its labels wait."""
-    if point.get('ground') == 'flagged':
+    if point.get('ground') is None:             # no segmenter ran: about half such dots land on a wall or plants
+        return 'ground not checked'
+    if point['ground'] == 'flagged':
         return 'no visible ground'
     if tags.get('expressway') == 'yes':
         return 'expressway'
@@ -247,6 +249,14 @@ def stretches(profile, params):
     """The stretches with no sidewalk on one side: side_intervals' intervals under this module's tau."""
     return si.side_intervals(profile, si.SideIntervalParams(
         tau=1 - params.tau, ds=params.ds, min_absent_m=params.min_absent_m, max_gap_m=params.max_gap_m))
+
+
+def short_stretches(profile, params, least_m=5.0):
+    """How many stretches of ``least_m`` up to ``min_absent_m`` get no label. On Laurens (tuning half) labelling them
+    added 13 labels of which about 5 were right, so they are counted, not labelled."""
+    kept = [(iv['s0'], iv['s1']) for iv in stretches(profile, params)['intervals']]
+    more = stretches(profile, replace(params, min_absent_m=least_m))['intervals']
+    return sum(not any(a <= iv['s0'] and iv['s1'] <= b for a, b in kept) for iv in more)
 
 
 def label_points(ref, profs, params, tags=None):
