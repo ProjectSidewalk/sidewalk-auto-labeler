@@ -450,3 +450,38 @@ def test_reposition_leaves_no_temp_file_on_error(tmp_path):
     with pytest.raises(ValueError):
         reposition.main([str(results), "--field", "raw"])
     assert not list(run.glob("*.tmp")) and not (run / "results.raw.jsonl").exists()
+
+
+# ---- GPS timing: reported, never gating
+
+def _timed_records(lag_s, frame, **kw):
+    from test_gps_lag import drive
+    out = []
+    for i, (x, y, h, seq, t) in enumerate(zip(*drive(lag_s, **kw))):
+        rec = _mapillary_record(f'p{i}', str(seq), (x, y), (x, y), frame)
+        rec['pano']['camera_heading'] = float(h)
+        rec['pano']['source_metadata'].update(captured_at=float(t) * 1000, creator={'username': 'someone'})
+        out.append(rec)
+    return out
+
+
+def test_a_late_fix_is_reported_and_gates_nothing(capsys):
+    pytest.importorskip('numpy')
+    frame = _frame()
+    result = _check(_timed_records(3.0, frame), frame)
+    row, = result['gps_timing']['contributors']
+    assert row['verdict'] == 'propose_refusal' and abs(row['lag_s'] - 3) < .2 and row['submitted_move_m'] > 15
+    assert result['rule'] == position_check.RULE          # the gate's own rule is untouched
+    assert 'someone' not in json.dumps(result['gps_timing'])
+    position_check.print_timing(result['gps_timing'])
+    assert 'trails' in capsys.readouterr().out
+
+
+def test_an_on_time_fix_is_ok_and_too_few_turns_is_not():
+    pytest.importorskip('numpy')
+    frame = _frame()
+    verdict = lambda recs: position_check.gps_timing(recs, frame)['contributors'][0]  # noqa: E731
+    assert verdict(_timed_records(0.0, frame))['verdict'] == 'ok'
+    few = verdict(_timed_records(3.0, frame, turns=False))
+    assert few['verdict'] == 'cannot_judge' and few['reason'] and few['lag_s'] is None
+    assert position_check.gps_timing([{'pano': {'source': 'gsv', 'lat': 0, 'lng': 0}}], frame) is None

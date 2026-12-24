@@ -115,6 +115,14 @@ RULE = 'paired-unsigned-v1 (issue #62)'
 MAX_IQR_RATIO = 1.5          # ...and when its cross-track spread is not more than this times the
                              # submitted field's: jitter is per-pano error too, so a field that is
                              # closer at the median but twice as scattered is not a fix.
+
+# GPS timing (gps_lag.py): a REPORTED value with a PROPOSED refusal, not part of RULE. Nothing
+# acts on it; making it block a send is Jon's call. The limits were set on the 9 contributors that
+# can be judged, one in each of 9 runs (docs/position-timing.md): two are bad (|lag| 1.18 and
+# 3.06 s), and the largest lag of the other seven is 0.2 s. With two bad cases they are set, not tested.
+TIMING_RULE = 'gps-lag-v1 (proposed)'
+MAX_LAG_S = 0.5              # 5 m at 10 m/s. Size, not significance: Juneau's 0.04 s "excludes 0"
+MAX_LAG_MOVE_M = 3.0         # ...and undoing it moves the median pano, as submitted, at least this far
 HIST_HALF_WIDTH_M = 25   # signed-offset histograms cover [-25, 25) in 1 m bins
 
 # The knobs a check records beside RULE, and the value the gate requires of each. The CLI
@@ -784,6 +792,66 @@ def summarize_paired(diffs):
 
 
 # --------------------------------------------------------------------------- core check
+def gps_timing(records, frame):
+    """Does each Mapillary contributor's raw GPS fix trail or lead its images (gps_lag.turn_lag)?
+
+    The cross-track verdict cannot see this: a late fix moves a pano along the street. The test
+    reads the RAW fix whatever was submitted, because on the SfM position it is nearly blind
+    (heading and position come from one reconstruction). `submitted_move_m` is then how far the
+    median SUBMITTED position lies from the lag-corrected raw one.
+
+    One row per contributor, largest first, with a verdict:
+      propose_refusal  |lag| > MAX_LAG_S and submitted_move_m > MAX_LAG_MOVE_M
+      ok               judged, and not that
+      cannot_judge     too few turns, no raw fix or no capture time; `reason` says which. Not a pass.
+    Contributors are numbered, not named; `largest_sequences` says whose panos they are. Returns
+    None for a run with no Mapillary panos."""
+    by_who = defaultdict(list)
+    for rec in records:
+        p = rec['pano']
+        if p.get('source') == 'mapillary':
+            who = ((p.get('source_metadata') or {}).get('creator') or {}).get('username')
+            by_who[who or p.get('copyright') or '?'].append(p)
+    if not by_who:
+        return None
+    try:
+        import numpy as np
+        import gps_lag
+    except ImportError as exc:   # numpy comes with the labeler; this module alone does not need it
+        return {'rule': TIMING_RULE, 'error': str(exc), 'contributors': []}
+    rows = []
+    for i, panos in enumerate(sorted(by_who.values(), key=len, reverse=True), 1):
+        sizes = defaultdict(int)
+        x, y, sx, sy, heading, seq, t = ([] for _ in range(7))
+        for p in panos:
+            sizes[str(p.get('sequence_id'))] += 1
+            raw = pano_positions(p).get('raw')
+            taken = (p.get('source_metadata') or {}).get('captured_at')
+            if raw is None or not taken or p.get('camera_heading') is None:
+                continue
+            (e, n), (se, sn) = frame.to_enu(*raw), frame.to_enu(p['lat'], p['lng'])
+            for col, v in zip((x, y, sx, sy, heading, seq, t),
+                              (e, n, se, sn, p['camera_heading'], str(p.get('sequence_id')),
+                               float(taken) / 1000)):
+                col.append(v)
+        row = {'contributor': i, 'panos': len(panos), 'panos_usable': len(x),
+               'largest_sequences': sorted(sizes, key=lambda k: (-sizes[k], k))[:3],
+               'verdict': 'cannot_judge', 'reason': 'no pano has a raw fix, a heading and a capture time',
+               'submitted_move_m': None}
+        if x:
+            r = gps_lag.turn_lag(x, y, heading, seq, t)
+            row.update({k: v for k, v in r.items() if k != 'status'})
+            if r['status'] == 'ok':
+                cx, cy = gps_lag.shift_positions(x, y, seq, t, r['lag_s'])
+                move = float(np.median(np.hypot(cx - np.array(sx), cy - np.array(sy))))
+                row['submitted_move_m'] = round(move, 1)
+                row['verdict'] = ('propose_refusal' if abs(r['lag_s']) > MAX_LAG_S and move > MAX_LAG_MOVE_M
+                                  else 'ok')
+        rows.append(row)
+    return {'rule': TIMING_RULE, 'max_lag_s': MAX_LAG_S, 'max_lag_move_m': MAX_LAG_MOVE_M,
+            'contributors': rows}
+
+
 def check_run(manifest, area, records, osm_payload, threshold_m=GROSS_OFF_STREET_M,
               min_sequence=DEFAULT_MIN_SEQUENCE, floor_m=RESOLUTION_FLOOR_M,
               max_iqr_ratio=MAX_IQR_RATIO):
@@ -973,6 +1041,7 @@ def check_run(manifest, area, records, osm_payload, threshold_m=GROSS_OFF_STREET
         'axes': index.axes(),
         'fields': fields,
         'sfm_vs_raw_drift': drift,
+        'gps_timing': gps_timing(records, frame),
         'paired': paired_run,
         'sequences': sequences,
         'flagged_sequences': flagged,
@@ -1259,6 +1328,9 @@ def print_summary(result):
               f"cross_sfm - cross_raw per pano on the same street, + = raw closer; raw< = share of panos raw "
               f"is closer on; bias = the #60 signed offset, a report only; 'beyond snap' = most of the "
               f"sequence is > {MAX_SNAP_M:.0f} m from any street on the submitted field)")
+    timing = result.get('gps_timing')
+    if timing:
+        print_timing(timing)
     n_flag, n_both = len(result['flagged_sequences']), len(result['both_off_sequences'])
     if n_both:
         print(f"\n{n_both} sequence(s) sit more than {result['threshold_m']} m from the street on the submitted "
@@ -1283,6 +1355,29 @@ def print_summary(result):
               f"Run: python scripts/reposition.py {results} --from-check")
     else:
         print('\nOK: no sequence is grossly off the street on the submitted field where the other field would fix it')
+
+
+def print_timing(timing):
+    """The GPS timing lines: every refusal the proposed rule would make, and what it could not judge."""
+    if timing.get('error'):
+        print(f"\nGPS timing (late or early raw fix): NOT RUN, {timing['error']}")
+        return
+    rows = timing['contributors']
+    total = sum(r['panos'] for r in rows) or 1
+    share = {v: sum(r['panos'] for r in rows if r['verdict'] == v) / total
+             for v in ('ok', 'propose_refusal', 'cannot_judge')}
+    print(f"\nGPS timing (late or early raw fix; reported, blocks nothing), share of panos: ok "
+          f"{share['ok']:.0%}, would refuse {share['propose_refusal']:.0%}, can't judge "
+          f"{share['cannot_judge']:.0%}")
+    for r in rows:
+        if r['verdict'] == 'propose_refusal':
+            print(f"!! contributor {r['contributor']} ({r['panos']} panos, e.g. sequence "
+                  f"{r['largest_sequences'][0]}): the raw fix {'trails' if r['lag_s'] > 0 else 'leads'} the "
+                  f"images by {abs(r['lag_s'])} s; the submitted position is a median "
+                  f"{r['submitted_move_m']} m from the corrected one. Switching this run to raw GPS "
+                  f"does not fix that.")
+        elif r['verdict'] == 'cannot_judge' and r['panos'] >= 0.05 * total:
+            print(f"   contributor {r['contributor']} ({r['panos']} panos): can't judge, {r['reason']}")
 
 
 def main(argv=None):
