@@ -199,13 +199,15 @@ ARM_NAMES = {'S': 'Arm S (store usability)', 'Z': 'Arm Z (pipeline identity)',
 
 
 def verdict(store_matched, joinable, labels_with_jpeg, pending, extra_detections,
-            control_matched=None, control_joinable=None):
+            control_matched=None, control_joinable=None, wrong_frame=0):
     """(verdict, detail) under the pre-registered, amended rule (module docstring).
 
     `store_matched` / `joinable`: Arm S's matches and joinable labels. `labels_with_jpeg`:
     AI labels whose pano has a store JPEG; `pending`: selected panos neither processed nor
     cached-skipped. `extra_detections`: tier detections on labeled panos that no label
     claims. `control_matched` / `control_joinable`: Arm Z, or None without a control.
+    `wrong_frame`: how many of the pending panos have a store JPEG that is not the whole
+    panorama (#238); it changes the reason text only.
 
     `detail` holds each share (None where undefined), `failing` (the arms that STOP it) and
     `reason` (why UNDETERMINED, else None).
@@ -229,7 +231,9 @@ def verdict(store_matched, joinable, labels_with_jpeg, pending, extra_detections
         'pending': pending, 'failing': [], 'reason': None,
     }
     if pending:
-        detail['reason'] = f'{pending} selected pano(s) still pending'
+        detail['reason'] = f'{pending} selected pano(s) still pending' + (
+            f' ({wrong_frame} of them because the store JPEG is not the whole panorama, which '
+            f'only a repaired store file clears)' if wrong_frame else '')
     elif not joinable:
         detail['reason'] = 'no joinable label'
     elif detail['coverage_share'] < COVERAGE_FLOOR:
@@ -325,6 +329,15 @@ def load_selection(run_dir):
                 row = json.loads(line)
                 skips[row['pano_id']] = row['reason']
     return selected, skips
+
+
+def load_wrong_frames(run_dir):
+    """{pano_id: reason} from detect_from_store's store_wrong_frame.jsonl (#238)."""
+    path = run_dir / 'store_wrong_frame.jsonl'
+    if not path.exists():
+        return {}
+    rows = map(json.loads, path.read_text(encoding='utf-8').splitlines())
+    return {row['pano_id']: row['reason'] for row in rows}
 
 
 def native_size_mismatches(run_dir):
@@ -526,18 +539,23 @@ def join(labels, run, selected=None, skips=None, tolerance=store_tolerance):
     return out
 
 
-def coverage(labels, run, selected=None, skips=None):
+def coverage(labels, run, selected=None, skips=None, wrong_frame=None):
     """The coverage floor's inputs. `pending`: selected panos (else, without a selection,
     labeled panos) neither in the run nor cached-skipped. `labels_with_jpeg`: AI labels
     whose pano was not skipped `jpg_missing` (a label on a pano never selected counts: its
-    JPEG was never looked for). The metadata-404 set, by panos and by labels on them."""
+    JPEG was never looked for). The metadata-404 set, by panos and by labels on them.
+    `wrong_frame_*`: the pending panos in `wrong_frame` (load_wrong_frames) and the labels on
+    them; reported only, they stay pending and in `labels_with_jpeg`."""
     skips = skips or {}
     labeled = {lab['pano_id'] for lab in labels}
     universe = selected if selected is not None else labeled
     pending = sorted(p for p in universe if p not in run and p not in skips)
     no_jpeg = {p for p, r in skips.items() if r == SKIP_NO_JPEG}
     unserved = {p for p, r in skips.items() if r == SKIP_METADATA_UNSERVED and p in universe}
+    wrong = set(pending) & set(wrong_frame or ())
     return {'pending': len(pending), 'pending_examples': pending[:5],
+            'wrong_frame_panos': len(wrong),
+            'wrong_frame_labels': sum(1 for lab in labels if lab['pano_id'] in wrong),
             'n_selected': len(universe), 'labels': len(labels),
             'labels_with_jpeg': sum(1 for lab in labels if lab['pano_id'] not in no_jpeg),
             'unserved_panos': len(unserved),
@@ -580,7 +598,8 @@ def _verdict_for(res, cov, control=None):
     return verdict(res['matched'], res['joinable'], cov['labels_with_jpeg'], cov['pending'],
                    res['unlabeled_dets']['labeled_panos'],
                    None if control is None else control['matched'],
-                   None if control is None else control['joinable'])
+                   None if control is None else control['joinable'],
+                   wrong_frame=cov['wrong_frame_panos'])
 
 
 def rule_lines(rule):
@@ -727,6 +746,10 @@ def render(city, res, cov, ai_user, users, pull_line, results_path, n_run,
         '## Coverage', '',
         f'- Selected panos: {cov["n_selected"]:,}; pending (neither processed nor cached-skipped): '
         f'{cov["pending"]:,}' + (f', e.g. {", ".join(cov["pending_examples"])}' if cov['pending'] else ''),
+        f'- Pending because the store JPEG is not the whole panorama (`store_wrong_frame.jsonl`, '
+        f'#238): {cov["wrong_frame_panos"]:,} pano(s), carrying '
+        f'{pct(cov["wrong_frame_labels"], cov["labels"])} of the AI labels (counted below as '
+        f'having a store JPEG)',
         f'- AI labels: {cov["labels"]:,}; on a pano with a store JPEG: {cov["labels_with_jpeg"]:,}; '
         f'joinable: {res["joinable"]:,}',
         f'- Metadata 404 (`{SKIP_METADATA_UNSERVED}`: a null pano_data field -- most often '
@@ -875,7 +898,7 @@ def main(argv=None):
 
     selected, skips = load_selection(run_dir)
     res = join(labels, run, selected, skips, tolerance=tol_s)
-    cov = coverage(labels, run, selected, skips)
+    cov = coverage(labels, run, selected, skips, load_wrong_frames(run_dir))
     control = arms = control_draw = None
     if args.control is not None:
         if not args.control.exists():

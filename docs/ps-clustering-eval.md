@@ -547,7 +547,9 @@ with pano-tools' `<id>.depth.npz` beside each JPEG), and
      (`PanoDataService.getLocalBackupImage`). The runner only asks after finding the JPEG, so a
      404 here is most often a null camera_pitch. The reason is recorded as
      `metadata_404_null_field_or_no_file`, and the gate reports that set by count and share,
-     since it is not a random hole.
+     since it is not a random hole. A JPEG that is not the whole panorama (#238) is not a skip:
+     its pano stays pending and is listed in `store_wrong_frame.jsonl`, and the gate says how many
+     there are.
    - **Poison guard.** Either of those two reasons above 5% of a pass (minimum 20) is **not**
      cached: a wrong or unmounted `--store`, or a wrong `--server`, produces exactly that for
      every pano. The pass says so and the panos stay pending. If the rate is real, re-run with

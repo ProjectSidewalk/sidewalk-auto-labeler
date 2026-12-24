@@ -108,13 +108,25 @@ def circle(fr, lat, lng, radius_m, n=CIRCLE_VERTICES):
 
 
 def read_skips(paths):
-    """{pano_id: reason} from detect_from_store's store_skipped.jsonl file(s)."""
+    """{pano_id: reason} from detect_from_store's store_skipped.jsonl / store_wrong_frame.jsonl
+    file(s)."""
     out = {}
     for p in paths or ():
         for line in Path(p).read_text(encoding='utf-8').splitlines():
             if line.strip():
                 row = json.loads(line)
                 out[row['pano_id']] = row['reason']
+    return out
+
+
+def with_wrong_frames(paths):
+    """The --store-skips paths, plus the store_wrong_frame.jsonl beside each: a pano whose store
+    JPEG is not the whole panorama (#238) is no more usable than a skipped one."""
+    out = [Path(p) for p in paths]
+    for p in list(out):
+        beside = p.with_name('store_wrong_frame.jsonl')
+        if beside.exists() and beside not in out:
+            out.append(beside)
     return out
 
 
@@ -191,7 +203,8 @@ def cmd_select(args):
     results = build['inputs']['results']['path']
     run_ids = run_pano_ids(results)
     radius = args.radius_m if args.radius_m is not None else build['params']['obs_m']
-    skips = (read_skips(args.store_skips) if (args.store_skips or args.gsv_fallback)
+    store_skips = with_wrong_frames(args.store_skips)
+    skips = (read_skips(store_skips) if (args.store_skips or args.gsv_fallback)
              else None)
     rows, chosen = select(records, build, ps_panos, store_ids, run_ids, radius, skips)
     sdir = out / 'select'
@@ -225,8 +238,8 @@ def cmd_select(args):
            'selected_ids_sha256': hashlib.sha256(''.join(f'{p}\n' for p in chosen)
                                                     .encode('utf-8')).hexdigest()}
     if skips is not None:
-        sel['store_skips'] = {'paths': [Path(p).as_posix() for p in args.store_skips],
-                              'sha256': [ci.sha256_file(p) for p in args.store_skips],
+        sel['store_skips'] = {'paths': [p.as_posix() for p in store_skips],
+                              'sha256': [ci.sha256_file(p) for p in store_skips],
                               'n_selected_skipped': sum(1 for p in chosen if p in skips),
                               'reasons': dict(sorted(
                                   _count(skips[p] for p in chosen if p in skips).items()))}
@@ -662,7 +675,9 @@ def main(argv=None):
                    help="default: the build's obs_m (25 m)")
     s.add_argument('--store-skips', action='append', default=[],
                    help="the new run's store_skipped.jsonl, after its metadata pass; "
-                        'writes gsv_area.geojson for the units left with no usable store pano')
+                        'writes gsv_area.geojson for the units left with no usable store pano. '
+                        'A store_wrong_frame.jsonl beside it is read too; if the pass wrote only '
+                        'that one, give it here')
     s.add_argument('--gsv-fallback', action='store_true',
                    help='write gsv_area.geojson even with no --store-skips (the metadata '
                         'pass skipped nothing, so it wrote no store_skipped.jsonl)')

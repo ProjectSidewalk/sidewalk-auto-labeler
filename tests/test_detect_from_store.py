@@ -775,15 +775,56 @@ def test_server_mode_stays_curb_ramp_only(tmp_path):
 ])
 def test_a_store_file_that_is_not_the_whole_pano_is_never_detected_on(tmp_path, monkeypatch, native, recorded, status):
     """#238: detections on such a file land on the wrong part of the street. Refused in
-    both modes, and retryable, so a repaired file is picked up later."""
-    store = make_store(tmp_path / "store", ["AA1"])
-    monkeypatch.setattr(dfs, "load_store_image", lambda path: ("image", native))
-    meta = _meta("AA1")
-    meta["width"], meta["height"] = recorded
-    serve(monkeypatch, {"AA1": _Resp(200, meta)})
-    got = dfs.fetch_from_store("AA1", store, "sharded", "https://ps.example", tmp_path / "cache")
-    assert got["status"] == status
+    both modes from the JPEG header, before any decode, and retryable, so a repaired file is
+    picked up later."""
+    store = make_store(tmp_path / "store", ["AA1"], size=native)
+    decoded = []
+    convert = Image.Image.convert
+    monkeypatch.setattr(Image.Image, "convert",
+                        lambda im, *a, **k: decoded.append(im.size) or convert(im, *a, **k))
+    serve(monkeypatch, {"AA1": _Resp(200, _meta("AA1", width=recorded[0], height=recorded[1]))})
+    got = dfs.fetch_from_store("AA1", store, "sharded", SERVER, tmp_path / "cache")
     block = {"panorama_id": "AA1", "width": recorded[0], "height": recorded[1]}
-    assert dfs.fetch_from_records("AA1", store, "sharded", {"AA1": block})["status"] == status
+    again = dfs.fetch_from_records("AA1", store, "sharded", {"AA1": block})
+    assert got["status"] == again["status"] == status
     if status == "failure":
-        assert got["reason"] == dfs.FAIL_WRONG_FRAME
+        assert got["reason"] == again["reason"] == dfs.FAIL_WRONG_FRAME and not decoded
+
+
+def test_a_wrong_frame_pano_is_logged_counted_and_cleared_when_repaired(tmp_path, monkeypatch, detector, capsys):
+    """#238: never cached, but the run says which panos and how many, in the metadata pass
+    too; the provenance gate reports them, still pending and still in its denominator."""
+    import provenance_gate as pg
+    store = make_store(tmp_path / "store", ["AA1", "BB1"])
+    whole = (store / "AA" / "AA1.jpg").read_bytes()
+    Image.new("RGB", (13312, 6656)).save(store / "AA" / "AA1.jpg")
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("AA1\nBB1\n", encoding="utf-8")
+    serve(monkeypatch, {"AA1": _Resp(200, _meta("AA1", width=16384, height=8192)),
+                        "BB1": _Resp(200, _meta("BB1"))})
+    run_dir = tmp_path / "run"
+    args = _args(run_dir, store, "--ids", str(ids_file))
+    for extra in (["--metadata-only"], ["--metadata-only"], [], []):   # fetched, cached, detect x2
+        dfs.main_cli(args + extra)
+        assert dfs.load_wrong_frames(run_dir) == {"AA1": dfs.FAIL_WRONG_FRAME}
+    out = capsys.readouterr().out
+    assert "1 with a store JPEG that is not the whole panorama" in out
+    entry = json.loads((run_dir / "manifest.json").read_text())["runs"][-1]
+    assert (entry["wrong_frame"], entry["failed"]) == (1, 1)
+    row = json.loads((run_dir / dfs.WRONG_FRAME_LOG).read_text())
+    assert (row["native"], row["recorded"]) == ([13312, 6656], [16384, 8192])
+    assert main.load_processed_ids(run_dir / "already_processed.txt") == {"BB1"}
+    assert dfs.load_skips(run_dir) == {}
+
+    labels = [{"pano_id": "AA1"}, {"pano_id": "AA1"}, {"pano_id": "BB1"}]
+    cov = pg.coverage(labels, {"BB1": None}, *pg.load_selection(run_dir),
+                      wrong_frame=pg.load_wrong_frames(run_dir))
+    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"]) == (1, 2)
+    assert (cov["pending"], cov["labels_with_jpeg"]) == (1, 3)          # neither rule changes
+    v, d = pg.verdict(1, 1, 3, 1, 0, wrong_frame=1)
+    assert v == "UNDETERMINED" and "1 of them" in d["reason"] and "whole panorama" in d["reason"]
+
+    (store / "AA" / "AA1.jpg").write_bytes(whole)                       # repaired
+    dfs.main_cli(args)
+    assert dfs.load_wrong_frames(run_dir) == {}
+    assert main.load_processed_ids(run_dir / "already_processed.txt") == {"AA1", "BB1"}
