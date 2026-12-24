@@ -25,7 +25,8 @@ Agreement between hand sides made on this page and the rule is therefore not ind
 hand overrides of the rule are. `page --blind N` writes the independent version: a seeded random N
 with every heading- or bearing-derived cue removed (see `blind_page`); `score` reads its export,
 side_verdicts_blind.json, when present (`rule.blind`). `page --second-look <ids>` re-shows the blind
-disagreements with the compass and the PS link (an adjudication, reported apart in `rule.blind.second_look`). `crops` needs only numpy and Pillow; the page loads Leaflet from
+disagreements with the compass and the PS link (an adjudication, reported apart in `rule.blind.second_look`). `crops` needs only numpy, Pillow and this repo's store_frame.py; a label whose
+store file is not the whole panorama gets no crop (#238). The page loads Leaflet from
 unpkg and aerial tiles from Esri, so it needs the network.
 """
 import argparse
@@ -141,6 +142,7 @@ def write_csv(path, rows):
 def cmd_crops(args):
     import numpy as np
     from PIL import Image, ImageDraw, ImageFont
+    from store_frame import WRONG_FRAME, frame_counts_text, frame_status, wrong_frame_text
     Image.MAX_IMAGE_PIXELS = None
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -150,6 +152,7 @@ def cmd_crops(args):
         font = ImageFont.load_default()
     cache = {}
     done = missing = 0
+    statuses = []
     for j in csv.DictReader(open(args.jobs, encoding='utf-8')):
         pid = j['pano_id']
         path = Path(args.store) / pid[:2] / f'{pid}.jpg'
@@ -157,11 +160,19 @@ def cmd_crops(args):
             print('MISSING', j['label_id'], path)
             missing += 1
             continue
-        if pid not in cache:
-            cache.clear()
-            cache[pid] = np.asarray(Image.open(path).convert('RGB'))
+        recorded = (j['pano_width'], j['pano_height'])
+        with Image.open(path) as im:                 # lazy: the header, before the decode
+            W, H = im.size
+            statuses.append(frame_status((W, H), recorded))
+            if statuses[-1] == WRONG_FRAME:
+                print('WRONG FRAME', j['label_id'], path, wrong_frame_text((W, H), recorded))
+                for kind in ('ctx', 'strip'):        # an earlier run may have cut it
+                    (out / f"{j['label_id']}_{kind}.jpg").unlink(missing_ok=True)
+                continue
+            if pid not in cache:
+                cache.clear()
+                cache[pid] = np.asarray(im.convert('RGB'))
         img = cache[pid]
-        H, W = img.shape[:2]
         fx = float(j['pano_x']) / float(j['pano_width'])
         fy = float(j['pano_y']) / float(j['pano_height'])
         heading = float(j['camera_heading'])
@@ -193,7 +204,8 @@ def cmd_crops(args):
         ticks(d, font, heading, 180.0, strip.width, centre_frac=0.5)
         strip.save(out / f"{j['label_id']}_strip.jpg", quality=85)
         done += 1
-    print(f'crops: {done} labels, {missing} panos missing from the store')
+    print(f'crops: {done} labels, {missing} panos missing from the store; '
+          f'labels by their store file: {frame_counts_text(statuses)}')
 
 
 def draw_ring(d, x, y, r):

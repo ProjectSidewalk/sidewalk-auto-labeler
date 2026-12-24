@@ -55,7 +55,7 @@ chose to drop labels without pixels rather than fall back to it.
   cache entry records its origin (`pixels`: `store` or `source`, with a store file's
   `native_size`), and is reused on that alone, whatever the store or the source hold later.
   - An entry cached before origins were recorded cannot be cleared by a store repaired since. If
-    the pano is recorded at 16384×8192 or 13312×6656 (every full-size GSV pano) it is measured
+    the pano is recorded at 16384×8192 or 13312×6656 (every full-size GSV pano) or 3328×1664 it is measured
     again, once; with no pixels to do so it is listed as a `legacy measurement of unknown pixel
     origin` and its labels drop. At any other recorded size it is reused.
   - Exception: entries on the lines a started, gated campaign is bound to (the largest

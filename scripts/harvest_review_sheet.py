@@ -36,6 +36,8 @@ if str(HERE) not in sys.path:
 
 import harvest_labels  # noqa: E402  (puts the repo root on the path too)
 import review_sheet  # noqa: E402
+from store_frame import (WRONG_FRAME, frame_counts_text, frame_status,  # noqa: E402
+                         wrong_frame_text)
 
 SHEET_A, SHEET_B = 'harvest_j2_244', 'harvest_j4_244'
 J4_SEED, J4_N = '20261216-j4', 50
@@ -198,9 +200,37 @@ def cmd_draw_j4(a):
     print(f'drew {len(ids)} of {doc["pool_size"]} -> {out}')
 
 
+def recorded_sizes(records_path):
+    """{pano_id: (width, height)} as the harvest's records.jsonl holds them (None where absent)."""
+    return {r['pano_id']: (r['pano'].get('width'), r['pano'].get('height'))
+            for r in harvest_labels.read_jsonl(records_path)}
+
+
+def check_store_frames(pano_ids, store_dir, sizes):
+    """Refuse (SystemExit, naming them) when a store file is not the whole panorama (#238); returns
+    the line that says how many could not be checked. The whole sheet, not the card: a rating
+    export is read back only against every held card of its build (harvest_labels.load_ratings)."""
+    statuses, bad = [], []
+    for pid in sorted(set(pano_ids)):
+        if pid not in sizes:
+            raise SystemExit(f'pano {pid}: not in the records file (--records), so its store file cannot be checked')
+        with Image.open(Path(store_dir) / pid[:2] / f'{pid}.jpg') as im:      # the header only
+            statuses.append(frame_status(im.size, sizes[pid]))
+            if statuses[-1] == WRONG_FRAME:
+                bad.append(f'  {pid}: {wrong_frame_text(im.size, sizes[pid])}')
+    line = f'store files: {frame_counts_text(statuses)}'
+    if bad:
+        raise SystemExit('\n'.join([line, *bad, 'nothing written; replace those store files first']))
+    return line
+
+
 def cmd_sheet_a(a):
     labels_dir = Path(a.labels_dir)
     held = held_cards(labels_dir / 'labels.jsonl')
+    records = a.records or json.loads((labels_dir / 'MANIFEST.json').read_text(encoding='utf-8'))['inputs']['records']['path']
+    if not Path(records).is_file():
+        raise SystemExit(f'{records}: no such records file; pass --records (the build\'s train/records.jsonl)')
+    print(check_store_frames([pid for _, pid in held], a.store_dir, recorded_sizes(records)))
     random.Random(A_ORDER_SEED).shuffle(held)
     cards, images = [], {}
     for n, (cid, pid) in enumerate(held, start=1):
@@ -262,6 +292,8 @@ def main(argv=None):
     p = sub.add_parser('sheet-a', help='render sheet A from a build')
     p.add_argument('--labels-dir', required=True)
     p.add_argument('--store-dir', required=True, help='the harvest pano store (<store>/<id[:2]>/<id>.jpg)')
+    p.add_argument('--records', help="the harvest's records.jsonl, for each pano's recorded size "
+                                     "(default: the path in the build's MANIFEST.json)")
     p.add_argument('--out', required=True)
     p = sub.add_parser('sheet-b', help='render sheet B from a draw')
     p.add_argument('--draw', required=True)

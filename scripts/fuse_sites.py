@@ -294,6 +294,8 @@ class SlimPano:
     source_detail: str | None = None             # e.g. 'ps_store' for a store-built block
     decode: str = DECODE_ARGMAX                  # the record's peak decode (#111)
     border: str = BORDER_EXCLUDE                 # the record's peak border rule (#130)
+    width: int | None = None                     # the pano's recorded size (#238 frame check)
+    height: int | None = None
 
     def pose_fields(self, **overrides):
         """The pano-block fields geo.pano_pose reads, with any of them overridden."""
@@ -900,7 +902,7 @@ def load_results(path, depth_index=None, read_heights=True, height_table=None,
                 ground_tilt_deg=tilt, pose_origin=origin,
                 sequence_id=p.get('sequence_id') or meta.get('sequence'),
                 height_from_index=from_index, source_detail=p.get('source_detail'),
-                decode=decode, border=border))
+                decode=decode, border=border, width=p.get('width'), height=p.get('height')))
             frames.append((len(panos) - 1, p.get('sequence_id'), meta.get('captured_at'),
                            p['lat'], p['lng'], meta.get('computed_altitude')))
     single_decode(Counter(p.decode for p in panos), path.name, allow_mixed_decode)

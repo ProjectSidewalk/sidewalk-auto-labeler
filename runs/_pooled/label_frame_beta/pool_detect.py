@@ -15,6 +15,12 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+if __name__ == '__main__':
+    # Kept as the record of what made pool_detections.jsonl. It compares no sizes, so it must not
+    # read the store again: some files there are not the whole panorama (#238).
+    sys.exit('superseded: run scripts/label_frame_beta.py pool-detect, which checks each store '
+             "file's size")
+
 REPO = '/homes/gws/jonf/sidewalk-auto-labeler-py312'
 STORE = Path('/projects/makeabilitylab/sidewalk_panos/Panoramas')
 sys.path.insert(0, REPO)

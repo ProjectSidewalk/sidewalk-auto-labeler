@@ -859,7 +859,12 @@ python scripts/server_agree_check.py laurens --human auto --results runs/laurens
 python scripts/label_frame_beta.py run gainesville --server https://sidewalk-gainesville.cs.washington.edu
 python scripts/label_frame_beta.py pool-ids --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
     --out runs/_pooled/label_frame_beta/pool_ids.txt
-python scripts/label_frame_beta.py pool-detect --ids runs/_pooled/label_frame_beta/pool_ids.txt \
+# pool-detect takes the pool and pose scan again for each pano's recorded size: a store file that is
+# not the whole panorama (store_frame.py, #238) becomes an `error` line and is counted at the end.
+# The first run (2026-09-29, runs/_pooled/label_frame_beta/pool_detect.py) had no such check; the
+# scan's jpg sizes show none of its detected panos was one. That script now refuses to run.
+python scripts/label_frame_beta.py pool-detect --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
+    --ids runs/_pooled/label_frame_beta/pool_ids.txt \
     --store /projects/makeabilitylab/sidewalk_panos/Panoramas --out <pool_detections.jsonl>
 python scripts/label_frame_beta.py pool --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
     --detections runs/_pooled/label_frame_beta/pool_detections.jsonl   # -> runs/_pooled/label_frame_beta/
@@ -991,6 +996,11 @@ python scripts/site_explorer.py sao_paulo --select fp # only the false positives
 python scripts/site_explorer.py richmond --select fragment  # over-split suspects
 python scripts/site_explorer.py richmond --inline     # one shareable file
 # ...--local-panos <dir> cuts crops locally instead (no SSH; e.g. a RampNet bundle).
+# A pano file that is not the whole panorama (store_frame.py, #238) is never cut: the card says so
+# and the run prints how many it refused and how many it could not check by size. The same cutter
+# serves export_cluster_review.py (reason in crops_missing.csv; delete that csv to retry after a
+# store repair) and corner_gallery.py (snapshot.json crops_not_cut, report.md). Crops cut before
+# the check are kept as they are: to re-check them, delete the crops dir.
 ```
 
 ## Mapillary rig tilt study
@@ -1257,7 +1267,9 @@ python scripts/nosidewalk_laurens.py figures    # COMMITTED files only: docs/fig
 # reported apart (rule.blind.second_look), never folded into 36/38.
 python scripts/nosidewalk_sides.py prepare                 # reads #209's committed snapshot; byte-identical
 python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
-                                                           # on recycle: crops from the PS pano store
+                                                           # on recycle: crops from the PS pano store;
+                                                           # a file that is not the whole panorama (#238)
+                                                           # gets no crop and is counted
 python scripts/nosidewalk_sides.py page --out <dir>        # local review page (needs network: Leaflet, Esri tiles);
                                                            # --recheck <ids>: same page, those ids only, not blind
 python scripts/nosidewalk_sides.py page --out <dir> --blind 40   # side_blind.html: seeded 40, no marks/ray/ticks/PS link
@@ -1875,7 +1887,7 @@ Rule, contract and evidence: [crosswalk-send-gate.md](crosswalk-send-gate.md).
 # Resumable through <gate>.cache.jsonl (not tracked); a pano without pixels is never reused from
 # it, so a re-run tries every one again. With --no-fetch the reason is `not in`, `wrong frame in` or
 # `unreadable in --store`. The FIRST rebuild over a cache from before #238's check measures its
-# full-size GSV panos (16384x8192, 13312x6656) again, once: those entries do not say where their
+# full-size GSV panos (16384x8192, 13312x6656) and its 3328x1664 ones again, once: those entries do not say where their
 # pixels came from (crosswalk-send-gate.md, "Where the pixels came from"). Entries a started gated
 # campaign is bound to are kept, a test server's included; the log names the endpoints, and
 # --remeasure-despite <test endpoint> measures them again before the prod send. Retry BEFORE the first send: a started campaign resumes
@@ -1928,6 +1940,8 @@ python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 --trai
 
 # SHEETS. A: the held inventory cards (Opus not_crosswalk on a qualifying piece), from build 1.
 # B: a seeded 50 of the crosswalk_no_inventory cards; draw-j4 writes the ids once, before rendering.
+# sheet-a compares every store file with the size in the harvest's records.jsonl (the path in the
+# build's MANIFEST.json, or --records) and writes nothing if one is not the whole panorama (#238).
 python scripts/harvest_review_sheet.py sheet-a --labels-dir <out>/build1 --store-dir <harvest root>/train/store --out <sheets>/a
 python scripts/harvest_review_sheet.py draw-j4 --labels-dir <out>/build1 --out <sheets>/b/draw_j4.json
 python scripts/harvest_review_sheet.py sheet-b --draw <sheets>/b/draw_j4.json --opus-items <harvest root>/opus/items.jsonl --out <sheets>/b
