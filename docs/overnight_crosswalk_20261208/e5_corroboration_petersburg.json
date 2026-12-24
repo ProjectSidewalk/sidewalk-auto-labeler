@@ -1,0 +1,38 @@
+{
+ "petersburg": {
+  "static": {
+   "pool": 502,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 13,
+   "share": 0.13,
+   "wilson95": [
+    0.078,
+    0.21
+   ],
+   "by_rig": {
+    "none | TimmonsPavement": [
+     13,
+     100
+    ]
+   }
+  },
+  "non_static": {
+   "pool": 4647,
+   "sampled": 100,
+   "errors": 0,
+   "corroborated": 63,
+   "share": 0.63,
+   "wilson95": [
+    0.532,
+    0.718
+   ],
+   "by_rig": {
+    "none | TimmonsPavement": [
+     63,
+     100
+    ]
+   }
+  }
+ }
+}

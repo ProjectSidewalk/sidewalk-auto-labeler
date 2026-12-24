@@ -1,0 +1,51 @@
+{
+ "city_run": "delavan_core_crosswalk.results.jsonl.gz",
+ "params": {
+  "r": 0.01,
+  "S": 0.1,
+  "Q": 0.3
+ },
+ "panos": 4437,
+ "labels": 1303,
+ "per100": 29.4,
+ "static": 47,
+ "by_rig": {
+  "Ladybug | GIS_ISG": {
+   "panos": 4437,
+   "labels": 1303,
+   "per100": 29.4,
+   "static": 47,
+   "static_share": 0.036,
+   "sequences": 46,
+   "seq_breaker_eligible": 33,
+   "seq_tripped": 4,
+   "labels_in_tripped": 322,
+   "held_either": 326,
+   "remaining": 977,
+   "remaining_per100": 22.0,
+   "years": {
+    "2025": 4437
+   },
+   "panos_with_label_share": 0.118,
+   "conf_quartiles": [
+    0.32,
+    0.429,
+    0.543
+   ]
+  }
+ },
+ "curbramp": {
+  "Ladybug | GIS_ISG": {
+   "panos": 4437,
+   "labels": 3812,
+   "per100": 85.9,
+   "rig_masked": 0
+  }
+ },
+ "curbramp_total": {
+  "panos": 4437,
+  "labels": 3812,
+  "per100": 85.9,
+  "rig_masked": 0
+ }
+}

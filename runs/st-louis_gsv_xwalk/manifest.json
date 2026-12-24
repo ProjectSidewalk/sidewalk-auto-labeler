@@ -1,0 +1,105 @@
+{
+  "run_name": "st-louis_gsv_xwalk",
+  "created_at": "2026-12-09T01:14:28+00:00",
+  "source_geojson": "/gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_gsv_20261208/st-louis_gsv_xwalk_2026-12.geojson",
+  "area_hash": "d14a949709e10d0b223b7b8e248ad5d6b74e79699b14961d7f7842d19c84b436",
+  "input_geojson_type": "FeatureCollection",
+  "imagery_source": "gsv",
+  "model_id": "rampnet-crosswalk@ebad379b5f7c",
+  "model_training_date": "11-09-2026",
+  "api_version": "1.0.0",
+  "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+  "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4",
+  "label_types": [
+    "Crosswalk"
+  ],
+  "models": {
+    "Crosswalk": {
+      "model_id": "rampnet-crosswalk@ebad379b5f7c",
+      "model_training_date": "11-09-2026",
+      "api_version": "1.0.0",
+      "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+      "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4",
+      "detection_decode": "argmax",
+      "detection_border": "keep",
+      "detection_storage_floor": 0.05
+    }
+  },
+  "detection_storage_floor": null,
+  "max_peaks_per_pano": 50,
+  "detection_decode": null,
+  "detection_border": null,
+  "thin_spacing_m": null,
+  "streetlevel_version": "0.12.10",
+  "runs": [
+    {
+      "started_at": "2026-12-09T01:14:28+00:00",
+      "finished_at": "2026-12-09T01:36:20+00:00",
+      "panos_found_in_area": 2016,
+      "processed": 2009,
+      "skipped": 0,
+      "failed": 7,
+      "scan": "fresh",
+      "scan_scanned_at": "2026-12-09T01:14:28+00:00",
+      "scan_age_hours": 0.0,
+      "processing_concurrency": 50,
+      "thin_spacing_m": null,
+      "panos_before_thinning": 2016,
+      "model": {
+        "model_id": "rampnet-crosswalk@ebad379b5f7c",
+        "model_training_date": "11-09-2026",
+        "api_version": "1.0.0",
+        "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+        "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+      },
+      "models": {
+        "Crosswalk": {
+          "model_id": "rampnet-crosswalk@ebad379b5f7c",
+          "model_training_date": "11-09-2026",
+          "api_version": "1.0.0",
+          "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+          "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+        }
+      }
+    },
+    {
+      "started_at": "2026-12-09T01:36:20+00:00",
+      "finished_at": "2026-12-09T01:38:07+00:00",
+      "panos_found_in_area": 210,
+      "processed": 94,
+      "skipped": 116,
+      "failed": 0,
+      "phase": "gap_fill",
+      "model": {
+        "model_id": "rampnet-crosswalk@ebad379b5f7c",
+        "model_training_date": "11-09-2026",
+        "api_version": "1.0.0",
+        "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+        "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+      },
+      "models": {
+        "Crosswalk": {
+          "model_id": "rampnet-crosswalk@ebad379b5f7c",
+          "model_training_date": "11-09-2026",
+          "api_version": "1.0.0",
+          "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+          "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+        }
+      }
+    }
+  ],
+  "camera_height": {
+    "implausible": 1,
+    "measured": 1898,
+    "synthetic_ground": 204
+  },
+  "position_check": {
+    "checked_at": "2026-12-09T01:38:50Z",
+    "results_sha256": "72bf7b09b6358c4140e957035cac9d18d632edc4c0d7cf610a9154cb37d0ee51",
+    "submitted_field": null,
+    "flagged": 0,
+    "both_off": 0,
+    "rule": "paired-unsigned-v1 (issue #62)",
+    "panos_not_near_a_street": 215
+  }
+}

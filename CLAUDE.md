@@ -126,6 +126,8 @@ named here. Verdicts are summarised only where they set a production default.
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
 | `harvest_labels.py`, `harvest_review_sheet.py`, `harvest_promote.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, Jon's two rating sheets (#244), and label set L2, a post-pass adding Opus-confirmed paint-backed cards (#247) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`); L2 duplicate rule pending |
+| `crosswalk_gsv_test_20261208/` | send gate, prospective blind test on GSV (Teaneck, St. Louis) | `docs/crosswalk_gsv_test_20261208/RESULTS.md`; gate holds (P 93/93, keeps 0.969) |
+| `overnight_20261208/` | overnight Crosswalk E1–E5 (gate, static rule, recall, Gemini, new rigs) | `docs/overnight_crosswalk_20261208/RESULTS.md` |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
