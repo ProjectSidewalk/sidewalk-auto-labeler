@@ -387,6 +387,9 @@ knob is stale, and main.py re-runs it. main.py runs it at the end of every run
 (`--no-position-check` skips it). `send_to_ps.py` refuses a Mapillary file whose check is
 missing, stale or flagged (`--ignore-position-check`). GSV and Panoramax are scored for the
 record only.
+**GPS timing** (`gps_lag.py`, Mapillary): cross-track cannot see a fix that is late or early *along*
+the street, so the check also reports each contributor's pooled lag, its coverage and the
+sequences that disagree. It blocks nothing; the proposed refusal is Jon's call. `docs/position-timing.md`.
 
 **Frame consistency:** PS places a label once, at insert. Resending moved panos **duplicates**
 their live labels unless those are soft-deleted first, which makes repositioning a whole-city
