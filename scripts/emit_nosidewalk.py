@@ -30,8 +30,8 @@ from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'scripts'))
+sys.path.insert(0, str(ROOT))           # first: scripts/position_check.py is a shim of the root module
 
 import main as labeler                        # noqa: E402
 import nosidewalk_labels as nl                # noqa: E402
@@ -45,20 +45,16 @@ LABEL_FIELDS = ('pano_id', 'seg', 'side', 's', 's0', 's1', 'verdict', 'confidenc
 
 
 def read_scores(path):
-    """{(pano_id, street, side): p}; a half-written last line of a killed run is dropped."""
-    out = {}
-    if path.exists():
-        with open(path, newline='', encoding='utf-8') as f:
-            for r in csv.DictReader(f):
-                try:
-                    out[(r['pano_id'], r['seg'], int(r['side']))] = float(r['p'])
-                except (TypeError, ValueError):
-                    continue
-    return out
+    """{(pano_id, street, side): p}. A last line with no newline is a torn write and is dropped."""
+    if not path.exists():
+        return {}
+    whole = path.read_text(encoding='utf-8').rpartition('\n')[0]
+    return {(r['pano_id'], r['seg'], int(r['side'])): float(r['p']) for r in csv.DictReader(whole.splitlines())}
 
 
 def score_views(views, path, args):
-    """Fill ``path`` with every view's score, skipping those already there. Returns ids with no image."""
+    """Fill ``path`` with every view's score, skipping those already there. Returns the
+    ids whose image is absent or unreadable."""
     import numpy as np
     from detect_from_store import jpg_path, store_layout
     done = read_scores(path)
@@ -79,7 +75,11 @@ def score_views(views, path, args):
         p = jpg_path(args.panos, layout, pid)
         if not p.is_file():
             return pid, None
-        im = Image.open(p).convert('RGB')
+        try:
+            im = Image.open(p).convert('RGB')
+        except (OSError, SyntaxError) as e:         # damaged JPEG: say so and go on
+            print(f'  unreadable image {p.name}: {e}', flush=True)
+            return pid, None
         im = im.resize((4096, 2048), Image.BICUBIC) if im.width > 4096 else im     # the training width
         a = np.asarray(im).astype(np.float32)
         return pid, [lateral_view(a, v['yaw']) for v in todo[pid]]
@@ -87,13 +87,13 @@ def score_views(views, path, args):
     # Rewrite rather than append, so a torn last line cannot corrupt the next one.
     tmp = path.with_suffix('.tmp')
     with open(tmp, 'w', newline='', encoding='utf-8') as f:
-        w = csv.writer(f)
+        w = csv.writer(f, lineterminator='\n')
         w.writerow(SCORE_FIELDS)
         w.writerows((*k, p) for k, p in done.items())
     tmp.replace(path)
     missing, ids, t0 = set(), list(todo), time.time()
-    with open(path, 'a', newline='', encoding='utf-8') as f, ThreadPoolExecutor(args.workers) as ex:
-        w = csv.writer(f)
+    with open(path, 'a', newline='\n', encoding='utf-8') as f, ThreadPoolExecutor(args.workers) as ex:
+        w = csv.writer(f, lineterminator='\n')
         for i in range(0, len(ids), args.batch):
             got = list(ex.map(render, ids[i:i + args.batch]))
             missing |= {pid for pid, im in got if im is None}
@@ -164,6 +164,8 @@ def main():
     source = {'results': src.as_posix(), 'results_sha256': position_check.file_sha256(src),
               'osm_sha256': position_check.file_sha256(osm_path), 'checkpoint': provenance['model_revision']}
     mpath = out / 'manifest.json'
+    if not mpath.exists() and (out / 'results.jsonl').exists():
+        raise SystemExit(f'{out} already holds a results.jsonl this command did not make; use a new --out')
     if mpath.exists() and json.loads(mpath.read_text())['nosidewalk']['source'] != source:
         raise SystemExit(f'{out} was made from other inputs; use a new --out')
     old = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
@@ -181,8 +183,10 @@ def main():
     print(f'{len(records)} panoramas, {len(coords)} streets, {len(plan)} side views planned', flush=True)
     missing = score_views(plan, out / 'view_scores.csv', args)
     if missing:
-        print(f'WARNING: {len(missing)} panoramas have no image in the store; their sides go unseen')
+        print(f'WARNING: {len(missing)} panoramas have no readable image in the store; their sides go unseen')
     hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params)
+    if not views:
+        raise SystemExit('no usable side view: nothing written (check --results, the streets and the store)')
     tmp = out / 'results.jsonl.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         for n, line in enumerate(result_lines(records, hosted, views, provenance, params), 1):

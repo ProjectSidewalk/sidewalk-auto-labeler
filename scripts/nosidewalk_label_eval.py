@@ -69,8 +69,29 @@ def load_views(source, scores, faces):
         k = (v['street_edge_id'], 1 if v['street_side'] == 'left' else -1)
         if k in faces and v['view_id'] in scores:
             out.append({'pano_id': v['pano_id'], 'seg': k[0], 'side': k[1], 's': float(v['s_m']),
-                        'p': scores[v['view_id']]})
+                        'p': scores[v['view_id']], 'yaw': float(v['view_heading_deg'])})
     return out
+
+
+def load_panos():
+    """{pano_id: pose block} for every studied panorama, as assign_hosts needs it."""
+    return {v['pano_id']: {'lat': float(v['pano_lat']), 'lng': float(v['pano_lng']),
+                           'camera_heading': float(v['pano_heading_deg']), 'camera_pitch': None, 'camera_roll': None,
+                           'source': 'mapillary' if s == 'mly' else 'gsv', 'capture_date': v['date']}
+            for s in ('mly', 'gsv') for v in read(DATA / f'views_{s}.csv')}
+
+
+def one_to_one(xs, ys):
+    """Most pairs of two sorted lists of positions within MATCH_M, each used once (two pointers)."""
+    xs, ys, i, j, n = sorted(xs), sorted(ys), 0, 0, 0
+    while i < len(xs) and j < len(ys):
+        if abs(xs[i] - ys[j]) <= MATCH_M:
+            i, j, n = i + 1, j + 1, n + 1
+        elif xs[i] < ys[j]:
+            i += 1
+        else:
+            j += 1
+    return n
 
 
 def near(xs, s, r=None):
@@ -89,13 +110,18 @@ def pool_q75(profs, views):
 
 def end_errors(profs, labels, params):
     """Metres from each expert "ends abruptly" label to the nearest end of an emitted stretch on its own
-    side, for labels at a place some view saw. inf: that side has no stretch at all."""
+    side, for labels at a place some view saw. Only an end where the next metre was seen WITH a sidewalk
+    counts: a stretch that stops because the views stop says nothing. inf: that side has no such end."""
     out = []
-    for k, ls in labels.items():
+    for k, ls in list(labels.items()):
         if k not in profs:
             continue
-        ends = [iv[e] for iv in nl.stretches(profs[k], params)['intervals'] for e in ('s0', 's1')]
         obs = profs[k]['observed']
+
+        def seen(s):
+            return 0 <= s < len(obs) and obs[int(s)] > 0
+        ends = [iv[e] for iv in nl.stretches(profs[k], params)['intervals'] for e, d in (('s0', -.5), ('s1', .5))
+                if seen(iv[e] + d)]
         out += [min((abs(x['s'] - e) for e in ends), default=float('inf')) for x in ls
                 if 'ends abruptly' in x['tags'] and obs[min(len(obs) - 1, int(x['s']))] > 0]
     return out
@@ -126,7 +152,9 @@ def judge(points, profs, faces, labels, sideless):
     byk = defaultdict(list)
     for p in points:
         byk[(p['seg'], p['side'])].append(p)
-    for k, ls in labels.items():
+    for k, ps in byk.items():
+        rows[k[0]]['pairs'] += one_to_one([p['s'] for p in ps], [x['s'] for x in labels[k]])
+    for k, ls in list(labels.items()):
         prof = profs.get(k)
         for x in ls:
             seen = prof is not None and prof['observed'][min(len(prof['s']) - 1, int(x['s']))] > 0
@@ -145,6 +173,7 @@ def ratio(c, a, b):
 
 
 METRICS = {'precision': ('emit_ok', 'emit'), 'precision_6m': ('emit_ok6', 'emit'),
+           'precision_one_to_one': ('pairs', 'emit'),
            'precision_partial_sides': ('partial_emit_ok', 'partial_emit'), 'recall': ('expert_ok', 'expert'),
            'recall_where_seen': ('expert_seen_ok', 'expert_seen'),
            'recall_seen_full_sides': ('full_expert_seen_ok', 'full_expert_seen'),
@@ -169,19 +198,25 @@ def summary(rows, streets, reps=2000):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--scores', required=True, help='CSV view_id,p_missing')
+    ap.add_argument('--results', help='the Laurens run records: drops Mapillary panoramas without a usable '
+                                      'pose, as the emitter does')
     ap.add_argument('--out', required=True)
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     faces, ref, tags, labels, sideless = load()
     scores = {r['view_id']: float(r['p_missing']) for r in read(a.scores)}
+    bad = set()
+    if a.results:
+        with open(a.results, encoding='utf-8') as f:
+            bad = {p['panorama_id'] for p in (json.loads(x)['pano'] for x in f) if not nl.usable_pose(p)}
     split = {k[0]: f['split'] for k, f in faces.items()}
     groups = {'dev': sorted(s for s in split if split[s] == 'dev'),
               'rest': sorted(s for s in split if split[s] != 'dev'), 'all': sorted(split)}
-    res = {}
+    res, panos = {}, load_panos()
     for source in ('mly', 'gsv', 'both'):
         views = [v for s in (('mly', 'gsv') if source == 'both' else (source,))
-                 for v in load_views(s, scores, faces)]
+                 for v in load_views(s, scores, faces) if v['pano_id'] not in bad]
         res[source] = {}
         # -1 calls every seen metre missing: the baseline to beat.
         for name, tau in [('all_missing', -1.0)] + [(str(t), t) for t in TAUS] + [('q75_pool', 0.5)]:
@@ -189,15 +224,16 @@ def main():
             profs = nl.profiles(views, ref, par)
             if name == 'q75_pool':
                 profs = pool_q75(profs, views)
-            pts = nl.label_points(ref, profs, par, tags)
+            pts, lost = nl.assign_hosts(nl.label_points(ref, profs, par, tags), views, panos, par)
             rows = judge(pts, profs, faces, labels, sideless)
             r = res[source][name] = {g: summary(rows, st) for g, st in groups.items()}
+            r['points_without_host'] = len(lost)
             ends = np.array(end_errors(profs, labels, par))
             if len(ends):
                 r['ends_abruptly'] = {'n': len(ends), 'median_m': float(np.median(ends)),
                                       'within_6m': float((ends <= 6).mean()),
                                       'within_12m': float((ends <= 12).mean()),
-                                      'no_stretch_on_side': int(np.isinf(ends).sum())}
+                                      'no_seen_end_on_side': int(np.isinf(ends).sum())}
             show = ('precision', 'recall', 'recall_where_seen', 'recall_seen_partial_sides')
             print(f'{source:5s}{name:12s}', *(f"{g}: " + ' '.join(f"{r[g][m]['value']:.3f}" for m in show)
                                               for g in ('dev', 'rest', 'all')), r.get('ends_abruptly'), sep='  ')

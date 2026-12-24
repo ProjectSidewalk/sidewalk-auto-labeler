@@ -11,7 +11,7 @@ its limits are in ``docs/nosidewalk-labels.md``.
 3. ``side_intervals.side_intervals`` (the merged PR 233 readout, unchanged rules) turns the profile
    into stretches with no sidewalk.
 4. ``label_points``: points about every ``spacing_m`` along each stretch, on the ground where a sidewalk
-   would run, dropped near other streets (corners, twin carriageways).
+   would run, dropped near other streets (corners) and in the median of a divided road.
 5. ``assign_hosts``: each point goes to exactly ONE panorama, so panoramas cannot duplicate each other.
 
 Example:
@@ -33,6 +33,7 @@ import ground_grid as gg
 import ps_placement
 import side_intervals as si
 
+HALF_VIEW_DEG = 45.0
 FRAME = 'side_profile_v1'   # models.NoSidewalk.detection_decode: how these points were placed
 
 
@@ -64,6 +65,15 @@ def expected(tags):
     too; the only hard exclusions are limited-access roads and streets where walking is banned."""
     hw = tags.get('highway') or ''
     return not (hw.startswith('motorway') or tags.get('motorroad') == 'yes' or tags.get('foot') == 'no')
+
+
+def usable_pose(pano):
+    """False for a Mapillary panorama with no real reconstruction (missing, failed, or the exactly level
+    placeholder): those images can be rolled by up to 90 degrees, and a side view of one is not a side view."""
+    if pano.get('source') != 'mapillary':
+        return True
+    r = (pano.get('source_metadata') or {}).get('computed_rotation')
+    return geo.mapillary_pose_status(r) == geo.POSE_OK and not geo.is_placeholder_pose(r)
 
 
 def side_offset_m(tags, params):
@@ -102,8 +112,8 @@ class OtherStreets:
         self.frame, self.p, self.ref, self.turn = frame, (ax, ay, ux, uy, ln, seg), ref, max_turn_deg
         self.dirs = np.degrees(np.arctan2(ux, uy)) % 180
 
-    def distance(self, lat, lng, seg_id, bearing_deg):
-        """Metres to the nearest piece of another street. A continuation (a piece nearly parallel and
+    def distance(self, lat, lng, seg_id, bearing_deg, crossing_only=False):
+        """Metres to the nearest piece of another street (``crossing_only``: of one not parallel to it). A continuation (a piece nearly parallel and
         in line with this one) does not count; a parallel piece off to the side (a twin carriageway) does."""
         ax, ay, ux, uy, ln, seg = self.p
         e, n = self.frame.to_enu(lat, lng)
@@ -112,14 +122,41 @@ class OtherStreets:
         other = seg != self.ref.ids.index(seg_id)
         turn = np.abs((self.dirs - bearing_deg + 90) % 180 - 90)
         end = (t <= 0) | (t >= ln)      # nearest at an endpoint: the piece lies ahead or behind, not beside
-        ok = other & ~((turn <= self.turn) & end)
+        ok = other & ~((turn <= self.turn) & (end | crossing_only))
         return float(d[ok].min()) if ok.any() else math.inf
+
+
+ONEWAY = {'yes': 1, 'true': 1, '1': 1, '-1': -1, 'reverse': -1}     # OSM values -> travel along the way
+
+
+def faces_median(near, tags, seg, lat, lng, bearing_deg, side, max_m=30.0):
+    """True when that side of the street is an island: the inside of a roundabout, or the median of a
+    divided road (a one-way street running the other way lies within ``max_m`` on that side; names are not
+    needed, and separate one-way streets a block apart are farther than that)."""
+    t = tags.get(seg, {})
+    if t.get('junction') in ('roundabout', 'circular'):
+        pts = [near.frame.to_enu(*p) for p in near.ref.coords[seg]]
+        e, n = near.frame.to_enu(lat, lng)
+        ce, cn = np.mean([p[0] for p in pts]) - e, np.mean([p[1] for p in pts]) - n
+        b = math.radians(bearing_deg)
+        return (math.sin(b) * cn - math.cos(b) * ce) * side > 0
+    way = ONEWAY.get(t.get('oneway'))
+    if way is None:
+        return False
+    ax, ay, ux, uy, ln, si_ = near.p
+    e, n = near.frame.to_enu(lat, lng)
+    along = np.clip((e - ax) * ux + (n - ay) * uy, 0, ln)
+    de, dn = ax + along * ux - e, ay + along * uy - n
+    be, bn = math.sin(math.radians(bearing_deg)), math.cos(math.radians(bearing_deg))
+    hit = (np.hypot(de, dn) <= max_m) & (np.abs(ux * be + uy * bn) > 0.8) & ((be * dn - bn * de) * side > 0)
+    return any(ONEWAY.get(tags.get(near.ref.ids[si_[i]], {}).get('oneway'), 0) * way * (ux[i] * be + uy[i] * bn) < 0
+               for i in np.flatnonzero(hit))
 
 
 def plan_views(records, ref, tags, params):
     """One dict per (panorama, side): the street, ``s`` there, and ``yaw`` (degrees right of the centre
-    column) looking straight at that side. Panoramas off the street or beside a junction get no view."""
-    recs = [r for r in records if r['pano'].get('camera_heading') is not None]
+    column) looking straight at that side. Panoramas off the street, beside a junction or without a usable pose get no view."""
+    recs = [r for r in records if r['pano'].get('camera_heading') is not None and usable_pose(r['pano'])]
     if not recs:
         return []
     frame = geo.LocalFrame(recs[0]['pano']['lat'], recs[0]['pano']['lng'])
@@ -132,7 +169,7 @@ def plan_views(records, ref, tags, params):
         b = float(lk['dir_deg'][i])
         if lk['dist'][i] > params.max_cross_m or not expected(tags.get(seg, {})):
             continue
-        if near.distance(p['lat'], p['lng'], seg, b) < params.min_junction_m:
+        if near.distance(p['lat'], p['lng'], seg, b, crossing_only=True) < params.min_junction_m:
             continue
         for side in (1, -1):                      # +1 left of the polyline's direction, as RefSegments
             out.append({'pano_id': p['panorama_id'], 'seg': seg, 'side': side, 's': float(lk['s'][i]),
@@ -188,7 +225,9 @@ def label_points(ref, profs, params, tags=None):
                 lat, lng = si.point_at(ref, seg, s, side * off)
                 a, b = (si.point_at(ref, seg, s + k, 0) for k in (-1, 1))
                 (e0, n0), (e1, n1) = frame.to_enu(*a), frame.to_enu(*b)
-                if near.distance(lat, lng, seg, math.degrees(math.atan2(e1 - e0, n1 - n0))) < params.clear_m:
+                bearing = math.degrees(math.atan2(e1 - e0, n1 - n0))
+                if (near.distance(lat, lng, seg, bearing) < params.clear_m
+                        or faces_median(near, tags, seg, *si.point_at(ref, seg, s, 0), bearing, side)):
                     continue
                 i = int(np.argmin(np.abs(prof['s'] - s)))
                 out.append({'seg': seg, 'side': side, 's': s, 'lat': lat, 'lng': lng,
@@ -209,7 +248,7 @@ def label_points(ref, profs, params, tags=None):
 
 def assign_hosts(points, views, panos, params):
     """(hosted points, unhosted points). A point's host is a panorama whose own view of that side also
-    says "no sidewalk", within reach: the newest capture month, then the nearest along the street.
+    says "no sidewalk" and whose view (90 degrees wide) contains the point, within reach: the newest capture month, then the nearest along the street.
 
     The pixel is the inverse of the SERVER's placement (``ps_placement``: its camera height, not ours),
     so the label lands on the map where the point is. ``panos``: {pano_id: pano block}."""
@@ -227,6 +266,8 @@ def assign_hosts(points, views, panos, params):
             pr = geo.ground_point_to_pano(geo.pano_pose(pano), p['lat'], p['lng'],
                                           camera_height=ps_placement.CAMERA_HEIGHT_M)
             if pr is None or not params.host_range_m[0] <= pr.range_m <= params.host_range_m[1]:
+                continue
+            if abs(geo.norm_deg((pr.x_norm - 0.5) * 360 - v['yaw'])) > HALF_VIEW_DEG:
                 continue
             key = (str(pano.get('capture_date') or ''), -round(gap, 3), v['pano_id'])
             if best is None or key > best[0]:

@@ -28,7 +28,8 @@ def _records(es, n=0.0, prefix='p', date='2025-11'):
         lat, lng = F.to_latlng(e, n)
         out.append({'pano': {'panorama_id': f'{prefix}{i}', 'lat': lat, 'lng': lng, 'camera_heading': 90.0,
                              'camera_pitch': None, 'camera_roll': None, 'source': 'mapillary',
-                             'width': 5760, 'height': 2880, 'capture_date': date, 'copyright': 'x'}})
+                             'width': 5760, 'height': 2880, 'capture_date': date, 'copyright': 'x',
+                             'source_metadata': {'computed_rotation': [1.5865, -0.0771, 0.0532]}}})
     return out
 
 
@@ -45,6 +46,17 @@ def test_views_face_the_sides():
     ref = nl.gg.RefSegments({'a': _street((0, 0), (100, 0))})
     v = nl.plan_views(_records([50]), ref, {}, P)
     assert {x['side']: round(x['yaw']) for x in v} == {1: -90, -1: 90}      # left = north of an eastbound street
+
+
+def test_no_view_from_an_unreconstructed_panorama():
+    ref = nl.gg.RefSegments({'a': _street((0, 0), (100, 0))})
+    level = [1.4657859134922, -0.66736256892659, 0.66736256892659]     # Mapillary's placeholder
+    for rot in (None, level):
+        recs = _records([50])
+        recs[0]['pano']['source_metadata']['computed_rotation'] = rot
+        assert nl.plan_views(recs, ref, {}, P) == []
+    recs[0]['pano']['source'] = 'gsv'
+    assert len(nl.plan_views(recs, ref, {}, P)) == 2
 
 
 def test_sidewalk_that_ends_partway_is_labelled_only_where_missing():
@@ -78,10 +90,27 @@ def test_no_labels_in_junctions_or_between_twin_carriageways():
     twin = {'a': _street((0, 0), (120, 0)), 'b': _street((120, 12), (0, 12))}
     hosted, _, _ = _run(twin, _records(range(2, 120, 5)), lambda *k: .9)
     assert {(p['seg'], p['side']) for p in hosted} == {('a', -1)}
+    # A wide median (25 m) is caught by the one-way tags instead: only the outer sides stay.
+    wide = {'a': _street((0, 0), (120, 0)), 'b': _street((120, 25), (0, 25))}
+    recs = _records(range(2, 120, 5)) + _records(range(2, 120, 5), n=25.0, prefix='q')
+    tags = {k: {'oneway': 'yes'} for k in wide}
+    assert {(p['seg'], p['side']) for p in _run(wide, recs, lambda *k: .9, tags)[0]} == {('a', -1), ('b', -1)}
+    assert len({(p['seg'], p['side']) for p in _run(wide, recs, lambda *k: .9)[0]}) == 4
+    # A parallel carriageway 8 m off is not a junction: the outer side is still seen.
+    twin = {'a': _street((0, 0), (120, 0)), 'b': _street((120, 8), (0, 8))}
+    assert _run(twin, _records(range(2, 120, 5)), lambda *k: .9)[0]
     # The same road cut into two ways is one road: the joint is not a junction.
     joined = {'a': _street((0, 0), (60, 0)), 'b': _street((60, 0), (120, 0))}
     hosted, _, _ = _run(joined, _records(range(2, 120, 5)), lambda *k: .9)
     assert any(abs(p['s'] - 60) < 8 for p in hosted if p['seg'] == 'a')
+
+
+def test_no_labels_on_a_roundabout_island():
+    ring = [(20 * math.cos(math.radians(a)), 20 * math.sin(math.radians(a))) for a in range(0, 361, 10)]
+    ref = nl.gg.RefSegments({'r': _street(*ring)})       # counterclockwise: the island is on the left
+    views = [{'pano_id': 'p', 'seg': 'r', 'side': side, 's': float(s), 'p': .9} for s in range(2, 124, 5) for side in (1, -1)]
+    pts = nl.label_points(ref, nl.profiles(views, ref, P), P, {'r': {'junction': 'roundabout'}})
+    assert {p['side'] for p in pts} == {-1}
 
 
 def test_unseen_is_not_missing_and_limited_access_is_skipped():
@@ -103,6 +132,36 @@ def results_file(tmp_path):
     path.write_text(''.join(json.dumps(x) + '\n' for x in cli.result_lines(
         recs, hosted, views, provenance_for_checkpoint(sha, label_type=NS), P)))
     return path, hosted
+
+
+def test_command_end_to_end_from_cached_scores(tmp_path, monkeypatch):
+    """The real command, as a user runs it, with the model's scores already cached."""
+    import subprocess
+    import sys
+    from pathlib import Path
+    root = Path(nl.__file__).parent
+    run, out = tmp_path / 'src', tmp_path / 'out'
+    run.mkdir(), out.mkdir()
+    recs = _records(range(2, 60, 5))
+    (run / 'results.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in recs))
+    (run / 'manifest.json').write_text('{"imagery_source": "mapillary"}')
+    (run / 'area.geojson').write_text('{"type": "Polygon", "coordinates": [[[-95,42],[-94,42],[-94,43],[-95,42]]]}')
+    osm = {'elements': [{'type': 'way', 'id': 7, 'tags': {'highway': 'residential'},
+                         'geometry': [{'lat': a, 'lon': b} for a, b in _street((0, 0), (60, 0))]}]}
+    (run / 'osm_streets.json').write_text(json.dumps(osm))
+    (out / 'view_scores.csv').write_text('pano_id,seg,side,p\n' + ''.join(
+        f"{r['pano']['panorama_id']},7,{s},{.9 if s == 1 else .1}\n" for r in recs for s in (1, -1)) + 'p0,7,1,1')
+    ck = tmp_path / 'heads.pt'
+    ck.write_bytes(b'x')
+    # The checkpoint's hash is unknown, so provenance is stubbed; everything else is the real main().
+    code = ("import sys, runpy, detectors.checkpoints as c; real = c.provenance_for_checkpoint; "
+            f"c.provenance_for_checkpoint = lambda sha, *a, **k: real({next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS)!r}, *a, **k); "
+            f"sys.argv = ['emit', {str(run)!r}, '--checkpoint', {str(ck)!r}, '--out', {str(out)!r}]; "
+            f"sys.path.remove({str(root)!r}); runpy.run_path({str(root / 'scripts/emit_nosidewalk.py')!r}, run_name='__main__')")
+    done = subprocess.run([sys.executable, '-c', f'import sys; sys.path.insert(0, {str(root)!r}); ' + code],
+                          capture_output=True, text=True, cwd=tmp_path)
+    assert done.returncode == 0, done.stderr
+    assert sum(len(json.loads(x)['detections']) for x in (out / 'results.jsonl').read_text().splitlines()) == 5
 
 
 def test_record_and_payload(results_file):
