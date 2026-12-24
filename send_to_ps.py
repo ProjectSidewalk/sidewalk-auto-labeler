@@ -368,6 +368,10 @@ def split_record(data: Dict[str, Any], min_confidence: Optional[float] = None,
             for t in record_types(data)]
 
 
+# AiController.submitAiLabel's 500 body: the write failed and the transaction kept nothing.
+PS_FAILED_WRITE_MESSAGE = 'Failed to save AI label data.'
+
+
 class LiveLabelsConflict(ValueError):
     """PS answered 409: the pano already holds live AI labels of the submitted type."""
 
@@ -379,10 +383,28 @@ def landed_on_earlier_attempt(response: requests.Response, payload: Dict[str, An
     """
     try:
         body = response.json()
+        count = body['existing_label_count']
         return (body['pano_id'] == payload['pano']['pano_id']
-                and body['label_type'] == payload.get('label_type', CURB_RAMP)
-                and body['existing_label_count'] == len(payload['labels']))
+                and body['label_type'] == (payload.get('label_type') or CURB_RAMP)
+                and type(count) is int and count == len(payload['labels']) > 0)
     except (ValueError, KeyError, TypeError):
+        return False
+
+
+def nothing_was_saved(answer) -> bool:
+    """Whether a failed attempt certainly wrote nothing, so a later 409 cannot be its echo.
+
+    True for a connection that was never made (ConnectTimeout, SSLError: no request left)
+    and for PS's own 500, whose transaction keeps nothing. A read timeout, a dropped
+    connection or a proxy's 5xx is False: the request may have been saved.
+    """
+    if isinstance(answer, requests.exceptions.RequestException):
+        return isinstance(answer, (requests.exceptions.ConnectTimeout,
+                                   requests.exceptions.SSLError))
+    try:
+        return (answer.status_code == 500
+                and answer.json().get('message') == PS_FAILED_WRITE_MESSAGE)
+    except (ValueError, AttributeError):
         return False
 
 
@@ -406,7 +428,8 @@ def send_to_project_sidewalk(
 
         PS answers 409 when the pano already holds live AI labels of this type
         (SidewalkWebpage#5382, v11.19.0). If an earlier attempt of THIS call got no clear
-        answer (a timeout, a dropped connection, a proxy's 5xx), that attempt may have been
+        answer (a read timeout, a dropped connection, a proxy's 5xx; not a connection that was
+        never made, nor PS's own 500: nothing_was_saved), that attempt may have been
         saved, and the 409 is how the retry finds out. When the 409 names this pano and type
         and exactly as many labels as we sent, the 409 response is returned as a success
         (landed_on_earlier_attempt), so the line reaches the sidecar. (requests.Response is
@@ -438,9 +461,7 @@ def send_to_project_sidewalk(
 
             if (response.status_code == 409 and unclear_attempt
                     and landed_on_earlier_attempt(response, payload)):
-                print("HTTP 409 after an unanswered attempt: PS already holds exactly these "
-                      "labels, so that attempt was saved. Counted as sent.")
-                return response
+                return response   # the caller says what it makes of it
 
             # Print the error response body for diagnosis.
             try:
@@ -456,10 +477,10 @@ def send_to_project_sidewalk(
             if 400 <= response.status_code < 500:
                 print(f"Permanent error (HTTP {response.status_code}); not retrying.")
                 return None
-            unclear_attempt = True
+            unclear_attempt = unclear_attempt or not nothing_was_saved(response)
 
         except requests.exceptions.RequestException as e:
-            unclear_attempt = True
+            unclear_attempt = unclear_attempt or not nothing_was_saved(e)
             print(f"Error sending POST request (attempt {attempt}/{MAX_ATTEMPTS}): {e}")
 
         if attempt < MAX_ATTEMPTS:
@@ -2691,6 +2712,10 @@ def process_jsonl_file(
                                 "in a band that does not show the band's labels were saved")
 
                         if response is not None:   # a 409 that counts as sent is falsy
+                            if getattr(response, 'status_code', None) == 409:
+                                print(f"{where}: HTTP 409 after an unanswered attempt, naming "
+                                      f"this pano, type and label count: taken as that "
+                                      f"attempt having been saved. Counted as sent.")
                             success_count += 1
                             sidecars[label_type].write(f"{line_number}\n")
                             sidecars[label_type].flush()

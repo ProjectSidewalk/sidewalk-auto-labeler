@@ -609,8 +609,10 @@ building levels stay JSONL-only. Mapillary/Panoramax blobs go unchanged.
 submission with labels gets a 409, and nothing is written, when the pano already holds live AI
 labels of that type. The body carries `pano_id`, `label_type` and `existing_label_count`.
 `send_to_project_sidewalk` treats a 409 as sent only when an earlier attempt of the same call got
-no clear answer (timeout, dropped connection, 5xx) and the body matches the pano, type and label
-count just sent: that attempt was saved. Any other 409 is an error for that line. A **band** adds
+no clear answer (read timeout, dropped connection, a proxy's 5xx; not a connection never made, nor
+PS's own 500, which keeps nothing) and the body matches the pano, type and label
+count just sent: that attempt was saved. Any other 409 is an error for that line. A band never
+uses that rule, because the pano's base labels alone can match the count. A **band** adds
 labels to panos that already hold some, so the server refuses it pano by pano; the first 409 stops
 the run. PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent
 that way would delete the higher-confidence labels it was meant to sit beside. The labeler never

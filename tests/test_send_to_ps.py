@@ -1685,6 +1685,11 @@ def test_409_after_a_timeout_means_the_first_attempt_was_saved(tmp_path, monkeyp
     lambda pid, n: [send_to_ps.requests.exceptions.ReadTimeout("slow"),
                     _conflict(n + 1, pid)],                                   # other labels
     lambda pid, n: [_response(502, {}), _conflict(n, pid, "Crosswalk")],      # other type
+    lambda pid, n: [send_to_ps.requests.exceptions.ConnectTimeout("never left"),
+                    _conflict(n, pid)],                                       # nothing was sent
+    lambda pid, n: [_response(500, {"status": "Error",
+                                    "message": "Failed to save AI label data."}),
+                    _conflict(n, pid)],                                       # PS rolled back
 ])
 def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, answers):
     path, pid, n = _one_line(tmp_path)
@@ -1709,14 +1714,14 @@ def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
 
 
 def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypatch):
-    """PID1 holds one base label and the band sends one: after a timeout that never reached
-    PS, the 409 names one label. That is the base label, not the band's."""
+    """PID1 holds one base label and the band sends one: after a timeout that left
+    nothing saved, the 409 names one label. That is the base label, not the band's."""
     path = _banded_jsonl(tmp_path, 6)
     ok = SimpleNamespace(status_code=200, ok=True, text="")
     with monkeypatch.context() as m:
         m.setattr(send_to_ps, "send_to_project_sidewalk", lambda *a, **k: ok)
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai", min_confidence=0.55)
-    calls = _posts(monkeypatch, [send_to_ps.requests.exceptions.ConnectTimeout("never arrived"),
+    calls = _posts(monkeypatch, [send_to_ps.requests.exceptions.ReadTimeout("slow"),
                                  _conflict(1, "PID1")])
     with pytest.raises(ValueError, match="overwrite=true"):
         send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
