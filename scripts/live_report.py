@@ -41,8 +41,8 @@ known states can be acknowledged.
 `acknowledged` in the baseline file lists known, accepted states by their exact alarm text. They are
 shown apart and do not count as alarms; a changed number, or a state that is gone, alarms again.
 
-How sharp `votes` is (simulated, ten cities, 93 votes by 12 uneven voters each): with every city at
-the floor, under 0.1% of reports raise it; one city really at 0.75 is caught 11% of the time (22%
+How sharp `votes` is (2,000 simulated reports, ten cities, 93 votes by 12 uneven voters each): with
+every city at the floor, 1 of the 2,000 raised it; one city really at 0.75 is caught 11% of the time (22%
 under v2), at 0.80 3% (8%). That is the price of no one voter being able to raise it. It catches
 large, well-voted faults and misses the rest, so read the table, not only the alarms.
 
