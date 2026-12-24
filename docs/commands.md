@@ -1607,6 +1607,22 @@ python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <sto
 # fuse_overrides, so the association knobs are CurbRamp's.
 ```
 
+## NoSidewalk labels (proposal, dry run only)
+
+```bash
+# #220. Per-side student -> placed labels -> a results file send_to_ps.py accepts in --dry-run and
+# refuses to send. Needs a GPU, the pano store, the student heads and the DINOv3 ViT-L/16 directory
+# (both on klone; the module checks each file's sha256). --results = the file PS received. Resumable; with
+# view_scores.csv complete it runs on the CPU without --panos/--backbone.
+python scripts/emit_nosidewalk.py runs/juneau --results results.check.jsonl --panos <store>/juneau-ak \
+    --checkpoint probe_feats1024.pt --backbone <dinov3-vitl16-pretrain-lvd1689m dir> --out runs/juneau_nosidewalk
+python send_to_ps.py runs/juneau_nosidewalk/results.jsonl --dry-run
+# Label-level scoring on Laurens (development data) from cached view scores (CSV view_id,p_missing).
+python scripts/nosidewalk_label_eval.py --scores stored_view_scores.csv --results results.raw.jsonl --out <dir>
+```
+
+Design, limits and numbers: [nosidewalk-labels.md](nosidewalk-labels.md).
+
 ## Rig persistence study (overnight)
 
 ```bash

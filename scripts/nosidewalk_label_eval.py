@@ -1,7 +1,7 @@
 """Score emitted NoSidewalk label points against Laurens' expert labels, along the street (#220).
 
 DEVELOPMENT DATA: these 110 streets have been scored many times, so no number here is a fresh test.
-The label threshold is picked on #209's 33 dev streets; the other 77 are reported apart. CPU only.
+tau = 0.5 was fixed beforehand, not picked here; #209's 33 dev streets and the other 77 are also reported apart. CPU only.
 
     python scripts/nosidewalk_label_eval.py --scores stored_view_scores.csv --out DIR
 """

@@ -116,6 +116,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `ns_stretch_review.py`, `ns_stretch_render.py` | NoSidewalk stretch review sheet: B1's 98 stretches (#220) | `docs/nosidewalk-review-sheet-design.md`, eval doc amendment B3 |
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
+| `emit_nosidewalk.py`, `nosidewalk_label_eval.py` (+`nosidewalk_labels.py`) | NoSidewalk student → placed labels (#220) | `docs/nosidewalk-labels.md`; PROPOSAL, dry run only (`registry.DRY_RUN_ONLY`), nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
 | `harvest_labels.py`, `harvest_review_sheet.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, and Jon's two rating sheets (#244) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`) |
 
