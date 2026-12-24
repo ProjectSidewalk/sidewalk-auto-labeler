@@ -404,8 +404,9 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
 
 **Submission guards.** PS (v11.19.0+, SW#5382) answers **409** when the pano already holds live AI
 labels of the type; nothing is written. The sender counts it as sent only after an attempt that
-may have been saved, if pano, type and label count all match. **Bands therefore no longer work against a live server** (the
-first 409 stops one); never resend one with `overwrite: true`, which retires the base labels.
+may have been saved, if pano, type and label count all match. **Bands therefore no longer work
+against a live server** (the first 409 stops one); never resend one with `overwrite: true`, which
+retires the base labels.
 
 - Resume state is `<file>.submitted` (line numbers), plus `<file>.submission.json`. That holds
   the sha256 and byte length and, per endpoint, the line/label counts, `min_confidence` and

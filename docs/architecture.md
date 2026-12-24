@@ -612,9 +612,8 @@ This is not a lock: by the server's own comment, two first submissions of a pano
 time can both count zero live labels, and then both are inserted.
 `send_to_project_sidewalk` treats a 409 as sent only when an earlier attempt of the same call got
 no clear answer (read timeout, dropped connection, a proxy's 5xx; not a connection never made
-(connect timeout, refused, failed name lookup), nor a TLS error, nor PS's own 500, which keeps
-nothing) and the body matches the pano, type and label
-count just sent: that attempt is taken as saved. Any other 409 is an error for that line. A band never
+(connect timeout, refused, failed name lookup, to PS or to a proxy), nor a TLS error, nor PS's own
+500, which keeps nothing) and the body matches the pano, type and label count just sent: that attempt is taken as saved. Any other 409 is an error for that line. A band never
 uses that rule, because the pano's base labels alone can match the count. A **band** adds
 labels to panos that already hold some, so the server refuses it pano by pano; the first 409 stops
 the run. PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent

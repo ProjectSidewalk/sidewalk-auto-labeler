@@ -1721,31 +1721,62 @@ def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, ans
     assert all("overwrite" not in c for c in calls)
 
 
-@pytest.mark.parametrize("os_error", [
-    ConnectionRefusedError(61, "Connection refused"),
-    socket.gaierror(8, "nodename nor servname provided"),
-], ids=["refused", "dns"])
-def test_a_409_after_no_connection_is_not_counted_as_sent(tmp_path, monkeypatch, os_error):
-    """requests has no class of its own for these: both are a plain ConnectionError, so
-    requests builds the exception here; the stubbed connect keeps it off the network."""
-    def no_connection(*args, **kwargs):
-        raise os_error
-    monkeypatch.setenv("NO_PROXY", "*")
-    monkeypatch.setattr("urllib3.util.connection.create_connection", no_connection)
-    with pytest.raises(send_to_ps.requests.exceptions.ConnectionError) as failed:
-        send_to_ps.requests.Session().post("http://ps.example/ai", json={})
-    assert type(failed.value) is send_to_ps.requests.exceptions.ConnectionError
+def _raised_by_requests(monkeypatch, connect, proxy=None):
+    """The exception a real requests POST raises when opening its socket does ``connect()``
+    (raise, or return a socket). The stub keeps it off the network."""
+    monkeypatch.setattr("urllib3.util.connection.create_connection", lambda *a, **k: connect())
+    session = send_to_ps.requests.Session()
+    session.trust_env = False   # no proxy from the caller's environment
+    session.proxies = {"http": proxy} if proxy else {}
+    with pytest.raises(send_to_ps.requests.exceptions.RequestException) as failed:
+        session.post("http://ps.example/ai", json={}, timeout=0.2)
+    return failed.value
 
+
+def _raiser(error):
+    def connect():
+        raise error
+    return connect
+
+
+_REFUSED = _raiser(ConnectionRefusedError(61, "Connection refused"))
+_NO_SUCH_HOST = _raiser(socket.gaierror(8, "nodename nor servname provided"))
+
+
+@pytest.mark.parametrize("reply, connect, proxy, sent", [
+    (None, _REFUSED, None, False),
+    (None, _NO_SUCH_HOST, None, False),
+    (None, _REFUSED, "http://proxy.example", False),
+    (None, _NO_SUCH_HOST, "http://proxy.example", False),
+    (None, _raiser(socket.timeout("timed out")), "http://proxy.example", False),
+    (b"not TLS", None, "https://proxy.example", False),
+    # Once connected, the proxy may have passed the request on before it went quiet.
+    (b"", None, "http://proxy.example", True),
+    (None, None, "http://proxy.example", True),
+], ids=["refused", "dns", "proxy-refused", "proxy-dns", "proxy-connect-timeout", "proxy-tls",
+        "proxy-dropped", "proxy-read-timeout"])
+def test_a_409_after_a_failed_connection(tmp_path, monkeypatch, reply, connect, proxy, sent):
+    """Counted as sent only if the request may have left. ``reply`` is what a connected
+    proxy sends before it closes; None means it stays silent."""
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        if reply is not None:
+            theirs.sendall(reply)
+            theirs.shutdown(socket.SHUT_WR)
+        error = _raised_by_requests(monkeypatch, connect or (lambda: ours), proxy)
     path, pid, n = _one_line(tmp_path)
-    calls = _posts(monkeypatch, [failed.value, _conflict(n, pid)])
+    calls = _posts(monkeypatch, [error, _conflict(n, pid)])
     send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
     assert len(calls) == 2
-    assert not send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
+    sidecar = send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
+    assert bool(sidecar) == sent
 
 
-def test_a_409_never_matches_a_payload_without_labels():
+def test_a_409_never_matches_zero_labels_or_a_boolean_count():
     payload = {"pano": {"pano_id": "PID"}, "labels": []}
     assert not send_to_ps.landed_on_earlier_attempt(_conflict(0), payload)
+    payload["labels"] = [{}]
+    assert not send_to_ps.landed_on_earlier_attempt(_conflict(True), payload)   # True == 1
 
 
 def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):

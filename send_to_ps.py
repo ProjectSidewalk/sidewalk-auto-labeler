@@ -33,7 +33,7 @@ from urllib.parse import urlparse
 
 import requests
 from dotenv import load_dotenv
-from urllib3.exceptions import NewConnectionError
+from urllib3 import exceptions as urllib3_errors
 
 import crosswalk_gate
 import position_check
@@ -397,7 +397,7 @@ def nothing_was_saved(answer) -> bool:
     is not read as its echo.
 
     True for a connection that was never made (a connect timeout, a refused connection, a
-    failed name lookup) and for PS's own 500, whose transaction keeps nothing. A read
+    failed name lookup, of the server or of a proxy) and for PS's own 500, whose transaction keeps nothing. A read
     timeout, a dropped connection or a proxy's 5xx is False: the request may have been saved.
 
     An SSLError is True as well. It is nearly always a failed handshake, before any request
@@ -412,8 +412,14 @@ def nothing_was_saved(answer) -> bool:
         # requests has no class of its own for a refused connection or a failed lookup: both
         # are a plain ConnectionError around urllib3's MaxRetryError, whose reason tells
         # (NameResolutionError is a NewConnectionError).
-        cause = answer.args[0] if answer.args else None
-        return isinstance(getattr(cause, 'reason', None), NewConnectionError)
+        reason = getattr(answer.args[0] if answer.args else None, 'reason', None)
+        # Behind a proxy these are wrapped once more, and so is a connection dropped after the
+        # proxy took the request, so judge the original error.
+        if isinstance(reason, urllib3_errors.ProxyError):
+            reason = reason.original_error
+        return isinstance(reason, (urllib3_errors.NewConnectionError,
+                                   urllib3_errors.ConnectTimeoutError,
+                                   urllib3_errors.SSLError))
     try:
         return (answer.status_code == 500
                 and answer.json().get('message') == PS_FAILED_WRITE_MESSAGE)
