@@ -104,6 +104,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
 | `agree_rate.py` | AI vs crowd labels (#31) | `docs/agree-rate-gainesville.md` |
 | `server_agree_check.py` | live-label validation precision, auditor vs AI | `docs/server-agree-check.md` |
+| `live_report.py` | standing live check: AI labels vs baseline, double sends, AI Agrees vs earlier human votes | `docs/live-report/`; alarm rules frozen in the script |
 | `label_frame_beta.py` | human-label vs image frame on GSV (#113) | commands.md section; lower bounds, not a placement coefficient |
 | `mined_precision.py` (+`_compare`), `mined_placement_attribution.py`, `floor_infer_archive.py`, `peak_anchor.py` | precision of multi-view-mined positives (RampNet#158) | `docs/mined-precision.md` |
 | `site_explorer.py` | per-site HTML cards (crops cut on makelab2) | commands.md section |
