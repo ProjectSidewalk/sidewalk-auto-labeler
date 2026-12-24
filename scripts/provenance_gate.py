@@ -48,9 +48,11 @@ would have read it as a different pipeline. The amended rule has two arms and tw
     processed or cached-skipped -- AND joinable labels must be >= COVERAGE_FLOOR (0.95) of
     the AI labels whose pano has a usable store JPEG. A pano whose store JPEG is not the whole
     panorama (store_wrong_frame.jsonl, #238) is left out of both, like one with no JPEG
-    (Jon, 2026-12-24): it says nothing about the pipeline. The printed result and the report
-    always say how many labels and panos that left out, 0 included; there is no minimum number
-    of labels, so read a PASS beside that share. The metadata-404 set
+    (Jon, 2026-12-24): it says nothing about the pipeline. That holds only if the last store
+    pass confirmed it and, where the store is readable, the file's header still shows it;
+    otherwise the pano is pending. There is no minimum number of labels, so a verdict that left
+    anything out says on how many labels it rests, and the count is always printed, 0 included.
+    The metadata-404 set
     (`metadata_404_null_field_or_no_file`: a null pano_data field or no server-side file,
     most often a null camera_pitch) is reported by count and as a share, so a non-random
     hole in the denominator is visible.
@@ -331,13 +333,39 @@ def load_selection(run_dir):
     return selected, skips
 
 
-def load_wrong_frames(run_dir):
-    """{pano_id: reason} from detect_from_store's store_wrong_frame.jsonl (#238)."""
+def readable_store(run_dir):
+    """(path, layout) of the pano store the run was built from, or None if it is not readable
+    here."""
+    path = run_dir / 'manifest.json'
+    pixels = (json.loads(path.read_text(encoding='utf-8')).get('pixels') or {}) if path.exists() else {}
+    if not pixels.get('store') or not Path(pixels['store']).is_dir():
+        return None
+    return Path(pixels['store']), pixels['layout']
+
+
+def load_wrong_frames(run_dir, store=None):
+    """{pano_id: reason} from detect_from_store's store_wrong_frame.jsonl (#238): the rows the
+    last store pass confirmed. With `store` (readable_store), only those whose file header still
+    shows a wrong frame, so a pano repaired since is pending, not left out."""
     path = run_dir / 'store_wrong_frame.jsonl'
     if not path.exists():
         return {}
     rows = map(json.loads, path.read_text(encoding='utf-8').splitlines())
+    rows = [row for row in rows if row.get('confirmed')]
+    if store is not None and rows:
+        rows = [row for row in rows if _still_wrong_frame(store, row)]
     return {row['pano_id']: row['reason'] for row in rows}
+
+
+def _still_wrong_frame(store, row):
+    from PIL import Image
+    from detect_from_store import jpg_path
+    from store_frame import is_wrong_frame
+    try:
+        with Image.open(jpg_path(*store, row['pano_id'])) as im:
+            return is_wrong_frame(im.size, row['recorded'])
+    except OSError:      # gone or unreadable: not known to be a wrong frame
+        return False
 
 
 def native_size_mismatches(run_dir):
@@ -544,8 +572,8 @@ def join(labels, run, selected=None, skips=None, tolerance=store_tolerance, wron
 def coverage(labels, run, selected=None, skips=None, wrong_frame=None):
     """The coverage floor's inputs. `pending`: selected panos (else, without a selection,
     labeled panos) neither in the run, cached-skipped nor wrong-frame. `labels_with_jpeg`: AI
-    labels whose pano was not skipped `jpg_missing` and is not wrong-frame (a label on a pano never selected counts: its
-    JPEG was never looked for). The metadata-404 set, by panos and by labels on them.
+    labels whose pano was not skipped `jpg_missing` and is not wrong-frame (a label on a pano
+    never selected counts: its JPEG was never looked for). The metadata-404 set, by panos and by labels on them.
     `wrong_frame_*`: the unprocessed panos in `wrong_frame` (load_wrong_frames) and the labels
     on them, which are left out."""
     skips = skips or {}
@@ -608,7 +636,22 @@ def left_out_text(cov):
     """What the wrong-frame store files (#238) took out of the coverage floor, 0 included."""
     share = cov['wrong_frame_labels'] / cov['labels'] if cov['labels'] else 0
     return (f'left out: {cov["wrong_frame_labels"]:,} ({100 * share:.2f}%) of the AI labels, on '
-            f'{cov["wrong_frame_panos"]:,} pano(s) whose store JPEG is not the whole panorama')
+            f'{cov["wrong_frame_panos"]:,} pano(s) whose store JPEG is not the whole panorama' +
+            ('' if cov.get('store_readable', True) or not cov['wrong_frame_panos'] else
+             ' (as of the last store pass; the store is not readable here, so not re-checked)'))
+
+
+def verdict_text(v, res, cov):
+    """The verdict as printed: bare, or with the labels it rests on when any pano was left out,
+    since the gate has no minimum number of labels.
+
+    Example: 'PASS on 1 of 100 labels (99 left out, on 99 pano(s): cut-off store photos)'
+    """
+    if not cov['wrong_frame_panos']:
+        return v
+    return (f'{v} on {res["joinable"]:,} of {cov["labels"]:,} labels ('
+            f'{cov["wrong_frame_labels"]:,} left out, on {cov["wrong_frame_panos"]:,} pano(s): '
+            f'cut-off store photos)')
 
 
 def rule_lines(rule):
@@ -709,7 +752,7 @@ def render(city, res, cov, ai_user, users, pull_line, results_path, n_run,
     v, d = _verdict_for(res, cov, control)
     pct = lambda n, t: f'{n:,} ({100 * n / t:.2f}%)' if t else f'{n:,}'  # noqa: E731
     fmt = lambda x: 'n/a' if x is None else f'{x:.4f}'  # noqa: E731
-    head = f'**Verdict: {v}**'
+    head = f'**Verdict: {verdict_text(v, res, cov)}**'
     if v == 'UNDETERMINED':
         head += f' -- {d["reason"]}.'
     elif v == 'STOP':
@@ -905,9 +948,10 @@ def main(argv=None):
         return 0
 
     selected, skips = load_selection(run_dir)
-    wrong_frame = load_wrong_frames(run_dir)
+    store = readable_store(run_dir)
+    wrong_frame = load_wrong_frames(run_dir, store)
     res = join(labels, run, selected, skips, tolerance=tol_s, wrong_frame=wrong_frame)
-    cov = coverage(labels, run, selected, skips, wrong_frame)
+    cov = {**coverage(labels, run, selected, skips, wrong_frame), 'store_readable': store is not None}
     control = arms = control_draw = None
     if args.control is not None:
         if not args.control.exists():
@@ -926,7 +970,7 @@ def main(argv=None):
     tail = (d['reason'] if v == 'UNDETERMINED' else
             'failing: ' + ', '.join(ARM_NAMES[a] for a in d['failing']) if v == 'STOP' else
             f'S {d["store_share"]:.4f}' + ('' if control is None else f', Z {d["control_share"]:.4f}'))
-    print(f'{args.city}: {v} [{args.rule}] ({tail}) -> {out / "report.md"}')
+    print(f'{args.city}: {verdict_text(v, res, cov)} [{args.rule}] ({tail}) -> {out / "report.md"}')
     flip = 'flip'
     print(f'  Arm S: {res["match_classes"][flip]:,} of {res["matched"]:,} matches are '
           f'adjacent-coarse-cell flips' + ('' if control is None else

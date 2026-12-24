@@ -864,6 +864,8 @@ def cut_store(tmp_path, monkeypatch, detector):
     env.go = lambda *extra: dfs.main_cli(_args(env.run, env.store, "--ids", str(tmp_path / "ids.txt"),
                                                "--workers", "1", *extra))
     env.listed = lambda: sorted(dfs.load_wrong_frames(env.run))
+    env.confirmed = lambda: sorted(pid for pid, row in dfs._wrong_frame_rows(env.run).items()
+                                   if row["confirmed"])
     env.done = lambda: sorted(main.load_processed_ids(env.run / "already_processed.txt"))
     return env
 
@@ -877,10 +879,11 @@ def test_an_interrupted_pass_does_not_leave_a_repaired_pano_listed(cut_store, mo
     with monkeypatch.context() as m:
         def die(*a, **k):
             raise KeyboardInterrupt
-        m.setattr(dfs, "update_wrong_frames", die)
+        m.setattr(dfs, "commit_guarded_skips", die)
         with pytest.raises(KeyboardInterrupt):
             env.go()
     assert env.done() == ["AA1", "BB1"] and env.listed() == ["AA1", "CC1"]
+    assert env.confirmed() == []             # the dead pass confirmed nothing
     env.go("--metadata-only")
     assert env.listed() == ["CC1"]
 
@@ -890,8 +893,29 @@ def test_limited_passes_get_past_wrong_frame_panos_and_keep_their_rows(cut_store
     env.start(["AA1", "AA2", "BB1", "BB2"], ["AA1", "AA2"])
     env.go("--limit", "2")
     assert env.done() == [] and env.listed() == ["AA1", "AA2"]
+    assert env.confirmed() == ["AA1", "AA2"]
     env.go("--limit", "2")
     assert env.done() == ["BB1", "BB2"] and env.listed() == ["AA1", "AA2"]
+    assert env.confirmed() == []             # listed, but this pass did not reach them
+
+
+def test_a_listed_pano_whose_new_file_fails_to_decode_is_no_longer_confirmed(cut_store):
+    """An ordinary retryable failure is not a wrong frame: the provenance gate must see the pano
+    as pending again."""
+    import provenance_gate as pg
+    env = cut_store
+    env.start(["AA1", "BB1"], ["AA1"])
+    env.go()
+    assert env.confirmed() == ["AA1"] and set(pg.load_wrong_frames(env.run)) == {"AA1"}
+    env.cut.clear()
+    jpg = dfs.jpg_path(env.store, "sharded", "AA1")
+    jpg.write_bytes(jpg.read_bytes()[:300])
+    env.go()
+    assert env.done() == ["BB1"] and env.confirmed() == []
+    labels = [{"pano_id": "AA1"}, {"pano_id": "BB1"}]
+    cov = pg.coverage(labels, {"BB1": None}, *pg.load_selection(env.run),
+                      wrong_frame=pg.load_wrong_frames(env.run))
+    assert (cov["pending"], cov["wrong_frame_labels"], cov["labels_with_jpeg"]) == (1, 0, 2)
 
 
 def test_a_poisoned_pass_does_not_wipe_the_wrong_frame_list(cut_store):

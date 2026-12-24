@@ -597,7 +597,12 @@ with pano-tools' `<id>.depth.npz` beside each JPEG), and
        not pending, and its labels are not in that denominator, like a pano with no JPEG. The
        printed result and `report.md` always give the number and share of labels left out, and the
        panos, 0 included. The 0.95 floor applies to the labels that remain. The gate has no
-       minimum number of labels, so read a PASS beside the share left out.
+       minimum number of labels, so when anything was left out the verdict itself says so, in
+       print and in `report.md`: `PASS on 1 of 100 labels (99 left out, ...)`.
+     - **Stale rows are pending.** A pano is left out only if the last store pass confirmed its
+       row (`confirmed` in `store_wrong_frame.jsonl`) and, where the gate can read the store, the
+       file's header still shows it. Where it cannot, the report says the files were not
+       re-checked: run the store pass again after a repair.
    - **Precision.** Detections >= 0.55 on labeled panos that no label claims must be <= 0.02 x
      joinable labels, else STOP. The 2025 run shipped every such detection. Soft-deleted AI
      labels are a known source of them (the detection is still in the run, the label is no

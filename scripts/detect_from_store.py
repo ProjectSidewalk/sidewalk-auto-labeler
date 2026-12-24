@@ -681,15 +681,18 @@ def update_wrong_frames(run_dir, found, whole=()):
     """Rewrite store_wrong_frame.jsonl after a pass: add `found` ({pano_id: a
     WrongFrame.failure}), drop the panos in `whole` (seen repaired) and every pano already
     processed or skipped, whichever pass did that (an earlier one may have been interrupted
-    before it got here). Rows have store_skipped.jsonl's `pano_id` and `reason`, plus both
-    sizes."""
+    before it got here). Only `found` rows are `confirmed`: a pass also calls this with nothing
+    found as it starts, so a row it does not reach, or finds another failure for, stays listed
+    but unconfirmed, and provenance_gate.py counts that pano as pending. Rows have
+    store_skipped.jsonl's `pano_id` and `reason`, plus both sizes."""
     import main
     path = Path(run_dir) / WRONG_FRAME_LOG
     gone = main.load_processed_ids(Path(run_dir) / 'already_processed.txt') | set(whole)
-    rows = {pid: row for pid, row in _wrong_frame_rows(run_dir).items() if pid not in gone}
+    rows = {pid: {**row, 'confirmed': False}
+            for pid, row in _wrong_frame_rows(run_dir).items() if pid not in gone}
     now = datetime.now(timezone.utc).isoformat(timespec='seconds')
     rows.update({pid: {'pano_id': pid, 'reason': f['reason'], 'native': f['native'],
-                       'recorded': f['recorded'], 'at': now} for pid, f in found.items()})
+                       'recorded': f['recorded'], 'at': now, 'confirmed': True} for pid, f in found.items()})
     if rows or path.exists():
         tmp = path.with_name(path.name + '.part')
         tmp.write_text(''.join(json.dumps(r) + '\n' for r in rows.values()), encoding='utf-8')
@@ -843,6 +846,7 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
     counts = {'cached': 0, 'fetched': 0, 'skipped': 0, 'failed': 0}
     deferred, n_pass = [], 0
     whole, wrong_frames = set(), {}
+    update_wrong_frames(run_dir, {})
 
     def check_frame(pid, meta):
         try:
@@ -948,6 +952,7 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     done = main.load_processed_ids(run_dir / 'already_processed.txt')
     # Panos last seen with a wrong-frame file go last: never cached, they would otherwise fill
     # every --limit pass.
+    update_wrong_frames(run_dir, {})
     listed = load_wrong_frames(run_dir)
     todo = sorted((pid for pid in ids if pid not in done), key=lambda pid: pid in listed)
     if limit is not None:
