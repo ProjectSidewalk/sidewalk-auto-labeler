@@ -2,8 +2,9 @@
 
 Status: written 2026-12-14, before any Part 2 batch returned. Results are appended below.
 
-Approval: Jon Froehlich (2026-12-14), up to **$100 of the claude20 Console org's API credit** (grant
-expires 2026-12-18 00:00 UTC). This task's hard cap is **$87 of measured spend**, Part 1 included: $95 less the $7.23 another session
+Approval: Jon Froehlich (2026-12-14), up to **$100 of a Claude subscription's monthly API credit**
+(used before it expired). This task's hard cap is **$87 of measured spend**, Part 1 included, for everything but the
+reserve run, which has its own $16 cap (total spent: $88.99): $95 less the $7.23 another session
 spent of the same credit on a calibration batch. (The cap changed several times on 2026-12-14 while that
 spend was being established; nothing but Part 1 had been sent meanwhile.)
 Claude is a teacher here, never part of the shipped pipeline (#220, #227).
@@ -232,6 +233,6 @@ reading the JPEGs from main's `views/`.
   every request succeeded, every `stop_reason` `end_turn`. 24 batches, listed in
   `docs/data/ns_teacher_220/reserve_batch_ledger.jsonl`.
 - **Spend:** **$14.458** measured (13.7 M input, 0.15 M output tokens, batch prices). With main's ledger
-  ($74.534), this task's claude20 total is **$88.992**.
+  ($74.534), this task's total is **$88.992**, inside the approved $100.
 - **Main unchanged:** sha256 of `main/answers.csv` (`0aa895a7…cfcc6`, the pinned value), `main/batches.json`,
   `main/views.csv` and main's `batch_ledger.jsonl` are identical before and after the reserve run.

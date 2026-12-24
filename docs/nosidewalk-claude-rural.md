@@ -4,7 +4,13 @@ Part of #220; stacks on PR 230 (the Claude teacher pilot), which picked `claude-
 Message Batches API, with a Seattle dev tau of 0.28. Code: `scripts/nosidewalk_claude_rural.py`; small data:
 `docs/overnight/data/nosidewalk_claude_rural/`. Written by Claude Opus 5.5 (`claude-opus-5-5`). Approved by
 Jon Froehlich (2026-12-12): a cap of $10, paid from a Claude subscription's monthly API credit (A1: $8; A2,
-Columbus: $8 on the claude20 credit).
+Columbus: $8 from the same kind of credit).
+
+> **Correction (2026-12-23; found in PR 236, fixed in PR 240).** 632 of the 2,980 Columbus views (312 of 1,477 panos)
+> were cut from truncated store files (13312 x 6656 where the pano is 16384 x 8192), so they were mis-aimed. "Rendered
+> `ok`" below only means the render ran. The Columbus numbers here are as first published. Corrected, on the views that
+> could be re-rendered: face AUC 0.941 (was 0.949), full vs present 0.970 (0.975), partial vs present 0.831 (0.848),
+> view AUC against local truth 0.977 (0.978). No verdict changes. See [ns-teacher-220.md](ns-teacher-220.md), Part 1.
 
 **Columbus in brief** (amendment A2, section 5; truth = the Central Ohio sidewalk inventory per side). On 720 test
 faces and 2,073 test views, face AUC **0.949** [0.929, 0.965], view AUC 0.912 [0.894, 0.927]; verdict
@@ -41,7 +47,7 @@ The brief forbids any imagery download (GSV, Mapillary, Panoramax), any lab host
 
 - **Laurens, IA.** #209's views (`docs/data/nosidewalk_laurens/views_{mly,gsv}.csv`, 3,006 views on 1,502
   panoramas) were rendered on klone; the rendered views are not on this machine (klone's work dir and the
-  lab-share archive are off limits). A full listing of every JPEG, PNG and tar on `D:\` and `C:\Users\jonf`
+  lab-share archive are off limits). A full listing of every JPEG, PNG and tar on this machine's two drives
   (692k files, 2026-12-12) found **165 of #209's 1,502 panoramas** locally, all left over from other studies:
   RampNet's `laurens_gsv` / `laurens_mapillary` benchmark panos and the crosswalk track's native copies
   (`sal-scratch-keep`), plus the 37 review-sheet panoramas of #221 at 2048 x 1024.
@@ -175,7 +181,7 @@ $7** (this run's own spend). #209's rendered views were copied from klone's #209
 
 ## Amendment A2 (2026-12-12, after the Laurens full run, before any Columbus call): Columbus, OH
 
-Jon approved Sonnet on **Columbus, OH**, paid from the claude20 subscription's API credit, **cap $8, abort
+Jon approved Sonnet on **Columbus, OH**, paid from a Claude subscription's monthly API credit, **cap $8, abort
 at $7** (this run's own spend, ledger rows tagged `columbus`). Code: `scripts/nosidewalk_claude_columbus.py`
 (build, register, score) and `scripts/nosidewalk_columbus_render.py` (render); the request goes through this
 file's batch path as run `columbus`. Small data: `docs/overnight/data/nosidewalk_claude_rural/columbus/`.
