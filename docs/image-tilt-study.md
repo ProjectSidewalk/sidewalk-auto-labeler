@@ -79,7 +79,8 @@ level is (0, -1, 0).
 Both work on four 90-degree perspective views (headings 0/90/180/270, 512 px, bilinear), the PR 224
 tilt-sheet layout, rendered straight from the equirect through one rotation. Both run in two passes:
 pass 1 searches all tilts up to 90 degrees; pass 2 re-renders the views in the frame pass 1 leveled
-and measures the residual within 25 degrees.
+and measures the residual. Line lean searches that residual only within 25 degrees; GeoCalib's pass 2 has no such
+cap (it ignores the argument).
 
 **(a) Line lean.** OpenCV LSD segments (20 px or longer) in each view. A segment and the camera centre
 span a plane; a world-vertical segment's plane contains world-up. RANSAC hypotheses are intersections
@@ -139,6 +140,9 @@ local RTX 3070.
 
 ### 5.1 Synthetic
 
+The tables in 5.1 to 5.3 rest on local files that are not in git (the Laurens run, its panoramas and the two CSVs
+`report` reads), so they cannot be re-derived from the repo alone.
+
 Errors are angles between up vectors, in degrees. "no estimate" counts toward the denominators of the call
 rates, so a line-lean pano with no estimate counts as "not called tilted". Runtimes in the synthetic table were
 measured with three GeoCalib processes sharing the GPU; alone, GeoCalib took a median 13.9 s per pano on the Laurens
@@ -189,7 +193,7 @@ Reading the tables:
   rather than error that grows with tilt. Its stated sigma is conservative: 87% of errors fall within one
   sigma and over 99% within two, where a calibrated per-axis sigma would give 39% and 86%.
 - **Line lean matches GeoCalib on the panos where it finds verticals (median 0.8 degrees up to 30 degrees of
-  tilt), but it fails often and fails badly.** About 15% of variants under 30 degrees get no estimate, the p90
+  tilt), but it fails often and fails badly.** About 16% of variants under 30 degrees get no estimate, the p90
   error passes 49 degrees from 3 degrees of tilt upward, and from 30 degrees on the median error is about 90
   degrees: it locks onto the road's vanishing point instead of the zenith. Its stated sigma is useless (2% of
   errors within one sigma), because it comes from the residuals of whichever line family it picked.
@@ -335,7 +339,7 @@ understate the spread over 100: the port's largest difference is 0.52 degrees, o
   direction), so an upside-down pano reads as level. Its second pass can add a residual of up to about 25 degrees, so
   some estimates pass 90 (six of the 100 cards read 91.2 to 92.0, and one synthetic variant 102.9). GeoCalib can
   represent an upside-down pano, but its frame search tries tilts only up to 90 degrees, and the synthetic set stops at 90.
-- **Runtime.** GeoCalib's search costs about 14 s per pano on an RTX 3070: about 16 hours for Laurens's 4,495
+- **Runtime.** GeoCalib's search costs about 14 s per pano on an RTX 3070: about 17.4 hours for Laurens's 4,495
   panos and far more for a whole city. Flagging only suspect panos (placeholder or over-tilt poses, a few
   hundred per city in #223's table) is cheap; levelling every pano is not, without a faster search (one
   level-frame pass first, the 9-frame search only when that pass is unsure).
