@@ -45,8 +45,9 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 - `raw_move_m` is the lag alone, in metres along the track. `submitted_move_m`, which the proposal
   reads, also holds any offset between the SfM and raw positions, so on an SfM run it can pass 3 m
   with little lag (Petersburg: 3.0 m at 0.2 s). The 0.5 s limit is what keeps that from a refusal.
-- Checked on the five runs kept locally: thinning twice as coarsely moves the lag by at most 0.12 s,
-  and fixing the camera's mount angle per sequence by at most 0.01 s.
+- Checked on the five runs kept locally: thinning twice as coarsely moves the lag by at most 0.12 s
+  (Laurens, the only one of the five with a lag: -1.18 to -1.06 s, so towards zero), and fixing the
+  camera's mount angle per sequence by at most 0.01 s. Honolulu was not checked this way.
 - A pano with an odd value or no sequence is left out. An error in this report is recorded as `gps_timing.error` and printed as NOT RUN; the cross-track
   check and its verdict are written as usual.
 - The raw fix is always the one tested. On Mapillary's SfM position the test is nearly blind, because

@@ -839,7 +839,7 @@ def gps_timing(records, frame):
             try:   # one odd pano is left out, not the contributor
                 (e, n), (se, sn) = frame.to_enu(*raw), frame.to_enu(p['lat'], p['lng'])
                 values = (e, n, se, sn, float(turned), float(taken) / 1000)
-            except (TypeError, ValueError):
+            except (TypeError, ValueError, KeyError):
                 continue
             if not all(math.isfinite(v) for v in values):
                 continue
