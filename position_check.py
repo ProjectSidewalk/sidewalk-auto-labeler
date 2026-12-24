@@ -118,10 +118,11 @@ MAX_IQR_RATIO = 1.5          # ...and when its cross-track spread is not more th
 
 # GPS timing (gps_lag.py): a REPORTED value with a PROPOSED refusal, not part of RULE. Nothing
 # acts on it; making it block a send is Jon's call. The limits were set on the 9 contributors that
-# can be judged, one in each of 9 runs (docs/position-timing.md): two are bad (|lag| 1.18 and
+# can be judged, one in each of 9 runs (docs/position-timing.md): two are bad (|lag| about 1.4 and
 # 3.06 s), and the largest lag of the other seven is 0.2 s. With two bad cases they are set, not tested.
-# The Laurens lead fitted to ramp positions is about 1.4 s, outside the turn test's own interval:
-# that interval is resampling spread only, so read a lag as good to about 0.25 s, not to its interval.
+# The 1.4 s (Laurens) is the lead fitted to ramp positions; the turn test itself reads 1.18 s, and
+# its interval does not cover 1.4. That interval is resampling spread only, so read a lag as good
+# to about 0.25 s.
 TIMING_RULE = 'gps-lag-v1 (proposed)'
 MAX_LAG_S = 0.5              # 5 m at 10 m/s. Size, not significance: Juneau's 0.04 s "excludes 0"
 MAX_LAG_MOVE_M = 3.0         # ...and undoing it moves the median pano, as submitted, at least this far

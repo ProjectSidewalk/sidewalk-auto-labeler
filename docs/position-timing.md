@@ -17,7 +17,7 @@ a pass. The run-level line prints the share of panos under each.
 | Run | Lag, s (95%) | Submitted position vs corrected, median | Proposed |
 |---|---|---|---|
 | Honolulu | 3.06 (2.74, 3.35) | 26.2 m | refuse |
-| Laurens (local file, SfM submitted) | -1.18 (-1.20, -1.16) | 4.0 m | refuse |
+| Laurens (local file, SfM submitted) | about -1.4 (this test reads -1.18; see Limits) | 4.0 m | refuse |
 | Petersburg | -0.20 (-0.32, -0.11) | 3.0 m | ok |
 | Clovis | -0.04 (-0.05, -0.03) | 1.0 m | ok |
 | Juneau | 0.04 (0.01, 0.08) | 1.0 m | ok |
@@ -35,9 +35,10 @@ Moving panos under live labels duplicates the labels, so this is a whole-city de
 ## Limits
 
 - Set, not tested: only two bad cases exist, and both helped choose the limits.
-- The interval is resampling spread, not accuracy. Laurens reads a 1.18 s lead here, but about 1.4 s
-  (1.4 to 1.6) when fitted to ramp positions, which is outside the interval. Read a lag as good to
-  about 0.25 s. Both values are far past the 0.5 s limit.
+- The interval is resampling spread, not accuracy. Laurens' lead is about 1.4 s (1.4 to 1.6) when
+  fitted to ramp positions; this test reads 1.18 s (-1.20, -1.16), which does not cover it. Use 1.4 s
+  for Laurens, and read any lag from this test as good to about 0.25 s. Both values are far past the
+  0.5 s limit.
 - Only panos with Mapillary's image-derived heading (`computed_compass_angle`) are used. The camera's
   own compass, which `camera_heading` falls back to, is often the GPS course: on Laurens it reads a
   0.95 s trail instead of the lead. Every pano in the runs above has the image-derived one.

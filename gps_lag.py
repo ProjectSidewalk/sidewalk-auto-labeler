@@ -6,13 +6,13 @@ the travel direction they trace turns late too. The lag is the time shift at whi
     pos(t) is where the car was at t - lag        lag > 0: the fix trails the camera; lag < 0: it leads
     corrected position of a pano taken at t = track(t + lag)   (`shift_positions`)
 
-Found on Honolulu (one contributor, 2.3 to 3.7 s behind) and Laurens (1.2 s ahead by this test; about 1.4 s
-when fitted to ramp positions, so the interval below is resampling spread, not accuracy). `position_check.py`
+Found on Honolulu (one contributor, 2.3 to 3.7 s behind) and Laurens (about 1.4 s ahead when fitted to ramp
+positions; this test reads 1.18, so the interval below is resampling spread, not accuracy). `position_check.py`
 cannot see it: that check measures distance across the street, and a lag moves a pano along it.
 
 Limits:
 - The heading must come from the images (Mapillary's computed compass). A camera's own compass is often the GPS
-  course: on Laurens it turns a 1.2 s lead into a 0.95 s trail.
+  course: on Laurens it turns the lead into a 0.95 s trail.
 - Run it on the raw GPS fix. On Mapillary's corrected (SfM) position it is nearly blind: heading and position come
   from one reconstruction, so they agree even when the whole track is displaced along the street.
 - It needs turns taken at speed, with panos at most MAX_GAP_S apart around them.
