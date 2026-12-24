@@ -1,0 +1,1750 @@
+{
+ "date": "2026-12-24",
+ "rules_version": "live-report-v1",
+ "cities_read": 49,
+ "alarms": [
+  "count: juneau-ak NoCurbRamp has 6 live, expected none on record",
+  "count: vancouver-wa CurbRamp has 64814 live, expected none on record",
+  "duplicate: vancouver-wa CurbRamp has 1357 pair(s) on the same pixel and 0 closer than one detector pass can give",
+  "votes: Obstacle, seattle-wa: people agree with 363/422 (86.0%) of the AI's Agrees (votes before the AI's), below 0.92"
+ ],
+ "unread": [],
+ "placed": [
+  {
+   "city": "juneau-ak",
+   "type": "CurbRamp",
+   "live": 4926,
+   "expected": 4932,
+   "exact": 0,
+   "near": 0,
+   "seam": 0
+  },
+  {
+   "city": "juneau-ak",
+   "type": "NoCurbRamp",
+   "live": 6,
+   "expected": null,
+   "exact": 0,
+   "near": 0,
+   "seam": 0
+  },
+  {
+   "city": "laurens-ia",
+   "type": "CurbRamp",
+   "live": 1575,
+   "expected": 1575,
+   "exact": 0,
+   "near": 0,
+   "seam": 0
+  },
+  {
+   "city": "richmond-va",
+   "type": "CurbRamp",
+   "live": 12962,
+   "expected": 12962,
+   "exact": 0,
+   "near": 0,
+   "seam": 0
+  },
+  {
+   "city": "vancouver-wa",
+   "type": "CurbRamp",
+   "live": 64814,
+   "expected": null,
+   "exact": 1357,
+   "near": 0,
+   "seam": 0
+  }
+ ],
+ "votes": [
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "all cities",
+   "agree": 1273,
+   "votes": 1278,
+   "voters": 42,
+   "top_voter_share": 0.672926447574335,
+   "unsure_agree": 252,
+   "unsure_votes": 292,
+   "p": 0.9999812204944111,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "chicago-il",
+   "agree": 905,
+   "votes": 908,
+   "voters": 10,
+   "top_voter_share": 0.947136563876652,
+   "unsure_agree": 151,
+   "unsure_votes": 172,
+   "p": 0.9785840307569981,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "la-ca",
+   "agree": 36,
+   "votes": 36,
+   "voters": 2,
+   "top_voter_share": 0.7777777777777778,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "madison-wi",
+   "agree": 11,
+   "votes": 11,
+   "voters": 3,
+   "top_voter_share": 0.5454545454545454,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "niagara-falls-ny",
+   "agree": 3,
+   "votes": 3,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "paterson-nj",
+   "agree": 23,
+   "votes": 23,
+   "voters": 8,
+   "top_voter_share": 0.5217391304347826,
+   "unsure_agree": 7,
+   "unsure_votes": 8,
+   "p": 0.9999999999999933,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "sao-paulo-brazil",
+   "agree": 30,
+   "votes": 31,
+   "voters": 6,
+   "top_voter_share": 0.3548387096774194,
+   "unsure_agree": 1,
+   "unsure_votes": 7,
+   "p": 0.8542195983764049,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "seattle-wa",
+   "agree": 9,
+   "votes": 9,
+   "voters": 4,
+   "top_voter_share": 0.6666666666666666,
+   "unsure_agree": 5,
+   "unsure_votes": 5,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "st-louis-mo",
+   "agree": 212,
+   "votes": 213,
+   "voters": 8,
+   "top_voter_share": 0.8215962441314554,
+   "unsure_agree": 74,
+   "unsure_votes": 85,
+   "p": 0.9999999999999881,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Crosswalk",
+   "place": "walla-walla-wa",
+   "agree": 44,
+   "votes": 44,
+   "voters": 6,
+   "top_voter_share": 0.38636363636363635,
+   "unsure_agree": 8,
+   "unsure_votes": 8,
+   "p": 1.0,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "all cities",
+   "agree": 2561,
+   "votes": 2581,
+   "voters": 92,
+   "top_voter_share": 0.6745447500968617,
+   "unsure_agree": 639,
+   "unsure_votes": 734,
+   "p": 0.9999898485623646,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "chicago-il",
+   "agree": 1857,
+   "votes": 1864,
+   "voters": 29,
+   "top_voter_share": 0.9340128755364807,
+   "unsure_agree": 310,
+   "unsure_votes": 367,
+   "p": 0.9855759084605726,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "detroit-mi",
+   "agree": 2,
+   "votes": 2,
+   "voters": 2,
+   "top_voter_share": 0.5,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "gainesville-fl",
+   "agree": 2,
+   "votes": 2,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "houston-tx",
+   "agree": 43,
+   "votes": 44,
+   "voters": 11,
+   "top_voter_share": 0.2727272727272727,
+   "unsure_agree": 42,
+   "unsure_votes": 47,
+   "p": 0.9420370919608243,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "la-ca",
+   "agree": 70,
+   "votes": 71,
+   "voters": 6,
+   "top_voter_share": 0.49295774647887325,
+   "unsure_agree": 27,
+   "unsure_votes": 30,
+   "p": 0.9673564799824066,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "madison-wi",
+   "agree": 31,
+   "votes": 32,
+   "voters": 3,
+   "top_voter_share": 0.8125,
+   "unsure_agree": 5,
+   "unsure_votes": 6,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "paterson-nj",
+   "agree": 38,
+   "votes": 38,
+   "voters": 8,
+   "top_voter_share": 0.5,
+   "unsure_agree": 5,
+   "unsure_votes": 6,
+   "p": 0.9999999999999991,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "rancagua-chile",
+   "agree": 3,
+   "votes": 3,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "sao-paulo-brazil",
+   "agree": 51,
+   "votes": 51,
+   "voters": 9,
+   "top_voter_share": 0.2549019607843137,
+   "unsure_agree": 27,
+   "unsure_votes": 32,
+   "p": 1.0,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "seattle-wa",
+   "agree": 18,
+   "votes": 20,
+   "voters": 3,
+   "top_voter_share": 0.7,
+   "unsure_agree": 29,
+   "unsure_votes": 34,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "st-louis-mo",
+   "agree": 302,
+   "votes": 309,
+   "voters": 15,
+   "top_voter_share": 0.5145631067961165,
+   "unsure_agree": 182,
+   "unsure_votes": 197,
+   "p": 0.9498908146502044,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "tucson-az",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "walla-walla-wa",
+   "agree": 134,
+   "votes": 134,
+   "voters": 8,
+   "top_voter_share": 0.6492537313432836,
+   "unsure_agree": 8,
+   "unsure_votes": 10,
+   "p": 1.0,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "waltham-ma",
+   "agree": 2,
+   "votes": 2,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "CurbRamp",
+   "place": "washington-dc",
+   "agree": 7,
+   "votes": 8,
+   "voters": 5,
+   "top_voter_share": 0.375,
+   "unsure_agree": 3,
+   "unsure_votes": 4,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "all cities",
+   "agree": 214,
+   "votes": 223,
+   "voters": 32,
+   "top_voter_share": 0.5695067264573991,
+   "unsure_agree": 507,
+   "unsure_votes": 755,
+   "p": 0.811032023184347,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "chicago-il",
+   "agree": 2,
+   "votes": 4,
+   "voters": 3,
+   "top_voter_share": 0.5,
+   "unsure_agree": 79,
+   "unsure_votes": 221,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "la-ca",
+   "agree": 6,
+   "votes": 6,
+   "voters": 2,
+   "top_voter_share": 0.8333333333333334,
+   "unsure_agree": 9,
+   "unsure_votes": 10,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "paterson-nj",
+   "agree": 5,
+   "votes": 5,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 7,
+   "unsure_votes": 9,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "sao-paulo-brazil",
+   "agree": 35,
+   "votes": 37,
+   "voters": 10,
+   "top_voter_share": 0.2702702702702703,
+   "unsure_agree": 55,
+   "unsure_votes": 90,
+   "p": 0.8594772739983978,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "seattle-wa",
+   "agree": 5,
+   "votes": 5,
+   "voters": 3,
+   "top_voter_share": 0.6,
+   "unsure_agree": 41,
+   "unsure_votes": 58,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "st-louis-mo",
+   "agree": 143,
+   "votes": 145,
+   "voters": 7,
+   "top_voter_share": 0.8758620689655172,
+   "unsure_agree": 267,
+   "unsure_votes": 286,
+   "p": 0.9999999999999944,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "NoCurbRamp",
+   "place": "walla-walla-wa",
+   "agree": 18,
+   "votes": 21,
+   "voters": 7,
+   "top_voter_share": 0.38095238095238093,
+   "unsure_agree": 26,
+   "unsure_votes": 45,
+   "p": 0.24637293996584583,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "all cities",
+   "agree": 243,
+   "votes": 268,
+   "voters": 38,
+   "top_voter_share": 0.5,
+   "unsure_agree": 561,
+   "unsure_votes": 783,
+   "p": 0.3041936590929569,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "chicago-il",
+   "agree": 21,
+   "votes": 27,
+   "voters": 7,
+   "top_voter_share": 0.7407407407407407,
+   "unsure_agree": 60,
+   "unsure_votes": 132,
+   "p": 0.10533637714739211,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "gainesville-fl",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 3,
+   "unsure_votes": 3,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "houston-tx",
+   "agree": 9,
+   "votes": 10,
+   "voters": 7,
+   "top_voter_share": 0.3,
+   "unsure_agree": 32,
+   "unsure_votes": 43,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "la-ca",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 7,
+   "unsure_votes": 8,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "paterson-nj",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 18,
+   "unsure_votes": 25,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "sao-paulo-brazil",
+   "agree": 7,
+   "votes": 8,
+   "voters": 4,
+   "top_voter_share": 0.375,
+   "unsure_agree": 76,
+   "unsure_votes": 111,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "seattle-wa",
+   "agree": 17,
+   "votes": 22,
+   "voters": 4,
+   "top_voter_share": 0.6818181818181818,
+   "unsure_agree": 18,
+   "unsure_votes": 60,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "st-louis-mo",
+   "agree": 157,
+   "votes": 166,
+   "voters": 10,
+   "top_voter_share": 0.8072289156626506,
+   "unsure_agree": 294,
+   "unsure_votes": 337,
+   "p": 0.8883864762499439,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "Obstacle",
+   "place": "walla-walla-wa",
+   "agree": 29,
+   "votes": 32,
+   "voters": 9,
+   "top_voter_share": 0.21875,
+   "unsure_agree": 49,
+   "unsure_votes": 59,
+   "p": 0.45591737532217125,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "all cities",
+   "agree": 508,
+   "votes": 543,
+   "voters": 53,
+   "top_voter_share": 0.4088397790055249,
+   "unsure_agree": 475,
+   "unsure_votes": 640,
+   "p": 0.5839893606045722,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "chicago-il",
+   "agree": 110,
+   "votes": 122,
+   "voters": 8,
+   "top_voter_share": 0.819672131147541,
+   "unsure_agree": 196,
+   "unsure_votes": 281,
+   "p": 0.3086801863353778,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "gainesville-fl",
+   "agree": 9,
+   "votes": 9,
+   "voters": 2,
+   "top_voter_share": 0.8888888888888888,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "houston-tx",
+   "agree": 18,
+   "votes": 23,
+   "voters": 11,
+   "top_voter_share": 0.30434782608695654,
+   "unsure_agree": 35,
+   "unsure_votes": 62,
+   "p": 0.7169921634304145,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "la-ca",
+   "agree": 10,
+   "votes": 13,
+   "voters": 2,
+   "top_voter_share": 0.8461538461538461,
+   "unsure_agree": 4,
+   "unsure_votes": 6,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "madison-wi",
+   "agree": 2,
+   "votes": 2,
+   "voters": 2,
+   "top_voter_share": 0.5,
+   "unsure_agree": 1,
+   "unsure_votes": 2,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "paterson-nj",
+   "agree": 6,
+   "votes": 6,
+   "voters": 2,
+   "top_voter_share": 0.8333333333333334,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "sao-paulo-brazil",
+   "agree": 31,
+   "votes": 33,
+   "voters": 10,
+   "top_voter_share": 0.21212121212121213,
+   "unsure_agree": 9,
+   "unsure_votes": 14,
+   "p": 0.9999999999999944,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "seattle-wa",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 6,
+   "unsure_votes": 12,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "st-louis-mo",
+   "agree": 298,
+   "votes": 311,
+   "voters": 15,
+   "top_voter_share": 0.7138263665594855,
+   "unsure_agree": 170,
+   "unsure_votes": 193,
+   "p": 0.6879773462374434,
+   "alarm": false
+  },
+  {
+   "when": "after",
+   "type": "SurfaceProblem",
+   "place": "walla-walla-wa",
+   "agree": 23,
+   "votes": 23,
+   "voters": 8,
+   "top_voter_share": 0.2608695652173913,
+   "unsure_agree": 53,
+   "unsure_votes": 68,
+   "p": 0.9999999999999984,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "all cities",
+   "agree": 3507,
+   "votes": 3575,
+   "voters": 333,
+   "top_voter_share": 0.06769230769230769,
+   "unsure_agree": 267,
+   "unsure_votes": 332,
+   "p": 1.0,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "burnaby",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "chicago-il",
+   "agree": 4,
+   "votes": 4,
+   "voters": 2,
+   "top_voter_share": 0.75,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "sao-paulo-brazil",
+   "agree": 8,
+   "votes": 8,
+   "voters": 2,
+   "top_voter_share": 0.625,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "seattle-wa",
+   "agree": 3477,
+   "votes": 3545,
+   "voters": 324,
+   "top_voter_share": 0.06600846262341326,
+   "unsure_agree": 264,
+   "unsure_votes": 328,
+   "p": 0.9999999999999433,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "st-louis-mo",
+   "agree": 15,
+   "votes": 15,
+   "voters": 5,
+   "top_voter_share": 0.4666666666666667,
+   "unsure_agree": 3,
+   "unsure_votes": 3,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Crosswalk",
+   "place": "waltham-ma",
+   "agree": 2,
+   "votes": 2,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "all cities",
+   "agree": 4217,
+   "votes": 4321,
+   "voters": 623,
+   "top_voter_share": 0.0745197870863226,
+   "unsure_agree": 464,
+   "unsure_votes": 620,
+   "p": 0.9999999999996871,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "chicago-il",
+   "agree": 13,
+   "votes": 14,
+   "voters": 7,
+   "top_voter_share": 0.2857142857142857,
+   "unsure_agree": 3,
+   "unsure_votes": 4,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "houston-tx",
+   "agree": 2,
+   "votes": 2,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 3,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "madison-wi",
+   "agree": 5,
+   "votes": 5,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 0,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "sao-paulo-brazil",
+   "agree": 13,
+   "votes": 13,
+   "voters": 4,
+   "top_voter_share": 0.38461538461538464,
+   "unsure_agree": 7,
+   "unsure_votes": 7,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "seattle-wa",
+   "agree": 4161,
+   "votes": 4262,
+   "voters": 606,
+   "top_voter_share": 0.07508212106992022,
+   "unsure_agree": 438,
+   "unsure_votes": 588,
+   "p": 0.9999999999997182,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "st-louis-mo",
+   "agree": 21,
+   "votes": 23,
+   "voters": 6,
+   "top_voter_share": 0.6086956521739131,
+   "unsure_agree": 13,
+   "unsure_votes": 14,
+   "p": 0.4795209609983778,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "waltham-ma",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "CurbRamp",
+   "place": "washington-dc",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "all cities",
+   "agree": 465,
+   "votes": 495,
+   "voters": 239,
+   "top_voter_share": 0.046464646464646465,
+   "unsure_agree": 935,
+   "unsure_votes": 1171,
+   "p": 0.9243152206586274,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "chicago-il",
+   "agree": 2,
+   "votes": 2,
+   "voters": 2,
+   "top_voter_share": 0.5,
+   "unsure_agree": 10,
+   "unsure_votes": 15,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "niagara-falls-ny",
+   "agree": 0,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 0,
+   "unsure_votes": 3,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "sao-paulo-brazil",
+   "agree": 10,
+   "votes": 13,
+   "voters": 3,
+   "top_voter_share": 0.46153846153846156,
+   "unsure_agree": 6,
+   "unsure_votes": 12,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "seattle-wa",
+   "agree": 439,
+   "votes": 464,
+   "voters": 228,
+   "top_voter_share": 0.04956896551724138,
+   "unsure_agree": 902,
+   "unsure_votes": 1122,
+   "p": 0.9719250480441561,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "NoCurbRamp",
+   "place": "st-louis-mo",
+   "agree": 14,
+   "votes": 15,
+   "voters": 6,
+   "top_voter_share": 0.4666666666666667,
+   "unsure_agree": 17,
+   "unsure_votes": 18,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "all cities",
+   "agree": 392,
+   "votes": 455,
+   "voters": 203,
+   "top_voter_share": 0.054945054945054944,
+   "unsure_agree": 1020,
+   "unsure_votes": 1511,
+   "p": 0.0012755004106237001,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "chicago-il",
+   "agree": 2,
+   "votes": 4,
+   "voters": 3,
+   "top_voter_share": 0.5,
+   "unsure_agree": 1,
+   "unsure_votes": 2,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "sao-paulo-brazil",
+   "agree": 13,
+   "votes": 14,
+   "voters": 5,
+   "top_voter_share": 0.2857142857142857,
+   "unsure_agree": 22,
+   "unsure_votes": 24,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "seattle-wa",
+   "agree": 363,
+   "votes": 422,
+   "voters": 191,
+   "top_voter_share": 0.054502369668246446,
+   "unsure_agree": 981,
+   "unsure_votes": 1466,
+   "p": 0.0007352790801610633,
+   "alarm": true
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "st-louis-mo",
+   "agree": 13,
+   "votes": 14,
+   "voters": 5,
+   "top_voter_share": 0.5714285714285714,
+   "unsure_agree": 13,
+   "unsure_votes": 16,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "Obstacle",
+   "place": "waltham-ma",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "all cities",
+   "agree": 712,
+   "votes": 773,
+   "voters": 269,
+   "top_voter_share": 0.10996119016817593,
+   "unsure_agree": 726,
+   "unsure_votes": 987,
+   "p": 0.5049375181622091,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "chicago-il",
+   "agree": 2,
+   "votes": 2,
+   "voters": 2,
+   "top_voter_share": 0.5,
+   "unsure_agree": 1,
+   "unsure_votes": 1,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "paterson-nj",
+   "agree": 1,
+   "votes": 1,
+   "voters": 1,
+   "top_voter_share": 1.0,
+   "unsure_agree": 1,
+   "unsure_votes": 2,
+   "p": null,
+   "alarm": null
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "seattle-wa",
+   "agree": 681,
+   "votes": 732,
+   "voters": 250,
+   "top_voter_share": 0.1133879781420765,
+   "unsure_agree": 718,
+   "unsure_votes": 976,
+   "p": 0.7358314315489841,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "st-louis-mo",
+   "agree": 19,
+   "votes": 22,
+   "voters": 6,
+   "top_voter_share": 0.5454545454545454,
+   "unsure_agree": 3,
+   "unsure_votes": 4,
+   "p": 0.26381828783201633,
+   "alarm": false
+  },
+  {
+   "when": "before",
+   "type": "SurfaceProblem",
+   "place": "walla-walla-wa",
+   "agree": 9,
+   "votes": 16,
+   "voters": 12,
+   "top_voter_share": 0.125,
+   "unsure_agree": 2,
+   "unsure_votes": 3,
+   "p": null,
+   "alarm": null
+  }
+ ],
+ "cast": {
+  "CurbRamp": {
+   "Unsure": 7451,
+   "Agree": 47481
+  },
+  "Obstacle": {
+   "Unsure": 6703,
+   "Agree": 2428
+  },
+  "SurfaceProblem": {
+   "Unsure": 6021,
+   "Agree": 11580
+  },
+  "Crosswalk": {
+   "Unsure": 1201,
+   "Agree": 6889
+  },
+  "NoCurbRamp": {
+   "Agree": 1370,
+   "Unsure": 6434
+  }
+ },
+ "overlap_caveat": "Labels in the current validators' training lists are left out; lists of older validators were not checked.",
+ "training_labels_left_out": 1050,
+ "expected_next": {
+  "juneau-ak": {
+   "CurbRamp": 4926,
+   "NoCurbRamp": 6
+  },
+  "laurens-ia": {
+   "CurbRamp": 1575
+  },
+  "richmond-va": {
+   "CurbRamp": 12962
+  },
+  "vancouver-wa": {
+   "CurbRamp": 64814
+  }
+ },
+ "pulls": {
+  "amsterdam": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "7944ca4b58c0c25f287fa9b284f6e48bb03746309f511162bf43d1c0a2442c7e",
+    "NoCurbRamp": "4ac23c25ce7c78d00b25dcadab28680c626c83bc0ee13d3e98b380a274cda6f6",
+    "Obstacle": "b2901d1a5de1c213f81c526ad29a83ad586b89c92347c8be67d41f3bdc56f75a",
+    "SurfaceProblem": "ea88e03bdcada1f14303124e12a6da83ab8134f1df81a88b4dd2ed052e6d3232",
+    "Crosswalk": "6f2a7634e9ba17b25b193897e54e0f0d1eaa0534c3ab586aee951f72fac0d838"
+   }
+  },
+  "auckland": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "ef6ecccd125ddd70bc1f9ef183e23d4e450976af179a4b6841eb43a0792386f9",
+    "NoCurbRamp": "1c9a9806a714120778f2a651165af456fca116ea18a70740e9be2a18d174292a",
+    "Obstacle": "31ae388561881ab144f735db2b57caa61d694a78b46918e0773cfa8c8b562793",
+    "SurfaceProblem": "b130a5a403bba76ebb8194a95753f718a5cf5826838d81986952bb8521584966",
+    "Crosswalk": "b0b5b357d3e4242b104dce816f9f6e8116b19be160f1ce80b790842aaba11532"
+   }
+  },
+  "bayonne-fr": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "e53bd27afec63702059140ddae81da2a40ec97871327473d7882258ad6d5d90a",
+    "NoCurbRamp": "b12275f32aca0461e24e34502cdd9949bf8fabc2f3685d4697436f1fbd888136",
+    "Obstacle": "41c657bbedf1f020b562adaf7eec23e670caeb98ddddd040bae0d90487bd514d",
+    "SurfaceProblem": "1b5deb3066ad167f311761c3b2dc8e320cb9f0c8bddd8ec12843167442547da7",
+    "Crosswalk": "d258d871d4d0a809df34a78022ceb3c1c4894e88f6e335c06fac1056c42366a3"
+   }
+  },
+  "blackhawk-hills-il": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "6f85ec435c67588d741671a0d37bf5b06e0f4819c695d625e16db000485f6e38",
+    "NoCurbRamp": "31c6abbe0594c55dab8c6b554c88eb4acfd9e0781450c5146c9cb2a043b9c53c",
+    "Obstacle": "d7acecdd3674f3b00108fde8bae6ddc51830303cee3636d84b22a1f8ab753b17",
+    "SurfaceProblem": "9407e9b3dc5adffc228d348909cfb57b6f33485f4638ea20baf3b73491bd5ce2",
+    "Crosswalk": "8d646719fe1771df9a15eac9e039d2c1675d16234eebf7e717aaaa454abda1be"
+   }
+  },
+  "burnaby": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "04b191adb7233f894b6e2663d8444d6634a3953a31fc43855ebca5e2f304f9e0",
+    "NoCurbRamp": "30f3eadf2a83c8fb92a27288d7868dabc2dc6c5af5231f31cefd424d1e9b14b4",
+    "Obstacle": "0816115116b5ca9d7974c39ed73a6bf25da6659da5be213d8ccc0570fc34c71f",
+    "SurfaceProblem": "77dcbcd2ace89d326837308d3f4ec4cff7b2c952bdc19a7870576d562b89543f",
+    "Crosswalk": "25cefe92300987a2ecd1e47344c134bed27e8bbbc5298f3f1dc92ca7d4b7f63e"
+   }
+  },
+  "cdmx": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "d6bf2be98b30b57c2b6eefe6d27c4a6d5dc3ee4abd450e55c84dd02e624ccc70",
+    "NoCurbRamp": "b03e0a85e32530b4faea95916820697b91312c7446de93041b6cf6339409f1f4",
+    "Obstacle": "06b28f9c5893817b0fe61d5fb9d08f68071ef82b24fd761716ff55932dae72a0",
+    "SurfaceProblem": "e96cba2fbd777692521da08eb1edff68144a594e202847e8013e0acb7e2ecd15",
+    "Crosswalk": "eec9c80042db32187e72e57f22d44801abe9d883c49516d1041a15cac17eebbe"
+   }
+  },
+  "chandigarh-india": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "3c67f008909dd94798a0f461c47c9e57acf326ab15651f2ff10ad2679e3cd2da",
+    "NoCurbRamp": "7012f097c41d8fbde0005c2845d8e2d1c01270af289ba98b7da7c016c9fa4be7",
+    "Obstacle": "3ab1fa8db00614d46b7c93e171755a2400f21957c7d5eef6c41e56798cd7338f",
+    "SurfaceProblem": "151531cad507930997840f6397159b5798b3c046348fbf16d4b28170fd7c0cb3",
+    "Crosswalk": "134d4616123eea468f8857b6af7aa28b0ae9befab2a2dd27b2c313e2ac829eca"
+   }
+  },
+  "chicago-il": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "c05a7c18292c4ceff9e9ddc16a86c87c85de83b31d696a16a1d1e64cc49d679f",
+    "NoCurbRamp": "53ef056c3bc954be2332ce902746a0d8eee92a1b1eded4ee0748b631db2b8908",
+    "Obstacle": "65a7178c693b0fabeeefc6698fd6e4bd4d403f22eab0c13a7499fbb883144fd4",
+    "SurfaceProblem": "d942f7bc8bf396d2bd3400ad81de61bab476bebd683134f8e419b836780883c9",
+    "Crosswalk": "d23a24c3e6e417d0eee50d36028cd9b1b02e3737a1d4d8cf88dedecb72316db0"
+   }
+  },
+  "cliffside-park-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "4add90e96866936809371aa56ff81dddc34e81dbac72b898a72a6d66f5f8002b",
+    "NoCurbRamp": "b400f68569a722aaa6dc4350bbc96ab80c2285f82357e37e0b925ae5d23bd0b5",
+    "Obstacle": "a5847c7201d34821a14b886fa9d5dfd0942b1c6e04488967f6c75711f67e1780",
+    "SurfaceProblem": "a1aba06a8d4a14ffede899e7bc8ef10b1b7d27584e8a9a7d435f8b17080e75a6",
+    "Crosswalk": "09714d4775872320178b1f71077c2009e0b9d682cdf6e92992e81090db0db79a"
+   }
+  },
+  "clifton-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "c50e9463d887723a7dfddba5baab31bb75e017db39b8bbb037652c76bd7d6177",
+    "NoCurbRamp": "208c3ccff985ebbc3dbdcd0cd5c078da14c74cd0a055bc944e5504bc009f0c8b",
+    "Obstacle": "c19fbb58fbdd9890de4c64c1a674cca0ca28112ed67f1fe81e6397f3c6111e2a",
+    "SurfaceProblem": "36e60de69a46592a74702936b6d184a6cfc9b960fb0682de8385dbe9e60f81e3",
+    "Crosswalk": "4892df09c4a3cab928c91eec29f07ed80f1ffbc8b9d97e776624ffa541f1256f"
+   }
+  },
+  "columbus-oh": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "8962ca6d4de423595788ba38eeb7483b346af46a8e4ff199e7fc510c6610b442",
+    "NoCurbRamp": "83988c52f78bed45b58496c774677460dabf524048529be6a2b7cc675a094221",
+    "Obstacle": "4aedbe2d4009d9356e82cf1662dc118d7a90ef5361a0265a2af0358fb9755826",
+    "SurfaceProblem": "1dafbc522788c0864ca7321bb620c10309852748e1891bc9078865da3d74d279",
+    "Crosswalk": "7e95d88a19b42da3cf5da2661b26fb9a2ab99893f5243583cdca8ce9135285d0"
+   }
+  },
+  "cuenca": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "9b384882475dee3b303ac9fb8266f3f4ea3f27212740bec1513fdb07403c3f52",
+    "NoCurbRamp": "c082f62f3ee6b8cf7cdad8a1bf56383013ad6af29336637c439c6c02b59baa25",
+    "Obstacle": "c8a6a2de0d945f201748221e52aa50bbaf26d26e981bbf9573e648ec81f88477",
+    "SurfaceProblem": "3484c58963ac45e63d26aa1f09587f2e49bacf3ea31279387c361b78c6dc1cd0",
+    "Crosswalk": "1765daa221b8556e25dfb4d3de40c80f96f258ea460ff009ae23d93c6d66a01a"
+   }
+  },
+  "danville-il": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "d0e2368f65321cc911f33898acee07b43a61119c3bbf5808d2c422ef2755e136",
+    "NoCurbRamp": "e23b3234402376b5e21bc6ebd972ed01370bb4511a91120783459da8a70c18cd",
+    "Obstacle": "c12cc9eaaa31a83ab0f056cdf612d28b52fc73617d28cf4821dbb06e8cb4a279",
+    "SurfaceProblem": "d4c2489cc70bce2c097aaa042714d4b0d271a67894b48c8a0f892dfe836a02e6",
+    "Crosswalk": "c54a3ff404bb2a266a53f89eee516124ca13d7303c549683bd6d4b4c1891a2f0"
+   }
+  },
+  "detroit-mi": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "5498b5e6b763eb2dfd4522c1bdd0e0c6dbb0d48c2ef948eb35550259c95fe530",
+    "NoCurbRamp": "743841e9bc989588f2c3f31b8b96841c588ca159f544dbfa8856f6ff6a2149e1",
+    "Obstacle": "ffd0517ddada7e79e6812e12d5c6168cecfc6423c98d42f6d04a15c5441cb804",
+    "SurfaceProblem": "bbba4dd328e5d30392a76e50e0a579ef5ede2af2e724fdbc8a638cf0351b0ce5",
+    "Crosswalk": "c630fc8a692ba16d5b8fa5c44040199fe2e1d9fc5fd45931759818ab2d3872b3"
+   }
+  },
+  "evansdale-ia": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "NoCurbRamp": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "Obstacle": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "SurfaceProblem": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "Crosswalk": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b"
+   }
+  },
+  "fort-wayne-in": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "5514252c9a61a6a54b7a0c5dc028e91be756fc28bbd348ba36e6c0a37f0a3cc3",
+    "NoCurbRamp": "055fe15b1d3460e29ba74b3c9d397c25219ce8e3df49d60f77f7ce6de44fe186",
+    "Obstacle": "5bb690cd86418665a2c660fc7c2e172e3cffe1c0f737f05dba43ac307f206080",
+    "SurfaceProblem": "7ffe44f86a10eae010831d1d97811acf7e6d0aa23354d3579e0c16ac2297aba6",
+    "Crosswalk": "67ee8a84c69b8a262a01e933b22768bc30f638aac1ccca239f574fd56b61a760"
+   }
+  },
+  "gainesville-fl": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "6406a8be3117c614278bde1e7e5c18cb1f3249e4c3a70ca468a1121b0ceb1b6f",
+    "NoCurbRamp": "141120a09ad3044a6e2013160a083328d20aca02dc858ca8839504711801fff0",
+    "Obstacle": "f895da6619d80e860daa725f60228a0b0199cbffbc0c0155bdb7b435d4dc631e",
+    "SurfaceProblem": "a40ebcf9a3b47800edbd7e0b8382d2287c922029463c69c35cde857bd2673c9b",
+    "Crosswalk": "cb781775f7d3ce7a9dc7162431f2244639a790e646d2d47e13142fc68ed22a9a"
+   }
+  },
+  "hackensack-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "7bddbfb258defe3959de33f596757902be12133e538650e31a30006460986595",
+    "NoCurbRamp": "d009aefe786b26384bd7ece24b2ca5353791b6f655ac590f98f2f0ec3aa5ceb0",
+    "Obstacle": "e2cd645d19c1367a6c462b67acfd3aa8ca193f8b0e437b2e9787d5217c9ba169",
+    "SurfaceProblem": "caed19e0afc8f3cb1fb50bf13d2f961bf3f0c8e63e470aaa35cca7369a800f72",
+    "Crosswalk": "2ade1c2cf2dff469cf7a015a6a20253ed390a2f85720364b514c92700223db19"
+   }
+  },
+  "houston-tx": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "f207f61b4db17bee34942463ea42a3d721994d6a02791895952237b1da63b37b",
+    "NoCurbRamp": "e06ed58783d0f49be2335156a21507f007f3174ffd6000cfc17ac15b00a40deb",
+    "Obstacle": "849916258187caaafac368d6e2d09364bfe392cc1491b3bfb36f6694e225763a",
+    "SurfaceProblem": "e2d27d9ebf124d8163ce938c1a6fe74b81f78e365f35e31c7a1e085ad42ac639",
+    "Crosswalk": "11347eee40b580c8ba17e9b316cb4a83916239a818c2b33c72a7814791b39932"
+   }
+  },
+  "juneau-ak": {
+   "rawLabels_sha256": "2ad4823d0892119f094589a2f6bdaf720e4ec14a92bbf0e6e0d930b37fadb187",
+   "validations_sha256": {
+    "CurbRamp": "bd5117ebc483d867d9c79386973a44e62f17a43e53ac60051a07dbc0ee8b706c",
+    "NoCurbRamp": "17da0f7608d7dc6a2eb16f20092d26871abcbc4be8082908efb1b8054e1ec61e",
+    "Obstacle": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "SurfaceProblem": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "Crosswalk": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b"
+   }
+  },
+  "knox-oh": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "e28e498e463e6cd5310b1352780633ffc1521c6a4740d2f519c00001c73523eb",
+    "NoCurbRamp": "de5d37e0f6bca398cf1e96320d496b3175f7764cb192d4ea774d67f0653c87a2",
+    "Obstacle": "e73266120b97c8613f8a186e2ff06d7dbb545c7ad9f4797954ac57494d2b9f1c",
+    "SurfaceProblem": "5cfb3a3059a4e84242860ea92f828dd03e3c25a7319180b9559603de1cd9890f",
+    "Crosswalk": "112ddd2d7e1a49b401f62cbf03128e4ed0528eafbb181c94e762324f4dd82fb4"
+   }
+  },
+  "la-ca": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "c71a09a4f3e2285533d7e86e1dc1532e5ce22ebeb8b3de0d96e2ed057a9c71ae",
+    "NoCurbRamp": "c7ef2b3752f6f2c1f77db964afb6555b04e9fc524616def42f1b90339a1b5b80",
+    "Obstacle": "b6c159131f95d3968965bcf4e9ed62ffc03c1b6db44e263e89586f80c5156e7c",
+    "SurfaceProblem": "12298aa260a8a7852ff9bac22b61da38a6696f52c5f8c7e059925a0117832095",
+    "Crosswalk": "7511763412ecd26877a9310e96b27d69b324aa942a72d6e03f82f88d66519f10"
+   }
+  },
+  "la-piedad": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "319972c238b4cef0856ad4e2eddc2218303694d38031371b56e1e986efa048d8",
+    "NoCurbRamp": "d961f394d3a5e5dd0d1a6de431a8201f04827a236e4c80cde3e5b3cffddd9a87",
+    "Obstacle": "cd841f64a82693ab76dc3fccf46feb9c3d4547da85d91a2d9546fbfac6343322",
+    "SurfaceProblem": "02ab6e0b2b14fcb70dde8348b8dc3859ed08fbbdbb4a62f2f2d17b125cae8622",
+    "Crosswalk": "81b4da662664aa774f947e792e9414f99f26da2692ee9d4fb7c22dcdd87ff211"
+   }
+  },
+  "laurens-ia": {
+   "rawLabels_sha256": "4b554ce1e2f9bcda630aa16691bd140deac6742661cdea8a71578a1bb3cec432",
+   "validations_sha256": {
+    "CurbRamp": "cfca668a01d1fcc8796966508e16c82f7102ec4e5dc3359b171e890ee95441b2",
+    "NoCurbRamp": "db769415c860d0e3bfcd8bead61d394fbdfcc1c99f4d702ae4ad3f91a45aa1cf",
+    "Obstacle": "badd5ef54cab6e7b3c779416634cc5d781dc47ff90b10259d223bfa6a70e0cf3",
+    "SurfaceProblem": "6babdb581f082a7386f3349d9d3db9c12122b2066fc26bd740eca85304629e62",
+    "Crosswalk": "56654a4b389558ed104086f5c5763487bbb409ff6b4910e117d988338788308c"
+   }
+  },
+  "madison-wi": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "a5274f9b975aa8b4127e1231f4bf565fb641bc93a847c3892f52029e1f669866",
+    "NoCurbRamp": "91bd03d285fcdd6c4c76510a7859e35b035bf77ca2355b28fcd389cf96e5eec5",
+    "Obstacle": "afc74b92500b3d1a5731b05192caaddf205ec4729450d3cf89e245de2f6cebd7",
+    "SurfaceProblem": "90c331eec9ceb5cbcba5d4c8be460b7b3da136635a7383d054253e93d7d1774f",
+    "Crosswalk": "62e8a161a6f7dfc1e499c1443c4eb6beeb71b2ccad1bddde61a19338ba27dd1f"
+   }
+  },
+  "maywood-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "bc6c138523bd81afdc34f22f77956c7a9e1a5de9e854c1ae273e558686eebee2",
+    "NoCurbRamp": "c3f01f0231f26e8b9d8da411f526c420e1e9624b3717eebc0b7052519de6e1e0",
+    "Obstacle": "55aac282bed493dfa4f28dd1e39282feafe96e3e155ff76f4ddef60357d929cb",
+    "SurfaceProblem": "cb1a48ee74743ef52dff5a465460de386da42ad27c5d7727a20fb5ab7bc1240f",
+    "Crosswalk": "d5131ec574229b5593cfa427f63d9f4554412d633d20363813cfb4ce2cec7123"
+   }
+  },
+  "mendota-il": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "8000def769de78eb27c84031a05dc993b7f1392e109d1246d3b809cca5262d36",
+    "NoCurbRamp": "83772a52a097c6b48278ef59483252a5cf52cee866c019e34aeb77033718d06d",
+    "Obstacle": "7955f654830f101738d31dadc60f49fd048e65e39c37de392f6a1451f5458e64",
+    "SurfaceProblem": "f575d339d22b35703861c335dfabe34ea331f87477ba992b90eb31b65052bcb0",
+    "Crosswalk": "1e16e1a41897df64b7409597a0e1008795eb5392190113effbe7c1c5fe2463c7"
+   }
+  },
+  "newberg-or": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "2ac19509a97a1d084c7dcecbe92b81073642a1666f6ad3aa7864579c2ded25bc",
+    "NoCurbRamp": "f6a54c8b110fc41081ab2419dd3f794859cc33d15d29a8166761525fcb7118a3",
+    "Obstacle": "b0f5534fdb5b540a7bef927948bca869f054089ae511b5cf13f167781dd1a53d",
+    "SurfaceProblem": "56914764f68fae56ce2885309f58eedbcbfcd2043d3d165510e15fd6f1cf48eb",
+    "Crosswalk": "e1ddebea519877bab4c8a69c8176d22bbff60644eebfa40089111c047074e3cf"
+   }
+  },
+  "newport-ky": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "4129c57530fb870dc1a0ea39a3403d00358fa8b36024273eddb6ff07d512b9e4",
+    "NoCurbRamp": "cabf2ceebde7194e3628f803ca8f5e1cdba660b16afb7b175166504d20e8d926",
+    "Obstacle": "933467bf149ac1f5386d57a436a7282955a3c59b279d433e44ea2f9c1b7f038f",
+    "SurfaceProblem": "556748d05fdb23683bacb2ce259f72a5a60fa963120571cb4a258e9847b06164",
+    "Crosswalk": "1127c38ea21aa2a07ba94e30b15b91ce8a685f7bf601cc86202d72056fa6baa8"
+   }
+  },
+  "niagara-falls-ny": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "b786d804b0da9f678c51f571992f6e9eec823e5348785d4bbd165396eb87a413",
+    "NoCurbRamp": "35b5163f7e49700ca1a4621a4374b3ee17da75f5ca75e724e37794555ae8ca6d",
+    "Obstacle": "7b87d3ebd94816181665a6b28781982a5aef398b5464893894d9e9e59751c35b",
+    "SurfaceProblem": "565f1d6dfecc255603bfb08680d54ee0da4f23b1031f46a71f2ab6de7585fd77",
+    "Crosswalk": "fd8bcde3c1124f9bc0d8c556368942a71d53768f85819b2a259a5649c9f6c141"
+   }
+  },
+  "oradell-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "fbd88e5e567a2444d4729ec0c2c2741e7728b052d23a3721a004ff78797657da",
+    "NoCurbRamp": "95b6f6836de12c98c99038500e4be437e049d6236759ed1d809d27d262b22ad5",
+    "Obstacle": "672f67cbbf545fa3f525b52090a8cc78c2eaa16f0d779663a9a87ef1b3fb415a",
+    "SurfaceProblem": "39594d7082a37cedcacb1e425749579a9ee0f7c6628f787c6c1139cd21b36233",
+    "Crosswalk": "98e4b05da34b381d432d664f8b03688c111ed14f8751089d823f4a54dbece9ab"
+   }
+  },
+  "paterson-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "301a4ae7d92a8d24062a13e363ff24d242c06dd18b70e281ecb9f4f67243a234",
+    "NoCurbRamp": "9f803d24928213340c7b19813d81bb2763b895294c24e3af25660dac73169f9b",
+    "Obstacle": "2e5dc7b0e9b1e85137e063710b477cf7efc88e9f1c3cd8b0303ead32cac81f1c",
+    "SurfaceProblem": "764f745ea925c0f300f853967cf7cc8fc25f8823798236c117f0e9dd601e9f8b",
+    "Crosswalk": "8b6c4ccc213cd113f1fe680577331fdca189203da7cf4c9422c9a0e86f99f5fb"
+   }
+  },
+  "pittsburgh-pa": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "50da826615fd876e90d954978e08a54ef11e26f056674d0b4c3157c202ddd16d",
+    "NoCurbRamp": "f6ca874b2850c75f3b2da689d217ce1851ba3bae6ea2ec3402009d9c4c4500c2",
+    "Obstacle": "78b861ff98e0a4e2dc755577f09f817a00fca7b998572884658658a2380b291b",
+    "SurfaceProblem": "35d0b1685801fc35932a442c1fe593bf8d369476e8e7838e926c1c8b0ff6f436",
+    "Crosswalk": "9da695ff647ed5cb8370d79d5484b918adaa72cddd0197c50877530ee1ae1c42"
+   }
+  },
+  "rancagua-chile": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "a1448caeb40ec01f5845794ee8f364e8bc00f48956ce78edb14f7cf128c1416f",
+    "NoCurbRamp": "9126b1c011bd68d0b30f05646307d269e43c8d7097b23bd781dbcf1f8426262e",
+    "Obstacle": "022c2cdc23ade55cfd38f50b18b5aceb4c4df9f1f917914ac749d74c645ac03a",
+    "SurfaceProblem": "96b02923830098d2e84d73c6b15f5e6d156e7a5454c36a3802c2d3ecd684fa42",
+    "Crosswalk": "470f1c7004cbadd834257ba933518be75ca2d0c8fba420a72fb23fbdaa9c29dc"
+   }
+  },
+  "richmond-va": {
+   "rawLabels_sha256": "d3490efedfcaca8dce923090ea8f881a7afb327de1f67a97939837dcf594f0a7",
+   "validations_sha256": {
+    "CurbRamp": "3cce321d907275bac470484f18448116a7c0b9d6776c795b2e099efb4c6897ad",
+    "NoCurbRamp": "3e992ce2b9172a5d338f33a1c4919476a8be83cfc2b2b2e1969bdef96aff228a",
+    "Obstacle": "e74ad5384fae512ddf188baa732e23a9e77fdd99b7cc270d7ed7ff74eaaddb08",
+    "SurfaceProblem": "a247aec927e7b7d49729a75f26841cded121f26aab6b2af2823f2da268e07776",
+    "Crosswalk": "ebe5b5a65be1070d824b680aef35d285e8ac76eb8a06e3686c0c3f3ae0c91559"
+   }
+  },
+  "rio-linda-ca": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "NoCurbRamp": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "Obstacle": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "SurfaceProblem": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b",
+    "Crosswalk": "de6eae674e6cac120f8ed9d43a7a44c8902a0dc15f1e4f8f5c4f095b8319ce8b"
+   }
+  },
+  "santiago-chile": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "08e8e9b90ab3674f2ef0d86b276db6f48c449571669b53c8f8695a6acd2db471",
+    "NoCurbRamp": "3fa1434855320728c549622f61ae4d2f6b324fca7aff4a8723bf8f5bae29e843",
+    "Obstacle": "4344c8cd7575014b08c92d52deb76247880d9b510613d91ee1c75f246442c499",
+    "SurfaceProblem": "ec43e1f9b5e4722d059a96ad451e6fff8c332896e4660c649ec96981cfbf9012",
+    "Crosswalk": "eadadb8722b6d85dda5baa2a25817e4bb6a91b7c6751fa8491210592a0360c0b"
+   }
+  },
+  "sao-paulo-brazil": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "8a653e35e4874a3feb4ffcb7bff98ffe519c83e815c0225eb909f4e8f8b37346",
+    "NoCurbRamp": "2a0894777a6705e726b9060fafded41ee564bdfa1c6ce1ea94a1137fa3612c90",
+    "Obstacle": "a33adcc303934b0b022bbf01009b14c0ab5d8f825988fe6cbf538a2f7ec2e101",
+    "SurfaceProblem": "7284bd86887cbb9c72df97e722ecc15758854d3eb8519e3355afe92c5efb7928",
+    "Crosswalk": "7ff98205fe87a8ddd5caa3ed934b4081a149af4b6195996967a53aaea2d9301d"
+   }
+  },
+  "seattle-wa": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "0d8dee27cd9120bbd83750ef6822ccef2060e77418346dd49a00870c9c637b90",
+    "NoCurbRamp": "c6e908f83af4ecff0da356db3ffd8017fc03695a4100da72b5ea2a5a637538dd",
+    "Obstacle": "467350c533d0fa3289508c7980dd324e22f097e8134cd246793552b829c40cfc",
+    "SurfaceProblem": "fbbcadace8812c61d200fda5c44810734f74940e2d68780a642aef647336af6e",
+    "Crosswalk": "6a8feeb68e1e6fe58beaa03b296f4898d5664b120f0233e6d906c3e1477ad675"
+   }
+  },
+  "spgg": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "cdc90e0d168cfac533160508e17a68b06a7900f83b295f87524db714821e86c8",
+    "NoCurbRamp": "f70ae7110badff26f663928aca7fd630699924987fb10d5d6f73809d63a1bbff",
+    "Obstacle": "fbc424b24034ea045837a2547fba2680156959942249d2a641187f091c9ddb1c",
+    "SurfaceProblem": "35895f17e2700a716238aa5435aaa1e9192076ac5cd6bc0752b2d081b93dc7ec",
+    "Crosswalk": "339d928c87bf5c383753499a9db5c60849be22c29ff2db2917b168a70d19cadb"
+   }
+  },
+  "st-louis-mo": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "8983b422e3a5f258b2b4fc3599b25a9407fff464a3c80550ebb277dd0e7a9d0b",
+    "NoCurbRamp": "2a5f744d6a271044913d8d55ba5f63b427fba0240c25b16afdbe26374fe9d5ad",
+    "Obstacle": "7807aa1a5e0d4bd2ce050901b121416c8823b50446625947b5e7a218f4b702a7",
+    "SurfaceProblem": "502b0e3bf218993974c79d18096fd9e7b86e0aef44ddbbc90071c4a159bf4082",
+    "Crosswalk": "86427505bea0679237783021676f4f3671727626bf7f98d184800b1ad35727a5"
+   }
+  },
+  "teaneck-nj": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "3c37faebc07746ee5c395a3af9326def661900b7d3cd947ba68e4a731c1ada48",
+    "NoCurbRamp": "b909a5cb1919b6bc63bf5909210670d0161678f05b8aabe25411cb41d8ac2f64",
+    "Obstacle": "52ebb8ba4a18552261af500b22eca1688dee017bf75baba44714596b5d1221a2",
+    "SurfaceProblem": "a97aaa1ff5fa41be1df778a79dfcfe9470977c4ef11f56051e7fd7e05ccb3774",
+    "Crosswalk": "18216cc0423863146999af227429aeabbf062be7dd8d87cf54ef1b38d4fa6304"
+   }
+  },
+  "tucson-az": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "ed11cc7f35a50f186f51e6b1996d7ead6a0051fcf44afa4df232f7fffee26103",
+    "NoCurbRamp": "a58c050f6bca9a7a209e7569671a303a86c2b3e3040ae0df440fe3586a14c8a9",
+    "Obstacle": "48b67447d937bf3efde7679b38ef0899d016c6c60b1d8b05ff26239ac6e4e53f",
+    "SurfaceProblem": "49e51892cc43aafe46361767bad6dfcf78ef8cc8b39ef991ab58a1535343280d",
+    "Crosswalk": "c21801f6f88a62c481f67f5f306081c5041db118e8fcbfa585ae894a9237a941"
+   }
+  },
+  "vancouver-wa": {
+   "rawLabels_sha256": "c8f04678f9d105840e0b6fec948765e1833e38fcdc0d1714f920a5d26898748d",
+   "validations_sha256": {
+    "CurbRamp": "f64bec62cf3b9faf25a0b64f7c6c122b8d512d49260713fc70040f3c5aaa5499",
+    "NoCurbRamp": "e78ba3413224e3d9387b31775232016b3cf9b6d911d7458f6b769236b9f224f4",
+    "Obstacle": "59f724addf948e2edcf5c2bb9f04b1e17acf60381d4d418aecd72db5c990f77c",
+    "SurfaceProblem": "bd60dbaf555488c1441a2c0bb1ef64bb758d054e33465145f3bb6976b7ec329f",
+    "Crosswalk": "5b637a1aef034b28d5324105c21771e293016360fd0e23d461e967e78e6cda28"
+   }
+  },
+  "virden-il": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "9d4c2776b5689c5f92c8ea02444f036835d1c8aea8ed7458261ecfc5f34b1123",
+    "NoCurbRamp": "20932b86ad3f53f2ea9aadc14e191af8fc0ee31bb42568ff37ede1e6235aae95",
+    "Obstacle": "3aaa058dc25b43b825f2cb042277b6efdad8d5f62a7379865a27515de0243a4a",
+    "SurfaceProblem": "e719476861ef8ca64929c3a1a5f96355004eba4daf80e156ac6cb5fae503a1f9",
+    "Crosswalk": "91738aaed8cf2ebf57b50ffc6960875a48b2916ed1bba4beaa93d6e13291ea7c"
+   }
+  },
+  "walla-walla-wa": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "c371f713fe05fef37b8b7dd24ffa7be198e4339053ffb94e5438bda4eb35944d",
+    "NoCurbRamp": "72c98ae2dd9afd250d22883cb261d37ec67d3c98a1c92b5c7b856a0eea1cd687",
+    "Obstacle": "3c9abbeca2b98219d163bf617754ef060ecf1216b487953ac9dd9d92672e5f8f",
+    "SurfaceProblem": "ab9de03e391489fa9f288f4829e37cb72a786bc8d2470a921618469f421cb47b",
+    "Crosswalk": "f4b25b1c446a162a404e20a2ba31fce9e4b7896bb85df95100f60f9aef66e794"
+   }
+  },
+  "waltham-ma": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "100d1a200a7736d05a8ef37edcda91e20b7a6a7565f5ed8030b9155a2fbbc8cb",
+    "NoCurbRamp": "cebead03de795c3a3cd4183e56a40e67b1bcdaa5f1701210198a3392dcaf153a",
+    "Obstacle": "9978aadc21d478f26fba215d3487a7b8c1e40652994e246b7fbb1f25ea7b2f44",
+    "SurfaceProblem": "f55669bfda96d16bd2c161bd97d4395173cc40e546f66cdf9966f25df92766d5",
+    "Crosswalk": "dccb7caed4a959eeb3805823ceace696a53739606983821763027d7f14ca86c6"
+   }
+  },
+  "washington-dc": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "56386cbaad7102bcd99b9c24b1d382520b64b6250ec0db36dadde6133b31b5f6",
+    "NoCurbRamp": "9eaf35099047a03aacf5758f9ea1c26780cd045f82626643e55e034dcb4de8b0",
+    "Obstacle": "c65ab8456cdc9c6dbde5af172fdc9a89baa30ae2a5d270e18c37090aafc06ca8",
+    "SurfaceProblem": "f16b3dc6a36d256a2b63df1f607c590cab19721b20ef95c3776eff4c042b8a0f",
+    "Crosswalk": "c9046f9e16c5a21d48a245ff0faefae3e05b283cb68073d8909960aa538c1563"
+   }
+  },
+  "west-chester-pa": {
+   "rawLabels_sha256": "33eb90e502eaceab74f0d1638d40e7ca3b0c6117d88c8ccb0c9203babb7187b0",
+   "validations_sha256": {
+    "CurbRamp": "77a5af4eb61f580b7a6c0b2630116fe73f15f70b6b2f02e568ecc64d3e3ef8ae",
+    "NoCurbRamp": "81ac1adc1df9baf385cb468f4bddfbb2dea01c80446a727dfd0b229449a1b04b",
+    "Obstacle": "3b594cd7c909774c46f7632cf85b5cb84b0f819991d97ef149ae9a7b49fbf1b1",
+    "SurfaceProblem": "d57bd3a55b3c6faeb7b248f93108dd2da1219590d92895d3e1a44fe583028a4b",
+    "Crosswalk": "46ec62abeb811ac9238d11a7fa23621f5cecc30937b42bff30927eb8e88cd1c1"
+   }
+  }
+ },
+ "pulled_at": "2026-12-24T16:06:48+00:00"
+}

@@ -835,7 +835,7 @@ python scripts/server_agree_check.py laurens --human auto --results runs/laurens
 # cities only. Counts the AI's live labels against a baseline, looks for panos sent twice, and
 # compares the AI validator's Agree votes with human votes cast before them. The alarm rules and
 # their false-alarm limit are at the top of the script; exit status 1 = an alarm, 2 = a city was
-# not read. Pass the last report's JSON as --baseline. After a send, edit the expected count first.
+# not read. Pass the last report's JSON as --baseline (it was docs/live-report/2026-12-24.json). After a send, edit the expected count first.
 # --training-lists leaves out labels the validators trained on; without it the report says so.
 python scripts/live_report.py --baseline docs/live-report/baseline.json --out docs/live-report \
     --training-lists ~/Data/sidewalk-validator-ai-retrain-2026-10/round3
