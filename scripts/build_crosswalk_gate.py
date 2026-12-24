@@ -185,21 +185,35 @@ class Segmenter:
         return xw
 
 
-def store_image(store, pano):
-    """The pano's JPEG from a local store (sharded or flat layout), or None. A file that
-    is not the whole panorama (#238) is None too, so the pano is fetched instead."""
+def store_file(store, pano_id):
+    """The pano's JPEG path in a local store (sharded or flat layout), or None."""
     if store is None:
         return None
-    pano_id = pano['panorama_id']
     for p in (Path(store) / pano_id[:2] / f'{pano_id}.jpg', Path(store) / f'{pano_id}.jpg'):
         if p.is_file():
-            im = Image.open(p)
-            if is_wrong_frame(im.size, (pano.get('width'), pano.get('height'))):
-                im.close()
-                return None
-            im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
-            return im
+            return p
     return None
+
+
+def store_wrong_frame(store, pano):
+    """Whether the store holds a file for this pano that is not the whole panorama (#238).
+    Reads the JPEG header only."""
+    p = store_file(store, pano['panorama_id'])
+    if p is None:
+        return False
+    with Image.open(p) as im:
+        return is_wrong_frame(im.size, (pano.get('width'), pano.get('height')))
+
+
+def store_image(store, pano):
+    """The pano's JPEG from a local store, or None. A file that is not the whole panorama
+    (#238) is None too, so the pano is fetched instead."""
+    p = store_file(store, pano['panorama_id'])
+    if p is None or store_wrong_frame(store, pano):
+        return None
+    im = Image.open(p)
+    im.draft('RGB', (SOURCE_W, SOURCE_W // 2))
+    return im
 
 
 def source_name(pano):
@@ -274,13 +288,17 @@ def main(argv=None):
                     e = json.loads(line)
                     cached[e['pano_id']] = e
 
-    def reusable(pid):
+    def reusable(pano):
+        pid = pano['panorama_id']
         e = cached.get(pid)
         # A pano without pixels is never reused: whether pixels can be had depends on the
         # store, --no-fetch and the source's mood, not on the pano, so every run tries again.
+        # Nor is one whose store file is a wrong frame (#238): an entry cached before that
+        # check may have been measured on it, and the entry does not say where its pixels
+        # came from.
         return (e is not None and e['points'] == points[pid] and not e.get('no_pixels')
-                and e.get('identity') == identity)
-    todo = [rec for rec in todo if not reusable(rec['pano']['panorama_id'])]
+                and e.get('identity') == identity and not store_wrong_frame(a.store, pano))
+    todo = [rec for rec in todo if not reusable(rec['pano'])]
     log(f'{results}: {len(points)} panos with Crosswalk candidates at >= {floor}; '
         f'{len(points) - len(todo)} cached, {len(todo)} to measure')
 
@@ -299,7 +317,9 @@ def main(argv=None):
                 t0 = time.time()
                 image, no_pixels, retryable = store_image(a.store, pano), None, False
                 if image is None and a.no_fetch:
-                    no_pixels = 'not in --store (--no-fetch)'   # or a wrong frame there
+                    no_pixels = ('wrong frame in --store (--no-fetch)'
+                                 if store_wrong_frame(a.store, pano)
+                                 else 'not in --store (--no-fetch)')
                 elif image is None:
                     name = source_name(pano)
                     source = get_source(name)

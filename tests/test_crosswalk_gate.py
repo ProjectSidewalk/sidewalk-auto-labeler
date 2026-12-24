@@ -463,6 +463,15 @@ def test_build_main_retries_caches_and_lists_unjudged_panos(monkeypatch, tmp_pat
     assert doc['no_pixels'] == {'G3': 'not in --store (--no-fetch)',
                                 'G4': 'not in --store (--no-fetch)'}
 
+    # #238: G1 was measured and cached above. A store file for it that is not the whole
+    # pano means that entry may have come from that file, so it is not reused.
+    bad = tmp_path / 'store' / 'G1'
+    bad.mkdir(parents=True)
+    Image.new('RGB', (10, 5)).save(bad / 'G1.jpg')
+    monkeypatch.setattr(b, 'is_wrong_frame', lambda native, recorded: native == (10, 5))
+    doc = b.main([str(path), '--store', str(tmp_path / 'store'), '--no-fetch'])
+    assert doc['no_pixels']['G1'] == 'wrong frame in --store (--no-fetch)'
+
 
 def test_a_truncated_store_file_gives_no_pixels(tmp_path):
     """#238: 13312x6656 holds the top-left tiles of a 16384x8192 pano, so its pixels sit in
