@@ -219,7 +219,7 @@ def test_the_cluster_review_bundle_lists_the_label_with_the_reason(tmp_path, mon
     assert '2 requested, 1 missing (1 not the whole panorama)' in capsys.readouterr().out
 
 
-def test_the_corner_gallery_reports_the_view_it_could_not_cut(tmp_path, capsys):
+def test_the_corner_gallery_reports_the_view_it_could_not_cut(tmp_path, monkeypatch, capsys):
     import corner_gallery as cg
     import test_corner_gallery as tcg
     unit = 'vancouver:res:n1'
@@ -237,15 +237,12 @@ def test_the_corner_gallery_reports_the_view_it_could_not_cut(tmp_path, capsys):
     cg_inputs = {n: {'path': str(tmp_path / f), 'sha256': cg.sha256_file(tmp_path / f)}
                  for n, f in (('inventory', 'inv.csv'), ('results', 'results.jsonl'))}
     (tmp_path / 'build.json').write_text(json.dumps({'inputs': cg_inputs}), encoding='utf-8')
-    load = cg.load_inventory
-    cg.load_inventory = lambda p: {'CR1': [(lat, lng, 'Available')]}
-    try:
-        cg.main(['build', '--corners-full', str(tmp_path / 'full.jsonl'), '--build-json', str(tmp_path / 'build.json'),
-                 '--targets', str(tmp_path / 'units.csv'), '--false-absences', str(tmp_path / 'fa.csv'),
-                 '--bundle', str(bundle), '--allow-population-mismatch', '--skip-aerial',
-                 '--local-panos', str(store)])
-    finally:
-        cg.load_inventory = load
+    monkeypatch.setattr(cg, 'load_inventory', lambda p: {'CR1': [(lat, lng, 'Available')]})
+    # split_figures needs pandas, which CI does not install; the build only takes two strings from it
+    monkeypatch.setitem(sys.modules, 'split_figures', types.SimpleNamespace(TILE_URL='', ATTRIBUTION=''))
+    cg.main(['build', '--corners-full', str(tmp_path / 'full.jsonl'), '--build-json', str(tmp_path / 'build.json'),
+             '--targets', str(tmp_path / 'units.csv'), '--false-absences', str(tmp_path / 'fa.csv'),
+             '--bundle', str(bundle), '--allow-population-mismatch', '--skip-aerial', '--local-panos', str(store)])
     cut = {p.name for p in (bundle / 'crops').iterdir()}
     assert cut == {'vancouver_res_n1_c0_p2.jpg', 'vancouver_res_n1_c1_p2.jpg'}
     snap = json.loads((bundle / 'snapshot.json').read_text(encoding='utf-8'))
