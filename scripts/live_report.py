@@ -73,6 +73,10 @@ FAMILY_ALPHA = 0.05
 MIN_VOTES, MIN_VOTERS = 20, 5
 VOTES_SINCE = '2026-10-28'     # the first day with votes by the round-3 validators
 
+# The types the validator assesses. Votes are pulled one type at a time: Seattle's server did not
+# answer a request for all of them within ten minutes.
+VOTE_TYPES = ('CurbRamp', 'NoCurbRamp', 'Obstacle', 'SurfaceProblem', 'Crosswalk')
+
 CITIES_URL = 'https://sidewalk-richmond.cs.washington.edu/v3/api/cities?utm_source=team'
 USER_AGENT = ('sidewalk-auto-labeler live_report '
               '(+https://github.com/ProjectSidewalk/sidewalk-auto-labeler)')
@@ -204,7 +208,7 @@ def city_votes(city, rows, trained=frozenset(), since=VOTES_SINCE):
 def get(url):
     """The body of a GET, as (text, sha256)."""
     req = urllib.request.Request(url, headers={'User-Agent': USER_AGENT})
-    with urllib.request.urlopen(req, timeout=600) as r:   # noqa: S310 (https, fixed hosts)
+    with urllib.request.urlopen(req, timeout=300) as r:   # noqa: S310 (https, fixed hosts)
         body = r.read()
     return body.decode('utf-8'), hashlib.sha256(body).hexdigest()
 
@@ -354,8 +358,14 @@ def main(argv=None):
             text, sha_l = get(f'{url}/v3/api/rawLabels?labelSource=ai&filetype=csv&utm_source=team')
             rows = [{k: r[k] for k in LABEL_FIELDS} for r in csv_rows(text, LABEL_FIELDS)]
             time.sleep(a.pause)
-            text, sha_v = get(f'{url}/v3/api/validations?filetype=csv&utm_source=team')
-            got, c, d = city_votes(city, csv_rows(text, VOTE_FIELDS), trained)
+            rows_v, sha_v = [], {}
+            for ty in VOTE_TYPES:
+                text, sha_v[ty] = get(f'{url}/v3/api/validations?labelType={ty}&filetype=csv'
+                                      '&utm_source=team')
+                rows_v += [{k: v[k] for k in VOTE_FIELDS} for v in csv_rows(text, VOTE_FIELDS)
+                           if v['label_type'] == ty]
+                time.sleep(a.pause)
+            got, c, d = city_votes(city, rows_v, trained)
         except Exception as e:   # one city's failure must be reported, not end the report
             unread.append(f'{city} ({type(e).__name__}: {e})')
             print(f'{city}: NOT READ, {e}', file=sys.stderr, flush=True)
