@@ -546,14 +546,15 @@ def test_late_sequences_read_alone_are_listed(capsys):
     """28 sequences on time hide 2 late ones (24 m) from the pooled lag, narrow interval and all."""
     frame = _frame()
     timing = _timing(_timed_records(0.0, frame, n_seq=28)
-                     + _timed_records(3.0, frame, prefix='late', n_seq=2, seed=5), frame)
+                     + _timed_records(3.0, frame, prefix='late', n_seq=2, seed=5)[1:], frame)     # lates1 is larger
     row, = timing['contributors']
     assert row['verdict'] == 'no_lag_found' and row['coverage']['sequences_read_alone'] == 30
     item, = row['disagreeing']
-    assert (item['read'], item['sequences'], item['panos_share'], item['reason']) == ('alone', 2, 0.0667, None)
-    assert 2.8 < item['lag_s'][0] <= item['lag_s'][1] < 3.2 and item['largest_sequences'] == ['lates0', 'lates1']
+    assert (item['read'], item['sequences'], item['panos_share'], item['reason']) == ('alone', 2, 0.0666, None)
+    assert 2.8 < item['lag_s'][0] <= item['lag_s'][1] < 3.2 and item['largest_sequences'] == ['lates1', 'lates0']
+    assert item['lag_s'] == sorted(row['per_sequence'][k]['lag_s'] for k in item['largest_sequences'])
     out = _lines(timing, capsys)
-    assert 'SEQUENCES TO LOOK AT in 1' in out and 'LOOK AT 2 sequence(s), 6.7% of the panos, e.g. lates0' in out
+    assert 'SEQUENCES TO LOOK AT in 1' in out and 'LOOK AT 2 sequence(s), 6.7% of the panos, e.g. lates1' in out
 
 
 def _short(records, seconds):
@@ -610,12 +611,15 @@ def test_coverage_adds_up_over_all_the_contributors_panos(capsys):
     frame = _frame()
     records = (_timed_records(0.0, frame, n_seq=6) + _short(_timed_records(0.0, frame, prefix='s', n_seq=5, seed=7), 80)
                + _timed_records(0.0, frame, prefix='line', n_seq=2, turns=False))
-    timing = _timing(records, frame)
+    unusable = _timed_records(0.0, frame, prefix='bare', n_seq=1)
+    for rec in unusable:
+        del rec['pano']['source_metadata']['computed_compass_angle']
+    timing = _timing(records + unusable, frame)
     c = timing['contributors'][0]['coverage']
     assert (c['sequences_read_alone'], c['sequences_with_turns'], c['sequences']) == (6, 11, 13)
-    assert (c['read_alone_share'], c['not_read_alone_share'], c['no_turns_share']) == (0.6667, 0.1111, 0.2222)
+    assert (c['read_alone_share'], c['not_read_alone_share'], c['no_turns_share']) == (0.6, 0.1, 0.3)
     out = _lines(timing, capsys)
-    assert 'no lag found 100%' in out and 'read alone: 6 of 13 sequences, 66.7% of the panos' in out
+    assert 'no lag found 100%' in out and 'read alone: 6 of 13 sequences, 60.0% of the panos' in out
     assert 'LOOK AT' not in out
 
 
@@ -641,6 +645,8 @@ def test_a_wide_interval_supports_a_refusal_only(monkeypatch):
     frame = _frame()
     assert _stub(monkeypatch, frame, 2.0, [0.6, 3.8])['verdict'] == 'propose_refusal'      # wholly past 0.5 s
     monkeypatch.undo()
+    assert _stub(monkeypatch, frame, -2.0, [-3.8, -0.6])['verdict'] == 'propose_refusal'   # and a lead likewise
+    monkeypatch.undo()
     small = _stub(monkeypatch, frame, 1.2, [0.6, 3.8], scale=0.2)                          # a move under 3 m
     assert small['verdict'] == 'cannot_judge' and 'wider than' in small['reason']
     monkeypatch.undo()
@@ -653,6 +659,8 @@ def test_a_sequence_with_a_wide_interval_is_not_read_alone(monkeypatch):
     row = _stub(monkeypatch, _frame(), 2.0, [1.9, 2.1], s0=(1.3, [0.6, 3.2]), s1=(1.3, [1.2, 1.4]))
     item, = _off(row, read='alone')
     assert item['largest_sequences'] == ['s1']
+    item, = _off(row, read='together')               # it is not dropped either
+    assert item['largest_sequences'] == ['s0']
     assert position_check._apart(1.1, 0.6) == position_check._apart(1.2, 0.7) == False  # noqa: E712
 
 
@@ -690,6 +698,9 @@ def test_an_early_fix_is_refused_too(capsys):
     out = capsys.readouterr().out
     line, = [ln for ln in out.splitlines() if ln.startswith('!! contributor')]
     assert 'leads' in line and str(row['ci95'][0]) in line and 'proposed' in line and 'two known' in line
+    # however small the contributor, its line is not folded into the count of small ones
+    timing['contributors'].insert(0, dict(row, contributor=2, panos=10 ** 6, verdict='no_lag_found'))
+    assert '!! contributor 1 (' in _lines(timing, capsys)
 
 
 def test_the_proposal_needs_both_a_lag_and_a_move():
