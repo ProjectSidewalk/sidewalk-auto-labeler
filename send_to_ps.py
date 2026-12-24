@@ -368,6 +368,24 @@ def split_record(data: Dict[str, Any], min_confidence: Optional[float] = None,
             for t in record_types(data)]
 
 
+class LiveLabelsConflict(ValueError):
+    """PS answered 409: the pano already holds live AI labels of the submitted type."""
+
+
+def landed_on_earlier_attempt(response: requests.Response, payload: Dict[str, Any]) -> bool:
+    """Whether PS's 409 describes exactly this payload's labels (see send_to_project_sidewalk).
+
+    Example body: {"pano_id": "abc", "label_type": "CurbRamp", "existing_label_count": 3, ...}
+    """
+    try:
+        body = response.json()
+        return (body['pano_id'] == payload['pano']['pano_id']
+                and body['label_type'] == payload.get('label_type', CURB_RAMP)
+                and body['existing_label_count'] == len(payload['labels']))
+    except (ValueError, KeyError, TypeError):
+        return False
+
+
 def send_to_project_sidewalk(
     payload: Dict[str, Any], endpoint_url: str, api_key: Optional[str] = None
 ) -> Optional[requests.Response]:
@@ -384,7 +402,17 @@ def send_to_project_sidewalk(
     Returns:
         The response object if successful, None if an error occurred. Retries up to
         MAX_ATTEMPTS times with backoff on connection errors and 5xx responses; 4xx
-        responses are treated as permanent and not retried.
+        responses are treated as permanent and not retried, with one exception:
+
+        PS answers 409 when the pano already holds live AI labels of this type
+        (SidewalkWebpage#5382, v11.19.0). If an earlier attempt of THIS call got no clear
+        answer (a timeout, a dropped connection, a proxy's 5xx), that attempt may have been
+        saved, and the 409 is how the retry finds out. When the 409 names this pano and type
+        and exactly as many labels as we sent, the 409 response is returned as a success
+        (landed_on_earlier_attempt), so the line reaches the sidecar. (requests.Response is
+        falsy for a 4xx: test the result with ``is not None``.) Any other 409 raises
+        LiveLabelsConflict: nothing was written, and resending with PS's ``overwrite`` flag
+        would retire the live labels, so this never sets it.
     """
     headers = {
         'Content-Type': 'application/json',
@@ -393,6 +421,7 @@ def send_to_project_sidewalk(
     if api_key:
         headers['Authorization'] = f'Bearer {api_key}'
 
+    unclear_attempt = False   # an earlier try may have been saved without us hearing so
     for attempt in range(1, MAX_ATTEMPTS + 1):
         try:
             response = requests.post(
@@ -405,18 +434,30 @@ def send_to_project_sidewalk(
             if response.status_code == 200:
                 return response
 
+            if (response.status_code == 409 and unclear_attempt
+                    and landed_on_earlier_attempt(response, payload)):
+                print("HTTP 409 after an unanswered attempt: PS already holds exactly these "
+                      "labels, so that attempt was saved. Counted as sent.")
+                return response
+
             # Print the error response body for diagnosis.
             try:
                 print(json.dumps(response.json(), indent=2))
             except json.JSONDecodeError:
                 print(response.text)
 
+            if response.status_code == 409:
+                raise LiveLabelsConflict("PS already holds live AI labels of this type on this "
+                                         "pano and refused the submission; nothing was written")
+
             # 4xx means the payload or auth is wrong; retrying won't help.
             if 400 <= response.status_code < 500:
                 print(f"Permanent error (HTTP {response.status_code}); not retrying.")
                 return None
+            unclear_attempt = True
 
         except requests.exceptions.RequestException as e:
+            unclear_attempt = True
             print(f"Error sending POST request (attempt {attempt}/{MAX_ATTEMPTS}): {e}")
 
         if attempt < MAX_ATTEMPTS:
@@ -2481,6 +2522,7 @@ def process_jsonl_file(
     gated_detections = {t: 0 for t in file_types if gates[t] is not None}   # issue #192
     send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
     gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
+    band_stop: Optional[str] = None           # PS refused a band on a pano that has labels
     attempted = 0          # records touched this run; what --limit caps
     limit_reached = False
     interrupted = False
@@ -2637,7 +2679,7 @@ def process_jsonl_file(
                         # Send POST request.
                         response = send_to_project_sidewalk(payload, endpoint_url, api_key)
 
-                        if response:
+                        if response is not None:   # a 409 that counts as sent is falsy
                             success_count += 1
                             sidecars[label_type].write(f"{line_number}\n")
                             sidecars[label_type].flush()
@@ -2649,9 +2691,27 @@ def process_jsonl_file(
                         error_count += 1
                         print(f"{where}: REFUSED - {e}")
 
+                    except LiveLabelsConflict as e:
+                        error_count += 1
+                        print(f"{where}: REFUSED - {e}")
+                        if max_confidence is not None:
+                            # A band adds labels to panos that already hold some, which PS
+                            # refuses pano by pano (v11.19.0+). Going on would land it only on
+                            # the panos that had none, and never complete.
+                            band_stop = (
+                                f"{where}: {e}. A band adds labels to panos that already have "
+                                f"some, and PS has refused that since v11.19.0 "
+                                f"(SidewalkWebpage#5382). Do not resend it with overwrite=true: "
+                                f"that retires the pano's higher-confidence labels and leaves "
+                                f"only the band. Lines already sent are in the sidecar.")
+                            break
+
                     except Exception as e:
                         error_count += 1
                         print(f"{where}: Unexpected error - {e}")
+
+                if band_stop:
+                    break
 
     except IOError as e:
         print(f"Error reading file: {e}")
@@ -2717,6 +2777,8 @@ def process_jsonl_file(
         raise SystemExit(130)
     if gate_stop:
         raise ValueError(f"stopped: {gate_stop}")
+    if band_stop:
+        raise ValueError(f"stopped: {band_stop}")
 
 
 def main() -> None:

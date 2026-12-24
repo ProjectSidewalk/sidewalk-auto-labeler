@@ -605,6 +605,18 @@ present, `null` for legacy records. Places, artworks, neighbors, street names, a
 building levels stay JSONL-only. Mapillary/Panoramax blobs go unchanged.
 `check_source_metadata_size` refuses an over-cap record before its POST (not sidecar'd).
 
+**The server refuses duplicates too.** Since SidewalkWebpage v11.19.0 (SidewalkWebpage#5382) a
+submission with labels gets a 409, and nothing is written, when the pano already holds live AI
+labels of that type. The body carries `pano_id`, `label_type` and `existing_label_count`.
+`send_to_project_sidewalk` treats a 409 as sent only when an earlier attempt of the same call got
+no clear answer (timeout, dropped connection, 5xx) and the body matches the pano, type and label
+count just sent: that attempt was saved. Any other 409 is an error for that line. A **band** adds
+labels to panos that already hold some, so the server refuses it pano by pano; the first 409 stops
+the run. PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent
+that way would delete the higher-confidence labels it was meant to sit beside. The labeler never
+sends the flag. The local guards below still matter: they catch a wrong file before any POST, and
+a pano whose labels were all deleted by hand is not protected by the 409.
+
 Resume state is a `<file>.submitted` sidecar of **line numbers**, which silently stops
 describing the campaign if the JSONL is edited, if the sidecar is lost (deleted, or a run
 moved to a second machine), or if the same file is pointed at a second server — the first

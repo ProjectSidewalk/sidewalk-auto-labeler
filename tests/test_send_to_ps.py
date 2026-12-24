@@ -1631,3 +1631,78 @@ def test_live_city_guard_reads_a_partial_campaign_by_its_sidecar(tmp_path):
     Path(f"{newer}.submitted").unlink()
     with pytest.raises(ValueError, match=r"partial here \(1 of 3 lines\).*sidecar.*missing"):
         send_to_ps.check_live_positions(tmp_path / "a.jsonl", PROD)
+
+
+# ---- PS's 409 for a pano that already holds live AI labels (SidewalkWebpage#5382)
+
+def _response(status, body):
+    import requests
+    r = requests.Response()
+    r.status_code, r._content = status, json.dumps(body).encode()
+    return r
+
+
+def _posts(monkeypatch, answers):
+    """Make requests.post give these answers in turn (an exception is raised)."""
+    calls, queue = [], list(answers)
+
+    def post(url, json=None, headers=None, timeout=None):
+        calls.append(json)
+        answer = queue.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(send_to_ps.requests, "post", post)
+    monkeypatch.setattr(send_to_ps.time, "sleep", lambda s: None)
+    return calls
+
+
+def _conflict(count, pano_id="PID", label_type="CurbRamp"):
+    return _response(409, {"status": "Error", "message": "m", "pano_id": pano_id,
+                           "label_type": label_type, "existing_label_count": count})
+
+
+def _one_line(tmp_path):
+    path = tmp_path / "results.jsonl"
+    path.write_text(json.dumps(main.build_output_line(make_process_result(), make_provenance()))
+                    + "\n", encoding="utf-8")
+    payload = send_to_ps.transform_record(json.loads(path.read_text(encoding="utf-8")))
+    return path, payload["pano"]["pano_id"], len(payload["labels"])
+
+
+def test_409_after_a_timeout_means_the_first_attempt_was_saved(tmp_path, monkeypatch):
+    path, pid, n = _one_line(tmp_path)
+    assert n
+    calls = _posts(monkeypatch, [send_to_ps.requests.exceptions.ReadTimeout("slow"),
+                                 _conflict(n, pid)])
+    send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
+    assert len(calls) == 2
+    assert send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted") == {1}
+
+
+@pytest.mark.parametrize("answers", [
+    lambda pid, n: [_conflict(n, pid)],                                       # no earlier attempt
+    lambda pid, n: [send_to_ps.requests.exceptions.ReadTimeout("slow"),
+                    _conflict(n + 1, pid)],                                   # other labels
+    lambda pid, n: [_response(502, {}), _conflict(n, pid, "Crosswalk")],      # other type
+])
+def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, answers):
+    path, pid, n = _one_line(tmp_path)
+    calls = _posts(monkeypatch, answers(pid, n))
+    send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
+    assert not send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
+    assert "already holds live AI labels" in capsys.readouterr().out
+    assert all("overwrite" not in c for c in calls)
+
+
+def test_a_band_stops_at_the_first_409(tmp_path, monkeypatch):
+    path = _banded_jsonl(tmp_path, 6)
+    ok = SimpleNamespace(status_code=200, ok=True, text="")
+    with monkeypatch.context() as m:
+        m.setattr(send_to_ps, "send_to_project_sidewalk", lambda *a, **k: ok)
+        send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai", min_confidence=0.55)
+    calls = _posts(monkeypatch, [_conflict(1)] * 6)
+    with pytest.raises(ValueError, match="overwrite=true"):
+        send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai",
+                                      min_confidence=0.3, max_confidence=0.55)
+    assert len(calls) == 1
