@@ -1,0 +1,105 @@
+{
+  "run_name": "teaneck_gsv_xwalk",
+  "created_at": "2026-12-09T01:14:28+00:00",
+  "source_geojson": "/gscratch/makelab/jfroehli/sidewalk-auto-labeler/xwalk_gsv_20261208/teaneck_gsv_xwalk_2026-12.geojson",
+  "area_hash": "a6550ad8d0fcb6a976d4028fa656935a0b5743f995f7b577766fc2d40bd4ec37",
+  "input_geojson_type": "FeatureCollection",
+  "imagery_source": "gsv",
+  "model_id": "rampnet-crosswalk@ebad379b5f7c",
+  "model_training_date": "11-09-2026",
+  "api_version": "1.0.0",
+  "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+  "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4",
+  "label_types": [
+    "Crosswalk"
+  ],
+  "models": {
+    "Crosswalk": {
+      "model_id": "rampnet-crosswalk@ebad379b5f7c",
+      "model_training_date": "11-09-2026",
+      "api_version": "1.0.0",
+      "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+      "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4",
+      "detection_decode": "argmax",
+      "detection_border": "keep",
+      "detection_storage_floor": 0.05
+    }
+  },
+  "detection_storage_floor": null,
+  "max_peaks_per_pano": 50,
+  "detection_decode": null,
+  "detection_border": null,
+  "thin_spacing_m": null,
+  "streetlevel_version": "0.12.10",
+  "runs": [
+    {
+      "started_at": "2026-12-09T01:14:28+00:00",
+      "finished_at": "2026-12-09T01:43:39+00:00",
+      "panos_found_in_area": 2710,
+      "processed": 2704,
+      "skipped": 0,
+      "failed": 6,
+      "scan": "fresh",
+      "scan_scanned_at": "2026-12-09T01:14:28+00:00",
+      "scan_age_hours": 0.0,
+      "processing_concurrency": 50,
+      "thin_spacing_m": null,
+      "panos_before_thinning": 2710,
+      "model": {
+        "model_id": "rampnet-crosswalk@ebad379b5f7c",
+        "model_training_date": "11-09-2026",
+        "api_version": "1.0.0",
+        "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+        "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+      },
+      "models": {
+        "Crosswalk": {
+          "model_id": "rampnet-crosswalk@ebad379b5f7c",
+          "model_training_date": "11-09-2026",
+          "api_version": "1.0.0",
+          "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+          "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+        }
+      }
+    },
+    {
+      "started_at": "2026-12-09T01:43:39+00:00",
+      "finished_at": "2026-12-09T01:49:50+00:00",
+      "panos_found_in_area": 449,
+      "processed": 335,
+      "skipped": 114,
+      "failed": 0,
+      "phase": "gap_fill",
+      "model": {
+        "model_id": "rampnet-crosswalk@ebad379b5f7c",
+        "model_training_date": "11-09-2026",
+        "api_version": "1.0.0",
+        "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+        "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+      },
+      "models": {
+        "Crosswalk": {
+          "model_id": "rampnet-crosswalk@ebad379b5f7c",
+          "model_training_date": "11-09-2026",
+          "api_version": "1.0.0",
+          "model_repo": "unpublished:RampNet#274/crosswalk_s4",
+          "model_revision": "sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4"
+        }
+      }
+    }
+  ],
+  "camera_height": {
+    "implausible": 6,
+    "measured": 2709,
+    "synthetic_ground": 324
+  },
+  "position_check": {
+    "checked_at": "2026-12-09T01:50:23Z",
+    "results_sha256": "b8539570d4f8f764e748b570c5ac0ac06d66c5a7e9e131bea2228589815817aa",
+    "submitted_field": null,
+    "flagged": 0,
+    "both_off": 0,
+    "rule": "paired-unsigned-v1 (issue #62)",
+    "panos_not_near_a_street": 37
+  }
+}

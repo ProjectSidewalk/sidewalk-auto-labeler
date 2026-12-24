@@ -1,0 +1,116 @@
+{
+ "city": "st-louis",
+ "seed": 20261208,
+ "low": 2000,
+ "high": 4000,
+ "cell_m": 500.0,
+ "regions_url": "https://sidewalk-st-louis.cs.washington.edu/v3/api/regions",
+ "regions_sha256": "fad261c2aaa2ce6853330d403d2f8eec2f158597f08fade965b98093d854d3df",
+ "region_ids": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8,
+  9,
+  10,
+  11,
+  12,
+  13,
+  14
+ ],
+ "order": [
+  9,
+  3,
+  11,
+  1,
+  14,
+  6,
+  10,
+  12,
+  5,
+  4,
+  2,
+  13,
+  8,
+  7
+ ],
+ "steps": [
+  {
+   "region_id": 9,
+   "name": "Ward 9",
+   "panos": 11574,
+   "tile_count": 178,
+   "scanned_at": "2026-12-08T21:03:06+00:00",
+   "zoom": 17,
+   "scan_json_sha256": "3ad090657bbde001111280186893fbffb801866bb8f1577236379823a65f9b87",
+   "taken": "cells",
+   "grid": {
+    "cell_m": 500.0,
+    "origin_lng": -90.2756889,
+    "origin_lat": 38.61829247,
+    "dlon": 0.005748667238526023,
+    "dlat": 0.004523249502442555,
+    "cells_with_panos": 43,
+    "seed": 20261217
+   },
+   "cells": [
+    {
+     "row": 1,
+     "col": 2,
+     "panos": 421
+    },
+    {
+     "row": 6,
+     "col": 4,
+     "panos": 290
+    },
+    {
+     "row": 4,
+     "col": 3,
+     "panos": 461
+    },
+    {
+     "row": 5,
+     "col": 0,
+     "panos": 27
+    },
+    {
+     "row": 1,
+     "col": 0,
+     "panos": 122
+    },
+    {
+     "row": 3,
+     "col": 5,
+     "panos": 375
+    },
+    {
+     "row": 4,
+     "col": 6,
+     "panos": 43
+    },
+    {
+     "row": 2,
+     "col": 3,
+     "panos": 609
+    }
+   ],
+   "cumulative": 2348
+  }
+ ],
+ "cumulative_sum": 2348,
+ "area_scan_panos": 2348,
+ "area_scan": {
+  "tile_count": 90,
+  "scanned_at": "2026-12-08T21:03:11+00:00",
+  "zoom": 17,
+  "scan_json_sha256": "a8cbe4d13c4a2c9aa6b0e955d25b33f4a14078471b9b0f4d190adf9ddac6e93b"
+ },
+ "area_geojson": "st-louis_gsv_xwalk_2026-12.geojson",
+ "area_geojson_sha256": "c7d1e547a953ba14b431eba2473da6c67bb68cab870b2cdb2fce5c2f9a31a8db",
+ "area_km2_approx": 1.33
+}

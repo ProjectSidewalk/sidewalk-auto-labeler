@@ -1,0 +1,436 @@
+{
+ "baseline_recall": [
+  63,
+  110
+ ],
+ "grid": [
+  {
+   "r": 0.01,
+   "S": 0.1,
+   "static_labels": 144,
+   "agree_suppressed": 2,
+   "roof_caught": 34,
+   "roof": 53,
+   "disagree_caught": 37,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.01,
+   "S": 0.15,
+   "static_labels": 106,
+   "agree_suppressed": 1,
+   "roof_caught": 33,
+   "roof": 53,
+   "disagree_caught": 35,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.01,
+   "S": 0.2,
+   "static_labels": 64,
+   "agree_suppressed": 0,
+   "roof_caught": 24,
+   "roof": 53,
+   "disagree_caught": 26,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.01,
+   "S": 0.3,
+   "static_labels": 37,
+   "agree_suppressed": 0,
+   "roof_caught": 13,
+   "roof": 53,
+   "disagree_caught": 13,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.015,
+   "S": 0.1,
+   "static_labels": 210,
+   "agree_suppressed": 6,
+   "roof_caught": 38,
+   "roof": 53,
+   "disagree_caught": 41,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.015,
+   "S": 0.15,
+   "static_labels": 133,
+   "agree_suppressed": 2,
+   "roof_caught": 33,
+   "roof": 53,
+   "disagree_caught": 35,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.015,
+   "S": 0.2,
+   "static_labels": 89,
+   "agree_suppressed": 0,
+   "roof_caught": 33,
+   "roof": 53,
+   "disagree_caught": 35,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.015,
+   "S": 0.3,
+   "static_labels": 75,
+   "agree_suppressed": 0,
+   "roof_caught": 33,
+   "roof": 53,
+   "disagree_caught": 35,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.02,
+   "S": 0.1,
+   "static_labels": 533,
+   "agree_suppressed": 29,
+   "roof_caught": 40,
+   "roof": 53,
+   "disagree_caught": 51,
+   "marks_hit_after": 62,
+   "marks_lost": 1,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.02,
+   "S": 0.15,
+   "static_labels": 312,
+   "agree_suppressed": 14,
+   "roof_caught": 39,
+   "roof": 53,
+   "disagree_caught": 41,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.02,
+   "S": 0.2,
+   "static_labels": 242,
+   "agree_suppressed": 12,
+   "roof_caught": 35,
+   "roof": 53,
+   "disagree_caught": 37,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  },
+  {
+   "r": 0.02,
+   "S": 0.3,
+   "static_labels": 135,
+   "agree_suppressed": 2,
+   "roof_caught": 33,
+   "roof": 53,
+   "disagree_caught": 35,
+   "marks_hit_after": 63,
+   "marks_lost": 0,
+   "preds_not_in_run": 0
+  }
+ ],
+ "chosen": {
+  "r": 0.01,
+  "S": 0.1,
+  "static_labels": 144,
+  "agree_suppressed": 2,
+  "roof_caught": 34,
+  "roof": 53,
+  "disagree_caught": 37,
+  "marks_hit_after": 63,
+  "marks_lost": 0,
+  "preds_not_in_run": 0
+ },
+ "Q": 0.3,
+ "juneau_seq_max_share": [
+  [
+   0.759,
+   29,
+   "GoPro Max | tdbowthorpe_AKDOT"
+  ],
+  [
+   0.656,
+   32,
+   "GoPro Max | tdbowthorpe_AKDOT"
+  ],
+  [
+   0.429,
+   36,
+   "GoPro Max | kinneyeng"
+  ],
+  [
+   0.3,
+   20,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.208,
+   48,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.167,
+   42,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.163,
+   44,
+   "GoPro Max | kinneyeng"
+  ],
+  [
+   0.158,
+   38,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.158,
+   19,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.147,
+   34,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.115,
+   79,
+   "GoPro Max | kinneyeng"
+  ],
+  [
+   0.085,
+   94,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.073,
+   55,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.0,
+   92,
+   "Trimble mx7 | rking"
+  ],
+  [
+   0.0,
+   90,
+   "Trimble mx7 | rking"
+  ]
+ ],
+ "juneau_by_rig": {
+  "Trimble mx7 | rking": {
+   "panos": 4845,
+   "labels": 3287,
+   "per100": 67.8,
+   "static": 62,
+   "static_share": 0.019,
+   "sequences": 34,
+   "seq_breaker_eligible": 26,
+   "seq_tripped": 0,
+   "labels_in_tripped": 0,
+   "held_either": 62,
+   "remaining": 3225,
+   "remaining_per100": 66.6
+  },
+  "GoPro Max | kinneyeng": {
+   "panos": 253,
+   "labels": 151,
+   "per100": 59.7,
+   "static": 18,
+   "static_share": 0.119,
+   "sequences": 5,
+   "seq_breaker_eligible": 5,
+   "seq_tripped": 1,
+   "labels_in_tripped": 28,
+   "held_either": 31,
+   "remaining": 120,
+   "remaining_per100": 47.4
+  },
+  "GoPro Max | tdbowthorpe_AKDOT": {
+   "panos": 235,
+   "labels": 141,
+   "per100": 60.0,
+   "static": 64,
+   "static_share": 0.454,
+   "sequences": 2,
+   "seq_breaker_eligible": 2,
+   "seq_tripped": 2,
+   "labels_in_tripped": 141,
+   "held_either": 141,
+   "remaining": 0,
+   "remaining_per100": 0.0
+  }
+ },
+ "by_class": {
+  "Agree": {
+   "n": 208,
+   "static": 2,
+   "in_tripped_seq": 24,
+   "static_but_mly_corroborated": 2
+  },
+  "capture-car roof": {
+   "n": 52,
+   "static": 34,
+   "in_tripped_seq": 34,
+   "static_but_mly_corroborated": 0
+  },
+  "brick/paver sidewalk": {
+   "n": 40,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "fence/tree shadows": {
+   "n": 11,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "stairs": {
+   "n": 6,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "parking-lot / access-aisle stripes": {
+   "n": 5,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "Unsure": {
+   "n": 4,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "turn lane": {
+   "n": 4,
+   "static": 1,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "other road markings (chalk/paint, bike lane)": {
+   "n": 4,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "curb ramp": {
+   "n": 3,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "driveway crossing": {
+   "n": 3,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "(no comment)": {
+   "n": 2,
+   "static": 2,
+   "in_tripped_seq": 2,
+   "static_but_mly_corroborated": 0
+  },
+  "other car roof": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "reflection in a window": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "placement off the crosswalk": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "median": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "fence": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "unvoted": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  },
+  "plain sidewalk": {
+   "n": 1,
+   "static": 0,
+   "in_tripped_seq": 0,
+   "static_but_mly_corroborated": 0
+  }
+ },
+ "weighted_static_rule": {
+  "precision": 0.725,
+  "ci": [
+   0.647,
+   0.795
+  ],
+  "real_kept": 0.957,
+  "ci_real": [
+   0.89,
+   1.0
+  ],
+  "labels_kept": 3435,
+  "n_sample": 79
+ },
+ "vote_counts_static_rule": {
+  "agree_kept": 206,
+  "agree": 208,
+  "disagree_kept": 99,
+  "disagree": 136
+ },
+ "weighted_as_sent": {
+  "precision": 0.722,
+  "ci": [
+   0.644,
+   0.785
+  ],
+  "real_kept": 1.0,
+  "ci_real": [
+   1.0,
+   1.0
+  ],
+  "labels_kept": 3579,
+  "n_sample": 79
+ }
+}

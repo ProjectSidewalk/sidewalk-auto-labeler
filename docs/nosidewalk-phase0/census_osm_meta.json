@@ -1,0 +1,74 @@
+{
+ "laurens-ia": {
+  "bbox_s_w_n_e": [
+   42.840455999999996,
+   -94.857501,
+   42.854282000000005,
+   -94.83799511
+  ],
+  "osm_ways_with_tags": 166,
+  "footway_ways": 40,
+  "footway_sidewalk_ways": 38,
+  "osm_base": "2026-12-11T18:43:06Z"
+ },
+ "rio-linda-ca": {
+  "bbox_s_w_n_e": [
+   38.668704999999996,
+   -121.48052945,
+   38.7057841,
+   -121.4378483
+  ],
+  "osm_ways_with_tags": 964,
+  "footway_ways": 51,
+  "footway_sidewalk_ways": 30,
+  "osm_base": "2026-12-11T18:59:35Z"
+ },
+ "mendota-il": {
+  "bbox_s_w_n_e": [
+   41.517549949999996,
+   -89.14274714,
+   41.57030385,
+   -89.0646043
+  ],
+  "osm_ways_with_tags": 521,
+  "footway_ways": 39,
+  "footway_sidewalk_ways": 34,
+  "osm_base": "2026-12-11T19:00:36Z"
+ },
+ "teaneck-nj": {
+  "bbox_s_w_n_e": [
+   40.86043049,
+   -74.03664224,
+   40.91755397,
+   -73.98811415
+  ],
+  "osm_ways_with_tags": 5125,
+  "footway_ways": 1280,
+  "footway_sidewalk_ways": 386,
+  "osm_base": "2026-12-11T19:18:46Z"
+ },
+ "seattle-wa": {
+  "bbox_s_w_n_e": [
+   47.50935609,
+   -122.42037090000001,
+   47.719899520000006,
+   -122.248356
+  ],
+  "osm_ways_with_tags": 173523,
+  "footway_ways": 85041,
+  "footway_sidewalk_ways": 68386,
+  "osm_base": "2026-12-11T19:20:50Z"
+ },
+ "washington-dc": {
+  "bbox_s_w_n_e": [
+   38.8126125,
+   -77.1181857,
+   38.995731,
+   -76.875596
+  ],
+  "osm_ways_with_tags": 172187,
+  "footway_ways": 61818,
+  "footway_sidewalk_ways": 39455,
+  "osm_base": "2026-12-11T20:19:05Z"
+ }
+}

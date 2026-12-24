@@ -1,0 +1,231 @@
+city_id,tag,count
+washington-dc,ends abruptly,3
+seattle-wa,street has no sidewalks,25439
+seattle-wa,other side has a sidewalk,4590
+seattle-wa,shared pedestrian/car space,2758
+seattle-wa,gravel/dirt road,2449
+seattle-wa,ends abruptly,2276
+seattle-wa,covered walkway,37
+seattle-wa,pedestrian lane marking,10
+columbus-oh,street has no sidewalks,6072
+columbus-oh,other side has a sidewalk,1327
+columbus-oh,ends abruptly,1170
+columbus-oh,shared pedestrian/car space,228
+columbus-oh,gravel/dirt road,57
+columbus-oh,covered walkway,1
+cdmx,street has no sidewalks,2872
+cdmx,other side has a sidewalk,1327
+cdmx,ends abruptly,860
+cdmx,gravel/dirt road,858
+cdmx,shared pedestrian/car space,433
+cdmx,pedestrian lane marking,2
+spgg,street has no sidewalks,2916
+spgg,ends abruptly,1268
+spgg,gravel/dirt road,1257
+spgg,other side has a sidewalk,1027
+spgg,shared pedestrian/car space,279
+spgg,pedestrian lane marking,1
+pittsburgh-pa,street has no sidewalks,1692
+pittsburgh-pa,other side has a sidewalk,627
+pittsburgh-pa,ends abruptly,603
+pittsburgh-pa,shared pedestrian/car space,184
+pittsburgh-pa,gravel/dirt road,92
+pittsburgh-pa,covered walkway,2
+newberg-or,street has no sidewalks,3144
+newberg-or,other side has a sidewalk,1840
+newberg-or,ends abruptly,476
+newberg-or,shared pedestrian/car space,10
+newberg-or,gravel/dirt road,6
+chicago-il,street has no sidewalks,6075
+chicago-il,other side has a sidewalk,2785
+chicago-il,ends abruptly,1843
+chicago-il,shared pedestrian/car space,571
+chicago-il,gravel/dirt road,480
+chicago-il,covered walkway,7
+chicago-il,pedestrian lane marking,6
+amsterdam,street has no sidewalks,2327
+amsterdam,other side has a sidewalk,824
+amsterdam,shared pedestrian/car space,286
+amsterdam,ends abruptly,176
+amsterdam,gravel/dirt road,42
+la-piedad,street has no sidewalks,23
+la-piedad,ends abruptly,20
+la-piedad,gravel/dirt road,14
+la-piedad,other side has a sidewalk,8
+la-piedad,shared pedestrian/car space,4
+oradell-nj,street has no sidewalks,2293
+oradell-nj,ends abruptly,130
+oradell-nj,other side has a sidewalk,91
+oradell-nj,gravel/dirt road,74
+oradell-nj,shared pedestrian/car space,39
+auckland,other side has a sidewalk,70
+auckland,ends abruptly,54
+auckland,street has no sidewalks,49
+auckland,shared pedestrian/car space,26
+cuenca,street has no sidewalks,152
+cuenca,ends abruptly,104
+cuenca,gravel/dirt road,37
+cuenca,other side has a sidewalk,36
+cuenca,shared pedestrian/car space,9
+burnaby,street has no sidewalks,3958
+burnaby,other side has a sidewalk,2111
+burnaby,shared pedestrian/car space,1103
+burnaby,ends abruptly,695
+burnaby,gravel/dirt road,588
+burnaby,covered walkway,7
+burnaby,pedestrian lane marking,5
+teaneck-nj,street has no sidewalks,1692
+teaneck-nj,ends abruptly,431
+teaneck-nj,other side has a sidewalk,429
+teaneck-nj,shared pedestrian/car space,295
+teaneck-nj,gravel/dirt road,25
+teaneck-nj,covered walkway,21
+teaneck-nj,pedestrian lane marking,3
+walla-walla-wa,street has no sidewalks,6361
+walla-walla-wa,other side has a sidewalk,1872
+walla-walla-wa,ends abruptly,789
+walla-walla-wa,shared pedestrian/car space,410
+walla-walla-wa,gravel/dirt road,176
+st-louis-mo,street has no sidewalks,10332
+st-louis-mo,other side has a sidewalk,8645
+st-louis-mo,ends abruptly,2179
+st-louis-mo,shared pedestrian/car space,352
+st-louis-mo,gravel/dirt road,68
+st-louis-mo,pedestrian lane marking,37
+st-louis-mo,covered walkway,3
+la-ca,ends abruptly,1
+la-ca,other side has a sidewalk,1
+mendota-il,street has no sidewalks,2657
+mendota-il,ends abruptly,330
+mendota-il,other side has a sidewalk,198
+mendota-il,shared pedestrian/car space,73
+mendota-il,gravel/dirt road,31
+mendota-il,pedestrian lane marking,2
+knox-oh,street has no sidewalks,11611
+knox-oh,other side has a sidewalk,358
+knox-oh,ends abruptly,156
+knox-oh,shared pedestrian/car space,70
+knox-oh,gravel/dirt road,32
+cliffside-park-nj,other side has a sidewalk,4
+cliffside-park-nj,ends abruptly,3
+cliffside-park-nj,street has no sidewalks,1
+blackhawk-hills-il,street has no sidewalks,20
+blackhawk-hills-il,other side has a sidewalk,10
+blackhawk-hills-il,gravel/dirt road,7
+west-chester-pa,street has no sidewalks,68
+west-chester-pa,ends abruptly,32
+west-chester-pa,other side has a sidewalk,25
+west-chester-pa,gravel/dirt road,2
+danville-il,street has no sidewalks,4679
+danville-il,other side has a sidewalk,850
+danville-il,ends abruptly,377
+danville-il,gravel/dirt road,39
+danville-il,shared pedestrian/car space,10
+danville-il,pedestrian lane marking,1
+detroit-mi,ends abruptly,6
+detroit-mi,other side has a sidewalk,5
+detroit-mi,gravel/dirt road,4
+detroit-mi,street has no sidewalks,1
+hackensack-nj,street has no sidewalks,31
+hackensack-nj,ends abruptly,27
+hackensack-nj,other side has a sidewalk,15
+hackensack-nj,gravel/dirt road,12
+hackensack-nj,shared pedestrian/car space,9
+clifton-nj,street has no sidewalks,54
+clifton-nj,ends abruptly,7
+clifton-nj,other side has a sidewalk,3
+clifton-nj,shared pedestrian/car space,3
+maywood-nj,street has no sidewalks,783
+maywood-nj,other side has a sidewalk,210
+maywood-nj,ends abruptly,100
+maywood-nj,shared pedestrian/car space,6
+maywood-nj,gravel/dirt road,4
+madison-wi,street has no sidewalks,183
+madison-wi,ends abruptly,22
+madison-wi,other side has a sidewalk,8
+madison-wi,gravel/dirt road,3
+madison-wi,pedestrian lane marking,1
+niagara-falls-ny,other side has a sidewalk,50
+niagara-falls-ny,street has no sidewalks,45
+niagara-falls-ny,ends abruptly,15
+niagara-falls-ny,gravel/dirt road,1
+chandigarh-india,gravel/dirt road,257
+chandigarh-india,too dirty/cluttered,55
+chandigarh-india,ends abruptly,50
+chandigarh-india,street has no sidewalks,31
+chandigarh-india,pedestrian lane marking,10
+chandigarh-india,shared pedestrian/car space,9
+chandigarh-india,other side has a sidewalk,5
+rancagua-chile,gravel/dirt road,5
+rancagua-chile,ends abruptly,4
+rancagua-chile,other side has a sidewalk,4
+rancagua-chile,street has no sidewalks,3
+vancouver-wa,street has no sidewalks,95
+vancouver-wa,other side has a sidewalk,6
+vancouver-wa,gravel/dirt road,6
+vancouver-wa,ends abruptly,5
+vancouver-wa,shared pedestrian/car space,1
+santiago-chile,other side has a sidewalk,6
+santiago-chile,street has no sidewalks,4
+santiago-chile,ends abruptly,2
+santiago-chile,shared pedestrian/car space,1
+tucson-az,street has no sidewalks,337
+tucson-az,shared pedestrian/car space,177
+tucson-az,ends abruptly,131
+tucson-az,gravel/dirt road,129
+tucson-az,other side has a sidewalk,90
+paterson-nj,other side has a sidewalk,374
+paterson-nj,ends abruptly,307
+paterson-nj,street has no sidewalks,284
+paterson-nj,shared pedestrian/car space,170
+paterson-nj,gravel/dirt road,91
+paterson-nj,pedestrian lane marking,30
+richmond-va,street has no sidewalks,4
+richmond-va,ends abruptly,1
+richmond-va,gravel/dirt road,1
+fort-wayne-in,street has no sidewalks,101
+fort-wayne-in,ends abruptly,16
+fort-wayne-in,other side has a sidewalk,6
+virden-il,street has no sidewalks,106
+virden-il,ends abruptly,77
+virden-il,gravel/dirt road,21
+virden-il,shared pedestrian/car space,18
+virden-il,other side has a sidewalk,9
+virden-il,pedestrian lane marking,3
+gainesville-fl,street has no sidewalks,6627
+gainesville-fl,other side has a sidewalk,1368
+gainesville-fl,ends abruptly,159
+gainesville-fl,gravel/dirt road,127
+gainesville-fl,shared pedestrian/car space,2
+gainesville-fl,pedestrian lane marking,1
+sao-paulo-brazil,shared pedestrian/car space,7
+sao-paulo-brazil,street has no sidewalks,3
+sao-paulo-brazil,other side has a sidewalk,2
+sao-paulo-brazil,ends abruptly,2
+sao-paulo-brazil,gravel/dirt road,1
+waltham-ma,street has no sidewalks,168
+waltham-ma,ends abruptly,141
+waltham-ma,other side has a sidewalk,28
+waltham-ma,shared pedestrian/car space,9
+waltham-ma,gravel/dirt road,9
+waltham-ma,pedestrian lane marking,1
+houston-tx,street has no sidewalks,146
+houston-tx,ends abruptly,125
+houston-tx,other side has a sidewalk,108
+houston-tx,gravel/dirt road,18
+houston-tx,shared pedestrian/car space,8
+newport-ky,street has no sidewalks,17
+newport-ky,other side has a sidewalk,7
+newport-ky,ends abruptly,2
+newport-ky,shared pedestrian/car space,2
+bayonne-fr,other side has a sidewalk,4
+bayonne-fr,ends abruptly,1
+laurens-ia,street has no sidewalks,653
+laurens-ia,other side has a sidewalk,140
+laurens-ia,ends abruptly,113
+laurens-ia,shared pedestrian/car space,4
+laurens-ia,gravel/dirt road,2
+rio-linda-ca,other side has a sidewalk,5
+rio-linda-ca,street has no sidewalks,4
+rio-linda-ca,ends abruptly,4
+rio-linda-ca,gravel/dirt road,1
