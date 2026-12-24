@@ -1,0 +1,56 @@
+{
+ "config_sha256": {
+  "flash/p1": "387fa888e1a6d796410980f09d8b93b5cbc93563290434e799867aae9a61078b",
+  "flash/p2": "20f5fd461b7fe297ba56bcbea98d606ed13df15ddbdc2ae358b48cb2963dc13a",
+  "neon/p1": "665a4c3b91450f218f2f365d4cdb05da57ba72a1bcec914b260d585f0ecdaea9",
+  "neon/p2": "4d9520495a6d33510703062301ca5270a524d3882acfc05f54085a3f03281231"
+ },
+ "exploratory_if_better": false,
+ "n_dev_common_observed": 90,
+ "n_dev_faces": 91,
+ "primary": "neon/p1",
+ "prompt_sha256": {
+  "p1": "b6e9c757cf43a874dce5a3d4488f11033bd0ef900d8e26982711d228e27e72ab",
+  "p2": "f8dd6f8162222568ecf600ddeb7c541a43ad6d1c8d723d8eadeec5757cbbfd7d"
+ },
+ "second": "flash/p1",
+ "table": {
+  "flash/p1": {
+   "common_auc_w": 0.975335,
+   "common_disc_auc": 0.862245,
+   "coverage": 0.989011,
+   "own_auc_w": 0.975335,
+   "own_disc_auc": 0.862245
+  },
+  "flash/p2": {
+   "common_auc_w": 0.973766,
+   "common_disc_auc": 0.859694,
+   "coverage": 0.989011,
+   "own_auc_w": 0.973766,
+   "own_disc_auc": 0.859694
+  },
+  "neon/p1": {
+   "common_auc_w": 0.985762,
+   "common_disc_auc": 0.880102,
+   "coverage": 0.989011,
+   "own_auc_w": 0.985762,
+   "own_disc_auc": 0.880102
+  },
+  "neon/p2": {
+   "common_auc_w": 0.976207,
+   "common_disc_auc": 0.857143,
+   "coverage": 0.989011,
+   "own_auc_w": 0.976207,
+   "own_disc_auc": 0.857143
+  }
+ },
+ "target_recall": 0.67,
+ "tau": 0.0575,
+ "tau_second": 0.02,
+ "taus": {
+  "flash/p1": 0.02,
+  "flash/p2": 0.02,
+  "neon/p1": 0.0575,
+  "neon/p2": 0.05
+ }
+}

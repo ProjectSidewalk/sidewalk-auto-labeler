@@ -385,6 +385,67 @@ roll quoted from earlier has the other sign); `fuse_sites` has `--apply-pose roa
 `backfill_metadata.py --pose` fills old files. The in-place backfill of submitted files and the pano-only
 push to PS are deliberately manual (see the backfill command block).
 
+**Extent fusion (`ground_grid.py`)** — shared by the Crosswalk and NoSidewalk work (designed 2026-12-12 by the
+two sessions, approved by Jon). Point fusion above fits a curb ramp, which every view sees as one point. It does
+not fit a 10–15 m crossing band, where each view aims at a different part of the paint: on the Richmond and
+Petersburg count pages every lost crossing was a grouping loss, not a detector miss. Nor does it fit a block face
+where the sidewalk ends partway, which a single answer per side turns into "present". `ground_grid.py` (numpy plus
+`geo`, no second geodesy) puts every view's evidence on the ground and accumulates it in a dense local grid,
+1 m cells by default, in overlapping 400 m tiles:
+
+- **Layers.** `observed` (some view looked at the cell and could have seen the label), `evidence[channel]`
+  (named channels sharing one `observed`: `crosswalk_paint`, `sidewalk_present`, later `worn_path`), `n_panos`
+  and `support[channel]`. Readouts use `evidence / observed`. Counting views that looked and saw nothing is what
+  fades a look-alike seen from one angle, and what tells NoSidewalk's "absent" from "never seen".
+- **Inputs.** `footprint_from_mask` (per-pixel probabilities over the equirect, or a scalar),
+  `footprint_from_points` (detector peaks, optionally smeared along an axis, plus the pano's visible ground as
+  observation) and `footprint_from_view` (one value over a perspective view's ground, for per-view
+  classifiers). Samples are uniform on the ground, raycast by `geo.detection_ground_point` (flat, pose not
+  applied), and splatted as Gaussians with geo's along/cross sigmas, so far views blur. The rig mask and a range
+  gate remove ground from observation entirely.
+- **Combination.** Max over samples within a view. Within a pano, each cell takes the view with the highest
+  `observed` together with that view's channels, never a per-layer max, which would pair one view's evidence
+  with another's observation. Panos add, so one pano's many views cannot outvote other panos. Weights are never
+  normalised away, and each pano's capture date is kept for newest-wins readouts.
+- **Reference geometry.** `RefSegments` (OSM or inventory polylines) gives, vectorised over a grid, the segment,
+  along-segment `s` (global to the segment), side, signed offset `d` and road direction. `side_profiles` stitches
+  tiles into one 1-D profile per (segment, side), counting each tile's core only.
+- **Crosswalk readout.** `readout_crossings`: cells at or above a ratio, with support from at least two panos
+  (or one strong one), form 4-connected bands. A band spanning two road legs is split by nearest segment. Each
+  band becomes one crossing: an evidence-weighted centroid, principal axis and length, and a PS hand-off pixel in
+  the nearest supporting pano (`geo.ground_point_to_pano`). PS's own 10 m server clustering is not changed.
+- **NoSidewalk readout** (`side_intervals.py`, #220). The teacher checks (PR #230, PR #231) found per-view
+  answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
+  `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
+  absent; an observed bin is absent when its `sidewalk_present` ratio (evidence / observed over the bin's cells,
+  pooled over panos) is under `tau` by more than `RATIO_TIE_EPS` = 1e-12 (`ratio_is_absent`; a ratio equal to
+  `tau` is present, so float rounding cannot decide one: 0.28 is one of Sonnet's answer levels, PR #234). `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
+  tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
+  here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
+  0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but
+  only when each of the two runs next to the gap holds at least `min_merge_share` (0.5, provisional) of (its
+  absent metres + the gap's observed metres). Each gap is judged on its two neighbours alone, so the result does
+  not depend on the segment's vertex order, and scattered blips never chain into a mostly-present interval;
+  an interval needs at least 10 m of *absent* bins. At exactly half the rule still merges: 1 m absent / 1 m
+  present alternating reads as one interval with a mean ratio near 0.5. Unobserved gap bins do not count against
+  a merge, so an interval over sparse views can be mostly unknown: read its `observed_m`. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
+  an `anchor_s` (the absent bin nearest its middle) and a PS hand-off pixel at that anchor. Hand-off candidates
+  are only the panos that observed a cell of the anchor bin (`PanoRecord.observed_cells`, recorded by
+  `add_pano`); one whose own answer there was absent (own evidence / observed below `tau`) wins, then the newest
+  capture (a sidewalk may have been built since), then the nearest, within 15 m. The hand-off reports
+  `own_absent`; it is False when only observers that did not answer absent are in range. `ground_grid.strip_cells`
+  is the one cell selection both `side_profiles` and the hand-off use. Whether recency should also enter the evidence is open (PR 233).
+  Each side gets a verdict: `unobserved` (under half its profile observed), `absent` (absent is at least 80% of
+  observed length: the full/partial tier of PR #231's `docs/nosidewalk-claude-rural.md`), `partial` or
+  `present`. An `absent` side always has an interval (`from_verdict` when no run met the rules); an
+  `unobserved` side may carry intervals, each judged on its own bins. Profile end bins pool the cells beyond the
+  segment's ends (`side_profiles` clamps `s`), so `s1` can pass the segment's length by up to a bin. Defaults
+  are untuned; changing one needs a pre-registered test.
+
+Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
+road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
+scoring. Tests: `tests/test_ground_grid.py`, `tests/test_side_intervals.py`.
+
 **GSV depth (`depth.py`, `scripts/harvest_depth.py`)** — issues #40/#41. `depth.py` (repo
 root, stdlib-only like `geo.py`) parses GSV's depth payload, which is **not a raster**: it
 is a list of `{normal, distance}` planes plus one plane index per pixel, and streetlevel
@@ -627,6 +688,92 @@ over the lines the record covers; or `{overridden, reason}` under `--no-crosswal
 verdicts differ anywhere in the lines the file had at the last record write, sent or not
 (decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
+
+**Review sheets (`scripts/review_sheet.py`, `scripts/tilt_review_sheet.py`)** — issue #222. A page module for blind, by-eye rating of image cards (dev only, nothing is sent).
+
+**Module.** `scripts/review_sheet.py` (`build_card_sheet`, `items_sha`, `pano_script`),
+`scripts/review_sheet.js` and `scripts/review_sheet_page.html` build one self-contained page
+of image cards to rate. Pages open from disk, where ES module imports do not load, so the JS,
+the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
+pinned by sha256) are inlined at build time. Python renders the cards: every string is
+escaped except three trusted HTML inputs, `intro_html`, the optional `reference_html` (a
+collapsible section, open by default) and a card's optional `aside_html` (the minimap of #220's stretch sheet,
+PR #236); placeholders are filled in one pass, and the embedded JSON
+escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
+JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
+
+**Storage.** `reviewsheet:<sheet>:<items_sha>` holds `{cards: {id: {verdict, note,
+looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
+`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex. A sheet may pass a `bind`
+string, mixed into the hash with the ids, so ratings made under one rater, rubric or image set
+never load into a page built on another (#220's stretch sheet binds the rater, the rubric's
+sha256, `cards.json`'s and `images.sha256`'s; not the commit, so a page rebuilt after a code
+fix keeps its ratings). The hash itself cannot be supplied by the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
+a clear, against what the rater sees) and queued; every save replays the queue on the stored
+value, so two tabs keep each other's cards, and the queue clears only when a write succeeds.
+After a failed save nothing unsaved is lost: the next change, another tab's storage event and a
+write that works again all keep it. A stored value that cannot be read is copied to
+`<key>:corrupt-<time>` (once per distinct value) before anything is written, and if that copy
+fails nothing is written and a banner says so. Work stored under another item list (and backups) is offered for
+download on load; nothing is ever deleted. Slider values are per sheet
+(`reviewsheet-adjust:<sheet>`, through the vendored class's storage argument), and the
+number-key preference is shared (`reviewsheet-prefs`).
+
+**Export.** The seven keys of the NoSidewalk export on #221 (`sheet`, `items_sha256_16`,
+`exported_at`, `image_adjustments`, `review_notes`, `verdicts`, `cards`); a card has `verdict`,
+`note`, `looked_around`, plus `adjust` only when it was rated with a slider off its default.
+In module-built sheets `items_sha256_16` hashes item ids; in the frozen NoSidewalk export it
+hashes card numbers 1 to 58. The NoSidewalk sheet keeps its own page and key and is never
+migrated.
+
+**Behaviour.** Verdicts are toggle buttons (`aria-pressed`): arrow keys never change one,
+clicking the chosen one again clears it, and rating by click never moves focus. A digit sets a
+verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
+the zoom view and Esc closes it. A digit acts only on the card holding focus or the zoom view's
+card, never a remembered one, so it cannot change a hidden card; clicking anywhere in a card
+focuses it. Keys are ignored in text entry, with modifiers, on repeat and when shortcuts are
+off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
+digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
+and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
+siblings of the viewer element, so their keys never reach Pannellum. With `level_grid` a
+CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
+look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
+wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
+not checked against stored ones: if a sheet renames a verdict without `verdict_aliases`, stored
+cards keep the old value, still count as decided (counted, hidden by a hide pass, skipped by Next
+undecided) with no button pressed, and export it unchanged (review N7). With `verdict_aliases`
+every read of stored or earlier work maps old values to new, the card keeps `verdict_was` until
+it is rated again, and the export carries the map as `verdict_aliases`; the storage key is
+unchanged, because it hashes item ids, not verdicts. The reference section folds away on load
+once there is saved work.
+
+**Several photos per card (#220).** A card may give `views` (photos, each with alt, caption, and
+optional look-around yaw and pitch, marks and pins) instead of one image, plus `aside_html`. Each
+photo is a button with a numbered badge, its caption tied by `aria-describedby`; marks are a
+static SVG overlay (`aria-hidden`; a dark `rs-mk-case` under a coloured `rs-mk-top` layer per
+polyline, so they read on any ground), toggled by Show marks or `m`. The zoom view opens on the
+photo clicked, `[` and `]` step through the photos (held at the ends), and with `look_on_demand`
+the look-around loads only on Look around or `L` (Shift or not; named as a capital L because a
+lower-case l reads as the digit 1). Pins are Pannellum hot spots drawn as always-visible text
+labels. A step or the look toggle keeps focus on the control used; closing returns focus to the
+photo that opened the view; on a look-on-demand sheet focus goes to the zoom heading until a
+look-around is loaded. A sheet that passes none of these options gets the page it had before.
+Not modelled: prefill from
+an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
+
+**Tilt sheet (#223).** `scripts/tilt_review_sheet.py`, a binary fallen-rig check (looks fine /
+clearly tilted or broken / can't tell; the earlier three-level answers are aliased): over-tilt census, placeholder panos
+(`geo.is_placeholder_pose`, which avoids acos's rounding floor near level) drawn by sequence
+with inclusion weights, level (< 15 deg) and high-SfM-tilt (15-40 deg) ordinary-pose controls
+(neither has a known answer: both are scored by their recorded SfM tilt band, and the high band
+tests whether SfM tilt shows in the image at all), and
+`selection.json` recording the run records drawn from; every pick is a seeded sha256
+ranking per run, sequence and pano, so excluding a pano changes only its own sequence's pick.
+Cards show four level views with plumb lines (`level_grid_strip`), and a reference strip rolls
+one non-card panorama by known angles in the same rendering; its degree mapping is the rubric.
+The reference panorama is not a card, but two cards come from its Mapillary sequence
+(`REFERENCE_SEQUENCE`; the same rig on the same drive, both over 250 m away): the analysis
+flags them, since the strip shows that rig level. Commands: [commands.md](commands.md#review-sheets-shared-module-and-the-tilt-sheet).
 
 ## Output format notes
 
