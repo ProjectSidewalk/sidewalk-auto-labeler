@@ -9,6 +9,7 @@ import pytest
 
 import detectors
 import main
+import position_check
 import send_to_ps
 from conftest import make_process_result, make_provenance
 
@@ -2128,6 +2129,9 @@ def test_a_sidecar_line_added_without_its_newline_refuses(tmp_path, monkeypatch,
             with pytest.raises(ValueError, match=message):
                 send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=ignore_guard)
         assert sent == [] and sidecar.read_bytes() == text.encode()
+        if "?" in text:                              # as send_to_ps.py read it before the mark
+            with pytest.raises(ValueError):
+                position_check._read_sidecar(sidecar)
         send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
         assert "PID2" in capsys.readouterr().out
 
