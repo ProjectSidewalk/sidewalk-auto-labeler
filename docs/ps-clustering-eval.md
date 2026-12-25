@@ -932,6 +932,54 @@ there is.
 
 ## Step 2: Vancouver (run 2026-09-28): the gate stopped, then an amended scope was scored
 
+> **Correction (2026-12-24, [#255](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/255)):
+> the live Vancouver labels hold 1,357 duplicates.** 1,357 spots carry two identical AI labels each
+> (same pano, pixel, confidence and position): 2,714 labels on 710 panos. The provenance gate's
+> report counted them, but this section did not take them out. The first copies are 1,357 of the
+> first 1,360 labels sent, so an interrupted send that was restarted is the likely cause (inferred
+> from ids and times; no send log survives). Two labels by one user on one pano never share a
+> cluster, so the two copies always sit in different clusters, usually at the same point, and read
+> as fragmentation. Every arm below that is built from the live labels holds both copies. The
+> offline arms (one record per pano) do not.
+>
+> **No conclusion and no default changes.** The duplicates raise the split rate of every
+> live-label arm by 0.013 to 0.024. The arms keep their order, except that two arms tied on split
+> rate, `ps_citywide @ 7.5 m` and `fusion_server+attach` (2.6 m), swap by less than 0.001. Fusion still reads more fragmented than the server rule on
+> the pre-registered proxy (0.393 against 0.239 at 5 m, ratio 1.64; it was 0.420 against 0.274,
+> ratio 1.53).
+>
+> The arms were re-run with and without the extra copy of each pair, on labels, clusters and
+> inventory pulled on 2026-12-24 and the same rebuilt run. Compare the last two numbers in a cell;
+> the first also differs by three months of server and inventory changes. Each cell is
+> published / with duplicates / without:
+>
+> | arm, server placement | clusters | near 5 m | inventory split r5 |
+> |---|---|---|---|
+> | deployed (a) | 18,684 / 17,675 / 17,452 | 0.352 / 0.294 / 0.275 | 0.196 / 0.153 / 0.140 |
+> | ps @ 7.5 m | 17,451 / 17,433 / 17,060 | 0.274 / 0.273 / 0.239 | 0.138 / 0.137 / 0.113 |
+> | ps_citywide @ 7.5 m | 17,310 / 17,310 / 16,937 | 0.261 / not re-run | 0.127 / 0.127 / 0.103 |
+> | fusion_server (2.6 m) | 18,424 / 18,424 / 18,018 | 0.420 / 0.420 / 0.393 | 0.205 / 0.205 / 0.184 |
+> | fusion_server+attach (2.6 m) | 16,109 / 16,109 / 15,748 | 0.310 / 0.310 / 0.278 | 0.127 / 0.127 / 0.104 |
+> | fusion_server (2.5 m) (b) | 18,484 / 18,463 / 18,055 | 0.408 / 0.406 / 0.379 | 0.201 / 0.199 / 0.177 |
+> | fusion_server+attach (2.5 m) (b) | 16,171 / 16,150 / 15,787 | 0.294 / 0.292 / 0.259 | 0.120 / 0.118 / 0.094 |
+>
+> (a) "Without" drops the extras from the clusters as served; it is not what the server would hold
+> after re-clustering. The served clusters changed between the two pulls, so do not read the fall
+> from the published row as an effect of the duplicates. (b) The published frame is `auto`, which put every pano at 2.5 m. `auto` itself
+> needs the run's depth index, which was not at hand, so this is a constant 2.5 m: close, not
+> identical.
+>
+> On one label set (the `mapped` table below; 2.5 m) the split rates fall from 0.163 / 0.090 to
+> 0.139 / 0.065 at raycast placement and from 0.096 / 0.160 to 0.072 / 0.137 at server placement
+> (`ps @ 7.5 m` / `fusion_server`, with to without). Each arm still reads lowest in the frame it
+> clusters in.
+>
+> **Not re-run:** the `per-pano` frame, the placeable-member column of (b), and sections (a), (c) and
+> (d). In (c), the two extras that carry a vote are both Agree, so the 0.971 anchor does not move.
+> The provenance gate still fails: 201 of the 11,187 unmatched labels are extras, which leaves the
+> Arm S share at about 0.825. The tables below are left as published. Pairs, every
+> scored row, and how to reproduce: [`docs/data/vancouver_dups/`](data/vancouver_dups/README.md).
+
 Issue [#56](https://github.com/ProjectSidewalk/sidewalk-auto-labeler/issues/56). The runbook above
 was followed through step 4. **The gate returned STOP, and Arm Z, run after it, failed too.** Depth,
 fusion and the benchmark bundle do not depend on the gate, so they were run. On 2026-09-29 the
@@ -1143,6 +1191,8 @@ what the tables below compare against.
 
 #### (b) Fragmentation proxy (the confirmatory test)
 
+*Includes 1,357 duplicate labels; see the 2026-12-24 correction at the top of Step 2.*
+
 Share of an arm's clusters with another cluster of the same arm within r, clusters at the
 mean of their labels' server positions. 2.6 m frame for the fusion arms, from
 `runs/vancouver/ps_clustering_eval/arms.csv` (`near5`, `near7_5`, `near12_5`,
@@ -1209,6 +1259,8 @@ label for label (0.733). Richmond read 0.996 and Laurens 0.945, but the ceiling 
 `ps_repro` itself reproduces only 0.765 of `deployed`.
 
 #### Inventory placement (descriptive; `inventory_clustering.py score vancouver`)
+
+*Includes 1,357 duplicate labels; see the 2026-12-24 correction at the top of Step 2.*
 
 Visible pool 10,685 of 11,355 ramps within 20 m of one of the run's 28,830 panos; r = 5 m.
 The split rate depends on the placement frame, and which arm reads lower depends on it too.
@@ -1332,6 +1384,9 @@ Every number above that
 scores fragmentation depends on where a cluster is placed (the Vancouver split rates move from
 0.255 / 0.200 / 0.092 in the raycast frame to 0.196 / 0.138 / 0.201 / 0.120 at server placement;
 the Vancouver section's all-label table, after PR #118's re-score).
+Those rates include the 1,357 duplicate labels in the 2026-12-24 correction above. The sampled bundle
+is almost clear of them: one of its 80 units (`vancouver:art:000008`) holds four pairs among its 16
+labels, and in that unit the two copies of a label will count as one ramp split in two.
 RampNet#224 replaces placement with membership: reviewers correct seeded clusters one
 intersection or mid-block window at a time, producing a label -> ramp assignment on the frozen
 label pull, so every arm scores against the same answer with no radius or camera height. The
