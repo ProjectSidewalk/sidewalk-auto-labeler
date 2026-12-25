@@ -649,6 +649,12 @@ aside", never delete. `--ignore-submission-guard` overrides all of it, for a cas
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.
+A line that PS took but the sidecar could not (a full disk) would be sent again by the next
+run, so the sidecar is tried before every POST, and any failed write to it stops the run. If
+the line had already landed, the exit message names it and the sidecar to add it to by hand,
+and the record counts it, so a re-run refuses until that is done. A sidecar whose last line
+has no newline is refused: `12` may be the start of `123`. If the record cannot be written, its
+text is printed to be saved by hand, since a re-run with nothing left to send never writes it.
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
 the number the sidecar holds for it. `append_check` proves that byte-for-byte — the record's

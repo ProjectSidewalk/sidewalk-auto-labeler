@@ -7,7 +7,6 @@ unchanged" is a byte comparison, not a reading of the diff. Torch-free; nothing 
 """
 import io
 import json
-import os
 import shutil
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
@@ -71,10 +70,7 @@ def test_curbramp_only_campaign_is_byte_identical_to_main(tmp_path, monkeypatch)
     sent, dry, sidecar, record = _golden_campaign(tmp_path, monkeypatch.setattr)
     assert sent == json.loads((FIXTURES / "curbramp_only.payloads.json").read_text(encoding="utf-8"))
     assert dry == (FIXTURES / "curbramp_only.dryrun.txt").read_text(encoding="utf-8")
-    # The sidecar is written in text mode, so today's bytes end lines with os.linesep; the
-    # fixture is stored LF (.gitattributes) and compared in the platform's own line ending.
-    expected = (FIXTURES / "curbramp_only.submitted").read_bytes()
-    assert sidecar == expected.replace(b"\n", os.linesep.encode())
+    assert sidecar == (FIXTURES / "curbramp_only.submitted").read_bytes()    # LF everywhere
     assert record == (FIXTURES / "curbramp_only.submission.json").read_bytes()
 
 
@@ -230,6 +226,31 @@ def test_resume_after_a_half_sent_line_sends_only_the_missing_type(tmp_path, mon
     sent = _capture(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [("MT1", XWALK)]
+
+
+def test_a_sent_type_that_cannot_be_recorded_names_its_own_sidecar(tmp_path, monkeypatch):
+    """Mistakes: naming the whole-line sidecar, POSTing the line's other type after the stop,
+    or crediting the unrecorded line to every type, which would never send that other type."""
+    path = _two_type_file(tmp_path)
+    sent = _capture(monkeypatch)
+
+    def full(sidecar, line_number):
+        raise OSError(28, "No space left on device")
+    with monkeypatch.context() as disk:
+        disk.setattr(send_to_ps, "mark_submitted", full)
+        with pytest.raises(ValueError, match=rf"type-{XWALK}\.submitted.*holding only 1\."):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["label_type"] for p in sent] == [XWALK]
+    assert {t: s["submitted_lines"] for t, s in _state(tmp_path)["types"].items()} == {XWALK: 1}
+
+    sidecar = tmp_path / f"results.jsonl.type-{XWALK}.submitted"
+    sidecar.write_text("1", encoding="utf-8")                # added by hand, without its newline
+    with pytest.raises(ValueError, match=rf"type-{XWALK}\.submitted ends in '1'"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    sidecar.write_text("1\n", encoding="utf-8")
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [
+        ("MT1", XWALK), ("MT1", "CurbRamp"), ("MT2", XWALK), ("MT2", "CurbRamp")]
 
 
 def test_a_lost_type_sidecar_is_refused_like_a_lost_sidecar(tmp_path, monkeypatch):

@@ -25,7 +25,7 @@ import os
 import socket
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, Set, Union
 from pathlib import Path
@@ -513,11 +513,63 @@ def send_to_project_sidewalk(
 
 
 def load_submitted_lines(sidecar_path: Path) -> Set[int]:
-    """Loads the set of already-submitted line numbers from the sidecar file."""
+    """Loads the set of already-submitted line numbers from the sidecar file. A last line with
+    no newline is not counted: it may be the first digits of a longer number (torn_tail)."""
     if not sidecar_path.exists():
         return set()
     with open(sidecar_path, 'r', encoding='utf-8') as f:
-        return {int(line) for line in f if line.strip()}
+        return {int(line) for line in f if line.strip() and line.endswith('\n')}
+
+
+def torn_tail(sidecar_path: Path) -> str:
+    """The sidecar's last line when no newline ends it, else ''. A full disk can leave "12" of
+    "123", which would read as another line; the next append would run onto it as well."""
+    if not sidecar_path.exists():
+        return ''
+    return sidecar_path.read_bytes().rpartition(b'\n')[2].decode('utf-8', 'replace').strip()
+
+
+def check_sidecar_whole(sidecar_path: Path) -> None:
+    """Refuse (ValueError) a sidecar whose last line is torn (torn_tail)."""
+    tail = torn_tail(sidecar_path)
+    if tail:
+        raise ValueError(
+            f"{sidecar_path.name} ends in '{tail}' with no newline: a full disk cut that line "
+            f"short, or it was added by hand. Lines are sent in file order, so it should be the "
+            f"next line sent after the number above it. If '{tail}' is that whole number, add "
+            f"the newline; if it is only its first digits, complete it. Do not delete the file.")
+
+
+def open_sidecar(sidecar_path: Path):
+    """The sidecar, open for appending. Unbuffered, so a failed write is seen at once and
+    nothing is left over to be written when the file closes."""
+    return open(sidecar_path, 'ab', buffering=0)
+
+
+def _append_whole(sidecar, data: bytes) -> int:
+    """Append `data`, whole or not at all: after a failed or partial write the file is cut back
+    to where it was. Returns the size it had before; raises OSError if nothing was added."""
+    size = os.fstat(sidecar.fileno()).st_size
+    try:
+        if sidecar.write(data) != len(data):
+            raise OSError("only part of the line was written")
+    except OSError:
+        os.ftruncate(sidecar.fileno(), size)
+        raise
+    return size
+
+
+def check_sidecar_writable(sidecar, line_number: int) -> None:
+    """Raise OSError if the sidecar cannot take this line: write as many bytes as it needs, all
+    newlines (which a reader skips), and cut them off again. Asked before every POST, because
+    a pano that was sent and not written down is one a later run sends again."""
+    size = _append_whole(sidecar, b'\n' * len(f"{line_number}\n"))
+    os.ftruncate(sidecar.fileno(), size)
+
+
+def mark_submitted(sidecar, line_number: int) -> None:
+    """Record one line number in the sidecar. Raises OSError if it was not recorded."""
+    _append_whole(sidecar, f"{line_number}\n".encode())
 
 
 SUBMISSION_RECORD_SUFFIX = ".submission.json"
@@ -1991,6 +2043,14 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
     return " ".join(notes) or None
 
 
+class RecordNotWritten(Exception):
+    """The submission record could not be written; `text` is what it should hold."""
+
+    def __init__(self, text: str, error: OSError):
+        super().__init__(str(error))
+        self.text = text
+
+
 def write_submission_record(record_path: Path, input_file: Path, digest: str, total_lines: int,
                             total_bytes: int, submitted_lines: Set[int], endpoint_url: str,
                             min_confidence: float, previous: Dict[str, Any],
@@ -2244,11 +2304,16 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     # Written whole-or-not-at-all: a crash mid-write would leave a truncated file, and an
     # unreadable record refuses the next run (load_submission_record). LF regardless of
     # platform, since the file is committed.
+    text = json.dumps(record, indent=2) + "\n"
     tmp_path = record_path.with_name(record_path.name + ".tmp")
-    with open(tmp_path, 'w', encoding='utf-8', newline='\n') as f:
-        json.dump(record, f, indent=2)
-        f.write("\n")
-    os.replace(tmp_path, record_path)
+    try:
+        with open(tmp_path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+        os.replace(tmp_path, record_path)
+    except OSError as e:
+        with suppress(OSError):     # a full disk can refuse this too
+            tmp_path.unlink(missing_ok=True)
+        raise RecordNotWritten(text, e) from e
 
 
 def process_jsonl_file(
@@ -2434,6 +2499,11 @@ def process_jsonl_file(
     # band campaign, lines already handled by that band - sent, or empty and skipped).
     sidecar_path = sidecar_path_for(file_path, min_confidence, max_confidence)
     submitted_lines = load_submitted_lines(sidecar_path)
+
+    if not dry_run:
+        for path in ([sidecar_path] if not multi_type else
+                     [path for _, _, path in type_states.values()]):
+            check_sidecar_whole(path)
 
     # ...and check it still describes this file and this endpoint. A dry run POSTs nothing
     # and writes nothing, so it is exempt from all of it (it must stay usable on a stale
@@ -2621,6 +2691,10 @@ def process_jsonl_file(
     send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
     gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
     band_stop: Optional[str] = None           # PS refused a band on a pano that has labels
+    sidecar_stop: Optional[str] = None        # a line could not be recorded in the sidecar
+    unrecorded: Optional[tuple] = None        # (type, line) PS took and the sidecar did not
+    read_stop: Optional[str] = None           # the file (or a sidecar) could not be opened/read
+    record_stop: Optional[str] = None         # the submission record could not be written
     attempted = 0          # records touched this run; what --limit caps
     limit_reached = False
     interrupted = False
@@ -2655,10 +2729,10 @@ def process_jsonl_file(
             if dry_run:
                 sidecars = {}
             elif multi_type:
-                sidecars = {t: stack.enter_context(open(path, 'a', encoding='utf-8'))
+                sidecars = {t: stack.enter_context(open_sidecar(path))
                             for t, (_, _, path) in type_states.items()}
             else:
-                sidecars = {None: stack.enter_context(open(sidecar_path, 'a', encoding='utf-8'))}
+                sidecars = {None: stack.enter_context(open_sidecar(sidecar_path))}
             f_sidecar = sidecars.get(None)
             for line_number, line in enumerate(file, 1):
                 line = line.strip()
@@ -2759,10 +2833,16 @@ def process_jsonl_file(
                             # Nothing in the band for this pano: the server already has it as
                             # "checked", so no POST - but the band's sidecar still marks the
                             # line handled, or the band could never be recorded as complete.
-                            empty_band_count += 1
                             if not dry_run:
-                                f_sidecar.write(f"{line_number}\n")
-                                f_sidecar.flush()
+                                try:
+                                    mark_submitted(f_sidecar, line_number)
+                                except OSError as e:
+                                    sidecar_stop = (
+                                        f"line {line_number} could not be marked done in "
+                                        f"{sidecar_path.name} ({e}). It has nothing in the band "
+                                        f"and was not sent. Free the disk, then re-run.")
+                                    break
+                            empty_band_count += 1
                             continue
 
                         # Refuse here, before any POST (and in a dry run too, so it shows up
@@ -2773,6 +2853,16 @@ def process_jsonl_file(
                             print(json.dumps(payload, indent=2))
                             success_count += 1
                             continue
+
+                        try:
+                            check_sidecar_writable(sidecars[label_type], line_number)
+                        except OSError as e:
+                            sidecar_stop = (
+                                f"before sending line {line_number}: the sidecar cannot be "
+                                f"written ({e}), so a sent line could not be recorded. This line "
+                                f"was not sent, and every line sent is recorded. Free the disk, "
+                                f"then re-run.")
+                            break
 
                         # Send POST request.
                         response = send_to_project_sidewalk(payload, endpoint_url, api_key)
@@ -2787,13 +2877,27 @@ def process_jsonl_file(
                                 "in a band that does not show the band's labels were saved")
 
                         if response is not None:   # a 409 that counts as sent is falsy
+                            success_count += 1
+                            try:
+                                mark_submitted(sidecars[label_type], line_number)
+                            except OSError as e:
+                                unrecorded = (label_type, line_number)
+                                path = (sidecar_path if label_type is None
+                                        else type_states[label_type][2])
+                                tail = torn_tail(path)
+                                sidecar_stop = (
+                                    f"{where} WAS SENT and saved by the server, but could not be "
+                                    f"recorded in {path} ({e}). Before re-running: free the "
+                                    f"disk, open that file"
+                                    + (f", delete its incomplete last line '{tail}'" if tail
+                                       else "")
+                                    + f" and add a new last line holding only {line_number}. "
+                                      f"Without it, a re-run could send this pano twice.")
+                                break
                             if getattr(response, 'status_code', None) == 409:
                                 print(f"{where}: HTTP 409 after an unanswered attempt, naming "
                                       f"this pano, type and label count: taken as that "
                                       f"attempt having been saved. Counted as sent.")
-                            success_count += 1
-                            sidecars[label_type].write(f"{line_number}\n")
-                            sidecars[label_type].flush()
                         else:
                             error_count += 1
                             print(f"{where}: Failed to send POST request")
@@ -2821,12 +2925,11 @@ def process_jsonl_file(
                         error_count += 1
                         print(f"{where}: Unexpected error - {e}")
 
-                if band_stop:
+                if band_stop or sidecar_stop:
                     break
 
-    except IOError as e:
-        print(f"Error reading file: {e}")
-        return
+    except OSError as e:
+        read_stop = f"error opening or reading a file: {e}"   # the record is still due below
     except KeyboardInterrupt:
         # Every line that got a 200 is already in the sidecar (flushed per POST), so the
         # record can still be brought up to date below before the interrupt is reported.
@@ -2837,23 +2940,40 @@ def process_jsonl_file(
     # and never after one that didn't: a run where every POST failed must not create a
     # record claiming an endpoint that took nothing.
     record_written = False
+
+    def sent_lines(label_type, path):
+        """The sidecar's lines, plus the one PS took that the sidecar could not: with it in the
+        record, check_resume_state refuses until that line has been added by hand."""
+        extra = {unrecorded[1]} if unrecorded and unrecorded[0] == label_type else set()
+        return load_submitted_lines(path) | extra
+
     if not dry_run and (success_count or (max_confidence is not None and empty_band_count)):
-        write_submission_record(record_path, input_file, digest, total_lines, total_bytes,
-                                load_submitted_lines(sidecar_path), endpoint_url,
-                                min_confidence, previous_record, position_state,
-                                max_confidence, live_override, decode, decode_override,
-                                border, border_override,
-                                None if not multi_type else
-                                {t: (load_submitted_lines(path), confidence)
-                                 for t, (_, confidence, path) in type_states.items()},
-                                min_confidence_from if multi_type else None,
-                                file_types, type_frames, store_note, gates,
-                                send_gates, gate_values, band_override)
-        record_written = True
+        try:
+            write_submission_record(
+                record_path, input_file, digest, total_lines, total_bytes,
+                sent_lines(None, sidecar_path), endpoint_url, min_confidence, previous_record,
+                position_state, max_confidence, live_override, decode, decode_override,
+                border, border_override,
+                None if not multi_type else
+                {t: (sent_lines(t, path), confidence)
+                 for t, (_, confidence, path) in type_states.items()},
+                min_confidence_from if multi_type else None,
+                file_types, type_frames, store_note, gates, send_gates, gate_values,
+                band_override)
+            record_written = True
+        except RecordNotWritten as e:
+            print(e.text, end='')
+            record_stop = (
+                f"{record_path} could not be written ({e}), and a re-run rewrites it only after "
+                f"it sends something. Before re-running: free the disk and save the JSON printed "
+                f"above as that file, replacing any older one. Without it, nothing says what is "
+                f"live on this server.")
 
     # Print summary.
     print("-" * 50)
-    print("Interrupted." if interrupted else "Processing complete!")
+    print("Interrupted." if interrupted else
+          "Stopped." if gate_stop or band_stop or sidecar_stop or read_stop else
+          "Processing complete!")
     unit = "submissions (one per line and type)" if multi_type else "records"
     print(f"Successfully processed:        {success_count} {unit}")
     print(f"Skipped (already submitted):   {skipped_count} records")
@@ -2886,12 +3006,11 @@ def process_jsonl_file(
               + ("Dry run — nothing was recorded, so a re-run starts from this same line."
                  if dry_run else
                  f"Re-run to continue from here ({where_recorded} records what already landed)."))
+    stops = [s for s in (gate_stop, band_stop, sidecar_stop, read_stop, record_stop) if s]
+    if stops:
+        raise ValueError("stopped: " + " ALSO: ".join(stops))
     if interrupted:
         raise SystemExit(130)
-    if gate_stop:
-        raise ValueError(f"stopped: {gate_stop}")
-    if band_stop:
-        raise ValueError(f"stopped: {band_stop}")
 
 
 def main() -> None:
