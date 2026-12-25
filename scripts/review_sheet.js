@@ -1774,6 +1774,7 @@ function rsMount(cfg) {
     const card = byId.get(id);
     const switching = dialog.open;
     const sameCard = switching && zoomId === id;
+    if (!switching) closeToExport = false;   // left over when the view reopens before its close event
     gen += 1;
     destroyViewer();
     lookPhase = 'photo';
@@ -1969,7 +1970,7 @@ function rsMount(cfg) {
     const id = zoomId;
     zoomId = null;
     // Export only if every card is still decided now (an undo, clear or card step since may have changed it).
-    const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;
+    const toExport = closeToExport && rsNextUndecided(order, state, id) == null;
     closeToExport = false;
     const target = rsCloseFocus(id, toExport, state, order, hidden);
     if (target === 'open-' + id) {

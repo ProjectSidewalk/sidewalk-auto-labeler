@@ -315,7 +315,8 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     assert mount.count('dialog.close();') == 1 and 'dialog.close();\n    afterClose();' in mount
     assert 'function afterClose() {\n    if (!rsCloseDue({open: dialog.open, zoomId})) return;' in mount
     # Export at close only if every card is still decided then
-    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
+    assert 'const toExport = closeToExport && rsNextUndecided(order, state, id) == null;' in mount
+    assert 'if (!switching) closeToExport = false;' in mount   # and never from an earlier opening
 
 
 # --- PR 243 review fixes (Fable 5.2 and Gemini 4 Neon) ----------------------------------------------
