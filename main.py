@@ -356,6 +356,18 @@ def load_processed_ids(cache_file_path):
     with open(cache_file_path, 'r') as f:
         return {line.strip() for line in f}
 
+def recorded_pano_ids(results_path):
+    """The panorama ids of every readable line of results.jsonl (none if there is no file)."""
+    ids = set()
+    if os.path.exists(results_path):
+        with open(results_path, 'r') as f:
+            for line in f:
+                try:
+                    ids.add(json.loads(line)['pano']['panorama_id'])
+                except (ValueError, KeyError, TypeError):
+                    continue   # a line cut short by a kill: its pano is processed again
+    return ids
+
 def _process(pano_id, fetch):
     """
     Fetches one pano (via the given thunk), runs detection, and returns a result
@@ -1295,6 +1307,12 @@ def run_labeler(geojson_path, run_name, source, scan_only=False, limit=None, thi
 
     processed_ids = load_processed_ids(cache_file)
     print(f"-> Found {len(processed_ids)} already processed panoramas in cache.")
+    # The cache is gitignored and written after the record, so it can miss panos the run holds.
+    uncached = recorded_pano_ids(output_jsonl_file) - processed_ids
+    if uncached:
+        print(f"-> {len(uncached)} more are in {output_jsonl_file.name} but not in the cache; "
+              f"they are not processed again.")
+        processed_ids |= uncached
 
     # 2. Find all panorama IDs in the area
     # geojson_data is the extracted bare geometry, which shapely reads directly.

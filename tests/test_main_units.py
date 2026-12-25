@@ -1,6 +1,7 @@
 """Unit tests for main.py's pure helpers (no network, no model)."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -589,3 +590,38 @@ def test_handle_result_logs_and_caches_a_skip_but_not_a_failure(tmp_path, capsys
         assert "p2" in out and "Will retry" in out
     assert cache.read_text().splitlines() == ["p1"]
     assert jsonl.read_text() == ""
+
+
+def test_a_resume_counts_the_panos_already_in_results_jsonl(tmp_path, monkeypatch):
+    """Mistake: resuming from already_processed.txt alone. The file is gitignored and written
+    after the record, so a lost cache or a crash between the two processed those panos again
+    and wrote each to results.jsonl twice, which send_to_ps.py then sent twice."""
+    monkeypatch.chdir(tmp_path)
+    area = tmp_path / "a.geojson"
+    area.write_text(json.dumps({"type": "Polygon", "coordinates": [
+        [[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]}))
+    source = SimpleNamespace(NAME="gsv", COVERAGE_TILE_ZOOM=17, fetch_panos_for_tile=(
+        lambda x, y, shape: {pid: (0.0005, 0.0005) for pid in ("A", "B", "C")}))
+    fetched = []
+
+    def process(source, pano_id, lat, lon):
+        fetched.append(pano_id)
+        return _result(pano_id=pano_id, pano=dict(
+            _result()["pano"], panorama_id=pano_id), status="success")
+    monkeypatch.setattr(main, "process_pano", process)
+
+    def run():
+        main.run_labeler(str(area), "r", source, provenance=make_provenance(), gap_fill=False,
+                         check_positions=False)
+    run()
+    assert sorted(fetched) == ["A", "B", "C"]
+    results = tmp_path / "runs" / "r" / "results.jsonl"
+    (tmp_path / "runs" / "r" / "already_processed.txt").write_text("A\n")
+    lines = results.read_text().splitlines()
+    kept = [l for l in lines if json.loads(l)["pano"]["panorama_id"] != "C"]
+    results.write_text("\n".join(kept) + "\n")             # B uncached, C in neither file
+    run()
+    assert fetched[3:] == ["C"]
+    with open(results, "a") as f:
+        f.write('{"pano": {"panorama_id": "D"')             # cut short by a kill: not recorded
+    assert main.recorded_pano_ids(results) == {"A", "B", "C"}
