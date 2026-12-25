@@ -619,9 +619,31 @@ def test_a_resume_counts_the_panos_already_in_results_jsonl(tmp_path, monkeypatc
     (tmp_path / "runs" / "r" / "already_processed.txt").write_text("A\n")
     lines = results.read_text().splitlines()
     kept = [l for l in lines if json.loads(l)["pano"]["panorama_id"] != "C"]
-    results.write_text("\n".join(kept) + "\n")             # B uncached, C in neither file
+    results.write_text("\n".join(kept) + '\n{"pano": {"panorama_id": "C"')   # B uncached, C torn
     run()
     assert fetched[3:] == ["C"]
-    with open(results, "a") as f:
-        f.write('{"pano": {"panorama_id": "D"')             # cut short by a kill: not recorded
-    assert main.recorded_pano_ids(results) == {"A", "B", "C"}
+    assert [json.loads(l)["pano"]["panorama_id"] for l in results.read_text().splitlines()][-1] == "C"
+
+
+@pytest.mark.parametrize("torn", ["cut", "whole"])
+def test_a_resume_never_writes_onto_a_line_a_kill_cut_short(tmp_path, capsys, torn):
+    """Mistake: appending the next record to a line with no newline. That record was then cached
+    and unreadable: its pano was never retried and its labels never sent. A scan writes nothing."""
+    results, cache = tmp_path / "results.jsonl", tmp_path / "already_processed.txt"
+    lines = [json.dumps({"pano": {"panorama_id": p}, "note": "\u00e9"},
+                        ensure_ascii=False).encode() for p in "ABC"]
+    tail = lines[1] if torn == "whole" else lines[1][:-3]      # -3: mid-character
+    results.write_bytes(lines[0] + b"\n" + tail)
+    held = {"A", "B"} if torn == "whole" else {"A"}
+    assert main.resume_ids(cache, results, repair=False) == held
+    assert results.read_bytes() == lines[0] + b"\n" + tail
+
+    assert main.resume_ids(cache, results) == held
+    said = capsys.readouterr().out
+    assert ("cut its" in said) == (torn == "cut") and ("ended it" in said) == (torn == "whole")
+    with open(results, "ab") as f:
+        f.write(lines[2] + b"\n")
+    kept = lines if torn == "whole" else [lines[0], lines[2]]
+    assert results.read_bytes() == b"".join(l + b"\n" for l in kept)
+    before = results.read_bytes()
+    assert main.resume_ids(cache, results) == held | {"C"} and results.read_bytes() == before

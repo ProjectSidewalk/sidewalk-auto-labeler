@@ -841,7 +841,8 @@ def prefetch_metadata(run_dir, ids, store, layout, server, accept_skip_rate=Fals
     guard. Each pano's JPEG header is read too, so store_wrong_frame.jsonl is complete
     before any detection (corner_posdetect.py select reads it at this point)."""
     import main
-    done = main.load_processed_ids(run_dir / 'already_processed.txt')
+    done = main.resume_ids(run_dir / 'already_processed.txt', run_dir / 'results.jsonl',
+                           repair=False)
     cache_dir = run_dir / METADATA_DIR
     counts = {'cached': 0, 'fetched': 0, 'skipped': 0, 'failed': 0}
     deferred, n_pass = [], 0
@@ -949,7 +950,7 @@ def _detect_pass(main, run_dir, ids, store, layout, server, selection, workers, 
     manifest = bind_manifest(run_dir, provenance, pixels, source)
     started = datetime.now(timezone.utc).isoformat(timespec='seconds')
 
-    done = main.load_processed_ids(run_dir / 'already_processed.txt')
+    done = main.resume_ids(run_dir / 'already_processed.txt', run_dir / 'results.jsonl')
     # Panos last seen with a wrong-frame file go last: never cached, they would otherwise fill
     # every --limit pass.
     update_wrong_frames(run_dir, {})
