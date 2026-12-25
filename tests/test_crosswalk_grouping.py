@@ -116,7 +116,9 @@ class Server:
 
 
 @pytest.fixture
-def server(monkeypatch):
+def server(monkeypatch, tmp_path):
+    monkeypatch.setattr(send_to_ps.curb_ramp_model_guard, 'CHECKOUT_RUNS', tmp_path / 'runs')
+    monkeypatch.chdir(tmp_path)                    # neither this checkout's runs/ nor cwd's
     return Server(monkeypatch)
 
 
@@ -398,18 +400,24 @@ def test_a_grouped_campaign_refuses_company(town, server, capsys, first, second,
     ('runs/two', 'runs/two', 'results.jsonl'), ('runs/two', '.', 'far/results.jsonl'),
     ('runs/one', 'runs/two', 'results.jsonl'), ('runs', '.', 'runs/two/results.jsonl'),
     ('runs', 'runs/two', 'results.jsonl'), ('runs', '.', 'far/two/results.jsonl'),
+    ('Runs', '.', 'Runs/two/results.jsonl'), ('Runs', 'Runs/two', 'results.jsonl'),
     ('runs/two/results.jsonl', '.', 'runs/two/results.jsonl'),
     ('runs/two/results.jsonl', 'runs/two', 'results.jsonl')])
 def test_siblings_are_seen_however_the_file_is_named(
         town, server, tmp_path, monkeypatch, linked, cwd, given):
-    """`linked` is a symlink to tmp_path/far; `cwd` is where the command runs."""
+    """`linked` is a symlink to tmp_path/far, or runs/ under another case; `cwd` is where the
+    command runs."""
     one = town('one')
     town('two')
-    if linked:
+    if linked == 'Runs':
+        one = one.relative_to(tmp_path / 'runs')
+        (tmp_path / 'runs').rename(tmp_path / 'Runs')
+        one = tmp_path / 'Runs' / one
+    elif linked:
         (tmp_path / linked).rename(tmp_path / 'far')
         (tmp_path / linked).symlink_to(tmp_path / 'far')
-    if not given.startswith('runs'):            # else this code is in another checkout
-        monkeypatch.setattr(send_to_ps, '__file__', str(tmp_path / 'send_to_ps.py'))
+    if given.lower().startswith('runs') or linked == 'Runs':    # this code is in another checkout
+        monkeypatch.setattr(send_to_ps.curb_ramp_model_guard, 'CHECKOUT_RUNS', tmp_path / 'none')
     monkeypatch.chdir(tmp_path / cwd)
     server.kill(one, 3)
     _refused(given, 'one/.*no submission record', **GROUPED)
@@ -421,6 +429,50 @@ def test_siblings_are_seen_however_the_file_is_named(
     _refused(given, 'one/.*twice')
 
 
+def test_a_refusal_and_its_override_name_every_neighbour(town, server, capsys):
+    """One flag passes them all, so an operator has to see them all: a killed run, an unreadable
+    record and a finished campaign."""
+    killed, broken, done, mine = (town(n) for n in ('aaa', 'mmm', 'zzz', 'two'))
+    server.kill(killed, 3)
+    Path(f'{broken}.submission.json').write_text('{')
+    _send(done)
+    names = 'aaa/results.jsonl.submitted', 'mmm/results.jsonl.sub', 'zzz/results.jsonl.submission.json'
+    with pytest.raises(ValueError) as refusal:
+        _send(mine, **GROUPED)
+    assert all(name in str(refusal.value) for name in names)
+    assert 'starts a fresh record' not in str(refusal.value)       # advice for a file's own record
+    capsys.readouterr()
+    _send(mine, ignore_guard=True, **GROUPED)
+    warning, = [s for s in capsys.readouterr().out.splitlines() if 'label crosswalks twice' in s]
+    assert all(name in warning for name in names)
+
+
+@pytest.mark.parametrize('url', [
+    'http://ps.example/ai/submitLabelsOnPano', 'https://PS.example.:443/ai/submitLabelsOnPano/',
+    'https://ps.example//ai/submitLabelsOnPano?x=1'])
+def test_a_server_is_its_host_however_the_url_is_written(town, server, url):
+    one, two = town('one'), town('two')
+    for first, second in (({}, GROUPED), (GROUPED, {})):
+        _send(one, **first)
+        for path in (two, one):                    # a neighbour, and the file itself
+            Path(f'{one}.submitted').unlink(missing_ok=True)
+            live = len(server.live)
+            with pytest.raises(ValueError, match='one/results.*twice'):
+                send_to_ps.process_jsonl_file(str(path), url, **second)
+            assert len(server.live) == live
+        Path(f'{one}.submission.json').unlink()
+
+
+def test_a_file_is_not_its_own_neighbour_under_another_spelling(town, server, tmp_path):
+    path = town()
+    other = tmp_path / 'RUNS' / 'XW' / 'results.jsonl'
+    if not other.exists():
+        pytest.skip('case-sensitive disk')
+    _send(path, limit=2, **GROUPED)
+    _send(other, **GROUPED)
+    server.holds_exactly(path)
+
+
 def test_a_symlinked_files_own_storage_is_searched_too(town, server, tmp_path):
     """Sent under its other name, the same file has another sidecar and another record."""
     path = town()
@@ -430,7 +482,7 @@ def test_a_symlinked_files_own_storage_is_searched_too(town, server, tmp_path):
     (tmp_path / 'far' / 'results.jsonl.submitted').write_text('1\n')
     _refused(path, 'far/results.jsonl.submitted', **GROUPED)
     (tmp_path / 'far' / 'results.jsonl.submission.json').write_text('{')
-    _refused(path, 'not a readable', **GROUPED)
+    _refused(path, 'far/results.jsonl.submission.json.*cannot be read', **GROUPED)
     _send(path)
 
 
