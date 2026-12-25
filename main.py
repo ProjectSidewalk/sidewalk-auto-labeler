@@ -1121,7 +1121,7 @@ def run_position_check(run_dir, manifest_path, manifest):
                 and position_check.report_path_for(results_path).exists():
             print(f"-> unchanged since the last check ({existing['checked_at']}): "
                   f"{len(existing['flagged_sequences'])} flagged; not re-run")
-            result = existing
+            result = position_check.add_contributor_offset(run_dir, results_path, existing)
         else:
             result = position_check.run_check(run_dir)
     # SystemExit too: position_check is also a CLI, and fetch_streets raises SystemExit when

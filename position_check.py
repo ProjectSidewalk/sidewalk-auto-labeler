@@ -57,7 +57,9 @@ Exit status 1 when any sequence with >= --min-sequence panos is flagged, so a de
 script can gate on it. Streets come from Overpass once and are cached beside the run
 (osm_streets.json; a partial or errored answer is never cached). Stdlib only, like geo.py,
 except the GPS timing report (gps_lag.py), which needs numpy and is recorded as not run
-without it. That report gates nothing (docs/position-timing.md).
+without it. That report gates nothing (docs/position-timing.md). Neither does the last one,
+contributor_offset.py (numpy too): how far ALONG the street each contributor's labels sit from
+OpenStreetMap crossings, for Mapillary and Panoramax (docs/contributor-offset.md).
 
 `--results FILE` checks another results file against the run's area and streets — the
 way to confirm a scripts/reposition.py output before it is submitted, without swapping
@@ -1504,6 +1506,64 @@ def print_timing(timing):
         print(f"   {len(small)} smaller contributor(s) ({panos} panos): {tally(small, panos)}; details in the JSON")
 
 
+# --------------------------------------------------------------------------- along the street, by contributor
+def write_check(path, result):
+    """Atomic, because the check is written twice: a kill during the second write must not lose the first."""
+    tmp = Path(path).with_suffix('.json.tmp')
+    tmp.write_text(json.dumps(result, indent=1), encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def add_contributor_offset(run_dir, results_path, result, loaded=None):
+    """Fill `contributor_offset` in an already written position_check.json, if it is missing, failed or from
+    another rule. Reported only: it changes no verdict, and no failure here can cost the street check."""
+    try:
+        import contributor_offset
+        old = result.get('contributor_offset')
+        if result.get('imagery_source') not in contributor_offset.SOURCES or (
+                old and old.get('rule') == contributor_offset.RULE):   # a failed report carries no rule
+            return result
+        if loaded is None:
+            loaded = (*load_run(run_dir, results_path), None)
+        _manifest, area, records, streets = loaded
+        streets = streets or load_or_fetch_streets(Path(run_dir), area)[0]
+        report = contributor_offset.run(run_dir, area, records, streets)
+    except (Exception, SystemExit) as exc:   # noqa: BLE001 (odd metadata, Overpass, no numpy)
+        report = {'error': f'{type(exc).__name__}: {exc}', 'contributors': []}
+    result['contributor_offset'] = report
+    write_check(check_path_for(results_path), result)
+    print('\n' + '\n'.join(_offset_lines(report)))
+    return result
+
+
+def _offset_lines(report):
+    if report.get('error'):   # contributor_offset itself may be what failed to import
+        return [f"Position along the street, by contributor: NOT RUN, {report['error']}"]
+    import contributor_offset
+    return contributor_offset.lines(report)
+
+
+def offset_warning(results_path, source, digest=None):
+    """Lines for send_to_ps.py to print before a Mapillary or Panoramax send: what the contributor offset
+    report says, or that there is none for this exact file. Never raises, never refuses."""
+    if source not in ('mapillary', 'panoramax'):
+        return []
+    missing = 'WARNING: position along the street was NOT CHECKED for this file'
+    try:
+        check, reason = load_check(results_path)
+        if check is None:
+            return [f'{missing}: {reason}']
+        if check.get('results_sha256') != (digest or file_sha256(results_path)):
+            return [f'{missing}: the file changed after {check_path_for(results_path).name} was written']
+        report = check.get('contributor_offset')
+        if not report:
+            return [f'{missing}: {check_path_for(results_path).name} has no contributor_offset; '
+                    f'run scripts/position_check.py again']
+        return _offset_lines(report)
+    except Exception as exc:   # noqa: BLE001 (a warning must not stop a send)
+        return [f'{missing}: {type(exc).__name__}: {exc}']
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('run_dir', help='runs/<name> with manifest.json, area.geojson, results.jsonl')
@@ -1581,8 +1641,7 @@ def run_check(run_dir, results_path=None, threshold_m=GROSS_OFF_STREET_M, min_se
     # Outputs sit beside the results file they describe: a --results check of a
     # reposition.py output must not overwrite the run's own verdict.
     out_json = check_path_for(results_path)
-    with open(out_json, 'w', encoding='utf-8') as f:
-        json.dump(result, f, indent=1)
+    write_check(out_json, result)
     print_summary(result)
     print(f"-> wrote {out_json}")
 
@@ -1592,6 +1651,8 @@ def run_check(run_dir, results_path=None, threshold_m=GROSS_OFF_STREET_M, min_se
         out_html = report_path_for(results_path)
         write_report(data, out_html)
         print(f"-> wrote {out_html} ({out_html.stat().st_size // 1024} KB, self-contained)")
+    # Last, and after everything the send gate needs is on disk: it may wait on Overpass.
+    add_contributor_offset(run_dir, results_path, result, (manifest, area, records, osm_payload))
     return result
 
 

@@ -1398,6 +1398,9 @@ python scripts/nosidewalk_profile.py score --read-test face --confirm <dir>
 # the raw fix trail or lead the images along the street? Prints a pooled
 # verdict, what share of the panos was read sequence by sequence, and the sequences that disagree.
 # It gates nothing and changes no exit status: docs/position-timing.md.
+# Last, for Mapillary and Panoramax, it REPORTS how far along the street each contributor's curb ramps sit
+# from OSM crossings (`contributor_offset`; one more small Overpass query, cached in osm_crossings.json).
+# Report only; send_to_ps.py prints it again before a send: docs/contributor-offset.md.
 python scripts/position_check.py runs/laurens --report
 python scripts/position_check.py runs/laurens --report --labels <ps_v3_rawLabels.geojson> \
     --reference runs/laurens_gsv     # optional: the server's own placements; a second run over

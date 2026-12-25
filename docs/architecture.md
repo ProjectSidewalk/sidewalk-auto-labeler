@@ -593,6 +593,10 @@ artifact*, never swapped into `results.jsonl`: the run-dir field binding cannot 
 the file), which is confirmed with `--results` and submitted from where it is. What it
 cannot catch: a bias both fields share, anything under the ~2 m floor, and anything on a
 source with one position (GSV/Panoramax are scored for the record but never gated).
+An offset *along* the street is reported apart, per contributor, for Mapillary and Panoramax
+(`contributor_offset.py`, against OSM crossings; `docs/contributor-offset.md`). It is added after
+`position_check.json` is on disk, so it cannot cost the street check; `send_to_ps.py` prints it
+(`position_check.offset_warning`) and goes on.
 
 **Stage 2 — submission (`send_to_ps.py`)**
 Reads the Stage-1 JSONL and POSTs each record to a Project Sidewalk endpoint

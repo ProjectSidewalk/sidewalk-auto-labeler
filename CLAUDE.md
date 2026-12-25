@@ -391,6 +391,9 @@ record only.
 **GPS timing** (`gps_lag.py`, Mapillary): cross-track cannot see a fix that is late or early *along*
 the street, so the check also reports each contributor's pooled lag, its coverage and the
 sequences that disagree. It blocks nothing; the proposed refusal is Jon's call. `docs/position-timing.md`.
+**Offset along the street** (`contributor_offset.py`, Mapillary and Panoramax): each contributor's curb ramps
+against OSM crossings. Report only: it is printed again before a send, blocks nothing and moves nothing.
+`none_found` is not a clearance. `docs/contributor-offset.md`.
 
 **Frame consistency:** PS places a label once, at insert. Resending moved panos **duplicates**
 their live labels unless those are soft-deleted first, which makes repositioning a whole-city
