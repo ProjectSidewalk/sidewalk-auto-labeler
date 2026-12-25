@@ -22,6 +22,7 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import socket
 import sys
 import time
@@ -375,6 +376,10 @@ def split_record(data: Dict[str, Any], min_confidence: Optional[float] = None,
 PS_FAILED_WRITE_MESSAGE = 'Failed to save AI label data.'
 
 
+class OutcomeUnknown(Exception):
+    """No attempt at a POST got a clear answer, so PS may have saved it."""
+
+
 class LiveLabelsConflict(ValueError):
     """PS answered 409: the pano already holds live AI labels of the submitted type."""
 
@@ -399,9 +404,9 @@ def nothing_was_saved(answer) -> bool:
     is not read as its echo.
 
     True for a connection that was never made (a connect timeout, a refused connection, a
-    failed name lookup, of the server or of a proxy) and for PS's own 500, whose transaction
-    keeps nothing. A read timeout, a dropped connection or a proxy's 5xx is False: the request
-    may have been saved.
+    failed name lookup, of the server or of a proxy), for a request that could not even be
+    built, and for PS's own 500, whose transaction keeps nothing. A read timeout, a dropped
+    connection or a proxy's 5xx is False: the request may have been saved.
 
     An SSLError is True as well. It is nearly always a failed handshake, before any request
     left, but a corrupt TLS record in the reply raises it too, after PS may have saved. The
@@ -410,7 +415,8 @@ def nothing_was_saved(answer) -> bool:
     """
     if isinstance(answer, requests.exceptions.RequestException):
         if isinstance(answer, (requests.exceptions.ConnectTimeout,
-                               requests.exceptions.SSLError)):
+                               requests.exceptions.SSLError,
+                               requests.exceptions.InvalidJSONError, ValueError)):
             return True
         # requests has no class of its own for a refused connection or a failed lookup: both
         # are a plain ConnectionError around urllib3's MaxRetryError, whose reason tells
@@ -444,7 +450,8 @@ def send_to_project_sidewalk(
             ``Authorization: Bearer`` header so the request can authenticate to the ingest endpoint.
 
     Returns:
-        The response object if successful, None if an error occurred. Retries up to
+        The response object if successful, None if the labels were certainly not saved.
+        Raises OutcomeUnknown when it gives up and an attempt may have been saved. Retries up to
         MAX_ATTEMPTS times with backoff on connection errors and 5xx responses; 4xx
         responses are treated as permanent and not retried, with one exception:
 
@@ -498,7 +505,7 @@ def send_to_project_sidewalk(
             # 4xx means the payload or auth is wrong; retrying won't help.
             if 400 <= response.status_code < 500:
                 print(f"Permanent error (HTTP {response.status_code}); not retrying.")
-                return None
+                break
             unclear_attempt = unclear_attempt or not nothing_was_saved(response)
 
         except requests.exceptions.RequestException as e:
@@ -510,6 +517,8 @@ def send_to_project_sidewalk(
             print(f"Retrying in {backoff}s...")
             time.sleep(backoff)
 
+    if unclear_attempt:
+        raise OutcomeUnknown("an attempt got no clear answer, and no later one settled it")
     return None
 
 
@@ -519,38 +528,58 @@ def send_to_project_sidewalk(
 # whatever a kill leaves behind names the line that may be live. A finished sidecar holds only
 # numbers, and a reader that doesn't know the mark raises on it (int) instead of skipping it.
 
-def load_submitted_lines(sidecar_path: Path) -> Set[int]:
-    """The line numbers the sidecar says were sent: not a line still in flight ("12?"), nor a
-    last line with no newline, which may be the first digits of a longer number."""
+def _sidecar_lines(sidecar_path: Path) -> tuple:
+    """(the line numbers the sidecar holds, every other non-blank line of it). A last line with
+    no newline is one of the others: it may be the first digits of a longer number."""
     if not sidecar_path.exists():
-        return set()
-    with open(sidecar_path, 'r', encoding='utf-8') as f:
-        return {int(line) for line in f
-                if line.strip() and line.endswith('\n') and not line.endswith('?\n')}
-
-
-def check_sidecar_settled(sidecar_path: Path, input_file: Path) -> None:
-    """Refuse (ValueError) a sidecar with a line still in flight or cut short. Only a person can
-    tell whether that line is live, so --ignore-submission-guard does not cover it."""
-    if not sidecar_path.exists():
-        return
+        return set(), []
     *lines, torn = [raw.strip().decode('utf-8', 'replace')
                     for raw in sidecar_path.read_bytes().split(b'\n')]
-    check = (f"Look for that pano's AI labels on the server (pano_id in its /v3/api/rawLabels). If "
-             f"they are there, the line in {sidecar_path} must hold only its number; if not, "
-             f"delete it from that file, and it is sent again. Then re-run.")
-    for mark in [*lines, torn]:
-        number = mark[:-1]
-        if mark.endswith('?') and number.isdigit():
+    numbers = {line for line in lines if re.fullmatch('[0-9]+', line)}
+    others = [line for line in lines if line and line not in numbers] + ([torn] if torn else [])
+    return {int(n) for n in numbers}, others
+
+
+def load_submitted_lines(sidecar_path: Path) -> Set[int]:
+    """The line numbers the sidecar says were sent. Not a line still in flight ("12?")."""
+    return _sidecar_lines(sidecar_path)[0]
+
+
+def check_sidecar_settled(sidecar_path: Path, input_file: Path, label_type: str,
+                          min_confidence: float, max_confidence: Optional[float] = None) -> None:
+    """Refuse (ValueError) a sidecar with a line still in flight, cut short or unreadable. Only
+    a person can tell whether that line is live, so --ignore-submission-guard does not cover it.
+    The label type and the confidences are the campaign's: what to look for on the server."""
+    for odd in _sidecar_lines(sidecar_path)[1]:
+        pano_id = None
+        if re.fullmatch('[1-9][0-9]*[?]', odd):
+            number = int(odd[:-1])
             with open(input_file, 'rb') as f:
-                pano_id = pano_id_of(next(islice(f, int(number) - 1, None), b''))
-            raise ValueError(f"line {number} of {input_file.name} (pano {pano_id}) was being sent "
-                             f"when a run stopped ('{mark}'), so it may or may not be live. {check}")
-    if torn:
+                pano_id = pano_id_of(next(islice(f, number - 1, None), b''))
+        if pano_id is not None:
+            labels = count_labels(input_file, {number}, min_confidence, max_confidence,
+                                  label_type=label_type)
+            what = f"{label_type} labels" + ("" if max_confidence is None else
+                                             f" of the {band_key(min_confidence, max_confidence)} band")
+            raise ValueError(
+                f"line {number} of {input_file.name} (pano {pano_id}) was being sent when a run "
+                f"stopped, so it may or may not be live ('{odd}' in {sidecar_path}). " + (
+                    f"Look for that pano's AI {what} on the server (pano_id in its "
+                    f"/v3/api/rawLabels); other AI labels there don't count. The line sends up to "
+                    f"{labels}. If they are there, change '{odd}' to '{number}'; if not, delete "
+                    f"it, and the line is sent again. Then re-run." if labels else
+                    f"It has no {what} to send, so there is nothing to look for and sending it "
+                    f"again does no harm: delete '{odd}', then re-run."))
+        if re.fullmatch('[0-9]+', odd):
+            raise ValueError(
+                f"{sidecar_path} ends in '{odd}' with no newline. If you added that line by hand, "
+                f"add the newline. Otherwise an older version was cut short while it wrote down a "
+                f"line that IS live: the next one sent after the number above it, whose number "
+                f"starts with '{odd}'. Complete it, then re-run.")
         raise ValueError(
-            f"{sidecar_path} ends in '{torn}' with no newline. If you added that line by hand, "
-            f"add the newline. Otherwise a full disk cut it short: it is the start of the number "
-            f"of the next line sent after the one above it, which may or may not be live. {check}")
+            f"{sidecar_path} has a line '{odd}', which is no line number of {input_file.name}. If "
+            f"it is only a mark cut short ('?' alone, or digits and several '?'), its line was "
+            f"not sent: delete it. Otherwise correct it. Then re-run.")
 
 
 class SidecarNotWritten(Exception):
@@ -564,18 +593,26 @@ def open_sidecar(sidecar_path: Path):
     return open(sidecar_path, 'r+b', buffering=0)
 
 
+def _overwrite(sidecar, at: int, data: bytes) -> None:
+    sidecar.seek(at)
+    if sidecar.write(data) != len(data):
+        raise OSError("only part of the line was written")
+
+
 def append_to_sidecar(sidecar, line: str) -> None:
     """Append one line, on disk when this returns. Raises SidecarNotWritten if it is not, with
-    the file cut back to what it was."""
-    data = f"{line}\n".encode()
-    start = sidecar.seek(0, os.SEEK_END)
+    the file cut back to what it was. "?"s take up the space first, so that a write cut short
+    never leaves the "1" of "12", which would read as a line number."""
+    start = None
     try:
-        if sidecar.write(data) != len(data):
-            raise OSError("only part of the line was written")
+        start = sidecar.seek(0, os.SEEK_END)
+        for text in ('?' * len(line), line):
+            _overwrite(sidecar, start, f"{text}\n".encode())
         os.fsync(sidecar.fileno())
     except OSError as e:
         with suppress(OSError):
-            sidecar.truncate(start)
+            if start is not None:
+                sidecar.truncate(start)
         raise SidecarNotWritten(str(e)) from e
 
 
@@ -588,8 +625,7 @@ def settle(sidecar, mark: str, landed: bool) -> None:
         if sidecar.read() != data:
             raise OSError("another process is writing to it")
         if landed:
-            sidecar.seek(start + len(data) - 2)
-            sidecar.write(b'\n')
+            _overwrite(sidecar, start + len(data) - 2, b'\n')
             with suppress(OSError):     # else a blank line stays, which every reader skips
                 sidecar.truncate(start + len(data) - 1)
         else:
@@ -799,8 +835,26 @@ def recorded_line_count(record: Dict[str, Any], endpoint: str, band: Optional[st
     return state.get('submitted_lines') or 0
 
 
-def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
-                         record: Dict[str, Any], endpoint_url: str) -> None:
+def whose_lines(sidecar_path: Path, record_path: Path, held: int, already: int, campaign: str,
+                endpoint: str, elsewhere: list) -> str:
+    """The refusal for a sidecar with more lines than its endpoint is recorded to have, while
+    another endpoint has a count. The sidecar does not say where a line went: a person has to,
+    and the wrong answer either sends live lines again or never sends some."""
+    others = ', '.join(elsewhere)
+    return (
+        f"{sidecar_path.name} holds {held} line(s) but {record_path.name} says only {already} "
+        f"{campaign}went to {endpoint}, and {others} has a count too. If the other lines went to "
+        f"{endpoint} (a run there was killed), or you added them by hand as a refusal said, leave "
+        f"the sidecar where it is and "
+        + (f"raise {endpoint}'s \"submitted_lines\" from {already} to {held} in "
+           f"{record_path.name}, then re-run" if already else
+           "pass --ignore-submission-guard on this one run, which sends only the rest")
+        + f". If they went to {others}, they would never reach this server: move the sidecar "
+          f"aside (e.g. rename it {sidecar_path.name}.staging), so that {endpoint} starts from "
+          f"line 1; the record keeps the other count.")
+
+
+def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str]) -> None:
     """Refuse (ValueError) a file that would send one pano twice in a campaign: an unsent line
     whose panorama_id an earlier line already has. PS is insert-only, so the second copy would
     duplicate the pano's labels (or be answered 409, and the campaign never complete).
@@ -845,22 +899,11 @@ def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
                f"(keep only the first line of each pano).")
     else:
         fix = "This campaign has started, so do not edit the file. To finish it:"
-        states = record.get('endpoints') or {}
-        endpoint = canonical_endpoint(endpoint_url)
         for t, lines, path in campaigns:
             if t not in unsent:
                 continue
             fix += (f" add the line number(s) {', '.join(map(str, sorted(unsent[t])))} to "
                     f"{path.name}, one per line, which marks those copies done unsent;")
-            held = {url: recorded_line_count(record, url, band, t) for url in states}
-            already = held.pop(endpoint, 0)
-            if any(held.values()):
-                # _check_lines_state reads extra sidecar lines as another server's.
-                fix += " and, as another server is recorded too, " + (
-                    f"raise {endpoint}'s \"submitted_lines\" from {already} to "
-                    f"{already + len(unsent[t])} in "
-                    f"{submission_record_path(str(input_file)).name};" if already else
-                    "pass --ignore-submission-guard on that one re-run, once they are added;")
         fix = fix.rstrip(';') + ", then re-run."
     raise ValueError(
         f"{len(repeats)} pano(s) are on more than one line of {input_file.name}: {named}"
@@ -1141,22 +1184,13 @@ def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: S
         )
 
     # More sidecar lines than this endpoint is recorded to have, while another endpoint has
-    # a count: those extra lines went there, not here. (`already` is 0 for an endpoint the
-    # record has never seen.) The one innocent way to reach this state is a crash between
-    # the sidecar flush and the record write, which the message names for the override.
+    # a count: those extra lines went there, or a run here was killed before it wrote the
+    # record. (`already` is 0 for an endpoint the record has never seen.)
     elsewhere = sorted(url for url, state in states.items()
                        if url != endpoint and state.get('submitted_lines'))
     if len(submitted_lines) > already and elsewhere:
-        raise ValueError(
-            f"{sidecar_path.name} holds {len(submitted_lines)} line(s) but {record_path.name} "
-            f"says only {already} went to {endpoint}; the rest went to {', '.join(elsewhere)}. "
-            f"The sidecar is endpoint-agnostic, so submitting now would skip exactly those "
-            f"records here and they would never reach this server. Move the sidecar aside "
-            f"(e.g. rename it {sidecar_path.name}.staging) so this endpoint starts from line 1; "
-            f"the record keeps the other endpoint's count. --ignore-submission-guard sends only "
-            f"the remainder - right only if the extra lines DID go to {endpoint} and a crash "
-            f"kept the record from catching up."
-        )
+        raise ValueError(whose_lines(sidecar_path, record_path, len(submitted_lines), already, "",
+                                     endpoint, elsewhere))
 
     recorded_confidence = states.get(endpoint, {}).get('min_confidence')
     if recorded_confidence is not None and recorded_confidence != min_confidence:
@@ -1332,12 +1366,8 @@ def check_band_state(record: Dict[str, Any], digest: str, band_lines: Set[int],
                        if url != endpoint and ((st.get('bands') or {}).get(key) or {})
                        .get('submitted_lines'))
     if len(band_lines) > already and elsewhere:
-        raise ValueError(
-            f"{sidecar_path.name} holds {len(band_lines)} line(s) but {record_path.name} says "
-            f"only {already} of the {key} band went to {endpoint}; the rest went to "
-            f"{', '.join(elsewhere)}. Move the band sidecar aside so this endpoint starts "
-            f"from line 1. --ignore-submission-guard overrides."
-        )
+        raise ValueError(whose_lines(sidecar_path, record_path, len(band_lines), already,
+                                     f"of the {key} band ", endpoint, elsewhere))
 
 
 def _gate_text(gate: Optional[float]) -> str:
@@ -2179,7 +2209,7 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             send_gates: Optional[Dict[str, Any]] = None,
                             gate_values: Optional[Dict[str, Dict[str, Any]]] = None,
                             band_override: Optional[str] = None,
-                            nothing_sent: bool = False) -> None:
+                            sent_types: Optional[set] = None) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -2225,8 +2255,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     `band_override` is why a band was refused before --allow-band-old-server let it through
     (check_band_server); it goes on the band's entry as `old_server_override`.
 
-    `nothing_sent`: this run only caught the record up with the sidecar, so the send times stay
-    (position_check.live_positions reads the newest one as the campaign that placed a pano).
+    `sent_types` are the types this run sent (None = all). The others were only caught up with
+    their sidecars, so their send times stay: position_check.live_positions reads the newest
+    one as the campaign that placed a pano.
     """
     send_gates = send_gates or {}
     gate_values = gate_values or {}
@@ -2235,8 +2266,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     endpoint = canonical_endpoint(endpoint_url)
     states = dict(previous.get('endpoints') or {})
     state = dict(states.get(endpoint) or {})
-    if nothing_sent:
-        now = state.get('last_submission_utc', now)
+
+    def sent_at(entry, sent=sent_types is None or bool(sent_types)):   # its last send time
+        return now if sent else entry.get('last_submission_utc', now)
     if max_confidence is not None:
         # A band campaign (issue #20) on top of the base one: its own line count and label
         # count under `bands`, recounted from ITS sidecar. Once it covers the whole file the
@@ -2267,7 +2299,7 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
             "submitted_lines": len(submitted_lines),
             "labels_submitted": band_labels,
             "first_submission_utc": band.get('first_submission_utc', now),
-            "last_submission_utc": now,
+            "last_submission_utc": sent_at(band),
             "last_run_host": socket.gethostname(),
         })
         if band_override is not None:
@@ -2278,7 +2310,7 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         if len(submitted_lines) >= total_lines and not was_complete:
             state["labels_submitted"] = state.get('labels_submitted', 0) + band_labels
             state["min_confidence"] = min_confidence
-        state["last_submission_utc"] = now
+        state["last_submission_utc"] = sent_at(state)
         state["last_run_host"] = socket.gethostname()
     elif types is not None:
         type_states = dict(state.get('types') or {})
@@ -2312,7 +2344,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
             type_state.update(entry)
             type_state.update({
                 "first_submission_utc": type_state.get('first_submission_utc', now),
-                "last_submission_utc": now,
+                "last_submission_utc": sent_at(
+                    type_state, sent_types is None or label_type in sent_types),
                 "last_run_host": socket.gethostname(),
             })
             type_states[label_type] = type_state
@@ -2323,7 +2356,7 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
             "min_confidence": min(t['min_confidence'] for t in type_states.values()),
             "min_confidence_from": min_confidence_from,
             "first_submission_utc": state.get('first_submission_utc', now),
-            "last_submission_utc": now,
+            "last_submission_utc": sent_at(state),
             "last_run_host": socket.gethostname(),
             "types": type_states,
         })
@@ -2351,7 +2384,7 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                                              send_gate=send_gates.get(single_type)),
             "min_confidence": min_confidence,
             "first_submission_utc": state.get('first_submission_utc', now),
-            "last_submission_utc": now,
+            "last_submission_utc": sent_at(state),
             "last_run_host": socket.gethostname(),
         })
     if check is not None:  # the position verdict this campaign shipped under
@@ -2618,9 +2651,14 @@ def process_jsonl_file(
     band = None if max_confidence is None else band_key(min_confidence, max_confidence)
     campaigns = ([(None, submitted_lines, sidecar_path)] if not multi_type else
                  [(t, lines, path) for t, (lines, _, path) in type_states.items()])
+
+    def check_sidecars_settled():
+        for t, _, path in campaigns:
+            check_sidecar_settled(path, input_file, t or file_types[0],
+                                  min_confidence if t is None else type_states[t][1],
+                                  max_confidence)
     if not dry_run:
-        for _, _, path in campaigns:
-            check_sidecar_settled(path, input_file)
+        check_sidecars_settled()
 
     # ...and check it still describes this file and this endpoint. A dry run POSTs nothing
     # and writes nothing, so it is exempt from all of it (it must stay usable on a stale
@@ -2651,8 +2689,7 @@ def process_jsonl_file(
 
     # ...and that no pano would go out twice because it is on two lines.
     try:
-        check_repeated_panos(
-            input_file, campaigns, band, previous_record, endpoint_url)
+        check_repeated_panos(input_file, campaigns, band)
     except ValueError as e:
         if dry_run:
             print(f"NOTE (dry run, repeated panos): a real run would REFUSE: {e}")
@@ -2821,6 +2858,8 @@ def process_jsonl_file(
     gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
     band_stop: Optional[str] = None           # PS refused a band on a pano that has labels
     sidecar_stop: Optional[str] = None        # the sidecar could not be written
+    sent_types: set = set()                   # keys of `campaigns` that this run added to
+    in_doubt: Optional[str] = None            # a POST that may or may not have been saved
     read_stop: Optional[str] = None           # the file (or a sidecar) could not be opened/read
     record_stop: Optional[str] = None         # the submission record could not be written
     sent_lines = {t: lines for t, lines, _ in campaigns}   # grows with the sidecars
@@ -2962,6 +3001,7 @@ def process_jsonl_file(
                             if not dry_run:
                                 append_to_sidecar(sidecars[None], str(line_number))
                                 sent_lines[None].add(line_number)
+                                sent_types.add(None)
                             empty_band_count += 1
                             continue
 
@@ -2978,15 +3018,18 @@ def process_jsonl_file(
                         mark = f"{line_number}?"
                         append_to_sidecar(sidecar, mark)
 
-                        # Send POST request. (Nothing raises after a 200, so an error is a
-                        # line that was not sent; Ctrl-C can come at any point, and leaves
-                        # the mark.)
-                        outcome = "got no 200 from the server"
+                        # Send POST request. Saved: the mark becomes the line number. Certainly
+                        # not saved: the mark goes. Anything else (also Ctrl-C): it stays, and
+                        # the run stops.
+                        outcome = "was not saved by the server"
                         try:
                             response = send_to_project_sidewalk(payload, endpoint_url, api_key)
-                        except Exception:
+                        except LiveLabelsConflict:
                             settle(sidecar, mark, landed)
                             raise
+                        except Exception as e:
+                            in_doubt = f"{where}: {e or type(e).__name__}"
+                            break
                         # A band's pano holds base labels, and those alone can match the count
                         # sent (one base label, one band label). So in a band a 409 never
                         # proves that an earlier attempt landed.
@@ -2994,11 +3037,12 @@ def process_jsonl_file(
                                          and getattr(response, 'status_code', None) == 409)
                         landed = response is not None and not band_conflict
                         if landed:
-                            # Into the record even if settle fails: this line is live.
                             outcome = "WAS SENT and is live"
-                            success_count += 1
-                            sent_lines[label_type].add(line_number)
                         settle(sidecar, mark, landed)
+                        if landed:   # settled: only now does the record count it
+                            sent_lines[label_type].add(line_number)
+                            sent_types.add(label_type)
+                            success_count += 1
 
                         if band_conflict:
                             raise LiveLabelsConflict(
@@ -3020,7 +3064,7 @@ def process_jsonl_file(
                             f"{where} {outcome}, but {path} could not be written ({e}). Free the "
                             f"disk, make sure that file "
                             + (f"ends in a line holding only {line_number}, not '{line_number}?'"
-                               if landed else f"has no {line_number} or '{line_number}?' at its end")
+                               if landed else "does not end in a line with a '?'")
                             + ", then re-run.")
                         break
 
@@ -3047,20 +3091,20 @@ def process_jsonl_file(
                         error_count += 1
                         print(f"{where}: Unexpected error - {e}")
 
-                if band_stop or sidecar_stop:
+                if band_stop or sidecar_stop or in_doubt:
                     break
 
     except OSError as e:
         read_stop = f"error opening or reading a file: {e}"   # the record is still due below
     except KeyboardInterrupt:
-        # Every line that got a 200 is in the sidecar (synced per POST), at worst with its "?",
-        # so the record can still be brought up to date below before this is reported.
         interrupted = True
-        for _, _, path in campaigns:
-            try:
-                check_sidecar_settled(path, input_file)
-            except ValueError as e:
-                sidecar_stop = str(e)
+    if (interrupted and not dry_run) or in_doubt:
+        # Every line that got a 200 is in the sidecar, at worst with its "?": name that one.
+        sidecar_stop = in_doubt
+        try:
+            check_sidecars_settled()
+        except (OSError, ValueError) as e:
+            sidecar_stop = f"{in_doubt}. {e}" if in_doubt else str(e)
 
     # The record is derived from the sidecar and the file, not from this run's tallies, so
     # it is written after any run that landed something - complete, capped, or interrupted -
@@ -3075,8 +3119,7 @@ def process_jsonl_file(
     behind = own_record_trusted and endpoint in (previous_record.get('endpoints') or {}) and any(
         len(lines) > recorded_line_count(previous_record, endpoint, band, t)
         for t, lines, _ in campaigns)
-    done_now = success_count or empty_band_count
-    if not dry_run and (done_now or behind):
+    if not dry_run and (sent_types or behind):
         try:
             write_submission_record(
                 record_path, input_file, digest, total_lines, total_bytes,
@@ -3088,7 +3131,7 @@ def process_jsonl_file(
                  for t, (lines, confidence, _) in type_states.items()},
                 min_confidence_from if multi_type else None,
                 file_types, type_frames, store_note, gates, send_gates, gate_values,
-                band_override, nothing_sent=not done_now)
+                band_override, sent_types=sent_types)
             record_written = True
         except RecordNotWritten as e:
             print(e.text, end='')

@@ -241,11 +241,17 @@ def test_a_sent_type_that_cannot_be_recorded_names_its_own_sidecar(tmp_path, mon
         with pytest.raises(ValueError, match=rf"Line 1 \({XWALK}\) WAS SENT.*type-{XWALK}\.sub"):
             send_to_ps.process_jsonl_file(str(path), PROD)
     assert [p["label_type"] for p in sent] == [XWALK]
-    assert {t: s["submitted_lines"] for t, s in _state(tmp_path)["types"].items()} == {XWALK: 1}
+    assert not (tmp_path / "results.jsonl.submission.json").exists()     # not settled yet
 
-    with pytest.raises(ValueError, match=rf"line 1 of .*pano MT1.*type-{XWALK}\.submitted"):
+    with pytest.raises(ValueError, match=rf"line 1 of .*pano MT1.*type-{XWALK}\.submitted.*"
+                                         rf"AI {XWALK} labels .*sends up to 2\."):
         send_to_ps.process_jsonl_file(str(path), PROD)
     (tmp_path / f"results.jsonl.type-{XWALK}.submitted").write_text("1\n", encoding="utf-8")
+    curb = tmp_path / "results.jsonl.type-CurbRamp.submitted"
+    curb.write_text("1?\n", encoding="utf-8")                # the second type's own sidecar
+    with pytest.raises(ValueError, match="type-CurbRamp.submitted.*AI CurbRamp labels .*up to 1\\."):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    curb.write_text("", encoding="utf-8")
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [
         ("MT1", XWALK), ("MT1", "CurbRamp"), ("MT2", XWALK), ("MT2", "CurbRamp")]
@@ -275,7 +281,7 @@ def test_a_pano_repeated_in_a_multi_type_file_is_judged_per_type(tmp_path, monke
 
 def test_the_way_on_from_repeats_is_told_per_type(tmp_path, monkeypatch):
     """Mistakes: "nothing has been sent, send a copy of the file" when one type was; naming a
-    type that has nothing to mark; giving one type the other's lines or recorded count."""
+    type that has nothing to mark; giving one type the other's lines."""
     one, two = _two_type_line(1, []), _two_type_line(2, [])
     xwalk_only = dict(one, label_types=[XWALK], models={XWALK: one["models"][XWALK]})
     path = tmp_path / "results.jsonl"
@@ -301,7 +307,10 @@ def test_the_way_on_from_repeats_is_told_per_type(tmp_path, monkeypatch):
     message = str(refusal.value)
     assert sent == [] and "Nothing has been sent" not in message and "CurbRamp" not in message
     assert f"add the line number(s) 3 to {sidecars[XWALK].name}" in message
-    assert '"submitted_lines" from 1 to 2' in message
+    sidecars[XWALK].write_text("1\n3\n", encoding="utf-8")
+    with pytest.raises(ValueError, match='"submitted_lines" from 1 to 2 in'):   # this type's count
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    sidecars[XWALK].write_text("1\n", encoding="utf-8")
 
     # Both types repeated, on different lines: each is told its own, the pano named with all.
     path.write_text("".join(json.dumps(r) + "\n" for r in (one, xwalk_only, one)), encoding="utf-8")
@@ -356,7 +365,8 @@ def test_a_line_that_ran_one_type_is_not_sent_again_on_a_resume(tmp_path, monkey
 def test_a_resume_keeps_what_each_types_record_said(tmp_path, monkeypatch):
     """Mistake: rebuilding a type's entry from this run alone. The first-sent time is lost, a
     count forgets the mask the record says it was sent under (no real per-type record lacks
-    `rig_masked`; the missing key pins the fallback), and a wrong `last_submission_utc` breaks "newest campaign wins", which decides where a pano is live."""
+    `rig_masked`; the missing key pins the fallback), and a wrong `last_submission_utc` breaks
+    "newest campaign wins", which decides where a pano is live."""
     class Clock(datetime):
         at = 1
 
@@ -377,6 +387,14 @@ def test_a_resume_keeps_what_each_types_record_said(tmp_path, monkeypatch):
         assert entry["submitted_lines"] == 2
     curb = state["types"]["CurbRamp"]
     assert (curb["rig_masked"], curb["labels_submitted"]) == (False, 2)   # the 0.95-high one too
+
+    Clock.at = 3                       # line 2 of one type goes again: the other's time stays
+    (tmp_path / f"results.jsonl.type-{XWALK}.submitted").write_text("1\n", encoding="utf-8")
+    _rewrite_state(tmp_path, PROD, lambda st: st["types"][XWALK].update(submitted_lines=1))
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    state = _state(tmp_path)
+    assert {t: e["last_submission_utc"][8:10] for t, e in state["types"].items()} == {
+        XWALK: "03", "CurbRamp": "02"} and state["last_submission_utc"][8:10] == "03"
 
 
 def test_transform_record_without_a_type_refuses_a_multi_type_line():
@@ -548,7 +566,7 @@ def test_test_then_prod_with_type_sidecars_left_in_place_is_refused(tmp_path, mo
     _capture(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), TEST)
     sent = _capture(monkeypatch)
-    with pytest.raises(ValueError, match="the rest went to " + TEST):
+    with pytest.raises(ValueError, match=f"only 0 went to {PROD}, and {TEST} has a count too.*move the sidecar aside"):
         send_to_ps.process_jsonl_file(str(path), PROD)
     assert sent == []
     for p in tmp_path.glob("*.type-*.submitted"):     # the documented move, per type

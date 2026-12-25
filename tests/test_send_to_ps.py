@@ -570,6 +570,7 @@ def test_prefix_digest_prints_and_never_sends(tmp_path, monkeypatch, capsys):
         with pytest.raises(SystemExit) as stop:
             _run_main(monkeypatch, str(name), "--prefix-digest", count)
         assert why in f"{stop.value} {capsys.readouterr().err}"
+        assert stop.value.code not in (0, None)
 
 
 def test_record_written_on_interrupt(tmp_path, monkeypatch):
@@ -1109,7 +1110,8 @@ def test_post_retries_5xx_and_connection_errors_with_backoff(monkeypatch):
 
 def test_post_gives_up_after_max_attempts(monkeypatch):
     calls, sleeps = _fake_post(monkeypatch, [500] * send_to_ps.MAX_ATTEMPTS + [200])
-    assert send_to_ps.send_to_project_sidewalk({}, PROD) is None
+    with pytest.raises(send_to_ps.OutcomeUnknown):        # a 500 that is not PS's own words
+        send_to_ps.send_to_project_sidewalk({}, PROD)
     assert len(calls) == send_to_ps.MAX_ATTEMPTS
     assert len(sleeps) == send_to_ps.MAX_ATTEMPTS - 1     # no sleep after the last attempt
 
@@ -1389,7 +1391,7 @@ def test_band_sidecar_from_another_endpoint_is_refused(tmp_path, monkeypatch):
     send_to_ps.process_jsonl_file(str(path), TEST, min_confidence=0.3, max_confidence=0.55,
                                   allow_band_old_server=True)
     del sent[:]
-    with pytest.raises(ValueError, match="Move the band sidecar aside"):
+    with pytest.raises(ValueError, match="only 0 of the 0.3-0.55 band went to .*move the sidecar aside"):
         send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.3, max_confidence=0.55,
                                       allow_band_old_server=True)
     assert sent == []
@@ -2278,15 +2280,14 @@ def test_no_failure_sends_a_line_twice_or_never(tmp_path, monkeypatch, failure):
             except ValueError as e:
                 refused += 1
                 assert again.landed == []
-                with pytest.raises(ValueError, match="may or may not be live"):
+                with pytest.raises(ValueError, match="may or may not be live|line was not sent"):
                     send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
-                named = re.search(r"line (\d+) of", str(e))
                 *whole, last = sidecar.read_text().split()
-                line = int(named[1]) if named else int(whole[-1]) + 1 if whole else 1
-                assert named or (str(line).startswith(last) and "next line sent" in str(e))
-                assert named is None or f"(pano PID{line})" in str(e)
+                named = re.search(r"line (\d+) of .*\(pano PID(\d+)\)", str(e))
+                assert bool(named) == bool(re.fullmatch(r"\d+\?", last))
+                assert set(last) & {"?"}                        # never the bare "1" of "11"
                 sidecar.write_text("".join(f"{n}\n" for n in whole)
-                                   + (f"{line}\n" if line in live else ""))
+                                   + (f"{named[1]}\n" if named and int(named[2]) in live else ""))
                 send_to_ps.process_jsonl_file(str(path), PROD)
         live += [int(pano_id[3:]) for pano_id, _ in again.landed]
         assert live == list(range(1, count + 1)), (at, disk.steps[-3:])
@@ -2298,7 +2299,7 @@ def test_no_failure_sends_a_line_twice_or_never(tmp_path, monkeypatch, failure):
 def test_a_mark_that_only_half_fits_is_cut_back(tmp_path, monkeypatch, capsys):
     """Mistake: leaving the start of a mark behind when the disk fills, so that a person has to
     settle a line that was never sent."""
-    from contextlib import nullcontext
+    from contextlib import closing
     path = _jsonl(tmp_path, 3)
     sent = _capture_posts(monkeypatch)
     real_open = send_to_ps.open_sidecar
@@ -2307,10 +2308,11 @@ def test_a_mark_that_only_half_fits_is_cut_back(tmp_path, monkeypatch, capsys):
         file = real_open(sidecar_path)
         return SimpleNamespace(
             seek=file.seek, read=file.read, fileno=file.fileno, truncate=file.truncate,
+            close=file.close,
             write=lambda data: file.write(data[:1] if data == b"2?\n" else data))
     with monkeypatch.context() as m:
-        m.setattr(send_to_ps, "open_sidecar", lambda p: nullcontext(small_disk(p)))
-        with pytest.raises(ValueError, match="Line 2 was NOT sent"):
+        m.setattr(send_to_ps, "open_sidecar", lambda p: closing(small_disk(p)))
+        with pytest.raises(ValueError, match=r"Line 2 was NOT sent.*does not end in a line with"):
             send_to_ps.process_jsonl_file(str(path), PROD)
     assert (tmp_path / "results.jsonl.submitted").read_text() == "1\n"
     capsys.readouterr()
@@ -2321,8 +2323,8 @@ def test_a_mark_that_only_half_fits_is_cut_back(tmp_path, monkeypatch, capsys):
 
 
 def test_a_failed_post_leaves_no_mark_and_the_run_goes_on(tmp_path, monkeypatch):
-    """Mistake: leaving "2?" behind a POST the server answered with an error, or one that
-    raised, which would ask a person about every line of a server's bad hour."""
+    """Mistake: leaving "2?" behind a POST the server refused, which would ask a person about
+    a line that is certainly not live."""
     path = _jsonl(tmp_path, 4)
     during = []
 
@@ -2339,16 +2341,135 @@ def test_a_failed_post_leaves_no_mark_and_the_run_goes_on(tmp_path, monkeypatch)
     assert (tmp_path / "results.jsonl.submitted").read_text() == "1\n4\n"
 
 
-def test_a_sent_line_that_cannot_be_settled_stops_the_run_and_counts(tmp_path, monkeypatch):
-    """Mistakes: going on past it, or leaving it out of the record, which beside another
-    server's count reads the line, once marked by hand, as sent there."""
+def _refused():
+    from urllib3.exceptions import MaxRetryError, NewConnectionError
+    return send_to_ps.requests.exceptions.ConnectionError(
+        MaxRetryError(None, "/", NewConnectionError(None, "refused")))
+
+
+@pytest.mark.parametrize("answers, stops", [
+    (lambda: [_read_timeout(), _refused(), _refused()], True),     # saved, then a restart
+    (lambda: [_read_timeout()] * 3, True),
+    (lambda: [_read_timeout(), _response(401, {})], True),         # the 401 is the retry's
+    (lambda: [_response(502, {})] * 3, True),
+    (lambda: [RuntimeError("anything else")], True),
+    (lambda: [_refused()] * 3, False),
+    (lambda: [_ps_500()] * 3, False),
+    (lambda: [_response(400, {})], False),
+    (lambda: [send_to_ps.requests.exceptions.InvalidJSONError("NaN")] * 3, False),
+    (lambda: [_conflict(7, "PID1")], False)])
+def test_a_post_that_may_have_landed_stops_the_run(tmp_path, monkeypatch, answers, stops):
+    """Mistakes: taking "no answer" for "not saved", so the re-run sends the pano again (or is
+    refused it for good); and stopping a run over a POST that certainly saved nothing."""
+    path = _jsonl(tmp_path, 2)
+    calls = _posts(monkeypatch, [*answers(), _response(200, {})])
+    if stops:
+        with pytest.raises(ValueError, match=r"Line 1: .*line 1 of .*pano PID1.*may or may not"):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+        assert len(calls) == len(answers())                        # line 2 was not tried
+        assert (tmp_path / "results.jsonl.submitted").read_text() == "1?\n"
+    else:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+        assert _sidecar(tmp_path) == {2}
+
+
+@pytest.mark.parametrize("pilot", [0, 1])
+@pytest.mark.parametrize("landed", [False, True])
+def test_settling_a_mark_beside_another_server_sends_each_pano_once(tmp_path, monkeypatch, pilot,
+                                                                    landed):
+    """Mistake: a second refusal that tells the person who settled the mark to move the sidecar
+    aside. Line 2 of 3 is in flight at the kill; `pilot` lines are in this server's record."""
+    path, sidecar = _jsonl(tmp_path, 3), tmp_path / "results.jsonl.submitted"
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), TEST)
+    sidecar.rename(tmp_path / "staging")
+    del sent[:]
+    if pilot:
+        send_to_ps.process_jsonl_file(str(path), PROD, limit=pilot)
+    del sent[:]
+    sidecar.write_text("1\n2?\n")
+    live = ["PID1"] + ["PID2"] * landed
+    with pytest.raises(ValueError, match="line 2 of"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    sidecar.write_text("1\n2\n" if landed else "1\n")
+    kw = {}
+    if len(live) > pilot:
+        advice = (f'"submitted_lines" from {pilot} to {len(live)} in' if pilot else
+                  "leave the sidecar where it is and pass --ignore-submission-guard")
+        with pytest.raises(ValueError, match=advice):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+        if pilot:
+            record = _read_record(tmp_path)
+            record["endpoints"][PROD]["submitted_lines"] = len(live)
+            (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
+        else:
+            kw = {"ignore_guard": True}
+    send_to_ps.process_jsonl_file(str(path), PROD, **kw)
+    assert live + [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID2", "PID3"]
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 3
+
+
+def test_a_mark_says_what_to_look_for(tmp_path, monkeypatch):
+    """Mistakes: a line that sends no labels "looked for" on the server, where it can never be
+    found; and the base labels of a pano taken for its band's."""
+    path = _jsonl(tmp_path, 1)
+    path.write_text(path.read_text() + json.dumps(_record([], pano_id="EMPTY")) + "\n")
+    _capture_posts(monkeypatch)
+    sidecar = tmp_path / "results.jsonl.submitted"
+    for text, message in (("1?\n", "AI CurbRamp labels on the server .* sends up to 1. If they are "
+                                    "there, change '1\\?' to '1'"),
+                          ("1\n2?\n", "has no CurbRamp labels to send.*delete '2\\?'")):
+        sidecar.write_text(text)
+        with pytest.raises(ValueError, match=message):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+
+    (tmp_path / "band").mkdir()
+    path, _ = _live_at_055(tmp_path / "band", monkeypatch)
+    Path(f"{path}.band-0.3-0.55.submitted").write_text("1?\n")
+    with pytest.raises(ValueError, match="CurbRamp labels of the 0.3-0.55 band on .*other AI labels "
+                                         "there don't count"):
+        send_to_ps.process_jsonl_file(str(path), PROD, allow_band_old_server=True, **BAND)
+
+
+def test_an_interrupted_run_that_cannot_read_its_sidecar_writes_its_record(tmp_path, monkeypatch):
+    """Mistake: a bare OSError on the way out of a Ctrl-C, with no record. A dry run looks at no
+    sidecar and ends as interrupted."""
+    path, sidecar = _jsonl(tmp_path, 3), tmp_path / "results.jsonl.submitted"
+    sent = _capture_posts(monkeypatch)
+    real, interrupted = send_to_ps._sidecar_lines, []
+
+    def interrupt(payload):
+        if len(sent) == 1:
+            interrupted.append(True)
+            raise KeyboardInterrupt
+
+    def unreadable(sidecar_path):
+        if interrupted:
+            raise OSError(5, "Input/output error")
+        return real(sidecar_path)
+    monkeypatch.setattr(send_to_ps, "check_source_metadata_size", interrupt)
+    monkeypatch.setattr(send_to_ps, "_sidecar_lines", unreadable)
+    with pytest.raises(ValueError, match="Input/output error"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 1
+
+    monkeypatch.setattr(send_to_ps, "_sidecar_lines", real)
+    sidecar.write_text("2?\n")
+    with pytest.raises(SystemExit) as excinfo:
+        send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
+    assert excinfo.value.code == 130
+
+
+def test_a_sent_line_that_cannot_be_settled_stops_the_run(tmp_path, monkeypatch):
+    """Mistakes: going on past it, advising to remove it, or counting it in the record: a person
+    who then finds nothing to look for deletes it, and the sidecar reads as a truncated one."""
     path = _jsonl(tmp_path, 3)
     with monkeypatch.context() as m:
-        disk = _Disk(m, 7, OSError(5, "Input/output error"))    # 0-4: line 1; 5, 6: "2?"
+        disk = _Disk(m, 9, OSError(5, "Input/output error"))    # 0-5: line 1; 6-8: "2?"
         with pytest.raises(ValueError, match=r"Line 2 WAS SENT.*only 2, not '2\?'") as refusal:
             send_to_ps.process_jsonl_file(str(path), PROD)
     assert len(disk.landed) == 2 and "ignore-submission-guard" not in str(refusal.value)
-    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 2
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 1
 
 
 def test_two_senders_on_one_sidecar_stop(tmp_path, monkeypatch):
@@ -2371,8 +2492,11 @@ def test_a_sidecar_line_added_without_its_newline_refuses(tmp_path, monkeypatch,
     path = _jsonl(tmp_path, 3)
     sent = _capture_posts(monkeypatch)
     sidecar = tmp_path / "results.jsonl.submitted"
-    for text, message in (("1\n2", "ends in '2' with no newline"), ("1\n2?", r"line 2 of .*'2\?'"),
-                          ("2?\r\n3\r\n", "line 2 of")):
+    for text, message in (
+            ("1\n2", "ends in '2' with no newline"), ("1\n2?", r"line 2 of .*'2\?'"),
+            ("2?\r\n3\r\n", "line 2 of"), ("2? \n", "line 2 of"),
+            *((f"{odd}\n", "which is no line number of") for odd in (
+                "?", "2??", "2 ?", "1\r2", "0?", "\u00b2?", "9?", "x"))):
         sidecar.write_bytes(text.encode())
         for ignore_guard in (False, True):
             with pytest.raises(ValueError, match=message):
@@ -2380,6 +2504,8 @@ def test_a_sidecar_line_added_without_its_newline_refuses(tmp_path, monkeypatch,
         assert sent == [] and sidecar.read_bytes() == text.encode()
         if "?" in text:                              # as send_to_ps.py read it before the mark
             with pytest.raises(ValueError):
+                {int(line) for line in open(sidecar) if line.strip()}
+            with pytest.raises(ValueError, match=r"jsonl\.submitted has a line '.*settle it"):
                 position_check._read_sidecar(sidecar)
         send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
         assert "PID2" in capsys.readouterr().out
@@ -2388,11 +2514,11 @@ def test_a_sidecar_line_added_without_its_newline_refuses(tmp_path, monkeypatch,
 def test_a_full_disk_names_the_line_and_hands_over_the_record(tmp_path, monkeypatch, capsys):
     """Mistake: reporting only one of the two files that a full disk refused."""
     path = _jsonl(tmp_path, 3)
-    _Disk(monkeypatch, 7, OSError(28, "No space left on device"), full=True)
+    _Disk(monkeypatch, 9, OSError(28, "No space left on device"), full=True)
     with pytest.raises(ValueError, match=r"Line 2 WAS SENT.* ALSO: .*submission\.json could not"):
         send_to_ps.process_jsonl_file(str(path), PROD)
     out = capsys.readouterr().out
-    assert '"submitted_lines": 2' in out and "Processing complete" not in out
+    assert '"submitted_lines": 1' in out and "Processing complete" not in out
 
 
 def test_a_record_that_cannot_be_written_is_handed_over(tmp_path, monkeypatch, capsys):
@@ -2449,7 +2575,7 @@ def test_a_band_line_that_cannot_be_marked_was_not_sent(tmp_path, monkeypatch):
     """Mistakes: saying that an empty band line was sent, carrying on past it, or losing the
     record of a band run whose every line was empty."""
     path, _ = _live_at_055(tmp_path, monkeypatch)
-    disk = _Disk(monkeypatch, 5, OSError(28, "No space left on device"))
+    disk = _Disk(monkeypatch, 6, OSError(28, "No space left on device"))
     with pytest.raises(ValueError, match="Line 2 was NOT sent"):  # nothing in the band
         send_to_ps.process_jsonl_file(str(path), PROD, allow_band_old_server=True, **BAND)
     assert len(disk.landed) == 1
@@ -2500,14 +2626,15 @@ def test_a_half_sent_campaign_with_repeats_can_finish(tmp_path, monkeypatch, els
         (tmp_path / "results.jsonl.submitted").rename(tmp_path / "staging")
         del sent[:]
     send_to_ps.process_jsonl_file(str(path), PROD, limit=1, ignore_guard=True)   # as older code
-    with pytest.raises(ValueError, match=r"add the line number\(s\) 3, 5 to .*submitted") as refusal:
+    with pytest.raises(ValueError, match=r"add the line number\(s\) 3, 5 to .*submitted"):
         send_to_ps.process_jsonl_file(str(path), PROD)
     assert len(sent) == 1
-    assert ('"submitted_lines" from 1 to 3' in str(refusal.value)) == elsewhere
 
     with open(tmp_path / "results.jsonl.submitted", "a") as f:
         f.write("3\n5\n")
     if elsewhere:
+        with pytest.raises(ValueError, match='raise .* "submitted_lines" from 1 to 3 in'):
+            send_to_ps.process_jsonl_file(str(path), PROD)
         record = _read_record(tmp_path)
         record["endpoints"][PROD]["submitted_lines"] = 3
         (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
@@ -2534,6 +2661,27 @@ def test_hand_marks_with_nothing_left_to_send_still_reach_the_record(tmp_path, m
     assert state["last_submission_utc"] == "2026-09-01T00:00:00Z"
 
 
+def test_a_band_caught_up_with_its_sidecar_keeps_its_own_times(tmp_path, monkeypatch):
+    """Mistake: stamping it with the endpoint's last send time (or now). live_positions orders
+    campaigns by that time, so another one's positions would be taken for the live ones."""
+    path, sent = _live_at_055(tmp_path, monkeypatch)
+    go = dict(BAND, allow_band_old_server=True)
+    send_to_ps.process_jsonl_file(str(path), PROD, **go)
+    record = _read_record(tmp_path)
+    state = record["endpoints"][PROD]
+    state["last_submission_utc"] = "2026-09-01T00:00:00Z"
+    state["min_confidence"] = 0.55
+    state["bands"]["0.3-0.55"].update(submitted_lines=5, last_submission_utc="2026-10-15T00:00:00Z")
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
+    del sent[:]
+    send_to_ps.process_jsonl_file(str(path), PROD, **go)
+    state = _read_record(tmp_path)["endpoints"][PROD]
+    band = state["bands"]["0.3-0.55"]
+    assert sent == [] and band["submitted_lines"] == 6
+    assert (state["last_submission_utc"], band["last_submission_utc"]) == (
+        "2026-09-01T00:00:00Z", "2026-10-15T00:00:00Z")
+
+
 def test_a_complete_sidecar_with_nothing_to_send_claims_no_new_server(tmp_path, monkeypatch):
     """Mistake: a run that sends nothing crediting the sidecar's lines to whichever server it
     was pointed at, when no record says where they went."""
@@ -2545,8 +2693,8 @@ def test_a_complete_sidecar_with_nothing_to_send_claims_no_new_server(tmp_path, 
 
 
 def test_a_band_with_repeats_can_start_beside_another_servers_band(tmp_path, monkeypatch):
-    """Mistake: leaving out the advice where this server holds nothing yet: the lines added by
-    hand were then read as the other server's, and moving the sidecar aside undoes them."""
+    """Mistake: reading the lines added by hand as the other server's where this one holds
+    nothing yet, and telling the person to move the sidecar aside, which undoes them."""
     path = _banded_jsonl(tmp_path, 2)
     path.write_text(path.read_text() + path.read_text().splitlines()[0] + "\n")
     sent = _capture_posts(monkeypatch)
@@ -2559,10 +2707,12 @@ def test_a_band_with_repeats_can_start_beside_another_servers_band(tmp_path, mon
     send_to_ps.process_jsonl_file(str(path), TEST, ignore_guard=True, **go)
     band.rename(tmp_path / "band-test")
     del sent[:]
-    with pytest.raises(ValueError, match=r"add .* 3 to .*band-0.3-0.55.*another server is recorded "
-                                         r"too, pass --ignore-submission-guard on that one"):
+    with pytest.raises(ValueError, match=r"add .* 3 to .*band-0.3-0.55"):
         send_to_ps.process_jsonl_file(str(path), PROD, **go)
     band.write_text("3\n")
+    with pytest.raises(ValueError, match="you added them by hand .*where it is and pass "
+                                         "--ignore-submission-guard on this one run"):
+        send_to_ps.process_jsonl_file(str(path), PROD, **go)
     send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True, **go)
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1"]        # line 2 has nothing in the band
     state = _read_record(tmp_path)["endpoints"][PROD]["bands"]["0.3-0.55"]

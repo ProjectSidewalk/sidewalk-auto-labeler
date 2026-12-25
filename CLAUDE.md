@@ -433,7 +433,7 @@ base labels.
   - sidecar lines that went to another endpoint;
   - a different `--min-confidence`.
 - Two refusals name lines to settle by hand: a sidecar with a line still in flight (`12?`: a run
-  died around that POST, so check the server; no override), and a pano on two lines of the file.
+  died around that POST or got no clear answer, so check the server; no override), and a pano on two lines of the file.
 - To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix

@@ -652,23 +652,33 @@ whichever endpoint runs next, so backfill the record by hand first.
 A pano on two lines of one file would go out twice, so `check_repeated_panos` refuses an unsent
 line whose pano an earlier line already has (per type, and in a band's own sidecar). A started
 campaign finishes by marking the extra copies done in the sidecar by hand, as the message says.
-A run that then has nothing to send still brings the record up to date with the sidecar (send
-times unchanged), if the record already names that endpoint. Such files came from a resume that
+A run that then has nothing to send still brings the record up to date with the sidecar (each
+band's and type's own send times unchanged), if the record already names that endpoint. Such files came from a resume that
 read only `already_processed.txt`: `main.resume_ids` (also in `detect_from_store.py` and
 `reinfer.py`) counts the panos in the results file too, and ends or cuts a last line that a kill
 left without its newline.
 
 **The line in flight.** Before each POST the line's number goes into the sidecar as `12?`,
-synced to disk; after the 200 the `?` is overwritten with a newline, which needs no new space
-(`append_to_sidecar`, `settle`); a POST with no 200 removes the mark. So a full disk stops the
-run before anything is sent, and after a failed write, a kill or a Ctrl-C the mark names the one
-line that may be live. `check_sidecar_settled` then refuses, names the line and its pano, and
-says how to check the server and what to write; `--ignore-submission-guard` does not cover it.
-Older code fails on such a line instead of skipping it, and a finished sidecar holds only
-numbers. A last line with no newline is refused too: `12` may be the start of `123`. The record
-is written at the end; if it cannot be, its text is printed to be saved by hand. Not covered: a
-POST that gets no answer in any of its attempts counts as not sent, as before (the run prints
-the line), and only a server from v11.19.0 on refuses the repeat if it had landed.
+synced to disk (`append_to_sidecar`; written as `???` first, so that no part of a cut-short mark
+reads as a number). The POST then has one of three outcomes:
+
+- saved: the `?` is overwritten with a newline, which needs no new space (`settle`);
+- certainly not saved (a 4xx, PS's own failed-write 500, a connection that was never made): the
+  mark is removed and the run goes on;
+- unknown (`OutcomeUnknown`: no attempt was answered clearly and one may have been saved; or any
+  other error): the mark stays and the run stops. So a server outage in the middle of a POST
+  stops the run; a server that refuses every connection does not.
+
+A full disk therefore stops the run before anything is sent, and after a failed write, a kill, a
+Ctrl-C or an unknown outcome the mark names the one line that may be live. `check_sidecar_settled`
+then refuses, names the line, its pano, the label type (and band) and how many labels to look for
+on the server, and says what to write; `--ignore-submission-guard` does not cover it. It refuses
+any other line that is not a number too, such as a last `12` with no newline, which may be the
+start of `123`. Older code fails on a mark instead of skipping it, and a finished sidecar holds
+only numbers. The record counts a line once its mark is settled, and is written at the end; if it
+cannot be, its text is printed to be saved by hand. Beside another recorded server, lines the
+record does not have yet are refused until a person says whose they are (`whose_lines`): raise the
+count if they are this server's, move the sidecar aside if they are the other's.
 
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
