@@ -645,7 +645,7 @@ file's hash changed, when the record says more lines went to this endpoint than 
 sidecar holds, when the sidecar holds *more* lines than this endpoint is recorded to have
 while another endpoint has a count (they went there), or when `--min-confidence` differs
 from the one this endpoint was submitted at — the test→prod move is "rename the sidecar
-aside", never delete. `--ignore-submission-guard` overrides all of it, for a case checked
+aside" (not ending in `.submitted`), never delete. `--ignore-submission-guard` overrides all of it, for a case checked
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.

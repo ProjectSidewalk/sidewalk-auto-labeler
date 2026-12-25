@@ -434,7 +434,7 @@ base labels.
   - a different `--min-confidence`.
 - Two refusals name lines to settle by hand: a sidecar with a line still in flight (`12?`: a run
   died around that POST or got no clear answer, so check the server; no override), and a pano on two lines of the file.
-- To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
+- To move test→prod, rename the sidecar aside (not ending in `.submitted`); never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix
   hashes to the recorded sha256, ends on a newline and holds `total_lines`, **and** that the

@@ -284,9 +284,7 @@ def grouped_keeps(paint, records, streets, need_second_view):
     panos, dets, keys = [], [], []
     for row, rec in enumerate(records):
         p = rec['pano']
-        panos.append((p.get('lat'), p.get('lng'), p.get('camera_heading')))
-        if None in panos[-1]:
-            raise ValueError(f'pano {p["panorama_id"]} has no position or heading')
+        panos.append((p['lat'], p['lng'], p['camera_heading']))
         for i, d in gate.candidates(rec, paint.min_confidence):
             if gate.sendable(d) and paint.keeps(p['panorama_id'], i, d):
                 dets.append((row, d['x_normalized'], d['y_normalized'], d['confidence']))
@@ -301,22 +299,17 @@ def carried_keeps(old_path, raw, paint, results, need_second_view):
     file is that file's own or a pure append of it and the paint gate judges the covered lines as
     it did then. Otherwise ValueError: a started campaign must never see its picks change."""
     old = json.loads(old_path.read_text(encoding='utf-8'))
-    try:
-        size, facts, floor = int(old['results_bytes']), old['grouping_build'], old['min_confidence']
-        lines, paint_then, _ = (facts[k] for k in ('lines', 'paint_verdicts_sha256', 'grouped_lines'))
-        keeps = {(pid, r[0]) for pid, e in old['panos'].items() for r in e['dets'] if r[4]}
-    except (AttributeError, IndexError, KeyError, TypeError) as e:
-        raise ValueError(f'{old_path.name} is malformed ({e!r}): restore it from git') from None
-    if hashlib.sha256(raw[:size]).hexdigest() != old.get('results_sha256') or (
+    size, facts = old['results_bytes'], old['grouping_build']
+    if hashlib.sha256(raw[:size]).hexdigest() != old['results_sha256'] or (
             len(raw) > size and raw[size - 1:size] != b'\n'):
         why = 'the results lines it covers were changed'
     elif {k: old.get(k) for k in gate.rule_identity(need_second_view)} != gate.rule_identity(
-            need_second_view) or floor != paint.min_confidence:
+            need_second_view) or old['min_confidence'] != paint.min_confidence:
         why = 'it was built under other settings (--second-view, or the confidence floor)'
-    elif paint.verdict_digest(results, lines) != paint_then:
+    elif paint.verdict_digest(results, facts['lines']) != facts['paint_verdicts_sha256']:
         why = 'the paint gate now judges some of those lines differently'
     else:
-        return keeps, facts
+        return {(pid, r[0]) for pid, e in old['panos'].items() for r in e['dets'] if r[4]}, facts
     raise ValueError(f'{old_path.name} exists, but {why}. If nothing was sent through it, delete '
                      f'it and run this again to group the whole town afresh. If a campaign has '
                      f'started, restore the files it started with: new picks would add second '

@@ -192,10 +192,9 @@ def test_a_detection_the_send_drops_is_never_a_pick(town):
 
 def test_malformed_files_are_refused_by_name(town):
     path = town()
-    paint, grouped = gate.gate_path_for(path), gate.gate_path_for(path, grouped=True)
+    paint = gate.gate_path_for(path)
     good = json.loads(paint.read_text())
-    for file, text in ((grouped, '{}'), (grouped, '[]'), (grouped, json.dumps(good)),
-                       (paint, '[]'), (paint, '{}'), (paint, None), (path, '')):
+    for file, text in ((paint, '[]'), (paint, '{}'), (paint, None), (path, '')):
         before = file.read_text()
         file.unlink()
         file.mkdir() if text is None else file.write_text(text)
@@ -277,13 +276,13 @@ def test_a_killed_grouped_run_resumes_only_grouped(town, server, curb, after):
     path = town(curb=curb)
     server.kill(path, after, **GROUPED)
     live = list(server.live)
-    _refused(path, 'send gate')                                   # ungrouped, through the paint gate
+    _refused(path, 'send gate', ignore_guard=True)                # ungrouped, through the paint gate
     _refused(path, 'send gate', no_crosswalk_gate=True)
     grouped = gate.gate_path_for(path, grouped=True)
     mine = grouped.read_text()
     grouped.unlink()
     cg.build(path, need_second_view=True, allow_source=True)      # another rule
-    _refused(path, 'send gate', **GROUPED)
+    _refused(path, 'h1 .segmenter.*h1 with --second-view', **GROUPED)
     doc = json.loads(mine)
     row = doc['panos']['G6']['dets'][0]
     row[4] = not row[4]
@@ -373,13 +372,15 @@ def test_a_rebuilt_grouping_cannot_change_an_appended_line_in_flight(town, serve
 @pytest.mark.parametrize('curb', [None, CURB])
 @pytest.mark.parametrize('first, second', [({}, GROUPED), (GROUPED, {}), (GROUPED, GROUPED)])
 @pytest.mark.parametrize('killed', [True, False])
-def test_a_grouped_campaign_refuses_company(town, server, monkeypatch, first, second, curb, killed):
+def test_a_grouped_campaign_refuses_company(town, server, capsys, first, second, curb, killed):
     """Another run sent this server Crosswalk labels, finished or killed half-way: an ungrouped
     one killed so early has a sidecar and no record."""
     one, two = town('one', curb), town('two')
     server.kill(one, 3, **first) if killed else _send(one, **first)
     live = list(server.live)
-    _refused(two, 'killed before' if killed and not first else 'twice', **second)
+    _send(two, dry_run=True, **second)
+    assert 'crosswalk): a real run would REFUSE' in capsys.readouterr().out
+    _refused(two, 'no submission record' if killed and not first else 'twice', **second)
     assert server.live == live
     if not killed:                                 # another server is another town
         send_to_ps.process_jsonl_file(str(two), PROD.replace('ps.', 'other.'), **second)
@@ -390,6 +391,49 @@ def test_a_grouped_campaign_refuses_company(town, server, monkeypatch, first, se
         _send(two, ignore_guard=True, **GROUPED)
 
 
+@pytest.mark.parametrize('linked, cwd, given', [
+    ('', '.', 'runs/two/results.jsonl'), ('', 'runs', 'two/results.jsonl'),
+    ('', 'runs/two', 'results.jsonl'), ('', 'runs/two', '../two/results.jsonl'),
+    ('', '.', 'runs/one/../two/results.jsonl'), ('runs/two', '.', 'runs/two/results.jsonl'),
+    ('runs/two', 'runs/two', 'results.jsonl'), ('runs/two', '.', 'far/results.jsonl'),
+    ('runs/one', 'runs/two', 'results.jsonl'), ('runs', '.', 'runs/two/results.jsonl'),
+    ('runs', 'runs/two', 'results.jsonl'), ('runs', '.', 'far/two/results.jsonl'),
+    ('runs/two/results.jsonl', '.', 'runs/two/results.jsonl'),
+    ('runs/two/results.jsonl', 'runs/two', 'results.jsonl')])
+def test_siblings_are_seen_however_the_file_is_named(
+        town, server, tmp_path, monkeypatch, linked, cwd, given):
+    """`linked` is a symlink to tmp_path/far; `cwd` is where the command runs."""
+    one = town('one')
+    town('two')
+    if linked:
+        (tmp_path / linked).rename(tmp_path / 'far')
+        (tmp_path / linked).symlink_to(tmp_path / 'far')
+    if not given.startswith('runs'):            # else this code is in another checkout
+        monkeypatch.setattr(send_to_ps, '__file__', str(tmp_path / 'send_to_ps.py'))
+    monkeypatch.chdir(tmp_path / cwd)
+    server.kill(one, 3)
+    _refused(given, 'one/.*no submission record', **GROUPED)
+    _send(one)
+    _refused(given, 'one/.*twice', **GROUPED)
+    for path in one.parent.glob('*.subm*'):
+        path.unlink()
+    server.kill(one, 0, **GROUPED)
+    _refused(given, 'one/.*twice')
+
+
+def test_a_symlinked_files_own_storage_is_searched_too(town, server, tmp_path):
+    """Sent under its other name, the same file has another sidecar and another record."""
+    path = town()
+    (tmp_path / 'far').mkdir()
+    path.rename(tmp_path / 'far' / 'results.jsonl')
+    path.symlink_to(tmp_path / 'far' / 'results.jsonl')
+    (tmp_path / 'far' / 'results.jsonl.submitted').write_text('1\n')
+    _refused(path, 'far/results.jsonl.submitted', **GROUPED)
+    (tmp_path / 'far' / 'results.jsonl.submission.json').write_text('{')
+    _refused(path, 'not a readable', **GROUPED)
+    _send(path)
+
+
 def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
     """A resume killed after its record was written also leaves lines nothing counts."""
     one, two = town('one'), town('two')
@@ -398,8 +442,12 @@ def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
     assert send_to_ps.unrecorded_sidecars(two) == []
     (two.parent / 'older.jsonl.submission.json').write_text(json.dumps(_record(one)))
     sidecar = Path(f'{one}.submitted')
-    sidecar.write_text(sidecar.read_text() + '3\n')
-    _refused(two, 'one/results.jsonl.submitted', **GROUPED)
+    held = sidecar.read_text()
+    sidecar.rename(f'{one}.type-CurbRamp.submitted').write_text('1\n')      # no crosswalk labels
+    assert send_to_ps.unrecorded_sidecars(two) == []
+    for more in ('3?\n', '3\n'):                    # in flight, or landed
+        sidecar.write_text(held + more)
+        _refused(two, 'one/results.jsonl.submitted', **GROUPED)
     three = town('three')
     server.kill(three, 0, ignore_guard=True, **GROUPED)
     _refused(one, 'three/results.*twice', ignore_guard=True)  # that flag says whose line 3 is, only

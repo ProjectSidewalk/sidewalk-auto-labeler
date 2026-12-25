@@ -1619,8 +1619,7 @@ def recorded_decode(record: Dict[str, Any], label_type: str = CURB_RAMP) -> str:
     return value
 
 
-def campaign_records(input_file: Path, endpoint_url: Optional[str] = None,
-                     quiet: bool = False) -> Dict[str, Any]:
+def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Dict[str, Any]:
     """Every OTHER campaign the frame guards (decode #111, border #130) compare a file with,
     as {name: record}: each `*.submission.json` beside the file, plus -- when the endpoint is
     known -- each `*.submission.json` in a SIBLING run directory (`runs/*/`) that records a
@@ -1657,9 +1656,8 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None,
             # when unreadable, but a neighbour's corrupt record must not block every other
             # campaign in the city. Said out loud, because a skipped record is a campaign the
             # guard cannot see.
-            if not quiet:
-                print(f"WARNING: frame guard skipped unreadable submission record {record_path} "
-                      f"({e})", file=sys.stderr)
+            print(f"WARNING: frame guard skipped unreadable submission record {record_path} "
+                  f"({e})", file=sys.stderr)
             return None
         return record if isinstance(record, dict) and record.get('endpoints') else None
 
@@ -2127,7 +2125,8 @@ def _gate_text_of(value: Optional[Dict[str, Any]]) -> str:
         return "none (sent before the gate existed)"
     if value.get('overridden'):
         return "none (--no-crosswalk-gate)"
-    return f"{value.get('rule')} (segmenter {(value.get('segmenter') or {}).get('revision', '?')[:12]})"
+    second = ' with --second-view' if (value.get('grouping') or {}).get('second_view') else ''
+    return f"{value.get('rule')}{second} (segmenter {(value.get('segmenter') or {}).get('revision', '?')[:12]})"
 
 
 def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
@@ -2219,17 +2218,29 @@ def crosswalk_entry(state: Dict[str, Any], multi_type: bool) -> Dict[str, Any]:
     return ((state.get('types') or {}).get(CROSSWALK) if multi_type else state) or {}
 
 
+def beside(input_file: Path, pattern: str) -> list:
+    """The files matching `pattern` in this file's directory and, where that is `runs/<name>/`, in
+    its siblings. A directory can be a symlink, so it is looked up under the path as given, the
+    path with links followed, and the name this checkout's runs/ has for it."""
+    dirs = {Path(os.path.abspath(input_file)).parent, input_file.parent.resolve(),
+            input_file.resolve().parent}
+    dirs.update(d for d in Path(__file__).parent.glob('runs/*') if d.resolve() in dirs)
+    found = [p for d in dirs for p in (*d.glob(pattern), *(
+        d.parent.glob(f'*/{pattern}') if d.parent.name == 'runs' else ()))]
+    return sorted({p.resolve(): p for p in sorted(found)}.values())
+
+
 def unrecorded_sidecars(input_file: Path) -> list:
-    """The other sidecars in this run directory and its siblings that hold lines no submission
-    record counts, as a run killed before it wrote its record leaves behind. Where those lines
-    went is unknown. One whose results file is there and has no Crosswalk labels is passed over."""
-    run, found = input_file.parent, []
-    for path in sorted(run.parent.glob('*/*.submitted') if run.parent.name == 'runs'
-                       else run.glob('*.submitted')):
+    """The other sidecars beside this file that hold lines no submission record counts, as a run
+    killed before it wrote its record leaves behind. Where those lines went is unknown. One whose
+    results file is there and has no Crosswalk labels is passed over."""
+    found = []
+    for path in beside(input_file, '*.submitted'):
         name, label_type, band = re.fullmatch(
             r'(.*?)(?:\.type-(\w+)|\.band-([-.\d]+))?\.submitted', path.name).groups()
         results = path.with_name(name)
-        if results.resolve() == input_file.resolve() or not path.read_bytes().strip():
+        own = (name, path.parent.resolve()) == (input_file.name, input_file.parent.resolve())
+        if own or label_type not in (None, CROSSWALK) or not path.read_bytes().strip():
             continue
         try:
             record = load_submission_record(submission_record_path(str(results)))
@@ -2251,24 +2262,32 @@ def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -
     but not a second label for a crosswalk another pano already labeled. A campaign sent from
     elsewhere, with neither record nor sidecar here, stays invisible."""
     endpoint = canonical_endpoint(endpoint_url)
-    for name, other in campaign_records(input_file, endpoint_url, quiet=True).items():
+    own = submission_record_path(str(input_file)).resolve()
+    for path in beside(input_file, '*.submission.json'):
+        try:
+            other = {} if path.resolve() == own else load_submission_record(path)
+        except ValueError:
+            if grouped:
+                raise
+            continue
         if CROSSWALK not in record_label_types(other):
             continue
-        for url, state in other['endpoints'].items():
+        for url, state in other.get('endpoints', {}).items():
             entry = crosswalk_entry(state, 'types' in state)
             if canonical_endpoint(url) == endpoint and (
                     is_grouped(entry) or grouped and entry.get('submitted_lines')):
                 raise ValueError(
-                    f"{name} records a Crosswalk campaign to {endpoint}, and at least one of the "
-                    f"two is sent as one label per crosswalk: together they would label crosswalks "
-                    f"twice. --ignore-submission-guard overrides, for campaigns that cover "
-                    f"different streets.")
+                    f"{path.parent.name}/{path.name} records a Crosswalk campaign to {endpoint}, "
+                    f"and at least one of the two is sent as one label per crosswalk: together "
+                    f"they would label crosswalks twice. --ignore-submission-guard overrides, for "
+                    f"campaigns that cover different streets.")
     if grouped and (unrecorded := unrecorded_sidecars(input_file)):
         raise ValueError(
-            f"{', '.join(unrecorded)}: sent lines that no submission record counts (a run killed "
-            f"before it wrote one), so {endpoint} may hold Crosswalk labels that this run would "
-            f"repeat. Finish that campaign first. --ignore-submission-guard overrides, once you "
-            f"know those lines went to another server or cover other streets.")
+            f"{', '.join(unrecorded)}: sent lines that no submission record counts, so {endpoint} "
+            f"may hold Crosswalk labels that this run would repeat. If that send is still running, "
+            f"wait; if it was killed, finish it; if the sidecar was renamed aside, give it a name "
+            f"that does not end in .submitted. --ignore-submission-guard overrides, once you know "
+            f"those lines went to another server or cover other streets.")
 
 
 class RecordNotWritten(Exception):

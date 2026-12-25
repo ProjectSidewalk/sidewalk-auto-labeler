@@ -142,7 +142,8 @@ on a pick stays valid.
 - **A campaign keeps its picks.** Its record entry (rule, settings, verdicts) is written before
   every run's first POST, so a killed run resumes only the way it started; no option overrides
   that. A grouped send also refuses beside any other Crosswalk campaign recorded for the server,
-  and beside sidecar lines that no record counts, in this run directory and its siblings
+  and beside sidecar lines that no record counts, in this run directory and its siblings: a send
+  killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`
   (`--ignore-submission-guard` overrides, for towns that do not overlap).
 - **Not caught:** labels sent from elsewhere, with no record or sidecar here.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
