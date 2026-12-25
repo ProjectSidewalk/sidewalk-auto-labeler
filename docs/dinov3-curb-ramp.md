@@ -86,7 +86,7 @@ Meta code: `detectors/rampnet_keypoint.py` only names timm's architecture.
 
 ## Does the labeler reproduce the study?
 
-Yes, exactly (2026-12-24, one A40, torch 2.6.0, timm 1.0.28, scikit-image 0.25.2, fp32). On the 968
+Yes, exactly (2026-12-24, the detector code of commit `b1c752f`, one A40, torch 2.6.0, timm 1.0.28, scikit-image 0.25.2, fp32). On the 968
 stored photos of eight reviewed towns (Bayonne on Panoramax; Annapolis, Budapest District 5,
 Clovis, Juneau, Laurens, Morgantown and Richmond on Mapillary), all 3,007 detections at 0.1 and
 above fall on the same heatmap pixel with the same confidence as the peaks the 0.35 cut-off was
