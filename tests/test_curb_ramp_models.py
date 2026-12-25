@@ -124,12 +124,14 @@ def test_readers_of_released_numbers_refuse():
 # --- one curb-ramp model per server -------------------------------------------------------------------
 
 @pytest.fixture
-def sent(monkeypatch):
+def sent(monkeypatch, tmp_path):
     """process_jsonl_file against a fake server: the payloads it was POSTed."""
     calls = []
     monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk',
                         lambda payload, url, key=None: calls.append(payload) or 1)
     monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {'sidewalk-newtown.cs.washington.edu': DINO})
+    monkeypatch.setattr(guard, 'CHECKOUT_RUNS', tmp_path / 'checkout' / 'runs')     # not this repo's
+    monkeypatch.chdir(tmp_path)
     return calls
 
 
@@ -329,16 +331,194 @@ def test_which_records_count_as_the_other_model(record, refused):
         check(HOST, [DINO], {'r.json': record})
 
 
-@pytest.mark.parametrize('record, message', [
-    ({'label_types': ['NoCurbRamp'], 'endpoints': {HOST: {}}}, "r.json.*'NoCurbRamp'.*out of date"),
-    ({'endpoints': [HOST]}, 'r.json is not a readable'),
-    ({'endpoints': {HOST: 'sent'}}, 'r.json is not a readable'),
-    ({'endpoints': {HOST: {'types': 1}}}, 'r.json is not a readable'),
-    ({'label_types': 'CurbRamp', 'endpoints': {HOST: {}}}, 'r.json is not a readable')])
-def test_a_record_this_checkout_cannot_read_is_named(record, message):
-    for types in ([RAMP], [DINO]):
-        with pytest.raises(ValueError, match=message):
-            check(HOST, types, {'r.json': record}, hosts={} if types == [RAMP] else None)
+ELSEWHERE = 'https://sidewalk-elsewhere.org/x'
+
+
+def test_an_unknown_type_sent_to_this_host_stops_every_model():
+    record = {'label_types': ['NoCurbRamp'], 'endpoints': {HOST: {}}}
+    for model, hosts in ((RAMP, {}), (DINO, None)):
+        with pytest.raises(ValueError, match="r.json.*'NoCurbRamp'.*out of date"):
+            check(HOST, [model], {'r.json': record}, hosts=hosts)
+
+
+@pytest.mark.parametrize('record', [
+    {'endpoints': [HOST]}, {'endpoints': {HOST: 'sent'}}, {'endpoints': {ELSEWHERE: 'sent'}},
+    {'endpoints': {HOST: {'types': 1}}}, {'label_types': 'CurbRamp', 'endpoints': {ELSEWHERE: {}}},
+    {'endpoints': {'no-scheme.org/x': {}}}, {'endpoints': {'https://[bad/x': {}}}, {}, [], None])
+def test_an_unreadable_record_stops_the_new_model_only(record):
+    """The released model goes on, as on main; an entry that can be read still counts for it."""
+    with pytest.raises(ValueError, match='r.json is not a readable'):
+        check(HOST, [DINO], {'r.json': record})
+    check(HOST, [RAMP], {'r.json': record}, hosts={})
+    if isinstance(record, dict) and isinstance(record.get('endpoints'), dict):
+        other = HOST.replace('.edu', '.edu:443')
+        endpoints = {**record['endpoints'], other: {'types': {DINO: {}}}}
+        with pytest.raises(ValueError, match='already sent'):
+            check(HOST, [RAMP], {'r.json': {**record, 'endpoints': endpoints}}, hosts={})
+
+
+# Every way to name a file's folder: (what is a symlink, the folder the command starts in, the path
+# it is given). R is the checkout, with runs/ in it; E is storage elsewhere; A is the absolute root.
+WAYS = {
+    'plain, from the root': ('', 'R', 'runs/new/f.jsonl'),
+    'plain, dot': ('', 'R', './runs/./new/f.jsonl'),
+    'plain, dot-dot': ('', 'R', 'runs/live/../new/f.jsonl'),
+    'plain, absolute': ('', 'E', 'A/R/runs/new/f.jsonl'),
+    'plain, from runs/': ('', 'R/runs', 'new/f.jsonl'),
+    'plain, from inside': ('', 'R/runs/new', 'f.jsonl'),
+    'plain, up from inside': ('', 'R/runs/new', '../new/f.jsonl'),
+    'plain, from another run': ('', 'R/runs/live', '../new/f.jsonl'),
+    'run folder linked': ('folder', 'R', 'runs/new/f.jsonl'),
+    'run folder linked, absolute': ('folder', 'E', 'A/R/runs/new/f.jsonl'),
+    'run folder linked, from inside': ('folder', 'R/runs/new', 'f.jsonl'),
+    'run folder linked, up from inside': ('folder', 'R/runs/new', '../new-store/f.jsonl'),
+    'run folder linked, dot-dot through it': ('folder', 'R', 'runs/new/../new-store/f.jsonl'),
+    'run folder linked, named by its target': ('folder', 'R', '../E/new-store/f.jsonl'),
+    'run folder linked, target, from elsewhere': ('folder', 'E', 'new-store/f.jsonl'),
+    'run folder linked twice': ('folder twice', 'R', 'runs/new/f.jsonl'),
+    'run folder linked to another runs/': ('folder to runs', 'R', 'runs/new/f.jsonl'),
+    'runs/ linked': ('runs', 'R', 'runs/new/f.jsonl'),
+    'runs/ linked, from inside': ('runs', 'R/runs/new', 'f.jsonl'),
+    'runs/ linked, named by its target': ('runs', 'E', 'store/new/f.jsonl'),
+    'runs/ and run folder linked': ('runs folder', 'R', 'runs/new/f.jsonl'),
+    'file linked': ('file', 'R', 'runs/new/f.jsonl'),
+    'file linked, named by its target': ('file', 'E', 'f-store.jsonl'),
+    'file linked to another runs/': ('file to runs', 'R', 'runs/new/f.jsonl'),
+    'sibling linked': ('sibling', 'R', 'runs/new/f.jsonl'),
+    'checkout linked': ('checkout', 'E/alias', 'runs/new/f.jsonl'),
+    'linked into runs/, which is linked on': ('folder hop', 'E', 'A/E/hop/f.jsonl'),
+    'the same after a dot-dot': ('folder hop', 'E', 'A/E/foo/../hop/f.jsonl'),
+    'nested in the run folder': ('nested', 'R', 'runs/new/part/f.jsonl'),
+    'outside runs/': ('outside', 'R', 'f.jsonl')}
+
+
+def lay_out(root, links):
+    """The checkout R and the storage E. Every folder that could matter holds one record."""
+    R, E = root / 'R', root / 'E'
+    store = {'folder to runs': E / 'runs' / 'new', 'file to runs': E / 'runs' / 'new'}
+    if 'runs' in links.split():
+        (E / 'store').mkdir(parents=True)
+        R.mkdir()
+        (R / 'runs').symlink_to(E / 'store')
+    (R / 'runs' / 'live' / 'old').mkdir(parents=True)
+    E.mkdir(exist_ok=True)
+    folder = R / 'runs' / 'new'
+    if 'folder' in links:
+        real = store.get(links, E / 'new-store')
+        real.mkdir(parents=True)
+        if links == 'folder twice':
+            (E / 'hop').symlink_to(real)
+            real = E / 'hop'
+        folder.symlink_to(real)
+    folder.mkdir(exist_ok=True)
+    if links == 'nested':
+        folder = folder / 'part'
+        folder.mkdir()
+    if links == 'outside':
+        folder = R
+    if links.startswith('file'):
+        real = store[links] / 'g.jsonl' if links in store else E / 'f-store.jsonl'
+        real.parent.mkdir(parents=True, exist_ok=True)
+        real.touch()
+        (folder / 'f.jsonl').symlink_to(real)
+    if links == 'folder hop':
+        (E / 'foo').mkdir()
+        (E / 'hop').symlink_to(folder)
+    if links == 'sibling':
+        (E / 'far').mkdir()
+        (R / 'runs' / 'far').symlink_to(E / 'far')
+    if links == 'checkout':
+        (E / 'alias').symlink_to(R)
+    if (E / 'runs').exists():
+        (E / 'runs' / 'live2').mkdir()
+    (folder / 'f.jsonl').touch()
+    (R / 'runs' / 'live' / 'loop').symlink_to(R / 'runs')           # and a loop must end
+    return R
+
+
+def brute_force(root, file):
+    """Every record in the file's own folders, or anywhere under a runs/ through which some path
+    from the root reaches the file. Knows nothing of how the file was named."""
+    file, runs, folders = os.path.realpath(file), set(), set()
+
+    def walk(at, seen):
+        real = os.path.realpath(at)
+        if real in seen:
+            return
+        for name in os.listdir(at):
+            path = os.path.join(at, name)
+            if os.path.isdir(path):
+                walk(path, seen | {real})
+            elif os.path.realpath(path) == file:
+                folders.add(at)
+                parts = path.split(os.sep)
+                runs.update(os.sep.join(parts[:i + 1]) for i, p in enumerate(parts) if p == 'runs')
+    walk(str(root), frozenset())
+    found = {os.path.join(d, n) for d in folders for n in os.listdir(d)}
+
+    def collect(at, seen):
+        if os.path.realpath(at) not in seen:
+            for name in os.listdir(at):
+                path = os.path.join(at, name)
+                found.add(path)
+                if os.path.isdir(path):
+                    collect(path, seen | {os.path.realpath(at)})
+    for r in runs:
+        collect(r, frozenset())
+    return {os.path.realpath(p) for p in found if p.endswith('.submission.json')}
+
+
+@pytest.mark.parametrize('way', WAYS)
+@pytest.mark.parametrize('shell', [True, False])        # whether $PWD says how the folder was entered
+@pytest.mark.parametrize('checkout', [True, False])     # whether the tool runs from this checkout
+def test_every_way_to_name_the_file_finds_the_recorded_campaigns(tmp_path, sent, monkeypatch,
+                                                                 capsys, way, shell, checkout):
+    links, cwd, given = WAYS[way]
+    if not checkout and ('target' in way or ('linked, ' in way and 'inside' in way and not shell)):
+        pytest.skip('nothing in the path, the folder or the tool leads to that runs/')
+    R = lay_out(tmp_path, links)
+    if checkout:
+        monkeypatch.setattr(guard, 'CHECKOUT_RUNS', R / 'runs')
+    cwd = tmp_path / cwd
+    path = given.replace('A/', f'{tmp_path}/', 1) if given.startswith('A/') else given
+    monkeypatch.chdir(cwd)
+    monkeypatch.setenv('PWD', str(cwd) if shell else '/')
+    folders = {d for top in (R, tmp_path / 'E') for d, _, _ in os.walk(top, followlinks=False)}
+    places = [os.path.join(d, 'other.jsonl.submission.json') for d in sorted(folders)]
+    for k, p in enumerate(places):
+        with open(p, 'w') as f:
+            json.dump({'endpoints': {f'https://h{k}.org/x': {}}}, f)
+    found = {os.path.realpath(p) for p in guard.recorded_campaigns(path)}
+    wanted = brute_force(tmp_path, path)
+    assert wanted <= found
+    live_record = os.path.realpath(R / 'runs' / 'live' / 'other.jsonl.submission.json')
+    assert live_record in found and (live_record in wanted or links == 'outside')
+    for p in places:
+        os.unlink(p)
+    record = R / 'runs' / 'live' / 'live.jsonl.submission.json'     # and through the real send path
+    for live, new in ((RAMP, DINO), (DINO, RAMP)):
+        record.write_text(json.dumps({'label_types': [live], 'endpoints': {HOST: {}}}))
+        with open(path, 'w') as f:
+            f.write(json.dumps(line((new,))) + '\n')
+        monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {BARE: DINO} if new == DINO else {})
+        capsys.readouterr()
+        send(path, HOST.replace(BARE, BARE + ':443'), dry_run=True)
+        assert 'already sent' in capsys.readouterr().out
+        with pytest.raises(ValueError, match='already sent'):
+            send(path, HOST, ignore_guard=True)
+    assert sent == []
+
+
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='needs a folder it cannot list')
+def test_a_run_folder_that_cannot_be_listed_stops_the_new_model(tmp_path, sent):
+    path, shut = write(tmp_path, 'new', line()), tmp_path / 'runs' / 'shut'
+    shut.mkdir(mode=0)
+    try:
+        with pytest.raises(ValueError, match='shut is not a readable'):
+            send(path)
+    finally:
+        shut.chmod(0o700)
+    assert sent == []
 
 
 def test_a_new_model_campaign_resumes(tmp_path, sent):

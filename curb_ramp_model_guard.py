@@ -10,6 +10,7 @@ The rule is one table, host -> model, and every host not in it takes the release
 curb-ramp model that is not the released one, known today or not, is held to it.
 """
 import json
+import os
 import re
 from pathlib import Path
 from urllib.parse import urlparse
@@ -29,6 +30,10 @@ from detectors import registry
 #: released-model label in a listed town cannot be taken back. The tests check the format, so run
 #: them on the commit that adds a town.
 CURB_RAMP_MODEL_HOSTS = {}
+
+
+#: This checkout's runs/, read whatever path the file is given by.
+CHECKOUT_RUNS = Path(__file__).resolve().parent / 'runs'
 
 
 def curb_ramp_detectors(label_types):
@@ -84,7 +89,8 @@ def check_curb_ramp_model(input_file, endpoint_url, label_types, min_confidence,
                         f"docs/dinov3-curb-ramp.md)")
     for name, record in sorted(records.items()):
         try:
-            sent = curb_ramp_detectors(record_types_sent(name, record, endpoint_url))
+            sent = curb_ramp_detectors(record_types_sent(
+                name, record, endpoint_url, strict=model != registry.CURB_RAMP))
         except ValueError as e:
             problems.append(str(e))
             continue
@@ -119,48 +125,99 @@ def pano_problem(input_file, model, sources):
     return []
 
 
-def recorded_campaigns(input_file, label_types):
-    """{name: submission record} of every OTHER campaign beside this file or in a sibling
-    `runs/*/`, whatever server it went to: record_types_sent matches them on host. Not
-    send_to_ps.campaign_records, which matches siblings on the whole URL, so `https://host:443/`
-    or `http://host/` would hide a campaign on the same server.
+def paths_to(file):
+    """Every absolute path the OS passes through on its way to ``file``: the path as given, then
+    with one symlink followed at a time, to the real one. So a runs/ folder on any side of a
+    symlinked run folder, runs/ or file is on one of them. A `..` is tried on both sides of a
+    symlink, though the OS takes only the target's: a path too many can only refuse more."""
+    cwd = os.getcwd()               # the real folder; $PWD may say how the shell entered it
+    shell = os.environ.get('PWD', '')
+    starts = [cwd] + ([shell] if os.path.isabs(shell) and os.path.isdir(shell)
+                      and os.path.samefile(shell, cwd) else [])
+    todo, found = [os.path.join(start, file) for start in starts] + [os.path.realpath(file)], set()
+    while todo:
+        path = Path(todo.pop())
+        if path in found or not path.exists():
+            continue
+        found.add(path)
+        at = Path(path.anchor)
+        for i, part in enumerate(path.parts[1:], 2):
+            rest = path.parts[i:]
+            if part == '..':
+                todo.append(at.parent.joinpath(*rest))
+                break
+            if (at / part).is_symlink():
+                todo.append(at.joinpath(os.readlink(at / part), *rest))
+            at = at / part
+    return found
 
-    A record that cannot be read is passed on as one, so check_curb_ramp_model refuses. Only a
-    released-model file skips it, as every other guard does (send_to_ps warns); the host table
-    still holds for it.
+
+def recorded_campaigns(input_file):
+    """{path: submission record, or None if it cannot be read} of every OTHER campaign, to any
+    server, that is beside this file or under a runs/ folder it is reached through (paths_to),
+    this checkout's or the current folder's. A record too many can only refuse more, since
+    record_types_sent matches on host. Not send_to_ps.campaign_records, which matches siblings
+    on the whole URL and on the path as given.
     """
-    folder, out = Path(input_file).parent.resolve(), {}
-    paths = {p: p.name for p in folder.glob('*.submission.json')}
-    if folder.parent.name == 'runs':
-        paths.update({p: f'{p.parent.name}/{p.name}'
-                      for p in folder.parent.glob('*/*.submission.json') if p.parent != folder})
-    paths.pop(folder / f'{Path(input_file).name}.submission.json', None)
-    for path, name in paths.items():
+    paths = paths_to(input_file)
+    roots = {CHECKOUT_RUNS, Path.cwd() / 'runs'}
+    for path in paths:
+        roots.update([p for p in path.parents if p.name.casefold() == 'runs'][:1])   # the nearest
+    records = {p for path in paths for p in path.parent.glob('*.submission.json')}
+    seen = set()
+    for root in filter(Path.is_dir, roots):
+        # A folder that cannot be listed becomes a record that cannot be read.
+        for folder, below, names in os.walk(root, followlinks=True,
+                                            onerror=lambda e: records.add(Path(e.filename))):
+            if (real := os.path.realpath(folder)) in seen:
+                below.clear()
+                continue
+            seen.add(real)
+            records.update(Path(folder, n) for n in names if n.endswith('.submission.json'))
+    by_file = {os.path.realpath(p): p for p in records}
+    by_file.pop(os.path.realpath(f'{input_file}.submission.json'), None)
+    out = {}
+    for path in by_file.values():
         try:
-            record = json.loads(path.read_text(encoding='utf-8'))
+            out[str(path)] = json.loads(path.read_text(encoding='utf-8'))
         except (ValueError, OSError):
-            record = None
-        if isinstance(record, dict) and isinstance(record.get('endpoints'), dict):
-            out[name] = record
-        elif registry.other_curb_ramp_types(label_types):
-            out[name] = {'endpoints': 'unreadable'}
+            out[str(path)] = None
     return out
 
 
-def record_types_sent(name, record, endpoint_url):
+def record_types_sent(name, record, endpoint_url, strict):
     """The detectors a submission record names for this server (matched on host): the file's
     `label_types` and the entry's per-type campaigns together, else CurbRamp (a legacy record).
-    Taking both can only refuse more. Raises ValueError, naming the record, when it cannot be
-    read or names a type this checkout does not know."""
-    types, endpoints = set(), record.get('endpoints') or {}
-    if not (isinstance(endpoints, dict) and isinstance(record.get('label_types') or [], list)
-            and all(isinstance(s, dict) and isinstance(s.get('types') or {}, dict)
-                    for s in endpoints.values())):
+    Taking both can only refuse more.
+
+    ``strict`` (every model but the released one): a record that cannot be read, in any part,
+    raises ValueError, because nothing says what it sent or where. Otherwise the parts that
+    cannot be read are passed over, so a released-model send goes on as it always did; the host
+    table still holds for it. A type this checkout does not know raises either way.
+    """
+    types, damaged = set(), []
+
+    def part(value, kind):
+        if value is not None and not isinstance(value, kind):
+            damaged.append(value)
+        return value if isinstance(value, kind) else kind()
+    if not isinstance(record, dict) or 'endpoints' not in record:
+        damaged.append(record)
+    record = part(record, dict)
+    named = {str(t) for t in part(record.get('label_types'), list)}
+    for url, state in part(record.get('endpoints'), dict).items():
+        try:
+            host = host_of(url)
+        except ValueError:
+            host = ''
+        if not host or not isinstance(state, dict):
+            damaged.append(url)
+            continue
+        campaigns = set(part(state.get('types'), dict))
+        if host == host_of(endpoint_url):
+            types |= named | campaigns or {registry.CURB_RAMP}
+    if damaged and strict:
         raise ValueError(f'{name} is not a readable submission record, so what it sent is unknown')
-    for url, state in endpoints.items():
-        if host_of(url) == host_of(endpoint_url):
-            types |= (set(record.get('label_types') or ()) | set(state.get('types') or ())
-                      or {registry.CURB_RAMP})
     unknown = sorted(types - set(registry.SPECS))
     if unknown:
         raise ValueError(f'{name} records label type {unknown[0]!r}, which this checkout does not '

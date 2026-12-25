@@ -50,8 +50,8 @@ python send_to_ps.py runs/<town>/results.jsonl --dry-run --endpoint https://<hos
 
 **One curb-ramp model per server.** Labels cannot be taken back, so `send_to_ps.py` refuses,
 with no override: a DINOv3 file to a host not in `CURB_RAMP_MODEL_HOSTS`; a released-model file
-to a host that is; either, when a submission record on this machine shows the other model already sent
-there; a file holding both; a DINOv3 file with a Google pano; any `--min-confidence` but 0.35.
+to a host that is; either, when a submission record shows the other model already sent there (read from the
+file's folder and every `runs/` it is reached through, this checkout's included; another clone's are not seen); a file holding both; a DINOv3 file with a Google pano; any `--min-confidence` but 0.35.
 A listed town stays on this model: it cannot take Google imagery later without a decision about
 its existing labels.
 

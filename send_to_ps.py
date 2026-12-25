@@ -43,9 +43,8 @@ import position_check
 from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE,
                        beyond_range_gate, borders_in_file, decodes_in_file, on_camera_rig,
                        ps_pixel, single_border, single_decode)
-from detectors.registry import (CURB_RAMP, detections_of_type, other_curb_ramp_types,
-                                provenance_for, ps_label_type, record_types, spec_for,
-                                type_markers)
+from detectors.registry import (CURB_RAMP, detections_of_type, provenance_for,
+                                ps_label_type, record_types, spec_for, type_markers)
 
 # Local secrets (e.g. PS_INTERNAL_API_KEY) from ./.env; real env vars win.
 load_dotenv()
@@ -2633,11 +2632,11 @@ def process_jsonl_file(
         except ValueError:      # unreadable. For the released model, the guard below decides
             if not (dry_run or ignore_guard):
                 raise
-            own = {'endpoints': 'unreadable'} if other_curb_ramp_types(file_types) else {}
+            own = None
         curb_ramp_model_guard.check_curb_ramp_model(
             input_file, endpoint_url, file_types, min_confidence,
-            {submission_record_path(file_path).name: own,
-             **curb_ramp_model_guard.recorded_campaigns(input_file, file_types)})
+            {**({} if own == {} else {submission_record_path(file_path).name: own}),
+             **curb_ramp_model_guard.recorded_campaigns(input_file)})
     except ValueError as e:
         if not dry_run:
             raise
