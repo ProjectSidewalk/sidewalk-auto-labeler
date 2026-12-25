@@ -423,7 +423,10 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
     lfb.main(detect)
     assert len(dropped.read_text(encoding='utf-8').splitlines()) == 3                    # added to, not replaced
     lines = {r['pano_id']: r for r in map(json.loads, out.read_text(encoding='utf-8').splitlines())}
-    # a finished output under the wrong label type: refused, although nothing is left to do
+    # a finished output under the wrong label type: refused, although nothing is left to do, and
+    # before the rewrite that would take this error line out
+    with open(out, 'a', encoding='utf-8') as f:
+        f.write(json.dumps({'city': 'c', 'pano_id': 'cuCUT', 'error': 'OSError: truncated'}) + '\n')
     before = out.read_bytes()
     with pytest.raises(SystemExit, match='4 of the 4 panos have no recorded size'):
         lfb.main([*detect, '--label-type', 'Crosswalk'])
