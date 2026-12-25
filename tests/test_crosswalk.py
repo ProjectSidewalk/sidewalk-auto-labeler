@@ -606,11 +606,13 @@ def test_resume_refuses_a_gate_change_that_touches_sent_labels(monkeypatch, tmp_
 def test_a_resume_judges_the_gate_change_as_the_campaign_was_sent(monkeypatch, tmp_path,
                                                                  recorded_gate, floor):
     """Mistake: proving "no sent label is affected" under this run's defaults instead of the
-    recorded cut and threshold. Line 1's far label (4.2 deg, 0.15 or 0.8) is live under them."""
+    recorded cut and threshold. Line 1's far label (4.2 deg, 0.15 or 0.8) is live under them;
+    its 3 deg one is not, under a recorded cut of 4 deg."""
     import send_to_ps
     far = 0.8 if recorded_gate else 0.15
-    path = _gate_file(monkeypatch, tmp_path / 'xw', [[(0.5, 0.6, 0.9), (0.2, FAR, far)],
-                                                     [(0.5, 0.6, 0.7)]])
+    farther = [(0.8, 0.5 + 3 / 180, 0.9)] if recorded_gate else []
+    path = _gate_file(monkeypatch, tmp_path / 'xw', [
+        [(0.5, 0.6, 0.9), (0.2, FAR, far), *farther], [(0.5, 0.6, 0.7)]])
     sent = _capture(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD, limit=1, min_confidence=floor)
     rec_path = Path(f'{path}.submission.json')
@@ -638,6 +640,24 @@ def test_resume_adopts_the_gate_when_no_sent_label_is_affected(monkeypatch, tmp_
     assert [len(p['labels']) for p in sent] == [1, 1]          # line 2's far label held back
     state = _record(path)['endpoints'][PROD]
     assert (state['range_gate_deg'], state['labels_submitted']) == (5.625, 2)
+
+
+def test_an_overridden_resume_keeps_the_recorded_gate(monkeypatch, tmp_path):
+    """Mistake: proving "no sent label is affected" from a sidecar or file the override just let
+    through. The proof does not hold there, so the campaign stays under its recorded cut."""
+    import send_to_ps
+    path = _gate_file(monkeypatch, tmp_path / 'xw', [[(0.5, 0.6, 0.9)],
+                                                     [(0.5, 0.6, 0.7), (0.2, FAR, 0.6)]])
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    _strip_gate(path)
+    rec_path = Path(f'{path}.submission.json')
+    rec = json.loads(rec_path.read_text(encoding='utf-8'))
+    rec['sha256'] = '0' * 64                                   # refused: another file
+    rec_path.write_text(json.dumps(rec), encoding='utf-8')
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    assert [len(p['labels']) for p in sent] == [1, 2]
+    assert _record(path)['endpoints'][PROD]['range_gate_deg'] is None
 
 
 def test_the_recount_uses_the_recorded_gate(monkeypatch, tmp_path):

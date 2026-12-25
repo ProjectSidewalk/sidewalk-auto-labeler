@@ -361,7 +361,7 @@ def test_scan_only_binds_no_model_and_a_later_run_binds_quietly(tmp_path, capsys
     ({"area_hash": "other"}, "different area geometry"),
     ({"imagery_source": "mapillary"}, "imagery source"),
     ({"detection_storage_floor": 0.2}, "stores detections down to confidence 0.2"),
-    ({"detection_storage_floor": None, "drop": "detection_storage_floor"}, "confidence 0.55"),
+    ({"drop": "detection_storage_floor"}, "confidence 0.55"),
 ])
 def test_a_run_directory_refuses_another_area_source_or_floor(tmp_path, edit, why):
     """Mistake: appending another area's, provider's or floor's panos to a results.jsonl that
@@ -600,17 +600,16 @@ def test_each_result_is_on_disk_when_its_pano_is_done(tmp_path):
             assert len(jsonl.read_text().splitlines()) == 1
 
 
-def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeypatch):
-    """The whole loop on a fake source: scan, detect, gap fill, manifest, resume. Mistakes: a
-    skip or a finished pano processed again (a second record is a second set of labels), a
-    failure cached as done, a gap fill that stops after one round, and a run whose decode,
-    border or area is not bound to its directory."""
+def _fake_run(tmp_path, monkeypatch, links, down=()):
+    """main.run_labeler over a fake source whose tiles list A, B and F: `links` = {pano: its link
+    targets}, and any other id is a skip. Returns (run, fetched, checked): run(**kw) gives (the
+    panos in results.jsonl, the cached ids, the manifest); the lists log fetches and position
+    checks."""
     monkeypatch.chdir(tmp_path)
     area = tmp_path / "a.geojson"
     area.write_text(json.dumps({"type": "Polygon", "coordinates": [
         [[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]}))
-    links = {"A": ["G", "OUT"], "G": ["H"], "H": ["A"], "F": []}
-    down, fetched, checked = {"F"}, [], []
+    fetched, checked = [], []
 
     def fetch(pano_id):
         fetched.append(pano_id)
@@ -640,7 +639,17 @@ def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeyp
         manifest = json.loads((tmp_path / "runs/r/manifest.json").read_text())
         return ([json.loads(line)["pano"]["panorama_id"] for line in lines], sorted(cached),
                 manifest)
+    return run, fetched, checked
 
+
+def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeypatch):
+    """The whole loop: scan, detect, gap fill, manifest, resume. Mistakes: a skip or a finished
+    pano processed again (a second record is a second set of labels), a failure cached as done,
+    a gap fill that stops after one round, and a run whose decode, border or area is not bound
+    to its directory."""
+    down = {"F"}
+    run, fetched, checked = _fake_run(
+        tmp_path, monkeypatch, {"A": ["G", "OUT"], "G": ["H"], "H": ["A"], "F": []}, down)
     panos, cached, manifest = run()
     assert (panos, sorted(fetched)) == (["A", "G", "H"], ["A", "B", "F", "G", "H", "OUT"])
     assert cached == ["A", "B", "G", "H", "OUT"]
@@ -654,20 +663,24 @@ def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeyp
     panos, cached, _ = run()
     assert (panos, fetched) == (["A", "G", "H", "F"], ["F"])
     assert run()[0] == panos and fetched == []                   # nothing left
+    assert checked == ["r"] * 3
 
-    links["H"], links["J"], links["K"] = ["A"], [], []           # --gap-fill-only, capped
-    results = tmp_path / "runs/r/results.jsonl"
-    results.write_text(results.read_text().replace(
-        '"target_gsv_panorama_id": "OUT"', '"target_gsv_panorama_id": "J"').replace(
-        '"target_gsv_panorama_id": "H"', '"target_gsv_panorama_id": "K"'))
-    assert run(gap_fill_only=True, scan_only=True)[0] == panos and fetched == []
-    assert run(gap_fill_only=True, limit=1)[0] == panos + ["J"] and fetched == ["J"]
-    assert run(gap_fill=False, check_positions=False)[0] == panos + ["J"]
-    assert checked == ["r"] * 4
-
+    area = tmp_path / "a.geojson"
     area.write_text(area.read_text().replace("0.001", "0.002"))  # another area, the same name
     with pytest.raises(SystemExit, match="different area geometry"):
         run()
+
+
+def test_the_gap_fill_flags_do_what_they_say(tmp_path, monkeypatch):
+    """Mistakes: a scan that fetches, a --limit the gap fill ignores, --no-gap-fill that fills
+    anyway, and a position check run after --no-position-check."""
+    run, fetched, checked = _fake_run(
+        tmp_path, monkeypatch, {"A": ["J", "K"], "J": [], "K": [], "F": []})
+    panos = run(gap_fill=False, check_positions=False)[0]
+    assert sorted(panos) == ["A", "F"] and checked == []
+    assert run(gap_fill_only=True, scan_only=True)[0] == panos and fetched == []
+    assert run(gap_fill_only=True, limit=1)[0] == panos + ["J"] and fetched == ["J"]
+    assert checked == ["r"]
 
 
 def test_handle_result_logs_and_caches_a_skip_but_not_a_failure(tmp_path, capsys):

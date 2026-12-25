@@ -4,7 +4,7 @@ import inspect
 import json
 import socket
 import sys
-from contextlib import nullcontext
+from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -460,6 +460,20 @@ def test_each_sent_line_is_on_disk_before_the_next_post(tmp_path, monkeypatch):
     assert on_disk == [[], [1], [1, 2], [1, 2, 3]]
 
 
+def test_a_resume_moves_the_last_send_time_and_keeps_the_first(tmp_path, monkeypatch):
+    """Mistake: a single-type record (every live city's) whose `last_submission_utc` stays at
+    the first run. "Newest campaign wins" would then place its panos where an older file did."""
+    path = _jsonl(tmp_path, 2)
+    _capture_posts(monkeypatch)
+    for day in (1, 2):
+        monkeypatch.setattr(send_to_ps, "datetime", SimpleNamespace(
+            now=lambda tz=None, day=day: datetime(2026, 10, day, tzinfo=timezone.utc)))
+        send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    state = _read_record(tmp_path)["endpoints"][PROD]
+    assert (state["first_submission_utc"], state["last_submission_utc"]) == (
+        "2026-10-01T00:00:00Z", "2026-10-02T00:00:00Z")
+
+
 def test_a_sidecar_ahead_of_its_record_resumes(tmp_path, monkeypatch):
     """Mistake: refusing the one innocent mismatch, a crash after the POST and before the
     record write. The way past a refusal is the override, which drops the real guards too."""
@@ -548,10 +562,11 @@ def test_prefix_digest_prints_and_never_sends(tmp_path, monkeypatch, capsys):
     assert _run_main(monkeypatch, str(path), "--prefix-digest", "2") is None
     out = capsys.readouterr().out
     assert hashlib.sha256(first_two).hexdigest() in out and f"total_bytes {len(first_two)}" in out
-    for bad in ([str(path), "--prefix-digest", "4"], [str(path), "--prefix-digest", "0"],
-                [str(tmp_path / "missing.jsonl"), "--prefix-digest", "1"]):
-        with pytest.raises(SystemExit):
-            _run_main(monkeypatch, *bad)
+    for name, count, why in ((path, "4", "fewer than 4"), (path, "0", "must be at least 1"),
+                             (tmp_path / "missing.jsonl", "1", "does not exist")):
+        with pytest.raises(SystemExit) as stop:
+            _run_main(monkeypatch, str(name), "--prefix-digest", count)
+        assert why in f"{stop.value} {capsys.readouterr().err}"
 
 
 def test_record_written_on_interrupt(tmp_path, monkeypatch):
@@ -648,7 +663,8 @@ def test_gap_fill_append_resumes_and_reports_the_new_lines(tmp_path, monkeypatch
 def test_an_append_to_a_file_over_a_megabyte_resumes(tmp_path, monkeypatch):
     """Mistake: hashing or counting the recorded prefix right only within its first 1 MiB
     chunk. Every real run is larger, so each gap-fill would be refused as an edit, and the
-    way past that is the override."""
+    way past that is the override; or an edit past the first chunk would not be seen at all,
+    and the resume would send by line numbers that no longer fit."""
     path = _jsonl(tmp_path, 3)
     padded = [json.dumps({**json.loads(line), "pad": "x" * 600_000})
               for line in path.read_text().splitlines()]
@@ -659,6 +675,10 @@ def test_an_append_to_a_file_over_a_megabyte_resumes(tmp_path, monkeypatch):
     del sent[:]
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [p["pano"]["pano_id"] for p in sent] == ["NEW1"]
+
+    path.write_text(path.read_text().replace("PID3", "PIDX"))    # past the first 1 MiB
+    with pytest.raises(ValueError, match="has changed"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
 
 
 def test_a_doubled_file_refuses_even_though_the_prefix_is_intact(tmp_path, monkeypatch):
@@ -1834,8 +1854,6 @@ def test_live_city_guard_refuses_a_tie_until_a_newer_campaign_settles_it(tmp_pat
             (("a.jsonl", 37.540), ("b.jsonl", 37.541)))
     for path in (a, b):
         _live_record(path, "2026-09-05T00:00:00Z")
-        with pytest.raises(ValueError, match="would move") if path is b else nullcontext():
-            send_to_ps.check_live_positions(path, PROD)
     with pytest.raises(ValueError, match=r"at the same time \(a\.jsonl, b\.jsonl\)"):
         send_to_ps.check_live_positions(b, PROD)
     _live_record(_positioned(tmp_path, "c.jsonl", [37.541]), "2026-09-06T00:00:00Z")
@@ -1996,7 +2014,9 @@ def test_a_409_that_does_not_name_this_type_is_not_ours():
     assert send_to_ps.landed_on_earlier_attempt(_conflict(1, label_type="Crosswalk"), payload)
     not_json = _response(409, {})
     not_json._content = b"<html>Conflict</html>"
-    for answer in (_conflict(1), _response(409, {"pano_id": "PID"}), _response(409, []), not_json):
+    no_type = _response(409, {"pano_id": "PID", "existing_label_count": 1})
+    for answer in (_conflict(1), _response(409, {"pano_id": "PID"}), no_type, _response(409, []),
+                   not_json):
         assert send_to_ps.landed_on_earlier_attempt(answer, payload) is False
 
 

@@ -489,8 +489,9 @@ def test_reposition_moves_only_the_sequences_it_was_told_to(tmp_path):
         {"sequence_id": "C", "flagged": True, "recommended": None}]}), encoding="utf-8")
     assert reposition.plan_from_check(check)[0] == {"A": "raw"}
     for extra in (["--sequences", "B"], ["--field", "raw"]):     # two plans at once
-        with pytest.raises(SystemExit):
+        with pytest.raises(SystemExit) as stop:
             reposition.main([str(results), "--from-check", str(check), *extra])
+        assert stop.value.code == 2
 
 
 def test_reposition_refuses_when_it_cannot_tell_what_is_live(tmp_path):

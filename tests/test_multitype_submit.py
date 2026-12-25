@@ -248,7 +248,8 @@ def test_each_sent_type_is_on_disk_before_the_next_post(tmp_path, monkeypatch):
     on_disk = []
 
     def post(payload, url, key=None):
-        on_disk.append(sum(len(p.read_text().split()) for p in tmp_path.glob("*.submitted")))
+        on_disk.append(sum(len(send_to_ps.load_submitted_lines(p))
+                           for p in tmp_path.glob("*.submitted")))
         return SimpleNamespace(status_code=200, ok=True, text="")
     monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk", post)
     send_to_ps.process_jsonl_file(str(path), PROD)
@@ -272,8 +273,8 @@ def test_a_line_that_ran_one_type_is_not_sent_again_on_a_resume(tmp_path, monkey
 
 def test_a_resume_keeps_what_each_types_record_said(tmp_path, monkeypatch):
     """Mistake: rebuilding a type's entry from this run alone. The first-sent time is lost, a
-    campaign from before the rig mask loses its live rig labels from the count, and a wrong
-    `last_submission_utc` breaks "newest campaign wins", which decides where a pano is live."""
+    count forgets the mask the record says it was sent under (no real per-type record lacks
+    `rig_masked`; the missing key pins the fallback), and a wrong `last_submission_utc` breaks "newest campaign wins", which decides where a pano is live."""
     class Clock(datetime):
         at = 1
 

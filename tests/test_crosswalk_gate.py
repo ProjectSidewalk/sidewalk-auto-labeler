@@ -214,7 +214,9 @@ def test_the_rule_is_the_one_that_was_measured():
     rule name. New gates would then judge by a rule nobody measured. A real change of rule
     needs a new RULE name, a new prospective check and this digest updated."""
     import crosswalk_gate as cg
-    assert (cg.RULE, cg.identity_sha256()) == ('crosswalk_gate_v1', 'ba48f145e7848ff3f3d65872c0ea5909ac6b0ba79069f98c431e75a13d53b96b')
+    assert (cg.RULE, cg.identity_sha256()) == (
+        'crosswalk_gate_v1',
+        'ba48f145e7848ff3f3d65872c0ea5909ac6b0ba79069f98c431e75a13d53b96b')
 
 
 def test_a_missing_or_moved_verdict_stops_the_run(monkeypatch, tmp_path, capsys):
