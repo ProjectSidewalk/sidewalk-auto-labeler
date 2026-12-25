@@ -698,7 +698,8 @@ def crop_items(corners, crops_dir, sharded, fov_deg=CROP_FOV_DEG, px=CROP_PX):
                 continue
             seen.add(name)
             it = {'pano_id': lab['pano_id'], 'x': lab['x'], 'y': lab['y'],
-                  'fov_deg': fov_deg, 'px': px, 'name': name}
+                  'fov_deg': fov_deg, 'px': px, 'name': name,
+                  'recorded': [lab.get('pano_width'), lab.get('pano_height')]}
             if sharded:
                 it['path'] = f"{lab['pano_id'][:2]}/{lab['pano_id']}.jpg"
             items.append(it)
@@ -1145,12 +1146,12 @@ def main(argv=None):
                                                 args.host, se.DEFAULT_REMOTE_ROOT,
                                                 se.DEFAULT_REMOTE_HOME, args.timeout)
                 where = f"{args.host}:{inputs['store']}"
-            for name in missing:
+            for name, why in missing.items():
                 lab = key_of[name]
-                missing_rows[lab['key']] = {'pano_id': lab['pano_id'],
-                                            'reason': f'no readable pano jpeg in {where}'}
+                missing_rows[lab['key']] = {'pano_id': lab['pano_id'], 'reason': f'{why} in {where}'}
             write_missing(bundle / 'crops_missing.csv', missing_rows)
-            note = f'{len(items)} requested, {len(missing)} missing, from {where}'
+            note = (f'{len(items)} requested, {len(missing)} missing'
+                    + (f' ({se.why_counts(missing)})' if missing else '') + f', from {where}')
         elif not (bundle / 'crops_missing.csv').exists():
             write_missing(bundle / 'crops_missing.csv', missing_rows)
         steps.append({'step': 'crops', 'seconds': time.time() - t, 'note': note})

@@ -547,7 +547,9 @@ with pano-tools' `<id>.depth.npz` beside each JPEG), and
      (`PanoDataService.getLocalBackupImage`). The runner only asks after finding the JPEG, so a
      404 here is most often a null camera_pitch. The reason is recorded as
      `metadata_404_null_field_or_no_file`, and the gate reports that set by count and share,
-     since it is not a random hole.
+     since it is not a random hole. A JPEG that is not the whole panorama (#238) is not a skip:
+     it is retried by every pass and listed in `store_wrong_frame.jsonl`. The gate leaves it out
+     (coverage floor, below).
    - **Poison guard.** Either of those two reasons above 5% of a pass (minimum 20) is **not**
      cached: a wrong or unmounted `--store`, or a wrong `--server`, produces exactly that for
      every pano. The pass says so and the panos stay pending. If the rate is real, re-run with
@@ -589,8 +591,18 @@ with pano-tools' `<id>.depth.npz` beside each JPEG), and
      Z passes iff >= 0.98 of the labels on the control's panos match at +/-1 px. Threshold
      flips between the arms (labels matched under S but not Z, and vice versa) are reported.
    - **Coverage floor.** The gate is UNDETERMINED unless no selected pano is pending (every id
-     is processed or cached-skipped) and joinable labels are >= 0.95 of the AI labels whose
-     pano has a store JPEG. The metadata-404 set is reported by count and share.
+     is processed, cached-skipped or left out) and joinable labels are >= 0.95 of the AI labels
+     whose pano has a usable store JPEG. The metadata-404 set is reported by count and share.
+     - **Left out (Jon, 2026-12-24, #238).** A pano whose store JPEG is not the whole panorama is
+       not pending, and its labels are not in that denominator, like a pano with no JPEG. The
+       printed result and `report.md` always give the number and share of labels left out, and the
+       panos, 0 included. The 0.95 floor applies to the labels that remain. The gate has no
+       minimum number of labels, so when anything was left out the verdict itself says so, in
+       print and in `report.md`: `PASS on 1 of 100 labels (99 left out, ...)`.
+     - **Stale rows are pending.** A pano is left out only if the last store pass confirmed its
+       row (`confirmed` in `store_wrong_frame.jsonl`) and, where the gate can read the store, the
+       file's header still shows it. Where it cannot, the report says the files were not
+       re-checked: run the store pass again after a repair.
    - **Precision.** Detections >= 0.55 on labeled panos that no label claims must be <= 0.02 x
      joinable labels, else STOP. The 2025 run shipped every such detection. Soft-deleted AI
      labels are a known source of them (the detection is still in the run, the label is no

@@ -36,6 +36,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+from collections import Counter
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +47,8 @@ if str(REPO_ROOT / 'scripts') not in sys.path:
 
 import fuse_sites as fs  # noqa: E402
 import eval_sites as es  # noqa: E402
+from store_frame import (WRONG_FRAME, frame_counts_text, frame_status,  # noqa: E402
+                         wrong_frame_text)
 
 DEFAULT_HELPER = os.environ.get(
     'WSL_SSH_HELPER', r'D:\Git\dotfiles\wsl-ssh.ps1')
@@ -65,31 +68,47 @@ PANO_URL = {
 # the crop worker that runs on makelab2 (Python 3.9 + Pillow there; keep it
 # dependency-free and 3.9-compatible -- it is shipped as a string)
 # --------------------------------------------------------------------------
-CROP_WORKER = r'''
+# store_frame.py travels in front of it, so both crop cutters judge a file by the one rule.
+CROP_WORKER = (REPO_ROOT / 'store_frame.py').read_text(encoding='utf-8') + r'''
+
 import json, os, sys
 from multiprocessing import Pool
 from PIL import Image, ImageDraw
 
 Image.MAX_IMAGE_PIXELS = None
+NO_FILE, UNREADABLE = "no file", "unreadable file"
 
 
 def one_pano(task):
     # optional (RampNet#224): an item "path" relative to panos_root (a sharded store's
     # <id[:2]>/<id>.jpg) and a job "draft_width" (JPEG draft decode, never below it);
-    # a job with neither behaves exactly as before
+    # a job with neither behaves exactly as before. An item's "recorded" [width, height] is the
+    # pano's recorded size: a file of another frame is never cut (#238; checked per item, since
+    # two labels of one pano can record different sizes).
+    # Returns ([(name, why no crop)], [names cut], [frame status of each item]).
     pano_id, items, panos_root, out_dir = task[:4]
     draft = task[4] if len(task) > 4 else None
     path = os.path.join(panos_root, items[0].get("path") or (pano_id + ".jpg"))
     if not os.path.exists(path):
-        return [it["name"] for it in items], []
+        return [(it["name"], NO_FILE) for it in items], [], []
+    refused, statuses = [], []
     try:
         im = Image.open(path)
+        native = im.size                     # the header's, before any draft
+        statuses = [frame_status(native, it.get("recorded")) for it in items]
+        refused = [(it["name"], wrong_frame_text(native, it["recorded"]))
+                   for it, s in zip(items, statuses) if s == WRONG_FRAME]
+        items = [it for it, s in zip(items, statuses) if s != WRONG_FRAME]
+        if not items:
+            im.close()
+            return refused, [], statuses
         if draft:
             im.draft("RGB", (draft, draft // 2))
         im.load()
         im = im.convert("RGB")
     except Exception:
-        return [it["name"] for it in items], []
+        return (refused + [(it["name"], UNREADABLE) for it in items], [],
+                [s for s in statuses if s == WRONG_FRAME])
     W, H = im.size
     done = []
     for it in items:
@@ -123,7 +142,7 @@ def one_pano(task):
                   optimize=True)
         done.append(it["name"])
     im.close()
-    return [], done
+    return refused, done, statuses
 
 
 def main():
@@ -136,14 +155,16 @@ def main():
     tasks = [(pid, items, job["panos_root"], out_dir)
              + ((job["draft_width"],) if job.get("draft_width") else ())
              for pid, items in sorted(by_pano.items())]
-    missing, made = [], 0
+    missing, made, statuses = [], 0, []
     with Pool(job["workers"]) as pool:
-        for miss, done in pool.imap_unordered(one_pano, tasks, chunksize=1):
+        for miss, done, seen in pool.imap_unordered(one_pano, tasks, chunksize=1):
             missing.extend(miss)
             made += len(done)
+            statuses.extend(seen)
     with open(os.path.join(out_dir, "_missing.txt"), "w") as f:
-        f.write("\n".join(sorted(missing)))
-    sys.stderr.write("cropped %d, missing %d\n" % (made, len(missing)))
+        f.write("\n".join("%s\t%s" % m for m in sorted(missing)))
+    sys.stderr.write("cropped %d, missing %d; %s\n"
+                     % (made, len(missing), frame_counts_text(statuses)))
 
 
 if __name__ == "__main__":   # a spawn-start Pool (Windows) re-imports this file
@@ -261,7 +282,9 @@ def shown_views(site, cap):
 
 
 def build_job(sites, crops_dir, fov_deg, px, workers, panos_root, cap,
-              neighbor_of=None):
+              neighbor_of=None, sizes=None):
+    """The crop job for every view whose crop is not cached. `sizes` {pano_id: (width, height)}
+    is what the run recorded, for the workers' frame check (#238)."""
     items, seen = [], set()
 
     def want(det):
@@ -270,7 +293,8 @@ def build_job(sites, crops_dir, fov_deg, px, workers, panos_root, cap,
             return
         seen.add(name)
         items.append({'pano_id': det.pano_id, 'x': det.x, 'y': det.y,
-                      'fov_deg': fov_deg, 'px': px, 'name': name})
+                      'fov_deg': fov_deg, 'px': px, 'name': name,
+                      'recorded': (sizes or {}).get(det.pano_id)})
 
     for site in sites:
         for det, _ in shown_views(site, cap)[0]:
@@ -289,7 +313,8 @@ def run_helper(helper, host, *args, timeout=1800):
 
 def fetch_crops_remote(job, crops_dir, helper, host, remote_root,
                        remote_home, timeout):
-    """Cut the crops on makelab2 and pull them back as one tarball."""
+    """Cut the crops on makelab2 and pull them back as one tarball. Returns {crop name: why it
+    was not cut}."""
     payload = json.dumps(job, separators=(',', ':'), sort_keys=True)
     tag = hashlib.sha1(payload.encode()).hexdigest()[:12]
     stage = '{}/.sidewalk_explorer/{}'.format(remote_home, tag)
@@ -345,31 +370,60 @@ def fetch_crops_remote(job, crops_dir, helper, host, remote_root,
         run_helper(helper, host, 'run', 'rm', '-f', stage + '.tar.gz',
                    timeout=120)
     missing = crops_dir / '_missing.txt'
-    names = [n for n in missing.read_text().split('\n') if n.strip()] \
-        if missing.exists() else []
-    if missing.exists():
-        missing.unlink()
-    return set(names)
+    if not missing.exists():
+        return {}
+    out = read_missing(missing)
+    missing.unlink()
+    return out
+
+
+def read_missing(path):
+    """{crop name: why it was not cut} from the crop worker's _missing.txt."""
+    lines = Path(path).read_text(encoding='utf-8').split('\n')
+    return dict(line.split('\t', 1) for line in lines if line.strip())
+
+
+def why_counts(missing):
+    """'2 no file, 1 not the whole panorama' from {crop name: reason}."""
+    n = Counter(why.split(':')[0] for why in missing.values())
+    return ', '.join(f'{v} {k}' for k, v in sorted(n.items()))
 
 
 def fetch_crops_local(job, crops_dir, panos_dir):
-    """Same crops, cut locally from a pano directory (no SSH)."""
+    """Same crops, cut locally from a pano directory (no SSH), with the same refusals."""
     from PIL import Image, ImageDraw
     Image.MAX_IMAGE_PIXELS = None
     by_pano = {}
     for it in job['items']:
         by_pano.setdefault(it['pano_id'], []).append(it)
-    missing = set()
+    missing, statuses = {}, []
     draft = job.get('draft_width')
     for pano_id, items in sorted(by_pano.items()):
         path = Path(panos_dir) / (items[0].get('path') or (pano_id + '.jpg'))
         if not path.exists():
-            missing.update(it['name'] for it in items)
+            missing.update((it['name'], 'no file') for it in items)
             continue
-        im = Image.open(path)
-        if draft:
-            im.draft('RGB', (draft, draft // 2))
-        im = im.convert('RGB')
+        use = []
+        try:
+            with Image.open(path) as im:
+                for it in items:
+                    status = frame_status(im.size, it.get('recorded'))
+                    if status == WRONG_FRAME:
+                        statuses.append(status)
+                        missing[it['name']] = wrong_frame_text(im.size, it['recorded'])
+                    else:
+                        use.append((it, status))
+                if not use:
+                    continue
+                if draft:
+                    im.draft('RGB', (draft, draft // 2))
+                im = im.convert('RGB')
+        except Exception:                   # PIL raises more than OSError; as the remote worker
+            missing.update((it['name'], 'unreadable file') for it in items
+                           if it['name'] not in missing)
+            continue
+        statuses += [status for _, status in use]
+        items = [it for it, _ in use]
         W, H = im.size
         for it in items:
             side = min(max(64, int(round(W * it['fov_deg'] / 360.0))), H)
@@ -394,6 +448,7 @@ def fetch_crops_local(job, crops_dir, panos_dir):
             tile.resize((it['px'], it['px']), Image.LANCZOS).save(
                 crops_dir / it['name'], 'JPEG', quality=82, optimize=True)
         im.close()
+    print(f'  store files: {frame_counts_text(statuses)}')
     return missing
 
 
@@ -601,8 +656,10 @@ def render(city, sites, op_verdicts, gt_by_site, missing, crops_dir, fov_deg,
             pid_html = '<a href="{}" target="_blank" rel="noopener">{}</a>' \
                 .format(html.escape(url), pid_html)
         if name in missing:
-            img = '<div class="miss">not in the archive<br>(decayed or ' \
-                  'un-archived)</div>'
+            why = missing[name]
+            if why == 'no file':
+                why = 'not in the archive (decayed or un-archived)'
+            img = '<div class="miss">{}</div>'.format(html.escape(why))
         else:
             img = '<img loading="lazy" src="{}" alt="view of site {} from {}">' \
                 .format(src_for(name), site_id, html.escape(det.pano_id))
@@ -815,8 +872,9 @@ def main():
     job = build_job(chosen, crops_dir, args.fov_deg, args.crop_px,
                     args.workers,
                     '{}/runs/{}/panos'.format(args.remote_root, args.city),
-                    args.max_views, near_of)
-    missing = set()
+                    args.max_views, near_of,
+                    {p.pano_id: (p.width, p.height) for p in run_panos})
+    missing = {}
     if job['items'] and not args.no_fetch:
         if args.local_panos:
             missing = fetch_crops_local(job, crops_dir, args.local_panos)
@@ -833,9 +891,9 @@ def main():
         for det in dets:
             name = crop_name(det, args.fov_deg, args.crop_px)
             if not (crops_dir / name).exists():
-                missing.add(name)
+                missing.setdefault(name, 'not in the crop cache')
     if missing:
-        print('  {} views without imagery'.format(len(missing)))
+        print('  {} views without imagery ({})'.format(len(missing), why_counts(missing)))
 
     page = render(args.city, chosen, op_verdicts, gt_by_site, missing,
                   crops_dir, args.fov_deg, args.crop_px, source, params, stats,

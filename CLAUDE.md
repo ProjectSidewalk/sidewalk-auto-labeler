@@ -104,6 +104,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
 | `agree_rate.py` | AI vs crowd labels (#31) | `docs/agree-rate-gainesville.md` |
 | `server_agree_check.py` | live-label validation precision, auditor vs AI | `docs/server-agree-check.md` |
+| `live_report.py` | standing live check: AI labels vs baseline, double sends, AI Agrees vs earlier human votes | `docs/live-report/`; alarm rules frozen in the script |
 | `label_frame_beta.py` | human-label vs image frame on GSV (#113) | commands.md section; lower bounds, not a placement coefficient |
 | `mined_precision.py` (+`_compare`), `mined_placement_attribution.py`, `floor_infer_archive.py`, `peak_anchor.py` | precision of multi-view-mined positives (RampNet#158) | `docs/mined-precision.md` |
 | `site_explorer.py` | per-site HTML cards (crops cut on makelab2) | commands.md section |
@@ -278,8 +279,11 @@ outputs a heatmap, and `detectors/decode.py` extracts peaks. The thresholds and 
   refused in mixes (`--allow-mixed-decode` / `--allow-mixed-border`), and refused by every
   bundle-joined analysis. Shipping either beside live labels is Jon's call.
 
-**Bands.** A city that went live at 0.55 gets 0.30–0.55 as a band:
-`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55`. It runs from its own
+**Bands.** A band (`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55`) adds
+0.30–0.55 to a city that went live at 0.55. **Refused before the first POST**: PS v11.19.0+
+answers 409 for panos that already hold live AI labels of the type, so a current server has no
+band route. `--allow-band-old-server` (recorded) is only for a server confirmed older; a dry run
+prints the plan without it. Under the override, every other guard holds. A band runs from its own
 sidecar `<file>.band-0.3-0.55.submitted`, only on top of a campaign recorded complete at 0.55
 on the unchanged file. The guard refuses each of these real failure sequences:
 
@@ -384,6 +388,9 @@ knob is stale, and main.py re-runs it. main.py runs it at the end of every run
 (`--no-position-check` skips it). `send_to_ps.py` refuses a Mapillary file whose check is
 missing, stale or flagged (`--ignore-position-check`). GSV and Panoramax are scored for the
 record only.
+**GPS timing** (`gps_lag.py`, Mapillary): cross-track cannot see a fix that is late or early *along*
+the street, so the check also reports each contributor's pooled lag, its coverage and the
+sequences that disagree. It blocks nothing; the proposed refusal is Jon's call. `docs/position-timing.md`.
 
 **Frame consistency:** PS places a label once, at insert. Resending moved panos **duplicates**
 their live labels unless those are soft-deleted first, which makes repositioning a whole-city
@@ -408,7 +415,11 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
   elevation, country_code) plus `source_detail` inside the blob. Mapillary/Panoramax blobs go
   unchanged. `check_source_metadata_size` refuses an over-cap record.
 
-**Submission guards. Duplicate labels on PS cannot be retired (insert-only, SW#5382):**
+**Submission guards.** PS (v11.19.0+, SW#5382) answers **409** when the pano already holds live AI
+labels of the type; nothing is written. The sender counts it as sent only after an attempt that
+may have been saved, if pano, type and label count all match. **Bands therefore don't work
+on a current server** and are refused; never resend one with `overwrite: true`, which retires the
+base labels.
 
 - Resume state is `<file>.submitted` (line numbers), plus `<file>.submission.json`. That holds
   the sha256 and byte length and, per endpoint, the line/label counts, `min_confidence` and
@@ -421,6 +432,8 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
   - a record with more lines than the sidecar;
   - sidecar lines that went to another endpoint;
   - a different `--min-confidence`.
+- Two refusals name lines to settle by hand: a sidecar with a line still in flight (`12?`: a run
+  died around that POST or got no clear answer, so check the server; no override), and a pano on two lines of the file.
 - To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix

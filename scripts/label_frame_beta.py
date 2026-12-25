@@ -46,6 +46,7 @@ POOL_INPUTS; download them from the URLs there and the sha256 is checked):
     python scripts/label_frame_beta.py pool-ids --pool <tilt-jm-pool.csv.gz> \
         --pose <tilt-pose-jm.csv.gz> --out runs/_pooled/label_frame_beta/pool_ids.txt
     python scripts/label_frame_beta.py pool-detect --ids .../pool_ids.txt \
+        --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
         --store /projects/makeabilitylab/sidewalk_panos/Panoramas \
         --out .../pool_detections.jsonl          # GPU; ~2.8 h on makelab2's A40
     python scripts/label_frame_beta.py pool --pool <...> --pose <...> \
@@ -77,6 +78,8 @@ sys.path.insert(0, str(REPO / 'scripts'))
 import agree_rate as ar  # noqa: E402  (fetch / snapshot_row: the frozen-pull helpers)
 from detectors import (BENCHMARK_CONFIDENCE, OPERATIONAL_CONFIDENCE,  # noqa: E402
                        on_camera_rig)
+from store_frame import (UNVERIFIED, WRONG_FRAME, frame_counts_text,  # noqa: E402
+                         frame_status, wrong_frame_text)
 
 WINDOW_BEARING_DEG = 3.0
 WINDOWS_ELEVATION_DEG = (4.0, 6.0, 10.0, 15.0)
@@ -325,6 +328,13 @@ def pool_ids(pool_path, pose_path, label_type):
     scan = read_scan(pose_path)
     return sorted({key for _, key, _, _ in pool_rows(pool_path, scan, label_type,
                                                      _pool_counts())})
+
+
+def recorded_sizes(pool_path, pose_path, label_type):
+    """{(city, pano_id): (width, height)}: the pano size of the labels pool_ids kept each pano for."""
+    scan = read_scan(pose_path)
+    return {key: (w, h) for _, key, w, h in pool_rows(pool_path, scan, label_type,
+                                                      _pool_counts())}
 
 
 def load_pool(pool_path, pose_path, detections_path, label_type):
@@ -768,14 +778,23 @@ def _git_commit():
         return None
 
 
-def detect_pool(ids_path, store, out_path, workers=6):
+def _read_lines(path):
+    with open(path, encoding='utf-8') as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
+def detect_pool(ids_path, store, out_path, sizes, workers=6):
     """Run the detector over the store JPEGs of every (city, pano_id) in `ids_path`.
 
     Pixels only, from `<store>/<city>/<id[:2]>/<id>.jpg`: the pose comes from the pose
     scan, so no metadata is fetched and nothing is written into a run directory. Same
-    preprocessing (panorama.normalize_image) and detector as production. Resumable: ids
-    already in the output are skipped. A missing or corrupt JPEG is written as an
-    `error` line and never stops the pass.
+    preprocessing (panorama.normalize_image) and detector as production. Resumable: a
+    pano already detected in the output is skipped; one with an `error` line, or detected on a
+    file that is not the whole panorama before that was checked, loses its line (copied to
+    `<out>.dropped`) and is tried again (its store file may have been replaced). A missing or corrupt JPEG is written as an
+    `error` line and never stops the pass, and so is one that is not the whole panorama
+    (`frame: wrong_frame`, #238), judged against `sizes` (recorded_sizes): it never reaches
+    the detector, and load_pool counts its labels as not_detected.
     """
     import threading
     import time
@@ -789,12 +808,21 @@ def detect_pool(ids_path, store, out_path, workers=6):
     Image.MAX_IMAGE_PIXELS = None   # 16384x8192 store JPEGs trip PIL's bomb guard
     todo = [tuple(line.rstrip('\n').split('\t'))
             for line in open(ids_path, encoding='utf-8') if line.strip()]
-    done = set()
-    if out_path.exists():
-        with open(out_path, encoding='utf-8') as f:
-            for line in f:
-                r = json.loads(line)
-                done.add((r['city'], r['pano_id']))
+    def status_of(r):
+        return frame_status((r.get('native_w'), r.get('native_h')), sizes.get((r['city'], r['pano_id'])))
+
+    lines = _read_lines(out_path) if out_path.exists() else []
+    # Every pano, also those already in the output: the closing counts judge them by `sizes` too.
+    panos = {*todo, *((r['city'], r['pano_id']) for r in lines)}
+    unlisted = sum(t not in sizes for t in panos)
+    if unlisted:
+        sys.exit(f'{unlisted} of the {len(panos)} panos have no recorded size in --pool '
+                 f'(under --label-type): not the pool these ids came from')
+
+    kept, dropped = [], []
+    for r in lines:
+        (kept if 'detections' in r and status_of(r) != WRONG_FRAME else dropped).append(r)
+    done = {(r['city'], r['pano_id']) for r in kept}
     todo = [t for t in todo if t not in done]
     print(f'{len(done)} done, {len(todo)} to do', flush=True)
 
@@ -811,6 +839,15 @@ def detect_pool(ids_path, store, out_path, workers=6):
                      f'{meta_path.name} records -- start a new output')
         meta['started_utc'] = old.get('started_utc', meta['started_utc'])
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
+    if dropped:
+        copy = out_path.with_name(out_path.name + '.dropped')
+        with open(copy, 'a', encoding='utf-8', newline='\n') as f:
+            f.writelines(json.dumps(r) + '\n' for r in dropped)
+        print(f'{len(dropped)} lines to try again, copied to {copy.name}', flush=True)
+        tmp = out_path.with_name(out_path.name + '.tmp')
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.writelines(json.dumps(r) + '\n' for r in kept)
+        tmp.replace(out_path)
     lock = threading.Lock()
     n = [0, 0]
     t0 = time.time()
@@ -821,6 +858,12 @@ def detect_pool(ids_path, store, out_path, workers=6):
         try:
             with Image.open(Path(store) / city / pid[:2] / f'{pid}.jpg') as im:
                 rec['native_w'], rec['native_h'] = im.size
+                status = frame_status(im.size, sizes[item])
+                if status == WRONG_FRAME:
+                    rec['frame'] = status
+                    raise ValueError(wrong_frame_text(im.size, sizes[item]))
+                if status == UNVERIFIED:
+                    rec['frame'] = status
                 image = panorama.normalize_image(im.convert('RGB'))
             rec['detections'] = [[round(x, 6), round(y, 6), round(c, 6)]
                                  for x, y, c in det.detect(image)]
@@ -835,12 +878,17 @@ def detect_pool(ids_path, store, out_path, workers=6):
                 print(f'{n[0]}/{len(todo)}  errors {n[1]}  '
                       f'{n[0] / (time.time() - t0):.2f} panos/s', flush=True)
 
-    with open(out_path, 'a', encoding='utf-8') as out, ThreadPoolExecutor(workers) as pool:
+    with open(out_path, 'a', encoding='utf-8', newline='\n') as out, ThreadPoolExecutor(workers) as pool:
         list(pool.map(one, todo))
     det.close()
     meta['finished_utc'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
-    print(f'finished: {n[0]} written, {n[1]} errors, {time.time() - t0:.0f} s', flush=True)
+    # Counted from the file, so a resumed pass reports on all of it; a file that passed the size
+    # check but did not decode was not used.
+    statuses = [status_of(r) for r in _read_lines(out_path)
+                if 'detections' in r or r.get('frame') == WRONG_FRAME]
+    print(f'finished: {n[0]} written, {n[1]} errors, {time.time() - t0:.0f} s; '
+          f'store files: {frame_counts_text(statuses)}', flush=True)
 
 
 # ------------------------------------------------------------------------------ cli
@@ -866,6 +914,10 @@ def main(argv=None):
     i.add_argument('--out', type=Path, required=True)
     d = sub.add_parser('pool-detect', help='run the detector over the store panos (GPU)')
     d.add_argument('--ids', type=Path, required=True)
+    d.add_argument('--pool', type=Path, required=True,
+                   help='the --pool the ids came from: the panos\' recorded sizes')
+    d.add_argument('--pose', type=Path, required=True, help='the --pose the ids came from')
+    d.add_argument('--label-type', default='CurbRamp')
     d.add_argument('--store', type=Path, required=True)
     d.add_argument('--out', type=Path, required=True)
     d.add_argument('--workers', type=int, default=6)
@@ -887,7 +939,8 @@ def main(argv=None):
         print(f'{len(ids)} panos -> {args.out} (sha256 {ar.sha256_file(args.out)})')
         return
     if args.mode == 'pool-detect':
-        detect_pool(args.ids, args.store, args.out, args.workers)
+        detect_pool(args.ids, args.store, args.out,
+                    recorded_sizes(args.pool, args.pose, args.label_type), args.workers)
         return
 
     notes, provenance = [], []
