@@ -2636,7 +2636,8 @@ def process_jsonl_file(
             own = {'endpoints': 'unreadable'} if other_curb_ramp_types(file_types) else {}
         curb_ramp_model_guard.check_curb_ramp_model(
             input_file, endpoint_url, file_types, min_confidence,
-            {submission_record_path(file_path).name: own, **campaign_records(input_file, endpoint_url)})
+            {submission_record_path(file_path).name: own,
+             **curb_ramp_model_guard.recorded_campaigns(input_file, file_types)})
     except ValueError as e:
         if not dry_run:
             raise

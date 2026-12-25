@@ -11,6 +11,7 @@ curb-ramp model that is not the released one, known today or not, is held to it.
 """
 import json
 import re
+from pathlib import Path
 from urllib.parse import urlparse
 
 from detectors import registry
@@ -66,8 +67,8 @@ def check_curb_ramp_model(input_file, endpoint_url, label_types, min_confidence,
     """Raise ValueError, naming every reason, unless this file's curb ramps may go to this server.
 
     ``label_types`` are the file's; ``min_confidence`` is the --min-confidence flag or None;
-    ``records`` is {name: submission record} of every campaign known on this server, the file's
-    own included. ``hosts`` defaults to CURB_RAMP_MODEL_HOSTS. A file without curb ramps passes.
+    ``records`` is {name: submission record} of every campaign this machine knows, on any server,
+    the file's own included (recorded_campaigns). ``hosts`` defaults to CURB_RAMP_MODEL_HOSTS. A file without curb ramps passes.
     """
     registry.check_one_detector_per_ps_type(label_types)
     models = curb_ramp_detectors(label_types)
@@ -116,6 +117,34 @@ def pano_problem(input_file, model, sources):
                 return [f"line {n} is a {pano.get('source')!r} pano; {model} labels only "
                         f"{' and '.join(sources)} imagery"]
     return []
+
+
+def recorded_campaigns(input_file, label_types):
+    """{name: submission record} of every OTHER campaign beside this file or in a sibling
+    `runs/*/`, whatever server it went to: record_types_sent matches them on host. Not
+    send_to_ps.campaign_records, which matches siblings on the whole URL, so `https://host:443/`
+    or `http://host/` would hide a campaign on the same server.
+
+    A record that cannot be read is passed on as one, so check_curb_ramp_model refuses. Only a
+    released-model file skips it, as every other guard does (send_to_ps warns); the host table
+    still holds for it.
+    """
+    folder, out = Path(input_file).parent.resolve(), {}
+    paths = {p: p.name for p in folder.glob('*.submission.json')}
+    if folder.parent.name == 'runs':
+        paths.update({p: f'{p.parent.name}/{p.name}'
+                      for p in folder.parent.glob('*/*.submission.json') if p.parent != folder})
+    paths.pop(folder / f'{Path(input_file).name}.submission.json', None)
+    for path, name in paths.items():
+        try:
+            record = json.loads(path.read_text(encoding='utf-8'))
+        except (ValueError, OSError):
+            record = None
+        if isinstance(record, dict) and isinstance(record.get('endpoints'), dict):
+            out[name] = record
+        elif registry.other_curb_ramp_types(label_types):
+            out[name] = {'endpoints': 'unreadable'}
+    return out
 
 
 def record_types_sent(name, record, endpoint_url):

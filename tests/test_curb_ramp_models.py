@@ -218,12 +218,74 @@ def test_crosswalk_only_files_go_to_either_kind_of_host():
         check(host, [XWALK])
 
 
-@pytest.mark.parametrize('url', [HOST.replace('.edu', '.edu.'), HOST.replace('.edu', '.EDU.:443')])
-def test_every_spelling_of_a_listed_host_is_that_host(url):
+BARE = 'sidewalk-newtown.cs.washington.edu'
+SPELLINGS = [HOST, HOST + '/', HOST.replace(BARE, BARE + ':443'), HOST.replace(BARE, BARE + '.'),
+             HOST.replace(BARE, BARE.upper()), HOST.replace('https', 'http'),
+             f'https://{BARE}/ai/other']
+
+
+@pytest.mark.parametrize('url', SPELLINGS)
+@pytest.mark.parametrize('live, new', [(RAMP, DINO), (DINO, RAMP)])
+@pytest.mark.parametrize('folder', ['live', 'new'])        # the campaign's: a sibling run, or its own
+def test_every_spelling_of_a_host_with_the_other_model_refuses(tmp_path, sent, monkeypatch, capsys,
+                                                               url, live, new, folder):
+    """One campaign is really sent, the table then says the other model (a mistake), and the second
+    file goes to the same server under any name. Either of the two sends may be the odd spelling."""
+    path = write(tmp_path, 'new', line((new,)))
+    for k, (first, second) in enumerate(((HOST, url), (url, HOST))):
+        other = write(tmp_path, folder, line((live,))).rename(
+            tmp_path / 'runs' / folder / f'live{k}.jsonl')
+        path = write(tmp_path, 'new', line((new,)))
+        monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {BARE: DINO} if live == DINO else {})
+        send(other, first)
+        assert len(sent) == 1
+        monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {BARE: DINO} if new == DINO else {})
+        capsys.readouterr()
+        send(path, second, dry_run=True)
+        assert 'REFUSE' in (out := capsys.readouterr().out) and 'already sent' in out
+        with pytest.raises(ValueError, match='already sent'):
+            send(path, second, ignore_guard=True)
+        with monkeypatch.context() as m:                    # and when run from inside the folder
+            m.chdir(path.parent)
+            with pytest.raises(ValueError, match='already sent'):
+                send(path.name, second, ignore_guard=True)
+        assert len(sent) == 1
+        sent.clear()
+        for f in other.parent.glob('live*'):
+            f.unlink()
+
+
+@pytest.mark.parametrize('url', SPELLINGS)
+def test_every_spelling_of_a_listed_host_takes_only_its_model(tmp_path, sent, url):
     with pytest.raises(ValueError, match='takes CurbRampDINOv3'):
-        check(url, [RAMP])
-    with pytest.raises(ValueError, match='already sent'):       # and in a record
-        check(HOST, [RAMP], {'r': {'label_types': [DINO], 'endpoints': {url: {}}}}, hosts={})
+        send(write(tmp_path, 'old', line((RAMP,))), url)
+    send(write(tmp_path, 'new', line()), url)
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize('folder', ['live', 'new'])
+@pytest.mark.parametrize('text', ['{', '[]', '{"endpoints": "sent"}'])
+def test_an_unreadable_neighbouring_record_stops_the_new_model(tmp_path, sent, monkeypatch,
+                                                                    capsys, folder, text):
+    """What it says was sent, and where, is unknown. Beside a sibling's, a released-model
+    file still goes, as before."""
+    path = write(tmp_path, 'new', line())
+    bad = tmp_path / 'runs' / folder / 'other.jsonl.submission.json'
+    bad.parent.mkdir(exist_ok=True)
+    bad.write_text(text)
+    send(path, dry_run=True)
+    assert 'other.jsonl.submission.json is not a readable' in capsys.readouterr().out
+    if text == '{"endpoints": "sent"}' and folder == 'new':
+        with pytest.raises(AttributeError):         # an older guard trips on it first
+            send(path, ignore_guard=True)
+        return
+    with pytest.raises(ValueError, match='other.jsonl.submission.json is not a readable'):
+        send(path, ignore_guard=True)
+    assert sent == []
+    if folder == 'live':            # in its own folder another guard refuses it for every model
+        monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {})
+        send(write(tmp_path, 'new', line((RAMP,))))
+        assert len(sent) == 1
 
 
 @pytest.mark.parametrize('hosts', [
@@ -442,10 +504,11 @@ def test_detector_loads_its_file_into_its_backbone(tmp_path, monkeypatch, label_
          DINOV3_CONVNEXT_BASE='dinov3')
     for name in ('crosswalk', module):
         monkeypatch.delitem(sys.modules, f'detectors.{name}', raising=False)
+        monkeypatch.delattr(detectors, name, raising=False)
     loaded = importlib.import_module(f'detectors.{module}')
     for name in {'crosswalk', module}:      # leave no class built on the fakes behind
         del sys.modules[f'detectors.{name}']
-        monkeypatch.delattr(detectors, name)
+        delattr(detectors, name)
     cls = getattr(loaded, reg.SPECS[label_type].cls)
     monkeypatch.setattr(loaded, 'sha256_hex', lambda data: SHA[label_type])
     pth = tmp_path / 'w.pth'
