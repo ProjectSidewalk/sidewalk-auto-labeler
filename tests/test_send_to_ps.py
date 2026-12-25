@@ -440,6 +440,7 @@ def test_record_counts_come_from_the_sidecar_not_the_run(tmp_path, monkeypatch):
 
     send_to_ps.process_jsonl_file(str(path), PROD)
     before = (tmp_path / "results.jsonl.submission.json").read_text()
+    monkeypatch.setattr(send_to_ps.socket, "gethostname", lambda: "another-host")
     send_to_ps.process_jsonl_file(str(path), PROD)          # everything already submitted
     assert (tmp_path / "results.jsonl.submission.json").read_text() == before
 
@@ -2069,6 +2070,31 @@ def test_no_failure_sends_a_line_twice_or_never(tmp_path, monkeypatch, failure):
         # A blank line may stay where only the cut after a settled line failed.
         assert [l for l in sidecar.read_text().split("\n") if l] == [str(n) for n in live]
     assert refused or failure == "one failed step"
+
+
+def test_a_mark_that_only_half_fits_is_cut_back(tmp_path, monkeypatch, capsys):
+    """Mistake: leaving the start of a mark behind when the disk fills, so that a person has to
+    settle a line that was never sent."""
+    from contextlib import nullcontext
+    path = _jsonl(tmp_path, 3)
+    sent = _capture_posts(monkeypatch)
+    real_open = send_to_ps.open_sidecar
+
+    def small_disk(sidecar_path):
+        file = real_open(sidecar_path)
+        return SimpleNamespace(
+            seek=file.seek, read=file.read, fileno=file.fileno, truncate=file.truncate,
+            write=lambda data: file.write(data[:1] if data == b"2?\n" else data))
+    with monkeypatch.context() as m:
+        m.setattr(send_to_ps, "open_sidecar", lambda p: nullcontext(small_disk(p)))
+        with pytest.raises(ValueError, match="Line 2 was NOT sent"):
+            send_to_ps.process_jsonl_file(str(path), PROD)
+    assert (tmp_path / "results.jsonl.submitted").read_text() == "1\n"
+    capsys.readouterr()
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID2", "PID3"]
+    out = capsys.readouterr().out
+    assert "Failed to send" not in out and "Errors encountered:            0" in out
 
 
 def test_a_failed_post_leaves_no_mark_and_the_run_goes_on(tmp_path, monkeypatch):
