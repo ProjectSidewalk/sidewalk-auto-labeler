@@ -15,6 +15,9 @@ label set (the `label_set: mapped` table) each arm reads best in the frame it cl
 so neither frame is the arms' common ground. The inventory is descriptive for Vancouver
 (#56); these figures illustrate it and decide nothing.
 
+The labels behind these figures include 1,357 duplicates, which raise every arm's split rate by 0.01
+to 0.02 and do not change their order (2026-12-24 correction in `docs/ps-clustering-eval.md`).
+
 | group | visible-pool ramps | figures |
 |---|---:|---|
 | server rule splits, fusion does not | 596 | `fix_*.png` |

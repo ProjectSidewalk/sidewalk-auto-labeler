@@ -619,6 +619,11 @@ python scripts/clustering_eval_pooled.py            # every (city, tier, frame) 
 python scripts/clustering_eval_pooled.py --pool-only   # -> runs/_pooled/ps_clustering_eval/
 python scripts/inventory_clustering.py score bend gainesville && python scripts/inventory_clustering.py verdict
 
+# DUPLICATE LABELS (#255; offline, stored pulls only; docs/data/vancouver_dups/). `pairs` lists AI
+# labels a city holds twice, from its rawLabels CSV. `score` re-runs the Vancouver server-label arms
+# with and without them. Neither removes anything from a server.
+python scripts/duplicate_labels.py pairs vancouver-wa AI_LABELS.csv.gz --out pairs.csv
+
 # CLUSTER-REVIEW GT (RampNet#224; protocol RampNet docs/cluster_review_protocol.md, rubric
 # RUBRICS.md §6 -- those, the gallery, rampnet/cluster_review.py and the bundle live ONLY on
 # RampNet branch cluster-review-224 for now, linked at e869be2 (PR #280) in
