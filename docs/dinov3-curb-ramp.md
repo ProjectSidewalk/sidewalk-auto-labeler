@@ -42,7 +42,7 @@ python send_to_ps.py runs/<town>/results.jsonl --dry-run --endpoint https://<hos
 #    that the server holds no curb ramps from the released model. Then send as usual.
 ```
 
-**One curb-ramp model per server.** Labels cannot be taken back in bulk, so `send_to_ps.py` refuses,
+**One curb-ramp model per server.** Labels cannot be taken back, so `send_to_ps.py` refuses,
 with no override: a DINOv3 file to a host not in `DINOV3_HOSTS`; a released-model file to a host
 that is; either, when a submission record on this machine shows the other model already sent
 there; a file holding both; a DINOv3 file with a Google pano; any `--min-confidence` but 0.35.
@@ -76,4 +76,15 @@ agreement with a copy of it; publications that use them must acknowledge DINOv3;
 weapons, nuclear, espionage and ITAR uses are barred. This repository holds no weights and no
 Meta code: `detectors/rampnet_keypoint.py` only names timm's architecture.
 
-PARITY_PLACEHOLDER
+## Does the labeler reproduce the study?
+
+Yes, exactly (2026-12-24, one A40, torch 2.6.0, timm 1.0.28, scikit-image 0.25.2, fp32). On the 968
+stored photos of eight reviewed towns (Bayonne on Panoramax; Annapolis, Budapest District 5,
+Clovis, Juneau, Laurens, Morgantown and Richmond on Mapillary), all 3,007 detections at 0.1 and
+above fall on the same heatmap pixel with the same confidence as the peaks the 0.35 cut-off was
+chosen on. `send_to_ps.py` turns them into the same 2,054 labels. scikit-image 0.26.0, the version
+`requirements.txt` pins, finds the same peaks on the 40 heatmaps it was tried on. The Crosswalk detector's
+heatmaps are bit-identical before and after the `rampnet_keypoint.py` update (5 photos).
+
+This covers the detector on stored photos. It does not cover photos fetched live from a provider,
+another GPU or timm version, or the held-out city, whose photos are no longer stored.
