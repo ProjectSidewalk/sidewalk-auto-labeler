@@ -55,6 +55,10 @@ file's folder and every `runs/` it is reached through, this checkout's included;
 A listed town stays on this model: it cannot take Google imagery later without a decision about
 its existing labels.
 
+**Send from the checkout that holds the run.** `send_to_ps.py` run from another clone can miss even the
+file's own `runs/`, when the file is named by a symlink's target or from inside a linked folder. Then
+it sees no recorded campaign, and only the host table protects the town.
+
 **The table knows host names only.** An IP address or a DNS alias of a listed town is not recognised, so
 always send to the listed name.
 
