@@ -204,6 +204,19 @@ def test_another_rule_version_or_a_malformed_gate_is_refused(monkeypatch, tmp_pa
     gp.write_text('[]', encoding='utf-8')
     with pytest.raises(cg.GateRefused, match='format version'):
         cg.load_for_send(path, sha, size, 0.23)
+    gp.write_text('{"version": 1, "pan', encoding='utf-8')          # cut short
+    with pytest.raises(cg.GateRefused, match='unreadable'):
+        cg.load_for_send(path, sha, size, 0.23)
+
+
+def test_the_rule_is_the_one_that_was_measured():
+    """Mistake: an edited constant (a segmenter class id, a view, the radius) under the same
+    rule name. New gates would then judge by a rule nobody measured. A real change of rule
+    needs a new RULE name, a new prospective check and this digest updated."""
+    import crosswalk_gate as cg
+    assert (cg.RULE, cg.identity_sha256()) == (
+        'crosswalk_gate_v1',
+        'ba48f145e7848ff3f3d65872c0ea5909ac6b0ba79069f98c431e75a13d53b96b')
 
 
 def test_a_missing_or_moved_verdict_stops_the_run(monkeypatch, tmp_path, capsys):
@@ -266,6 +279,18 @@ def test_a_multi_type_resume_is_held_to_its_types_entry(monkeypatch, tmp_path):
     send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
     with pytest.raises(ValueError, match='switching rules'):
         send_to_ps.process_jsonl_file(str(path), PROD, no_crosswalk_gate=True)
+
+
+def test_a_multi_type_record_counts_exactly_the_labels_sent(monkeypatch, tmp_path):
+    """Mistake: recounting a type without the range gate it was sent under, so the record
+    claims labels the server never got."""
+    far = (0.2, 268 / 512, 0.8)                            # 4.2 deg down: Crosswalk's gate drops it
+    path = _write(tmp_path / 'm' / 'results.jsonl', [_line(monkeypatch, 'G1', [*XW, far], CURB)])
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, no_crosswalk_gate=True)
+    entries = _record(path)['endpoints'][PROD]['types']
+    assert {p['label_type']: len(p['labels']) for p in sent} == {'Crosswalk': 3, 'CurbRamp': 1} \
+        == {t: e['labels_submitted'] for t, e in entries.items()}
 
 
 def test_a_rebuilt_gate_resumes_only_on_the_same_verdicts(monkeypatch, tmp_path, capsys):

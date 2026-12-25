@@ -323,6 +323,62 @@ def test_a_lost_type_sidecar_is_refused_like_a_lost_sidecar(tmp_path, monkeypatc
         send_to_ps.process_jsonl_file(str(path), PROD)
 
 
+def test_each_sent_type_is_on_disk_before_the_next_post(tmp_path, monkeypatch):
+    """Mistake: a type's sidecar line left in a buffer, lost with a killed process and sent
+    again on the resume (the single-type case is in test_send_to_ps.py)."""
+    path = _two_type_file(tmp_path)
+    on_disk = []
+
+    def post(payload, url, key=None):
+        on_disk.append(sum(len(send_to_ps.load_submitted_lines(p))
+                           for p in tmp_path.glob("*.submitted")))
+        return SimpleNamespace(status_code=200, ok=True, text="")
+    monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk", post)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert on_disk == [0, 1, 2, 3]
+
+
+def test_a_line_that_ran_one_type_is_not_sent_again_on_a_resume(tmp_path, monkeypatch):
+    """Mistake: calling a line done only once every type in the FILE was sent for it. A line
+    one detector ran on never gets there, so each resume would send it again."""
+    path = _two_type_file(tmp_path)
+    with open(path, "a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(_golden_line()) + "\n" + json.dumps(_two_type_line(3, [])) + "\n")
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=3)
+    assert [p["label_type"] for p in sent] == [XWALK, "CurbRamp"] * 2 + ["CurbRamp"]
+    del sent[:]
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)   # the cap is for unsent lines
+    assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [
+        ("MT3", XWALK), ("MT3", "CurbRamp")]
+
+
+def test_a_resume_keeps_what_each_types_record_said(tmp_path, monkeypatch):
+    """Mistake: rebuilding a type's entry from this run alone. The first-sent time is lost, a
+    count forgets the mask the record says it was sent under (no real per-type record lacks
+    `rig_masked`; the missing key pins the fallback), and a wrong `last_submission_utc` breaks "newest campaign wins", which decides where a pano is live."""
+    class Clock(datetime):
+        at = 1
+
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 10, cls.at, tzinfo=timezone.utc)
+    monkeypatch.setattr(send_to_ps, "datetime", Clock)
+    path = _two_type_file(tmp_path)
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    _rewrite_state(tmp_path, PROD, lambda st: st["types"]["CurbRamp"].pop("rig_masked"))
+    Clock.at = 2
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    state = _state(tmp_path)
+    for entry in (state, *state["types"].values()):
+        assert entry["first_submission_utc"] == "2026-10-01T00:00:00Z"
+        assert entry["last_submission_utc"] == "2026-10-02T00:00:00Z"
+        assert entry["submitted_lines"] == 2
+    curb = state["types"]["CurbRamp"]
+    assert (curb["rig_masked"], curb["labels_submitted"]) == (False, 2)   # the 0.95-high one too
+
+
 def test_transform_record_without_a_type_refuses_a_multi_type_line():
     line = _two_type_line(1, [("CurbRamp", 0.5, 0.25, 0.9), (XWALK, 0.25, 0.6, 0.7)])
     with pytest.raises(ValueError, match="one label type per submission"):

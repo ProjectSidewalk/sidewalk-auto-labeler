@@ -177,6 +177,25 @@ def test_a_difference_inside_the_resolution_floor_is_undecidable_and_never_gates
     assert _check(_offsets("A", [3.2] * 24, [6.0] * 24, frame), frame)["flagged_sequences"] == ["A"]
 
 
+def test_a_pano_past_the_end_of_a_street_is_measured_to_its_end():
+    """Mistake: measuring to the endless line through a street, which puts a pano that has
+    drifted past a dead end "on the street"."""
+    index = position_check.StreetIndex([(0.0, 0.0, 0.0, 100.0, "Dead End", "k")])
+    assert index.nearest(0.0, 50.0)[0] == 0.0
+    assert index.nearest(0.0, 120.0)[0] == 20.0 == index.nearest(0.0, -20.0)[0]
+    assert index.nearest(0.0, 131.0) is None
+
+
+def test_the_smallest_judged_sequence_is_gated_and_one_on_the_street_is_not():
+    """Mistake: a rule boundary off by one step. A drifted sequence of exactly min_sequence
+    panos passes unseen; or one within 5 m is flagged, and moving it duplicates its labels."""
+    frame = _frame()
+    assert _check(_northbound("A", 0.5, -7.5, frame, n=20), frame)["flagged_sequences"] == ["A"]
+    near = _check(_northbound("A", 0.5, -4.5, frame), frame)
+    assert near["sequences"][0]["paired_verdict"] == "raw"             # closer by 4 m...
+    assert near["flagged_sequences"] == near["both_off_sequences"] == []   # ...but not off
+
+
 def test_a_sequence_beyond_the_snap_cap_is_flagged_not_passed():
     frame = _frame()
     # SfM 45 m east of NS1 (and 55 m from NS2): nothing within MAX_SNAP_M, so it has no
@@ -296,6 +315,16 @@ def test_truncated_street_cache_is_refetched(tmp_path, monkeypatch):
     _payload, _path, cached = position_check.load_or_fetch_streets(tmp_path, AREA)
     assert not cached and json.load(open(cache, encoding="utf-8"))["_query"]["highway"]
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_street_cache_from_another_highway_filter_is_refetched(tmp_path, monkeypatch):
+    """Mistake: scoring panos against streets chosen by an older filter."""
+    good = {"elements": [{"type": "way", "geometry": [{"lat": LAT0, "lon": LNG0}], "tags": {}}]}
+    monkeypatch.setattr(position_check, "fetch_osm_streets", lambda bbox: dict(good))
+    cache = tmp_path / "osm_streets.json"
+    for highway, reused in (("^primary$", False), (position_check.STREET_HIGHWAY_RE, True)):
+        cache.write_text(json.dumps({**good, "_query": {"highway": highway}}), encoding="utf-8")
+        assert position_check.load_or_fetch_streets(tmp_path, AREA)[2] is reused
 
 
 def _write_run(run_dir, records, frame):
@@ -438,6 +467,53 @@ def test_reposition_reads_sibling_campaigns_newest_first(tmp_path):
     with pytest.raises(SystemExit, match=r"25 pano\(s\) would sit elsewhere than where fix\.jsonl put them"):
         reposition.main([str(run / "again.jsonl"), "--field", "sfm", "--out", str(run / "back.jsonl")])
     assert not (run / "back.jsonl").exists()
+
+
+def test_reposition_moves_only_the_sequences_it_was_told_to(tmp_path):
+    """Mistake: moving a sequence nobody flagged. Its panos are then sent at a second
+    position, which duplicates every live label on them."""
+    frame = _frame()
+    run = tmp_path / "city"
+    _write_run(run, [r for s in "AB" for r in _northbound(s, 0.5, -7.5, frame, n=2)], frame)
+    results, out = run / "results.jsonl", run / "out.jsonl"
+    before = position_check.pano_positions_by_id(results)
+    assert reposition.main([str(results), "--field", "raw", "--sequences", "A",
+                            "--out", str(out)]) == 0
+    after = position_check.pano_positions_by_id(out)
+    assert {pid for pid in before if before[pid] != after[pid]} == {"A0", "A1"}
+
+    check = tmp_path / "check.json"
+    check.write_text(json.dumps({"sequences": [
+        {"sequence_id": "A", "flagged": True, "recommended": "raw"},
+        {"sequence_id": "B", "flagged": False, "recommended": "raw"},
+        {"sequence_id": "C", "flagged": True, "recommended": None}]}), encoding="utf-8")
+    assert reposition.plan_from_check(check)[0] == {"A": "raw"}
+    for extra in (["--sequences", "B"], ["--field", "raw"]):     # two plans at once
+        with pytest.raises(SystemExit) as stop:
+            reposition.main([str(results), "--from-check", str(check), *extra])
+        assert stop.value.code == 2
+
+
+def test_reposition_refuses_when_it_cannot_tell_what_is_live(tmp_path):
+    """Mistake: "cannot read what is live" taken as "nothing is"; and writing over the input,
+    the only copy of the positions that were sent."""
+    frame = _frame()
+    run = tmp_path / "city"
+    _write_run(run, _northbound("A", 0.5, -7.5, frame, n=2), frame)
+    src = (run / "results.jsonl").rename(run / "city.jsonl")
+    text = src.read_bytes()
+    with pytest.raises(SystemExit, match="overwrite the input"):
+        reposition.main([str(src), "--field", "raw", "--out", str(src)])
+    gone = run / "gone.jsonl"                                    # its record outlived the file
+    gone.write_text("{}\n", encoding="utf-8")
+    _record_campaign(gone, "2026-09-05T00:00:00Z")
+    gone.unlink()
+    with pytest.raises(SystemExit, match="gone.jsonl is not present"):
+        reposition.main([str(src), "--field", "raw"])
+    position_check.submission_record_for(gone).write_text("<<<<<<< HEAD", encoding="utf-8")
+    with pytest.raises(SystemExit, match="refusing: .*not a readable submission record"):
+        reposition.main([str(src), "--field", "raw"])
+    assert src.read_bytes() == text and not (run / "city.raw.jsonl").exists()
 
 
 def test_reposition_leaves_no_temp_file_on_error(tmp_path):
