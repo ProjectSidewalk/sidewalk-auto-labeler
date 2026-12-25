@@ -563,7 +563,7 @@ def check_sidecar_settled(sidecar_path: Path, input_file: Path, label_type: str,
         if pano_id is not None:
             labels = count_labels(input_file, {number}, min_confidence, max_confidence,
                                   label_type=label_type)
-            what = f"{label_type} labels" + ("" if max_confidence is None else
+            what = f"{ps_label_type(label_type)} labels" + ("" if max_confidence is None else
                                              f" of the {band_key(min_confidence, max_confidence)} band")
             raise ValueError(
                 f"line {number} of {input_file.name} (pano {pano_id}) was being sent when a run "

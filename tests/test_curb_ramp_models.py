@@ -287,6 +287,83 @@ def test_a_new_model_campaign_resumes(tmp_path, sent):
         ('p1', XWALK), ('p1', RAMP), ('p2', XWALK), ('p2', RAMP)]
 
 
+# --- with the sending rules of #261: marks, repeated panos, credits ----------------------------------
+
+TEST_HOST = HOST.replace('newtown', 'newtown-test')
+
+
+def stop_in_flight(monkeypatch, path):
+    """The server never clearly answers: the run stops with its line marked in the sidecar."""
+    def unknown(payload, url, key=None):
+        raise send_to_ps.OutcomeUnknown('no clear answer')
+    with monkeypatch.context() as m:
+        m.setattr(send_to_ps, 'send_to_project_sidewalk', unknown)
+        with pytest.raises(ValueError, match='stopped'):
+            send(path)
+
+
+@pytest.mark.parametrize('types', [(DINO,), (DINO, XWALK)])
+def test_a_line_in_flight_names_the_labels_as_the_server_does(tmp_path, sent, monkeypatch, types):
+    """Someone told to look for 'CurbRampDINOv3' labels finds none, clears the mark, and the pano
+    is sent twice."""
+    path = write(tmp_path, 'new', line(types))
+    sidecar = path.with_name('results.jsonl' + (f'.type-{DINO}' if len(types) > 1 else '')
+                             + '.submitted')
+    if len(types) > 1:                              # Crosswalk, sent first, is already done
+        path.with_name(f'results.jsonl.type-{XWALK}.submitted').write_text('1\n')
+        monkeypatch.setitem(reg.SPECS, XWALK, reg.SPECS[XWALK]._replace(send_gate=None))
+    stop_in_flight(monkeypatch, path)
+    assert sidecar.read_text() == '1?\n'
+    for flags in ({}, {'ignore_guard': True}):
+        with pytest.raises(ValueError, match="AI CurbRamp labels.*up to 2") as e:
+            send(path, **flags)
+        assert f"AI {DINO}" not in str(e.value)
+    sidecar.write_text('')                                          # not live: sent once, at .35
+    send(path)
+    assert [(p['label_type'], [d['confidence'] for d in p['labels']]) for p in sent] == [
+        (RAMP, [.9, .35])]
+
+
+def test_a_mark_does_not_open_the_town_to_the_other_model(tmp_path, sent, monkeypatch):
+    """An interrupted first send leaves no record; the host table still refuses."""
+    path = write(tmp_path, 'new', line())
+    stop_in_flight(monkeypatch, path)
+    assert not path.with_name('results.jsonl.submission.json').exists()
+    with pytest.raises(ValueError, match='takes CurbRampDINOv3'):
+        send(write(tmp_path, 'released', line((RAMP,))), ignore_guard=True)
+    assert sent == []
+
+
+def test_a_repeated_pano_is_refused(tmp_path, sent):
+    with pytest.raises(ValueError, match='p1 .lines 1, 2.'):
+        send(write(tmp_path, 'new', line(), line()))
+    assert sent == []
+
+
+def test_lines_credited_by_hand_after_a_test_server(tmp_path, sent, monkeypatch):
+    """Test server, then a production run killed before its record: --ignore-submission-guard
+    credits its line, sends only the rest, and still cannot reach a host that is not listed."""
+    monkeypatch.setitem(guard.CURB_RAMP_MODEL_HOSTS, 'sidewalk-newtown-test.cs.washington.edu', DINO)
+    path = write(tmp_path, 'new', line(), line(pid='p2'))
+    sidecar = path.with_name('results.jsonl.submitted')
+    send(path, TEST_HOST)
+    sidecar.write_text('1\n')                               # moved aside; one line sent since
+    with pytest.raises(send_to_ps.UnclaimedLines):
+        send(path)
+    with pytest.raises(ValueError, match='takes CurbRamp '):
+        send(path, HOST.replace('newtown', 'oldtown'), ignore_guard=True)
+    del sent[:]
+    send(path, ignore_guard=True)
+    assert [p['pano']['pano_id'] for p in sent] == ['p2']
+    record = json.loads(path.with_name('results.jsonl.submission.json').read_text())
+    entry = record['endpoints'][HOST]
+    assert record['label_types'] == [DINO] and entry['min_confidence'] == .35
+    assert (entry['submitted_lines'], entry['labels_submitted']) == (2, 4)
+    assert entry['credited_by_hand']['submitted_lines'] == 'from 0 to 1'
+    with pytest.raises(ValueError, match='already sent'):      # a credited record still counts
+        check(HOST, [RAMP], {'r': record}, hosts={})
+
+
 # --- other consumers --------------------------------------------------------------------------------
 
 def test_store_built_file_is_refused_by_ps_type(tmp_path):
