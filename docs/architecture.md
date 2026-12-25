@@ -755,7 +755,9 @@ The campaign entry records `crosswalk_gate` (rule identity, gate sha256, and `ve
 over the lines the record covers; or `{overridden, reason}` under `--no-crosswalk-gate`);
 `check_send_gate_on_resume` refuses a rule change mid-campaign, and a rebuilt gate whose
 verdicts differ anywhere in the lines the file had at the last record write, sent or not
-(decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
+(decision 10 in the doc). A record without the key reads as ungated. `--one-per-crossing` (#210)
+sends the same gate narrowed to one detection per crosswalk (`scripts/crosswalk_grouping.py`);
+its record entry is written before the first POST. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
 
 **Review sheets (`scripts/review_sheet.py`, `scripts/tilt_review_sheet.py`)** — issue #222. A page module for blind, by-eye rating of image cards (dev only, nothing is sent).
