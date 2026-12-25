@@ -101,6 +101,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `unc_distance_study.py`, `uncertainty_distance.py` (repo root) | range-aware clustering distance, fit per source (#215) | `docs/uncertainty-distance.md`; sigma_theta frozen (GSV 1.44°, Mapillary 1.74°), not scored yet |
 | `clustering_per_type.py` | per-type clustering on PS: Crosswalk/NoSidewalk under the server rule, AI Crosswalk (SW#6117, #210) | `docs/clustering-per-type.md`; along-the-leg FAILS; AI Crosswalk median 6 clusters/leg (2.25 per-pano grouped); over-legs share SATURATES (camera control 70-82%), needs an inventory |
 | `export_cluster_review.py`, `cluster_review_score.py`, `corner_inventory.py` | cluster-review GT (RampNet#224) and the corner inventory (RampNet#238), Vancouver | `docs/ps-clustering-eval.md`, `docs/corner-inventory.md` |
+| `duplicate_labels.py` | AI labels a city holds twice (#255); Vancouver arms with and without them | `docs/ps-clustering-eval.md` Step 2 correction; no verdict changes |
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
 | `agree_rate.py` | AI vs crowd labels (#31) | `docs/agree-rate-gainesville.md` |
 | `server_agree_check.py` | live-label validation precision, auditor vs AI | `docs/server-agree-check.md` |
