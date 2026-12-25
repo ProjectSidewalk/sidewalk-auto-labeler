@@ -1,15 +1,15 @@
 """Provenance of detectors loaded from a local checkpoint file, not the Hugging Face hub.
 
 CurbRamp's weights come from the hub, and its provenance is the hub revision SHA
-(detectors.KNOWN_REVISIONS). A detector that is not published anywhere -- today Crosswalk,
-RampNet#274's crosswalk_s4 -- is loaded from a ``.pth`` file instead, so its identity is the
-sha256 of the file's bytes. The rule is the same as for the hub: provenance is RESOLVED from
+(detectors.KNOWN_REVISIONS). A detector that is not published anywhere -- Crosswalk
+(RampNet#274's crosswalk_s4) and the second CurbRamp model (RampNet#107's DINOv3 seed 1) -- is
+loaded from a ``.pth`` file instead, so its identity is the sha256 of the file's bytes. The rule is the same as for the hub: provenance is RESOLVED from
 what was loaded, never declared, and an unknown checkpoint refuses to start (issue #39's
 reasoning: PS rows are permanent and insert-only, so a guessed training date can never be
 corrected afterwards).
 
 The detector reads the file ONCE, hashes those bytes and deserializes the same bytes
-(detectors/crosswalk.py), so the hash cannot describe a different file than the one loaded.
+(detectors/crosswalk.py, detectors/dinov3_curb_ramp.py), so the hash cannot describe a different file than the one loaded.
 
 This module imports no torch (the test suite runs torch-free).
 
@@ -27,7 +27,7 @@ from detectors import API_VERSION, ModelProvenanceError, ps_training_date
 
 #: model_id prefix per label type: ``<prefix>@<first 12 hex of the sha256>``. Every row PS
 #: already holds starts ``rampnet-``, which this keeps (Jon's call; PR description).
-MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk'}
+MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk', 'CurbRampDINOv3': 'rampnet-dinov3'}
 
 #: model_repo written when an unknown checkpoint runs under --allow-unknown-model-revision.
 UNKNOWN_CHECKPOINT_REPO = 'unpublished:unknown-checkpoint'
@@ -46,15 +46,26 @@ KNOWN_CHECKPOINTS = {
                 'RampNet#274. 360,360,378 bytes. Copies: klone /gscratch/makelab/jonf/'
                 'crosswalk274/v4_s1/, lab share /projects/makeabilitylab/RampNet/archives/'
                 'stage1_crosswalk_detector_274/checkpoints/crosswalk_s4/'},
+    # Never add a second file under CurbRampDINOv3: its .35 cut-off belongs to this one (seed 2
+    # of the same recipe needs .24). Another file is another SPECS key.
+    'a0500c73a087c463875cd6874c213d684ad6867103e010ea1ebc4939729b9ba3': {
+        'name': 'dinov3_s1',
+        'label_type': 'CurbRampDINOv3',
+        'training_date': '2026-11-25',
+        'model_repo': 'unpublished:RampNet#107/dinov3_s1',
+        'note': 'RampNet#107 A1 seed 1, one epoch, final_step_9378.pth, DINOv3 ConvNeXt-base '
+                'backbone. 359,842,530 bytes. On klone: /gscratch/makelab/jonf/'
+                'rampnet_dinov3_107_s1/checkpoints/. DINOv3 License, not MIT: '
+                'docs/dinov3-curb-ramp.md'},
 }
 
 # The network the checkpoint is loaded into: RampNet's rampnet/model.py, vendored verbatim as
 # detectors/rampnet_keypoint.py (the detectors/rampnet_subcell.py precedent). The commit is the
-# last one to touch the file (identical at RampNet main on 2026-11-15); the hash is of its
+# last one to touch the file (identical at RampNet main on 2026-12-24); the hash is of its
 # bytes with LF line endings. tests/test_crosswalk.py checks it; to update, copy the file
 # verbatim from RampNet and change both constants together.
-RAMPNET_KEYPOINT_COMMIT = 'ed9ec436c1d6f3b1657ec150f3d4ddee011f9e7a'
-RAMPNET_KEYPOINT_SHA256 = '5d2c4b0f2ec7326439b4f2662c0075a28e2cf60465b45893c5f3518c7b3952af'
+RAMPNET_KEYPOINT_COMMIT = '7f880b7b20e4114b5c8e9457a748e47f365697ac'
+RAMPNET_KEYPOINT_SHA256 = '0488a5f3b99c138176c0ddc6f00de3bb685b09aa6d5028f28ed8635102f15e92'
 
 _SHA256_RE = re.compile(r'[0-9a-f]{64}')
 

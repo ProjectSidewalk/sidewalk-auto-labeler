@@ -48,6 +48,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Review order (validator ranking of live AI labels)](#review-order-validator-ranking-of-live-ai-labels)
 - [NoSidewalk stretch review sheet (#220)](#nosidewalk-stretch-review-sheet-220)
 - [Crosswalk detector (second label type)](#crosswalk-detector-second-label-type)
+- [CurbRampDINOv3 (second curb-ramp model)](#curbrampdinov3-second-curb-ramp-model)
 - [Crosswalk send gate](#crosswalk-send-gate)
 - [Crosswalk harvest training labels](#crosswalk-harvest-training-labels)
 - [Crosswalk harvest label set L2](#crosswalk-harvest-label-set-l2)
@@ -1903,6 +1904,18 @@ python scripts/image_tilt_study.py score-sheet --estimates $T/estimates_2026-12-
 # network): docs/figures/overnight/<study>.png, byte-reproducible with the same matplotlib.
 python scripts/overnight_figures.py
 ```
+
+## CurbRampDINOv3 (second curb-ramp model)
+
+```bash
+# NEW Mapillary / Panoramax towns only (RampNet#107): replaces CurbRamp in the run, sent at 0.35.
+# --dinov3-checkpoint (or env DINOV3_CHECKPOINT) is required; any other weights file is refused.
+# The town's host must be in curb_ramp_model_guard.DINOV3_HOSTS before a send.
+python main.py <town>.geojson --name <town> --source mapillary --types CurbRampDINOv3 \
+    --dinov3-checkpoint <path>/final_step_9378.pth
+```
+
+Steps, refusals, who reads the records and the licence: [dinov3-curb-ramp.md](dinov3-curb-ramp.md).
 
 ## Crosswalk send gate
 

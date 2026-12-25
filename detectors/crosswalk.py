@@ -60,12 +60,13 @@ class CrosswalkDetector(CurbRampDetector):
                          border=spec_for(CROSSWALK).border, inference_lock=inference_lock)
 
     def _load_model(self, allow_unknown_revision):
-        from detectors.rampnet_keypoint import KeypointModel
+        from detectors.rampnet_keypoint import BACKBONE_NAME, KeypointModel
         data = self.checkpoint.read_bytes()
         provenance = provenance_for_checkpoint(sha256_hex(data), allow_unknown_revision,
                                                label_type=CROSSWALK)
         state_dict = load_state_dict_bytes(data)
         del data
-        model = KeypointModel(pretrained_backbone=False)
+        # Named, so RampNet's RAMPNET_BACKBONE variable (detectors/rampnet_keypoint.py) cannot apply.
+        model = KeypointModel(pretrained_backbone=False, backbone_name=BACKBONE_NAME)
         model.load_state_dict(state_dict, strict=True)
         return model, provenance

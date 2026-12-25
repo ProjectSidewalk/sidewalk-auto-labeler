@@ -1,0 +1,79 @@
+# CurbRampDINOv3: a second curb-ramp model for new open-imagery towns
+
+`--types CurbRampDINOv3` finds curb ramps with RampNet#107's DINOv3 model (seed 1) instead of the
+released `projectsidewalk/rampnet-model`. It is for **new Mapillary and Panoramax towns only**.
+Cities already live, and every Google Street View town, stay on `CurbRamp` at 0.30. The default
+of every command is unchanged.
+
+| | `CurbRamp` (released) | `CurbRampDINOv3` |
+|---|---|---|
+| Weights | Hugging Face `projectsidewalk/rampnet-model` | local `final_step_9378.pth`, sha256 `a0500c73...`, 359,842,530 bytes |
+| Backbone | ConvNeXt V2 base | ConvNeXt base, DINOv3 pretraining |
+| Sent at | 0.30 | **0.35** |
+| Benchmark tier | 0.55 | none: no bundle has been judged for it |
+| Stored down to, rig mask, decode, border | 0.1, on, argmax, exclude | the same, and fixed |
+| Imagery | any source | Mapillary, Panoramax (`hd` asset) |
+| Project Sidewalk receives | `CurbRamp`, `rampnet-model@...` | `CurbRamp`, `rampnet-dinov3@a0500c73a087`, trained 11-25-2026 |
+
+**Why 0.35.** It was chosen for this one file, on nine reviewed open-imagery towns, after the
+production filters. There it finds more ramps than the released model at 0.30 (recall +0.052, 95%
+interval +0.005 to +0.094) at the same precision (+0.003). It is not better everywhere:
+precision fell 0.068 on Richmond and 0.040 on Clovis. On one held-out city, read once, recall rose
+0.057 and precision 0.027. Seed 2 of the same recipe needs 0.24, so another weights file is
+another registry key with its own cut-off, never a second row under this one. On Google imagery
+it gains nothing and loses precision.
+
+## Run a new town
+
+```bash
+# 1. Weights: copy final_step_9378.pth from the lab's project storage (never into git).
+#    klone: /gscratch/makelab/jonf/rampnet_dinov3_107_s1/checkpoints/   Needs timm >= 1.0.28.
+export DINOV3_CHECKPOINT=/path/to/final_step_9378.pth
+
+# 2. Detect. Mapillary needs MAPILLARY_ACCESS_TOKEN; for Panoramax ask its maintainers first.
+python main.py <town>.geojson --name <town> --source mapillary --types CurbRampDINOv3
+#    ...with crosswalks in the same pass (they still need their send gate):
+#    --types CurbRampDINOv3,Crosswalk --crosswalk-checkpoint <pth>
+
+# 3. Look, then dry-run. No --min-confidence: 0.35 is the only value accepted.
+python send_to_ps.py runs/<town>/results.jsonl --dry-run --endpoint https://<host>/ai/submitLabelsOnPano
+
+# 4. In a reviewed commit, add <host> to DINOV3_HOSTS in curb_ramp_model_guard.py, after checking
+#    that the server holds no curb ramps from the released model. Then send as usual.
+```
+
+**One curb-ramp model per server.** Labels cannot be taken back in bulk, so `send_to_ps.py` refuses,
+with no override: a DINOv3 file to a host not in `DINOV3_HOSTS`; a released-model file to a host
+that is; either, when a submission record on this machine shows the other model already sent
+there; a file holding both; a DINOv3 file with a Google pano; any `--min-confidence` but 0.35.
+A listed town stays on this model: it cannot take Google imagery later without a decision about
+its existing labels.
+
+**Update every checkout that sends.** An older checkout has no such type, so it stops on a DINOv3
+file. It also has no host list, so it would still send a *released-model* file to a listed town.
+
+## Who reads its records
+
+The model has its own registry key, not a flag on `CurbRamp`, so a tool that does not know it
+refuses the file rather than applying 0.30 or 0.55.
+
+- **0.35:** `send_to_ps.py`, `fuse_sites.py --label-type CurbRampDINOv3`, the position check's
+  report, `coverage_check.py` and `review_order.py` (which replay what was sent). Fusion's
+  association settings are the released model's; none was tuned for this one.
+- **Refuse:** bands; `eval_sites.py`, `eval_ps_clustering.py` and `export_benchmark.py --bundle` (no
+  benchmark tier); every tool that loads `CurbRamp` through `fuse_sites.load_results`; `reinfer.py`,
+  `detect_from_store.py`, `agree_rate.py`, `provenance_gate.py`, `run_census.py`,
+  `thinning_experiment.py`, `label_frame_beta.py` and `server_agree_check.py --results`.
+- **Study scripts** that read fixed, released-model cities were left alone. Do not point one at a
+  DINOv3 run.
+
+## Licence
+
+The weights derive from Meta's DINOv3 and are under the
+[DINOv3 License](licenses/DINOv3-LICENSE.md), **not this repository's MIT licence**. In short (the
+licence text governs): anyone given the weights or a derivative must get them under that
+agreement with a copy of it; publications that use them must acknowledge DINOv3; and military,
+weapons, nuclear, espionage and ITAR uses are barred. This repository holds no weights and no
+Meta code: `detectors/rampnet_keypoint.py` only names timm's architecture.
+
+PARITY_PLACEHOLDER

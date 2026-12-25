@@ -36,12 +36,13 @@ from dotenv import load_dotenv
 from urllib3 import exceptions as urllib3_errors
 
 import crosswalk_gate
+import curb_ramp_model_guard
 import position_check
 from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE,
                        beyond_range_gate, borders_in_file, decodes_in_file, on_camera_rig,
                        ps_pixel, single_border, single_decode)
-from detectors.registry import (CURB_RAMP, detections_of_type, provenance_for,
-                                record_types, spec_for, type_markers)
+from detectors.registry import (CURB_RAMP, CURB_RAMP_DINOV3, detections_of_type,
+                                provenance_for, record_types, spec_for, type_markers)
 
 # Local secrets (e.g. PS_INTERNAL_API_KEY) from ./.env; real env vars win.
 load_dotenv()
@@ -343,6 +344,8 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
                 # The line-level decode marker describes the CurbRamp detector (#168); this
                 # type's own decode rides in models[T], which is not this payload's to send.
                 modified_data.pop('detection_decode', None)
+    if spec.label_type != (label_type or types[0]):
+        modified_data['label_type'] = spec.label_type   # CurbRampDINOv3 is PS's CurbRamp
     return modified_data
 
 
@@ -2385,6 +2388,21 @@ def process_jsonl_file(
     # type, and per-type entries in the record.
     file_types = file_label_types(input_file)
     multi_type = len(file_types) > 1
+    own: Dict[str, Any] = {}
+    if not dry_run:
+        try:
+            own = load_submission_record(submission_record_path(file_path))
+        except ValueError:      # unreadable: --ignore-submission-guard starts a fresh one below
+            if not ignore_guard or CURB_RAMP_DINOV3 in file_types:
+                raise
+    try:    # one curb-ramp model per server; no override flag
+        curb_ramp_model_guard.check_curb_ramp_model(
+            input_file, endpoint_url, file_types, min_confidence,
+            {input_file.name: own, **campaign_records(input_file, endpoint_url)})
+    except ValueError as e:
+        if not dry_run:
+            raise
+        print(f"NOTE (dry run, curb-ramp model): a real run would REFUSE: {e}")
     if file_types != [CURB_RAMP] and max_confidence is not None:
         # Refused before check_band_state, whose checks are all about ONE threshold per line
         # and read the manifest's top-level storage floor, which is CurbRamp's.

@@ -29,7 +29,7 @@ shapely
 # versions. NOTE: 0.12.4 is broken against Google's current metadata endpoint
 # (find_panorama_by_id always returns None; fixed upstream June 2026 — sk-zk/streetlevel#40).
 streetlevel==0.12.10
-timm
+timm>=1.0.28   # the version CurbRampDINOv3 was checked on (needs its convnext_base.dinov3 entry)
 torch
 torchvision
 tqdm

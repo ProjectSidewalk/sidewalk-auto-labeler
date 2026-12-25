@@ -1480,7 +1480,7 @@ def parse_types_arg(value):
     """argparse `type=` for --types: registry.parse_types, as a parser error listing SPECS."""
     try:
         return registry.parse_types(value)
-    except registry.UnknownLabelTypeError as e:
+    except ValueError as e:
         raise argparse.ArgumentTypeError(str(e)) from None
 
 def check_type_flags(parser, args):
@@ -1502,15 +1502,30 @@ def check_type_flags(parser, args):
                          "CROSSWALK_CHECKPOINT) to the crosswalk_s4 .pth")
         if not Path(path).is_file():
             parser.error(f"--crosswalk-checkpoint {path}: no such file")
+    for t in args.types:
+        allowed = registry.spec_for(t).sources
+        if allowed is not None and args.source not in allowed:
+            parser.error(f"--types {t} runs on {' and '.join(allowed)} imagery only, not "
+                         f"--source {args.source} (docs/dinov3-curb-ramp.md)")
+    if registry.CURB_RAMP_DINOV3 in args.types:
+        if args.source == 'panoramax' and args.panoramax_asset != 'hd':
+            parser.error("--types CurbRampDINOv3 needs --panoramax-asset hd: its cut-off was "
+                         "chosen on full-resolution pictures")
+        path = args.dinov3_checkpoint
+        if not args.scan_only and not (path and Path(path).is_file()):
+            parser.error(f"--types includes CurbRampDINOv3: pass --dinov3-checkpoint PATH (or set "
+                         f"DINOV3_CHECKPOINT) to its .pth; got {path!r}, which is not a file")
 
 def detector_type_kwargs(args):
     """registry.load_detectors' per-type constructor kwargs for the requested --types:
-    CurbRamp gets the run's --decode / --border, Crosswalk its checkpoint path."""
+    CurbRamp gets the run's --decode / --border, the others their checkpoint path."""
     out = {}
     if registry.CURB_RAMP in args.types:
         out[registry.CURB_RAMP] = {'decode': args.decode, 'border': args.border}
     if registry.CROSSWALK in args.types:
         out[registry.CROSSWALK] = {'checkpoint': args.crosswalk_checkpoint}
+    if registry.CURB_RAMP_DINOV3 in args.types:
+        out[registry.CURB_RAMP_DINOV3] = {'checkpoint': args.dinov3_checkpoint}
     return out
 
 def check_fixed_frames(loaded):
@@ -1658,6 +1673,13 @@ def main():
              "be in detectors.checkpoints.KNOWN_CHECKPOINTS, which supplies the provenance "
              "written into every record (--allow-unknown-model-revision overrides, with a null "
              "training date that send_to_ps.py refuses)."
+    )
+    parser.add_argument(
+        "--dinov3-checkpoint", default=os.environ.get("DINOV3_CHECKPOINT"), metavar="PATH",
+        help="The second curb-ramp model's weights (RampNet#107 DINOv3 seed 1, a local .pth; env "
+             "DINOV3_CHECKPOINT). Required when --types includes CurbRampDINOv3, which is for NEW "
+             "Mapillary and Panoramax towns and replaces CurbRamp in the run "
+             "(docs/dinov3-curb-ramp.md). Any other file is refused, with no override."
     )
     gap_group = parser.add_mutually_exclusive_group()
     gap_group.add_argument(
