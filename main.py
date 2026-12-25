@@ -369,8 +369,9 @@ def recorded_pano_ids(results_path, repair=False):
             torn_at = None if raw.endswith(b'\n') else end
             end += len(raw)
             try:
-                ids.add(json.loads(raw)['pano']['panorama_id'])
+                record = json.loads(raw)
                 torn_at = None if torn_at is None else end    # whole: only the newline is missing
+                ids.add(record['pano']['panorama_id'])
             except (ValueError, KeyError, TypeError):
                 continue   # its pano is processed again
     if repair and torn_at is not None:

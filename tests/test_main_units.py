@@ -674,13 +674,25 @@ def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeyp
 def test_the_gap_fill_flags_do_what_they_say(tmp_path, monkeypatch):
     """Mistakes: a scan that fetches, a --limit the gap fill ignores, --no-gap-fill that fills
     anyway, and a position check run after --no-position-check."""
+    down = set()
     run, fetched, checked = _fake_run(
-        tmp_path, monkeypatch, {"A": ["J", "K"], "J": [], "K": [], "F": []})
+        tmp_path, monkeypatch, {"A": ["J", "K"], "J": [], "K": [], "F": []}, down)
     panos = run(gap_fill=False, check_positions=False)[0]
     assert sorted(panos) == ["A", "F"] and checked == []
+    results = tmp_path / "runs/r/results.jsonl"
+    whole = results.read_bytes()
+    results.write_bytes(whole + b'{"pano": {"pan')              # a scan repairs nothing
+    for flags in ({}, {"gap_fill_only": True}):
+        with pytest.raises(json.JSONDecodeError):               # `run` reads the torn line
+            run(scan_only=True, **flags)
+        assert results.read_bytes() == whole + b'{"pano": {"pan'
+    results.write_bytes(whole)
     assert run(gap_fill_only=True, scan_only=True)[0] == panos and fetched == []
     assert run(gap_fill_only=True, limit=1)[0] == panos + ["J"] and fetched == ["J"]
     assert checked == ["r"]
+    down.add("K")                       # so a pass that should not run would find work to do
+    assert run(gap_fill_only=True, check_positions=False)[0] == panos + ["J"]
+    assert fetched == ["K"] and checked == ["r"]
 
 
 def test_handle_result_logs_and_caches_a_skip_but_not_a_failure(tmp_path, capsys):
@@ -760,3 +772,7 @@ def test_a_resume_never_writes_onto_a_line_a_kill_cut_short(tmp_path, capsys, to
     assert results.read_bytes() == b"".join(l + b"\n" for l in kept)
     before = results.read_bytes()
     assert main.resume_ids(cache, results) == held | {"C"} and results.read_bytes() == before
+
+    results.write_bytes(before + b'{"other": 1}')               # readable, so not a torn line
+    main.resume_ids(cache, results)
+    assert results.read_bytes() == before + b'{"other": 1}\n'

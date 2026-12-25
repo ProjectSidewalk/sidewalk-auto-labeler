@@ -238,7 +238,9 @@ def test_run_writes_records_skips_and_resumes(tmp_path, monkeypatch, detector):
     results.write_bytes(results.read_bytes()[:-20])
     torn = results.read_bytes()
     serve(monkeypatch, {"CC1": _Resp(200, _meta("CC1")), "GONE1": _Resp(404)})
-    dfs.prefetch_metadata(run_dir, ["AA1", "BB1", "CC1"], store, "sharded", "https://ps.example")
+    counts = dfs.prefetch_metadata(run_dir, ["AA1", "BB1", "CC1"], store, "sharded",
+                                   "https://ps.example")
+    assert counts["cached"] == 1                     # AA1 and BB1 are done: only CC1 is looked at
     assert results.read_bytes() == torn
     (run_dir / "already_processed.txt").unlink(missing_ok=True)
     dfs.main_cli(_args(run_dir, store, "--ids", str(ids_file)))
