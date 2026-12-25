@@ -31,17 +31,20 @@ from detectors.registry import CURB_RAMP_DINOV3
 class DinoV3CurbRampDetector(CurbRampDetector):
     """Curb ramps in one equirectangular pano; see the module docstring."""
 
+    LABEL_TYPE = CURB_RAMP_DINOV3
+
     def __init__(self, checkpoint, allow_unknown_revision=False, batch_size=1,
                  batch_wait_s=DEFAULT_BATCH_WAIT_S, inference_lock=None):
         self.checkpoint = Path(checkpoint)
-        super().__init__(allow_unknown_revision=False, batch_size=batch_size,
+        super().__init__(allow_unknown_revision=allow_unknown_revision, batch_size=batch_size,
                          batch_wait_s=batch_wait_s, decode=DEFAULT_DECODE, border=DEFAULT_BORDER,
                          inference_lock=inference_lock)
 
     def _load_model(self, allow_unknown_revision):
         from detectors.rampnet_keypoint import DINOV3_CONVNEXT_BASE, KeypointModel
         data = self.checkpoint.read_bytes()
-        provenance = provenance_for_checkpoint(sha256_hex(data), label_type=CURB_RAMP_DINOV3)
+        provenance = provenance_for_checkpoint(sha256_hex(data), allow_unknown_revision,
+                                               label_type=CURB_RAMP_DINOV3)
         state_dict = load_state_dict_bytes(data)
         del data
         model = KeypointModel(pretrained_backbone=False, backbone_name=DINOV3_CONVNEXT_BASE)

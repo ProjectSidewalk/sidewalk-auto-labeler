@@ -1910,7 +1910,7 @@ python scripts/overnight_figures.py
 ```bash
 # NEW Mapillary / Panoramax towns only (RampNet#107): replaces CurbRamp in the run, sent at 0.35.
 # --dinov3-checkpoint (or env DINOV3_CHECKPOINT) is required; any other weights file is refused.
-# The town's host must be in curb_ramp_model_guard.DINOV3_HOSTS before a send.
+# The town's host must be in curb_ramp_model_guard.CURB_RAMP_MODEL_HOSTS before a send.
 python main.py <town>.geojson --name <town> --source mapillary --types CurbRampDINOv3 \
     --dinov3-checkpoint <path>/final_step_9378.pth
 ```

@@ -486,8 +486,8 @@ Plumbing for more than one detector (Planning#36). Three specs: CurbRamp, **Cros
 - **CurbRampDINOv3** (`detectors/dinov3_curb_ramp.py`; `docs/dinov3-curb-ramp.md`): a second model of
   PS's CurbRamp type, for **new Mapillary/Panoramax towns only**, sent at 0.35 (that weights file's
   cut-off). Its own registry key, so readers of 0.30/0.55 refuse it; name types to PS through
-  `registry.ps_label_type`. `curb_ramp_model_guard.DINOV3_HOSTS` (default deny, no override) decides
-  which servers take it; never both models on one server. DINOv3 License, not MIT; no weights in git.
+  `registry.ps_label_type`. `curb_ramp_model_guard.CURB_RAMP_MODEL_HOSTS` (host -> model; unlisted = released;
+  no override) decides which servers take it; never both models on one server. DINOv3 License, not MIT; no weights in git.
 - **Store-backed Crosswalk** (`detect_from_store.py --records <file PS received>`). The
   server-metadata mode stays CurbRamp only.
 - **Registry** (`detectors/registry.py`, torch-free). A consumer reads thresholds and the rig

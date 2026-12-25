@@ -38,19 +38,27 @@ python main.py <town>.geojson --name <town> --source mapillary --types CurbRampD
 # 3. Look, then dry-run. No --min-confidence: 0.35 is the only value accepted.
 python send_to_ps.py runs/<town>/results.jsonl --dry-run --endpoint https://<host>/ai/submitLabelsOnPano
 
-# 4. In a reviewed commit, add <host> to DINOV3_HOSTS in curb_ramp_model_guard.py, after checking
-#    that the server holds no curb ramps from the released model. Then send as usual.
+#    It prints every reason a real send would refuse, a recorded released-model campaign included.
+
+# 4. In a reviewed commit, add '<host>': registry.CURB_RAMP_DINOV3 to CURB_RAMP_MODEL_HOSTS in
+#    curb_ramp_model_guard.py, after checking that the server holds no curb ramps from the
+#    released model. Then send as usual.
 ```
 
 **One curb-ramp model per server.** Labels cannot be taken back, so `send_to_ps.py` refuses,
-with no override: a DINOv3 file to a host not in `DINOV3_HOSTS`; a released-model file to a host
-that is; either, when a submission record on this machine shows the other model already sent
+with no override: a DINOv3 file to a host not in `CURB_RAMP_MODEL_HOSTS`; a released-model file
+to a host that is; either, when a submission record on this machine shows the other model already sent
 there; a file holding both; a DINOv3 file with a Google pano; any `--min-confidence` but 0.35.
 A listed town stays on this model: it cannot take Google imagery later without a decision about
 its existing labels.
 
-**Update every checkout that sends.** An older checkout has no such type, so it stops on a DINOv3
-file. It also has no host list, so it would still send a *released-model* file to a listed town.
+**The table knows host names only.** An IP address or a DNS alias of a listed town is not recognised, so
+always send to the listed name.
+
+**Update every checkout that sends.** One from 2026-10-28 (#168) or later stops on a DINOv3 file, as an
+unknown type. An earlier one does not: it posts the file at 0.30 with `label_type`
+`CurbRampDINOv3`, and whether Project Sidewalk rejects that is unverified. No older checkout has the host
+table, so each would still send a *released-model* file to a listed town.
 
 ## Who reads its records
 

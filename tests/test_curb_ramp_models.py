@@ -2,6 +2,7 @@
 cut-off, where it may run, what PS receives, and that a server gets one curb-ramp model."""
 import argparse
 import json
+import os
 
 import pytest
 
@@ -128,7 +129,7 @@ def sent(monkeypatch):
     calls = []
     monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk',
                         lambda payload, url, key=None: calls.append(payload) or 1)
-    monkeypatch.setattr(guard, 'DINOV3_HOSTS', ('sidewalk-newtown.cs.washington.edu',))
+    monkeypatch.setattr(guard, 'CURB_RAMP_MODEL_HOSTS', {'sidewalk-newtown.cs.washington.edu': DINO})
     return calls
 
 
@@ -145,11 +146,11 @@ def send(path, url=HOST, **kw):
 
 def test_only_listed_hosts_take_it_and_they_take_nothing_else(tmp_path, sent):
     dino, released = write(tmp_path, 'new', line()), write(tmp_path, 'old', line((RAMP,)))
-    with pytest.raises(ValueError, match='not listed'):
+    with pytest.raises(ValueError, match='takes CurbRamp'):
         send(dino, HOST.replace('newtown', 'oldtown'))
-    with pytest.raises(ValueError, match='listed in'):
+    with pytest.raises(ValueError, match='takes CurbRampDINOv3'):
         send(released)
-    with pytest.raises(ValueError, match='listed in'):     # the override does not reach it
+    with pytest.raises(ValueError, match='takes CurbRampDINOv3'):     # the override does not reach it
         send(released, ignore_guard=True)
     assert sent == []
     send(dino)
@@ -157,7 +158,7 @@ def test_only_listed_hosts_take_it_and_they_take_nothing_else(tmp_path, sent):
 
 
 def test_the_shipped_host_list_is_empty():
-    assert guard.DINOV3_HOSTS == ()
+    assert guard.CURB_RAMP_MODEL_HOSTS == {}
 
 
 def test_a_recorded_campaign_of_the_other_model_refuses(tmp_path, sent):
@@ -178,6 +179,8 @@ def test_a_recorded_campaign_of_the_other_model_refuses(tmp_path, sent):
 
 @pytest.mark.parametrize('lines, kw, message', [
     ([line()], {'min_confidence': .3}, 'sent at 0.35 only'),
+    ([line()], {'min_confidence': .4}, 'sent at 0.35 only'),
+    ([{**line(), 'pano': None}], {}, 'line 1 has no pano'),
     ([line(), line(source='gsv', pid='p2')], {}, "line 2 is a 'gsv' pano"),
     ([line(), line((RAMP,), pid='p2')], {}, 'choose one'),
     ([line()], {'min_confidence': .35, 'max_confidence': .55}, 'band')])
@@ -187,14 +190,192 @@ def test_files_that_may_not_be_sent(tmp_path, sent, lines, kw, message):
     assert sent == []
 
 
-def test_dry_run_says_what_a_send_would_refuse(tmp_path, sent, capsys):
-    send(write(tmp_path, 'new', line()), HOST.replace('newtown', 'oldtown'), dry_run=True)
-    assert 'a real run would REFUSE' in capsys.readouterr().out and sent == []
+def test_dry_run_reports_the_host_and_the_files_own_record(tmp_path, sent, capsys):
+    """Before the host is listed, the dry run already shows that the town is live on the other model."""
+    path, old = write(tmp_path, 'new', line()), HOST.replace('newtown', 'oldtown')
+    rec = path.with_name('results.jsonl.submission.json')
+    rec.write_text(json.dumps({'endpoints': {old: {'min_confidence': .3, 'submitted_lines': 1}}}))
+    send(path, old, dry_run=True)
+    out = capsys.readouterr().out
+    assert 'would REFUSE' in out and 'takes CurbRamp' in out and 'already sent' in out
+    rec.write_text('{')
+    send(path, dry_run=True)
+    assert 'not a readable' in capsys.readouterr().out and sent == []
+
+
+def check(host_url, types, records=None, hosts=None, min_confidence=None):
+    """The guard on an empty file: only the server, the types and the records matter."""
+    guard.check_curb_ramp_model(os.devnull, host_url, types, min_confidence, records or {},
+                                {'sidewalk-newtown.cs.washington.edu': DINO} if hosts is None else hosts)
 
 
 def test_crosswalk_only_files_go_to_either_kind_of_host():
     for host in (HOST, HOST.replace('newtown', 'oldtown')):
-        guard.check_curb_ramp_model('unread', host, [XWALK], None, {})
+        check(host, [XWALK])
+
+
+@pytest.mark.parametrize('url', [HOST.replace('.edu', '.edu.'), HOST.replace('.edu', '.EDU.:443')])
+def test_every_spelling_of_a_listed_host_is_that_host(url):
+    with pytest.raises(ValueError, match='takes CurbRampDINOv3'):
+        check(url, [RAMP])
+    with pytest.raises(ValueError, match='already sent'):       # and in a record
+        check(HOST, [RAMP], {'r': {'label_types': [DINO], 'endpoints': {url: {}}}}, hosts={})
+
+
+@pytest.mark.parametrize('hosts', [
+    {'Town.org': DINO}, {'https://town.org': DINO}, {'town.org:443': DINO}, {'town.org.': DINO},
+    {'': DINO}, {'town.org': RAMP}, {'town.org': XWALK}, {'town.org': 'CurbRampX'}, 'town.org',
+    ('town.org',)])
+def test_a_malformed_host_table_stops_every_curb_ramp_send(hosts):
+    for types in ([RAMP], [DINO]):
+        with pytest.raises(ValueError, match='CURB_RAMP_MODEL_HOSTS'):
+            check('https://elsewhere.org/x', types, hosts=hosts)
+
+
+def test_a_third_curb_ramp_model_is_held_to_the_same_rules(tmp_path, monkeypatch):
+    seed2 = 'CurbRampSeed2'
+    monkeypatch.setitem(reg.SPECS, seed2, reg.SPECS[DINO]._replace(operational_confidence=.24))
+    with pytest.raises(ValueError, match='takes CurbRamp '):
+        check('https://elsewhere.org/x', [seed2])
+    with pytest.raises(ValueError, match='sent at 0.24 only'):
+        check(HOST, [seed2], min_confidence=.3)
+    with pytest.raises(ValueError, match=seed2):
+        reg.require_released_model({'label_types': [seed2]}, 'x')
+
+
+@pytest.mark.parametrize('record, refused', [
+    ({'endpoints': {HOST: {}}}, True),                                             # a legacy record
+    ({'endpoints': {HOST.replace('newtown', 'elsewhere'): {}}}, False),                 # another host
+    ({'label_types': [DINO], 'endpoints': {HOST: {}}}, False),
+    ({'label_types': [XWALK], 'endpoints': {HOST: {}}}, False),
+    ({'label_types': [RAMP, XWALK], 'endpoints': {HOST: {'types': {XWALK: {}}}}}, True),
+    ({'endpoints': {HOST: {'types': {RAMP: {}, XWALK: {}}}}}, True),
+    ({'endpoints': {HOST: {'types': {DINO: {}, XWALK: {}}}}}, False),
+    ({'label_types': [RAMP], 'endpoints': {HOST: {'types': {}}}}, True)])
+def test_which_records_count_as_the_other_model(record, refused):
+    if refused:
+        with pytest.raises(ValueError, match='r.json records CurbRamp'):
+            check(HOST, [DINO], {'r.json': record})
+    else:
+        check(HOST, [DINO], {'r.json': record})
+
+
+@pytest.mark.parametrize('record, message', [
+    ({'label_types': ['NoCurbRamp'], 'endpoints': {HOST: {}}}, "r.json.*'NoCurbRamp'.*out of date"),
+    ({'endpoints': [HOST]}, 'r.json is not a readable'),
+    ({'endpoints': {HOST: 'sent'}}, 'r.json is not a readable')])
+def test_a_record_this_checkout_cannot_read_is_named(record, message):
+    for types in ([RAMP], [DINO]):
+        with pytest.raises(ValueError, match=message):
+            check(HOST, types, {'r.json': record}, hosts={} if types == [RAMP] else None)
+
+
+def test_a_new_model_campaign_resumes(tmp_path, sent):
+    path = write(tmp_path, 'new', line((DINO, XWALK)), line((DINO, XWALK), pid='p2'))
+    send(path, limit=1, no_crosswalk_gate=True)
+    send(path, no_crosswalk_gate=True)
+    assert [(p['pano']['pano_id'], p['label_type']) for p in sent] == [
+        ('p1', XWALK), ('p1', RAMP), ('p2', XWALK), ('p2', RAMP)]
+
+
+# --- other consumers --------------------------------------------------------------------------------
+
+def test_store_built_file_is_refused_by_ps_type(tmp_path):
+    rec = line()
+    rec['pano']['source_detail'] = send_to_ps.STORE_SOURCE_DETAIL
+    with pytest.raises(ValueError, match='already live'):
+        send_to_ps.check_store_built(write(tmp_path, 'store', rec))
+
+
+def test_no_benchmark_bundle_without_a_benchmark_tier(tmp_path):
+    from scripts import export_benchmark
+    with pytest.raises(ValueError, match='no benchmark tier'):
+        export_benchmark.write_bundle_records(write(tmp_path, 'new', line()), tmp_path / 'bundle',
+                                              1, 1, 0, 0, label_type=DINO)
+    assert not (tmp_path / 'bundle').exists()
+
+
+@pytest.mark.parametrize('name', ['reinfer', 'run_census', 'thinning_experiment',
+                                  'label_frame_beta', 'server_agree_check'])
+def test_scripts_that_apply_released_numbers_refuse(tmp_path, name):
+    import importlib
+    script = importlib.import_module(f'scripts.{name}')
+    path = write(tmp_path, 'new', line())
+    (path.parent / 'manifest.json').write_text('{"imagery_source": "mapillary"}')
+    (path.parent / 'area.geojson').write_text(
+        '{"type": "Polygon", "coordinates": [[[0, 0], [1, 0], [1, 1], [0, 0]]]}')
+    read = {'reinfer': lambda: list(script.read_records(path)),
+            'run_census': lambda: script.census([line()]),
+            'thinning_experiment': lambda: script.load_run(path.parent),
+            'label_frame_beta': lambda: script.load_run_panos(path, 'new'),
+            'server_agree_check': lambda: script.load_tiers([path])}[name]
+    with pytest.raises(ValueError, match="released curb-ramp model's thresholds"):
+        read()
+
+
+def test_detect_from_store_refuses(tmp_path, capsys):
+    from scripts import detect_from_store
+    with pytest.raises(SystemExit):
+        detect_from_store.main_cli(['--run-dir', str(tmp_path), '--store', str(tmp_path),
+                                    '--records', 'x', '--types', DINO])
+    assert 'new towns' in capsys.readouterr().err
+
+
+# --- the detector classes, without torch ------------------------------------------------------------
+
+@pytest.mark.parametrize('label_type, module, border, backbone', [
+    (DINO, 'dinov3_curb_ramp', 'exclude', 'dinov3'), (XWALK, 'crosswalk', 'keep', 'v2')])
+def test_detector_loads_its_file_into_its_backbone(tmp_path, monkeypatch, label_type, module,
+                                                   border, backbone):
+    import importlib
+    import sys
+    from types import ModuleType
+    built = {}
+
+    class Base:
+        def __init__(self, allow_unknown_revision, **kw):
+            self.kw = kw
+            self.model, self.provenance = self._load_model(allow_unknown_revision)
+
+    class Keypoint:
+        def __init__(self, **kw):
+            built.update(kw)
+
+        def load_state_dict(self, state, strict):
+            built.update(state=state, strict=strict)
+
+    def fake(name, **attrs):
+        mod = ModuleType(name)
+        mod.__dict__.update(attrs)
+        monkeypatch.setitem(sys.modules, name, mod)
+        if '.' in name:
+            monkeypatch.setattr(detectors, name.split('.')[1], mod, raising=False)
+    fake('torch', load=lambda f, **kw: {'weights': 1})
+    fake('detectors.curb_ramp', CurbRampDetector=Base)
+    fake('detectors.rampnet_keypoint', KeypointModel=Keypoint, BACKBONE_NAME='v2',
+         DINOV3_CONVNEXT_BASE='dinov3')
+    for name in ('crosswalk', module):
+        monkeypatch.delitem(sys.modules, f'detectors.{name}', raising=False)
+    loaded = importlib.import_module(f'detectors.{module}')
+    for name in ('crosswalk', module):      # leave no class built on the fakes behind
+        monkeypatch.setitem(sys.modules, f'detectors.{name}', sys.modules[f'detectors.{name}'])
+    cls = getattr(loaded, reg.SPECS[label_type].cls)
+    monkeypatch.setattr(loaded, 'sha256_hex', lambda data: SHA[label_type])
+    pth = tmp_path / 'w.pth'
+    pth.write_bytes(b'x')
+    det = cls(checkpoint=str(pth))
+    assert cls.LABEL_TYPE == label_type and det.provenance['model_revision'] == f'sha256:{SHA[label_type]}'
+    assert (det.kw['decode'], det.kw['border']) == ('argmax', border)
+    assert built == {'pretrained_backbone': False, 'backbone_name': backbone,
+                     'state': {'weights': 1}, 'strict': True}
+    monkeypatch.setattr(loaded, 'sha256_hex', lambda data: 'f' * 64)
+    if label_type == DINO:                  # no cut-off is known for any other file
+        with pytest.raises(detectors.ModelProvenanceError) as e:
+            cls(checkpoint=str(pth), allow_unknown_revision=True)
+        assert '--allow-unknown-model-revision' not in str(e.value)
+    else:
+        assert cls(checkpoint=str(pth), allow_unknown_revision=True).provenance[
+            'model_training_date'] is None
 
 
 def test_coverage_replay_names_the_type_as_ps_does(tmp_path, sent):
