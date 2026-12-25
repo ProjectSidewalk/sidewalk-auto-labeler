@@ -400,17 +400,24 @@ def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
     sidecar = Path(f'{one}.submitted')
     sidecar.write_text(sidecar.read_text() + '3\n')
     _refused(two, 'one/results.jsonl.submitted', **GROUPED)
+    three = town('three')
+    server.kill(three, 0, ignore_guard=True, **GROUPED)
+    _refused(one, 'three/results.*twice', ignore_guard=True)  # that flag says whose line 3 is, only
+    Path(f'{three}.submission.json').unlink()
     ramps = [json.loads(s) for s in one.read_text().splitlines()]
     for line in ramps:
         line['detections'] = []
-        for key in ('label_type', 'label_types', 'models'):
+        line['label_type'] = 'CurbRamp'
+        for key in ('label_types', 'models'):
             line.pop(key, None)
     one.write_text(''.join(json.dumps(line) + '\n' for line in ramps))
     assert send_to_ps.file_label_types(one) == ['CurbRamp']
-    _send(two, **GROUPED)
+    assert send_to_ps.unrecorded_sidecars(two) == []
     for path in (sidecar, Path(f'{one}.submission.json')):
         path.unlink()
     _refused(one, 'holds no Crosswalk', **GROUPED)
+    _send(one)                                     # a CurbRamp campaign is no company
+    _send(two, **GROUPED)
 
 
 def test_a_stale_or_mismatched_grouped_file_is_refused(town, server):

@@ -146,8 +146,8 @@ on a pick stays valid.
   (`--ignore-submission-guard` overrides, for towns that do not overlap).
 - **Not caught:** labels sent from elsewhere, with no record or sidecar here.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
-  an ungrouped send. Check on the server that no label is live and that the sidecar is empty, then
-  delete that entry from `.submission.json`.
+  an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
+  then empty, delete that entry from `.submission.json`.
 - **Appends send no crosswalk labels.** After an append, rebuild both gates and keep the old grouped
   file: its picks are copied, and every detection on an appended pano is held back and counted
   (`appended_not_sent`). A crosswalk only those panos show gets no label.
