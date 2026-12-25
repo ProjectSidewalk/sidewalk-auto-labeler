@@ -73,7 +73,7 @@ NO_PIXELS = 'drop'
 MAX_DISTANCE = 0.05
 # One label per crosswalk (#210, scripts/crosswalk_grouping.py): a gate whose keeps are narrowed to
 # one detection per crossing. Its settings are part of the rule a campaign is bound to; frozen
-# 2026-12-24 (#228). Change one and the rule needs a new name.
+# 2026-12-24 (#228). Change one, or a constant of that script, and the rule needs a new name.
 GROUP_RULE = RULE + '+one_per_crossing_h1'
 GROUP_SETTINGS = {'h': 2.6, 'a0': 0.8, 'a1': 0.03, 'gate': 7.0, 'tau': 0.45, 'rho': 0.05,
                   'sep': 8.0, 'sep_free': 9.0, 'jmin': 5.0, 'far': 0.6, 'snap': 1.0, 'capn': 1.0,
@@ -269,8 +269,9 @@ class SendGate:
     """A loaded, verified gate: per-detection verdicts and what the submission record keeps."""
 
     def __init__(self, doc, path, sha256):
-        self.path, self.sha256 = Path(path), sha256
-        self.identity = {k: doc[k] for k in (*rule_identity(), 'grouping') if k in doc}
+        self.path, self.sha256, self.doc = Path(path), sha256, doc
+        self.identity = {k: doc[k] for k in rule_identity(
+            False if doc['rule'] == GROUP_RULE else None)}
         self.min_confidence = doc['min_confidence']
         self.counts = doc.get('counts') or {}
         self.no_pixels = dict(doc.get('no_pixels') or {})
@@ -376,17 +377,17 @@ def load_for_send(results_path, results_sha256, results_bytes, min_confidence, g
         malformed = ['panos']
     if malformed:
         raise GateRefused(f'{path.name} is malformed ({", ".join(malformed)}).', hint)
+    if grouped:
+        paint = gate_path_for(results_path)
+        if not paint.is_file() or doc.get('paint_gate_sha256') != file_digest(paint)[0]:
+            raise GateRefused(f'{path.name} was not built from the {paint.name} now beside it.', hint)
+        if min_confidence != floor:
+            raise GateRefused(f'{path.name} was built at confidence {floor}, but this send uses '
+                              f'{min_confidence}.', f'Send with --min-confidence {floor}.')
     if min_confidence < floor:
         raise GateRefused(f'{path.name} judges Crosswalk detections at or above {floor}, but '
                           f'this send reaches down to {min_confidence}.',
                           f'Rebuild it with --min-confidence {min_confidence}.')
-    if grouped:
-        paint = gate_path_for(results_path)
-        if not paint.exists() or doc.get('paint_gate_sha256') != file_digest(paint)[0]:
-            raise GateRefused(f'{path.name} was not built from the {paint.name} now beside it.', hint)
-        if min_confidence != floor:
-            raise GateRefused(f'{path.name} was built at --min-confidence {floor}, but this send '
-                              f'uses {min_confidence}.', 'Send at the same threshold.')
     return SendGate(doc, path, hashlib.sha256(raw).hexdigest())
 
 

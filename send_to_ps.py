@@ -1619,7 +1619,8 @@ def recorded_decode(record: Dict[str, Any], label_type: str = CURB_RAMP) -> str:
     return value
 
 
-def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Dict[str, Any]:
+def campaign_records(input_file: Path, endpoint_url: Optional[str] = None,
+                     quiet: bool = False) -> Dict[str, Any]:
     """Every OTHER campaign the frame guards (decode #111, border #130) compare a file with,
     as {name: record}: each `*.submission.json` beside the file, plus -- when the endpoint is
     known -- each `*.submission.json` in a SIBLING run directory (`runs/*/`) that records a
@@ -1656,8 +1657,9 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
             # when unreadable, but a neighbour's corrupt record must not block every other
             # campaign in the city. Said out loud, because a skipped record is a campaign the
             # guard cannot see.
-            print(f"WARNING: frame guard skipped unreadable submission record {record_path} "
-                  f"({e})", file=sys.stderr)
+            if not quiet:
+                print(f"WARNING: frame guard skipped unreadable submission record {record_path} "
+                      f"({e})", file=sys.stderr)
             return None
         return record if isinstance(record, dict) and record.get('endpoints') else None
 
@@ -2125,9 +2127,6 @@ def _gate_text_of(value: Optional[Dict[str, Any]]) -> str:
         return "none (sent before the gate existed)"
     if value.get('overridden'):
         return "none (--no-crosswalk-gate)"
-    if value.get('grouping'):
-        return (f"{value.get('rule')} (one label per crosswalk, second-view rule "
-                f"{'on' if value['grouping'].get('second_view') else 'off'})")
     return f"{value.get('rule')} (segmenter {(value.get('segmenter') or {}).get('revision', '?')[:12]})"
 
 
@@ -2161,7 +2160,7 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
     notes = []
     for label_type, value in sorted(gate_values.items()):
         entry = (here.get('types') or {}).get(label_type) if len(file_types) > 1 else here
-        # A grouped campaign's entry is written before its first POST (check_one_per_crossing), so
+        # A grouped campaign's entry is written before its first POST (process_jsonl_file), so
         # its lines may be live although the entry still counts none.
         if not entry or not (entry.get('submitted_lines') or is_grouped(entry)):
             continue
@@ -2220,37 +2219,56 @@ def crosswalk_entry(state: Dict[str, Any], multi_type: bool) -> Dict[str, Any]:
     return ((state.get('types') or {}).get(CROSSWALK) if multi_type else state) or {}
 
 
-def check_one_per_crossing(input_file: Path, endpoint_url: str, own: Dict[str, Any],
-                           sent: Set[int], grouped: bool) -> None:
-    """Refuse (ValueError) a Crosswalk send that would put grouped labels (one per crosswalk,
-    issue #210) and ungrouped ones on the same server. PS refuses a second send of a pano, but
-    not a second label for a crosswalk another pano already labeled.
+def unrecorded_sidecars(input_file: Path) -> list:
+    """The other sidecars in this run directory and its siblings that hold lines no submission
+    record counts, as a run killed before it wrote its record leaves behind. Where those lines
+    went is unknown. One whose results file is there and has no Crosswalk labels is passed over."""
+    run, found = input_file.parent, []
+    for path in sorted(run.parent.glob('*/*.submitted') if run.parent.name == 'runs'
+                       else run.glob('*.submitted')):
+        name, label_type, band = re.fullmatch(
+            r'(.*?)(?:\.type-(\w+)|\.band-([-.\d]+))?\.submitted', path.name).groups()
+        results = path.with_name(name)
+        if results.resolve() == input_file.resolve() or not path.read_bytes().strip():
+            continue
+        try:
+            record = load_submission_record(submission_record_path(str(results)))
+        except ValueError:
+            record = {}
+        lines, others = _sidecar_lines(path)
+        counted = {recorded_line_count(record, url, band, label_type)
+                   for url in record.get('endpoints', ())}
+        if (others or len(lines) not in counted) and not (
+                results.exists() and CROSSWALK not in file_label_types(results)):
+            found.append(f'{path.parent.name}/{path.name}')
+    return found
 
-    `own` is this file's Crosswalk entry in the record, `sent` its sidecar's lines. Two ways that
-    happens and no other guard sees: `sent` holds lines `own` does not call grouped (an ungrouped
-    run killed before its record was written; a grouped one writes its entry first), or another
-    campaign beside it or in a sibling run went out the other way. A campaign sent from elsewhere, with no record here, stays invisible.
-    """
+
+def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -> None:
+    """Refuse (ValueError) a grouped Crosswalk send (one label per crosswalk, issue #210) to a
+    server that another campaign, beside this file or in a sibling run, sent Crosswalk labels to,
+    or may have; and an ungrouped one beside a grouped one. PS refuses a second send of a pano,
+    but not a second label for a crosswalk another pano already labeled. A campaign sent from
+    elsewhere, with neither record nor sidecar here, stays invisible."""
     endpoint = canonical_endpoint(endpoint_url)
-    if grouped and sent and not is_grouped(own):
-        raise ValueError(
-            f"{len(sent)} Crosswalk line(s) of {input_file.name} are marked sent, but nothing "
-            f"records that they went to {endpoint} as one label per crosswalk, so going on "
-            f"grouped would label crosswalks twice. Finish the campaign without "
-            f"--one-per-crossing.")
-    for name, other in campaign_records(input_file, endpoint_url).items():
+    for name, other in campaign_records(input_file, endpoint_url, quiet=True).items():
         if CROSSWALK not in record_label_types(other):
             continue
         for url, state in other['endpoints'].items():
             entry = crosswalk_entry(state, 'types' in state)
-            if canonical_endpoint(url) == endpoint and is_grouped(entry) != grouped and (
-                    entry.get('submitted_lines') or is_grouped(entry)):
+            if canonical_endpoint(url) == endpoint and (
+                    is_grouped(entry) or grouped and entry.get('submitted_lines')):
                 raise ValueError(
-                    f"{name} records a Crosswalk campaign to {endpoint} sent "
-                    f"{'as one label per crosswalk' if is_grouped(entry) else 'ungrouped'}, and "
-                    f"this run is {'grouped' if grouped else 'not'}: together they would label "
-                    f"crosswalks twice. --ignore-submission-guard overrides, for campaigns that "
-                    f"cover different streets.")
+                    f"{name} records a Crosswalk campaign to {endpoint}, and at least one of the "
+                    f"two is sent as one label per crosswalk: together they would label crosswalks "
+                    f"twice. --ignore-submission-guard overrides, for campaigns that cover "
+                    f"different streets.")
+    if grouped and (unrecorded := unrecorded_sidecars(input_file)):
+        raise ValueError(
+            f"{', '.join(unrecorded)}: sent lines that no submission record counts (a run killed "
+            f"before it wrote one), so {endpoint} may hold Crosswalk labels that this run would "
+            f"repeat. Finish that campaign first. --ignore-submission-guard overrides, once you "
+            f"know those lines went to another server or cover other streets.")
 
 
 class RecordNotWritten(Exception):
@@ -2897,6 +2915,8 @@ def process_jsonl_file(
                     f"refuses the resume: retry before the first send.")
         send_gates[t] = loaded
         gate_values[t] = loaded.record_value(input_file, total_lines, drop_ungated)
+    own_crosswalk = crosswalk_entry((gate_record.get('endpoints') or {}).get(
+        canonical_endpoint(endpoint_url)) or {}, multi_type)
     if gate_values and (gate_record if dry_run else previous_record):
         try:
             gate_note = check_send_gate_on_resume(
@@ -2907,21 +2927,27 @@ def process_jsonl_file(
         except ValueError as e:
             if dry_run:
                 print(f"NOTE (dry run, send gate): a real run would REFUSE: {e}")
-            elif not ignore_guard:
+            elif not ignore_guard or one_per_crossing or is_grouped(own_crosswalk):
                 raise
             else:
                 print(f"WARNING (--ignore-submission-guard): {e} The record will recount every "
                       f"sent line under this run's gate, so its label count may no longer match "
                       f"what is live.")
 
-    # ...and that grouped and ungrouped Crosswalk labels do not meet on one server (issue #210).
-    own_crosswalk = crosswalk_entry((gate_record.get('endpoints') or {}).get(
-        canonical_endpoint(endpoint_url)) or {}, multi_type)
+    # ...and that no crosswalk gets a second label because grouped (issue #210) and other
+    # Crosswalk labels meet on one server. Nothing overrides that within one file.
+    if one_per_crossing and not is_grouped(own_crosswalk) and (
+            type_states[CROSSWALK][0] if multi_type else submitted_lines):
+        what = (f"Crosswalk lines of {input_file.name} are marked sent, but not recorded as sent "
+                f"to {canonical_endpoint(endpoint_url)} as one label per crosswalk, so going on "
+                f"grouped would label crosswalks twice. Finish the campaign without "
+                f"--one-per-crossing. No option overrides this.")
+        if not dry_run:
+            raise ValueError(what)
+        print(f"NOTE (dry run, one label per crosswalk): a real run would REFUSE: {what}")
     if CROSSWALK in file_types:
         try:
-            check_one_per_crossing(input_file, endpoint_url, own_crosswalk,
-                                   type_states[CROSSWALK][0] if multi_type else submitted_lines,
-                                   one_per_crossing)
+            check_one_per_crossing(input_file, endpoint_url, one_per_crossing)
         except ValueError as e:
             if dry_run:
                 print(f"NOTE (dry run, one label per crosswalk): a real run would REFUSE: {e}")
@@ -2958,7 +2984,7 @@ def process_jsonl_file(
 
     sent_types: set = set()                   # keys of `campaigns` that this run added to
 
-    def save_record(credit=None):
+    def save_record():
         write_submission_record(
             record_path, input_file, digest, total_lines, total_bytes,
             submitted_lines, endpoint_url, min_confidence, previous_record,
@@ -2971,9 +2997,9 @@ def process_jsonl_file(
             file_types, type_frames, store_note, gates, send_gates, gate_values,
             band_override, sent_types=sent_types, credit=credit)
 
-    if one_per_crossing and not dry_run and not is_grouped(own_crosswalk):
+    if one_per_crossing and not dry_run:
         # Before the first POST, so that a run killed half-way leaves its rule on record and can
-        # only be resumed the way it started (check_one_per_crossing, issue #210).
+        # only be resumed the way it started, with the same picks (issue #210).
         try:
             save_record()
         except RecordNotWritten as e:
@@ -3252,7 +3278,7 @@ def process_jsonl_file(
         for t, lines, _ in campaigns)
     if not dry_run and (sent_types or behind or credit):
         try:
-            save_record(credit)
+            save_record()
             record_written = True
             for t, lines, path in campaigns:
                 field = ("" if t is None and band is None else
@@ -3406,8 +3432,9 @@ def main() -> None:
         "--one-per-crossing", action="store_true",
         help="Send one Crosswalk label per crosswalk (issue #210): only the detections picked in "
              "crosswalk_grouped_gate.json, which scripts/crosswalk_grouping.py builds from the "
-             "Crosswalk gate. For towns with no Crosswalk labels yet; a campaign cannot switch "
-             "between grouped and ungrouped."
+             "Crosswalk gate. For towns with no Crosswalk labels yet: labels sent from elsewhere, "
+             "with no record or sidecar here, are not seen. A campaign cannot switch between "
+             "grouped and ungrouped, not even with --ignore-submission-guard."
     )
     parser.add_argument(
         "--drop-ungated", action="store_true",

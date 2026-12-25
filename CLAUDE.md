@@ -512,6 +512,6 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
 - **One label per crosswalk** (#210, opt-in, new towns only, held until the Los Angeles test):
   `scripts/crosswalk_grouping.py` narrows the gate to `crosswalk_grouped_gate.json` and
   `send_to_ps.py --one-per-crossing` sends it. Picks never change once a campaign has started;
-  grouped and ungrouped Crosswalk campaigns refuse each other. Same doc.
+  a grouped one refuses beside any other Crosswalk campaign recorded here. Same doc.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).

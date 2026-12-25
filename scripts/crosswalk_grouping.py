@@ -12,8 +12,10 @@ discount, for points off them. The strongest candidate becomes a crossing, takes
 blocks its neighbours; repeat. Each crossing then sends the detection Project Sidewalk will place
 nearest to it, avoiding pairs the server would merge.
 
-Streets come from position_check's cached Overpass answer (osm_streets.json). A partial street
-file cannot be detected beyond Overpass's own `remark` and the query box.
+Streets come from position_check's cached Overpass answer, osm_streets.json. If that file is
+missing or unusable it is fetched from Overpass and written. A partial one cannot be detected
+beyond Overpass's own `remark` and the query box. Build once and commit the result before sending:
+the picks reproduce only bit for bit.
 
     python scripts/crosswalk_grouping.py runs/<city>_crosswalk
     python scripts/crosswalk_grouping.py runs/<city>_crosswalk --second-view
@@ -91,7 +93,7 @@ class Streets:
             if w.get('type') != 'way' or cls not in HALF_WIDTH_M:
                 continue
             ids, points = w.get('nodes') or [], w.get('geometry') or []
-            if len(ids) != len(points) or None in points:
+            if not ids or len(ids) != len(points) or None in points:
                 raise ValueError(f'way {w.get("id")} has no complete `nodes` + `geometry`, so its '
                                  f'junctions are unknown: fetch the streets with `out geom`')
             ways.append((ids, points, HALF_WIDTH_M[cls]))
@@ -282,7 +284,9 @@ def grouped_keeps(paint, records, streets, need_second_view):
     panos, dets, keys = [], [], []
     for row, rec in enumerate(records):
         p = rec['pano']
-        panos.append((p['lat'], p['lng'], p['camera_heading']))
+        panos.append((p.get('lat'), p.get('lng'), p.get('camera_heading')))
+        if None in panos[-1]:
+            raise ValueError(f'pano {p["panorama_id"]} has no position or heading')
         for i, d in gate.candidates(rec, paint.min_confidence):
             if gate.sendable(d) and paint.keeps(p['panorama_id'], i, d):
                 dets.append((row, d['x_normalized'], d['y_normalized'], d['confidence']))
@@ -297,17 +301,22 @@ def carried_keeps(old_path, raw, paint, results, need_second_view):
     file is that file's own or a pure append of it and the paint gate judges the covered lines as
     it did then. Otherwise ValueError: a started campaign must never see its picks change."""
     old = json.loads(old_path.read_text(encoding='utf-8'))
-    size, facts = old['results_bytes'], old['grouping_build']
-    if hashlib.sha256(raw[:size]).hexdigest() != old['results_sha256'] or (
+    try:
+        size, facts, floor = int(old['results_bytes']), old['grouping_build'], old['min_confidence']
+        lines, paint_then, _ = (facts[k] for k in ('lines', 'paint_verdicts_sha256', 'grouped_lines'))
+        keeps = {(pid, r[0]) for pid, e in old['panos'].items() for r in e['dets'] if r[4]}
+    except (AttributeError, IndexError, KeyError, TypeError) as e:
+        raise ValueError(f'{old_path.name} is malformed ({e!r}): restore it from git') from None
+    if hashlib.sha256(raw[:size]).hexdigest() != old.get('results_sha256') or (
             len(raw) > size and raw[size - 1:size] != b'\n'):
         why = 'the results lines it covers were changed'
     elif {k: old.get(k) for k in gate.rule_identity(need_second_view)} != gate.rule_identity(
-            need_second_view) or old['min_confidence'] != paint.min_confidence:
-        why = 'it was built under other settings'
-    elif paint.verdict_digest(results, facts['lines']) != facts['paint_verdicts_sha256']:
+            need_second_view) or floor != paint.min_confidence:
+        why = 'it was built under other settings (--second-view, or the confidence floor)'
+    elif paint.verdict_digest(results, lines) != paint_then:
         why = 'the paint gate now judges some of those lines differently'
     else:
-        return {(pid, r[0]) for pid, e in old['panos'].items() for r in e['dets'] if r[4]}, facts
+        return keeps, facts
     raise ValueError(f'{old_path.name} exists, but {why}. If nothing was sent through it, delete '
                      f'it and run this again to group the whole town afresh. If a campaign has '
                      f'started, restore the files it started with: new picks would add second '
@@ -321,31 +330,32 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
     sha = hashlib.sha256(raw).hexdigest()
     records = [json.loads(line) for line in raw.splitlines() if line.strip()]
     ids = [r['pano']['panorama_id'] for r in records]
+    if not ids:
+        raise ValueError(f'{results.name} holds no panos')
     if len(set(ids)) < len(ids):
         raise ValueError(f'{len(ids) - len(set(ids))} pano(s) are on more than one line')
-    paint_path = gate.gate_path_for(results)
-    floor = json.loads(paint_path.read_bytes())['min_confidence'] if paint_path.exists() else 0
-    paint = gate.load_for_send(results, sha, len(raw), floor)
-    doc = json.loads(paint_path.read_bytes())
-    if set(doc['sources']) - {'mapillary'} and not allow_source:
-        raise ValueError(f'sources {doc["sources"]}: grouping was measured on Mapillary only '
+    paint = gate.load_for_send(results, sha, len(raw), math.inf)     # at whatever floor it has
+    doc = json.loads(json.dumps(paint.doc))
+    if set(doc.get('sources') or ['unknown']) - {'mapillary'} and not allow_source:
+        raise ValueError(f'sources {doc.get("sources")}: grouping was measured on Mapillary only '
                          f'(--allow-source overrides, recorded)')
     path = gate.gate_path_for(results, grouped=True)
     if path.exists():
         keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
     else:
-        streets, street_path, _ = position_check.load_or_fetch_streets(
-            results.parent, json.loads((results.parent / 'area.geojson').read_text(encoding='utf-8')), osm)
+        area = json.loads((results.parent / 'area.geojson').read_text(encoding='utf-8'))
+        streets, street_path, _ = position_check.load_or_fetch_streets(results.parent, area, osm)
         keeps, facts = grouped_keeps(paint, records, streets, need_second_view)
         facts.update(grouped_lines=len(records), streets_sha256=gate.file_digest(street_path)[0],
                      streets_date=(streets.get('osm3s') or {}).get('timestamp_osm_base'),
                      streets_query=streets['_query'], source_override=bool(allow_source))
-    counts = dict(doc['counts'], keep=len(keeps), sendable_keep=len(keeps))
+    counts = dict(paint.counts, keep=len(keeps), sendable_keep=len(keeps))
     late = set(ids[facts['grouped_lines']:])
     # Paint-kept detections on panos appended after the grouping: never sent, only counted.
     facts = dict(facts, lines=len(records),
                  paint_verdicts_sha256=paint.verdict_digest(results, len(records)),
-                 appended_not_sent=sum(r[4] and gate.sendable({'y_normalized': r[2]}) for pid in late & set(doc['panos'])
+                 appended_not_sent=sum(r[4] and gate.sendable({'y_normalized': r[2]})
+                                       for pid in late & set(doc['panos'])
                                        for r in doc['panos'][pid]['dets']))
     for pid, entry in doc['panos'].items():
         for r in entry['dets']:
@@ -376,6 +386,9 @@ def main(argv=None):
           f'crossing ({f["on_street"]} on a street, {f["free"]} off it); streets of '
           f'{f["streets_date"]}. {f["appended_not_sent"]} detection(s) on panos added after the '
           f'grouping will not be sent.')
+    if f['free'] > f['on_street']:
+        print('WARNING: most crossings lie on no known street. Check that the street file is whole '
+              'and of this town.')
 
 
 if __name__ == '__main__':
