@@ -417,6 +417,20 @@ def test_crosswalk_frame_clash_with_a_crosswalk_campaign(monkeypatch, tmp_path):
     assert send_to_ps.check_detection_decode(path, PROD) == 'argmax'   # same decode: fine
 
 
+def test_a_crosswalk_campaign_under_another_decode_is_seen(monkeypatch, tmp_path):
+    """Mistake: reading another type's recorded frame as the default (argmax, exclude), which
+    passes exactly the campaigns the frame guards exist to stop."""
+    import send_to_ps
+    path = _crosswalk_file(monkeypatch, tmp_path / 'xw')
+    (path.parent / 'other.jsonl.submission.json').write_text(json.dumps({
+        'endpoints': {PROD: {'submitted_lines': 1}}, 'label_types': ['Crosswalk'],
+        'type_frames': {'Crosswalk': {'detection_decode': 'gaussian',
+                                      'detection_border': 'keep'}}}), encoding='utf-8')
+    with pytest.raises(ValueError, match=r'Crosswalk detections.*\(gaussian\)'):
+        send_to_ps.check_detection_decode(path, PROD)
+    assert send_to_ps.check_detection_border(path, PROD) == 'exclude'   # both `keep`: fine
+
+
 def test_band_refused_on_a_crosswalk_file(monkeypatch, tmp_path):
     import send_to_ps
     path = _crosswalk_file(monkeypatch, tmp_path / 'runs' / 'xw')
@@ -586,6 +600,27 @@ def test_resume_refuses_a_gate_change_that_touches_sent_labels(monkeypatch, tmp_
     assert [len(p['labels']) for p in sent] == [2]              # line 2, ungated
     state = _record(path)['endpoints'][PROD]
     assert state['range_gate_deg'] is None and state['labels_submitted'] == 4
+
+
+@pytest.mark.parametrize('recorded_gate, floor', [(4.0, 0.23), (None, 0.10)])
+def test_a_resume_judges_the_gate_change_as_the_campaign_was_sent(monkeypatch, tmp_path,
+                                                                 recorded_gate, floor):
+    """Mistake: proving "no sent label is affected" under this run's defaults instead of the
+    recorded cut and threshold. Line 1's far label (4.2 deg, 0.15 or 0.8) is live under them."""
+    import send_to_ps
+    far = 0.8 if recorded_gate else 0.15
+    path = _gate_file(monkeypatch, tmp_path / 'xw', [[(0.5, 0.6, 0.9), (0.2, FAR, far)],
+                                                     [(0.5, 0.6, 0.7)]])
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1, min_confidence=floor)
+    rec_path = Path(f'{path}.submission.json')
+    rec = json.loads(rec_path.read_text(encoding='utf-8'))
+    rec['endpoints'][PROD]['range_gate_deg'] = recorded_gate
+    rec_path.write_text(json.dumps(rec), encoding='utf-8')
+    del sent[:]
+    with pytest.raises(ValueError, match=r'already sent carry 2 label\(s\).* 1 under this run'):
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=floor)
+    assert sent == []
 
 
 def test_resume_adopts_the_gate_when_no_sent_label_is_affected(monkeypatch, tmp_path, capsys):

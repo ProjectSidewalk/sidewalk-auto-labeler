@@ -1,6 +1,10 @@
 """Unit tests for send_to_ps.py's record transform, endpoint guard and resume sidecar."""
+import hashlib
+import inspect
 import json
 import socket
+import sys
+from contextlib import nullcontext
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -442,6 +446,114 @@ def test_record_counts_come_from_the_sidecar_not_the_run(tmp_path, monkeypatch):
     assert (tmp_path / "results.jsonl.submission.json").read_text() == before
 
 
+def test_each_sent_line_is_on_disk_before_the_next_post(tmp_path, monkeypatch):
+    """Mistake: leaving sidecar lines in a buffer. A killed process (or a power cut) loses
+    the buffer, and the resume then sends every one of those lines again."""
+    path = _jsonl(tmp_path, 4)
+    on_disk = []
+
+    def post(payload, url, key=None):
+        on_disk.append(sorted(_sidecar(tmp_path)))
+        return SimpleNamespace(status_code=200, ok=True, text="")
+    monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk", post)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert on_disk == [[], [1], [1, 2], [1, 2, 3]]
+
+
+def test_a_sidecar_ahead_of_its_record_resumes(tmp_path, monkeypatch):
+    """Mistake: refusing the one innocent mismatch, a crash after the POST and before the
+    record write. The way past a refusal is the override, which drops the real guards too."""
+    path = _jsonl(tmp_path, 4)
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    with open(tmp_path / "results.jsonl.submitted", "a") as f:
+        f.write("2\n")
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID3", "PID4"]
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 4
+
+
+def test_why_a_guard_was_overridden_outlives_the_next_run(tmp_path, monkeypatch):
+    """Mistake: a resume that rewrites the record without the earlier run's overrides. The
+    campaign then reads as an ordinary one to every later frame and store guard."""
+    path = _jsonl(tmp_path, 2)
+    _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    kept = {key: {"reason": key, "at_utc": "2026-09-01T00:00:00Z"} for key in (
+        "mixed_decode_override", "mixed_border_override", "store_built")}
+    record_path = tmp_path / "results.jsonl.submission.json"
+    record_path.write_text(json.dumps({**_read_record(tmp_path), **kept}))
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    record = _read_record(tmp_path)
+    assert record["endpoints"][PROD]["submitted_lines"] == 2
+    assert {key: record.get(key) for key in kept} == kept
+
+
+# --- The command line --------------------------------------------------------------------
+
+def _run_main(monkeypatch, *argv):
+    """send_to_ps.main() with these arguments -> the parameters it called
+    process_jsonl_file with, or None if it never did."""
+    signature, calls = inspect.signature(send_to_ps.process_jsonl_file), []
+    with monkeypatch.context() as m:
+        m.setattr(send_to_ps, "process_jsonl_file",
+                  lambda *a, **k: calls.append(signature.bind(*a, **k).arguments))
+        m.setattr(sys, "argv", ["send_to_ps.py", *argv])
+        send_to_ps.main()
+    assert len(calls) <= 1
+    return calls[0] if calls else None
+
+
+@pytest.mark.parametrize("flag, changed", [
+    ([], {}),
+    (["--endpoint", PROD], {"endpoint_url": PROD}),
+    (["--dry-run"], {"dry_run": True}),
+    (["--limit", "1"], {"limit": 1}),
+    (["--min-confidence", "0.4"], {"min_confidence": 0.4}),
+    (["--max-confidence", "0.55"], {"max_confidence": 0.55}),
+    (["--ignore-submission-guard"], {"ignore_guard": True}),
+    (["--ignore-position-check"], {"ignore_position_check": True}),
+    (["--reposition-live-city"], {"reposition_live_city": True}),
+    (["--allow-store-file"], {"allow_store_file": True}),
+    (["--allow-mixed-decode"], {"allow_mixed_decode": True}),
+    (["--allow-mixed-border"], {"allow_mixed_border": True}),
+    (["--no-crosswalk-gate"], {"no_crosswalk_gate": True}),
+    (["--drop-ungated"], {"drop_ungated": True}),
+    (["--allow-band-old-server"], {"allow_band_old_server": True}),
+], ids=lambda v: v[0] if isinstance(v, list) and v else None)
+def test_each_flag_turns_on_its_own_override_and_nothing_else(monkeypatch, flag, changed):
+    """Mistake: main() passes 16 arguments by position, so one inserted or swapped parameter
+    turns on another override; or an override whose default is on."""
+    defaults = {name: p.default for name, p in
+                inspect.signature(send_to_ps.process_jsonl_file).parameters.items()}
+    monkeypatch.setenv("PS_INTERNAL_API_KEY", "KEY")
+    got = _run_main(monkeypatch, "f.jsonl", *flag)
+    assert got == {**defaults, "file_path": "f.jsonl", "api_key": "KEY", **changed}
+    assert not any(v is True for v in defaults.values())
+
+
+@pytest.mark.parametrize("argv", [["--limit", "0"],
+                                  ["--min-confidence", "0.55", "--max-confidence", "0.55"]])
+def test_an_empty_run_is_refused_on_the_command_line(monkeypatch, argv):
+    with pytest.raises(SystemExit) as refused:
+        _run_main(monkeypatch, "f.jsonl", *argv)
+    assert refused.value.code == 2
+
+
+def test_prefix_digest_prints_and_never_sends(tmp_path, monkeypatch, capsys):
+    """Mistake: `--prefix-digest`, the read-only tool a refusal points to, running on into
+    the send."""
+    path = _jsonl(tmp_path, 3)
+    first_two = b"".join(path.read_bytes().splitlines(keepends=True)[:2])
+    assert _run_main(monkeypatch, str(path), "--prefix-digest", "2") is None
+    out = capsys.readouterr().out
+    assert hashlib.sha256(first_two).hexdigest() in out and f"total_bytes {len(first_two)}" in out
+    for bad in ([str(path), "--prefix-digest", "4"], [str(path), "--prefix-digest", "0"],
+                [str(tmp_path / "missing.jsonl"), "--prefix-digest", "1"]):
+        with pytest.raises(SystemExit):
+            _run_main(monkeypatch, *bad)
+
+
 def test_record_written_on_interrupt(tmp_path, monkeypatch):
     """Ctrl-C mid-run: the lines that landed are in the sidecar, so the record must catch up
     with them rather than lose them until the next clean finish."""
@@ -531,6 +643,22 @@ def test_gap_fill_append_resumes_and_reports_the_new_lines(tmp_path, monkeypatch
     del sent[:]
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert sent == []
+
+
+def test_an_append_to_a_file_over_a_megabyte_resumes(tmp_path, monkeypatch):
+    """Mistake: hashing or counting the recorded prefix right only within its first 1 MiB
+    chunk. Every real run is larger, so each gap-fill would be refused as an edit, and the
+    way past that is the override."""
+    path = _jsonl(tmp_path, 3)
+    padded = [json.dumps({**json.loads(line), "pad": "x" * 600_000})
+              for line in path.read_text().splitlines()]
+    path.write_text("\n\n".join(padded) + "\n")              # blank lines are not records
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    _append_records(path, ["NEW1"])
+    del sent[:]
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["pano"]["pano_id"] for p in sent] == ["NEW1"]
 
 
 def test_a_doubled_file_refuses_even_though_the_prefix_is_intact(tmp_path, monkeypatch):
@@ -774,7 +902,9 @@ def test_guard_refuses_an_unreadable_record(tmp_path, monkeypatch):
     (tmp_path / "results.jsonl.submitted").unlink()
     del sent[:]
 
-    for broken in ["<<<<<<< HEAD\n{}\n=======\n", record_path.read_text()[:40]]:
+    # The last one parses, but an entry without `submitted_lines` read as "0 lines sent".
+    for broken in ["<<<<<<< HEAD\n{}\n=======\n", record_path.read_text()[:40],
+                   json.dumps({"endpoints": {PROD: {"labels_submitted": 3}}})]:
         record_path.write_text(broken)
         with pytest.raises(ValueError, match="not a readable submission record"):
             send_to_ps.process_jsonl_file(str(path), PROD)
@@ -1361,6 +1491,27 @@ def test_lost_band_sidecar_on_a_complete_band_is_a_noop(tmp_path, monkeypatch, c
     assert (tmp_path / "results.jsonl.submission.json").read_text() == before
 
 
+def test_a_half_sent_band_is_on_disk_and_refuses_without_its_sidecar(tmp_path, monkeypatch):
+    """Mistake: a band's progress kept in a buffer, or a band whose sidecar is lost starting
+    again from line 1: its labels are live, so each would be sent a second time."""
+    path = _banded_jsonl(tmp_path, 4)
+    _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
+    sidecar, on_disk = tmp_path / "results.jsonl.band-0.3-0.55.submitted", []
+
+    def post(payload, url, key=None):
+        on_disk.append(len(send_to_ps.load_submitted_lines(sidecar)))
+        return SimpleNamespace(status_code=200, ok=True, text="")
+    monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk", post)
+    band = dict(min_confidence=0.3, max_confidence=0.55, allow_band_old_server=True)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=3, **band)
+    assert on_disk == [0, 2]             # line 2 holds nothing in the band: marked, not sent
+    sidecar.unlink()
+    with pytest.raises(ValueError, match="missing or truncated.*Restore it first"):
+        send_to_ps.process_jsonl_file(str(path), PROD, **band)
+    assert len(on_disk) == 2
+
+
 def test_lost_band_sidecar_noop_is_not_downgraded_by_the_override(tmp_path, monkeypatch):
     """--ignore-submission-guard turns refusals into warnings and carries on. Here that
     would re-POST the whole band, so the completion stop must not be a refusal at all."""
@@ -1499,6 +1650,23 @@ def test_count_band_labels_in_file_honours_the_mask_both_ways(tmp_path):
     ]), encoding="utf-8", newline="\n")
     assert send_to_ps.count_band_labels_in_file(path, 0.30, 0.55) == 1
     assert send_to_ps.count_band_labels_in_file(path, 0.30, 0.55, mask_rig=False) == 3
+
+
+def test_a_campaign_from_before_the_mask_is_recounted_with_its_rig_labels(tmp_path, monkeypatch):
+    """Mistake: reading a record without `rig_masked` as masked. That campaign's rig labels
+    are live, so the record would say the server holds fewer labels than it does."""
+    path = tmp_path / "results.jsonl"
+    path.write_text(json.dumps(_record([_at_dip(20, 0.9), _at_dip(60, 0.8)], "PID1")) + "\n")
+    _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    record = _read_record(tmp_path)
+    assert record["endpoints"][PROD].pop("rig_masked") is True
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
+    with open(path, "a") as f:
+        f.write(json.dumps(_record([_at_dip(20, 0.9)], "PID2")) + "\n")
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    state = _read_record(tmp_path)["endpoints"][PROD]
+    assert (state["rig_masked"], state["labels_submitted"]) == (False, 3)
 
 
 def test_a_band_that_is_all_rig_detections_is_refused(tmp_path, monkeypatch):
@@ -1659,6 +1827,30 @@ def test_live_city_guard_reads_a_partial_campaign_by_its_sidecar(tmp_path):
         send_to_ps.check_live_positions(tmp_path / "a.jsonl", PROD)
 
 
+def test_live_city_guard_refuses_a_tie_until_a_newer_campaign_settles_it(tmp_path):
+    """Mistake: two campaigns recorded at one instant that disagree on a pano, settled by
+    whichever file sorts last. Which position is live is unknown, so nothing may be sent."""
+    a, b = (_positioned(tmp_path, name, [lat]) for name, lat in
+            (("a.jsonl", 37.540), ("b.jsonl", 37.541)))
+    for path in (a, b):
+        _live_record(path, "2026-09-05T00:00:00Z")
+        with pytest.raises(ValueError, match="would move") if path is b else nullcontext():
+            send_to_ps.check_live_positions(path, PROD)
+    with pytest.raises(ValueError, match=r"at the same time \(a\.jsonl, b\.jsonl\)"):
+        send_to_ps.check_live_positions(b, PROD)
+    _live_record(_positioned(tmp_path, "c.jsonl", [37.541]), "2026-09-06T00:00:00Z")
+    send_to_ps.check_live_positions(b, PROD)
+
+
+@pytest.mark.parametrize("record", [{"endpoints": []}, {"endpoints": {PROD: {"bands": {}}}}, []])
+def test_live_city_guard_refuses_beside_an_unreadable_record(tmp_path, record):
+    """Mistake: a sibling record nobody can read taken as "nothing is live there"."""
+    path = _positioned(tmp_path, "results.raw.jsonl", [37.540])
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="not a readable submission record"):
+        send_to_ps.check_live_positions(path, PROD)
+
+
 # ---- PS's 409 for a pano that already holds live AI labels (SidewalkWebpage#5382)
 
 def _response(status, body):
@@ -1795,6 +1987,17 @@ def test_a_409_after_a_failed_connection(tmp_path, monkeypatch, reply, connect, 
     assert len(calls) == 2
     sidecar = send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
     assert bool(sidecar) == sent
+
+
+def test_a_409_that_does_not_name_this_type_is_not_ours():
+    """Mistake: taking a 409 about the pano's CurbRamp labels, or a body nobody can read, as
+    proof that this Crosswalk payload was saved: the line is marked sent and never goes."""
+    payload = {"pano": {"pano_id": "PID"}, "label_type": "Crosswalk", "labels": [{}]}
+    assert send_to_ps.landed_on_earlier_attempt(_conflict(1, label_type="Crosswalk"), payload)
+    not_json = _response(409, {})
+    not_json._content = b"<html>Conflict</html>"
+    for answer in (_conflict(1), _response(409, {"pano_id": "PID"}), _response(409, []), not_json):
+        assert send_to_ps.landed_on_earlier_attempt(answer, payload) is False
 
 
 def test_a_409_never_matches_zero_labels_or_a_boolean_count():

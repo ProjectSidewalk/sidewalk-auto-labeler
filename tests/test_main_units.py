@@ -1,6 +1,7 @@
 """Unit tests for main.py's pure helpers (no network, no model)."""
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -356,6 +357,24 @@ def test_scan_only_binds_no_model_and_a_later_run_binds_quietly(tmp_path, capsys
     assert json.load(open(run_dir / "manifest.json"))["model_revision"] == PAPER_MAIN
 
 
+@pytest.mark.parametrize("edit, why", [
+    ({"area_hash": "other"}, "different area geometry"),
+    ({"imagery_source": "mapillary"}, "imagery source"),
+    ({"detection_storage_floor": 0.2}, "stores detections down to confidence 0.2"),
+    ({"detection_storage_floor": None, "drop": "detection_storage_floor"}, "confidence 0.55"),
+])
+def test_a_run_directory_refuses_another_area_source_or_floor(tmp_path, edit, why):
+    """Mistake: appending another area's, provider's or floor's panos to a results.jsonl that
+    is submitted as one campaign. A manifest from before the floor was recorded means 0.55."""
+    run_dir = tmp_path / "city"
+    manifest = {**_init(run_dir, make_provenance()), **edit}
+    if "drop" in edit:
+        del manifest[manifest.pop("drop")]
+    (run_dir / "manifest.json").write_text(json.dumps(manifest))
+    with pytest.raises(SystemExit, match=why):
+        _init(run_dir, make_provenance())
+
+
 def test_legacy_manifest_resumes_once_with_a_note(tmp_path, capsys):
     """Manifests from before #39 carry the three literals and no revision. Same training
     date = the paper weights, so the run resumes and is bound, and the note prints once."""
@@ -567,6 +586,88 @@ def test_invalid_features_are_refused_cleanly_not_with_a_geos_traceback(tmp_path
     with pytest.raises(SystemExit) as exc:
         main.run_labeler(str(path), "bad", source=None, scan_only=True)
     assert "could not be dissolved" in str(exc.value.code)
+
+
+def test_each_result_is_on_disk_when_its_pano_is_done(tmp_path):
+    """Mistake: a record or a cache line left in a buffer. A killed run then has cached panos
+    with no record (never sent), or records with no cache line (processed and sent twice)."""
+    cache, jsonl = tmp_path / "already_processed.txt", tmp_path / "results.jsonl"
+    with open(cache, "w") as f_cache, open(jsonl, "w") as f_jsonl:
+        for n, result in enumerate([_result(status="success", pano_id="p1"),
+                                    {"status": "skipped", "pano_id": "p2"}], 1):
+            main.handle_result(result, f_cache, f_jsonl, make_provenance())
+            assert cache.read_text().split() == ["p1", "p2"][:n]
+            assert len(jsonl.read_text().splitlines()) == 1
+
+
+def test_a_run_writes_each_pano_once_and_retries_only_failures(tmp_path, monkeypatch):
+    """The whole loop on a fake source: scan, detect, gap fill, manifest, resume. Mistakes: a
+    skip or a finished pano processed again (a second record is a second set of labels), a
+    failure cached as done, a gap fill that stops after one round, and a run whose decode,
+    border or area is not bound to its directory."""
+    monkeypatch.chdir(tmp_path)
+    area = tmp_path / "a.geojson"
+    area.write_text(json.dumps({"type": "Polygon", "coordinates": [
+        [[0, 0], [0.001, 0], [0.001, 0.001], [0, 0.001], [0, 0]]]}))
+    links = {"A": ["G", "OUT"], "G": ["H"], "H": ["A"], "F": []}
+    down, fetched, checked = {"F"}, [], []
+
+    def fetch(pano_id):
+        fetched.append(pano_id)
+        if pano_id in down:
+            return {"status": "failure", "reason": "timeout"}
+        if pano_id not in links:
+            return {"status": "skipped", "reason": "indoor, or outside the area"}
+        return {"status": "success", "image": None, "pano": dict(
+            _result()["pano"], panorama_id=pano_id,
+            links=[{"target_gsv_panorama_id": t, "yaw_deg": 0.0} for t in links[pano_id]])}
+    source = SimpleNamespace(
+        NAME="gsv", COVERAGE_TILE_ZOOM=17,
+        fetch_panos_for_tile=lambda x, y, shape: {p: (0.0005, 0.0005) for p in ("A", "B", "F")},
+        fetch_pano=lambda pano_id, lat, lon: fetch(pano_id),
+        fetch_pano_by_id=lambda pano_id, shape: fetch(pano_id))
+    detector = SimpleNamespace(detect=lambda image: [(0.5, 0.6, 0.9)], decode="gaussian",
+                               border="keep")
+    monkeypatch.setattr(main, "_loaded_detectors", lambda: {"CurbRamp": detector})
+    monkeypatch.setattr(main, "run_position_check", lambda *a: checked.append(a[0].name))
+
+    def run(**kw):
+        fetched.clear()
+        main.run_labeler(str(area), "r", source, provenance=make_provenance(),
+                         decode="gaussian", border="keep", **kw)
+        lines = (tmp_path / "runs/r/results.jsonl").read_text().splitlines()
+        cached = (tmp_path / "runs/r/already_processed.txt").read_text().split()
+        manifest = json.loads((tmp_path / "runs/r/manifest.json").read_text())
+        return ([json.loads(line)["pano"]["panorama_id"] for line in lines], sorted(cached),
+                manifest)
+
+    panos, cached, manifest = run()
+    assert (panos, sorted(fetched)) == (["A", "G", "H"], ["A", "B", "F", "G", "H", "OUT"])
+    assert cached == ["A", "B", "G", "H", "OUT"]
+    assert (manifest["detection_decode"], manifest["detection_border"]) == ("gaussian", "keep")
+    main_pass, gap_fill = manifest["runs"]
+    assert (main_pass["processed"], main_pass["skipped"], main_pass["failed"]) == (1, 1, 1)
+    assert (gap_fill["processed"], gap_fill["skipped"], gap_fill["failed"]) == (2, 1, 0)
+    assert gap_fill["phase"] == "gap_fill" and checked == ["r"]
+
+    down.clear()
+    panos, cached, _ = run()
+    assert (panos, fetched) == (["A", "G", "H", "F"], ["F"])
+    assert run()[0] == panos and fetched == []                   # nothing left
+
+    links["H"], links["J"], links["K"] = ["A"], [], []           # --gap-fill-only, capped
+    results = tmp_path / "runs/r/results.jsonl"
+    results.write_text(results.read_text().replace(
+        '"target_gsv_panorama_id": "OUT"', '"target_gsv_panorama_id": "J"').replace(
+        '"target_gsv_panorama_id": "H"', '"target_gsv_panorama_id": "K"'))
+    assert run(gap_fill_only=True, scan_only=True)[0] == panos and fetched == []
+    assert run(gap_fill_only=True, limit=1)[0] == panos + ["J"] and fetched == ["J"]
+    assert run(gap_fill=False, check_positions=False)[0] == panos + ["J"]
+    assert checked == ["r"] * 4
+
+    area.write_text(area.read_text().replace("0.001", "0.002"))  # another area, the same name
+    with pytest.raises(SystemExit, match="different area geometry"):
+        run()
 
 
 def test_handle_result_logs_and_caches_a_skip_but_not_a_failure(tmp_path, capsys):
