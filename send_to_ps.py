@@ -3164,9 +3164,22 @@ def process_jsonl_file(
                 file_types, type_frames, store_note, gates, send_gates, gate_values,
                 band_override, sent_types=sent_types, credit=credit)
             record_written = True
-            for field, change in credit.items():
-                print(f"Credited to {endpoint} on your word: {field} {change}. If that was wrong, "
-                      f"undo it in {record_path.name} before the next run.")
+            for t, lines, path in campaigns:
+                field = ("" if t is None and band is None else
+                         f"types.{t}." if band is None else f"bands.{band}.") + "submitted_lines"
+                if field not in credit:
+                    continue
+                own = len(lines) - int(credit[field].split()[-1])
+                was = previous_record['endpoints'].get(endpoint) or {}
+                # A band that ends moves the endpoint's threshold and label total as well.
+                also = "" if band is None else (
+                    f", its min_confidence to {was.get('min_confidence')} and its "
+                    f"labels_submitted to {was.get('labels_submitted')}")
+                print(f"Credited to {endpoint} on your word: {field} {credit[field]}. If that was "
+                      f"wrong, undo it before the next run. In {path.name} keep only the line "
+                      f"numbers that did go to {endpoint} (the last {own} are this run's own: keep "
+                      f"those). In {record_path.name} set that server's {field} to how many you kept{also}. "
+                      f"Do not move the sidecar aside: that can send live lines again.")
         except RecordNotWritten as e:
             print(e.text, end='')
             record_stop = (

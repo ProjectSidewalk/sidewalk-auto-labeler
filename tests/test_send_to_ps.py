@@ -1133,7 +1133,7 @@ def test_guard_refuses_a_sidecar_that_outgrew_this_endpoint(tmp_path, monkeypatc
     assert sent == []
 
     # The override sends only the remainder (nothing here) and takes the lines as prod's, as the
-    # message says. Here that is wrong, and the record holds what undoing it needs.
+    # message says. Here that is wrong, and the printed hint says how to undo it (next test).
     send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
     record = _read_record(tmp_path)
     assert sent == [] and record["endpoints"][PROD]["credited_by_hand"]["submitted_lines"] == (
@@ -1141,11 +1141,101 @@ def test_guard_refuses_a_sidecar_that_outgrew_this_endpoint(tmp_path, monkeypatc
     record["endpoints"][PROD]["submitted_lines"] = 2
     (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
 
-    # Restoring prod's own sidecar is an ordinary resume.
+    # Prod's own sidecar holds only what went to prod, as the hint asks: an ordinary resume.
     (tmp_path / "results.jsonl.submitted.prod").replace(tmp_path / "results.jsonl.submitted")
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert len(sent) == 3
     assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 5
+
+
+@pytest.mark.parametrize("kind", ["single", "types", "band"])
+@pytest.mark.parametrize("on_test", [2, None])
+@pytest.mark.parametrize("pilot", [0, 1])
+def test_the_undo_hint_leaves_every_pano_live_once(tmp_path, monkeypatch, capsys, kind, on_test,
+                                                   pilot):
+    """Mistake: a hint for a wrong --ignore-submission-guard that is right only when that run
+    sent nothing. Here the sidecar is the test server's (2 lines, or all), prod really holds
+    `pilot` lines, the override says otherwise, and a person does what is printed."""
+    go = {}
+    if kind == "types":
+        from test_multitype_submit import XWALK, _two_type_line
+        from detectors import registry
+        monkeypatch.setitem(registry.SPECS, XWALK, registry.DetectorSpec(
+            XWALK, "detectors.xwalk", "XwalkDetector", 0.1, 0.5, 0.6, False))
+        path = tmp_path / "results.jsonl"
+        path.write_text("".join(json.dumps(_two_type_line(n, [
+            ("CurbRamp", 0.5, 0.25, 0.9), (XWALK, 0.25, 0.6, 0.95)])) + "\n"
+            for n in range(1, 5)))
+    else:
+        path = _banded_jsonl(tmp_path, 4) if kind == "band" else _jsonl(tmp_path, 4)
+    sent = _capture_posts(monkeypatch)
+    if kind == "band":
+        go = dict(BAND, allow_band_old_server=True)
+        for url in (TEST, PROD):
+            send_to_ps.process_jsonl_file(str(path), url, min_confidence=0.55)
+            (tmp_path / "results.jsonl.submitted").unlink()
+
+    def sidecars():
+        return list(tmp_path.glob("*.submitted"))
+
+    def live(url):
+        return sorted((p["pano"]["pano_id"], p.get("label_type")) for u, p in on if u == url)
+    on = []
+
+    def send(url, **kw):
+        del sent[:]
+        capsys.readouterr()
+        send_to_ps.process_jsonl_file(str(path), url, **go, **kw)
+        on.extend((url, p) for p in sent)
+        return capsys.readouterr().out
+    if pilot:
+        send(PROD, limit=pilot)
+        for p in sidecars():
+            p.unlink()
+    send(TEST, limit=on_test)
+    truth = {p.name: set(range(1, pilot + 1)) for p in sidecars()}      # what prod holds
+    with pytest.raises(ValueError, match="has a count too"):
+        send(PROD)
+    held = {p.name: len(_sidecar_numbers(p)) for p in sidecars()}
+    out = send(PROD, ignore_guard=True)
+
+    hints = re.findall(r"In (\S+) keep only the line numbers that did go to (\S+?) \(the last (\d+) "
+                       r"are this run's own: keep those\)\. In (\S+) set that server's (\S+) to how "
+                       r"many you kept(?:, its min_confidence to (\S+) and its labels_submitted to (\d+))?\. ",
+                       out)
+    assert len(hints) == (2 if kind == "types" else 1) and "Do not move the sidecar aside" in out
+    for name, url, own, record_name, field, confidence, labels in hints:
+        numbers = _sidecar_numbers(tmp_path / name)
+        assert (url, int(own)) == (PROD, len(numbers) - held[name])
+        kept = [n for i, n in enumerate(numbers) if n in truth[name] or i >= held[name]]
+        (tmp_path / name).write_text("".join(f"{n}\n" for n in kept))
+        record = _read_record(tmp_path)
+        entry = record["endpoints"][url]
+        if confidence:
+            entry.update(min_confidence=float(confidence), labels_submitted=int(labels))
+        *keys, last = re.split(r"(?<!\d)\.|\.(?!\d)", field)
+        for key in keys:
+            entry = entry[key]
+        entry[last] = len(kept)
+        (tmp_path / record_name).write_text(json.dumps(record))
+    send(PROD)
+
+    twin = tmp_path / "twin"                    # the same file, sent to prod with no mishap
+    twin.mkdir()
+    (twin / "results.jsonl").write_bytes(path.read_bytes())
+    done = live(PROD)
+    path, on, record = twin / "results.jsonl", [], _read_record(tmp_path)["endpoints"][PROD]
+    if kind == "band":
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55)
+    send(PROD)
+    assert done == live(PROD) and len(set(done)) == len(done) > 1
+    plain = _read_record(twin)["endpoints"][PROD]
+    for key in ("submitted_lines", "labels_submitted", "min_confidence"):
+        assert record[key] == plain[key]
+
+
+def _sidecar_numbers(path):
+    return [int(n) for n in path.read_text().split()]
 
 
 def test_guard_refuses_a_changed_min_confidence(tmp_path, monkeypatch):

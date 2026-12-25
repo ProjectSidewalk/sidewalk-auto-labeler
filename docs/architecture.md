@@ -688,6 +688,11 @@ other server's: move the sidecar aside. This server's: leave it, and pass
 the record, also when nothing is left to send. The entry's `credited_by_hand` then says which
 count (`types.<T>.submitted_lines`, `bands.<key>.submitted_lines`) went from what to what, and
 when. An entry that had no send time gets that run's, the latest its lines can have been sent.
+If the override was wrong, the run's output says how to undo it before the next run: keep in the
+sidecar only the line numbers that did go to this server (those the run itself sent are the last
+ones), and set the count to how many are left. A band's entry also needs the endpoint's
+`min_confidence` and `labels_submitted` set back to the printed values. Moving the
+sidecar aside instead can send live lines again.
 
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
