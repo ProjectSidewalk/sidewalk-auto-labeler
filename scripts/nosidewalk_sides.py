@@ -169,8 +169,12 @@ def cmd_crops(args):
                 for kind in ('ctx', 'strip'):        # an earlier run's: off the page, not lost
                     old = out / f"{j['label_id']}_{kind}.jpg"
                     if old.exists():
-                        old.replace(old.with_suffix('.refused.jpg'))
-                        print(f'SET ASIDE {old.name} (cut by an earlier run) -> {old.stem}.refused.jpg')
+                        new, n = old.with_suffix('.refused.jpg'), 1
+                        while new.exists():          # one set aside before: keep both
+                            n += 1
+                            new = old.with_suffix(f'.refused-{n}.jpg')
+                        old.replace(new)
+                        print(f'SET ASIDE {old.name} (cut by an earlier run) -> {new.name}')
                         aside += 1
                 continue
             if pid not in cache:

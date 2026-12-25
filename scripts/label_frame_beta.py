@@ -790,8 +790,8 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
     scan, so no metadata is fetched and nothing is written into a run directory. Same
     preprocessing (panorama.normalize_image) and detector as production. Resumable: a
     pano already detected in the output is skipped; one with an `error` line, or detected on a
-    file that is not the whole panorama before that was checked, loses its line and is tried
-    again (its store file may have been replaced). A missing or corrupt JPEG is written as an
+    file that is not the whole panorama before that was checked, loses its line (copied to
+    `<out>.dropped`) and is tried again (its store file may have been replaced). A missing or corrupt JPEG is written as an
     `error` line and never stops the pass, and so is one that is not the whole panorama
     (`frame: wrong_frame`, #238), judged against `sizes` (recorded_sizes): it never reaches
     the detector, and load_pool counts its labels as not_detected.
@@ -811,17 +811,20 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
     def status_of(r):
         return frame_status((r.get('native_w'), r.get('native_h')), sizes.get((r['city'], r['pano_id'])))
 
-    kept = []
-    if out_path.exists():
-        kept = [r for r in _read_lines(out_path) if 'detections' in r and status_of(r) != WRONG_FRAME]
+    lines = _read_lines(out_path) if out_path.exists() else []
+    # Every pano, also those already in the output: the closing counts judge them by `sizes` too.
+    panos = {*todo, *((r['city'], r['pano_id']) for r in lines)}
+    unlisted = sum(t not in sizes for t in panos)
+    if unlisted:
+        sys.exit(f'{unlisted} of the {len(panos)} panos have no recorded size in --pool '
+                 f'(under --label-type): not the pool these ids came from')
+
+    kept, dropped = [], []
+    for r in lines:
+        (kept if 'detections' in r and status_of(r) != WRONG_FRAME else dropped).append(r)
     done = {(r['city'], r['pano_id']) for r in kept}
     todo = [t for t in todo if t not in done]
     print(f'{len(done)} done, {len(todo)} to do', flush=True)
-
-    unlisted = sum(t not in sizes for t in todo)
-    if unlisted:
-        sys.exit(f'{unlisted} of the {len(todo)} panos to do have no recorded size in --pool '
-                 f'(under --label-type): not the pool these ids came from')
 
     det = CurbRampDetector()
     meta_path = out_path.with_name(out_path.name + '.meta.json')
@@ -836,9 +839,14 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
                      f'{meta_path.name} records -- start a new output')
         meta['started_utc'] = old.get('started_utc', meta['started_utc'])
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
-    if out_path.exists():
+    if dropped:
+        copy = out_path.with_name(out_path.name + '.dropped')
+        with open(copy, 'a', encoding='utf-8', newline='\n') as f:
+            f.writelines(json.dumps(r) + '\n' for r in dropped)
+        print(f'{len(dropped)} lines to try again, copied to {copy.name}', flush=True)
         tmp = out_path.with_name(out_path.name + '.tmp')
-        tmp.write_text(''.join(json.dumps(r) + '\n' for r in kept), encoding='utf-8')
+        with open(tmp, 'w', encoding='utf-8', newline='\n') as f:
+            f.writelines(json.dumps(r) + '\n' for r in kept)
         tmp.replace(out_path)
     lock = threading.Lock()
     n = [0, 0]
@@ -870,7 +878,7 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
                 print(f'{n[0]}/{len(todo)}  errors {n[1]}  '
                       f'{n[0] / (time.time() - t0):.2f} panos/s', flush=True)
 
-    with open(out_path, 'a', encoding='utf-8') as out, ThreadPoolExecutor(workers) as pool:
+    with open(out_path, 'a', encoding='utf-8', newline='\n') as out, ThreadPoolExecutor(workers) as pool:
         list(pool.map(one, todo))
     det.close()
     meta['finished_utc'] = datetime.now(timezone.utc).isoformat(timespec='seconds')

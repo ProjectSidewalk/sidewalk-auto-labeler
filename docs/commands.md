@@ -884,7 +884,7 @@ python scripts/label_frame_beta.py pool-ids --pool <tilt-jm-pool.csv.gz> --pose 
     --out runs/_pooled/label_frame_beta/pool_ids.txt
 # pool-detect takes the pool and pose scan again for each pano's recorded size: a store file that is
 # not the whole panorama (store_frame.py, #238) becomes an `error` line and is counted at the end;
-# running it again tries every `error` line again.
+# running it again tries every `error` line again, and keeps the lines it takes out in <out>.dropped.
 # The first run (2026-09-29, runs/_pooled/label_frame_beta/pool_detect.py) had no such check; the
 # scan's jpg sizes show none of its detected panos was one. That script now refuses to run.
 python scripts/label_frame_beta.py pool-detect --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
@@ -1294,7 +1294,8 @@ python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/si
                                                            # on recycle: crops from the PS pano store;
                                                            # a file that is not the whole panorama (#238)
                                                            # gets no crop and is counted; an earlier run's
-                                                           # crop of it is renamed *.refused.jpg. These are
+                                                           # crop of it is renamed *.refused.jpg (then
+                                                           # .refused-2.jpg, ...). These are
                                                            # Mapillary panos: the damage in #238 is Street
                                                            # View's, so a "refused" count above 0 means
                                                            # something new; look at the files first. This

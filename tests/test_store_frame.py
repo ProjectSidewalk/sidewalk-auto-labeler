@@ -304,6 +304,12 @@ def test_sides_cuts_no_crop_from_a_cut_off_file_and_sets_an_old_one_aside(tmp_pa
         f'SET ASIDE 2_{k}.jpg (cut by an earlier run) -> 2_{k}.refused.jpg' for k in ('ctx', 'strip')]
     assert 'crops: 3 labels, 1 panos missing from the store, 2 old crops set aside; ' \
            'labels by their store file: 2 refused (not the whole panorama), 1 of the 3 used' in said
+    # refused once more after a good cut in between: the first copy is not written over
+    (out / '2_ctx.jpg').write_bytes(b'from a later run')
+    ns.main()
+    assert 'SET ASIDE 2_ctx.jpg (cut by an earlier run) -> 2_ctx.refused-2.jpg' in capsys.readouterr().out
+    assert (out / '2_ctx.refused.jpg').read_bytes() == b'from an earlier run'
+    assert (out / '2_ctx.refused-2.jpg').read_bytes() == b'from a later run'
     for i, grey in ((1, 200), (3, 120), (5, 40)):                       # each from its own pano
         with Image.open(out / f'{i}_ctx.jpg') as im:
             assert abs(im.convert('L').getpixel((5, im.height // 2)) - grey) < 5
@@ -350,7 +356,7 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
                  'xml_present', 'xml_pano_yaw_deg', 'xml_tilt_yaw_deg', 'xml_tilt_pitch_deg']
     pool_cols = ['label_uid', 'city', 'pano_id', 'label_type', 'pano_source', 'pano_x', 'pano_y', 'pano_width',
                  'pano_height', 'era']
-    ids = ('coPY', 'cuCUT', 'okWHOLE')
+    ids = ('coPY', 'cuCUT', 'keEPT', 'okWHOLE')
 
     def write(path, cols, rows):
         with gzip.open(path, 'wt', newline='', encoding='utf-8') as f:
@@ -364,7 +370,7 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
     write(pool, pool_cols, [dict(label_uid=f'c:{i}', city='c', pano_id=p, label_type='CurbRamp', pano_source='gsv',
                                  pano_x=1, pano_y=1, era='mid', **{f'pano_{k}': v for k, v in size.items()})
                             for i, p in enumerate(ids)])
-    for pid, s in (('okWHOLE', WHOLE), ('cuCUT', CUT), ('coPY', (4096, 2048))):   # changed since the scan
+    for pid, s in (('okWHOLE', WHOLE), ('cuCUT', CUT), ('coPY', (4096, 2048)), ('keEPT', WHOLE)):   # changed since the scan
         write_pano(tmp_path / 'store', pid, s, city='c')
     seen = []
 
@@ -383,9 +389,9 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
     lfb.main(['pool-ids', *inputs, '--out', str(ids_path)])
     detect = ['pool-detect', *inputs, '--ids', str(ids_path), '--store', str(tmp_path / 'store'), '--out', str(out)]
     lfb.main(detect)
-    assert len(seen) == 2                                    # not the cut one
-    assert '3 written, 1 errors' in (said := capsys.readouterr().out)
-    assert '1 refused (not the whole panorama), 1 of the 2 used not checkable by size' in said
+    assert len(seen) == 3                                    # not the cut one
+    assert '4 written, 1 errors' in (said := capsys.readouterr().out)
+    assert '1 refused (not the whole panorama), 1 of the 3 used not checkable by size' in said
     lines = {r['pano_id']: r for r in map(json.loads, out.read_text(encoding='utf-8').splitlines())}
     cut = lines['cuCUT']
     assert 'detections' not in cut and cut['frame'] == 'wrong_frame' and REASON in cut['error']
@@ -397,28 +403,53 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
                         'native_h': WHOLE[1]}
     out.write_text(''.join(json.dumps(r) + '\n' for r in (lines['coPY'], old, lines['okWHOLE'])), encoding='utf-8')
     write_pano(tmp_path / 'store', 'cuCUT', WHOLE, city='c')
+    kept = {'city': 'c', 'pano_id': 'keEPT', 'native_w': WHOLE[0], 'native_h': WHOLE[1], 'detections': []}
+    with open(out, 'a', encoding='utf-8') as f:
+        f.write(json.dumps(kept) + '\n')
     broken = tmp_path / 'store/c/ok/okWHOLE.jpg'
     broken.write_bytes(broken.read_bytes()[:2000])                     # passes the size check, cannot be decoded
     seen.clear()
     lfb.main(detect)
     said = capsys.readouterr().out
-    assert '1 done, 2 to do' in said and '2 written, 1 errors' in said and len(seen) == 1
-    assert '0 refused (not the whole panorama), 1 of the 2 used not checkable by size' in said
+    assert '2 done, 2 to do' in said and '2 written, 1 errors' in said and len(seen) == 1
+    assert '0 refused (not the whole panorama), 1 of the 3 used not checkable by size' in said
     redone = [json.loads(line) for line in out.read_text(encoding='utf-8').splitlines()]
-    assert sorted(r['pano_id'] for r in redone) == ['coPY', 'cuCUT', 'okWHOLE']          # one line per pano
+    assert sorted(r['pano_id'] for r in redone) == list(ids)             # one line per pano
+    assert [r for r in redone if r['pano_id'] in ('coPY', 'keEPT')] == [lines['coPY'], kept]     # as they were
+    dropped = tmp_path / 'dets.jsonl.dropped'                          # what the resume took out is not lost
+    assert [json.loads(line) for line in dropped.read_text(encoding='utf-8').splitlines()] == [old, lines['okWHOLE']]
+    assert '2 lines to try again, copied to dets.jsonl.dropped' in said
     write_pano(tmp_path / 'store', 'okWHOLE', WHOLE, city='c')
     lfb.main(detect)
+    assert len(dropped.read_text(encoding='utf-8').splitlines()) == 3                    # added to, not replaced
     lines = {r['pano_id']: r for r in map(json.loads, out.read_text(encoding='utf-8').splitlines())}
-    seen[2:] = []
+    # a finished output under the wrong label type: refused, although nothing is left to do
+    before = out.read_bytes()
+    with pytest.raises(SystemExit, match='4 of the 4 panos have no recorded size'):
+        lfb.main([*detect, '--label-type', 'Crosswalk'])
+    assert out.read_bytes() == before
+    out.write_bytes(before + b'{"city": "c", "pano_id": "unLISTED", "detections": []}\n')      # nor another pool's line
+    with pytest.raises(SystemExit, match='1 of the 5 panos have no recorded size'):
+        lfb.main(detect)
+    seen.clear()
     # load_pool refuses a detections line made on another size than the scan's
     out.write_text(json.dumps(lines['okWHOLE']) + '\n' + json.dumps(cut) + '\n', encoding='utf-8')
     labels, _, counts = lfb.load_pool(pool, pose, out, 'CurbRamp')
-    assert [lab.uid for lab in labels] == ['c:2'] and counts['not_detected'] == 2
+    assert [lab.uid for lab in labels] == ['c:3'] and counts['not_detected'] == 3
     # ids that are not the pool's stop before the detector is loaded
     ids_path.write_text('c\tother\n', encoding='utf-8')
-    with pytest.raises(SystemExit, match='1 of the 1 panos to do have no recorded size'):
+    with pytest.raises(SystemExit, match='1 of the 1 panos have no recorded size'):
         lfb.main([*detect[:-1], str(tmp_path / 'other.jsonl')])
-    assert len(seen) == 2
+    assert not seen
+
+
+def test_the_beta_report_says_what_its_meta_file_says():
+    """report.md is generated: a note added to it alone would be lost at the next run."""
+    import label_frame_beta as lfb
+    run = REPO / 'runs/_pooled/label_frame_beta'
+    lines = lfb.provenance_lines(run / 'pool_detections.jsonl', run / 'pool_ids.txt')
+    report = (run / 'report.md').read_text(encoding='utf-8')
+    assert any('refuses to run' in line for line in lines) and all(line in report for line in lines)
 
 
 def test_the_superseded_pool_runner_refuses_to_run(tmp_path):
