@@ -2357,20 +2357,22 @@ def _refused():
     (lambda: [_ps_500()] * 3, False),
     (lambda: [_response(400, {})], False),
     (lambda: [send_to_ps.requests.exceptions.InvalidJSONError("NaN")] * 3, False),
-    (lambda: [_conflict(7, "PID1")], False)])
-def test_a_post_that_may_have_landed_stops_the_run(tmp_path, monkeypatch, answers, stops):
+    (lambda: [_conflict(7, "PID2")], False)])
+def test_a_post_that_may_have_landed_stops_the_run(tmp_path, monkeypatch, capsys, answers, stops):
     """Mistakes: taking "no answer" for "not saved", so the re-run sends the pano again (or is
-    refused it for good); and stopping a run over a POST that certainly saved nothing."""
-    path = _jsonl(tmp_path, 2)
-    calls = _posts(monkeypatch, [*answers(), _response(200, {})])
+    refused it for good); settling its mark by line 1's answer; and stopping a run over a POST
+    that certainly saved nothing."""
+    path = _jsonl(tmp_path, 3)
+    calls = _posts(monkeypatch, [_response(200, {}), *answers(), _response(200, {})])
     if stops:
-        with pytest.raises(ValueError, match=r"Line 1: .*line 1 of .*pano PID1.*may or may not"):
+        with pytest.raises(ValueError, match=r"Line 2: .*line 2 of .*pano PID2.*may or may not"):
             send_to_ps.process_jsonl_file(str(path), PROD)
-        assert len(calls) == len(answers())                        # line 2 was not tried
-        assert (tmp_path / "results.jsonl.submitted").read_text() == "1?\n"
+        assert len(calls) == 1 + len(answers())                    # line 3 was not tried
+        assert (tmp_path / "results.jsonl.submitted").read_text() == "1\n2?\n"
     else:
         send_to_ps.process_jsonl_file(str(path), PROD)
-        assert _sidecar(tmp_path) == {2}
+        assert _sidecar(tmp_path) == {1, 3}
+    assert re.search(rf"Successfully processed: +{1 if stops else 2} ", capsys.readouterr().out)
 
 
 @pytest.mark.parametrize("pilot", [0, 1])
@@ -2666,9 +2668,13 @@ def test_a_band_caught_up_with_its_sidecar_keeps_its_own_times(tmp_path, monkeyp
     campaigns by that time, so another one's positions would be taken for the live ones."""
     path, sent = _live_at_055(tmp_path, monkeypatch)
     go = dict(BAND, allow_band_old_server=True)
+    record = _read_record(tmp_path)
+    record["endpoints"][PROD]["last_submission_utc"] = "2026-09-01T00:00:00Z"
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
     send_to_ps.process_jsonl_file(str(path), PROD, **go)
     record = _read_record(tmp_path)
     state = record["endpoints"][PROD]
+    assert state["last_submission_utc"] == state["bands"]["0.3-0.55"]["last_submission_utc"]
     state["last_submission_utc"] = "2026-09-01T00:00:00Z"
     state["min_confidence"] = 0.55
     state["bands"]["0.3-0.55"].update(submitted_lines=5, last_submission_utc="2026-10-15T00:00:00Z")
