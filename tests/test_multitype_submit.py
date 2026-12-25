@@ -234,20 +234,18 @@ def test_a_sent_type_that_cannot_be_recorded_names_its_own_sidecar(tmp_path, mon
     path = _two_type_file(tmp_path)
     sent = _capture(monkeypatch)
 
-    def full(sidecar, line_number):
-        raise OSError(28, "No space left on device")
+    def broken(sidecar, mark, landed):
+        raise send_to_ps.SidecarNotWritten("I/O error")
     with monkeypatch.context() as disk:
-        disk.setattr(send_to_ps, "mark_submitted", full)
-        with pytest.raises(ValueError, match=rf"type-{XWALK}\.submitted.*holding only 1\."):
+        disk.setattr(send_to_ps, "settle", broken)
+        with pytest.raises(ValueError, match=rf"Line 1 \({XWALK}\) WAS SENT.*type-{XWALK}\.sub"):
             send_to_ps.process_jsonl_file(str(path), PROD)
     assert [p["label_type"] for p in sent] == [XWALK]
     assert {t: s["submitted_lines"] for t, s in _state(tmp_path)["types"].items()} == {XWALK: 1}
 
-    sidecar = tmp_path / f"results.jsonl.type-{XWALK}.submitted"
-    sidecar.write_text("1", encoding="utf-8")                # added by hand, without its newline
-    with pytest.raises(ValueError, match=rf"type-{XWALK}\.submitted ends in '1'"):
+    with pytest.raises(ValueError, match=rf"line 1 of .*pano MT1.*type-{XWALK}\.submitted"):
         send_to_ps.process_jsonl_file(str(path), PROD)
-    sidecar.write_text("1\n", encoding="utf-8")
+    (tmp_path / f"results.jsonl.type-{XWALK}.submitted").write_text("1\n", encoding="utf-8")
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [
         ("MT1", XWALK), ("MT1", "CurbRamp"), ("MT2", XWALK), ("MT2", "CurbRamp")]
@@ -473,10 +471,13 @@ def test_an_interrupt_between_two_types_resumes_with_the_missing_pair(tmp_path, 
             raise KeyboardInterrupt
         return ok
     monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk", post)
-    with pytest.raises(SystemExit):
+    with pytest.raises(ValueError, match=r"line 1 of .*type-CurbRamp\.submitted"):
         send_to_ps.process_jsonl_file(str(path), PROD)
     state = _state(tmp_path)
     assert state["types"][XWALK]["submitted_lines"] == 1 and "CurbRamp" not in state["types"]
+    curb = tmp_path / "results.jsonl.type-CurbRamp.submitted"
+    assert curb.read_text(encoding="utf-8") == "1?\n"
+    curb.write_text("", encoding="utf-8")                    # looked: it is not on the server
     sent = _capture(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [(p["pano"]["pano_id"], p["label_type"]) for p in sent] == [
