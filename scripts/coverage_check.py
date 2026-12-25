@@ -105,7 +105,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 import position_check  # noqa: E402
 import send_to_ps  # noqa: E402
-from detectors.registry import record_types  # noqa: E402
+from detectors.registry import ps_label_type, record_types  # noqa: E402
 
 SUBMIT_PATH = '/ai/submitLabelsOnPano'
 API_PANOS = '/adminapi/panos'
@@ -341,7 +341,8 @@ def replay_campaigns(run_dir, endpoint, visit):
                                                    range_gate=c.get('range_gate_deg'))['labels']
                 if not sent:
                     continue
-                visit(c, n, record, c.get('label_type') or record_types(record)[0], sent)
+                visit(c, n, record,
+                      ps_label_type(c.get('label_type') or record_types(record)[0]), sent)
                 panos.add(str(record['pano']['panorama_id']))
                 labels += len(sent)
         summaries.append({'campaign': c['campaign'], 'select_min': c['select_min'],

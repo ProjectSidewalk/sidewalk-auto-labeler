@@ -405,6 +405,11 @@ def write_bundle_records(results_path, bundle_dir, sample, empty_sample, seed, m
     silently changing which panos are in it would invalidate their verdicts. Delete the
     file to draw a new sample.
     """
+    spec = registry.spec_for(label_type)
+    bench = spec.benchmark_confidence
+    if bench is None:
+        raise ValueError(f"{label_type} has no benchmark tier: no bundle of it has been judged, so "
+                         f"there is no threshold to draw one at")
     bundle_dir.mkdir(parents=True, exist_ok=True)
     records_path = bundle_dir / "records.jsonl"
     if records_path.exists():
@@ -413,8 +418,6 @@ def write_bundle_records(results_path, bundle_dir, sample, empty_sample, seed, m
               f"(sampling flags ignored; delete it to re-sample).")
         return records_path
 
-    spec = registry.spec_for(label_type)
-    bench = spec.benchmark_confidence
     if record_confidence is None:
         record_confidence = bench
     if record_confidence > bench:

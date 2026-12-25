@@ -102,6 +102,7 @@ import geo  # noqa: E402
 from detectors import (BENCHMARK_CONFIDENCE, BORDERS, DECODES, DEFAULT_BORDER,  # noqa: E402
                        DEFAULT_DECODE, border_band_edge, borders_in_file, decodes_in_file,
                        on_camera_rig, ps_pixel, single_border, single_decode)
+from detectors.registry import require_released_model  # noqa: E402
 from detectors.batching import BATCH_SIZE_HELP, report_detector  # noqa: E402
 
 # The pano fields a band must not change: the first two set the pixel key PS stores, the
@@ -113,7 +114,7 @@ def read_records(path):
     with open(path, 'r', encoding='utf-8') as f:
         for line in f:
             if line.strip():
-                yield json.loads(line)
+                yield require_released_model(json.loads(line), 'reinfer')
 
 
 def pixel_set(record, floor):

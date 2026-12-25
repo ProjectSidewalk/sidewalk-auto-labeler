@@ -78,6 +78,7 @@ sys.path.insert(0, str(REPO / 'scripts'))
 import agree_rate as ar  # noqa: E402  (fetch / snapshot_row: the frozen-pull helpers)
 from detectors import (BENCHMARK_CONFIDENCE, OPERATIONAL_CONFIDENCE,  # noqa: E402
                        on_camera_rig)
+from detectors.registry import require_released_model  # noqa: E402
 from store_frame import (UNVERIFIED, WRONG_FRAME, frame_counts_text,  # noqa: E402
                          frame_status, wrong_frame_text)
 
@@ -184,7 +185,7 @@ def load_run_panos(results_path, city):
         for line in f:
             if not line.strip():
                 continue
-            r = json.loads(line)
+            r = require_released_model(json.loads(line), 'label_frame_beta')
             p = r['pano']
             if p.get('camera_pitch') is None or p.get('camera_roll') is None:
                 continue

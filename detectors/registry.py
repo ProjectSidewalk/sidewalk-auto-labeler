@@ -41,10 +41,15 @@ from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE, BORDER_KEEP, DECODE
 
 CURB_RAMP = 'CurbRamp'
 CROSSWALK = 'Crosswalk'
+# A second detector of the SAME PS label type (RampNet#107). It has its own key, not a flag on
+# CurbRamp's, so that a reader that does not know it refuses its records instead of applying
+# the released model's .30 / .55 to them -- older checkouts of this repo included.
+CURB_RAMP_DINOV3 = 'CurbRampDINOv3'
 
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
-# submission's labelType, so it must be one of these; tests pin every SPECS key to it.
+# submission's labelType, so it must be one of these (tests pin it). It equals the SPECS key for
+# every detector but CurbRampDINOv3.
 PS_LABEL_TYPES = ('CurbRamp', 'NoCurbRamp', 'Obstacle', 'SurfaceProblem', 'Crosswalk',
                   'Signal', 'NoSidewalk', 'Occlusion', 'Other')
 
@@ -81,7 +86,9 @@ DetectorSpec = namedtuple('DetectorSpec', [
     'send_gate',               # the send-path gate rule a campaign of this type must be sent
                                # under (send_to_ps.py; crosswalk_gate.RULE for Crosswalk), or
                                # None: no gate, as for CurbRamp
-], defaults=(BORDER_EXCLUDE, None, (), None))
+    'sources',                 # the imagery sources (sources.SOURCE_NAMES) this detector may
+                               # label; None = all
+], defaults=(BORDER_EXCLUDE, None, (), None, None))
 
 # The FuseParams fields a DetectorSpec.fuse_overrides may set (#194; fuse_params_for refuses
 # any other key). The rule: an association knob that no other spec field owns and whose
@@ -119,6 +126,16 @@ SPECS = {
     CROSSWALK: DetectorSpec(CROSSWALK, 'detectors.crosswalk', 'CrosswalkDetector',
                             0.05, 0.23, 0.23, True, BORDER_KEEP, 5.625,
                             send_gate='crosswalk_gate_v1'),
+    # DINOv3 seed 1 (RampNet#107; docs/dinov3-curb-ramp.md): the curb-ramp network on a
+    # DINOv3-pretrained backbone. The .35 cut-off was chosen for this one weights file on nine
+    # reviewed open-imagery towns, under argmax, `exclude`, the 0.1 floor and the rig mask
+    # (seed 2 of the same recipe needs .24). benchmark_confidence None: no bundle has been
+    # judged at any tier of this model. Same head and 8-cell grid as CurbRamp, so the same
+    # fusion knobs; none was tuned for it. On Google imagery it gains nothing and loses
+    # precision, hence `sources`.
+    CURB_RAMP_DINOV3: DetectorSpec(CURB_RAMP, 'detectors.dinov3_curb_ramp',
+                                   'DinoV3CurbRampDetector', DETECTION_STORAGE_FLOOR, 0.35,
+                                   None, True, sources=('mapillary', 'panoramax')),
 }
 
 
@@ -139,15 +156,46 @@ def spec_for(label_type):
             f'unknown label type {label_type!r}; known: {", ".join(sorted(SPECS))}') from None
 
 
+def ps_label_type(label_type):
+    """The Project Sidewalk label type a detector's detections are submitted as.
+
+        >>> ps_label_type('CurbRampDINOv3'), ps_label_type('Crosswalk')
+        ('CurbRamp', 'Crosswalk')
+    """
+    return spec_for(label_type).label_type
+
+
+def other_curb_ramp_types(label_types):
+    """The curb-ramp detectors among these other than the released one, sorted: every reader or
+    guard that must treat 'not the released model' alike asks this, so a new key is covered.
+
+        >>> other_curb_ramp_types(['Crosswalk', 'CurbRamp', 'CurbRampDINOv3'])
+        ['CurbRampDINOv3']
+    """
+    return sorted(t for t in set(label_types)
+                  if t != CURB_RAMP and ps_label_type(t) == CURB_RAMP)
+
+
+def check_one_detector_per_ps_type(label_types):
+    """Raise ValueError when two of these detectors find the same PS label type: together they
+    would label every ramp twice."""
+    types = sorted(set(label_types))
+    if len({ps_label_type(t) for t in types}) != len(types):
+        raise ValueError(f'{", ".join(types)}: two of these find the same Project Sidewalk '
+                         f'label type; choose one')
+
+
 def parse_types(value):
     """A comma list of label types -> the sorted, de-duplicated list; raises
-    UnknownLabelTypeError on an unknown or empty entry. ``'CurbRamp'`` -> ``['CurbRamp']``."""
+    UnknownLabelTypeError on an unknown or empty entry, ValueError on two detectors of one PS
+    type. ``'CurbRamp'`` -> ``['CurbRamp']``."""
     names = [v.strip() for v in str(value).split(',')]
     if not names or any(not n for n in names):
         raise UnknownLabelTypeError(
             f'empty label type in {value!r}; known: {", ".join(sorted(SPECS))}')
     for n in names:
         spec_for(n)
+    check_one_detector_per_ps_type(names)
     return sorted(set(names))
 
 
@@ -266,6 +314,17 @@ def require_curb_ramp_only(record, what):
         raise ValueError(
             f'{what}: record ran label types {types}; this tool scores CurbRamp-only '
             f'results (#168: not yet taught to filter by type)')
+
+
+def require_released_model(record, what):
+    """Return ``record``, or raise ValueError when another curb-ramp model ran on it. For the readers
+    that apply .30 / .55 to every detection without looking at its type: those are the released
+    model's numbers."""
+    others = other_curb_ramp_types(record_types(record))
+    if others:
+        raise ValueError(f'{what} applies the released curb-ramp model\'s thresholds; this record '
+                         f'was made by {others[0]} (docs/dinov3-curb-ramp.md)')
+    return record
 
 
 def require_curb_ramp_file(path, what):

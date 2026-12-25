@@ -911,8 +911,11 @@ flags them, since the strip shows that rig level. Commands: [commands.md](comman
 
 ## Multiple label types (#168)
 
-The plumbing for more than one detector (Planning#36). Two specs exist: CurbRamp and
-**Crosswalk** (RampNet#274's `crosswalk_s4`, below). NoCurbRamp is not here yet (draft PR #177).
+The plumbing for more than one detector (Planning#36). Three specs exist: CurbRamp,
+**Crosswalk** (RampNet#274's `crosswalk_s4`, below) and **CurbRampDINOv3**, a second detector of
+PS's CurbRamp type for new Mapillary and Panoramax towns, sent at 0.35
+([dinov3-curb-ramp.md](dinov3-curb-ramp.md)). Its registry key is not a PS label type, so anything
+naming a type to PS uses `registry.ps_label_type`; `parse_types` refuses it beside CurbRamp. NoCurbRamp is not here yet (draft PR #177).
 
 - **Registry** (`detectors/registry.py`, torch-free): `DetectorSpec(label_type, module, cls,
   storage_floor, operational_confidence, benchmark_confidence, mask_rig, border='exclude',

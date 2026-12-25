@@ -1078,6 +1078,9 @@ def main_cli(argv=None):
         ap.error('--batch-size must be >= 1')
     if args.sample_unlabeled < 0 or (args.limit is not None and args.limit < 0):
         ap.error('--sample-unlabeled and --limit must be >= 0')
+    if registry.CURB_RAMP_DINOV3 in types:
+        ap.error('CurbRampDINOv3 is for new towns, run by main.py; this script rebuilds or extends '
+                 'what a server already received (docs/dinov3-curb-ramp.md)')
     type_kwargs = {}
     if registry.CROSSWALK in types:
         if not args.crosswalk_checkpoint:
