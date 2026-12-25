@@ -28,6 +28,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Runs rebuilt from the pano store; provenance gate](#runs-rebuilt-from-the-pano-store-provenance-gate)
 - [AI-vs-crowd agree rate](#ai-vs-crowd-agree-rate)
 - [Server-side read (validation precision, auditor agreement)](#server-side-read-validation-precision-auditor-agreement)
+- [Live report](#live-report)
 - [Label-frame beta](#label-frame-beta)
 - [Mined-positive precision](#mined-positive-precision)
 - [Site explorer](#site-explorer)
@@ -831,6 +832,27 @@ python scripts/agree_rate.py gainesville --server https://sidewalk-gainesville.c
 # only to the untracked as_served/ subdir, the tracked copy is always redacted, and an unredacted
 # pull at a tracked path is refused.
 python scripts/server_agree_check.py laurens --human auto --results runs/laurens/results.raw.jsonl
+```
+
+## Live report
+
+```bash
+# LIVE REPORT (scripts/live_report.py; reports in docs/live-report/). Read-only, public API, public
+# cities only. Counts the AI's live labels against a baseline, looks for panos sent twice, and
+# compares the AI validator's Agree votes with human votes cast before them. The alarm rules and
+# their false-alarm limit are at the top of the script.
+# Exit status: 0 quiet, 10 an alarm, 20 a city was not read, 30 both; 1 or 2 = it crashed or was
+# called wrongly, so there is no report.
+# Nothing is overwritten: <date>.md, then <date>-2.md. Hand notes go in <date>.notes.md. The answers
+# and each report's JSON stay out of git, in <out>/raw/<date>/ (they hold user ids; the folder
+# ignores itself); a second run that day (UTC) asks only for what is missing. To ask afresh, move that
+# folder away.
+# --baseline is docs/live-report/baseline.json, edited by hand after a send or once an alarm is
+# settled; its "acknowledged" list holds accepted states by exact alarm text, with a digest
+# of the labels behind it, so any change alarms again.
+# --training-lists leaves out labels the validators trained on; without it the report says so.
+python scripts/live_report.py --baseline docs/live-report/baseline.json --out docs/live-report \
+    --training-lists <folder of the validator's training lists>
 ```
 
 ## Label-frame beta
