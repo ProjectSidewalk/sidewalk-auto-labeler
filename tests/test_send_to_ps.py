@@ -721,8 +721,8 @@ def test_append_onto_a_last_line_with_no_newline_refuses(tmp_path, monkeypatch):
     """The ambiguous case that must stay fail-closed: the recorded bytes end mid-line, so
     anything added ran onto the last submitted record instead of starting a new one."""
     path = tmp_path / "results.jsonl"
-    line = json.dumps(_record([{"x_normalized": 0.5, "y_normalized": 0.5, "confidence": 0.9}]))
-    path.write_text(f"{line}\n{line}")                       # no trailing newline
+    _append_records(path, ["PID1", "PID2"])
+    path.write_text(path.read_text()[:-1])                   # no trailing newline
     sent = _capture_posts(monkeypatch)
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert len(sent) == 2
@@ -871,8 +871,9 @@ def test_failed_and_malformed_lines_stay_out_of_the_sidecar(tmp_path, monkeypatc
     """Only lines that got a 200 are recorded, so a failed POST or a corrupt line is retried
     next run rather than silently counted as submitted; blank lines are ignored."""
     path = tmp_path / "results.jsonl"
-    good = json.dumps(_record([{"x_normalized": 0.5, "y_normalized": 0.5, "confidence": 0.9}]))
-    path.write_text(f"{good}\n\nnot json\n{good}\n{good}\n")
+    _append_records(path, ["PID1", "PID2", "PID3"])
+    first, rest = path.read_text().split("\n", 1)
+    path.write_text(f"{first}\n\nnot json\n{rest}")
     ok = SimpleNamespace(status_code=200, ok=True, text="")
     calls = []
     monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk",
@@ -1004,9 +1005,9 @@ def test_hash_and_count_counts_only_non_blank_lines(tmp_path):
 
 def _mapillary_jsonl(tmp_path, count, name="results.jsonl"):
     path = tmp_path / name
-    path.write_text("".join(json.dumps({**_record([]), "pano": {**_record([])["pano"], "source": "mapillary",
-                                                                "sequence_id": "A"}}) + "\n"
-                            for _ in range(count)))
+    path.write_text("".join(json.dumps({**_record([]), "pano": {
+        **_record([], pano_id=f"PID{i}")["pano"], "source": "mapillary", "sequence_id": "A"}})
+        + "\n" for i in range(1, count + 1)))
     return path
 
 
@@ -2095,3 +2096,88 @@ def test_a_band_line_that_cannot_be_marked_stops_without_a_hand_edit(tmp_path, m
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1"]
     band = _read_record(tmp_path)["endpoints"][PROD]["bands"]["0.3-0.55"]
     assert band["submitted_lines"] == 1
+
+
+# --- One pano on two lines ---------------------------------------------------------------
+
+def _repeating(tmp_path, pano_ids):
+    path = tmp_path / "results.jsonl"
+    path.write_text("")
+    _append_records(path, pano_ids)
+    return path
+
+
+def test_a_pano_on_two_lines_refuses_before_the_first_post(tmp_path, monkeypatch, capsys):
+    """Mistake: checking for repeats only in an append, so a file whose first run repeated a
+    pano (a lost already_processed.txt) inserts that pano's labels twice."""
+    path = _repeating(tmp_path, ["A", "B", "A", "C", "B", "A"])
+    sent = _capture_posts(monkeypatch)
+    with pytest.raises(ValueError, match=r"2 pano\(s\).*A \(lines 1, 3, 6\), B \(lines 2, 5\)"
+                                         r".*without line\(s\) 3, 5, 6 ") as refusal:
+        send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    assert sent == [] and not (tmp_path / "results.jsonl.submitted").exists()
+    assert "--ignore-submission-guard overrides" in str(refusal.value)
+
+    send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
+    assert "a real run would REFUSE: 2 pano(s)" in capsys.readouterr().out
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    assert len(sent) == 6
+
+
+@pytest.mark.parametrize("elsewhere", [False, True])
+def test_a_half_sent_campaign_with_repeats_can_finish(tmp_path, monkeypatch, elsewhere):
+    """Mistake: a refusal with no way on. A started campaign cannot drop lines (the record
+    holds the file's hash), so its repeats are marked done by hand instead, and every pano
+    goes out once -- also when a test server has a count, which the sidecar guard compares."""
+    path = _repeating(tmp_path, ["A", "B", "A", "C", "B"])
+    sent = _capture_posts(monkeypatch)
+    if elsewhere:
+        send_to_ps.process_jsonl_file(str(path), TEST, ignore_guard=True)
+        (tmp_path / "results.jsonl.submitted").rename(tmp_path / "staging")
+        del sent[:]
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1, ignore_guard=True)   # as older code
+    with pytest.raises(ValueError, match=r"add the line number\(s\) 3, 5 to .*submitted") as refusal:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert len(sent) == 1
+    assert ('"submitted_lines" from 1 to 3' in str(refusal.value)) == elsewhere
+
+    with open(tmp_path / "results.jsonl.submitted", "a") as f:
+        f.write("3\n5\n")
+    if elsewhere:
+        record = _read_record(tmp_path)
+        record["endpoints"][PROD]["submitted_lines"] = 3
+        (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["pano"]["pano_id"] for p in sent] == ["A", "B", "C"]
+
+
+def test_repeats_that_were_all_sent_do_not_block_the_rest(tmp_path, monkeypatch):
+    """Mistake: refusing over copies that are already live, which nothing can undo."""
+    path = _repeating(tmp_path, ["A", "A", "B"])
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=2, ignore_guard=True)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["pano"]["pano_id"] for p in sent] == ["A", "A", "B"]
+
+
+def test_an_append_that_repeats_itself_refuses(tmp_path, monkeypatch):
+    """Mistake: append_check compares new lines with old ones only, never with each other."""
+    path = _jsonl(tmp_path, 2)
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    _append_records(path, ["PID3", "PID3"])
+    with pytest.raises(ValueError, match=r"PID3 \(lines 3, 4\)"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert len(sent) == 2
+
+
+def test_a_band_over_a_repeated_pano_refuses(tmp_path, monkeypatch):
+    """Mistake: sending the band labels of a repeated pano twice."""
+    path = _banded_jsonl(tmp_path, 2)
+    path.write_text(path.read_text() + path.read_text().splitlines()[0] + "\n")
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.55, ignore_guard=True)
+    del sent[:]
+    with pytest.raises(ValueError, match=r"add the line number\(s\) 3 to .*band-0.3-0.55"):
+        send_to_ps.process_jsonl_file(str(path), PROD, allow_band_old_server=True, **BAND)
+    assert sent == []

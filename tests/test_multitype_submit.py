@@ -253,6 +253,28 @@ def test_a_sent_type_that_cannot_be_recorded_names_its_own_sidecar(tmp_path, mon
         ("MT1", XWALK), ("MT1", "CurbRamp"), ("MT2", XWALK), ("MT2", "CurbRamp")]
 
 
+def test_a_pano_repeated_in_a_multi_type_file_is_judged_per_type(tmp_path, monkeypatch):
+    """Mistakes: two lines that ran different types on one pano are no repeat (each type goes
+    out once), and two that ran the same types are, in each type's own sidecar."""
+    one = _two_type_line(1, [])
+    halves = [dict(one, label_types=[t], models={t: one["models"][t]})
+              for t in (XWALK, "CurbRamp")]
+    path = tmp_path / "results.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in halves), encoding="utf-8")
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [p["label_type"] for p in sent] == [XWALK, "CurbRamp"]
+
+    other = tmp_path / "twice"
+    other.mkdir()
+    path = other / "results.jsonl"
+    path.write_text((json.dumps(one) + "\n") * 2, encoding="utf-8")
+    del sent[:]
+    with pytest.raises(ValueError, match=r"MT1 \(lines 1, 2\).*without line\(s\) 2 "):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert sent == []
+
+
 def test_a_lost_type_sidecar_is_refused_like_a_lost_sidecar(tmp_path, monkeypatch):
     path = _two_type_file(tmp_path)
     _capture(monkeypatch)

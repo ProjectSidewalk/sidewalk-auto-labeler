@@ -760,6 +760,76 @@ def repeated_pano_ids(input_file: Path, prefix_bytes: int) -> tuple:
     return first, repeats, appended, idless
 
 
+def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
+                         record: Dict[str, Any], endpoint_url: str) -> None:
+    """Refuse (ValueError) a file that would send one pano twice in a campaign: an unsent line
+    whose panorama_id an earlier line already has. PS is insert-only, so the second copy would
+    duplicate the pano's labels (or be answered 409, and the campaign never complete).
+
+    main.py wrote such a file when a run was resumed after `already_processed.txt` was lost,
+    or after a crash between a record and its cache entry. append_check compares appended
+    lines with submitted ones; this compares every line with every other.
+
+    `campaigns` is [(label type or None, the lines its sidecar says were sent, sidecar path)],
+    one per type of a multi-type file: two lines that ran different types on a pano repeat
+    nothing. Repeats that were sent are left alone, so a campaign can always go on; the
+    message says how to finish one that was started (its file cannot change any more). The
+    first line of a pano never counts as the repeat, even when a later copy is in the sidecar:
+    that is what a copy marked done by hand looks like.
+    """
+    where: Dict[Any, Dict[str, list]] = {t: {} for t, _, _ in campaigns}
+    with open(input_file, 'rb') as f:
+        for line_number, raw in enumerate(f, 1):
+            pano_id = pano_id_of(raw) if raw.strip() else None
+            if pano_id is None:
+                continue
+            for t in where:
+                if t is None or t in record_types(json.loads(raw)):
+                    where[t].setdefault(pano_id, []).append(line_number)
+    repeats: Dict[str, list] = {}
+    unsent: Dict[Any, list] = {}
+    for t, lines, _ in campaigns:
+        for pano_id, at in where[t].items():
+            pending = [n for n in at[1:] if n not in lines]
+            if pending:
+                repeats[pano_id] = at
+                unsent.setdefault(t, []).extend(pending)
+    if not repeats:
+        return
+    named = ', '.join(f"{pid} (lines {', '.join(map(str, at))})"
+                      for pid, at in list(repeats.items())[:5])
+    if band is None and not any(lines for _, lines, _ in campaigns):
+        drop = sorted({n for numbers in unsent.values() for n in numbers})
+        fix = (f"Nothing has been sent here yet: send a copy of the file, under a new name, "
+               f"without line(s) {', '.join(map(str, drop[:20]))}{', ...' if len(drop) > 20 else ''} "
+               f"(keep only the first line of each pano).")
+    else:
+        fix = "This campaign has started, so do not edit the file. To finish it:"
+        states = record.get('endpoints') or {}
+        endpoint = canonical_endpoint(endpoint_url)
+        for t, lines, path in campaigns:
+            if t not in unsent:
+                continue
+            fix += (f" add the line number(s) {', '.join(map(str, sorted(unsent[t])))} to "
+                    f"{path.name}, one per line, which marks those copies done unsent;")
+            held = {url: ((st.get('bands') or {}).get(band) if band is not None else
+                          st if t is None else (st.get('types') or {}).get(t)) or {}
+                    for url, st in states.items()}
+            already = held.get(endpoint, {}).get('submitted_lines')
+            if already and any(st.get('submitted_lines') for url, st in held.items()
+                               if url != endpoint):
+                # _check_lines_state reads extra sidecar lines as another server's.
+                fix += (f" and, as another server is recorded too, raise {endpoint}'s "
+                        f'"submitted_lines" from {already} to {already + len(unsent[t])} in '
+                        f"{submission_record_path(str(input_file)).name};")
+        fix = fix.rstrip(';') + ", then re-run."
+    raise ValueError(
+        f"{len(repeats)} pano(s) are on more than one line of {input_file.name}: {named}"
+        f"{', ...' if len(repeats) > 5 else ''}. PS is insert-only, so sending a pano twice "
+        f"duplicates its labels. {fix} --ignore-submission-guard overrides, and sends every "
+        f"copy.")
+
+
 def append_check(record: Dict[str, Any], input_file: Path, total_lines: int,
                  total_bytes: int) -> tuple:
     """Is this file's changed hash explained by a PURE APPEND to the recorded content?
@@ -2531,6 +2601,22 @@ def process_jsonl_file(
             raise
         print(f"WARNING (--ignore-submission-guard): {e}")
         own_record_trusted = False
+
+    # ...and that no pano would go out twice because it is on two lines.
+    try:
+        check_repeated_panos(
+            input_file,
+            [(None, submitted_lines, sidecar_path)] if not multi_type else
+            [(t, lines, path) for t, (lines, _, path) in type_states.items()],
+            None if max_confidence is None else band_key(min_confidence, max_confidence),
+            previous_record, endpoint_url)
+    except ValueError as e:
+        if dry_run:
+            print(f"NOTE (dry run, repeated panos): a real run would REFUSE: {e}")
+        elif not ignore_guard:
+            raise
+        else:
+            print(f"WARNING (--ignore-submission-guard): {e}")
 
     # The range gate each type is sent under (issue #192): its spec's, unless a campaign the
     # record already holds here was sent under another (range_gate_on_resume adopts the

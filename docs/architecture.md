@@ -649,6 +649,12 @@ aside", never delete. `--ignore-submission-guard` overrides all of it, for a cas
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.
+A pano on two lines of one file would go out twice, so `check_repeated_panos` refuses an unsent
+line whose pano an earlier line already has (per type, and in a band's own sidecar). A started
+campaign finishes by marking the extra copies done in the sidecar by hand, as the message says.
+`main.py` wrote such files when `already_processed.txt` was lost, and now also counts the panos
+in `results.jsonl` as processed.
+
 A line that PS took but the sidecar could not (a full disk) would be sent again by the next
 run, so the sidecar is tried before every POST, and any failed write to it stops the run. If
 the line had already landed, the exit message names it and the sidecar to add it to by hand,
