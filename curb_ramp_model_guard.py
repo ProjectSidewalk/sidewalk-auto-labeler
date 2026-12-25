@@ -152,32 +152,46 @@ def paths_to(file):
     return found
 
 
-def recorded_campaigns(input_file):
-    """{path: submission record, or None if it cannot be read} of every OTHER campaign, to any
-    server, that is beside this file or under a runs/ folder it is reached through (paths_to),
-    this checkout's or the current folder's. A record too many can only refuse more, since
-    record_types_sent matches on host. Not send_to_ps.campaign_records, which matches siblings
-    on the whole URL and on the path as given.
-    """
+def identity(path):
+    """What makes two paths the same file: `RUNS/x` and `runs/x` are one on a macOS disk."""
+    try:
+        at = os.stat(path)
+        return at.st_dev, at.st_ino
+    except OSError:
+        return os.path.realpath(path)
+
+
+def files_near(input_file, suffix):
+    """Every file whose name ends in ``suffix`` that is beside this file or under a runs/ folder it
+    is reached through (paths_to), this checkout's or the current folder's, once each. A folder
+    that cannot be listed is returned too: what it holds is unknown."""
     paths = paths_to(input_file)
     roots = {CHECKOUT_RUNS, Path.cwd() / 'runs'}
     for path in paths:
         roots.update([p for p in path.parents if p.name.casefold() == 'runs'][:1])   # the nearest
-    records = {p for path in paths for p in path.parent.glob('*.submission.json')}
+    found = {p for path in paths for p in path.parent.glob(f'*{suffix}')}
     seen = set()
     for root in filter(Path.is_dir, roots):
-        # A folder that cannot be listed becomes a record that cannot be read.
         for folder, below, names in os.walk(root, followlinks=True,
-                                            onerror=lambda e: records.add(Path(e.filename))):
-            if (real := os.path.realpath(folder)) in seen:
+                                            onerror=lambda e: found.add(Path(e.filename))):
+            if (real := identity(folder)) in seen:
                 below.clear()
                 continue
             seen.add(real)
-            records.update(Path(folder, n) for n in names if n.endswith('.submission.json'))
-    by_file = {os.path.realpath(p): p for p in records}
-    by_file.pop(os.path.realpath(f'{input_file}.submission.json'), None)
-    out = {}
-    for path in by_file.values():
+            found.update(Path(folder, n) for n in names if n.endswith(suffix))
+    return sorted({identity(p): p for p in sorted(found)}.values())
+
+
+def recorded_campaigns(input_file):
+    """{path: submission record, or None if it cannot be read} of every OTHER campaign, to any
+    server, in files_near this file. A record too many can only refuse more, since
+    record_types_sent matches on host. Not send_to_ps.campaign_records, which matches siblings
+    on the whole URL and on the path as given.
+    """
+    own, out = identity(f'{input_file}.submission.json'), {}
+    for path in files_near(input_file, '.submission.json'):
+        if identity(path) == own:
+            continue
         try:
             out[str(path)] = json.loads(path.read_text(encoding='utf-8'))
         except (ValueError, OSError):

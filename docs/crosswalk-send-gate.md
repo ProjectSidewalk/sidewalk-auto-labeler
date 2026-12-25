@@ -117,6 +117,48 @@ chose to drop labels without pixels rather than fall back to it.
   rule or other verdicts than the record's), it says so.
 - A CurbRamp-only file is byte-identical to before (`tests/test_multitype_submit.py`'s pin).
 
+## One label per crosswalk (`--one-per-crossing`, issue #210)
+
+Opt-in. **For towns with no AI Crosswalk labels yet, and not to be used before the Los Angeles
+test has passed.** The detector fires several times on one crosswalk, in every pano that passes
+it. `scripts/crosswalk_grouping.py` (CPU) groups the detections the paint gate keeps into
+crossings, picks one stored detection for each, and writes `crosswalk_grouped_gate.json`: this
+gate file with every other detection set to `keep: false`. No pixel moves, so the paint verdict
+on a pick stays valid.
+
+- **Evidence.** Arm H of #228, frozen 2026-12-24, on three small Virginia towns against one
+  state's inventory, with no human rating. Harrisonburg on the file's own positions: 605 labels
+  sent, 591 after the server's grouping; within 8 m, recall .878 and precision .585. That read
+  was made for information after the pre-registered one. `tests/test_crosswalk_grouping.py`
+  pins its picks. Only Mapillary was measured; `--allow-source` overrides, recorded.
+- **Order.** Confidence floor, rig mask, range gate, paint gate, grouping, then with
+  `--second-view` a crossing only one pano detected is dropped where 5 or more were within 15 m.
+- **Streets** are the position check's `osm_streets.json`, fetched if missing or unusable. Refused: no usable street, ways
+  without their nodes, a query box that does not cover the panos. A file that is partial for
+  another reason cannot be detected; missing streets cost some recall and change most picks.
+- **Build once, and commit the file before the first send.** Picks reproduce only bit for bit: a
+  rebuild on another machine or numpy version can move a few. A send that has started refuses it.
+  Retry panos without pixels first: they count as viewers but can give no pick.
+- **A campaign keeps its picks.** Its record entry (rule, settings, verdicts) is written before
+  every run's first POST, so a killed run resumes only the way it started; no option overrides
+  that. A grouped send also refuses beside any other Crosswalk campaign recorded for the server
+  (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
+  killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
+  It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
+  and the current folder's. The refusal lists all it found, because one
+  `--ignore-submission-guard` overrides them all: check that each covers other streets.
+- **Not caught:** labels sent from elsewhere, with no record or sidecar here.
+- **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
+  an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
+  then empty, delete that entry from `.submission.json`.
+- **Appends send no crosswalk labels.** After an append, rebuild both gates and keep the old grouped
+  file: its picks are copied, and every detection on an appended pano is held back and counted
+  (`appended_not_sent`). A crosswalk only those panos show gets no label.
+- The send also refuses a grouped file not built from the paint gate beside it, or at another
+  `--min-confidence`.
+- **Not handled:** GPS lag. Labels are grouped where the file puts the panos, which is where the
+  server will put them; do not group a contributor the position check shows lagging.
+
 ## Evidence
 
 ### Juneau: where the rule was frozen (Jon's votes)

@@ -1960,6 +1960,14 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --drop
 # resumes only this way:
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-crosswalk-gate
 
+# ONE LABEL PER CROSSWALK (#210; opt-in, new towns only, not before the Los Angeles test): CPU,
+# after the build above. Writes crosswalk_grouped_gate.json (tracked); --second-view is part of
+# the rule. Build once and commit it before sending. Labels sent from elsewhere, with no record or
+# sidecar here, are not seen. After an append, keep the old grouped file and rebuild both gates:
+# appended panos send none.
+python scripts/crosswalk_grouping.py runs/<city>_crosswalk
+python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --one-per-crossing
+
 # SCORE the prospective check (Rio Linda, Richmond) from the committed ratings:
 python scripts/crosswalk_gate_score.py --page rio_linda_strat
 python scripts/crosswalk_gate_score.py --page richmond

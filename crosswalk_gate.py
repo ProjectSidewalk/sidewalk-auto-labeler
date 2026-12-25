@@ -71,6 +71,14 @@ SEGMENTER = {
 NO_PIXELS = 'drop'
 # Distances beyond this are stored as null: only "within RADIUS" decides anything.
 MAX_DISTANCE = 0.05
+# One label per crosswalk (#210, scripts/crosswalk_grouping.py): a gate whose keeps are narrowed to
+# one detection per crossing. Its settings are part of the rule a campaign is bound to; frozen
+# 2026-12-24 (#228). Change one, or a constant of that script, and the rule needs a new name.
+GROUP_RULE = RULE + '+one_per_crossing_h1'
+GROUP_SETTINGS = {'h': 2.6, 'a0': 0.8, 'a1': 0.03, 'gate': 7.0, 'tau': 0.45, 'rho': 0.05,
+                  'sep': 8.0, 'sep_free': 9.0, 'jmin': 5.0, 'far': 0.6, 'snap': 1.0, 'capn': 1.0,
+                  'd0': 9.0, 'merge': 12.0, 'free_weight': 0.3}
+GROUP_SECOND_VIEW_N = 5
 DET_FIELDS = ['index', 'x', 'y', 'seg_dist', 'keep']
 
 
@@ -88,14 +96,21 @@ class MissingVerdict(ValueError):
     stops: a gate that cannot vouch for a detection must neither pass nor silently drop it."""
 
 
-def rule_identity():
+def rule_identity(second_view=None):
     """What a campaign is bound to: two gates with equal identities apply the same rule.
+    second_view None is the paint gate; True or False is one label per crossing (#210), with or
+    without the second-view rule.
 
     The segmenter's class map is written with string keys, as JSON stores it, so the
     identity read back from a file or a submission record compares equal to this one.
     """
     segmenter = dict(SEGMENTER, classes={str(k): v for k, v in SEGMENTER['classes'].items()})
-    return {'rule': RULE, 'radius': RADIUS, 'segmenter': segmenter, 'no_pixels_policy': NO_PIXELS}
+    identity = {'rule': RULE, 'radius': RADIUS, 'segmenter': segmenter,
+                'no_pixels_policy': NO_PIXELS}
+    if second_view is not None:
+        identity.update(rule=GROUP_RULE, grouping={
+            'settings': GROUP_SETTINGS, 'second_view': GROUP_SECOND_VIEW_N if second_view else None})
+    return identity
 
 
 def identity_sha256():
@@ -103,13 +118,13 @@ def identity_sha256():
     return hashlib.sha256(json.dumps(rule_identity(), sort_keys=True).encode()).hexdigest()
 
 
-def gate_path_for(results_path):
+def gate_path_for(results_path, grouped=False):
     """crosswalk_gate.json beside results.jsonl, <stem>.crosswalk_gate.json beside any other
     file (the position_check.check_path_for convention), so a gate built for a derived file
-    never overwrites the run's own."""
+    never overwrites the run's own. grouped: crosswalk_grouped_gate.json, the same way."""
     results_path = Path(results_path)
     prefix = '' if results_path.name == 'results.jsonl' else results_path.stem + '.'
-    return results_path.parent / f'{prefix}crosswalk_gate.json'
+    return results_path.parent / f'{prefix}crosswalk_{"grouped_" if grouped else ""}gate.json'
 
 
 def file_digest(path):
@@ -163,7 +178,8 @@ def started_campaigns(results_path):
             for entry in (endpoint, (endpoint.get('types') or {}).get(LABEL_TYPE) or {}):
                 gate = entry.get('crosswalk_gate') or {}
                 lines = gate.get('verdicts_lines') or 0
-                if entry.get('submitted_lines') and not gate.get('overridden') and lines > 0:
+                if ((entry.get('submitted_lines') or gate.get('grouping'))
+                        and not gate.get('overridden') and lines > 0):
                     bound[name] = max(lines, bound.get(name, 0))
     except (OSError, ValueError, AttributeError, TypeError) as e:
         raise ValueError(f'{path.name} is unreadable ({e}), so the verdicts a started campaign is '
@@ -253,7 +269,9 @@ class SendGate:
     """A loaded, verified gate: per-detection verdicts and what the submission record keeps."""
 
     def __init__(self, doc, path, sha256):
-        self.path, self.sha256 = Path(path), sha256
+        self.path, self.sha256, self.doc = Path(path), sha256, doc
+        self.identity = {k: doc[k] for k in rule_identity(
+            False if doc['rule'] == GROUP_RULE else None)}
         self.min_confidence = doc['min_confidence']
         self.counts = doc.get('counts') or {}
         self.no_pixels = dict(doc.get('no_pixels') or {})
@@ -299,7 +317,7 @@ class SendGate:
 
     def record_value(self, input_file, total_lines, drop_ungated=False):
         """The submission record's `crosswalk_gate` entry for a campaign sent under this gate."""
-        value = {**rule_identity(), 'gate_file': self.path.name, 'gate_sha256': self.sha256,
+        value = {**self.identity, 'gate_file': self.path.name, 'gate_sha256': self.sha256,
                  'verdicts_sha256': self.verdict_digest(input_file, total_lines),
                  'verdicts_lines': total_lines, 'counts': self.counts}
         if self.no_pixels:
@@ -309,13 +327,18 @@ class SendGate:
         return value
 
 
-def load_for_send(results_path, results_sha256, results_bytes, min_confidence):
+def load_for_send(results_path, results_sha256, results_bytes, min_confidence, grouped=False):
     """The SendGate for a results file, or GateRefused saying why it cannot gate a send:
     missing, unreadable or malformed, built from another version of the file (sha256 or
     length), under another rule, or covering fewer detections than this send's threshold
-    reaches. A gate with panos it could not judge (no pixels) loads; the caller decides."""
-    path = gate_path_for(results_path)
-    hint = f'Rebuild it: python scripts/build_crosswalk_gate.py {Path(results_path).as_posix()}'
+    reaches. A gate with panos it could not judge (no pixels) loads; the caller decides.
+
+    grouped: load the one-label-per-crossing file (#210) instead. It must also name the paint gate
+    now beside it, and have been built at exactly this threshold: a higher one would drop a
+    crossing whose chosen detection is weaker."""
+    path = gate_path_for(results_path, grouped)
+    script = 'crosswalk_grouping' if grouped else 'build_crosswalk_gate'
+    hint = f'Rebuild it: python scripts/{script}.py {Path(results_path).as_posix()}'
     if not path.exists():
         raise GateRefused(f'no Crosswalk gate beside {Path(results_path).name} ({path.name} '
                           f'missing).', hint.replace('Rebuild', 'Build'))
@@ -334,12 +357,15 @@ def load_for_send(results_path, results_sha256, results_bytes, min_confidence):
             f'{str(doc.get("results_sha256"))[:12]}..., {doc.get("results_bytes")} bytes; the '
             f'file is {results_sha256[:12]}..., {results_bytes} bytes): the file changed after '
             f'the gate was built.', hint)
-    found = {k: doc.get(k) for k in rule_identity()}
-    if found != rule_identity():
+    grouping = doc.get('grouping')
+    expected = rule_identity(isinstance(grouping, dict) and bool(grouping.get('second_view'))
+                             if grouped else None)
+    found = {k: doc.get(k) for k in expected}
+    if found != expected:
         seg = found.get('segmenter') if isinstance(found.get('segmenter'), dict) else {}
         raise GateRefused(f'{path.name} was built under another rule ({found.get("rule")!r}, '
                           f'segmenter revision {seg.get("revision")!r}, radius '
-                          f'{found.get("radius")!r}); this code applies {RULE}.', hint)
+                          f'{found.get("radius")!r}); this code applies {expected["rule"]}.', hint)
     floor, panos = doc.get('min_confidence'), doc.get('panos')
     malformed = [k for k, ok in (('min_confidence', isinstance(floor, (int, float))),
                                  ('panos', isinstance(panos, dict)),
@@ -351,6 +377,13 @@ def load_for_send(results_path, results_sha256, results_bytes, min_confidence):
         malformed = ['panos']
     if malformed:
         raise GateRefused(f'{path.name} is malformed ({", ".join(malformed)}).', hint)
+    if grouped:
+        paint = gate_path_for(results_path)
+        if not paint.is_file() or doc.get('paint_gate_sha256') != file_digest(paint)[0]:
+            raise GateRefused(f'{path.name} was not built from the {paint.name} now beside it.', hint)
+        if min_confidence != floor:
+            raise GateRefused(f'{path.name} was built at confidence {floor}, but this send uses '
+                              f'{min_confidence}.', f'Send with --min-confidence {floor}.')
     if min_confidence < floor:
         raise GateRefused(f'{path.name} judges Crosswalk detections at or above {floor}, but '
                           f'this send reaches down to {min_confidence}.',
@@ -365,7 +398,7 @@ def same_rule(recorded, current):
     def ident(v):
         if not v or v.get('overridden'):
             return None
-        return {k: v.get(k) for k in rule_identity()}
+        return {k: v.get(k) for k in (*rule_identity(), 'grouping')}
     return ident(recorded) == ident(current)
 
 

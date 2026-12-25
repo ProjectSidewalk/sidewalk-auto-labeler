@@ -1,0 +1,567 @@
+"""One label per crosswalk (#210): scripts/crosswalk_grouping.py picks what the frozen study code
+picked, and `send_to_ps.py --one-per-crossing` never lets grouped and ungrouped labels, or two
+groupings, meet in one town. No network, no GPU."""
+import gzip
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+import crosswalk_gate as gate
+import send_to_ps
+from scripts import crosswalk_grouping as cg
+from test_crosswalk_gate import CURB, PROD, _build, _line, _record, _write
+
+FIXTURE = Path(__file__).parent / 'fixtures' / 'crosswalk_grouping_town.json.gz'
+XW = [(0.50, 0.60, 0.90), (0.52, 0.61, 0.50), (0.75, 0.64, 0.40), (0.60, 0.61, 0.10)]
+
+
+@pytest.mark.parametrize('second_view, golden', [(False, 'h'), (True, 'h5')])
+def test_a_whole_town_gives_the_frozen_studys_picks(second_view, golden):
+    """Harrisonburg: the picks the frozen study code made on the same file. A mismatch on another
+    platform is a finding to report, not a list to regenerate."""
+    town = json.loads(gzip.decompress(FIXTURE.read_bytes()))
+    nodes = [{'lat': a, 'lon': b} for a, b in town['nodes']]
+    streets = {'elements': [{'type': 'way', 'tags': {'highway': c}, 'nodes': n,
+                             'geometry': [nodes[i] for i in n]} for c, n in town['ways']]}
+    rows, facts = cg.pick(town['panos'], town['dets'], streets, second_view)
+    assert sorted(rows) == town[golden]
+    assert facts['crossings'] == facts['on_street'] + facts['free'] == len(rows)
+
+
+# --- a small run: six panos 11 m apart, driving north through one junction ------------------
+
+def _way(run, **changes):
+    way = {'type': 'way', 'id': 1, 'tags': {'highway': 'residential'}, 'nodes': [1, 2],
+           'geometry': [{'lat': 44.04, 'lon': run['lng']}, {'lat': 44.06, 'lon': run['lng']}]}
+    return {**way, **changes}
+
+
+def _streets(path, *ways, **extra):
+    lines = [json.loads(s) for s in path.read_text(encoding='utf-8').splitlines()]
+    lat, lng = lines[0]['pano']['lat'], lines[0]['pano']['lng']
+    box = [lng - .01, lat - .01, lng + .01, lat + .01]
+    side = {'type': 'way', 'id': 2, 'tags': {'highway': 'residential'}, 'nodes': [3, 4, 5],
+            'geometry': [{'lat': 44.0503, 'lon': lng + d} for d in (-.01, 0, .01)]}
+    doc = {'elements': list(ways) or [_way({'lng': lng}), side], **extra}
+    doc.setdefault('_query', {'bbox': box, 'highway': cg.position_check.STREET_HIGHWAY_RE})
+    (path.parent / 'osm_streets.json').write_text(json.dumps(doc), encoding='utf-8')
+    (path.parent / 'area.geojson').write_text(json.dumps({'type': 'Polygon', 'coordinates': [
+        [[box[0], box[1]], [box[2], box[1]], [box[2], box[3]], [box[0], box[1]]]]}), encoding='utf-8')
+
+
+def _paint(path, dropped=()):
+    """The paint gate: keeps everything but the (pano, index) pairs in `dropped`."""
+    ids = [json.loads(s)['pano']['panorama_id'] for s in path.read_text(encoding='utf-8').splitlines()]
+    _build(path, {(p, i): 0.001 for p in ids for i in range(3) if (p, i) not in dropped})
+
+
+@pytest.fixture
+def town(monkeypatch, tmp_path):
+    """town(name, curb=...) -> a results file with its paint gate, streets and grouped gate."""
+    def line(pid, curb=None):
+        rec = _line(monkeypatch, pid, XW, curb)
+        rec['pano']['camera_heading'] = 0.0
+        rec['detections'].sort(key=lambda d: d.get('label_type') == 'Crosswalk')   # CurbRamp first
+        return rec
+
+    def make(name='xw', curb=None):
+        lines = [line(f'G{i}', curb) for i in range(1, 7)]
+        path = _write(tmp_path / 'runs' / name / 'results.jsonl', lines)
+        _paint(path)
+        _streets(path)
+        cg.build(path, allow_source=True)
+        assert len(_picks(path)) == 5               # of 18 the paint gate keeps
+        return path
+    make.line = line
+    return make
+
+
+def _picks(path):
+    doc = json.loads(gate.gate_path_for(path, grouped=True).read_text(encoding='utf-8'))
+    return {(p, r[1]) for p, e in doc['panos'].items() for r in e['dets'] if r[4]}
+
+
+class Killed(BaseException):
+    """The process dies: nothing after the POST runs."""
+
+
+class Server:
+    """What is live: Crosswalk labels as (pano, x)."""
+
+    def __init__(self, monkeypatch):
+        self.live, self.posts, self.die_after = [], [], None
+        monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk', self.post)
+
+    def post(self, payload, url, key=None):
+        if self.die_after is not None and len(self.posts) >= self.die_after:
+            raise Killed
+        self.posts.append(payload)
+        if payload['label_type'] == 'Crosswalk':
+            pano = payload['pano']
+            self.live += [(pano['pano_id'], lab['pano_x'] / pano['width']) for lab in payload['labels']]
+        return type('Ok', (), {'status_code': 200, 'ok': True, 'text': ''})()
+
+    def kill(self, path, after, **options):
+        """A run that dies after `after` POSTs; the line in flight is settled by hand, as told."""
+        self.die_after = len(self.posts) + after
+        with pytest.raises(Killed):
+            send_to_ps.process_jsonl_file(str(path), PROD, **options)
+        self.die_after = None
+        for sidecar in path.parent.glob('*.submitted'):
+            sidecar.write_text(''.join(s for s in sidecar.read_text().splitlines(True) if '?' not in s))
+
+    def holds_exactly(self, path):
+        assert sorted((p, round(x, 3)) for p, x in self.live) == sorted(_picks(path))
+
+
+@pytest.fixture
+def server(monkeypatch, tmp_path):
+    monkeypatch.setattr(send_to_ps.curb_ramp_model_guard, 'CHECKOUT_RUNS', tmp_path / 'runs')
+    monkeypatch.chdir(tmp_path)                    # neither this checkout's runs/ nor cwd's
+    return Server(monkeypatch)
+
+
+def _send(path, **options):
+    send_to_ps.process_jsonl_file(str(path), PROD, **options)
+
+
+def _refused(path, match, **options):
+    with pytest.raises(ValueError, match=match):
+        _send(path, **options)
+
+
+GROUPED = {'one_per_crossing': True}
+
+
+# --- the builder --------------------------------------------------------------------------
+
+def test_the_builder_numbers_crosswalks_as_the_gate_does_and_sends_no_paint_rejected_label(
+        town):
+    """CurbRamp detections come first in these lines, so a number counted over the whole list
+    would point at another detection. Dropping a pick in the paint gate moves the pick."""
+    path = town(curb=CURB)
+    assert {x for _, x in _picks(path)} <= {0.50, 0.52, 0.75}
+    grouped = gate.gate_path_for(path, grouped=True)
+
+    def keeps():
+        return {(p, r[0]) for p, e in json.loads(grouped.read_text())['panos'].items()
+                for r in e['dets'] if r[4]}
+    lost = keeps()
+    grouped.unlink()
+    _paint(path, dropped=lost)
+    doc = cg.build(path, allow_source=True)
+    assert keeps() and not keeps() & lost
+    assert doc['counts']['keep'] == doc['counts']['sendable_keep'] == len(keeps())
+
+
+def test_the_builder_refuses_what_it_cannot_group(town):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    grouped.unlink()
+    with pytest.raises(ValueError, match='Mapillary only'):
+        cg.build(path)
+    for changes, extra, why in (({'nodes': None}, {}, 'nodes'),
+                                ({'nodes': [], 'geometry': []}, {}, 'nodes'),
+                                ({'tags': {'highway': 'motorway'}}, {}, 'no street'),
+                                ({}, {'_query': {'bbox': [0, 0, 1, 1]}}, 'outside the box'),
+                                ({}, {'_query': {}}, 'which box')):
+        lng = json.loads(path.read_text().splitlines()[0])['pano']['lng']
+        _streets(path, _way({'lng': lng}, **changes), **extra)
+        with pytest.raises(ValueError, match=why):
+            cg.build(path, allow_source=True)
+    _streets(path, remark='runtime error: Query timed out')
+    with pytest.raises(SystemExit, match='timed out'):       # position_check's own check
+        cg.build(path, allow_source=True, osm=path.parent / 'osm_streets.json')
+    path.write_text(path.read_text() + path.read_text().splitlines(True)[0], newline='\n')
+    with pytest.raises(ValueError, match='more than one line'):
+        cg.build(path, allow_source=True)
+    assert not grouped.exists()
+
+
+def test_a_detection_the_send_drops_is_never_a_pick(town):
+    """One on the vehicle, kept by the paint gate: picked, its crosswalk would get no label."""
+    path = town()
+    lines = [json.loads(s) for s in path.read_text().splitlines()]
+    for line in lines:
+        line['detections'][0]['y_normalized'] = 0.8          # the strongest one, at x 0.50
+    _write(path, lines)
+    _paint(path)
+    gate.gate_path_for(path, grouped=True).unlink()
+    cg.build(path, allow_source=True)
+    assert _picks(path) and 0.50 not in {x for _, x in _picks(path)}
+
+
+def test_malformed_files_are_refused_by_name(town):
+    path = town()
+    paint = gate.gate_path_for(path)
+    good = json.loads(paint.read_text())
+    for file, text in ((paint, '[]'), (paint, '{}'), (paint, None), (path, '')):
+        before = file.read_text()
+        file.unlink()
+        file.mkdir() if text is None else file.write_text(text)
+        with pytest.raises(SystemExit, match=file.name):
+            cg.main([str(path), '--allow-source'])
+        file.rmdir() if text is None else file.unlink()
+        file.write_text(before, newline='\n')
+    paint.write_text(json.dumps({**good, 'grouping': {'second_view': None}}))   # a stray key
+    raw = path.read_bytes()
+    loaded = gate.load_for_send(path, gate.file_digest(path)[0], len(raw), good['min_confidence'])
+    assert 'grouping' not in loaded.identity
+
+
+def test_after_an_append_old_picks_stay_and_new_panos_send_nothing(town):
+    path = town()
+    old = _picks(path)
+    body = path.read_text()
+    path.write_text(body + ''.join(json.dumps(town.line(f'G{i}')) + '\n' for i in (30, 31)), newline='\n')
+    _paint(path, dropped={('G30', 0)})
+    for _ in range(2):                                       # and again on its own output
+        doc = cg.build(path, allow_source=True)
+        assert _picks(path) == old
+        assert doc['grouping_build']['appended_not_sent'] == 5
+    for change, why in (((lambda: _paint(path, dropped={('G1', 0), ('G30', 0)})), 'judges some'),
+                        ((lambda: (path.write_text(body.replace('0.9', '0.8'), newline='\n'),
+                                   _paint(path))), 'were changed')):
+        change()
+        with pytest.raises(ValueError, match=why):
+            cg.build(path, allow_source=True)
+    path.write_text(body, newline='\n')
+    _paint(path)
+    with pytest.raises(ValueError, match='were changed'):    # shorter than the file it covers
+        cg.build(path, allow_source=True)
+
+
+def test_old_picks_are_not_carried_into_another_rule(town):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    good = grouped.read_text()
+    with pytest.raises(ValueError, match='other settings'):
+        cg.build(path, need_second_view=True, allow_source=True)
+    for key, value in (('rule', 'older'), ('min_confidence', 0.5)):
+        grouped.write_text(json.dumps({**json.loads(good), key: value}))
+        with pytest.raises(ValueError, match='other settings'):
+            cg.build(path, allow_source=True)
+    path.write_text(path.read_text().rstrip('\n'), newline='\n')     # its last line, unfinished
+    grouped.unlink()
+    _paint(path)
+    cg.build(path, allow_source=True)
+    path.write_text(path.read_text() + ' \n', newline='\n')
+    _paint(path)
+    with pytest.raises(ValueError, match='were changed'):
+        cg.build(path, allow_source=True)
+
+
+# --- the send -----------------------------------------------------------------------------
+
+@pytest.mark.parametrize('curb', [None, CURB])
+def test_only_the_picks_are_sent_and_recorded(town, server, curb):
+    path = town(curb=curb)
+    _send(path, dry_run=True, **GROUPED)
+    assert not Path(f'{path}.submission.json').exists()
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+    entry = _record(path)['endpoints'][PROD]
+    if curb:
+        assert sum(len(p['labels']) for p in server.posts if p['label_type'] == 'CurbRamp') == 6
+        assert 'crosswalk_gate' not in entry['types']['CurbRamp']
+        entry = entry['types']['Crosswalk']
+    assert entry['labels_submitted'] == len(server.live) == len(_picks(path))
+    assert entry['crosswalk_gate']['rule'] == gate.GROUP_RULE
+    assert entry['crosswalk_gate']['grouping'] == gate.rule_identity(False)['grouping']
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('after', [0, 3])
+def test_a_killed_grouped_run_resumes_only_grouped(town, server, curb, after):
+    """Killed after its record entry was written, with no line counted yet."""
+    path = town(curb=curb)
+    server.kill(path, after, **GROUPED)
+    live = list(server.live)
+    _refused(path, 'send gate', ignore_guard=True)                # ungrouped, through the paint gate
+    _refused(path, 'send gate', no_crosswalk_gate=True)
+    grouped = gate.gate_path_for(path, grouped=True)
+    mine = grouped.read_text()
+    grouped.unlink()
+    cg.build(path, need_second_view=True, allow_source=True)      # another rule
+    _refused(path, 'h1 .segmenter.*h1 with --second-view', **GROUPED)
+    doc = json.loads(mine)
+    row = doc['panos']['G6']['dets'][0]
+    row[4] = not row[4]
+    grouped.write_text(json.dumps(doc))                           # the same rule, another pick
+    _refused(path, 'other crosswalk detections', **GROUPED)
+    assert server.live == live
+    grouped.write_text(mine)
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+def test_a_run_killed_before_its_entry_sent_nothing(town, server, monkeypatch, curb):
+    path = town(curb=curb)
+    write = send_to_ps.write_submission_record
+
+    def die(*a, **k):
+        raise Killed
+    monkeypatch.setattr(send_to_ps, 'write_submission_record', die)
+    with pytest.raises(Killed):
+        _send(path, **GROUPED)
+    assert server.posts == []
+
+    def full_disk(*a, **k):
+        raise send_to_ps.RecordNotWritten('', OSError('disk full'))
+    monkeypatch.setattr(send_to_ps, 'write_submission_record', full_disk)
+    _refused(path, 'nothing was sent', **GROUPED)
+    assert server.posts == []
+    monkeypatch.setattr(send_to_ps, 'write_submission_record', write)
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('killed', [True, False])
+def test_a_started_ungrouped_campaign_never_goes_on_grouped(town, server, curb, killed):
+    """Killed, its lines are in the sidecar and in no record; stopped by --limit, in both."""
+    path = town(curb=curb)
+    if killed:
+        server.kill(path, 3)
+        assert not Path(f'{path}.submission.json').exists()
+    else:
+        _send(path, limit=2)
+    live = list(server.live)
+    for ignore_guard in (False, True):
+        _refused(path, 'twice' if killed else 'send gate', ignore_guard=ignore_guard, **GROUPED)
+    assert server.live == live
+    _send(path)                                                   # the way it started: fine
+    assert len(server.live) == len(set(server.live)) == 18
+
+
+def test_an_append_never_adds_a_second_label(town, server):
+    """After a kill and after a complete campaign: the grouped file must be built again, and then
+    the appended panos go out empty."""
+    path = town()
+    server.kill(path, 3, **GROUPED)
+    assert gate.started_campaigns(path) == {PROD: 6}          # bound, though no line is counted yet
+    picks = _picks(path)
+    for new in ('G30', 'G31'):
+        with path.open('a', newline='\n') as f:
+            f.write(json.dumps(town.line(new)) + '\n')
+        _refused(path, 'different version', **GROUPED)            # both gates are stale
+        _paint(path)
+        _refused(path, 'different version', **GROUPED)
+        _refused(path, 'send gate')
+        cg.build(path, allow_source=True)
+        _send(path, **GROUPED)
+        assert _picks(path) == picks
+        server.holds_exactly(path)
+        assert [len(p['labels']) for p in server.posts if p['pano']['pano_id'] == new] == [0]
+
+
+def test_a_rebuilt_grouping_cannot_change_an_appended_line_in_flight(town, server):
+    """The entry is written before every flagged run's first POST, so it covers the append."""
+    path = town()
+    _send(path, **GROUPED)
+    with path.open('a', newline='\n') as f:
+        f.write(json.dumps(town.line('G30')) + '\n')
+    _paint(path)
+    doc = cg.build(path, allow_source=True)
+    server.kill(path, 0, **GROUPED)
+    doc['panos']['G30']['dets'][0][4] = True
+    gate.gate_path_for(path, grouped=True).write_text(json.dumps(doc))
+    _refused(path, 'other crosswalk detections', **GROUPED)
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('first, second', [({}, GROUPED), (GROUPED, {}), (GROUPED, GROUPED)])
+@pytest.mark.parametrize('killed', [True, False])
+def test_a_grouped_campaign_refuses_company(town, server, capsys, first, second, curb, killed):
+    """Another run sent this server Crosswalk labels, finished or killed half-way: an ungrouped
+    one killed so early has a sidecar and no record."""
+    one, two = town('one', curb), town('two')
+    server.kill(one, 3, **first) if killed else _send(one, **first)
+    live = list(server.live)
+    _send(two, dry_run=True, **second)
+    assert 'crosswalk): a real run would REFUSE' in capsys.readouterr().out
+    _refused(two, 'no submission record' if killed and not first else 'twice', **second)
+    assert server.live == live
+    if not killed:                                 # another server is another town
+        send_to_ps.process_jsonl_file(str(two), PROD.replace('ps.', 'other.'), **second)
+    elif not first:                                # another results file in the same directory
+        for sidecar in one.parent.glob('*.submitted'):
+            sidecar.rename(two.parent / sidecar.name.replace('results', 'older'))
+        _refused(two, 'two/older', **GROUPED)
+        _send(two, ignore_guard=True, **GROUPED)
+
+
+@pytest.mark.parametrize('linked, cwd, given', [
+    ('', '.', 'runs/two/results.jsonl'), ('', 'runs', 'two/results.jsonl'),
+    ('', 'runs/two', 'results.jsonl'), ('', 'runs/two', '../two/results.jsonl'),
+    ('', '.', 'runs/one/../two/results.jsonl'), ('runs/two', '.', 'runs/two/results.jsonl'),
+    ('runs/two', 'runs/two', 'results.jsonl'), ('runs/two', '.', 'far/results.jsonl'),
+    ('runs/one', 'runs/two', 'results.jsonl'), ('runs', '.', 'runs/two/results.jsonl'),
+    ('runs', 'runs/two', 'results.jsonl'), ('runs', '.', 'far/two/results.jsonl'),
+    ('Runs', '.', 'Runs/two/results.jsonl'), ('Runs', 'Runs/two', 'results.jsonl'),
+    ('runs/two/results.jsonl', '.', 'runs/two/results.jsonl'),
+    ('runs/two/results.jsonl', 'runs/two', 'results.jsonl')])
+def test_siblings_are_seen_however_the_file_is_named(
+        town, server, tmp_path, monkeypatch, linked, cwd, given):
+    """`linked` is a symlink to tmp_path/far, or runs/ under another case; `cwd` is where the
+    command runs."""
+    one = town('one')
+    town('two')
+    if linked == 'Runs':
+        one = one.relative_to(tmp_path / 'runs')
+        (tmp_path / 'runs').rename(tmp_path / 'Runs')
+        one = tmp_path / 'Runs' / one
+    elif linked:
+        (tmp_path / linked).rename(tmp_path / 'far')
+        (tmp_path / linked).symlink_to(tmp_path / 'far')
+    if given.lower().startswith('runs') or linked == 'Runs':    # this code is in another checkout
+        monkeypatch.setattr(send_to_ps.curb_ramp_model_guard, 'CHECKOUT_RUNS', tmp_path / 'none')
+    monkeypatch.chdir(tmp_path / cwd)
+    server.kill(one, 3)
+    _refused(given, 'one/.*no submission record', **GROUPED)
+    _send(one)
+    _refused(given, 'one/.*twice', **GROUPED)
+    for path in one.parent.glob('*.subm*'):
+        path.unlink()
+    server.kill(one, 0, **GROUPED)
+    _refused(given, 'one/.*twice')
+
+
+def test_a_refusal_and_its_override_name_every_neighbour(town, server, capsys):
+    """One flag passes them all, so an operator has to see them all: a killed run, an unreadable
+    record and a finished campaign."""
+    killed, broken, done, mine = (town(n) for n in ('aaa', 'mmm', 'zzz', 'two'))
+    server.kill(killed, 3)
+    Path(f'{broken}.submission.json').write_text('{')
+    _send(done)
+    names = 'aaa/results.jsonl.submitted', 'mmm/results.jsonl.sub', 'zzz/results.jsonl.submission.json'
+    with pytest.raises(ValueError) as refusal:
+        _send(mine, **GROUPED)
+    assert all(name in str(refusal.value) for name in names)
+    assert 'starts a fresh record' not in str(refusal.value)       # advice for a file's own record
+    capsys.readouterr()
+    _send(mine, ignore_guard=True, **GROUPED)
+    warning, = [s for s in capsys.readouterr().out.splitlines() if 'label crosswalks twice' in s]
+    assert all(name in warning for name in names)
+
+
+@pytest.mark.parametrize('url', [
+    'http://ps.example/ai/submitLabelsOnPano', 'https://PS.example.:443/ai/submitLabelsOnPano/',
+    'https://ps.example//ai/submitLabelsOnPano?x=1'])
+def test_a_server_is_its_host_however_the_url_is_written(town, server, url):
+    one, two = town('one'), town('two')
+    for first, second in (({}, GROUPED), (GROUPED, {})):
+        _send(one, **first)
+        for path in (two, one):                    # a neighbour, and the file itself
+            Path(f'{one}.submitted').unlink(missing_ok=True)
+            live = len(server.live)
+            with pytest.raises(ValueError, match='one/results.*twice'):
+                send_to_ps.process_jsonl_file(str(path), url, **second)
+            assert len(server.live) == live
+        Path(f'{one}.submission.json').unlink()
+
+
+def test_a_file_is_not_its_own_neighbour_under_another_spelling(town, server, tmp_path):
+    path = town()
+    other = tmp_path / 'RUNS' / 'XW' / 'results.jsonl'
+    if not other.exists():
+        pytest.skip('case-sensitive disk')
+    _send(path, limit=2, **GROUPED)
+    _send(other, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('suffix', ['submitted', 'submission.json'])
+def test_a_hard_link_to_the_files_own_state_is_not_a_neighbour(town, server, tmp_path, suffix):
+    """The same rule on any disk. `zzz` sorts last, so the search returns that name."""
+    path = town()
+    _send(path, limit=2, **GROUPED)
+    (tmp_path / 'runs' / 'zzz').mkdir()
+    os.link(f'{path}.{suffix}', tmp_path / 'runs' / 'zzz' / f'results.jsonl.{suffix}')
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='needs a folder it cannot list')
+def test_a_run_folder_that_cannot_be_listed_stops_a_grouped_send(town, server, tmp_path, capsys):
+    path, shut = town(), tmp_path / 'runs' / 'shut'
+    shut.mkdir(mode=0)
+    try:
+        _refused(path, 'runs/shut cannot be read', **GROUPED)
+        assert server.posts == []
+        _send(path, ignore_guard=True, **GROUPED)
+    finally:
+        shut.chmod(0o700)
+    assert 'runs/shut cannot be read' in capsys.readouterr().out
+    server.holds_exactly(path)
+
+
+def test_a_symlinked_files_own_storage_is_searched_too(town, server, tmp_path):
+    """Sent under its other name, the same file has another sidecar and another record."""
+    path = town()
+    (tmp_path / 'far').mkdir()
+    path.rename(tmp_path / 'far' / 'results.jsonl')
+    path.symlink_to(tmp_path / 'far' / 'results.jsonl')
+    (tmp_path / 'far' / 'results.jsonl.submitted').write_text('1\n')
+    _refused(path, 'far/results.jsonl.submitted', **GROUPED)
+    (tmp_path / 'far' / 'results.jsonl.submission.json').write_text('{')
+    _refused(path, 'far/results.jsonl.submission.json.*cannot be read', **GROUPED)
+    _send(path)
+
+
+def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
+    """A resume killed after its record was written also leaves lines nothing counts."""
+    one, two = town('one'), town('two')
+    other = PROD.replace('ps.', 'other.')
+    send_to_ps.process_jsonl_file(str(one), other, limit=2)
+    assert send_to_ps.unrecorded_sidecars(two) == []
+    (two.parent / 'older.jsonl.submission.json').write_text(json.dumps(_record(one)))
+    sidecar = Path(f'{one}.submitted')
+    held = sidecar.read_text()
+    sidecar.rename(f'{one}.type-CurbRamp.submitted').write_text('1\n')      # no crosswalk labels
+    assert send_to_ps.unrecorded_sidecars(two) == []
+    for more in ('3?\n', '3\n'):                    # in flight, or landed
+        sidecar.write_text(held + more)
+        _refused(two, 'one/results.jsonl.submitted', **GROUPED)
+    three = town('three')
+    server.kill(three, 0, ignore_guard=True, **GROUPED)
+    _refused(one, 'three/results.*twice', ignore_guard=True)  # that flag says whose line 3 is, only
+    Path(f'{three}.submission.json').unlink()
+    ramps = [json.loads(s) for s in one.read_text().splitlines()]
+    for line in ramps:
+        line['detections'] = []
+        line['label_type'] = 'CurbRamp'
+        for key in ('label_types', 'models'):
+            line.pop(key, None)
+    one.write_text(''.join(json.dumps(line) + '\n' for line in ramps))
+    assert send_to_ps.file_label_types(one) == ['CurbRamp']
+    assert send_to_ps.unrecorded_sidecars(two) == []
+    for path in (sidecar, Path(f'{one}.submission.json')):
+        path.unlink()
+    _refused(one, 'holds no Crosswalk', **GROUPED)
+    _send(one)                                     # a CurbRamp campaign is no company
+    _send(two, **GROUPED)
+
+
+def test_a_stale_or_mismatched_grouped_file_is_refused(town, server):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    _refused(path, 'uses 0.5', min_confidence=0.5, **GROUPED)     # built at 0.23
+    _refused(path, 'no-crosswalk-gate', no_crosswalk_gate=True, **GROUPED)
+    doc = json.loads(grouped.read_text())
+    doc['grouping']['settings'] = {**doc['grouping']['settings'], 'tau': 0.5}
+    good, bad = grouped.read_text(), json.dumps(doc)
+    grouped.write_text(bad)
+    _refused(path, 'another rule', **GROUPED)
+    grouped.write_text(good)
+    _paint(path, dropped={('G1', 0)})
+    _refused(path, 'was not built from', **GROUPED)
+    grouped.unlink()
+    for dry_run in (False, True):                                 # a dry run previews nothing else
+        _refused(path, 'crosswalk_grouped_gate.json missing', dry_run=dry_run, **GROUPED)
+    gate.gate_path_for(path).rename(grouped)                      # a paint gate is not a grouping
+    _refused(path, 'another rule', **GROUPED)
+    assert server.posts == []
