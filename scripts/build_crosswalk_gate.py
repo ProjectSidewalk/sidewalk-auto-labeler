@@ -33,7 +33,7 @@ measured: the pano is fetched, or listed in `no_pixels`. Each cache entry record
 came from (`pixels`: store or source, `native_size` for a store file), and a rebuild reuses it
 whatever the store holds by then. An entry cached before that was recorded is measured again, once,
 if the pano's recorded size is one those files occur at (16384x8192 or 13312x6656, so every
-full-size GSV pano); without pixels it becomes `no_pixels`. Entries on the lines a started, gated
+full-size GSV pano, or 3328x1664); without pixels it becomes `no_pixels`. Entries on the lines a started, gated
 campaign is bound to are kept instead, a test server's campaign included; the log names the
 endpoints, and --remeasure-despite ENDPOINT gives one up. The gate file counts all of this in
 `pixel_origins` (and `remeasured_despite`).

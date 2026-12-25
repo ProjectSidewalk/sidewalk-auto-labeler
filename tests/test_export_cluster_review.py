@@ -213,25 +213,25 @@ def test_crop_worker_reads_a_sharded_store(tmp_path):
                           capture_output=True, text=True, timeout=120)
     assert proc.returncode == 0, proc.stderr
     assert sorted(p.name for p in out.glob('*.jpg')) == ['1.jpg', '2.jpg']
-    assert (out / '_missing.txt').read_text() == '3.jpg'
+    assert se.read_missing(out / '_missing.txt') == {'3.jpg': 'no file'}
     with Image.open(out / '1.jpg') as im:
         assert im.size == (64, 64)
     # the same job cut locally (fetch_crops_local) honours the path too
     local = tmp_path / 'local'
     local.mkdir()
-    assert se.fetch_crops_local(json.loads(job.read_text()), local, store) == {'3.jpg'}
+    assert se.fetch_crops_local(json.loads(job.read_text()), local, store) == {'3.jpg': 'no file'}
     assert sorted(p.name for p in local.glob('*.jpg')) == ['1.jpg', '2.jpg']
 
 
 def test_crop_items_skip_existing_and_shard(tmp_path):
     corners = [{'labels': [{'key': '5', 'pano_id': 'xyPANO', 'x': 0.1, 'y': 0.5,
-                            'crop': 'crops/5.jpg'},
+                            'pano_width': 16384, 'pano_height': 8192, 'crop': 'crops/5.jpg'},
                            {'key': '6', 'pano_id': 'xyPANO', 'x': 0.2, 'y': 0.5,
                             'crop': 'crops/6.jpg'}]}]
     (tmp_path / '6.jpg').write_bytes(b'x')
     items = ecr.crop_items(corners, tmp_path, sharded=True)
     assert items == [{'pano_id': 'xyPANO', 'x': 0.1, 'y': 0.5, 'fov_deg': 45, 'px': 512,
-                      'name': '5.jpg', 'path': 'xy/xyPANO.jpg'}]
+                      'name': '5.jpg', 'recorded': [16384, 8192], 'path': 'xy/xyPANO.jpg'}]
 
 
 def test_reconcile_flags_every_gap(tmp_path):
