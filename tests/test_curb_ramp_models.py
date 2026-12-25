@@ -157,7 +157,9 @@ def test_only_listed_hosts_take_it_and_they_take_nothing_else(tmp_path, sent):
     assert [(p['label_type'], len(p['labels'])) for p in sent] == [(RAMP, 2)]
 
 
-def test_the_shipped_host_list_is_empty():
+def test_the_shipped_host_table_is_well_formed():
+    """A typo here would stop every curb-ramp send. Listing a town changes only the second line."""
+    guard.check_hosts(guard.CURB_RAMP_MODEL_HOSTS)
     assert guard.CURB_RAMP_MODEL_HOSTS == {}
 
 
@@ -181,6 +183,7 @@ def test_a_recorded_campaign_of_the_other_model_refuses(tmp_path, sent):
     ([line()], {'min_confidence': .3}, 'sent at 0.35 only'),
     ([line()], {'min_confidence': .4}, 'sent at 0.35 only'),
     ([{**line(), 'pano': None}], {}, 'line 1 has no pano'),
+    ([{**line(), 'pano': 'p1'}], {}, 'line 1 has no pano'),
     ([line(), line(source='gsv', pid='p2')], {}, "line 2 is a 'gsv' pano"),
     ([line(), line((RAMP,), pid='p2')], {}, 'choose one'),
     ([line()], {'min_confidence': .35, 'max_confidence': .55}, 'band')])
@@ -199,8 +202,9 @@ def test_dry_run_reports_the_host_and_the_files_own_record(tmp_path, sent, capsy
     out = capsys.readouterr().out
     assert 'would REFUSE' in out and 'takes CurbRamp' in out and 'already sent' in out
     rec.write_text('{')
-    send(path, dry_run=True)
-    assert 'not a readable' in capsys.readouterr().out and sent == []
+    send(path, old, dry_run=True, min_confidence=.3)      # and nothing cuts the list short
+    out = capsys.readouterr().out
+    assert all(m in out for m in ('not a readable', 'takes CurbRamp', 'sent at 0.35 only')) and sent == []
 
 
 def check(host_url, types, records=None, hosts=None, min_confidence=None):
@@ -224,7 +228,7 @@ def test_every_spelling_of_a_listed_host_is_that_host(url):
 
 @pytest.mark.parametrize('hosts', [
     {'Town.org': DINO}, {'https://town.org': DINO}, {'town.org:443': DINO}, {'town.org.': DINO},
-    {'': DINO}, {'town.org': RAMP}, {'town.org': XWALK}, {'town.org': 'CurbRampX'}, 'town.org',
+    {'': DINO}, {7: DINO}, {'town.org': [DINO]}, {'town.org': RAMP}, {'town.org': XWALK}, {'town.org': 'CurbRampX'}, 'town.org',
     ('town.org',)])
 def test_a_malformed_host_table_stops_every_curb_ramp_send(hosts):
     for types in ([RAMP], [DINO]):
@@ -241,6 +245,9 @@ def test_a_third_curb_ramp_model_is_held_to_the_same_rules(tmp_path, monkeypatch
         check(HOST, [seed2], min_confidence=.3)
     with pytest.raises(ValueError, match=seed2):
         reg.require_released_model({'label_types': [seed2]}, 'x')
+    monkeypatch.setitem(ck.MODEL_ID_PREFIX, seed2, 'rampnet-seed2')
+    with pytest.raises(detectors.ModelProvenanceError, match='no override'):
+        ck.provenance_for_checkpoint('f' * 64, allow_unknown=True, label_type=seed2)
 
 
 @pytest.mark.parametrize('record, refused', [
@@ -263,7 +270,9 @@ def test_which_records_count_as_the_other_model(record, refused):
 @pytest.mark.parametrize('record, message', [
     ({'label_types': ['NoCurbRamp'], 'endpoints': {HOST: {}}}, "r.json.*'NoCurbRamp'.*out of date"),
     ({'endpoints': [HOST]}, 'r.json is not a readable'),
-    ({'endpoints': {HOST: 'sent'}}, 'r.json is not a readable')])
+    ({'endpoints': {HOST: 'sent'}}, 'r.json is not a readable'),
+    ({'endpoints': {HOST: {'types': 1}}}, 'r.json is not a readable'),
+    ({'label_types': 'CurbRamp', 'endpoints': {HOST: {}}}, 'r.json is not a readable')])
 def test_a_record_this_checkout_cannot_read_is_named(record, message):
     for types in ([RAMP], [DINO]):
         with pytest.raises(ValueError, match=message):
@@ -357,8 +366,9 @@ def test_detector_loads_its_file_into_its_backbone(tmp_path, monkeypatch, label_
     for name in ('crosswalk', module):
         monkeypatch.delitem(sys.modules, f'detectors.{name}', raising=False)
     loaded = importlib.import_module(f'detectors.{module}')
-    for name in ('crosswalk', module):      # leave no class built on the fakes behind
-        monkeypatch.setitem(sys.modules, f'detectors.{name}', sys.modules[f'detectors.{name}'])
+    for name in {'crosswalk', module}:      # leave no class built on the fakes behind
+        del sys.modules[f'detectors.{name}']
+        monkeypatch.delattr(detectors, name)
     cls = getattr(loaded, reg.SPECS[label_type].cls)
     monkeypatch.setattr(loaded, 'sha256_hex', lambda data: SHA[label_type])
     pth = tmp_path / 'w.pth'

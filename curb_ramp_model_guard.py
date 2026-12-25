@@ -23,6 +23,10 @@ from detectors import registry
 #: commit before its first send, after checking that the server holds no curb ramps from the
 #: released model. A bare IP address or a DNS alias of a listed host is a different name and is
 #: not recognised: always send to the listed name.
+#: A malformed entry stops every curb-ramp send from this checkout, to every host, the released
+#: model's included. That is on purpose: a stopped send is fixed by a one-line commit, and a
+#: released-model label in a listed town cannot be taken back. The tests check the format, so run
+#: them on the commit that adds a town.
 CURB_RAMP_MODEL_HOSTS = {}
 
 
@@ -50,7 +54,7 @@ def check_hosts(hosts):
     if not isinstance(hosts, dict):
         raise ValueError(f'CURB_RAMP_MODEL_HOSTS must be a dict of host: model, not {hosts!r}')
     for host, model in hosts.items():
-        if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)*', host) \
+        if not re.fullmatch(r'[a-z0-9-]+(\.[a-z0-9-]+)*', str(host)) or not isinstance(host, str) \
                 or model not in registry.other_curb_ramp_types(registry.SPECS):
             raise ValueError(f'CURB_RAMP_MODEL_HOSTS entry {host!r}: {model!r} must be a lower-case '
                              f'host name (no scheme, port or trailing dot) and a curb-ramp model '
@@ -78,7 +82,11 @@ def check_curb_ramp_model(input_file, endpoint_url, label_types, min_confidence,
                         f"(curb_ramp_model_guard.CURB_RAMP_MODEL_HOSTS; "
                         f"docs/dinov3-curb-ramp.md)")
     for name, record in sorted(records.items()):
-        sent = curb_ramp_detectors(record_types_sent(name, record, endpoint_url))
+        try:
+            sent = curb_ramp_detectors(record_types_sent(name, record, endpoint_url))
+        except ValueError as e:
+            problems.append(str(e))
+            continue
         others = [t for t in sent if t != model]
         if others:
             problems.append(f"{name} records {others[0]} curb ramps already sent to {host}, and "
@@ -100,8 +108,9 @@ def pano_problem(input_file, model, sources):
         for n, line in enumerate(f, 1):
             if not line.strip():
                 continue
-            pano = json.loads(line).get('pano')
-            if not pano:
+            record = json.loads(line)
+            pano = record.get('pano') if isinstance(record, dict) else None
+            if not pano or not isinstance(pano, dict):
                 return [f'line {n} has no pano']
             if sources is not None and pano.get('source') not in sources:
                 return [f"line {n} is a {pano.get('source')!r} pano; {model} labels only "
@@ -115,9 +124,10 @@ def record_types_sent(name, record, endpoint_url):
     Taking both can only refuse more. Raises ValueError, naming the record, when it cannot be
     read or names a type this checkout does not know."""
     types, endpoints = set(), record.get('endpoints') or {}
-    if not isinstance(endpoints, dict) or not all(isinstance(s, dict) for s in endpoints.values()):
-        raise ValueError(f'{name} is not a readable submission record: its endpoints are not '
-                         f'{{url: entry}}')
+    if not (isinstance(endpoints, dict) and isinstance(record.get('label_types') or [], list)
+            and all(isinstance(s, dict) and isinstance(s.get('types') or {}, dict)
+                    for s in endpoints.values())):
+        raise ValueError(f'{name} is not a readable submission record, so what it sent is unknown')
     for url, state in endpoints.items():
         if host_of(url) == host_of(endpoint_url):
             types |= (set(record.get('label_types') or ()) | set(state.get('types') or ())

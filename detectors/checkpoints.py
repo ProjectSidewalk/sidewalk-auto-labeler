@@ -23,7 +23,7 @@ Example::
 import hashlib
 import re
 
-from detectors import API_VERSION, ModelProvenanceError, ps_training_date
+from detectors import API_VERSION, ModelProvenanceError, ps_training_date, registry
 
 #: model_id prefix per label type: ``<prefix>@<first 12 hex of the sha256>``. Every row PS
 #: already holds starts ``rampnet-``, which this keeps (Jon's call; PR description).
@@ -75,11 +75,6 @@ def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-# Detectors whose cut-off belongs to one weights file: an unknown file refuses whatever
-# --allow-unknown-model-revision says, because nothing says which of its peaks to believe.
-NEVER_UNKNOWN = ('CurbRampDINOv3',)
-
-
 def provenance_for_checkpoint(sha256, allow_unknown=False, label_type='Crosswalk') -> dict:
     """The five registry.PROVENANCE_KEYS for a checkpoint identified by its sha256.
 
@@ -88,8 +83,8 @@ def provenance_for_checkpoint(sha256, allow_unknown=False, label_type='Crosswalk
     malformed, when the checkpoint is in KNOWN_CHECKPOINTS under another label type (a curb
     ramp checkpoint passed as a crosswalk one), or when it is unknown and ``allow_unknown`` is
     False. With ``allow_unknown`` an unknown checkpoint gets a null training date (which
-    send_to_ps.py refuses) and model_repo UNKNOWN_CHECKPOINT_REPO, never a guess. A type in
-    NEVER_UNKNOWN refuses an unknown checkpoint either way.
+    send_to_ps.py refuses) and model_repo UNKNOWN_CHECKPOINT_REPO, never a guess. A
+    curb-ramp model other than the released one refuses either way: its cut-off belongs to one file.
     """
     if not isinstance(sha256, str) or not _SHA256_RE.fullmatch(sha256):
         raise ModelProvenanceError(f'not a sha256 hex digest: {sha256!r}')
@@ -100,7 +95,7 @@ def provenance_for_checkpoint(sha256, allow_unknown=False, label_type='Crosswalk
         raise ModelProvenanceError(
             f"checkpoint {sha256[:12]}... is {known['name']}, a {known['label_type']} model, "
             f"not a {label_type} one")
-    if known is None and label_type in NEVER_UNKNOWN:
+    if known is None and registry.other_curb_ramp_types([label_type]):
         raise ModelProvenanceError(
             f"The {label_type} checkpoint has sha256 {sha256}, which is not the weights file its "
             f"cut-off was chosen for (detectors.checkpoints.KNOWN_CHECKPOINTS). There is no "

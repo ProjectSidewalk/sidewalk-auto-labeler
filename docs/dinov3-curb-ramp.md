@@ -42,7 +42,10 @@ python send_to_ps.py runs/<town>/results.jsonl --dry-run --endpoint https://<hos
 
 # 4. In a reviewed commit, add '<host>': registry.CURB_RAMP_DINOV3 to CURB_RAMP_MODEL_HOSTS in
 #    curb_ramp_model_guard.py, after checking that the server holds no curb ramps from the
-#    released model. Then send as usual.
+#    released model. Run the tests, which check the entry's format, then send as usual.
+#    A malformed entry stops EVERY curb-ramp send from that checkout, live cities included. That is
+#    on purpose: a one-line commit fixes a stopped send, but a released-model label in this
+#    town could never be taken back.
 ```
 
 **One curb-ramp model per server.** Labels cannot be taken back, so `send_to_ps.py` refuses,
