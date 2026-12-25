@@ -617,9 +617,7 @@ def reinfer(run_dir, out_path, workers, limit, ids=None, batch_size=1, decode=No
           f"decode {decode}, border {border}")
 
     cache_path = Path(f"{out_path}.processed")
-    done = set()
-    if cache_path.exists():
-        done = {l.strip() for l in cache_path.read_text(encoding='utf-8').splitlines() if l.strip()}
+    done = main.resume_ids(cache_path, out_path)
     todo = select_todo(run_dir, done, ids)
     if limit is not None:
         todo = todo[:limit]

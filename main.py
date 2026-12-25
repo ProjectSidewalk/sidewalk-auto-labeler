@@ -356,6 +356,46 @@ def load_processed_ids(cache_file_path):
     with open(cache_file_path, 'r') as f:
         return {line.strip() for line in f}
 
+def recorded_pano_ids(results_path, repair=False):
+    """The panorama ids of every readable line of results.jsonl (none if there is no file).
+
+    With `repair`, a last line that a kill left without its newline is ended if it is whole
+    and cut off if not, so that the next record starts a line of its own."""
+    ids, torn_at, end = set(), None, 0
+    if not os.path.exists(results_path):
+        return ids
+    with open(results_path, 'rb') as f:
+        for raw in f:
+            torn_at = None if raw.endswith(b'\n') else end
+            end += len(raw)
+            try:
+                record = json.loads(raw)
+                torn_at = None if torn_at is None else end    # whole: only the newline is missing
+                ids.add(record['pano']['panorama_id'])
+            except (ValueError, KeyError, TypeError):
+                continue   # its pano is processed again
+    if repair and torn_at is not None:
+        print(f"-> The last line of {os.path.basename(results_path)} has no newline (a run was "
+              f"killed): " + ("ended it." if torn_at == end else
+                              f"cut its {end - torn_at} bytes; that pano is processed again."))
+        with open(results_path, 'r+b') as f:
+            f.truncate(torn_at)
+            if torn_at == end:
+                f.seek(end)
+                f.write(b'\n')
+    return ids
+
+def resume_ids(cache_path, results_path, repair=True):
+    """The panos a resumed run must not process again: the cache's, and those already in the
+    results file, which the cache can miss (it is gitignored, and written after the record).
+    `repair` as in recorded_pano_ids: True for a caller about to append to that file."""
+    cached = load_processed_ids(cache_path)
+    uncached = recorded_pano_ids(results_path, repair) - cached
+    if uncached:
+        print(f"-> {len(uncached)} pano(s) are in {os.path.basename(results_path)} but not in the "
+              f"cache; they are not processed again.")
+    return cached | uncached
+
 def _process(pano_id, fetch):
     """
     Fetches one pano (via the given thunk), runs detection, and returns a result
@@ -1293,8 +1333,8 @@ def run_labeler(geojson_path, run_name, source, scan_only=False, limit=None, thi
     print(f"-> Imagery source: {source.NAME}")
     print(f"-> Area hash: {area_hash}")
 
-    processed_ids = load_processed_ids(cache_file)
-    print(f"-> Found {len(processed_ids)} already processed panoramas in cache.")
+    processed_ids = resume_ids(cache_file, output_jsonl_file, repair=not scan_only)
+    print(f"-> Found {len(processed_ids)} already processed panoramas.")
 
     # 2. Find all panorama IDs in the area
     # geojson_data is the extracted bare geometry, which shapely reads directly.

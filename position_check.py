@@ -494,8 +494,16 @@ def pano_positions_by_id(path, line_numbers=None):
 
 
 def _read_sidecar(path):
+    """The line numbers in a resume sidecar. A line in flight ("12?", send_to_ps.py) may or may
+    not be live, so it raises: its own campaign's next run says how to settle it."""
     with open(path, encoding='utf-8') as f:
-        return {int(line) for line in f if line.strip()}
+        lines = [line.strip() for line in f if line.strip()]
+    odd = [line for line in lines if not line.isdecimal()]
+    if odd:
+        raise ValueError(f"{path} has a line '{odd[0]}', which is not a line number: a send may "
+                         f"have stopped there. Re-run that file's own send, which says how to "
+                         f"settle it.")
+    return set(map(int, lines))
 
 
 def _read_record(path):
