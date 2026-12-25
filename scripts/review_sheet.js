@@ -9,7 +9,7 @@
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
  * rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
  * the undo stack (rsUndoKey, rsUndoLoad, rsUndoPush, rsUndoPop, rsUndoAction), and
- * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+ * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseDue, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
  * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey), and
@@ -738,13 +738,25 @@ function rsOnStorage(newValue, pending, aliases) {
 
 /**
  * The card a key acts on: the zoom view's card while it is open, else the card holding focus
- * if it is shown, else none. Never a remembered card, so a key cannot change a hidden card.
+ * if it is shown, else none. Also none between the zoom view shutting and its close steps. Never a
+ * remembered card, so a key cannot change a hidden card.
  * @param {{zoomOpen: boolean, zoomId: string|null, focusCardId: string|null, focusCardHidden: boolean}} f
  * @returns {string|null}
  */
 function rsKeyTarget(f) {
   if (f.zoomOpen) return f.zoomId;
+  if (f.zoomId != null) return null;   // shut, but its close steps have not run: focus is on the opener
   return f.focusCardId != null && !f.focusCardHidden ? f.focusCardId : null;
+}
+
+/**
+ * Whether the zoom view's close steps should run now: it is shut and they have not run yet. False once
+ * they have (zoomId is cleared) and when the view is open again, so a late close event does nothing.
+ * @param {{open: boolean, zoomId: string|null}} f
+ * @returns {boolean}
+ */
+function rsCloseDue(f) {
+  return !f.open && f.zoomId != null;
 }
 
 /**
@@ -1762,6 +1774,7 @@ function rsMount(cfg) {
     const card = byId.get(id);
     const switching = dialog.open;
     const sameCard = switching && zoomId === id;
+    if (!switching) closeToExport = false;   // left over when the view reopens before its close event
     gen += 1;
     destroyViewer();
     lookPhase = 'photo';
@@ -1942,17 +1955,23 @@ function rsMount(cfg) {
     }
   }
   $('rs-look').addEventListener('click', toggleLook);
-  $('rs-zoom-close').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => {
+  /** Shuts the zoom view and runs the close steps at once. The browser's close event comes later, and until
+   *  then focus is on the card that opened the view: a quick digit would re-rate it. */
+  function closeZoom() {
+    dialog.close();
+    afterClose();
+  }
+  /** The close steps, once per close; the event calls them too, for a close the browser makes itself. */
+  function afterClose() {
+    if (!rsCloseDue({open: dialog.open, zoomId})) return;
     gen += 1;
     lockOnLoad = false;   // an image that loads after the view closed must not lock the grid (#243 review 3)
     destroyViewer();
     const id = zoomId;
     zoomId = null;
     // Export only if every card is still decided now (an undo, clear or card step since may have changed it).
-    const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;
+    const toExport = closeToExport && rsNextUndecided(order, state, id) == null;
     closeToExport = false;
-    if (id == null) return;
     const target = rsCloseFocus(id, toExport, state, order, hidden);
     if (target === 'open-' + id) {
       // Back to the photo whose button opened the zoom view, not always photo 1 (review 1 N4).
@@ -1960,7 +1979,9 @@ function rsMount(cfg) {
       ($(rsViewDomId('open-', id, k)) || $(target)).focus();
     } else if (target.startsWith('open-')) focusCard(target.slice(5));
     else $(target).focus();
-  });
+  }
+  $('rs-zoom-close').addEventListener('click', closeZoom);
+  dialog.addEventListener('close', afterClose);
 
   // ---- keys: capture phase, so Esc closes even though Pannellum swallows it ----
   window.addEventListener('keydown', (e) => {
@@ -1986,7 +2007,7 @@ function rsMount(cfg) {
     e.preventDefault();
     e.stopPropagation();
     if ((a.type === 'rate' || a.type === 'clear') && verdictLocked(e.repeat)) return;
-    if (a.type === 'close') dialog.close();
+    if (a.type === 'close') closeZoom();
     else if (a.type === 'next') advance(dialog.open ? zoomId : active);
     else if (a.type === 'card') stepCard(a.step, false);
     else if (a.type === 'marks') setMarks(!marksOn, true);
@@ -2048,7 +2069,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
                     rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsUndoKey, rsUndoLoad, rsUndoPush,
                     rsUndoPop, rsUndoAction, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
-                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseDue, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
                     rsLegacyState, rsCarryAtBoot, rsCarryWrites, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,

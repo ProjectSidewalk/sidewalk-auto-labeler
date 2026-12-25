@@ -800,11 +800,13 @@ clicking the chosen one again clears it, and rating by click never moves focus. 
 verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
 the zoom view and Esc closes it. A digit acts only on the card holding focus or the zoom view's
 card, never a remembered one, so it cannot change a hidden card; clicking anywhere in a card
-focuses it. Keys are ignored in text entry, with modifiers, on repeat and when shortcuts are
-off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
-digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
-and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
-siblings of the viewer element, so their keys never reach Pannellum. With `level_grid` a
+focuses it. The zoom view's close steps run as soon as it shuts, not on the browser's later close
+event, so a digit pressed straight after Esc cannot re-rate the card that opened it. Keys are
+ignored in text entry, with modifiers, on repeat and when shortcuts are off. Hide decided acts at
+pass boundaries (box ticked, Next undecided, a digit advance), never on a mouse rating. The zoom
+view shows the enlarged card image at once and swaps in the look-around when Pannellum and the
+pano file have loaded; its controls are siblings of the viewer element, so their keys never reach
+Pannellum. With `level_grid` a
 CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
 look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
 wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
