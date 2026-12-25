@@ -649,6 +649,51 @@ aside", never delete. `--ignore-submission-guard` overrides all of it, for a cas
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.
+A pano on two lines of one file would go out twice, so `check_repeated_panos` refuses an unsent
+line whose pano an earlier line already has (per type, and in a band's own sidecar). A started
+campaign finishes by marking the extra copies done in the sidecar by hand, as the message says.
+A run that then has nothing to send still brings the record up to date with the sidecar (each
+band's and type's own send times unchanged), if the record already names that endpoint. Such files came from a resume that
+read only `already_processed.txt`: `main.resume_ids` (also in `detect_from_store.py` and
+`reinfer.py`) counts the panos in the results file too, and ends or cuts a last line that a kill
+left without its newline.
+
+**The line in flight.** Before each POST the line's number goes into the sidecar as `12?`,
+synced to disk (`append_to_sidecar`; written as `???` first, so that no part of a cut-short mark
+reads as a number). The POST then has one of three outcomes:
+
+- saved: the `?` is overwritten with a newline, which needs no new space (`settle`);
+- certainly not saved (a 4xx, PS's own failed-write 500, a connection that was never made): the
+  mark is removed and the run goes on;
+- unknown (`OutcomeUnknown`: no attempt was answered clearly and one may have been saved; or any
+  other error): the mark stays and the run stops. So a server outage in the middle of a POST
+  stops the run; a server that refuses every connection does not.
+
+Not covered: a server older than v11.19.0 can still get a pano twice inside one send, when an
+attempt is saved, its answer is lost, and the retry is saved too. A newer one answers the retry
+with a 409, which is read as saved.
+
+A full disk therefore stops the run before anything is sent, and after a failed write, a kill,
+a Ctrl-C or an unknown outcome the mark names the one line that may be live.
+`check_sidecar_settled` then refuses, names the line, its pano, the label type (and band) and
+how many labels to look for on the server, and says what to write; `--ignore-submission-guard`
+does not cover it. It refuses any other line that is not a number too, such as a last `12`
+with no newline, which may be the start of `123`. Older code fails on a mark instead of
+skipping it, and a finished sidecar holds only numbers. The record counts a line once its mark
+is settled, and is written at the end; if it cannot be, its text is printed to be saved by
+hand. Beside another recorded server, lines the record does not have yet are refused until a
+person says whose they are (`UnclaimedLines`, always the last refusal of that guard). The
+other server's: move the sidecar aside. This server's: leave it, and pass
+`--ignore-submission-guard` on one run. That run sends only the rest and credits the lines in
+the record, also when nothing is left to send. The entry's `credited_by_hand` then says which
+count (`types.<T>.submitted_lines`, `bands.<key>.submitted_lines`) went from what to what, and
+when. An entry that had no send time gets that run's, the latest its lines can have been sent.
+If the override was wrong, the run's output says how to undo it before the next run: keep in the
+sidecar only the line numbers that did go to this server (those the run itself sent are the last
+ones), and set the count to how many are left. A band's entry also needs the endpoint's
+`min_confidence` and `labels_submitted` set back to the printed values. Moving the
+sidecar aside instead can send live lines again.
+
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
 the number the sidecar holds for it. `append_check` proves that byte-for-byte — the record's
