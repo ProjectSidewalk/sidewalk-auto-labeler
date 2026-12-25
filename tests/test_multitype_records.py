@@ -105,6 +105,13 @@ def test_helpers_on_a_two_type_line():
         reg.provenance_for(rec, 'NoCurbRamp')
 
 
+def test_a_one_type_line_without_label_types_keeps_its_own_type():
+    """Mistake: reading it as CurbRamp, which sends its labels to PS under the wrong type."""
+    line = {'label_type': 'Crosswalk', 'detections': [_det(0.5, 0.6, 0.9)]}
+    assert reg.record_types(line) == ['Crosswalk']
+    assert reg.detection_type(line, line['detections'][0]) == 'Crosswalk'
+
+
 def test_untyped_detection_on_a_multi_type_line_raises():
     rec = _two_type_line()
     rec['detections'].append(_det(.5, .6, .5))
@@ -211,6 +218,22 @@ def test_two_type_line_shape(monkeypatch, fake_type_spec):
     assert reg.provenance_for(line, 'Bollard') == PROV_B
     assert len(reg.detections_of_type(line, 'CurbRamp')) == 1
     json.dumps(line)  # serializable
+
+
+def test_two_type_line_keeps_the_curb_ramp_frame_and_its_types_must_match(monkeypatch,
+                                                                         fake_type_spec):
+    """Mistake: a two-type line that drops CurbRamp's decode or border marker reads as argmax
+    and exclude, so send_to_ps.py's frame guards pass it beside a live city; or a line whose
+    provenance is not the detectors' that ran."""
+    import main
+    provenance = {'CurbRamp': make_provenance(), 'Bollard': PROV_B}
+    dets = {t: _FakeDetector(p, []) for t, p in provenance.items()}
+    dets['CurbRamp'].decode, dets['CurbRamp'].border = 'gaussian', 'keep'
+    result = _run_process(monkeypatch, dets)
+    line = main.build_output_line(result, provenance)
+    assert reg.type_markers(line, 'CurbRamp') == ('gaussian', 'keep')
+    with pytest.raises(ValueError, match='but provenance covers'):
+        main.build_output_line({**result, 'label_types': ['CurbRamp']}, provenance)
 
 
 def test_empty_two_type_line_still_lists_what_ran(monkeypatch, fake_type_spec):
