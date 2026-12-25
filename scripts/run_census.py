@@ -40,6 +40,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from detectors import (BENCHMARK_CONFIDENCE, OPERATIONAL_CONFIDENCE,  # noqa: E402
                        on_camera_rig)
+from detectors.registry import require_released_model  # noqa: E402
 
 TIERS = (OPERATIONAL_CONFIDENCE, BENCHMARK_CONFIDENCE)
 
@@ -110,7 +111,7 @@ def census(lines, band_y=0.8):
     det = {t: {'panos_with': 0, 'detections': 0, 'on_rig': 0, 'in_band': 0}
            for t in TIERS}
     for rec in lines:
-        p = rec['pano']
+        p = require_released_model(rec, 'run_census')['pano']
         c['panos'] += 1
         rig = (p.get('camera_make'), p.get('camera_model'),
                f"{p.get('width')}x{p.get('height')}")

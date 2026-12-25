@@ -616,4 +616,6 @@ CI runs the same suite on every push (`.github/workflows/tests.yml`).
 ## License
 
 The code in this repository is released under the [MIT License](LICENSE). The RampNet model it
-downloads from HuggingFace and the imagery it processes carry their own terms.
+downloads from HuggingFace and the imagery it processes carry their own terms. The optional
+CurbRampDINOv3 weights are under the [DINOv3 License](docs/licenses/DINOv3-LICENSE.md); see
+[docs/dinov3-curb-ramp.md](docs/dinov3-curb-ramp.md).

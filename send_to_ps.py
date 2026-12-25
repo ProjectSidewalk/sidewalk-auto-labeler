@@ -38,12 +38,13 @@ from dotenv import load_dotenv
 from urllib3 import exceptions as urllib3_errors
 
 import crosswalk_gate
+import curb_ramp_model_guard
 import position_check
 from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE,
                        beyond_range_gate, borders_in_file, decodes_in_file, on_camera_rig,
                        ps_pixel, single_border, single_decode)
 from detectors.registry import (CROSSWALK, CURB_RAMP, detections_of_type, provenance_for,
-                                record_types, spec_for, type_markers)
+                                ps_label_type, record_types, spec_for, type_markers)
 
 # Local secrets (e.g. PS_INTERNAL_API_KEY) from ./.env; real env vars win.
 load_dotenv()
@@ -345,6 +346,8 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
                 # The line-level decode marker describes the CurbRamp detector (#168); this
                 # type's own decode rides in models[T], which is not this payload's to send.
                 modified_data.pop('detection_decode', None)
+    if spec.label_type != (label_type or types[0]):
+        modified_data['label_type'] = spec.label_type   # CurbRampDINOv3 is PS's CurbRamp
     return modified_data
 
 
@@ -559,7 +562,7 @@ def check_sidecar_settled(sidecar_path: Path, input_file: Path, label_type: str,
         if pano_id is not None:
             labels = count_labels(input_file, {number}, min_confidence, max_confidence,
                                   label_type=label_type)
-            what = f"{label_type} labels" + ("" if max_confidence is None else
+            what = f"{ps_label_type(label_type)} labels" + ("" if max_confidence is None else
                                              f" of the {band_key(min_confidence, max_confidence)} band")
             raise ValueError(
                 f"line {number} of {input_file.name} (pano {pano_id}) was being sent when a run "
@@ -1524,7 +1527,7 @@ def check_store_built(input_file: Path) -> Optional[str]:
     if reason is None:
         return None
     types = file_label_types(input_file)
-    if CURB_RAMP in types:
+    if CURB_RAMP in map(ps_label_type, types):
         raise ValueError(
             f"{reason}, and the file carries {CURB_RAMP} labels, which are the ones already "
             f"live. Sending them would duplicate them. (--allow-store-file overrides)")
@@ -2718,6 +2721,21 @@ def process_jsonl_file(
     # type, and per-type entries in the record.
     file_types = file_label_types(input_file)
     multi_type = len(file_types) > 1
+    try:    # one curb-ramp model per server; no override flag
+        try:
+            own = load_submission_record(submission_record_path(file_path))
+        except ValueError:      # unreadable. For the released model, the guard below decides
+            if not (dry_run or ignore_guard):
+                raise
+            own = None
+        curb_ramp_model_guard.check_curb_ramp_model(
+            input_file, endpoint_url, file_types, min_confidence,
+            {**({} if own == {} else {submission_record_path(file_path).name: own}),
+             **curb_ramp_model_guard.recorded_campaigns(input_file)})
+    except ValueError as e:
+        if not dry_run:
+            raise
+        print(f"NOTE (dry run, curb-ramp model): a real run would REFUSE: {e}")
     if file_types != [CURB_RAMP] and max_confidence is not None:
         # Refused before check_band_state, whose checks are all about ONE threshold per line
         # and read the manifest's top-level storage floor, which is CurbRamp's.
