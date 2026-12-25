@@ -603,9 +603,13 @@ def test_a_legacy_measurement_of_unknown_origin_is_measured_again_once(gate_env)
         assert reason.startswith('legacy measurement of unknown pixel origin')
     env.answer = {'status': 'success', 'image': Image.new('RGB', (8, 4))}
     env.build()
-    env.legacy()
-    env.line['pano']['width'], env.line['pano']['height'] = 5760, 2880
-    _write(env.path, [env.line])
+    for size, again in (((3328, 1664), 1), ((13312, 6656), 1), ((5760, 2880), 0)):
+        env.line['pano']['width'], env.line['pano']['height'] = size
+        _write(env.path, [env.line])
+        env.legacy()
+        n = len(env.masks)
+        env.build(store=False)
+        assert len(env.masks) == n + again, size
     n = len(env.masks)
     assert env.build('--no-fetch')['pixel_origins'] == {'legacy': 1} and len(env.masks) == n
 

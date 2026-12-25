@@ -4,9 +4,16 @@ Some files in the Project Sidewalk pano store are 2:1 and open cleanly, but hold
 frame than the pano they are named after, so every normalized (x, y) read off one points at
 the wrong part of the street: a 13312x6656 file of a 16384x8192 pano is the top-left 26x13 of
 its 32x16 tile grid, and a 16384x8192 file of a 13312x6656 pano has black filler right and
-below. Every script that opens a store file compares its size with the one recorded for the
-pano here, never uses a WRONG_FRAME file, and reports how many it refused and how many it
-could not check. The rule is the one sidewalk-ai-api's `frame_problem` serves with.
+below. A script that opens a store file compares its size with the one recorded for the pano
+here, never uses a WRONG_FRAME file, and reports how many it refused; the ones that print
+`frame_counts_text` also say how many files they used that the size could not check
+(detect_from_store, build_crosswalk_gate and provenance_gate do not). Not every reader calls
+this yet: ns_stretch_render, ns_teacher_render and nosidewalk_claude_columbus compare sizes
+themselves.
+
+The width rule (the recorded width times a power of two) is the one proposed for serving,
+`frame_problem` in sidewalk-ai-api (PR 37 there, not merged when this was written). The shape
+rule differs: that one wants 2:1, this one the recorded shape, and this one has no minimum size.
 
 What the size cannot tell: a small copy made FROM a cut-off file, or a full-size file that is
 damaged inside.

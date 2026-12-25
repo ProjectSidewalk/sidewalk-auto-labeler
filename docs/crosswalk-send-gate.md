@@ -49,8 +49,9 @@ chose to drop labels without pixels rather than fall back to it.
   reused from the build cache, so every re-run tries it again (fetching, or a completed
   `--store`). Retry before the first send: see "one set of verdicts" below.
 - **Where the pixels came from (#238).** Some store files are not the whole panorama
-  (13312×6656 recorded as 16384×8192, and the reverse; `store_frame.py`), so a mask made on one
-  is in the wrong place. The build never measures such a file, or one that does not decode: it
+  (mostly 13312×6656 recorded as 16384×8192, and the reverse), so a mask made on one is in the
+  wrong place. `store_frame.py` refuses any file whose shape is not the recorded one, or, from
+  5000 px up, whose width is not the recorded width times a power of two. The build never measures such a file, or one that does not decode: it
   fetches the pano instead, or lists it (`wrong frame in --store`, `unreadable in --store`). Each
   cache entry records its origin (`pixels`: `store` or `source`, with a store file's
   `native_size`), and is reused on that alone, whatever the store or the source hold later.

@@ -735,7 +735,8 @@ python scripts/unc_distance_study.py fit --runs-root runs --benchmark-root ../Ra
 # `metadata_404_null_field_or_no_file` -- NOT "no backup": the server 404s on a null pano_data
 # field (usually camera_pitch) as well as on a missing file. jpg_missing and that 404 are
 # poison-guarded (> 5% of a pass, min 20: not cached; --accept-skip-rate after a hand check).
-# A store JPEG that is not the whole panorama (13312x6656 recorded as 16384x8192, or the reverse;
+# A store JPEG that is not the whole panorama (its shape is not the recorded one or, from 5000 px
+# up, its width is not the recorded width times a power of two, e.g. 13312x6656 for 16384x8192;
 # store_frame.py, #238) fails as `jpg_wrong_frame`: never cached, so the pano stays pending until
 # the store file is repaired. Those panos are listed in store_wrong_frame.jsonl (rewritten by every
 # pass, --metadata-only included) and counted as `wrong_frame` in the manifest's run entry;
@@ -872,7 +873,7 @@ python scripts/live_report.py --baseline docs/live-report/baseline.json --out do
 # and a detections file made over those store panos; it is rebuilt end to end by `pool-ids`
 # (the sorted pano list, reproduces pool_ids.txt byte for byte) -> `pool-detect` (GPU, ~2.8 h
 # on the A40; writes model + commit + ids sha256 into .meta.json) -> `pool`. pool_ids.txt, the
-# detections file, its meta, the original runner and its log are tracked under
+# detections file, its meta, the original runner (it now refuses to run) and its log are tracked under
 # runs/_pooled/label_frame_beta/; the API pull and the pano-tools CSVs are not.
 # Results (10 deg): Gainesville 0.951 (SE 0.022); pool 0.902, legacy 0.881 / mid 0.909 /
 # post179 0.943. The era gap is the POSE RECORD's, not the label era's: on the 3,518 pairs whose
@@ -882,7 +883,8 @@ python scripts/label_frame_beta.py run gainesville --server https://sidewalk-gai
 python scripts/label_frame_beta.py pool-ids --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
     --out runs/_pooled/label_frame_beta/pool_ids.txt
 # pool-detect takes the pool and pose scan again for each pano's recorded size: a store file that is
-# not the whole panorama (store_frame.py, #238) becomes an `error` line and is counted at the end.
+# not the whole panorama (store_frame.py, #238) becomes an `error` line and is counted at the end;
+# running it again tries every `error` line again.
 # The first run (2026-09-29, runs/_pooled/label_frame_beta/pool_detect.py) had no such check; the
 # scan's jpg sizes show none of its detected panos was one. That script now refuses to run.
 python scripts/label_frame_beta.py pool-detect --pool <tilt-jm-pool.csv.gz> --pose <tilt-pose-jm.csv.gz> \
@@ -1291,7 +1293,15 @@ python scripts/nosidewalk_sides.py prepare                 # reads #209's commit
 python3 scripts/nosidewalk_sides.py crops --jobs docs/data/nosidewalk_laurens/sides/crop_jobs.csv --out <dir>/img
                                                            # on recycle: crops from the PS pano store;
                                                            # a file that is not the whole panorama (#238)
-                                                           # gets no crop and is counted
+                                                           # gets no crop and is counted; an earlier run's
+                                                           # crop of it is renamed *.refused.jpg. These are
+                                                           # Mapillary panos: the damage in #238 is Street
+                                                           # View's, so a "refused" count above 0 means
+                                                           # something new; look at the files first. This
+                                                           # city's store files were not checked. Another
+                                                           # city's were (2026-12-24): 1,467 of 1,467 have
+                                                           # the recorded size, as do 843 of 843 native
+                                                           # Mapillary downloads in the benchmark bundles
 python scripts/nosidewalk_sides.py page --out <dir>        # local review page (needs network: Leaflet, Esri tiles);
                                                            # --recheck <ids>: same page, those ids only, not blind
 python scripts/nosidewalk_sides.py page --out <dir> --blind 40   # side_blind.html: seeded 40, no marks/ray/ticks/PS link
@@ -1964,6 +1974,8 @@ python scripts/harvest_labels.py --root <harvest root> --out <out>/build1 --trai
 # B: a seeded 50 of the crosswalk_no_inventory cards; draw-j4 writes the ids once, before rendering.
 # sheet-a compares every store file with the size in the harvest's records.jsonl (the path in the
 # build's MANIFEST.json, or --records) and writes nothing if one is not the whole panorama (#238).
+# The #244 harvest store holds 4096x2048 copies only (3,608 of 3,608, 2026-12-24), so there the check
+# can refuse nothing, and every pano whose recorded size is another counts as not checkable.
 python scripts/harvest_review_sheet.py sheet-a --labels-dir <out>/build1 --store-dir <harvest root>/train/store --out <sheets>/a
 python scripts/harvest_review_sheet.py draw-j4 --labels-dir <out>/build1 --out <sheets>/b/draw_j4.json
 python scripts/harvest_review_sheet.py sheet-b --draw <sheets>/b/draw_j4.json --opus-items <harvest root>/opus/items.jsonl --out <sheets>/b

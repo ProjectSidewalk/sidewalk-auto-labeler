@@ -27,10 +27,10 @@ WHOLE, CUT = (8192, 4096), (6656, 3328)
 REAL_WHOLE, REAL_CUT = (16384, 8192), (13312, 6656)
 
 
-def write_pano(root, pano_id, size, city=None):
+def write_pano(root, pano_id, size, city=None, grey=120):
     d = root / (city or '') / pano_id[:2]
     d.mkdir(parents=True, exist_ok=True)
-    Image.new('L', size, 120).save(d / f'{pano_id}.jpg')
+    Image.new('L', size, grey).save(d / f'{pano_id}.jpg')
 
 
 # ------------------------------------------------------------------------------ the rule
@@ -42,7 +42,10 @@ def write_pano(root, pano_id, size, city=None):
     (CUT, WHOLE, sf.WRONG_FRAME),
     ((13312, 8192), REAL_WHOLE, sf.WRONG_FRAME),         # cut on one side only
     ((4096, 2300), REAL_WHOLE, sf.WRONG_FRAME),          # another shape, at any size
-    ((5120, 2560), REAL_WHOLE, sf.WRONG_FRAME),          # narrow, but still a native width
+    ((5000, 2500), REAL_WHOLE, sf.WRONG_FRAME),          # narrow, but still a native width
+    (REAL_WHOLE, (15000, 7500), sf.WRONG_FRAME),         # an eighth of a halving off
+    ((16384, 8110), REAL_WHOLE, sf.WRONG_FRAME),         # 1% too wide a shape
+    ((16384, 8160), REAL_WHOLE, sf.UNVERIFIED),          # 0.4%: rounding
     (REAL_WHOLE, REAL_WHOLE, sf.WHOLE),
     (REAL_CUT, REAL_CUT, sf.WHOLE),                      # a pano that really is that size
     ((5760, 2880), (5760, 2880), sf.WHOLE),
@@ -52,7 +55,7 @@ def write_pano(root, pano_id, size, city=None):
     ((4096, 2048), REAL_CUT, sf.UNVERIFIED),             # a resized copy: width proves nothing
     ((4999, 2500), REAL_WHOLE, sf.UNVERIFIED),
     (REAL_CUT, None, sf.UNVERIFIED), (REAL_CUT, (None, None), sf.UNVERIFIED),
-    (REAL_CUT, ('', ''), sf.UNVERIFIED), (REAL_CUT, (0, 0), sf.UNVERIFIED),
+    (REAL_CUT, ('', ''), sf.UNVERIFIED), (REAL_CUT, (0, 0), sf.UNVERIFIED), (REAL_CUT, (16384, 0), sf.UNVERIFIED),
     (REAL_CUT, (math.nan, math.nan), sf.UNVERIFIED), (REAL_CUT, (math.inf, 1), sf.UNVERIFIED),
     ((None, None), REAL_WHOLE, sf.UNVERIFIED)])
 def test_the_rule(native, recorded, want):
@@ -133,6 +136,22 @@ def test_local_crops_refuse_what_the_worker_refuses(tmp_path, capsys, draft):
     assert se.why_counts(NOT_CUT) == '1 no file, 2 not the whole panorama, 1 unreadable file'
 
 
+def test_any_decoder_error_is_an_unreadable_file_locally_too(tmp_path, monkeypatch):
+    """PIL raises more than OSError on a bad file; the remote worker already survives them all."""
+    import site_explorer as se
+    store, job = crop_job(tmp_path)
+    real = Image.open
+
+    def broken(path, *a, **k):
+        if 'noSIZE' in str(path):
+            raise SyntaxError('broken header')
+        return real(path, *a, **k)
+    monkeypatch.setattr(Image, 'open', broken)
+    out = tmp_path / 'out'
+    out.mkdir()
+    assert se.fetch_crops_local(job, out, store) == {**NOT_CUT, 'no_size.jpg': 'unreadable file'}
+
+
 def test_the_remote_reasons_come_back_with_the_tarball(tmp_path, monkeypatch, capsys):
     """fetch_crops_remote end to end, with a helper that runs the worker here."""
     import tarfile
@@ -175,7 +194,8 @@ def test_the_explorer_page_shows_no_view_of_a_cut_off_file(tmp_path, monkeypatch
     run, panos = tmp_path / 'run', tmp_path / 'panos'
     run.mkdir()
     panos.mkdir()
-    (run / 'results.jsonl').write_text(results_line('CUTPANO', WHOLE) + results_line('GOODPANO', WHOLE, 45.01),
+    (run / 'results.jsonl').write_text(results_line('CUTPANO', WHOLE) + results_line('GOODPANO', WHOLE, 45.01)
+                                       + results_line('GONEPANO', WHOLE, 45.02),
                                        encoding='utf-8')
     Image.new('L', CUT, 120).save(panos / 'CUTPANO.jpg')
     Image.new('L', WHOLE, 120).save(panos / 'GOODPANO.jpg')
@@ -184,9 +204,10 @@ def test_the_explorer_page_shows_no_view_of_a_cut_off_file(tmp_path, monkeypatch
     se.main()
     assert [p.name.split('_')[0] for p in (run / 'explorer/crops').iterdir()] == ['GOODPANO']
     said = capsys.readouterr().out
-    assert '1 views without imagery (1 not the whole panorama)' in said
+    assert '2 views without imagery (1 no file, 1 not the whole panorama)' in said
     assert '1 refused (not the whole panorama), 0 of the 1 used' in said
-    assert REASON in (run / 'explorer/index.html').read_text(encoding='utf-8')
+    page = (run / 'explorer/index.html').read_text(encoding='utf-8')
+    assert REASON in page and 'not in the archive (decayed or un-archived)' in page
 
 
 def test_the_cluster_review_bundle_lists_the_label_with_the_reason(tmp_path, monkeypatch, capsys):
@@ -253,28 +274,39 @@ def test_the_corner_gallery_reports_the_view_it_could_not_cut(tmp_path, monkeypa
 
 # ----------------------------------------------------------------------- nosidewalk_sides
 
-def test_sides_cuts_no_crop_from_a_cut_off_file_and_drops_an_old_one(tmp_path, monkeypatch, capsys):
+def test_sides_cuts_no_crop_from_a_cut_off_file_and_sets_an_old_one_aside(tmp_path, monkeypatch, capsys):
+    """An earlier run's crop of a refused file must not reach the page, but it is not deleted: the
+    size could be the record's mistake. It is renamed, and named in the log."""
     import nosidewalk_sides as ns
     store, out = tmp_path / 'store', tmp_path / 'img'
     out.mkdir()
-    write_pano(store, 'okWHOLE', WHOLE)
-    write_pano(store, 'cuCUT', CUT)
-    rows = [(1, 'okWHOLE', WHOLE), (2, 'cuCUT', WHOLE), (3, 'cuCUT', CUT), (4, 'cuCUT', WHOLE), (5, 'cuCUT', ('', '')),
+    write_pano(store, 'okWHOLE', WHOLE, grey=200)
+    write_pano(store, 'cuCUT', CUT, grey=120)
+    write_pano(store, 'coPY', (4096, 2048), grey=40)
+    rows = [(1, 'okWHOLE', WHOLE), (2, 'cuCUT', WHOLE), (3, 'cuCUT', CUT), (4, 'cuCUT', WHOLE), (5, 'coPY', WHOLE),
             (6, 'goNE', WHOLE)]
     with open(tmp_path / 'jobs.csv', 'w', newline='', encoding='utf-8') as f:
         w = csv.writer(f)
         w.writerow(['label_id', 'pano_id', 'pano_x', 'pano_y', 'pano_width', 'pano_height', 'camera_heading'])
-        w.writerows([i, pid, 1000, 2000, *size, 90.0] for i, pid, size in rows if size != ('', ''))
-    for kind in ('ctx', 'strip'):
-        (out / f'2_{kind}.jpg').write_bytes(b'cut from the bad file by an earlier run')
+        w.writerows([i, pid, 1000, 2000, *size, 90.0] for i, pid, size in rows)
+    for name in ('2_ctx.jpg', '2_strip.jpg', '6_ctx.jpg'):
+        (out / name).write_bytes(b'from an earlier run')
     monkeypatch.setattr(sys, 'argv', ['nosidewalk_sides.py', 'crops', '--jobs', str(tmp_path / 'jobs.csv'),
                                       '--store', str(store), '--out', str(out)])
     ns.main()
-    assert sorted(p.name for p in out.iterdir()) == ['1_ctx.jpg', '1_strip.jpg', '3_ctx.jpg', '3_strip.jpg']
+    cut = [f'{i}_{kind}.jpg' for i in (1, 3, 5) for kind in ('ctx', 'strip')]
+    aside = ['2_ctx.refused.jpg', '2_strip.refused.jpg']
+    assert sorted(p.name for p in out.iterdir()) == sorted([*cut, *aside, '6_ctx.jpg'])
+    assert all((out / n).read_bytes() == b'from an earlier run' for n in aside)
     said = capsys.readouterr().out
     assert said.count('WRONG FRAME') == 2 and REASON in said
-    assert 'crops: 2 labels, 1 panos missing from the store; ' \
-           'labels by their store file: 2 refused (not the whole panorama), 0 of the 2 used' in said
+    assert [line for line in said.splitlines() if line.startswith('SET ASIDE')] == [
+        f'SET ASIDE 2_{k}.jpg (cut by an earlier run) -> 2_{k}.refused.jpg' for k in ('ctx', 'strip')]
+    assert 'crops: 3 labels, 1 panos missing from the store, 2 old crops set aside; ' \
+           'labels by their store file: 2 refused (not the whole panorama), 1 of the 3 used' in said
+    for i, grey in ((1, 200), (3, 120), (5, 40)):                       # each from its own pano
+        with Image.open(out / f'{i}_ctx.jpg') as im:
+            assert abs(im.convert('L').getpixel((5, im.height // 2)) - grey) < 5
 
 
 # -------------------------------------------------------------------- harvest_review_sheet
@@ -358,6 +390,26 @@ def test_pool_detect_never_shows_a_cut_off_file_to_the_detector(tmp_path, monkey
     cut = lines['cuCUT']
     assert 'detections' not in cut and cut['frame'] == 'wrong_frame' and REASON in cut['error']
     assert lines['coPY']['frame'] == 'unverified' and 'frame' not in lines['okWHOLE']
+    # a line from before the check, and one that never decoded: a resume tries both again once
+    # the store is repaired, keeps the rest, and its closing count covers the whole file
+    old = {'city': 'c', 'pano_id': 'cuCUT', 'native_w': CUT[0], 'native_h': CUT[1], 'detections': [[0.1, 0.1, 0.9]]}
+    lines['okWHOLE'] = {'city': 'c', 'pano_id': 'okWHOLE', 'error': 'OSError: truncated', 'native_w': WHOLE[0],
+                        'native_h': WHOLE[1]}
+    out.write_text(''.join(json.dumps(r) + '\n' for r in (lines['coPY'], old, lines['okWHOLE'])), encoding='utf-8')
+    write_pano(tmp_path / 'store', 'cuCUT', WHOLE, city='c')
+    broken = tmp_path / 'store/c/ok/okWHOLE.jpg'
+    broken.write_bytes(broken.read_bytes()[:2000])                     # passes the size check, cannot be decoded
+    seen.clear()
+    lfb.main(detect)
+    said = capsys.readouterr().out
+    assert '1 done, 2 to do' in said and '2 written, 1 errors' in said and len(seen) == 1
+    assert '0 refused (not the whole panorama), 1 of the 2 used not checkable by size' in said
+    redone = [json.loads(line) for line in out.read_text(encoding='utf-8').splitlines()]
+    assert sorted(r['pano_id'] for r in redone) == ['coPY', 'cuCUT', 'okWHOLE']          # one line per pano
+    write_pano(tmp_path / 'store', 'okWHOLE', WHOLE, city='c')
+    lfb.main(detect)
+    lines = {r['pano_id']: r for r in map(json.loads, out.read_text(encoding='utf-8').splitlines())}
+    seen[2:] = []
     # load_pool refuses a detections line made on another size than the scan's
     out.write_text(json.dumps(lines['okWHOLE']) + '\n' + json.dumps(cut) + '\n', encoding='utf-8')
     labels, _, counts = lfb.load_pool(pool, pose, out, 'CurbRamp')

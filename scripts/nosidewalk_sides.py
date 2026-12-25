@@ -151,7 +151,7 @@ def cmd_crops(args):
     except TypeError:
         font = ImageFont.load_default()
     cache = {}
-    done = missing = 0
+    done = missing = aside = 0
     statuses = []
     for j in csv.DictReader(open(args.jobs, encoding='utf-8')):
         pid = j['pano_id']
@@ -166,8 +166,12 @@ def cmd_crops(args):
             statuses.append(frame_status((W, H), recorded))
             if statuses[-1] == WRONG_FRAME:
                 print('WRONG FRAME', j['label_id'], path, wrong_frame_text((W, H), recorded))
-                for kind in ('ctx', 'strip'):        # an earlier run may have cut it
-                    (out / f"{j['label_id']}_{kind}.jpg").unlink(missing_ok=True)
+                for kind in ('ctx', 'strip'):        # an earlier run's: off the page, not lost
+                    old = out / f"{j['label_id']}_{kind}.jpg"
+                    if old.exists():
+                        old.replace(old.with_suffix('.refused.jpg'))
+                        print(f'SET ASIDE {old.name} (cut by an earlier run) -> {old.stem}.refused.jpg')
+                        aside += 1
                 continue
             if pid not in cache:
                 cache.clear()
@@ -204,7 +208,7 @@ def cmd_crops(args):
         ticks(d, font, heading, 180.0, strip.width, centre_frac=0.5)
         strip.save(out / f"{j['label_id']}_strip.jpg", quality=85)
         done += 1
-    print(f'crops: {done} labels, {missing} panos missing from the store; '
+    print(f'crops: {done} labels, {missing} panos missing from the store, {aside} old crops set aside; '
           f'labels by their store file: {frame_counts_text(statuses)}')
 
 

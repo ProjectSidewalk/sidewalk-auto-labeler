@@ -778,13 +778,20 @@ def _git_commit():
         return None
 
 
+def _read_lines(path):
+    with open(path, encoding='utf-8') as f:
+        return [json.loads(line) for line in f if line.strip()]
+
+
 def detect_pool(ids_path, store, out_path, sizes, workers=6):
     """Run the detector over the store JPEGs of every (city, pano_id) in `ids_path`.
 
     Pixels only, from `<store>/<city>/<id[:2]>/<id>.jpg`: the pose comes from the pose
     scan, so no metadata is fetched and nothing is written into a run directory. Same
-    preprocessing (panorama.normalize_image) and detector as production. Resumable: ids
-    already in the output are skipped. A missing or corrupt JPEG is written as an
+    preprocessing (panorama.normalize_image) and detector as production. Resumable: a
+    pano already detected in the output is skipped; one with an `error` line, or detected on a
+    file that is not the whole panorama before that was checked, loses its line and is tried
+    again (its store file may have been replaced). A missing or corrupt JPEG is written as an
     `error` line and never stops the pass, and so is one that is not the whole panorama
     (`frame: wrong_frame`, #238), judged against `sizes` (recorded_sizes): it never reaches
     the detector, and load_pool counts its labels as not_detected.
@@ -801,12 +808,13 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
     Image.MAX_IMAGE_PIXELS = None   # 16384x8192 store JPEGs trip PIL's bomb guard
     todo = [tuple(line.rstrip('\n').split('\t'))
             for line in open(ids_path, encoding='utf-8') if line.strip()]
-    done = set()
+    def status_of(r):
+        return frame_status((r.get('native_w'), r.get('native_h')), sizes.get((r['city'], r['pano_id'])))
+
+    kept = []
     if out_path.exists():
-        with open(out_path, encoding='utf-8') as f:
-            for line in f:
-                r = json.loads(line)
-                done.add((r['city'], r['pano_id']))
+        kept = [r for r in _read_lines(out_path) if 'detections' in r and status_of(r) != WRONG_FRAME]
+    done = {(r['city'], r['pano_id']) for r in kept}
     todo = [t for t in todo if t not in done]
     print(f'{len(done)} done, {len(todo)} to do', flush=True)
 
@@ -828,8 +836,11 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
                      f'{meta_path.name} records -- start a new output')
         meta['started_utc'] = old.get('started_utc', meta['started_utc'])
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
+    if out_path.exists():
+        tmp = out_path.with_name(out_path.name + '.tmp')
+        tmp.write_text(''.join(json.dumps(r) + '\n' for r in kept), encoding='utf-8')
+        tmp.replace(out_path)
     lock = threading.Lock()
-    statuses = []
     n = [0, 0]
     t0 = time.time()
 
@@ -840,7 +851,6 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
             with Image.open(Path(store) / city / pid[:2] / f'{pid}.jpg') as im:
                 rec['native_w'], rec['native_h'] = im.size
                 status = frame_status(im.size, sizes[item])
-                statuses.append(status)
                 if status == WRONG_FRAME:
                     rec['frame'] = status
                     raise ValueError(wrong_frame_text(im.size, sizes[item]))
@@ -865,6 +875,10 @@ def detect_pool(ids_path, store, out_path, sizes, workers=6):
     det.close()
     meta['finished_utc'] = datetime.now(timezone.utc).isoformat(timespec='seconds')
     meta_path.write_text(json.dumps(meta, indent=2) + '\n', encoding='utf-8')
+    # Counted from the file, so a resumed pass reports on all of it; a file that passed the size
+    # check but did not decode was not used.
+    statuses = [status_of(r) for r in _read_lines(out_path)
+                if 'detections' in r or r.get('frame') == WRONG_FRAME]
     print(f'finished: {n[0]} written, {n[1]} errors, {time.time() - t0:.0f} s; '
           f'store files: {frame_counts_text(statuses)}', flush=True)
 

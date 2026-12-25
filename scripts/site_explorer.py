@@ -418,7 +418,7 @@ def fetch_crops_local(job, crops_dir, panos_dir):
                 if draft:
                     im.draft('RGB', (draft, draft // 2))
                 im = im.convert('RGB')
-        except OSError:                     # UnidentifiedImageError included
+        except Exception:                   # PIL raises more than OSError; as the remote worker
             missing.update((it['name'], 'unreadable file') for it in items
                            if it['name'] not in missing)
             continue
