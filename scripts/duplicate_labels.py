@@ -25,7 +25,7 @@ import gzip
 import json
 import sys
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -36,8 +36,12 @@ for _p in (REPO_ROOT, REPO_ROOT / 'scripts'):
 SPOT = ('city', 'user_id', 'pano_id', 'label_type', 'pano_x', 'pano_y')
 COPY = ('latitude', 'longitude', 'ai_label.confidence')
 PAIR_COLUMNS = ('city', 'keep_label_id', 'extra_label_id', 'reason', 'extra_votes')
+ARM_COLUMNS = ('duplicates', 'label_set', 'arm', 'placement', 'frame', 'clusters', 'labels',
+               'near5', 'near7_5', 'near12_5', 'pool', 'covered_r5', 'split_r5',
+               'split_rate_r5', 'merge_rate_r5')
 CITY = 'vancouver'               # the one city `score` knows (inventory_clustering.SERVER_LABELS)
 SERVER_CITY = 'vancouver-wa'     # its Project Sidewalk city id
+ANCHOR = (45.67124883429726, -122.6364492735735)   # frame origin of the near rates
 # Fusion camera heights in metres. The published `auto` frame put every Vancouver pano at 2.5 m
 # (the table in docs/ps-clustering-eval.md), so 2.5 stands for it here: `auto` and `per-pano`
 # themselves need the run's depth index, and without one `auto` silently reads as 2.6 m.
@@ -81,11 +85,10 @@ def find_duplicates(rows):
         if key(r) in seen:
             raise ValueError(f'label {key(r)} is listed twice in the pull')
         seen.add(key(r))
-        spots[tuple(r[c] for c in SPOT)].append(r)
+        if r['pano_x'] and r['pano_y']:         # no pixel, no spot
+            spots[tuple(r[c] for c in SPOT)].append(r)
     out = []
     for group in spots.values():
-        if len(group) < 2:
-            continue
         if len({tuple(r[c] for c in COPY) for r in group}) > 1:
             raise ValueError('labels at one spot differ in position or confidence: '
                              f'{sorted(map(key, group))}')
@@ -136,7 +139,8 @@ def as_feature(row):
              'pano_width': num('pano_width', int), 'pano_height': num('pano_height', int),
              'camera_heading': num('camera_heading'), 'pano_source': row['pano_source'],
              'image_capture_date': row['image_capture_date'],
-             'time_created': row['time_created'], 'correct': row['correct'] or None,
+             'time_created': row['time_created'],
+             'correct': {'true': True, 'false': False}.get(row['correct']),
              'validations': json.loads(row['validations'] or '[]')}
     return {'type': 'Feature', 'properties': props,
             'geometry': {'type': 'Point',
@@ -153,15 +157,14 @@ def score_arms(rows, clusters, inventory, run_dir, frames=FRAMES):
     from clustering_metrics import Cluster, near_cluster_rate
 
     run_dir = Path(run_dir)
+    # one city, so a bare label id is a safe key from here on
     pos = {int(r['label_id']): (float(r['latitude']), float(r['longitude'])) for r in rows}
-    frame0 = geo.LocalFrame(*next(iter(pos.values())))
     out = []
     with tempfile.TemporaryDirectory() as tmp:
-        paths = {'labels': Path(tmp) / 'labels.geojson', 'clusters': Path(tmp) / 'clusters.geojson'}
-        paths['labels'].write_text(json.dumps({'features': [as_feature(r) for r in rows]}),
-                                   encoding='utf-8')
-        paths['clusters'].write_text(json.dumps({'features': clusters}), encoding='utf-8')
-        cfg = {**ic.SERVER_LABELS[CITY], **{k: str(v) for k, v in paths.items()}}
+        cfg = dict(ic.SERVER_LABELS[CITY])
+        for name, feats in (('labels', [as_feature(r) for r in rows]), ('clusters', clusters)):
+            cfg[name] = str(Path(tmp) / f'{name}.geojson')
+            Path(cfg[name]).write_text(json.dumps({'features': feats}), encoding='utf-8')
         inv_rows = []
         ic.score_server_arms(CITY, cfg, inventory, run_dir / 'results.jsonl', frames,
                              (ic.PRIMARY_RADIUS_M,), inv_rows, [])
@@ -171,14 +174,13 @@ def score_arms(rows, clusters, inventory, run_dir, frames=FRAMES):
                                                    thresholds_m=(7.5,))
             for name, groups in arms.items():
                 cl = [Cluster(i, [], len(g), label_ids=g) for i, g in enumerate(groups)]
-                near[name, str(frame)] = near_cluster_rate(cl, pos, frame0)['near']
+                near[name, str(frame)] = near_cluster_rate(cl, pos, geo.LocalFrame(*ANCHOR))['near']
     for r in inv_rows:
         n = {} if r['label_set'] == 'mapped' or r['placement'] == 'raycast' else near.get(
             (r['arm'], str(frames[0]) if r['frame'] == '-' else r['frame']), {})
         out.append({'label_set': r['label_set'], 'arm': r['arm'], 'placement': r['placement'],
                     'frame': r['frame'], 'clusters': r['n_clusters'], 'labels': r['n_labels'],
-                    **{f'near{str(k).replace(".0", "").replace(".", "_")}': epc.fmt(v, 4)
-                       for k, v in n.items()},
+                    **{f'near{k:g}'.replace('.', '_'): epc.fmt(v, 4) for k, v in n.items()},
                     'pool': r['pool'], 'covered_r5': r['covered'], 'split_r5': r['split'],
                     'split_rate_r5': epc.fmt(r['split_rate'], 4),
                     'merge_rate_r5': epc.fmt(r['merge_rate'], 4)})
@@ -208,12 +210,10 @@ def write_csv(path, rows, columns):
 def cmd_pairs(args):
     rows = read_labels(args.labels, args.city)
     pairs = find_duplicates(rows)
-    by_reason = defaultdict(int)
-    for p in pairs:
-        by_reason[p['reason']] += 1
-    panos = {r['pano_id'] for r in rows if key(r) in extra_keys(pairs)}
+    extras = extra_keys(pairs)
+    panos = {r['pano_id'] for r in rows if key(r) in extras}
     print(f'{args.city}: {len(rows)} labels, {len(pairs)} extra copies on {len(panos)} panos; '
-          f'kept copy chosen by {dict(by_reason)}; '
+          f'kept copy chosen by {dict(Counter(p['reason'] for p in pairs))}; '
           f"{sum(p['extra_votes'] > 0 for p in pairs)} extras carry a vote")
     if args.out:
         write_csv(args.out, pairs, PAIR_COLUMNS)
@@ -221,7 +221,7 @@ def cmd_pairs(args):
 
 def cmd_score(args):
     rows = read_labels(args.labels, SERVER_CITY) + read_labels(args.human_labels, SERVER_CITY)
-    with open(args.pairs, encoding='utf-8') as f:
+    with _open(args.pairs) as f:
         pairs = list(csv.DictReader(f))
     with _open(args.clusters) as f:
         clusters = json.load(f)['features']
@@ -234,7 +234,7 @@ def cmd_score(args):
              clusters_without(clusters, {i for _c, i in extra_keys(pairs)}))):
         out += [{'duplicates': name, **r}
                 for r in score_arms(rs, cl, inventory, args.run_dir)]
-    write_csv(args.out, out, list(out[0]))
+    write_csv(args.out, out, ARM_COLUMNS)
 
 
 def main(argv=None):

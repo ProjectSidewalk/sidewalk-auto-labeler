@@ -8,7 +8,7 @@ proposal for Jon to decide.
 | file | what |
 |---|---|
 | `pairs.csv` | 1,357 rows, one per pair: `city`, the label id to keep, the extra label id, why, and how many votes the extra carries (1 on two rows, else 0) |
-| `arms.csv` | each clustering arm scored with and without the extras. `frame` is the fusion camera height in metres (`-` = none used); blank `near*` = not measured for that row |
+| `arms.csv` | each clustering arm scored with and without the extras. `frame` is the fusion camera height in metres (`-` = none used; 2.5 stands in for the published `auto`, which put every pano at 2.5 m but needs a depth index not at hand); blank `near*` = not measured for that row |
 
 A `label_id` means nothing without its `city`. A pair is two labels with the same city, user, pano,
 label type and pixel; the script also requires the same position and confidence. It keeps the copy with

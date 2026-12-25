@@ -943,7 +943,8 @@ there is.
 > offline arms (one record per pano) do not.
 >
 > **No conclusion and no default changes.** The duplicates raise the split rate of every
-> live-label arm by 0.01 to 0.02, and the arms keep their order. Fusion still reads more fragmented than the server rule on
+> live-label arm by 0.013 to 0.024. The arms keep their order, except that two arms tied on split
+> rate, `ps_citywide @ 7.5 m` and `fusion_server+attach` (2.6 m), swap by less than 0.001. Fusion still reads more fragmented than the server rule on
 > the pre-registered proxy (0.393 against 0.239 at 5 m, ratio 1.64; it was 0.420 against 0.274,
 > ratio 1.53).
 >

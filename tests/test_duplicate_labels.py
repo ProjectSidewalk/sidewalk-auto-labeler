@@ -1,5 +1,6 @@
 """scripts/duplicate_labels.py: which labels count as copies, which copy stays, and that the
 scored label set and clusters lose exactly the extras (issue #255)."""
+import csv
 import json
 
 import pytest
@@ -25,14 +26,22 @@ def triples(rows):
     ((), ('Disagree',), (10, 9, 'decided votes')),
     (('Unsure', 'Unsure'), ('Agree',), (10, 9, 'decided votes')),
     ((), ('Unsure',), (10, 9, 'any vote')),
+    (('Unsure',), ('Unsure', 'Unsure'), (10, 9, 'any vote')),
     (('Agree',), ('Agree',), (9, 10, 'earlier copy')),
 ])
 def test_keep_rule(early, late, want):
-    assert triples([row(10, votes=late), row(9, votes=early)]) == [want]
+    rows = [row(10, votes=late), row(9, votes=early)]
+    assert triples(rows) == [want]
+    assert dl.find_duplicates(rows)[0]['extra_votes'] == len(early if want[1] == 9 else late)
 
 
 def test_every_extra_of_a_triple_is_listed():
     assert [t[:2] for t in triples([row(1), row(2), row(3)])] == [(1, 2), (1, 3)]
+
+
+def test_pairs_come_out_in_id_order_and_a_label_without_a_pixel_is_no_copy():
+    rows = [row(7, x=5), row(8, x=5), row(1), row(2), row(3, x=''), row(4, x='')]
+    assert [t[:2] for t in triples(rows)] == [(1, 2), (7, 8)]
 
 
 @pytest.mark.parametrize('over', [{'x': 101}, {'pano_y': '51'}, {'pano_id': 'Q'},
@@ -58,13 +67,42 @@ def test_without_extras_removes_by_city_and_id():
     rows = [row(1), row(2), row(2, x=7, city='b'), row(3, x=9)]
     pairs = dl.find_duplicates(rows)
     assert [dl.key(r) for r in dl.without_extras(rows, pairs)] == [('a', 1), ('b', 2), ('a', 3)]
-    with pytest.raises(ValueError, match='not in the pull'):
-        dl.without_extras(rows[1:], pairs)       # a pair list from another pull
+    for gone in (0, 1):                          # a pair list from another pull
+        with pytest.raises(ValueError, match='not in the pull'):
+            dl.without_extras(rows[:gone] + rows[gone + 1:], pairs)
 
 
 def test_clusters_without_drops_emptied_clusters_only():
     feats = [{'properties': {'label_ids': ids}} for ids in ([1, 5], [2], [2, 6])]
     assert [f['properties']['label_ids'] for f in dl.clusters_without(feats, {2})] == [[1, 5], [6]]
+
+
+def test_score_gives_each_pass_its_own_labels_and_clusters(tmp_path, monkeypatch):
+    rows = [row(1), row(2), row(3, x=9)]
+    for name, rs in (('ai', rows), ('human', [row(4, user_id='h')])):
+        dl.write_csv(tmp_path / f'{name}.csv', rs, list(rs[0]))
+    dl.write_csv(tmp_path / 'pairs.csv', [{**p, 'city': dl.SERVER_CITY}
+                                          for p in dl.find_duplicates(rows)], dl.PAIR_COLUMNS)
+    (tmp_path / 'clusters.json').write_text(json.dumps(
+        {'features': [{'properties': {'label_ids': ids}} for ids in ([1, 3], [2], [4])]}))
+    calls = []
+
+    def fake_score(rs, clusters, inventory, run_dir):
+        calls.append(([int(r['label_id']) for r in rs],
+                      [f['properties']['label_ids'] for f in clusters], inventory, run_dir))
+        return [{'arm': len(calls)}]
+    monkeypatch.setattr(dl, 'score_arms', fake_score)
+    monkeypatch.setattr(dl, 'load_inventory', lambda path, area_dir: 'ramps')
+    f = {n: str(tmp_path / n) for n in ('ai.csv', 'human.csv', 'pairs.csv', 'clusters.json',
+                                        'out.csv')}
+    dl.main(['score', f['ai.csv'], '--human-labels', f['human.csv'], '--pairs', f['pairs.csv'],
+             '--clusters', f['clusters.json'], '--inventory', 'x', '--run-dir', 'run',
+             '--out', f['out.csv']])
+    assert calls == [([1, 2, 3, 4], [[1, 3], [2], [4]], 'ramps', 'run'),
+                     ([1, 3, 4], [[1, 3], [4]], 'ramps', 'run')]
+    with open(f['out.csv']) as out:
+        assert [(r['duplicates'], r['arm']) for r in csv.DictReader(out)] == [
+            ('with', '1'), ('without', '2')]
 
 
 def test_a_duplicate_reads_as_a_split_until_it_is_removed(tmp_path):
@@ -73,6 +111,8 @@ def test_a_duplicate_reads_as_a_split_until_it_is_removed(tmp_path):
     for dep in ('pandas', 'scipy', 'haversine', 'shapely'):
         pytest.importorskip(dep)
     import geo
+    import inventory_clustering as ic
+    ai_user = ic.SERVER_LABELS[dl.CITY]['ai_user']
     lat0, lng0 = 45.63, -122.60
     fr = geo.LocalFrame(lat0, lng0)
     cams = {'P': (lat0, lng0, 0.0), 'Q': (*fr.to_latlng(0.0, 20.0), 180.0)}
@@ -86,7 +126,7 @@ def test_a_duplicate_reads_as_a_split_until_it_is_removed(tmp_path):
                                         'confidence': 0.9}]})
         spot = fr.to_latlng(0.0, 10.0 + 0.2 * i)
         rows += [row(k, x=2000, pano_id=pano, pano_y='1160', latitude=str(spot[0]),
-                     longitude=str(spot[1]), user_id='51b0b927-3c8a-45b2-93de-bd878d1e5cf4',
+                     longitude=str(spot[1]), user_id=ai_user,
                      region_id='1', severity='', pano_width='4000', pano_height='2000',
                      camera_heading=str(heading), pano_source='gsv', correct='',
                      image_capture_date='2024-06', time_created='2025-09-18T22:05:34Z')
@@ -110,3 +150,9 @@ def test_a_duplicate_reads_as_a_split_until_it_is_removed(tmp_path):
     assert len(before) == 10 and {v[:3] for v in before.values()} == {(2, 1, 1)}
     assert {v[:3] for v in after.values()} == {(1, 1, 0)}
     assert before['fusion_server', 'all', 'server'][3] == '1.0000'
+
+    # at a 0.5 m camera height the two views no longer meet, so each frame has its own near rate
+    near = {r['frame']: (r['clusters'], r['near5']) for r in dl.score_arms(
+        dl.without_extras(rows, pairs), clusters[:1], ramp, tmp_path, frames=(2.6, 0.5))
+        if (r['arm'], r['label_set'], r['placement']) == ('fusion_server', 'all', 'server')}
+    assert near['2.6'][0] == 1 and near['0.5'] == (2, '1.0000') and near['2.6'][1] != '1.0000'
