@@ -787,6 +787,18 @@ def repeated_pano_ids(input_file: Path, prefix_bytes: int) -> tuple:
     return first, repeats, appended, idless
 
 
+def recorded_line_count(record: Dict[str, Any], endpoint: str, band: Optional[str],
+                        label_type: Optional[str]) -> int:
+    """How many lines the record says one campaign sent: the endpoint's own (the default), one
+    of its bands', or one label type's of a multi-type file."""
+    state = (record.get('endpoints') or {}).get(endpoint) or {}
+    if band is not None:
+        state = (state.get('bands') or {}).get(band) or {}
+    elif label_type is not None:
+        state = (state.get('types') or {}).get(label_type) or {}
+    return state.get('submitted_lines') or 0
+
+
 def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
                          record: Dict[str, Any], endpoint_url: str) -> None:
     """Refuse (ValueError) a file that would send one pano twice in a campaign: an unsent line
@@ -810,8 +822,9 @@ def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
             pano_id = pano_id_of(raw) if raw.strip() else None
             if pano_id is None:
                 continue
+            types = where if None in where else record_types(json.loads(raw))
             for t in where:
-                if t is None or t in record_types(json.loads(raw)):
+                if t in types:
                     where[t].setdefault(pano_id, []).append(line_number)
     repeats: Dict[str, list] = {}
     unsent: Dict[Any, list] = {}
@@ -819,7 +832,7 @@ def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
         for pano_id, at in where[t].items():
             pending = [n for n in at[1:] if n not in lines]
             if pending:
-                repeats[pano_id] = at
+                repeats[pano_id] = sorted({*at, *repeats.get(pano_id, [])})
                 unsent.setdefault(t, []).extend(pending)
     if not repeats:
         return
@@ -839,16 +852,15 @@ def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str],
                 continue
             fix += (f" add the line number(s) {', '.join(map(str, sorted(unsent[t])))} to "
                     f"{path.name}, one per line, which marks those copies done unsent;")
-            held = {url: ((st.get('bands') or {}).get(band) if band is not None else
-                          st if t is None else (st.get('types') or {}).get(t)) or {}
-                    for url, st in states.items()}
-            already = held.get(endpoint, {}).get('submitted_lines')
-            if already and any(st.get('submitted_lines') for url, st in held.items()
-                               if url != endpoint):
+            held = {url: recorded_line_count(record, url, band, t) for url in states}
+            already = held.pop(endpoint, 0)
+            if any(held.values()):
                 # _check_lines_state reads extra sidecar lines as another server's.
-                fix += (f" and, as another server is recorded too, raise {endpoint}'s "
-                        f'"submitted_lines" from {already} to {already + len(unsent[t])} in '
-                        f"{submission_record_path(str(input_file)).name};")
+                fix += " and, as another server is recorded too, " + (
+                    f"raise {endpoint}'s \"submitted_lines\" from {already} to "
+                    f"{already + len(unsent[t])} in "
+                    f"{submission_record_path(str(input_file)).name};" if already else
+                    "pass --ignore-submission-guard on that one re-run, once they are added;")
         fix = fix.rstrip(';') + ", then re-run."
     raise ValueError(
         f"{len(repeats)} pano(s) are on more than one line of {input_file.name}: {named}"
@@ -2597,6 +2609,7 @@ def process_jsonl_file(
     sidecar_path = sidecar_path_for(file_path, min_confidence, max_confidence)
     submitted_lines = load_submitted_lines(sidecar_path)
 
+    band = None if max_confidence is None else band_key(min_confidence, max_confidence)
     campaigns = ([(None, submitted_lines, sidecar_path)] if not multi_type else
                  [(t, lines, path) for t, (lines, _, path) in type_states.items()])
     if not dry_run:
@@ -2633,9 +2646,7 @@ def process_jsonl_file(
     # ...and that no pano would go out twice because it is on two lines.
     try:
         check_repeated_panos(
-            input_file, campaigns,
-            None if max_confidence is None else band_key(min_confidence, max_confidence),
-            previous_record, endpoint_url)
+            input_file, campaigns, band, previous_record, endpoint_url)
     except ValueError as e:
         if dry_run:
             print(f"NOTE (dry run, repeated panos): a real run would REFUSE: {e}")
@@ -3047,11 +3058,18 @@ def process_jsonl_file(
 
     # The record is derived from the sidecar and the file, not from this run's tallies, so
     # it is written after any run that landed something - complete, capped, or interrupted -
-    # and never after one that didn't: a run where every POST failed must not create a
-    # record claiming an endpoint that took nothing.
+    # and a run where every POST failed must not create a record claiming an endpoint that
+    # took nothing.
     record_written = False
 
-    if not dry_run and (success_count or (max_confidence is not None and empty_band_count)):
+    # Lines marked by hand, or sent by a run that was killed or could not write the record, are
+    # in the sidecar only. They go into the record too, but only where it already names this
+    # endpoint, and unless the override set aside a refusal (the lines may be another server's).
+    endpoint = canonical_endpoint(endpoint_url)
+    behind = own_record_trusted and endpoint in (previous_record.get('endpoints') or {}) and any(
+        len(lines) > recorded_line_count(previous_record, endpoint, band, t)
+        for t, lines, _ in campaigns)
+    if not dry_run and (success_count or empty_band_count or behind):
         try:
             write_submission_record(
                 record_path, input_file, digest, total_lines, total_bytes,

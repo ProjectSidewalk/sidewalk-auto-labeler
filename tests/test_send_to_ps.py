@@ -2132,6 +2132,16 @@ def test_a_sidecar_line_added_without_its_newline_refuses(tmp_path, monkeypatch,
         assert "PID2" in capsys.readouterr().out
 
 
+def test_a_full_disk_names_the_line_and_hands_over_the_record(tmp_path, monkeypatch, capsys):
+    """Mistake: reporting only one of the two files that a full disk refused."""
+    path = _jsonl(tmp_path, 3)
+    _Disk(monkeypatch, 7, OSError(28, "No space left on device"), full=True)
+    with pytest.raises(ValueError, match=r"Line 2 WAS SENT.* ALSO: .*submission\.json could not"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    out = capsys.readouterr().out
+    assert '"submitted_lines": 2' in out and "Processing complete" not in out
+
+
 def test_a_record_that_cannot_be_written_is_handed_over(tmp_path, monkeypatch, capsys):
     """Mistake: ending with a bare traceback (or "complete") while the only account of what is
     live on which server was lost. A re-run of a finished file never rewrites it."""
@@ -2250,6 +2260,55 @@ def test_a_half_sent_campaign_with_repeats_can_finish(tmp_path, monkeypatch, els
         (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert [p["pano"]["pano_id"] for p in sent] == ["A", "B", "C"]
+
+
+def test_hand_marks_with_nothing_left_to_send_still_reach_the_record(tmp_path, monkeypatch):
+    """Mistake: writing the record only after a POST. A campaign that ends in a repeated pano,
+    marked as the refusal says, stayed at 2 of 3 lines for good, and no band could follow."""
+    path = _repeating(tmp_path, ["A", "B", "A"])
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=2, ignore_guard=True)
+    with open(tmp_path / "results.jsonl.submitted", "a") as f:
+        f.write("3\n")
+    send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 2
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert len(sent) == 2 and _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 3
+
+
+def test_a_complete_sidecar_with_nothing_to_send_claims_no_new_server(tmp_path, monkeypatch):
+    """Mistake: a run that sends nothing crediting the sidecar's lines to whichever server it
+    was pointed at, when no record says where they went."""
+    path = _jsonl(tmp_path, 2)
+    (tmp_path / "results.jsonl.submitted").write_text("1\n2\n")
+    _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert not (tmp_path / "results.jsonl.submission.json").exists()
+
+
+def test_a_band_with_repeats_can_start_beside_another_servers_band(tmp_path, monkeypatch):
+    """Mistake: leaving out the advice where this server holds nothing yet: the lines added by
+    hand were then read as the other server's, and moving the sidecar aside undoes them."""
+    path = _banded_jsonl(tmp_path, 2)
+    path.write_text(path.read_text() + path.read_text().splitlines()[0] + "\n")
+    sent = _capture_posts(monkeypatch)
+    base, band = tmp_path / "results.jsonl.submitted", (
+        tmp_path / "results.jsonl.band-0.3-0.55.submitted")
+    for url in (TEST, PROD):
+        send_to_ps.process_jsonl_file(str(path), url, min_confidence=0.55, ignore_guard=True)
+        base.rename(tmp_path / f"base-{len(sent)}")
+    go = dict(BAND, allow_band_old_server=True)
+    send_to_ps.process_jsonl_file(str(path), TEST, ignore_guard=True, **go)
+    band.rename(tmp_path / "band-test")
+    del sent[:]
+    with pytest.raises(ValueError, match=r"add .* 3 to .*band-0.3-0.55.*another server is recorded "
+                                         r"too, pass --ignore-submission-guard on that one"):
+        send_to_ps.process_jsonl_file(str(path), PROD, **go)
+    band.write_text("3\n")
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True, **go)
+    assert [p["pano"]["pano_id"] for p in sent] == ["PID1"]        # line 2 has nothing in the band
+    state = _read_record(tmp_path)["endpoints"][PROD]["bands"]["0.3-0.55"]
+    assert state["submitted_lines"] == 3
 
 
 def test_repeats_that_were_all_sent_do_not_block_the_rest(tmp_path, monkeypatch):

@@ -273,6 +273,47 @@ def test_a_pano_repeated_in_a_multi_type_file_is_judged_per_type(tmp_path, monke
     assert sent == []
 
 
+def test_the_way_on_from_repeats_is_told_per_type(tmp_path, monkeypatch):
+    """Mistakes: "nothing has been sent, send a copy of the file" when one type was; naming a
+    type that has nothing to mark; giving one type the other's lines or recorded count."""
+    one, two = _two_type_line(1, []), _two_type_line(2, [])
+    xwalk_only = dict(one, label_types=[XWALK], models={XWALK: one["models"][XWALK]})
+    path = tmp_path / "results.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in (one, two, xwalk_only)), encoding="utf-8")
+    sent = _capture(monkeypatch)
+    with pytest.raises(ValueError, match="Nothing has been sent here yet"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    sidecars = {t: tmp_path / f"results.jsonl.type-{t}.submitted" for t in (XWALK, "CurbRamp")}
+
+    # A test server has all of it; here only line 1 of the crosswalks is live.
+    send_to_ps.process_jsonl_file(str(path), "https://test.example/x", ignore_guard=True)
+    sidecars[XWALK].write_text("1\n", encoding="utf-8")
+    sidecars["CurbRamp"].unlink()
+    record_path = tmp_path / "results.jsonl.submission.json"
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    state = json.loads(json.dumps(record["endpoints"]["https://test.example/x"]))
+    state["types"] = {XWALK: dict(state["types"][XWALK], submitted_lines=1)}
+    record["endpoints"][PROD] = dict(state, submitted_lines=9)
+    record_path.write_text(json.dumps(record), encoding="utf-8")
+    del sent[:]
+    with pytest.raises(ValueError) as refusal:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    message = str(refusal.value)
+    assert sent == [] and "Nothing has been sent" not in message and "CurbRamp" not in message
+    assert f"add the line number(s) 3 to {sidecars[XWALK].name}" in message
+    assert '"submitted_lines" from 1 to 2' in message
+
+    # Both types repeated, on different lines: each is told its own, the pano named with all.
+    path.write_text("".join(json.dumps(r) + "\n" for r in (one, xwalk_only, one)), encoding="utf-8")
+    record_path.unlink()
+    with pytest.raises(ValueError) as refusal:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    message = str(refusal.value)
+    assert "MT1 (lines 1, 2, 3)" in message
+    assert f"2, 3 to {sidecars[XWALK].name}" in message
+    assert f"(s) 3 to {sidecars['CurbRamp'].name}" in message
+
+
 def test_a_lost_type_sidecar_is_refused_like_a_lost_sidecar(tmp_path, monkeypatch):
     path = _two_type_file(tmp_path)
     _capture(monkeypatch)
