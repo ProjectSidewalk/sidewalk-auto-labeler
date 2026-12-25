@@ -9,7 +9,7 @@
  * Pure functions (no DOM, tested under node): rsBootstrap, rsResolve, rsQueue, rsReplay,
  * rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
  * the undo stack (rsUndoKey, rsUndoLoad, rsUndoPush, rsUndoPop, rsUndoAction), and
- * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+ * the page's own steps: rsCommit, rsOnStorage, rsKeyTarget, rsCloseDue, rsCloseFocus, rsIsLookKey, rsHeldPitch,
  * and for cards with several photos (views): rsViewDomId, rsStepView, rsHotSpots, rsPinLabel,
  * rsViewerConfig, rsFitBox, and the zoom view's rules: rsZoomLayout, rsZoomFocus, rsCloseView,
  * rsLookStep, rsStepCard, rsZoomSrc; export naming (rsExportName), the Hide decided key (rsUiKey), and
@@ -747,6 +747,16 @@ function rsKeyTarget(f) {
   if (f.zoomOpen) return f.zoomId;
   if (f.zoomId != null) return null;   // shut, but its close steps have not run: focus is on the opener
   return f.focusCardId != null && !f.focusCardHidden ? f.focusCardId : null;
+}
+
+/**
+ * Whether the zoom view's close steps should run now: it is shut and they have not run yet. False once
+ * they have (zoomId is cleared) and when the view is open again, so a late close event does nothing.
+ * @param {{open: boolean, zoomId: string|null}} f
+ * @returns {boolean}
+ */
+function rsCloseDue(f) {
+  return !f.open && f.zoomId != null;
 }
 
 /**
@@ -1952,7 +1962,7 @@ function rsMount(cfg) {
   }
   /** The close steps, once per close; the event calls them too, for a close the browser makes itself. */
   function afterClose() {
-    if (dialog.open || zoomId == null) return;   // open again, or already run
+    if (!rsCloseDue({open: dialog.open, zoomId})) return;
     gen += 1;
     lockOnLoad = false;   // an image that loads after the view closed must not lock the grid (#243 review 3)
     destroyViewer();
@@ -2058,7 +2068,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {rsStateKey, rsEmptyState, rsParse, rsBackup, rsBootstrap, rsResolve, rsQueue, rsReplay,
                     rsUpdate, rsApply, rsView, rsHidePass, rsClickHides, rsUndoKey, rsUndoLoad, rsUndoPush,
                     rsUndoPop, rsUndoAction, rsNextUndecided, rsKeyAction, rsExport, rsOrphans,
-                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseFocus, rsIsLookKey, rsHeldPitch,
+                    rsCommit, rsOnStorage, rsKeyTarget, rsCloseDue, rsCloseFocus, rsIsLookKey, rsHeldPitch,
                     rsViewDomId, rsStepView, rsHotSpots, rsPinLabel, rsViewerConfig, rsFitBox,
                     rsZoomLayout, rsZoomFocus, rsCloseView, rsLookStep, rsExportName, rsUiKey, rsCarryOver,
                     rsLegacyState, rsCarryAtBoot, rsCarryWrites, rsCarryMessage, rsStepCard, rsZoomSrc, rsVerdictInputIgnored,

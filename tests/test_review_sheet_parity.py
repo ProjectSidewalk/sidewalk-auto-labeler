@@ -311,6 +311,9 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     # a failed carry write keeps the state and takes the save-failed path; a failed read says so
     assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
     assert 'Carrying verdicts over from an earlier version of this page failed' in mount
+    # the close steps run as soon as the view shuts, on every path the page takes, and only when due
+    assert mount.count('dialog.close();') == 1 and 'dialog.close();\n    afterClose();' in mount
+    assert 'function afterClose() {\n    if (!rsCloseDue({open: dialog.open, zoomId})) return;' in mount
     # Export at close only if every card is still decided then
     assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
 
