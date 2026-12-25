@@ -2178,7 +2178,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             range_gates: Optional[Dict[str, Optional[float]]] = None,
                             send_gates: Optional[Dict[str, Any]] = None,
                             gate_values: Optional[Dict[str, Dict[str, Any]]] = None,
-                            band_override: Optional[str] = None) -> None:
+                            band_override: Optional[str] = None,
+                            nothing_sent: bool = False) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -2223,6 +2224,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
 
     `band_override` is why a band was refused before --allow-band-old-server let it through
     (check_band_server); it goes on the band's entry as `old_server_override`.
+
+    `nothing_sent`: this run only caught the record up with the sidecar, so the send times stay
+    (position_check.live_positions reads the newest one as the campaign that placed a pano).
     """
     send_gates = send_gates or {}
     gate_values = gate_values or {}
@@ -2231,6 +2235,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
     endpoint = canonical_endpoint(endpoint_url)
     states = dict(previous.get('endpoints') or {})
     state = dict(states.get(endpoint) or {})
+    if nothing_sent:
+        now = state.get('last_submission_utc', now)
     if max_confidence is not None:
         # A band campaign (issue #20) on top of the base one: its own line count and label
         # count under `bands`, recounted from ITS sidecar. Once it covers the whole file the
@@ -3069,7 +3075,8 @@ def process_jsonl_file(
     behind = own_record_trusted and endpoint in (previous_record.get('endpoints') or {}) and any(
         len(lines) > recorded_line_count(previous_record, endpoint, band, t)
         for t, lines, _ in campaigns)
-    if not dry_run and (success_count or empty_band_count or behind):
+    done_now = success_count or empty_band_count
+    if not dry_run and (done_now or behind):
         try:
             write_submission_record(
                 record_path, input_file, digest, total_lines, total_bytes,
@@ -3081,7 +3088,7 @@ def process_jsonl_file(
                  for t, (lines, confidence, _) in type_states.items()},
                 min_confidence_from if multi_type else None,
                 file_types, type_frames, store_note, gates, send_gates, gate_values,
-                band_override)
+                band_override, nothing_sent=not done_now)
             record_written = True
         except RecordNotWritten as e:
             print(e.text, end='')

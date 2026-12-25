@@ -2272,8 +2272,13 @@ def test_hand_marks_with_nothing_left_to_send_still_reach_the_record(tmp_path, m
         f.write("3\n")
     send_to_ps.process_jsonl_file(str(path), PROD, dry_run=True)
     assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 2
+    record = _read_record(tmp_path)                 # an old campaign: the times must not move,
+    record["endpoints"][PROD]["last_submission_utc"] = "2026-09-01T00:00:00Z"   # as nothing did
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
     send_to_ps.process_jsonl_file(str(path), PROD)
-    assert len(sent) == 2 and _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 3
+    state = _read_record(tmp_path)["endpoints"][PROD]
+    assert len(sent) == 2 and state["submitted_lines"] == 3
+    assert state["last_submission_utc"] == "2026-09-01T00:00:00Z"
 
 
 def test_a_complete_sidecar_with_nothing_to_send_claims_no_new_server(tmp_path, monkeypatch):

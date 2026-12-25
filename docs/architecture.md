@@ -652,15 +652,24 @@ whichever endpoint runs next, so backfill the record by hand first.
 A pano on two lines of one file would go out twice, so `check_repeated_panos` refuses an unsent
 line whose pano an earlier line already has (per type, and in a band's own sidecar). A started
 campaign finishes by marking the extra copies done in the sidecar by hand, as the message says.
-`main.py` wrote such files when `already_processed.txt` was lost, and now also counts the panos
-in `results.jsonl` as processed.
+A run that then has nothing to send still brings the record up to date with the sidecar (send
+times unchanged), if the record already names that endpoint. Such files came from a resume that
+read only `already_processed.txt`: `main.resume_ids` (also in `detect_from_store.py` and
+`reinfer.py`) counts the panos in the results file too, and ends or cuts a last line that a kill
+left without its newline.
 
-A line that PS took but the sidecar could not (a full disk) would be sent again by the next
-run, so the sidecar is tried before every POST, and any failed write to it stops the run. If
-the line had already landed, the exit message names it and the sidecar to add it to by hand,
-and the record counts it, so a re-run refuses until that is done. A sidecar whose last line
-has no newline is refused: `12` may be the start of `123`. If the record cannot be written, its
-text is printed to be saved by hand, since a re-run with nothing left to send never writes it.
+**The line in flight.** Before each POST the line's number goes into the sidecar as `12?`,
+synced to disk; after the 200 the `?` is overwritten with a newline, which needs no new space
+(`append_to_sidecar`, `settle`); a POST with no 200 removes the mark. So a full disk stops the
+run before anything is sent, and after a failed write, a kill or a Ctrl-C the mark names the one
+line that may be live. `check_sidecar_settled` then refuses, names the line and its pano, and
+says how to check the server and what to write; `--ignore-submission-guard` does not cover it.
+Older code fails on such a line instead of skipping it, and a finished sidecar holds only
+numbers. A last line with no newline is refused too: `12` may be the start of `123`. The record
+is written at the end; if it cannot be, its text is printed to be saved by hand. Not covered: a
+POST that gets no answer in any of its attempts counts as not sent, as before (the run prints
+the line), and only a server from v11.19.0 on refuses the repeat if it had landed.
+
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
 the number the sidecar holds for it. `append_check` proves that byte-for-byte — the record's
