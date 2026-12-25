@@ -3,6 +3,7 @@ picked, and `send_to_ps.py --one-per-crossing` never lets grouped and ungrouped 
 groupings, meet in one town. No network, no GPU."""
 import gzip
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -470,6 +471,31 @@ def test_a_file_is_not_its_own_neighbour_under_another_spelling(town, server, tm
         pytest.skip('case-sensitive disk')
     _send(path, limit=2, **GROUPED)
     _send(other, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('suffix', ['submitted', 'submission.json'])
+def test_a_hard_link_to_the_files_own_state_is_not_a_neighbour(town, server, tmp_path, suffix):
+    """The same rule on any disk. `zzz` sorts last, so the search returns that name."""
+    path = town()
+    _send(path, limit=2, **GROUPED)
+    (tmp_path / 'runs' / 'zzz').mkdir()
+    os.link(f'{path}.{suffix}', tmp_path / 'runs' / 'zzz' / f'results.jsonl.{suffix}')
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='needs a folder it cannot list')
+def test_a_run_folder_that_cannot_be_listed_stops_a_grouped_send(town, server, tmp_path, capsys):
+    path, shut = town(), tmp_path / 'runs' / 'shut'
+    shut.mkdir(mode=0)
+    try:
+        _refused(path, 'runs/shut cannot be read', **GROUPED)
+        assert server.posts == []
+        _send(path, ignore_guard=True, **GROUPED)
+    finally:
+        shut.chmod(0o700)
+    assert 'runs/shut cannot be read' in capsys.readouterr().out
     server.holds_exactly(path)
 
 
