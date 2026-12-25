@@ -835,23 +835,30 @@ def recorded_line_count(record: Dict[str, Any], endpoint: str, band: Optional[st
     return state.get('submitted_lines') or 0
 
 
-def whose_lines(sidecar_path: Path, record_path: Path, held: int, already: int, campaign: str,
-                endpoint: str, elsewhere: list) -> str:
-    """The refusal for a sidecar with more lines than its endpoint is recorded to have, while
-    another endpoint has a count. The sidecar does not say where a line went: a person has to,
-    and the wrong answer either sends live lines again or never sends some."""
+class UnclaimedLines(ValueError):
+    """A sidecar with more lines than its endpoint is recorded to have, while another endpoint
+    has a count, and nothing else wrong. The sidecar does not say where a line went, so a person
+    has to: --ignore-submission-guard on this refusal means "to this endpoint", and the run then
+    credits them. `credit` = {the record field that is behind: "from N to M"}."""
+
+    def __init__(self, message: str, credit: Dict[str, str]):
+        super().__init__(message)
+        self.credit = credit
+
+
+def unclaimed_lines(sidecar_path: Path, record_path: Path, held: int, already: int, endpoint: str,
+                    elsewhere: list, field: str, campaign: str = "") -> UnclaimedLines:
     others = ', '.join(elsewhere)
-    return (
+    return UnclaimedLines(
         f"{sidecar_path.name} holds {held} line(s) but {record_path.name} says only {already} "
         f"{campaign}went to {endpoint}, and {others} has a count too. If the other lines went to "
         f"{endpoint} (a run there was killed), or you added them by hand as a refusal said, leave "
-        f"the sidecar where it is and "
-        + (f"raise {endpoint}'s \"submitted_lines\" from {already} to {held} in "
-           f"{record_path.name}, then re-run" if already else
-           "pass --ignore-submission-guard on this one run, which sends only the rest")
-        + f". If they went to {others}, they would never reach this server: move the sidecar "
-          f"aside (e.g. rename it {sidecar_path.name}.staging), so that {endpoint} starts from "
-          f"line 1; the record keeps the other count.")
+        f"the sidecar where it is (moving it would send them again) and, with the options they "
+        f"were sent with, pass --ignore-submission-guard on this one run, which sends only the "
+        f"rest and raises \"{field}\" of {endpoint} in {record_path.name} from {already} to "
+        f"cover them. If they went to {others}, they would never reach this server: move the "
+        f"sidecar aside (e.g. rename it {sidecar_path.name}.staging), so that {endpoint} starts "
+        f"from line 1; the record keeps the other count.", {field: f"from {already} to {held}"})
 
 
 def check_repeated_panos(input_file: Path, campaigns: list, band: Optional[str]) -> None:
@@ -1138,19 +1145,28 @@ def check_resume_state(record: Dict[str, Any], digest: str, submitted_lines: Set
             f"types (issue #168). Code before #168 would have sent every type there under one "
             f"label type; check what is live on that server before going on. "
             f"--ignore-submission-guard overrides.")
+    unclaimed = []
     for label_type, (lines, confidence, path) in sorted(types.items()):
         view = {url: (st.get('types') or {}).get(label_type) or {} for url, st in states.items()}
-        _check_lines_state(view, endpoint, lines, confidence, input_file, record, record_path,
-                           path, total_lines)
+        try:
+            _check_lines_state(view, endpoint, lines, confidence, input_file, record, record_path,
+                               path, total_lines, f"types.{label_type}.submitted_lines")
+        except UnclaimedLines as e:
+            unclaimed.append(e)       # only once no type has another refusal
+    if unclaimed:
+        raise UnclaimedLines(" ALSO: ".join(map(str, unclaimed)),
+                             {k: v for e in unclaimed for k, v in e.credit.items()})
     return append_note
 
 
 def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: Set[int],
                        min_confidence: float, input_file: Path, record: Dict[str, Any],
-                       record_path: Path, sidecar_path: Path, total_lines: int) -> None:
+                       record_path: Path, sidecar_path: Path, total_lines: int,
+                       field: str = 'submitted_lines') -> None:
     """check_resume_state's per-campaign checks: the sidecar at `sidecar_path` against
     `states`, a {endpoint: state} view of one campaign (the endpoint entries themselves for
-    a single-type file; each endpoint's `types[T]` for type T of a multi-type one)."""
+    a single-type file; each endpoint's `types[T]` for type T of a multi-type one). `field` is
+    where the endpoint's entry keeps this campaign's line count."""
     already = states.get(endpoint, {}).get('submitted_lines', 0)
     if already > len(submitted_lines):
         # Judged against the file as it is NOW, not as the record found it: a run that was
@@ -1183,15 +1199,6 @@ def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: S
             f"{len(submitted_lines)}. " + detail + "--ignore-submission-guard overrides."
         )
 
-    # More sidecar lines than this endpoint is recorded to have, while another endpoint has
-    # a count: those extra lines went there, or a run here was killed before it wrote the
-    # record. (`already` is 0 for an endpoint the record has never seen.)
-    elsewhere = sorted(url for url, state in states.items()
-                       if url != endpoint and state.get('submitted_lines'))
-    if len(submitted_lines) > already and elsewhere:
-        raise ValueError(whose_lines(sidecar_path, record_path, len(submitted_lines), already, "",
-                                     endpoint, elsewhere))
-
     recorded_confidence = states.get(endpoint, {}).get('min_confidence')
     if recorded_confidence is not None and recorded_confidence != min_confidence:
         # The band route only exists DOWNWARD: a band adds the labels between a lower
@@ -1213,6 +1220,16 @@ def _check_lines_state(states: Dict[str, Any], endpoint: str, submitted_lines: S
             f"one threshold's labels, and the record can only count at one. Use "
             f"--min-confidence {recorded_confidence}; {route} --ignore-submission-guard overrides."
         )
+
+    # More sidecar lines than this endpoint is recorded to have, while another endpoint has
+    # a count: those extra lines went there, or a run here was killed before it wrote the
+    # record. (`already` is 0 for an endpoint the record has never seen.) Last, because the
+    # override of this one is an answer (UnclaimedLines), not a bypass of another refusal.
+    elsewhere = sorted(url for url, state in states.items()
+                       if url != endpoint and state.get('submitted_lines'))
+    if len(submitted_lines) > already and elsewhere:
+        raise unclaimed_lines(sidecar_path, record_path, len(submitted_lines), already, endpoint,
+                              elsewhere, field)
 
 
 def check_band_server(min_confidence: float, max_confidence: float) -> None:
@@ -1366,8 +1383,8 @@ def check_band_state(record: Dict[str, Any], digest: str, band_lines: Set[int],
                        if url != endpoint and ((st.get('bands') or {}).get(key) or {})
                        .get('submitted_lines'))
     if len(band_lines) > already and elsewhere:
-        raise ValueError(whose_lines(sidecar_path, record_path, len(band_lines), already,
-                                     f"of the {key} band ", endpoint, elsewhere))
+        raise unclaimed_lines(sidecar_path, record_path, len(band_lines), already, endpoint,
+                              elsewhere, f"bands.{key}.submitted_lines", f"of the {key} band ")
 
 
 def _gate_text(gate: Optional[float]) -> str:
@@ -2209,7 +2226,8 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
                             send_gates: Optional[Dict[str, Any]] = None,
                             gate_values: Optional[Dict[str, Dict[str, Any]]] = None,
                             band_override: Optional[str] = None,
-                            sent_types: Optional[set] = None) -> None:
+                            sent_types: Optional[set] = None,
+                            credit: Optional[Dict[str, str]] = None) -> None:
     """Record what went where, so a campaign survives the loss of its sidecar.
 
     One entry per endpoint - a campaign legitimately hits a test instance before prod, and
@@ -2257,7 +2275,11 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
 
     `sent_types` are the types this run sent (None = all). The others were only caught up with
     their sidecars, so their send times stay: position_check.live_positions reads the newest
-    one as the campaign that placed a pano.
+    one as the campaign that placed a pano. An entry that had none gets this run's time, the
+    latest its lines can have been sent.
+
+    `credit` (UnclaimedLines.credit) says which counts hold lines that a person, not a run,
+    says went to this endpoint; it goes on the endpoint's entry as `credited_by_hand`.
     """
     send_gates = send_gates or {}
     gate_values = gate_values or {}
@@ -2410,6 +2432,9 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         # in this city move on that date?" is answerable from git.
         state["reposition_live_city"] = {"overridden": True, "reason": live_override,
                                          "at_utc": now}
+    if credit:
+        state["credited_by_hand"] = {**(state.get("credited_by_hand") or {}), **credit,
+                                     "at_utc": now}
     states[endpoint] = state
     record = {
         "input_file": input_file.name,
@@ -2669,6 +2694,7 @@ def process_jsonl_file(
     previous_record: Dict[str, Any] = {}
     append_note: Optional[str] = None
     own_record_trusted = True   # False once --ignore-submission-guard overrode a refusal
+    credit: Dict[str, str] = {}   # lines the override says went to this endpoint
     try:
         if not dry_run:
             previous_record = load_submission_record(record_path)
@@ -2686,6 +2712,7 @@ def process_jsonl_file(
             raise
         print(f"WARNING (--ignore-submission-guard): {e}")
         own_record_trusted = False
+        credit = getattr(e, 'credit', {})
 
     # ...and that no pano would go out twice because it is on two lines.
     try:
@@ -2695,6 +2722,9 @@ def process_jsonl_file(
             print(f"NOTE (dry run, repeated panos): a real run would REFUSE: {e}")
         elif not ignore_guard:
             raise
+        elif credit:   # the refusal above asked for the flag: that is no word on this one
+            raise ValueError(f"{e} Not on this run, where it answers whose the sidecar's lines "
+                             f"are: mark the copies.") from e
         else:
             print(f"WARNING (--ignore-submission-guard): {e}")
 
@@ -3115,11 +3145,12 @@ def process_jsonl_file(
     # Lines marked by hand, or sent by a run that was killed or could not write the record, are
     # in the sidecar only. They go into the record too, but only where it already names this
     # endpoint, and unless the override set aside a refusal (the lines may be another server's).
+    # When that refusal asked whose the lines are, the override is the answer: `credit`.
     endpoint = canonical_endpoint(endpoint_url)
     behind = own_record_trusted and endpoint in (previous_record.get('endpoints') or {}) and any(
         len(lines) > recorded_line_count(previous_record, endpoint, band, t)
         for t, lines, _ in campaigns)
-    if not dry_run and (sent_types or behind):
+    if not dry_run and (sent_types or behind or credit):
         try:
             write_submission_record(
                 record_path, input_file, digest, total_lines, total_bytes,
@@ -3131,8 +3162,11 @@ def process_jsonl_file(
                  for t, (lines, confidence, _) in type_states.items()},
                 min_confidence_from if multi_type else None,
                 file_types, type_frames, store_note, gates, send_gates, gate_values,
-                band_override, sent_types=sent_types)
+                band_override, sent_types=sent_types, credit=credit)
             record_written = True
+            for field, change in credit.items():
+                print(f"Credited to {endpoint} on your word: {field} {change}. If that was wrong, "
+                      f"undo it in {record_path.name} before the next run.")
         except RecordNotWritten as e:
             print(e.text, end='')
             record_stop = (

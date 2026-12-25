@@ -1132,9 +1132,14 @@ def test_guard_refuses_a_sidecar_that_outgrew_this_endpoint(tmp_path, monkeypatc
         send_to_ps.process_jsonl_file(str(path), PROD)
     assert sent == []
 
-    # The override sends only the remainder (nothing here) and the message says so.
+    # The override sends only the remainder (nothing here) and takes the lines as prod's, as the
+    # message says. Here that is wrong, and the record holds what undoing it needs.
     send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
-    assert sent == []
+    record = _read_record(tmp_path)
+    assert sent == [] and record["endpoints"][PROD]["credited_by_hand"]["submitted_lines"] == (
+        "from 2 to 5")
+    record["endpoints"][PROD]["submitted_lines"] = 2
+    (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
 
     # Restoring prod's own sidecar is an ordinary resume.
     (tmp_path / "results.jsonl.submitted.prod").replace(tmp_path / "results.jsonl.submitted")
@@ -2396,19 +2401,61 @@ def test_settling_a_mark_beside_another_server_sends_each_pano_once(tmp_path, mo
     sidecar.write_text("1\n2\n" if landed else "1\n")
     kw = {}
     if len(live) > pilot:
-        advice = (f'"submitted_lines" from {pilot} to {len(live)} in' if pilot else
-                  "leave the sidecar where it is and pass --ignore-submission-guard")
-        with pytest.raises(ValueError, match=advice):
+        with pytest.raises(ValueError, match="leave the sidecar where it is .*pass --ignore-submission"
+                                             f'-guard .*raises "submitted_lines" .*from {pilot} to'):
             send_to_ps.process_jsonl_file(str(path), PROD)
-        if pilot:
-            record = _read_record(tmp_path)
-            record["endpoints"][PROD]["submitted_lines"] = len(live)
-            (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
-        else:
-            kw = {"ignore_guard": True}
+        kw = {"ignore_guard": True}
     send_to_ps.process_jsonl_file(str(path), PROD, **kw)
     assert live + [p["pano"]["pano_id"] for p in sent] == ["PID1", "PID2", "PID3"]
     assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 3
+
+
+def test_the_override_credits_lines_that_are_all_in_the_sidecar(tmp_path, monkeypatch, capsys):
+    """Mistake: an override run with nothing left to send that writes no record, so the same
+    refusal comes back for good and the finished campaign is in no record of this server."""
+    path, sidecar = _jsonl(tmp_path, 3), tmp_path / "results.jsonl.submitted"
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), TEST)
+    test_state = _read_record(tmp_path)["endpoints"][TEST]
+    del sent[:]                              # 1 and 2 landed on PROD, 3 was settled by hand
+    with pytest.raises(ValueError, match="says only 0 went to"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert PROD not in _read_record(tmp_path)["endpoints"]
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    assert "on your word: submitted_lines from 0 to 3" in capsys.readouterr().out
+    states = _read_record(tmp_path)["endpoints"]
+    assert states[TEST] == test_state
+    assert (states[PROD]["submitted_lines"], states[PROD]["labels_submitted"]) == (3, 3)
+    assert states[PROD]["credited_by_hand"]["submitted_lines"] == "from 0 to 3"
+    assert [c["lines"] for c in position_check.campaigns_for(tmp_path, PROD)[0]] == [3]
+    send_to_ps.process_jsonl_file(str(path), PROD)          # and no refusal any more
+    assert sent == [] and sidecar.read_text() == "1\n2\n3\n"
+    assert _read_record(tmp_path)["endpoints"] == states
+
+
+def test_the_override_credits_nothing_behind_another_refusal(tmp_path, monkeypatch):
+    """Mistakes: reading an override of ANOTHER refusal (here the threshold) as an answer to
+    whose the lines are; and one that answers it also sending a repeated pano twice."""
+    path, sidecar = _jsonl(tmp_path, 3), tmp_path / "results.jsonl.submitted"
+    sent = _capture_posts(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), TEST)
+    sidecar.unlink()
+    send_to_ps.process_jsonl_file(str(path), PROD, limit=1)
+    sidecar.write_text("1\n2\n3\n")
+    before = _read_record(tmp_path)
+    with pytest.raises(ValueError, match="holds labels down to"):
+        send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.2)
+    send_to_ps.process_jsonl_file(str(path), PROD, min_confidence=0.2, ignore_guard=True)
+    assert _read_record(tmp_path) == before
+
+    (tmp_path / "twice").mkdir()
+    path = _repeating(tmp_path / "twice", ["A", "B", "A"])
+    send_to_ps.process_jsonl_file(str(path), TEST, ignore_guard=True)
+    Path(f"{path}.submitted").write_text("1\n")                    # killed on PROD, older code
+    del sent[:]
+    with pytest.raises(ValueError, match=r"add the line number\(s\) 3 .*Not on this run"):
+        send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    assert sent == []
 
 
 def test_a_mark_says_what_to_look_for(tmp_path, monkeypatch):
@@ -2635,12 +2682,9 @@ def test_a_half_sent_campaign_with_repeats_can_finish(tmp_path, monkeypatch, els
     with open(tmp_path / "results.jsonl.submitted", "a") as f:
         f.write("3\n5\n")
     if elsewhere:
-        with pytest.raises(ValueError, match='raise .* "submitted_lines" from 1 to 3 in'):
+        with pytest.raises(ValueError, match="you added them by hand as a refusal said"):
             send_to_ps.process_jsonl_file(str(path), PROD)
-        record = _read_record(tmp_path)
-        record["endpoints"][PROD]["submitted_lines"] = 3
-        (tmp_path / "results.jsonl.submission.json").write_text(json.dumps(record))
-    send_to_ps.process_jsonl_file(str(path), PROD)
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=elsewhere)
     assert [p["pano"]["pano_id"] for p in sent] == ["A", "B", "C"]
 
 
@@ -2716,8 +2760,9 @@ def test_a_band_with_repeats_can_start_beside_another_servers_band(tmp_path, mon
     with pytest.raises(ValueError, match=r"add .* 3 to .*band-0.3-0.55"):
         send_to_ps.process_jsonl_file(str(path), PROD, **go)
     band.write_text("3\n")
-    with pytest.raises(ValueError, match="you added them by hand .*where it is and pass "
-                                         "--ignore-submission-guard on this one run"):
+    with pytest.raises(ValueError, match="you added them by hand .*where it is .*pass "
+                                         "--ignore-submission-guard on this one run.*raises "
+                                         '"bands.0.3-0.55.submitted_lines" of'):
         send_to_ps.process_jsonl_file(str(path), PROD, **go)
     send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True, **go)
     assert [p["pano"]["pano_id"] for p in sent] == ["PID1"]        # line 2 has nothing in the band

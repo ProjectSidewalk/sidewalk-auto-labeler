@@ -308,7 +308,8 @@ def test_the_way_on_from_repeats_is_told_per_type(tmp_path, monkeypatch):
     assert sent == [] and "Nothing has been sent" not in message and "CurbRamp" not in message
     assert f"add the line number(s) 3 to {sidecars[XWALK].name}" in message
     sidecars[XWALK].write_text("1\n3\n", encoding="utf-8")
-    with pytest.raises(ValueError, match='"submitted_lines" from 1 to 2 in'):   # this type's count
+    field = f"types.{XWALK}.submitted_lines"                                 # this type's count
+    with pytest.raises(ValueError, match=f'raises "{field}" of .* from 1 to'):
         send_to_ps.process_jsonl_file(str(path), PROD)
     sidecars[XWALK].write_text("1\n", encoding="utf-8")
 
@@ -573,6 +574,29 @@ def test_test_then_prod_with_type_sidecars_left_in_place_is_refused(tmp_path, mo
         p.rename(p.with_name(p.name + ".staging"))
     send_to_ps.process_jsonl_file(str(path), PROD)
     assert len(sent) == 4
+
+
+def test_the_override_credits_each_types_own_count(tmp_path, monkeypatch):
+    """Mistakes: naming a count that does not clear the refusal, or only the first type's; and
+    a credit while another type has a refusal of its own, which the override would hide."""
+    path = _two_type_file(tmp_path)
+    _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), TEST)        # the sidecars stay: read as PROD's
+    fields = [f"types.{t}.submitted_lines" for t in (XWALK, "CurbRamp")]
+    with pytest.raises(ValueError, match=f'"{fields[0]}" of .* ALSO: .*"{fields[1]}" of'):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    sent = _capture(monkeypatch)
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    state = _state(tmp_path)
+    assert sent == [] and {t: e["submitted_lines"] for t, e in state["types"].items()} == {
+        XWALK: 2, "CurbRamp": 2}
+    assert [state["credited_by_hand"][f] for f in fields] == ["from 0 to 2"] * 2
+    send_to_ps.process_jsonl_file(str(path), PROD)                          # refuses no more
+
+    _rewrite_state(tmp_path, PROD, lambda st: st["types"][XWALK].update(submitted_lines=1))
+    (tmp_path / "results.jsonl.type-CurbRamp.submitted").write_text("1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="type-CurbRamp.submitted accounts for only 1"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
 
 
 def test_an_interrupt_between_two_types_resumes_with_the_missing_pair(tmp_path, monkeypatch):

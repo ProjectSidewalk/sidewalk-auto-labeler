@@ -669,16 +669,25 @@ reads as a number). The POST then has one of three outcomes:
   other error): the mark stays and the run stops. So a server outage in the middle of a POST
   stops the run; a server that refuses every connection does not.
 
-A full disk therefore stops the run before anything is sent, and after a failed write, a kill, a
-Ctrl-C or an unknown outcome the mark names the one line that may be live. `check_sidecar_settled`
-then refuses, names the line, its pano, the label type (and band) and how many labels to look for
-on the server, and says what to write; `--ignore-submission-guard` does not cover it. It refuses
-any other line that is not a number too, such as a last `12` with no newline, which may be the
-start of `123`. Older code fails on a mark instead of skipping it, and a finished sidecar holds
-only numbers. The record counts a line once its mark is settled, and is written at the end; if it
-cannot be, its text is printed to be saved by hand. Beside another recorded server, lines the
-record does not have yet are refused until a person says whose they are (`whose_lines`): raise the
-count if they are this server's, move the sidecar aside if they are the other's.
+Not covered: a server older than v11.19.0 can still get a pano twice inside one send, when an
+attempt is saved, its answer is lost, and the retry is saved too. A newer one answers the retry
+with a 409, which is read as saved.
+
+A full disk therefore stops the run before anything is sent, and after a failed write, a kill,
+a Ctrl-C or an unknown outcome the mark names the one line that may be live.
+`check_sidecar_settled` then refuses, names the line, its pano, the label type (and band) and
+how many labels to look for on the server, and says what to write; `--ignore-submission-guard`
+does not cover it. It refuses any other line that is not a number too, such as a last `12`
+with no newline, which may be the start of `123`. Older code fails on a mark instead of
+skipping it, and a finished sidecar holds only numbers. The record counts a line once its mark
+is settled, and is written at the end; if it cannot be, its text is printed to be saved by
+hand. Beside another recorded server, lines the record does not have yet are refused until a
+person says whose they are (`UnclaimedLines`, always the last refusal of that guard). The
+other server's: move the sidecar aside. This server's: leave it, and pass
+`--ignore-submission-guard` on one run. That run sends only the rest and credits the lines in
+the record, also when nothing is left to send. The entry's `credited_by_hand` then says which
+count (`types.<T>.submitted_lines`, `bands.<key>.submitted_lines`) went from what to what, and
+when. An entry that had no send time gets that run's, the latest its lines can have been sent.
 
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
