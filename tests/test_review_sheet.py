@@ -474,6 +474,9 @@ assert.equal(rs.rsKeyTarget({zoomOpen: true, zoomId: 'z', focusCardId: 'a', focu
 assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: 'a', focusCardHidden: false}), 'a');
 assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: 'a', focusCardHidden: true}), null);
 assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: null, focusCardId: null, focusCardHidden: false}), null);
+// The zoom view is shut but its close event has not run: focus is still on the card that opened it, so a
+// digit pressed now must not re-rate that card.
+assert.equal(rs.rsKeyTarget({zoomOpen: false, zoomId: 'z', focusCardId: 'a', focusCardHidden: false}), null);
 // close focus (R3): Export only after the last rating, not on closing a re-opened card
 const all = rs.rsApply(rs.rsApply(rs.rsEmptyState(), lvl('a')), lvl('b'));
 assert.equal(rs.rsCloseFocus('a', false, all, ['a', 'b'], new Set()), 'open-a');
