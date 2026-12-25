@@ -57,9 +57,8 @@ Exit status 1 when any sequence with >= --min-sequence panos is flagged, so a de
 script can gate on it. Streets come from Overpass once and are cached beside the run
 (osm_streets.json; a partial or errored answer is never cached). Stdlib only, like geo.py,
 except the GPS timing report (gps_lag.py), which needs numpy and is recorded as not run
-without it. That report gates nothing (docs/position-timing.md). Neither does the last one,
-contributor_offset.py (numpy too): how far ALONG the street each contributor's labels sit from
-OpenStreetMap crossings, for Mapillary and Panoramax (docs/contributor-offset.md).
+without it. That report gates nothing (docs/position-timing.md), and neither does the last one,
+contributor_offset.py (numpy too; docs/contributor-offset.md).
 
 `--results FILE` checks another results file against the run's area and streets — the
 way to confirm a scripts/reposition.py output before it is submitted, without swapping
@@ -132,6 +131,8 @@ MAX_IQR_RATIO = 1.5          # ...and when its cross-track spread is not more th
 TIMING_RULE = 'gps-lag-v1 (proposed)'
 MAX_LAG_S = 0.5              # 5 m at 10 m/s. Size, not significance: Juneau's 0.04 s "excludes 0"
 MAX_LAG_MOVE_M = 3.0         # ...and undoing it moves the median pano, as submitted, at least this far
+OFFSET_RULE = 'crossing-offset-v2 (report only)'   # contributor_offset.py; a report under another rule is redone
+OFFSET_SOURCES = ('mapillary', 'panoramax')
 MIN_PRINT_SHARE = 0.05       # smaller contributors are counted together in the printed summary
 HIST_HALF_WIDTH_M = 25   # signed-offset histograms cover [-25, 25) in 1 m bins
 
@@ -1506,62 +1507,73 @@ def print_timing(timing):
         print(f"   {len(small)} smaller contributor(s) ({panos} panos): {tally(small, panos)}; details in the JSON")
 
 
-# --------------------------------------------------------------------------- along the street, by contributor
-def write_check(path, result):
-    """Atomic, because the check is written twice: a kill during the second write must not lose the first."""
+def write_check(path, value):
+    """Atomic: the check is written a second time, and a kill then must not lose the first."""
     tmp = Path(path).with_suffix('.json.tmp')
-    tmp.write_text(json.dumps(result, indent=1), encoding='utf-8')
+    tmp.write_text(json.dumps(value, indent=1), encoding='utf-8')
     os.replace(tmp, path)
 
 
 def add_contributor_offset(run_dir, results_path, result, loaded=None):
-    """Fill `contributor_offset` in an already written position_check.json, if it is missing, failed or from
-    another rule. Reported only: it changes no verdict, and no failure here can cost the street check."""
+    """Add contributor_offset.run's report to a position_check.json already on disk, unless it has one under this
+    rule. It gates nothing, and nothing that fails here can cost the street check."""
+    if (result.get('imagery_source') not in OFFSET_SOURCES
+            or (result.get('contributor_offset') or {}).get('rule') == OFFSET_RULE):
+        return result
     try:
         import contributor_offset
-        old = result.get('contributor_offset')
-        if result.get('imagery_source') not in contributor_offset.SOURCES or (
-                old and old.get('rule') == contributor_offset.RULE):   # a failed report carries no rule
-            return result
-        if loaded is None:
-            loaded = (*load_run(run_dir, results_path), None)
-        _manifest, area, records, streets = loaded
+        area, records, streets = loaded or (*load_run(run_dir, results_path)[1:], None)
         streets = streets or load_or_fetch_streets(Path(run_dir), area)[0]
-        report = contributor_offset.run(run_dir, area, records, streets)
+        result['contributor_offset'] = contributor_offset.run(run_dir, area, records, streets)
     except (Exception, SystemExit) as exc:   # noqa: BLE001 (odd metadata, Overpass, no numpy)
-        report = {'error': f'{type(exc).__name__}: {exc}', 'contributors': []}
-    result['contributor_offset'] = report
-    write_check(check_path_for(results_path), result)
-    print('\n' + '\n'.join(_offset_lines(report)))
+        result['contributor_offset'] = {'error': f'{type(exc).__name__}: {exc}'}
+    try:
+        write_check(check_path_for(results_path), result)
+    except OSError as exc:
+        print(f'!! the report below could not be stored: {exc}')
+    print('\n'.join(offset_lines(result['contributor_offset'])))
     return result
 
 
-def _offset_lines(report):
-    if report.get('error'):   # contributor_offset itself may be what failed to import
-        return [f"Position along the street, by contributor: NOT RUN, {report['error']}"]
-    import contributor_offset
-    return contributor_offset.lines(report)
+def offset_lines(report):
+    head = 'Position along the street, by contributor (against OSM crossings; reported, blocks nothing)'
+    if report.get('error') or report.get('reason'):
+        return [f"{head}: {'NOT RUN' if report.get('error') else 'CANNOT CHECK'}, {report.get('error') or report['reason']}"]
+    rows = report['contributors']
+    total = sum(r['curb_ramps'] for r in rows) or 1
+    unread = sum(r['curb_ramps'] for r in rows if r['verdict'] == 'cannot_check')
+    out = [f"{head}: {report['crossings']} crossings; {unread / total:.0%} of the curb ramps cannot be checked"]
+    if report['detector'] != registry.CURB_RAMP:
+        out[0] += f". Read from {report['detector']} at {report['confidence']:g}, much less tested here than the released detector"
+    small = [r for r in rows if r['verdict'] != 'look' and r['curb_ramps'] < MIN_PRINT_SHARE * total]
+    for r in rows:
+        who = f"contributor {r['row']} ({r['panos']} panos, e.g. sequence {r['largest_sequence']})"
+        value = f"{r['offset_m']:+g} m ({r['ci'][0]:g} to {r['ci'][1]:g}), {r['crossings']} crossings" if r['ci'] else ''
+        if r['verdict'] == 'look':
+            out.append(f"!! LOOK AT {who}: labels read as {r['reason']}, {value}. A person should look before this is sent.")
+        elif r not in small:
+            out.append(f"   {who}: " + (f'no offset over 3 m found, {value}. Not a clearance.' if r['verdict'] == 'none_found'
+                                        else f"cannot check, {r['reason']}{': ' * bool(value)}{value}"))
+    return out + [f'   {len(small)} smaller contributor(s) with nothing to look at; details in the JSON'] * bool(small)
 
 
-def offset_warning(results_path, source, digest=None):
-    """Lines for send_to_ps.py to print before a Mapillary or Panoramax send: what the contributor offset
-    report says, or that there is none for this exact file. Never raises, never refuses."""
-    if source not in ('mapillary', 'panoramax'):
+def offset_warning(results_path, source, digest):
+    """What send_to_ps.py prints: the report on this exact file under this rule, or that there is none."""
+    if source not in OFFSET_SOURCES:
         return []
-    missing = 'WARNING: position along the street was NOT CHECKED for this file'
     try:
-        check, reason = load_check(results_path)
-        if check is None:
-            return [f'{missing}: {reason}']
-        if check.get('results_sha256') != (digest or file_sha256(results_path)):
-            return [f'{missing}: the file changed after {check_path_for(results_path).name} was written']
-        report = check.get('contributor_offset')
-        if not report:
-            return [f'{missing}: {check_path_for(results_path).name} has no contributor_offset; '
-                    f'run scripts/position_check.py again']
-        return _offset_lines(report)
+        check, why = load_check(results_path)
+        report = (check or {}).get('contributor_offset') or {}
+        if check and check.get('results_sha256') != digest:
+            why = 'the file changed after its position check'
+        elif check and report.get('rule') != OFFSET_RULE:
+            why = report.get('error') or 'its position check has no such report under the current rule'
+        if not why:
+            return offset_lines(report)
     except Exception as exc:   # noqa: BLE001 (a warning must not stop a send)
-        return [f'{missing}: {type(exc).__name__}: {exc}']
+        why = f'{type(exc).__name__}: {exc}'
+    return [f'WARNING: position along the street was NOT CHECKED for this file: {why}. '
+            f'scripts/position_check.py adds it.']
 
 
 def main(argv=None):
@@ -1651,9 +1663,8 @@ def run_check(run_dir, results_path=None, threshold_m=GROSS_OFF_STREET_M, min_se
         out_html = report_path_for(results_path)
         write_report(data, out_html)
         print(f"-> wrote {out_html} ({out_html.stat().st_size // 1024} KB, self-contained)")
-    # Last, and after everything the send gate needs is on disk: it may wait on Overpass.
-    add_contributor_offset(run_dir, results_path, result, (manifest, area, records, osm_payload))
-    return result
+    # Last, with everything the send gate needs on disk: it may wait on Overpass.
+    return add_contributor_offset(run_dir, results_path, result, (area, records, osm_payload))
 
 
 if __name__ == '__main__':

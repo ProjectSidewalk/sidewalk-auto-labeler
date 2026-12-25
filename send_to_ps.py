@@ -2598,7 +2598,7 @@ def process_jsonl_file(
         # The record must say the gate was bypassed, and why — otherwise an overridden
         # Mapillary campaign is indistinguishable from an ungated GSV one.
         position_state = {'overridden': True, 'reason': str(e)}
-    # Reported, never refused: contributors whose labels sit too far along the street.
+    # Reported, never refused: contributors whose labels read as off along the street.
     for line in position_check.offset_warning(input_file, first_pano_source(input_file), digest):
         print(line)
 
