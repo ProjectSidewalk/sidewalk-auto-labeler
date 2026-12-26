@@ -954,8 +954,8 @@ def test_guard_refuses_an_unreadable_record(tmp_path, monkeypatch):
             send_to_ps.process_jsonl_file(str(path), PROD)
         assert sent == []
 
-    # The override starts a fresh record rather than crashing.
-    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True)
+    # The overrides start a fresh record rather than crashing.
+    send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=True, allow_mixed_precision=True)
     assert len(sent) == 3
     assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 3
 

@@ -1042,8 +1042,8 @@ def load_submission_record(record_path: Path) -> Dict[str, Any]:
             f"what is already live on a server, so it can't be treated as 'nothing was sent'. "
             f"Repair it (a merge conflict, a truncated write, or a record from before the "
             f"per-endpoint format - `git show HEAD:{record_path.as_posix()}` recovers the "
-            f"committed copy) or, for a case checked by hand, --ignore-submission-guard, "
-            f"which starts a fresh record."
+            f"committed copy) or, for a case checked by hand, --ignore-submission-guard with "
+            f"--allow-mixed-precision, which starts a fresh record."
         )
     return record
 
@@ -1640,8 +1640,8 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
     the campaigns it exists to protect (#131 review S1: a keep file in runs/laurens_keep/ went
     out beside the live exclude campaign in runs/laurens/ with no override). Names of
     sibling records are `<dir>/<file>`. Siblings are scanned only when the file sits in a
-    `runs/<name>/` directory, the layout main.py writes; a record written outside a runs tree
-    is still invisible, as it is to check_live_positions.
+    `runs/<name>/` directory (however its path was typed), the layout main.py writes; a record
+    written outside a runs tree is still invisible, as it is to check_live_positions.
 
     Example::
 
@@ -1650,6 +1650,9 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
         ... # doctest: +SKIP
         {'laurens/results.jsonl.submission.json': {...}}
     """
+    # Absolute, or `cd runs/b` and a bare `results.jsonl` hides the folder names below. Not
+    # resolve(): a symlinked runs/ would lose its name.
+    input_file = Path(os.path.abspath(input_file))
     own = submission_record_path(str(input_file))
     out = {}
 
@@ -1821,28 +1824,29 @@ def check_detection_border(input_file: Path, endpoint_url: Optional[str] = None,
 
 def recorded_precision(record: Dict[str, Any]) -> str:
     """The precision a submission record's labels were detected at, all types alike: 'fp32'
-    when absent, 'mixed' for a mix or a campaign sent under --allow-mixed-precision."""
-    value = record.get(PRECISION_KEY, PRECISION_FP32)
-    if isinstance(value, dict) or record.get('mixed_precision_override'):
+    when absent, 'mixed' for a campaign sent under --allow-mixed-precision (as any mix is)."""
+    if record.get('mixed_precision_override'):
         return 'mixed'
-    return value
+    return record.get(PRECISION_KEY, PRECISION_FP32)
 
 
-def check_detection_precision(input_file: Path, endpoint_url: Optional[str], label_types,
-                              own: Optional[Dict[str, Any]] = None,
+def check_detection_precision(input_file: Path, endpoint_url: str, label_types,
+                              own: Optional[Dict[str, Any]],
                               allow_mixed: bool = False) -> tuple:
     """(what the submission record stores as the file's precision, why a refusal was
     overridden or None). ValueError, unless ``allow_mixed``, when the file mixes precisions or
     a campaign that sent one of its ``label_types`` went out at another (docs/half-precision.md).
 
     The campaigns are check_detection_decode's (campaign_records) plus ``own``, this
-    file's submission record: the changed-file guard covers it only until
-    --ignore-submission-guard."""
+    file's submission record ({} when there is none), if it names this endpoint: the
+    changed-file guard covers it only until --ignore-submission-guard. ``own`` None is a record
+    that cannot be read, which refuses too."""
     counts = precisions_in_file(input_file)
     value = dict(sorted(counts.items())) if len(counts) > 1 else next(iter(counts), PRECISION_FP32)
     campaigns = campaign_records(input_file, endpoint_url)
-    if own:
-        campaigns[submission_record_path(str(input_file)).name] = own
+    own_name = submission_record_path(str(input_file)).name
+    if own and canonical_endpoint(endpoint_url) in map(canonical_endpoint, own['endpoints']):
+        campaigns[own_name] = own
     live = {name: recorded_precision(record) for name, record in campaigns.items()
             if set(label_types) & set(record_label_types(record))}
     differ = ', '.join(f'{name} ({p})' for name, p in sorted(live.items()) if p != value)
@@ -1851,6 +1855,9 @@ def check_detection_precision(input_file: Path, endpoint_url: Optional[str], lab
     elif differ:
         problem = (f"{input_file.name} was detected at {value}, but campaigns already recorded "
                    f"for this city went out at another precision: {differ}")
+    elif own is None:
+        problem = (f"{own_name} cannot be read, so the precision {input_file.name} already went "
+                   f"out at is unknown")
     else:
         return value, None
     problem += (". The two differ in a few detections, and labels already live cannot be "
@@ -2517,12 +2524,13 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         record["mixed_border_override"] = {"reason": border_override, "at_utc": now}
     elif previous.get("mixed_border_override"):
         record["mixed_border_override"] = previous["mixed_border_override"]
-    # The precision of every type in the file (check_detection_precision), the same way. An
-    # earlier override needs no carrying over: its record reads 'mixed', so this run needed one.
+    # The precision of every type in the file (check_detection_precision), the same way.
     if precision != PRECISION_FP32:
         record[PRECISION_KEY] = precision
     if precision_override is not None:
         record["mixed_precision_override"] = {"reason": precision_override, "at_utc": now}
+    elif previous.get("mixed_precision_override"):
+        record["mixed_precision_override"] = previous["mixed_precision_override"]
     # Why a store-built file was let through (check_store_built: type-aware pass, #169, or
     # --allow-store-file), kept across later runs like the overrides above.
     if store_note is not None:
@@ -2698,9 +2706,13 @@ def process_jsonl_file(
         print(f"NOTE (dry run, curb-ramp model): a real run would REFUSE: {e}")
     # One precision per file and per city.
     precision, precision_override = PRECISION_FP32, None
-    if not dry_run:
+    try:
         precision, precision_override = check_detection_precision(
             input_file, endpoint_url, file_types, own, allow_mixed_precision)
+    except (ValueError, AttributeError) as e:   # the second: a neighbour's malformed record
+        if not dry_run:
+            raise
+        print(f"NOTE (dry run, precision): a real run would REFUSE: {e}")
     if file_types != [CURB_RAMP] and max_confidence is not None:
         # Refused before check_band_state, whose checks are all about ONE threshold per line
         # and read the manifest's top-level storage floor, which is CurbRamp's.

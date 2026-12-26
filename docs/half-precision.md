@@ -21,10 +21,15 @@ No human truth was used, so whether the points that differ are right is unknown.
 | Crosswalk (`crosswalk_s4`), .23 | 365 | 1 | 2 | 11 | .0075 | 0.69 / 0.45 |
 
 - Lost: one crosswalk fell from .234 to .229. The three gained points are not threshold
-  crossings: each is a second, weaker peak 17 to 33 heatmap pixels from a stronger one, which
+  crossings: each is a second, weaker peak 18, 32 or 33 heatmap pixels from a stronger one, which
   32-bit did not list as a peak at all.
-- Repeating fp32 on 20 photos gave identical points. fp16 with `--batch-size 2` lost and gained
-  none against batch 1 on the same 20, but one point moved.
+- Moved: the 18 points shift 1 to 5 heatmap pixels (4 to 20 image pixels), 12 of them by 1. A
+  moved point is a new label to Project Sidewalk, so a city holding both would hold duplicates.
+- Repeating fp32 on 20 photos gave identical points.
+- Do not combine fp16 with `--batch-size 2` until it is measured properly. On the same 20 photos
+  it lost and gained none against batch 1 but moved one point, and it was no faster: 0.83 s per
+  photo for both detectors together, against 0.82 s at batch 1. (Each detector's own timer reads
+  about 0.69 s there, because it includes waiting for the other one.)
 - An earlier study with its own code measured 1.55 (L40S), 1.8 (A40) and 2.5 times (A100), with
   the same 0 lost and 1 gained for CurbRamp. These are speeds of the network alone; a run
   limited by downloads gains less.
@@ -42,13 +47,17 @@ everything made before the flag. One value covers every label type of a run.
 - **Record:** each fp16 line of `results.jsonl` carries it. It is not sent to Project Sidewalk.
 - **City:** `send_to_ps.py` (`check_detection_precision`) refuses a file that mixes the two, or
   one whose precision differs from a recorded campaign that sent the same label type: this
-  file's own, those beside it, and those in sibling `runs/*/` directories on the same server.
-  `--allow-mixed-precision` overrides, and the submission record keeps the reason. As with the
-  decode and border guards, dry runs skip the check, and a campaign with no submission record (one
-  killed before its first record was written, or sent from a directory outside `runs/`) is not seen.
+  file's own on that server, those beside it, and those in sibling `runs/*/` directories on the
+  same server. It also refuses when the file's own record cannot be read, even under
+  `--ignore-submission-guard`. `--allow-mixed-precision` overrides, and the submission record
+  keeps the reason; from then on it reads as mixed, so resuming or another file needs the flag
+  again. A dry run says what a real one would refuse. As with the decode and border guards, a
+  campaign with no submission record (one killed before its first record was written, or sent from
+  a directory outside `runs/`) is not seen.
 - **Other detector runners:** `reinfer.py` and `detect_from_store.py` detect at fp32 only and
   refuse an fp16 run.
-- **Overflow:** an fp16 heatmap holding NaN or infinity fails that pano, which is then retried. It
-  would otherwise be recorded as a pano with nothing in it.
+- **Overflow:** an fp16 heatmap holding NaN or infinity fails that pano, and any batched with it;
+  all are retried. It would otherwise be recorded as a pano with nothing in it.
 
-Fusion and the analysis scripts do not look at the key.
+Fusion and the analysis scripts do not look at the key. An fp16 run joined to a bundle exported
+from an fp32 run loses the verdicts of the 2 to 3% of points that moved, with no warning.

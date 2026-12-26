@@ -778,7 +778,10 @@ def bind_manifest(run_dir, provenance, pixels, source=None):
             diff = sorted(k for k in set(bound) | set(unbound) if bound.get(k) != unbound.get(k))
             raise SystemExit(f'{run_dir.name} is bound to other pixels ({", ".join(diff)} '
                              f'differ). Use a new --run-dir.')
-        main.bind_precision(manifest, main.DEFAULT_PRECISION, run_dir)  # this runner is fp32 only
+        # An fp16 run with no records yet passes the checks above, and would keep its key.
+        if manifest.get(main.PRECISION_KEY, main.DEFAULT_PRECISION) != main.DEFAULT_PRECISION:
+            raise SystemExit(f'{run_dir.name} is bound to {manifest[main.PRECISION_KEY]}; this '
+                             f'script detects at {main.DEFAULT_PRECISION} only. Use a new --run-dir.')
         main.bind_label_types(manifest, pmap, run_dir, types_flag=source is not None)
         main.bind_model(manifest, pmap[main.primary_type(pmap)], run_dir.name)
         main.bind_models(manifest, pmap, run_dir.name)

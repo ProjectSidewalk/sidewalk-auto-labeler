@@ -5,12 +5,14 @@ import contextlib
 import hashlib
 import importlib
 import json
+import re
 import sys
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+import detectors
 from test_border import PRE_130_LINE_SHA256
 from test_decode_guards import ARGMAX_RECORD, PROD, _frozen_send, _results
 
@@ -67,8 +69,9 @@ def curb_ramp(monkeypatch):
     monkeypatch.setitem(sys.modules, 'torch', torch)
     monkeypatch.setitem(sys.modules, 'transformers', SimpleNamespace(AutoModel=None))
     monkeypatch.setitem(sys.modules, 'torchvision', SimpleNamespace(transforms=None))
-    for name in ('detectors.curb_ramp', 'detectors.crosswalk'):
-        monkeypatch.delitem(sys.modules, name, raising=False)
+    for name in ('curb_ramp', 'crosswalk'):
+        monkeypatch.delitem(sys.modules, f'detectors.{name}', raising=False)
+        monkeypatch.delattr(detectors, name, raising=False)
     module = importlib.import_module('detectors.curb_ramp')
 
     def build(precision, value=0.5):
@@ -82,8 +85,9 @@ def curb_ramp(monkeypatch):
         return det
 
     yield SimpleNamespace(module=module, build=build, log=log, tensor=tensor)
-    for name in ('detectors.curb_ramp', 'detectors.crosswalk'):
-        sys.modules.pop(name, None)
+    for name in ('curb_ramp', 'crosswalk'):                 # the stub-torch modules; monkeypatch
+        sys.modules.pop(f'detectors.{name}', None)          # then puts back any real ones
+        vars(detectors).pop(name, None)
 
 
 @pytest.mark.parametrize('batched', [False, True])
@@ -184,9 +188,12 @@ def test_run_directory_is_bound(tmp_path, monkeypatch):
     init('full', 'fp32')
     assert KEY not in stored('full')
 
-    init('scanned', None)                                   # no records yet: takes the run's
-    init('scanned', 'fp16')
-    assert stored('scanned')[KEY] == 'fp16'
+    for name in ('scanned', 'emptied'):                     # no records yet: takes the run's
+        init(name, None)
+        if name == 'emptied':
+            (tmp_path / 'runs' / name / 'results.jsonl').write_text('')
+        init(name, 'fp16')
+        assert stored(name)[KEY] == 'fp16'
 
 
 def test_run_labeler_binds_the_precision_it_is_given(tmp_path, monkeypatch):
@@ -252,11 +259,12 @@ def test_reinfer_refuses_half_precision(tmp_path, half, flags):
 
 
 def test_store_runs_refuse_a_half_precision_run_dir(tmp_path):
+    """One with no records yet: nothing else stops a store run from adopting it."""
     import detect_from_store as dfs
     from conftest import make_provenance
     (tmp_path / 'manifest.json').write_text(json.dumps(
         {'detection_storage_floor': 0.1, 'runs': [], KEY: 'fp16'}))
-    with pytest.raises(SystemExit, match='fp16'):
+    with pytest.raises(SystemExit, match='fp16.*new --run-dir'):    # it has no --precision flag
         dfs.bind_manifest(tmp_path, make_provenance(), {'store': '/s'})
 
 
@@ -299,7 +307,7 @@ def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, 
     sp.process_jsonl_file(str(a), PROD)                     # its own campaign resumes
     assert len(sent) == 3
     sp.check_detection_precision(b, 'https://other.example/ai/submitLabelsOnPano',
-                                 ['CurbRamp'])              # another city is not blocked
+                                 ['CurbRamp'], {})          # another city is not blocked
 
     monkeypatch.setattr(sys, 'argv', ['send_to_ps.py', str(b), '--endpoint', PROD,
                                       '--allow-mixed-precision'])
@@ -309,15 +317,63 @@ def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, 
     assert sp.recorded_precision(record) == 'mixed'
 
 
-def test_send_refuses_a_file_replaced_under_its_own_campaign(tmp_path, monkeypatch):
-    """--ignore-submission-guard waives the changed hash, not the precision."""
+@pytest.mark.parametrize('cwd, typed', [('.', 'runs/b/results.jsonl'), ('runs', 'b/results.jsonl'),
+                                        ('runs/b', 'results.jsonl'), ('runs/c', '../b/results.jsonl')])
+@pytest.mark.parametrize('key, value, flag', [(KEY, 'fp16', 'allow-mixed-precision'),
+                                              ('detection_decode', 'gaussian', 'allow-mixed-decode'),
+                                              ('detection_border', 'keep', 'allow-mixed-border')])
+def test_a_sibling_run_is_seen_however_the_path_is_typed(tmp_path, monkeypatch, cwd, typed, key,
+                                                         value, flag):
+    sp, sent = _frozen_send(monkeypatch)
+    for name in 'abc':
+        (tmp_path / 'runs' / name).mkdir(parents=True)
+    live = _results(tmp_path / 'runs' / 'a' / 'results.jsonl', [None])
+    sp.process_jsonl_file(str(live), PROD)
+    (tmp_path / 'runs' / 'b' / 'results.jsonl').write_text(
+        json.dumps({**json.loads(live.read_text()), key: value}) + '\n')
+    monkeypatch.chdir(tmp_path / cwd)
+    with pytest.raises(ValueError, match=flag):
+        sp.process_jsonl_file(typed, PROD)
+    assert len(sent) == 1
+
+
+def test_send_refuses_a_file_replaced_under_its_own_campaign(tmp_path, monkeypatch, capsys):
+    """--ignore-submission-guard waives the changed hash, not the precision; nor does it when
+    the record that would tell cannot be read. A dry run says so."""
     sp, sent = _frozen_send(monkeypatch)
     f = _results(tmp_path / 'results.jsonl', [None, None, None])
     sp.process_jsonl_file(str(f), PROD, limit=1)
     _half(f, f)
-    with pytest.raises(ValueError, match='allow-mixed-precision'):
-        sp.process_jsonl_file(str(f), PROD, ignore_guard=True)
+    for record, why in ((None, 'at another precision'), ('{', 'cannot be read')):
+        if record:
+            (tmp_path / 'results.jsonl.submission.json').write_text(record)
+        with pytest.raises(ValueError, match=f'{why}.*allow-mixed-precision'):
+            sp.process_jsonl_file(str(f), PROD + '/', ignore_guard=True)
+        capsys.readouterr()
+        sp.process_jsonl_file(str(f), PROD, dry_run=True)
+        assert re.search(f'dry run, precision.*REFUSE.*{why}', capsys.readouterr().out)
     assert len(sent) == 1
+    sp.process_jsonl_file(str(f), PROD, ignore_guard=True, allow_mixed_precision=True)
+    record = json.loads((tmp_path / 'results.jsonl.submission.json').read_text())
+    assert 'cannot be read' in record['mixed_precision_override']['reason']
+
+
+def test_an_override_for_one_server_does_not_block_another(tmp_path, monkeypatch):
+    """The own campaign counts only on the server it went to; the override stays recorded."""
+    sp, sent = _frozen_send(monkeypatch)
+    staging = 'https://staging.example/ai/submitLabelsOnPano'
+    f, full = tmp_path / 'runs' / 'b' / 'results.jsonl', _results(tmp_path / 'full.jsonl', [None] * 2)
+    (tmp_path / 'runs' / 'a').mkdir(parents=True)
+    live = _results(tmp_path / 'runs' / 'a' / 'results.jsonl', [None] * 2)
+    sp.process_jsonl_file(str(live), staging)
+    sp.process_jsonl_file(str(_half(full, f)), staging, allow_mixed_precision=True)
+    sidecar = f.with_name('results.jsonl.submitted')
+    sidecar.rename(f.with_name('results.jsonl.submitted.staging'))
+    sp.process_jsonl_file(str(f), PROD)
+    assert len(sent) == 6
+    record = json.loads(f.with_name('results.jsonl.submission.json').read_text())
+    assert set(record['endpoints']) == {staging, PROD}
+    assert 'a/results.jsonl' in record['mixed_precision_override']['reason']
 
 
 def test_precisions_compare_per_label_type(tmp_path, monkeypatch):
@@ -325,9 +381,9 @@ def test_precisions_compare_per_label_type(tmp_path, monkeypatch):
     sp, _ = _frozen_send(monkeypatch)
     sp.process_jsonl_file(str(_results(tmp_path / 'results.jsonl', [None])), PROD)
     x = _half(tmp_path / 'results.jsonl', tmp_path / 'xwalk.jsonl')
-    assert sp.check_detection_precision(x, PROD, ['Crosswalk']) == ('fp16', None)
+    assert sp.check_detection_precision(x, PROD, ['Crosswalk'], {}) == ('fp16', None)
     with pytest.raises(ValueError, match='allow-mixed-precision'):
-        sp.check_detection_precision(x, PROD, ['Crosswalk', 'CurbRamp'])
+        sp.check_detection_precision(x, PROD, ['Crosswalk', 'CurbRamp'], {})
 
 
 def test_a_32_bit_submission_record_is_unchanged(tmp_path, monkeypatch):
