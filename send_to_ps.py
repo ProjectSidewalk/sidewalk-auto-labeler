@@ -1042,8 +1042,8 @@ def load_submission_record(record_path: Path) -> Dict[str, Any]:
             f"what is already live on a server, so it can't be treated as 'nothing was sent'. "
             f"Repair it (a merge conflict, a truncated write, or a record from before the "
             f"per-endpoint format - `git show HEAD:{record_path.as_posix()}` recovers the "
-            f"committed copy) or, for a case checked by hand, --ignore-submission-guard with "
-            f"--allow-mixed-precision, which starts a fresh record."
+            f"committed copy) or, for a case checked by hand, --ignore-submission-guard, "
+            f"which starts a fresh record."
         )
     return record
 
@@ -1640,8 +1640,10 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
     the campaigns it exists to protect (#131 review S1: a keep file in runs/laurens_keep/ went
     out beside the live exclude campaign in runs/laurens/ with no override). Names of
     sibling records are `<dir>/<file>`. Siblings are scanned only when the file sits in a
-    `runs/<name>/` directory (however its path was typed), the layout main.py writes; a record
-    written outside a runs tree is still invisible, as it is to check_live_positions.
+    `runs/<name>/` directory, the layout main.py writes, on any path it is reached by
+    (curb_ramp_model_guard.paths_to: relative, `Runs/`, through symlinks). A record written
+    outside a runs tree is still invisible, as it is to check_live_positions, and so are the
+    siblings of a file named by a real path that has no runs/ folder in it.
 
     Example::
 
@@ -1650,8 +1652,7 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
         ... # doctest: +SKIP
         {'laurens/results.jsonl.submission.json': {...}}
     """
-    # Absolute, or `cd runs/b` and a bare `results.jsonl` hides the folder names below. Not
-    # resolve(): a symlinked runs/ would lose its name.
+    reached = curb_ramp_model_guard.paths_to(input_file)    # before abspath: it uses $PWD too
     input_file = Path(os.path.abspath(input_file))
     own = submission_record_path(str(input_file))
     out = {}
@@ -1672,16 +1673,21 @@ def campaign_records(input_file: Path, endpoint_url: Optional[str] = None) -> Di
     for record_path in sorted(input_file.parent.glob('*.submission.json')):
         if record_path != own and (record := read(record_path)) is not None:
             out[record_path.name] = record
-    if endpoint_url is not None and input_file.parent.parent.name == 'runs':
+    runs_dirs = {p.parent.parent for p in {input_file, *reached}
+                 if p.parent.parent.name.casefold() == 'runs'}
+    if endpoint_url is not None:
         endpoint = canonical_endpoint(endpoint_url)
         here = input_file.parent.resolve()
-        for record_path in sorted(input_file.parent.parent.glob('*/*.submission.json')):
+        # Once each, though symlinks can lead to one runs/ folder by two paths.
+        found = {r.resolve(): r for d in sorted(runs_dirs) for r in d.glob('*/*.submission.json')}
+        for record_path in sorted(found.values()):
             if record_path.parent.resolve() == here:
                 continue
             record = read(record_path)
             if record is not None and endpoint in {canonical_endpoint(u)
                                                    for u in record['endpoints']}:
-                out[f'{record_path.parent.name}/{record_path.name}'] = record
+                name = f'{record_path.parent.name}/{record_path.name}'
+                out[str(record_path) if name in out else name] = record     # two runs/ folders
     return out
 
 
@@ -1838,15 +1844,13 @@ def check_detection_precision(input_file: Path, endpoint_url: str, label_types,
     a campaign that sent one of its ``label_types`` went out at another (docs/half-precision.md).
 
     The campaigns are check_detection_decode's (campaign_records) plus ``own``, this
-    file's submission record ({} when there is none), if it names this endpoint: the
-    changed-file guard covers it only until --ignore-submission-guard. ``own`` None is a record
-    that cannot be read, which refuses too."""
+    file's submission record, whatever server it names (it holds one precision for them all):
+    the changed-file guard covers it only until --ignore-submission-guard."""
     counts = precisions_in_file(input_file)
     value = dict(sorted(counts.items())) if len(counts) > 1 else next(iter(counts), PRECISION_FP32)
     campaigns = campaign_records(input_file, endpoint_url)
-    own_name = submission_record_path(str(input_file)).name
-    if own and canonical_endpoint(endpoint_url) in map(canonical_endpoint, own['endpoints']):
-        campaigns[own_name] = own
+    if own:
+        campaigns[submission_record_path(str(input_file)).name] = own
     live = {name: recorded_precision(record) for name, record in campaigns.items()
             if set(label_types) & set(record_label_types(record))}
     differ = ', '.join(f'{name} ({p})' for name, p in sorted(live.items()) if p != value)
@@ -1855,9 +1859,6 @@ def check_detection_precision(input_file: Path, endpoint_url: str, label_types,
     elif differ:
         problem = (f"{input_file.name} was detected at {value}, but campaigns already recorded "
                    f"for this city went out at another precision: {differ}")
-    elif own is None:
-        problem = (f"{own_name} cannot be read, so the precision {input_file.name} already went "
-                   f"out at is unknown")
     else:
         return value, None
     problem += (". The two differ in a few detections, and labels already live cannot be "

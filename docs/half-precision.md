@@ -47,13 +47,13 @@ everything made before the flag. One value covers every label type of a run.
 - **Record:** each fp16 line of `results.jsonl` carries it. It is not sent to Project Sidewalk.
 - **City:** `send_to_ps.py` (`check_detection_precision`) refuses a file that mixes the two, or
   one whose precision differs from a recorded campaign that sent the same label type: this
-  file's own on that server, those beside it, and those in sibling `runs/*/` directories on the
-  same server. It also refuses when the file's own record cannot be read, even under
-  `--ignore-submission-guard`. `--allow-mixed-precision` overrides, and the submission record
-  keeps the reason; from then on it reads as mixed, so resuming or another file needs the flag
-  again. A dry run says what a real one would refuse. As with the decode and border guards, a
-  campaign with no submission record (one killed before its first record was written, or sent from
-  a directory outside `runs/`) is not seen.
+  file's own on any server, those beside it, and those in sibling `runs/*/` directories on the
+  same server. `--allow-mixed-precision` overrides, and the submission record keeps the reason;
+  from then on it reads as mixed, so resuming or another file needs the flag again. A dry run says
+  what a real one would refuse. As with the decode and border guards, some campaigns are not seen:
+  one with no readable submission record (killed before the first was written, say), one sent from a
+  directory outside `runs/`, and any sibling when the results file is named by a real path with no
+  `runs/` folder in it (runs reached by symlinks: use the path through `runs/`).
 - **Other detector runners:** `reinfer.py` and `detect_from_store.py` detect at fp32 only and
   refuse an fp16 run.
 - **Overflow:** an fp16 heatmap holding NaN or infinity fails that pano, and any batched with it;

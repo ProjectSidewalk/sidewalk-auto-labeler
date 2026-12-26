@@ -317,19 +317,21 @@ def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, 
     assert sp.recorded_precision(record) == 'mixed'
 
 
-@pytest.mark.parametrize('cwd, typed', [('.', 'runs/b/results.jsonl'), ('runs', 'b/results.jsonl'),
-                                        ('runs/b', 'results.jsonl'), ('runs/c', '../b/results.jsonl')])
+@pytest.mark.parametrize('cwd, typed', [
+    ('.', 'runs/b/results.jsonl'), ('runs', 'b/results.jsonl'), ('runs/b', 'results.jsonl'),
+    ('runs/c', '../b/results.jsonl'), ('.', 'Runs/b/results.jsonl')])
 @pytest.mark.parametrize('key, value, flag', [(KEY, 'fp16', 'allow-mixed-precision'),
                                               ('detection_decode', 'gaussian', 'allow-mixed-decode'),
                                               ('detection_border', 'keep', 'allow-mixed-border')])
 def test_a_sibling_run_is_seen_however_the_path_is_typed(tmp_path, monkeypatch, cwd, typed, key,
                                                          value, flag):
     sp, sent = _frozen_send(monkeypatch)
+    runs = tmp_path / ('Runs' if 'Runs' in typed else 'runs')
     for name in 'abc':
-        (tmp_path / 'runs' / name).mkdir(parents=True)
-    live = _results(tmp_path / 'runs' / 'a' / 'results.jsonl', [None])
+        (runs / name).mkdir(parents=True)
+    live = _results(runs / 'a' / 'results.jsonl', [None])
     sp.process_jsonl_file(str(live), PROD)
-    (tmp_path / 'runs' / 'b' / 'results.jsonl').write_text(
+    (runs / 'b' / 'results.jsonl').write_text(
         json.dumps({**json.loads(live.read_text()), key: value}) + '\n')
     monkeypatch.chdir(tmp_path / cwd)
     with pytest.raises(ValueError, match=flag):
@@ -337,43 +339,75 @@ def test_a_sibling_run_is_seen_however_the_path_is_typed(tmp_path, monkeypatch, 
     assert len(sent) == 1
 
 
+@pytest.mark.parametrize('full', ['repo', 'store'])
+def test_siblings_are_seen_on_both_sides_of_a_symlinked_run(tmp_path, monkeypatch, full):
+    """repo/runs/b links to store/runs/b, and each runs/ folder has its own `a`: from inside
+    the link, neither is missed and neither hides the other."""
+    sp, sent = _frozen_send(monkeypatch)
+    live = _results(tmp_path / 'full.jsonl', [None])
+    for side in ('repo', 'store'):
+        a = _half(live, tmp_path / side / 'runs' / 'a' / 'results.jsonl')
+        if side == full:
+            a.write_bytes(live.read_bytes())
+        sp.process_jsonl_file(str(a), PROD)
+    link = tmp_path / 'repo' / 'runs' / 'b'
+    link.symlink_to(_half(live, tmp_path / 'store' / 'runs' / 'b' / 'results.jsonl').parent)
+    monkeypatch.chdir(link)
+    monkeypatch.setenv('PWD', str(link))                    # as a shell's `cd` leaves it
+    with pytest.raises(ValueError, match='allow-mixed-precision'):
+        sp.process_jsonl_file('results.jsonl', PROD)
+    assert len(sent) == 2
+
+
 def test_send_refuses_a_file_replaced_under_its_own_campaign(tmp_path, monkeypatch, capsys):
-    """--ignore-submission-guard waives the changed hash, not the precision; nor does it when
-    the record that would tell cannot be read. A dry run says so."""
+    """--ignore-submission-guard waives the changed hash, not the precision. A dry run says so."""
     sp, sent = _frozen_send(monkeypatch)
     f = _results(tmp_path / 'results.jsonl', [None, None, None])
     sp.process_jsonl_file(str(f), PROD, limit=1)
     _half(f, f)
-    for record, why in ((None, 'at another precision'), ('{', 'cannot be read')):
-        if record:
-            (tmp_path / 'results.jsonl.submission.json').write_text(record)
-        with pytest.raises(ValueError, match=f'{why}.*allow-mixed-precision'):
-            sp.process_jsonl_file(str(f), PROD + '/', ignore_guard=True)
-        capsys.readouterr()
-        sp.process_jsonl_file(str(f), PROD, dry_run=True)
-        assert re.search(f'dry run, precision.*REFUSE.*{why}', capsys.readouterr().out)
+    with pytest.raises(ValueError, match='allow-mixed-precision'):
+        sp.process_jsonl_file(str(f), PROD, ignore_guard=True)
+    capsys.readouterr()
+    sp.process_jsonl_file(str(f), PROD, dry_run=True)
+    assert re.search('dry run, precision.*REFUSE.*another precision', capsys.readouterr().out)
     assert len(sent) == 1
-    sp.process_jsonl_file(str(f), PROD, ignore_guard=True, allow_mixed_precision=True)
-    record = json.loads((tmp_path / 'results.jsonl.submission.json').read_text())
-    assert 'cannot be read' in record['mixed_precision_override']['reason']
 
 
-def test_an_override_for_one_server_does_not_block_another(tmp_path, monkeypatch):
-    """The own campaign counts only on the server it went to; the override stays recorded."""
+@pytest.mark.parametrize('live_half', [False, True])
+def test_a_replaced_file_cannot_hide_what_another_server_holds(tmp_path, monkeypatch, live_half):
+    """One record covers every server the file went to, so a replaced file sent to a second one
+    would overwrite the precision recorded for the first."""
     sp, sent = _frozen_send(monkeypatch)
     staging = 'https://staging.example/ai/submitLabelsOnPano'
-    f, full = tmp_path / 'runs' / 'b' / 'results.jsonl', _results(tmp_path / 'full.jsonl', [None] * 2)
-    (tmp_path / 'runs' / 'a').mkdir(parents=True)
-    live = _results(tmp_path / 'runs' / 'a' / 'results.jsonl', [None] * 2)
-    sp.process_jsonl_file(str(live), staging)
-    sp.process_jsonl_file(str(_half(full, f)), staging, allow_mixed_precision=True)
-    sidecar = f.with_name('results.jsonl.submitted')
-    sidecar.rename(f.with_name('results.jsonl.submitted.staging'))
-    sp.process_jsonl_file(str(f), PROD)
-    assert len(sent) == 6
-    record = json.loads(f.with_name('results.jsonl.submission.json').read_text())
-    assert set(record['endpoints']) == {staging, PROD}
-    assert 'a/results.jsonl' in record['mixed_precision_override']['reason']
+    full = _results(tmp_path / 'full.jsonl', [None, None])
+    f, other = tmp_path / 'runs' / 'b' / 'results.jsonl', tmp_path / 'runs' / 'c' / 'results.jsonl'
+    _half(full, f)
+    _half(full, other)
+    (other if live_half else f).write_bytes(full.read_bytes())
+    sp.process_jsonl_file(str(f), staging)
+    f.write_bytes(other.read_bytes())
+    f.with_name('results.jsonl.submitted').unlink()
+    with pytest.raises(ValueError, match='allow-mixed-precision'):
+        sp.process_jsonl_file(str(f), PROD, ignore_guard=True)
+    assert len(sent) == 2
+    sp.process_jsonl_file(str(f), PROD, ignore_guard=True, allow_mixed_precision=True)
+    with pytest.raises(ValueError, match='mixed'):          # and the first server stays guarded
+        sp.process_jsonl_file(str(other), staging)
+
+
+def test_a_recorded_override_is_kept(tmp_path, monkeypatch):
+    """Even by a later send that needs none: here, of another label type."""
+    sp, _ = _frozen_send(monkeypatch)
+    full = _results(tmp_path / 'full.jsonl', [None])
+    sp.process_jsonl_file(str(full), PROD)
+    f = _half(full, tmp_path / 'results.jsonl')
+    sp.process_jsonl_file(str(f), PROD, allow_mixed_precision=True)
+    f.write_text(json.dumps({**json.loads(f.read_text()), 'label_type': 'Crosswalk'}) + '\n')
+    (tmp_path / 'results.jsonl.submitted').unlink()
+    sp.process_jsonl_file(str(f), PROD, ignore_guard=True, no_crosswalk_gate=True)
+    record = json.loads((tmp_path / 'results.jsonl.submission.json').read_text())
+    assert record['label_types'] == ['Crosswalk']
+    assert 'full.jsonl' in record['mixed_precision_override']['reason']
 
 
 def test_precisions_compare_per_label_type(tmp_path, monkeypatch):
