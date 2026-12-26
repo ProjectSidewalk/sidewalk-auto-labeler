@@ -58,6 +58,10 @@ PS_LABEL_TYPES = ('CurbRamp', 'NoCurbRamp', 'Obstacle', 'SurfaceProblem', 'Cross
 PROVENANCE_KEYS = ('model_id', 'model_training_date', 'api_version', 'model_repo',
                    'model_revision')
 
+# The detectors whose half-precision output was compared with their 32-bit output
+# (docs/half-precision.md). main.py refuses --precision fp16 for any other.
+HALF_PRECISION_TYPES = (CURB_RAMP, CROSSWALK)
+
 # The keys that say how a type's peaks were found (its "frame"). For CurbRamp they are the
 # line-level / manifest top-level keys and per-run choices (--decode, --border); for every
 # other type they ride in models[T] and are fixed by its spec (see type_frame).

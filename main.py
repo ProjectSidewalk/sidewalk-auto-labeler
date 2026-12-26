@@ -40,8 +40,10 @@ from tqdm import tqdm
 import depth as depthlib
 import position_check
 from detectors import (BORDER_EXCLUDE, BORDERS, DECODE_ARGMAX, DECODES, DEFAULT_BORDER,
-                       DEFAULT_DECODE, DETECTION_STORAGE_FLOOR, MAX_PEAKS_PER_PANO,
-                       RECORD_BORDER_KEY, RECORD_DECODE_KEY, ModelProvenanceError)
+                       DEFAULT_DECODE, DEFAULT_PRECISION, DETECTION_STORAGE_FLOOR,
+                       MAX_PEAKS_PER_PANO, PRECISION_FP32, PRECISION_KEY, PRECISIONS,
+                       RECORD_BORDER_KEY, RECORD_DECODE_KEY, ModelProvenanceError,
+                       PrecisionError)
 from detectors.batching import BATCH_SIZE_HELP, report_detector
 from detectors import registry
 from sources import get_source, SOURCE_NAMES
@@ -433,6 +435,8 @@ def _process(pano_id, fetch):
             'decode': getattr(primary, 'decode', DEFAULT_DECODE),
             # whether it kept the seam-band peaks (#130); build_output_line marks `keep`
             'border': getattr(primary, 'border', DEFAULT_BORDER),
+            # the precision every detector of the run ran at; build_output_line marks fp16
+            'precision': getattr(primary, 'precision', DEFAULT_PRECISION),
         }
         if markers is not None:
             result['label_types'] = sorted(dets)
@@ -499,11 +503,18 @@ def build_output_line(result, provenance):
     carries ``detection_decode``. Argmax records do not, so they are byte-identical to every
     line written before the key existed (detectors.record_decode reads absent as argmax).
     Likewise a record found under the `keep` border rule (#130; ``result['border']``) carries
-    ``detection_border``, and an `exclude` record does not.
+    ``detection_border``, and an `exclude` record does not. A half-precision record, of any
+    type set, carries ``detection_precision``; a 32-bit one does not.
     """
     pmap = provenance_map(provenance)
-    if not registry.is_legacy_type_set(pmap):
-        return _multitype_line(result, pmap)
+    line = (_curb_ramp_line if registry.is_legacy_type_set(pmap) else _multitype_line)(result, pmap)
+    precision = result.get('precision', PRECISION_FP32)
+    if precision != PRECISION_FP32:
+        line[PRECISION_KEY] = precision
+    return line
+
+def _curb_ramp_line(result, pmap):
+    """The pre-#168 record of a CurbRamp-only run (build_output_line)."""
     provenance = pmap[registry.CURB_RAMP]
     # A result from a multi-type _process must never be written as a CurbRamp-only line: that
     # would label another type's detections CurbRamp without a trace.
@@ -818,6 +829,29 @@ def bind_border(manifest, border, run_dir):
         )
     return False
 
+def bind_precision(manifest, precision, run_dir):
+    """
+    Binds a run directory to one precision, the way bind_decode binds the decode, for every
+    detector of the run. Only fp16 is written, so a manifest without the key is an fp32 run
+    once it holds records (every run before the flag); with none yet, it takes this run's.
+    Exits on a mismatch; returns True when the manifest changed.
+    """
+    bound = manifest.get(PRECISION_KEY)
+    if bound is None:
+        results = run_dir / 'results.jsonl'
+        if precision != PRECISION_FP32 and not (results.exists() and results.stat().st_size > 0):
+            manifest[PRECISION_KEY] = precision
+            return True
+        bound = PRECISION_FP32
+    if bound != precision:
+        sys.exit(
+            f"❌ Run '{run_dir.name}' was detected at {bound}, not {precision}.\n"
+            f"   Appending would mix two precisions in one results.jsonl "
+            f"(docs/half-precision.md).\n"
+            f"   Use a new --name for this precision, or pass --precision {bound}."
+        )
+    return False
+
 # Manifest key holding the thinning spacing a run directory is bound to (issue #126).
 THIN_SPACING_KEY = 'thin_spacing_m'
 
@@ -902,7 +936,7 @@ def bind_thin_spacing(manifest, spacing, run_dir):
 
 def load_or_init_run_dir(run_dir, geojson_path, geojson_data, area_hash, source_name,
                          position_field=None, input_geojson_type=None, provenance=None,
-                         decode=None, border=None, thin_spacing=UNBOUND):
+                         decode=None, border=None, thin_spacing=UNBOUND, precision=None):
     """
     Creates or validates the run directory (runs/<name>/), which holds all per-area
     state: results.jsonl, already_processed.txt, manifest.json, and a copy of the
@@ -913,11 +947,12 @@ def load_or_init_run_dir(run_dir, geojson_path, geojson_data, area_hash, source_
     (`position_field`, recorded as `mapillary_position`; manifests predating it are 'sfm'),
     and every run to one model revision once a detector has run in it (see bind_model),
     and to one peak decode (`decode`, see bind_decode), border rule (`border`, see
-    bind_border), and thinning spacing (`thin_spacing`, see bind_thin_spacing).
+    bind_border), precision (`precision`, see bind_precision), and thinning spacing
+    (`thin_spacing`, see bind_thin_spacing).
     `decode`, `border` and the top-level storage floor are the CurbRamp detector's; a run
     whose types exclude CurbRamp records them as null and binds each other type's frame in
     `models[T]` instead (curb_ramp_ran, bind_type_frame).
-    `provenance`, `decode` and `border` are None for --scan-only, which loads no model and
+    `provenance`, `decode`, `border` and `precision` are None for --scan-only, which loads no model and
     so binds none; `thin_spacing` is UNBOUND (the default) for --scan-only and
     --gap-fill-only, since None is itself a bound value there ("no thinning hook").
 
@@ -995,6 +1030,8 @@ def load_or_init_run_dir(run_dir, geojson_path, geojson_data, area_hash, source_
                 changed = True
             if border is not None and bind_border(manifest, border, run_dir):
                 changed = True
+        if precision is not None and bind_precision(manifest, precision, run_dir):
+            changed = True
         if thin_spacing is not UNBOUND and bind_thin_spacing(manifest, thin_spacing, run_dir):
             changed = True
         if changed:
@@ -1021,6 +1058,8 @@ def load_or_init_run_dir(run_dir, geojson_path, geojson_data, area_hash, source_
     }
     if source_name == 'mapillary':
         manifest['mapillary_position'] = position_field
+    if precision is not None:
+        bind_precision(manifest, precision, run_dir)
     with open(run_dir / "area.geojson", 'w') as f:
         geojson.dump(geojson_data, f)
     save_manifest(manifest_path, manifest)
@@ -1277,7 +1316,7 @@ def run_gap_fill(source, area_shape, run_dir, scan_only=False, limit=None, prove
 def run_labeler(geojson_path, run_name, source, scan_only=False, limit=None, thin_spacing=None,
                 gap_fill=True, gap_fill_only=False, position_field=None, check_positions=True,
                 reuse_scan=False, provenance=None, decode=DEFAULT_DECODE,
-                border=DEFAULT_BORDER):
+                border=DEFAULT_BORDER, precision=DEFAULT_PRECISION):
     """
     Finds and processes all panoramas from the given imagery source within a GeoJSON
     area, writing all per-area state to runs/<run_name>/.
@@ -1294,8 +1333,8 @@ def run_labeler(geojson_path, run_name, source, scan_only=False, limit=None, thi
     no failed tiles (see SCAN_CACHE_FILE for why this is opt-in).
     `provenance` is the loaded detector's model block (None only for scan_only): it is
     written into every record and binds the run directory to one model revision. `decode`
-    is the detector's peak decode (#111) and `border` its border rule (#130), both bound
-    the same way.
+    is the detector's peak decode (#111), `border` its border rule (#130) and `precision` what
+    it ran at, all bound the same way.
     """
     require_provenance(provenance, scan_only)
     # Resolved before anything is scanned, so a spacing refusal costs no network (#126).
@@ -1321,6 +1360,7 @@ def run_labeler(geojson_path, run_name, source, scan_only=False, limit=None, thi
                                     provenance=None if scan_only else provenance,
                                     decode=None if scan_only else decode,
                                     border=None if scan_only else border,
+                                    precision=None if scan_only else precision,
                                     thin_spacing=UNBOUND if (scan_only or gap_fill_only)
                                     else spacing)
     manifest_path = run_dir / "manifest.json"
@@ -1542,6 +1582,10 @@ def check_type_flags(parser, args):
                          "CROSSWALK_CHECKPOINT) to the crosswalk_s4 .pth")
         if not Path(path).is_file():
             parser.error(f"--crosswalk-checkpoint {path}: no such file")
+    unmeasured = sorted(set(args.types) - set(registry.HALF_PRECISION_TYPES))
+    if args.precision != DEFAULT_PRECISION and unmeasured:
+        parser.error(f"--precision {args.precision} was not checked for {', '.join(unmeasured)} "
+                     f"(docs/half-precision.md)")
     for t in args.types:
         allowed = registry.spec_for(t).sources
         if allowed is not None and args.source not in allowed:
@@ -1558,7 +1602,8 @@ def check_type_flags(parser, args):
 
 def detector_type_kwargs(args):
     """registry.load_detectors' per-type constructor kwargs for the requested --types:
-    CurbRamp gets the run's --decode / --border, the others their checkpoint path."""
+    CurbRamp gets the run's --decode / --border, the others their checkpoint path, and each
+    a --precision other than the default."""
     out = {}
     if registry.CURB_RAMP in args.types:
         out[registry.CURB_RAMP] = {'decode': args.decode, 'border': args.border}
@@ -1566,6 +1611,9 @@ def detector_type_kwargs(args):
         out[registry.CROSSWALK] = {'checkpoint': args.crosswalk_checkpoint}
     if registry.CURB_RAMP_DINOV3 in args.types:
         out[registry.CURB_RAMP_DINOV3] = {'checkpoint': args.dinov3_checkpoint}
+    if args.precision != DEFAULT_PRECISION:
+        for kwargs in out.values():
+            kwargs['precision'] = args.precision
     return out
 
 def check_fixed_frames(loaded):
@@ -1699,6 +1747,14 @@ def main():
              "city only under a new --name (docs/seam-band-130.md)."
     )
     parser.add_argument(
+        "--precision", choices=PRECISIONS, default=DEFAULT_PRECISION,
+        help="Forward-pass precision of every detector in the run: 'fp32' (default; every live "
+             "label) or 'fp16' (opt-in, CUDA only: 1.5 to 2.5 times faster, nearly the same "
+             "detections). The run directory is bound to it, fp16 records carry it, and "
+             "send_to_ps.py refuses a city that mixes the two, so use fp16 for a new city only "
+             "(docs/half-precision.md)."
+    )
+    parser.add_argument(
         "--types", type=parse_types_arg, default=[registry.CURB_RAMP], metavar="TYPES",
         help="Comma list of label types to detect (issue #168; default: CurbRamp). Known: "
              + ", ".join(sorted(registry.SPECS)) + ". The run directory is bound to its type "
@@ -1770,7 +1826,7 @@ def main():
                 args.types, type_kwargs=detector_type_kwargs(args),
                 allow_unknown_revision=args.allow_unknown_model_revision,
                 batch_size=args.batch_size))
-        except ModelProvenanceError as e:
+        except (ModelProvenanceError, PrecisionError) as e:
             sys.exit(f"❌ {e}")
         check_fixed_frames(detectors)
         curb_ramp_detector = detectors.get(registry.CURB_RAMP)
@@ -1790,7 +1846,7 @@ def main():
                     gap_fill=not args.no_gap_fill, gap_fill_only=args.gap_fill_only,
                     position_field=position_field, check_positions=not args.no_position_check,
                     reuse_scan=args.reuse_scan, provenance=provenance, decode=args.decode,
-                    border=args.border)
+                    border=args.border, precision=args.precision)
     except FileNotFoundError:
         print(f"❌ Error: The file '{args.geojson_file}' was not found.")
     except Exception as e:

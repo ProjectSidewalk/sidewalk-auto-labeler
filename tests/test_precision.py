@@ -1,0 +1,304 @@
+"""Half precision (`--precision fp16`): opt-in, marked wherever it is used, and never mixed
+with 32-bit in one run, file or city. Torch-free: the detector tests run on a stub torch."""
+import argparse
+import contextlib
+import hashlib
+import importlib
+import json
+import sys
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from test_border import PRE_130_LINE_SHA256
+from test_decode_guards import ARGMAX_RECORD, PROD, _frozen_send, _results
+
+KEY = 'detection_precision'
+
+
+def _half(src, dst):
+    """A copy of a results file as an fp16 run would have written it."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.write_text(''.join(json.dumps({**json.loads(line), KEY: 'fp16'}) + '\n'
+                           for line in src.read_text().splitlines()))
+    return dst
+
+
+# --- the detector ---------------------------------------------------------------------------
+
+class _Heat:
+    """A model output that remembers whether it was cast to 32-bit."""
+
+    def __init__(self, data, log):
+        self.data, self.log = data, log
+
+    def float(self):
+        self.log.append('float')
+        return _Heat(self.data.astype(np.float32), self.log)
+
+    def squeeze(self):
+        return _Heat(self.data.squeeze(), self.log)
+
+    def cpu(self):
+        return self
+
+    def numpy(self):
+        return self.data
+
+
+@pytest.fixture
+def curb_ramp(monkeypatch):
+    """detectors.curb_ramp imported against a stub torch; `.log` lists what a forward did."""
+    log = []
+
+    @contextlib.contextmanager
+    def autocast(device, dtype):
+        log.append((device, dtype))
+        yield
+
+    tensor = SimpleNamespace(to=lambda dev: 'x', unsqueeze=lambda i: tensor)
+    torch = SimpleNamespace(
+        cuda=SimpleNamespace(is_available=lambda: False),
+        backends=SimpleNamespace(mps=SimpleNamespace(is_available=lambda: False)),
+        device=lambda name: SimpleNamespace(type=name), float16='float16',
+        no_grad=contextlib.nullcontext, autocast=autocast, stack=lambda tensors: tensor,
+        isfinite=lambda t: np.isfinite(t.data))
+    monkeypatch.setitem(sys.modules, 'torch', torch)
+    monkeypatch.setitem(sys.modules, 'transformers', SimpleNamespace(AutoModel=None))
+    monkeypatch.setitem(sys.modules, 'torchvision', SimpleNamespace(transforms=None))
+    for name in ('detectors.curb_ramp', 'detectors.crosswalk'):
+        monkeypatch.delitem(sys.modules, name, raising=False)
+    module = importlib.import_module('detectors.curb_ramp')
+
+    def build(precision, value=0.5):
+        det = object.__new__(module.CurbRampDetector)
+        det.precision, det.DEVICE, det._batcher = precision, 'cuda', None
+        det._inference_lock = contextlib.nullcontext()
+        det._stats = SimpleNamespace(record=lambda *a: None)
+        det._preprocess = lambda image: tensor
+        dtype = np.float16 if precision == 'fp16' else np.float32
+        det.model = lambda x: _Heat(np.full((1, 1, 2, 2), value, dtype), log)
+        return det
+
+    yield SimpleNamespace(module=module, build=build, log=log, tensor=tensor)
+    for name in ('detectors.curb_ramp', 'detectors.crosswalk'):
+        sys.modules.pop(name, None)
+
+
+@pytest.mark.parametrize('batched', [False, True])
+def test_forward_precision(curb_ramp, batched):
+    """fp32 runs the model bare; fp16 runs it under CUDA float16 autocast and hands the
+    decoder 32-bit values. Both paths (batch size 1 and more) go through it."""
+    def heat(det):
+        return det._forward_batch([curb_ramp.tensor])[0] if batched else det.heatmap(None)
+
+    assert heat(curb_ramp.build('fp32')).dtype == np.float32
+    assert curb_ramp.log == []
+    assert heat(curb_ramp.build('fp16')).dtype == np.float32
+    assert curb_ramp.log == [('cuda', 'float16'), 'float']
+
+
+def test_an_overflowed_half_precision_heatmap_is_a_failure(curb_ramp):
+    """NaN has no peaks, so it would be written as 'checked, nothing found'."""
+    with pytest.raises(RuntimeError, match='not finite'):
+        curb_ramp.build('fp16', np.nan).heatmap(None)
+
+
+def test_half_precision_needs_cuda_and_a_known_name(curb_ramp):
+    """Refused before any weights load, for the Crosswalk detector too."""
+    from detectors import PrecisionError
+    from detectors.crosswalk import CrosswalkDetector
+    for build in (curb_ramp.module.CurbRampDetector,
+                  lambda precision: CrosswalkDetector('x.pth', precision=precision)):
+        with pytest.raises(PrecisionError, match='CUDA'):
+            build(precision='fp16')
+        with pytest.raises(PrecisionError, match='bf16'):
+            build(precision='bf16')
+
+
+# --- main.py: flags, records, manifest --------------------------------------------------------
+
+def _args(types, precision):
+    return SimpleNamespace(types=types, precision=precision, decode='argmax', border='exclude',
+                           scan_only=False, source='mapillary', panoramax_asset='hd',
+                           crosswalk_checkpoint=__file__, dinov3_checkpoint=__file__)
+
+
+def test_flag_reaches_measured_detectors_only():
+    import main
+    kwargs = main.detector_type_kwargs(_args(['Crosswalk', 'CurbRamp'], 'fp16'))
+    assert {t: kw['precision'] for t, kw in kwargs.items()} == {'Crosswalk': 'fp16',
+                                                                'CurbRamp': 'fp16'}
+    main.check_type_flags(argparse.ArgumentParser(), _args(['Crosswalk', 'CurbRamp'], 'fp16'))
+    main.check_type_flags(argparse.ArgumentParser(), _args(['CurbRampDINOv3'], 'fp32'))
+    with pytest.raises(SystemExit):
+        main.check_type_flags(argparse.ArgumentParser(), _args(['CurbRampDINOv3'], 'fp16'))
+
+
+def test_only_half_precision_lines_are_marked(monkeypatch):
+    """A 32-bit line is byte-identical to the one main.py wrote before the flag."""
+    import main
+    from conftest import make_process_result, make_provenance
+    prov = make_provenance()
+
+    def line(precision, *types):
+        det = SimpleNamespace(detect=lambda image: [(0.25, 0.5, 0.9)], precision=precision)
+        monkeypatch.setattr(main, '_loaded_detectors', lambda: {t: det for t in types})
+        fetched = {'status': 'success', 'image': None, 'pano': make_process_result()['pano']}
+        return main.build_output_line(main._process('p', lambda: fetched),
+                                      {t: prov for t in types})
+
+    plain = main.build_output_line({**make_process_result(), 'precision': 'fp32'}, prov)
+    assert hashlib.sha256(json.dumps(plain).encode()).hexdigest() == PRE_130_LINE_SHA256
+    for types in (['CurbRamp'], ['Crosswalk'], ['Crosswalk', 'CurbRamp']):
+        full, half = line('fp32', *types), line('fp16', *types)
+        assert KEY not in full
+        assert half == {**full, KEY: 'fp16'}
+
+
+def test_run_directory_is_bound(tmp_path, monkeypatch):
+    import main
+    monkeypatch.chdir(tmp_path)
+
+    def init(name, precision):
+        return main.load_or_init_run_dir(tmp_path / 'runs' / name, 'a.geojson', {}, 'h', 'gsv',
+                                         precision=precision)
+
+    def stored(name):
+        return json.loads((tmp_path / 'runs' / name / 'manifest.json').read_text())
+
+    init('half', 'fp16')
+    init('half', 'fp16')
+    init('half', None)                                      # --scan-only
+    assert stored('half')[KEY] == 'fp16'
+    with pytest.raises(SystemExit, match='--precision fp16'):
+        init('half', 'fp32')
+
+    init('full', 'fp32')                                    # as every older manifest: no key
+    assert KEY not in stored('full')
+    (tmp_path / 'runs' / 'full' / 'results.jsonl').write_text('{}\n')
+    with pytest.raises(SystemExit, match='--precision fp32'):
+        init('full', 'fp16')
+    init('full', 'fp32')
+    assert KEY not in stored('full')
+
+    init('scanned', None)                                   # no records yet: takes the run's
+    init('scanned', 'fp16')
+    assert stored('scanned')[KEY] == 'fp16'
+
+
+def test_run_labeler_binds_the_precision_it_is_given(tmp_path, monkeypatch):
+    import main
+    from conftest import make_provenance
+    area = tmp_path / 'a.geojson'
+    area.write_text('{"type": "Polygon", "coordinates": [[[0,0],[0,1],[1,1],[0,0]]]}')
+    seen = []
+
+    def stop(*args, **kwargs):
+        seen.append(kwargs['precision'])
+        raise SystemExit
+
+    monkeypatch.setattr(main, 'load_or_init_run_dir', stop)
+    for scan_only in (False, True):
+        with pytest.raises(SystemExit):
+            main.run_labeler(area, 'x', SimpleNamespace(NAME='gsv'), scan_only=scan_only,
+                             provenance=make_provenance(), precision='fp16')
+    assert seen == ['fp16', None]
+
+
+# --- the other detector runners refuse it ------------------------------------------------------
+
+@pytest.mark.parametrize('half', ['results.jsonl', 'results.f01.jsonl'])
+@pytest.mark.parametrize('flags', [[], ['--verify'], ['--verify', '--write-band-file']])
+def test_reinfer_refuses_half_precision(tmp_path, half, flags):
+    import reinfer
+    for name in ('results.jsonl', 'results.f01.jsonl'):
+        _results(tmp_path / name, [None])
+    _half(tmp_path / half, tmp_path / half)
+    with pytest.raises(SystemExit, match='fp16'):
+        reinfer.main_cli([str(tmp_path), *flags])
+
+
+def test_store_runs_refuse_a_half_precision_run_dir(tmp_path):
+    import detect_from_store as dfs
+    from conftest import make_provenance
+    (tmp_path / 'manifest.json').write_text(json.dumps(
+        {'detection_storage_floor': 0.1, 'runs': [], KEY: 'fp16'}))
+    with pytest.raises(SystemExit, match='fp16'):
+        dfs.bind_manifest(tmp_path, make_provenance(), {'store': '/s'})
+
+
+# --- send_to_ps.py: one precision per city -----------------------------------------------------
+
+def test_send_refuses_a_file_that_mixes_precisions(tmp_path, monkeypatch):
+    sp, sent = _frozen_send(monkeypatch)
+    f = _results(tmp_path / 'results.jsonl', [None, None, None])
+    lines = f.read_text().splitlines()
+    f.write_text('\n'.join([*lines[:2], json.dumps({**json.loads(lines[2]), KEY: 'fp16'})]) + '\n')
+    with pytest.raises(ValueError, match='mixes'):
+        sp.process_jsonl_file(str(f), PROD)
+    assert not sent
+    sp.process_jsonl_file(str(f), PROD, allow_mixed_precision=True)
+    assert len(sent) == 3 and all(KEY not in payload for payload in sent)
+    record = json.loads((tmp_path / 'results.jsonl.submission.json').read_text())
+    assert record[KEY] == {'fp16': 1, 'fp32': 2}
+    assert 'mixes' in record['mixed_precision_override']['reason']
+    # a later 32-bit file beside it is refused: half-precision labels are live there
+    with pytest.raises(ValueError, match='mixed'):
+        sp.process_jsonl_file(str(_results(tmp_path / 'more.jsonl', [None])), PROD)
+
+
+@pytest.mark.parametrize('live_half', [False, True])
+def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, live_half):
+    """The re-run of a city is a sibling runs/<name>/ directory; both directions refuse, a
+    part-sent campaign counts, and the override is recorded and kept."""
+    sp, sent = _frozen_send(monkeypatch)
+    full = _results(tmp_path / 'runs_src.jsonl', [None, None, None])
+    a, b = tmp_path / 'runs' / 'a' / 'results.jsonl', tmp_path / 'runs' / 'b' / 'results.jsonl'
+    _half(full, a)
+    _half(full, b)
+    (b if live_half else a).write_bytes(full.read_bytes())
+    sp.process_jsonl_file(str(a), PROD, limit=1)            # live, and only part sent
+    record = json.loads((a.parent / 'results.jsonl.submission.json').read_text())
+    assert record.get(KEY) == ('fp16' if live_half else None)
+    with pytest.raises(ValueError, match=r'a/results\.jsonl\.submission\.json'):
+        sp.process_jsonl_file(str(b), PROD)
+    assert len(sent) == 1
+    sp.process_jsonl_file(str(a), PROD)                     # its own campaign resumes
+    assert len(sent) == 3
+    sp.check_detection_precision(b, 'https://other.example/ai/submitLabelsOnPano',
+                                 ['CurbRamp'])              # another city is not blocked
+
+    for limit in (1, None):                                 # a resume keeps the override
+        sp.process_jsonl_file(str(b), PROD, limit=limit, allow_mixed_precision=True)
+    record = json.loads((b.parent / 'results.jsonl.submission.json').read_text())
+    assert 'a/results.jsonl' in record['mixed_precision_override']['reason']
+    assert sp.recorded_precision(record) == 'mixed'
+
+
+def test_send_refuses_a_file_replaced_under_its_own_campaign(tmp_path, monkeypatch):
+    """--ignore-submission-guard waives the changed hash, not the precision."""
+    sp, sent = _frozen_send(monkeypatch)
+    f = _results(tmp_path / 'results.jsonl', [None, None, None])
+    sp.process_jsonl_file(str(f), PROD, limit=1)
+    _half(f, f)
+    with pytest.raises(ValueError, match='allow-mixed-precision'):
+        sp.process_jsonl_file(str(f), PROD, ignore_guard=True)
+    assert len(sent) == 1
+
+
+def test_precisions_compare_per_label_type(tmp_path, monkeypatch):
+    """A half-precision Crosswalk file is no mix with the city's 32-bit curb ramps."""
+    sp, _ = _frozen_send(monkeypatch)
+    sp.process_jsonl_file(str(_results(tmp_path / 'results.jsonl', [None])), PROD)
+    x = _half(tmp_path / 'results.jsonl', tmp_path / 'xwalk.jsonl')
+    assert sp.check_detection_precision(x, PROD, ['Crosswalk']) == ('fp16', None)
+    with pytest.raises(ValueError, match='allow-mixed-precision'):
+        sp.check_detection_precision(x, PROD, ['Crosswalk', 'CurbRamp'])
+
+
+def test_a_32_bit_submission_record_is_unchanged(tmp_path, monkeypatch):
+    sp, _ = _frozen_send(monkeypatch)
+    sp.process_jsonl_file(str(_results(tmp_path / 'results.jsonl', [None] * 3)), PROD)
+    assert (tmp_path / 'results.jsonl.submission.json').read_text() == ARGMAX_RECORD
