@@ -279,6 +279,7 @@ outputs a heatmap, and `detectors/decode.py` extracts peaks. The thresholds and 
   argmax. `--decode gaussian` (#111) and `--border keep|wrap` (#130) are opt-in, bound per run,
   refused in mixes (`--allow-mixed-decode` / `--allow-mixed-border`), and refused by every
   bundle-joined analysis. Shipping either beside live labels is Jon's call.
+- `--precision fp16` is opt-in and for new cities only: bound per run, never mixed (`docs/half-precision.md`).
 
 **Bands.** A band (`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55`) adds
 0.30–0.55 to a city that went live at 0.55. **Refused before the first POST**: PS v11.19.0+
