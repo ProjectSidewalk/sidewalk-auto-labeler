@@ -2517,13 +2517,12 @@ def write_submission_record(record_path: Path, input_file: Path, digest: str, to
         record["mixed_border_override"] = {"reason": border_override, "at_utc": now}
     elif previous.get("mixed_border_override"):
         record["mixed_border_override"] = previous["mixed_border_override"]
-    # The precision of every type in the file (check_detection_precision), the same way.
+    # The precision of every type in the file (check_detection_precision), the same way. An
+    # earlier override needs no carrying over: its record reads 'mixed', so this run needed one.
     if precision != PRECISION_FP32:
         record[PRECISION_KEY] = precision
     if precision_override is not None:
         record["mixed_precision_override"] = {"reason": precision_override, "at_utc": now}
-    elif previous.get("mixed_precision_override"):
-        record["mixed_precision_override"] = previous["mixed_precision_override"]
     # Why a store-built file was let through (check_store_built: type-aware pass, #169, or
     # --allow-store-file), kept across later runs like the overrides above.
     if store_note is not None:

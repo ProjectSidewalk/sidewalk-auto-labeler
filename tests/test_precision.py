@@ -168,7 +168,8 @@ def test_run_directory_is_bound(tmp_path, monkeypatch):
     def stored(name):
         return json.loads((tmp_path / 'runs' / name / 'manifest.json').read_text())
 
-    init('half', 'fp16')
+    init('half', 'fp16')                                    # written by the first start
+    assert stored('half')[KEY] == 'fp16'
     init('half', 'fp16')
     init('half', None)                                      # --scan-only
     assert stored('half')[KEY] == 'fp16'
@@ -205,6 +206,36 @@ def test_run_labeler_binds_the_precision_it_is_given(tmp_path, monkeypatch):
             main.run_labeler(area, 'x', SimpleNamespace(NAME='gsv'), scan_only=scan_only,
                              provenance=make_provenance(), precision='fp16')
     assert seen == ['fp16', None]
+
+
+def test_main_hands_the_flag_to_the_detectors_and_the_run(monkeypatch):
+    import main
+    from conftest import make_provenance
+    from detectors import PrecisionError
+    from detectors.batching import ForwardStats
+    monkeypatch.setattr(sys, 'argv', ['main.py', 'a.geojson', '--precision', 'fp16'])
+    monkeypatch.setattr(main, 'get_source', lambda name: SimpleNamespace(prepare=lambda: None))
+    monkeypatch.setattr(main, 'detectors', {})
+    monkeypatch.setattr(main, 'curb_ramp_detector', None)
+    seen = []
+    monkeypatch.setattr(main, 'run_labeler', lambda *a, **kw: seen.append(kw['precision']))
+
+    def load(types, type_kwargs, **kw):
+        seen.append(type_kwargs['CurbRamp']['precision'])
+        return {'CurbRamp': SimpleNamespace(provenance=make_provenance(), close=lambda: None,
+                                            stats=ForwardStats(1).snapshot)}
+
+    monkeypatch.setattr(main.registry, 'load_detectors', load)
+    main.main()
+    assert seen == ['fp16', 'fp16']
+
+    def refuse(*args, **kwargs):
+        raise PrecisionError('needs a CUDA GPU')
+
+    monkeypatch.setattr(main.registry, 'load_detectors', refuse)
+    with pytest.raises(SystemExit, match='CUDA'):
+        main.main()
+    assert len(seen) == 2
 
 
 # --- the other detector runners refuse it ------------------------------------------------------
@@ -252,7 +283,7 @@ def test_send_refuses_a_file_that_mixes_precisions(tmp_path, monkeypatch):
 @pytest.mark.parametrize('live_half', [False, True])
 def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, live_half):
     """The re-run of a city is a sibling runs/<name>/ directory; both directions refuse, a
-    part-sent campaign counts, and the override is recorded and kept."""
+    part-sent campaign counts, and the override is recorded."""
     sp, sent = _frozen_send(monkeypatch)
     full = _results(tmp_path / 'runs_src.jsonl', [None, None, None])
     a, b = tmp_path / 'runs' / 'a' / 'results.jsonl', tmp_path / 'runs' / 'b' / 'results.jsonl'
@@ -270,8 +301,9 @@ def test_send_refuses_the_other_precision_in_a_live_city(tmp_path, monkeypatch, 
     sp.check_detection_precision(b, 'https://other.example/ai/submitLabelsOnPano',
                                  ['CurbRamp'])              # another city is not blocked
 
-    for limit in (1, None):                                 # a resume keeps the override
-        sp.process_jsonl_file(str(b), PROD, limit=limit, allow_mixed_precision=True)
+    monkeypatch.setattr(sys, 'argv', ['send_to_ps.py', str(b), '--endpoint', PROD,
+                                      '--allow-mixed-precision'])
+    sp.main()
     record = json.loads((b.parent / 'results.jsonl.submission.json').read_text())
     assert 'a/results.jsonl' in record['mixed_precision_override']['reason']
     assert sp.recorded_precision(record) == 'mixed'
