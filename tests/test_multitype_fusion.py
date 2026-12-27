@@ -60,11 +60,11 @@ def test_curb_ramp_params_are_the_defaults():
 
 
 def test_unknown_label_type_refuses():
-    # NoCurbRamp is a server label type with no DetectorSpec (yet)
+    # Obstacle is a server label type with no DetectorSpec
     with pytest.raises(reg.UnknownLabelTypeError, match='known: Crosswalk, CurbRamp'):
-        fs.FuseParams(label_type='NoCurbRamp')
+        fs.FuseParams(label_type='Obstacle')
     with pytest.raises(reg.UnknownLabelTypeError):
-        fs.fuse_params_for('NoCurbRamp')
+        fs.fuse_params_for('Obstacle')
 
 
 def test_registered_crosswalk_params():
