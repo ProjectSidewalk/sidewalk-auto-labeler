@@ -66,7 +66,8 @@ hold nothing below the tier the server has, so their band is empty and `send_to_
 them without a POST. That gives the file one property, which is asserted before it is left
 on disk: **its labels at and above the server's tier are exactly the ones already live**. A
 derived `<band file>.submission.json` therefore describes a real campaign, and the ordinary
-band guard applies with no override.
+band guards apply without --ignore-submission-guard. The band itself can only go to a Project
+Sidewalk server older than v11.19.0 (send_to_ps.py refuses it without --allow-band-old-server).
 
 **The peak decode** (#111). A re-inference uses the run's own decode (manifest.json
 `detection_decode`, argmax when absent) unless `--decode` says otherwise, and an existing
@@ -84,6 +85,9 @@ unless `--allow-mixed-border` asks for it as a diagnostic, and `--write-band-fil
 outright -- a `keep` record shipped beside `exclude` live labels would add its seam-band
 labels in the band. Under the diagnostic, `--verify` says how many differing pixel keys lie
 in the 10-px border band (seam, zenith, nadir), i.e. are the border rule rather than the model.
+
+**Precision** (docs/half-precision.md): this script detects at fp32 only, and refuses every mode
+when the run or `--out` holds fp16 records.
 """
 import argparse
 import json
@@ -99,8 +103,10 @@ if str(REPO_ROOT) not in sys.path:
 
 import geo  # noqa: E402
 from detectors import (BENCHMARK_CONFIDENCE, BORDERS, DECODES, DEFAULT_BORDER,  # noqa: E402
-                       DEFAULT_DECODE, border_band_edge, borders_in_file, decodes_in_file,
-                       on_camera_rig, ps_pixel, single_border, single_decode)
+                       DEFAULT_DECODE, PRECISION_FP32, border_band_edge, borders_in_file,
+                       decodes_in_file, on_camera_rig, precisions_in_file, ps_pixel,
+                       single_border, single_decode)
+from detectors.registry import require_released_model  # noqa: E402
 from detectors.batching import BATCH_SIZE_HELP, report_detector  # noqa: E402
 
 # The pano fields a band must not change: the first two set the pixel key PS stores, the
@@ -112,7 +118,7 @@ def read_records(path):
     with open(path, 'r', encoding='utf-8') as f:
         for line in f:
             if line.strip():
-                yield json.loads(line)
+                yield require_released_model(json.loads(line), 'reinfer')
 
 
 def pixel_set(record, floor):
@@ -548,6 +554,16 @@ def resolve_decode(manifest, out_path, decode=None):
     return decode
 
 
+def refuse_half_precision(*paths):
+    """SystemExit when a results file holds records detected at another precision than fp32,
+    the only one this script runs: its output and band files would mix the two."""
+    for path in paths:
+        others = sorted(set(precisions_in_file(path)) - {PRECISION_FP32}) if path.exists() else []
+        if others:
+            raise SystemExit(f"{path.name} holds {', '.join(others)} records; reinfer.py detects "
+                             f"and compares at {PRECISION_FP32} only (docs/half-precision.md).")
+
+
 def run_border(manifest):
     """The border rule a run was detected with (absent key = exclude, every pre-#130 run)."""
     return manifest.get('detection_border', DEFAULT_BORDER)
@@ -616,9 +632,7 @@ def reinfer(run_dir, out_path, workers, limit, ids=None, batch_size=1, decode=No
           f"decode {decode}, border {border}")
 
     cache_path = Path(f"{out_path}.processed")
-    done = set()
-    if cache_path.exists():
-        done = {l.strip() for l in cache_path.read_text(encoding='utf-8').splitlines() if l.strip()}
+    done = main.resume_ids(cache_path, out_path)
     todo = select_todo(run_dir, done, ids)
     if limit is not None:
         todo = todo[:limit]
@@ -707,6 +721,7 @@ def main_cli(argv=None):
     if args.write_band_file is not None and not args.verify:
         ap.error('--write-band-file requires --verify: the band file is built from the '
                  'per-pano comparison, so there is nothing to write without it.')
+    refuse_half_precision(args.run_dir / 'results.jsonl', out_path)
     if args.verify:
         import send_to_ps
         old_path = args.run_dir / 'results.jsonl'
@@ -815,6 +830,8 @@ def main_cli(argv=None):
         if band_labels is not None:
             print(f"-> a band [{args.band_floor}, {tier}) from this file would ship "
                   f"{band_labels} label(s).")
+        print("-> send_to_ps.py refuses a band unless --allow-band-old-server: Project Sidewalk "
+              "v11.19.0+ rejects panos that already hold live AI labels.")
         return
 
     import main  # noqa: E402

@@ -148,13 +148,37 @@ def sendable(detection):
         y, spec.min_depression_deg)
 
 
+def started_campaigns(results_path):
+    """{endpoint: how many leading non-blank lines of the results file its gated campaign is bound
+    to the verdicts of} (`verdicts_lines`), from the submission record, for the endpoints that
+    hold sent lines (the endpoint entry, or its types.Crosswalk). A campaign sent ungated binds
+    nothing. Raises ValueError when the record cannot be read."""
+    path = Path(f'{results_path}.submission.json')
+    if not path.exists():
+        return {}
+    bound = {}
+    try:
+        endpoints = json.loads(path.read_text(encoding='utf-8')).get('endpoints', {})
+        for name, endpoint in endpoints.items():
+            for entry in (endpoint, (endpoint.get('types') or {}).get(LABEL_TYPE) or {}):
+                gate = entry.get('crosswalk_gate') or {}
+                lines = gate.get('verdicts_lines') or 0
+                if entry.get('submitted_lines') and not gate.get('overridden') and lines > 0:
+                    bound[name] = max(lines, bound.get(name, 0))
+    except (OSError, ValueError, AttributeError, TypeError) as e:
+        raise ValueError(f'{path.name} is unreadable ({e}), so the verdicts a started campaign is '
+                         f'bound to are unknown. Restore it before rebuilding the gate.') from None
+    return bound
+
+
 def build_gate(results_path, records, distances, min_confidence, segmenter_revision,
-               environments=None):
+               environments=None, pixel_origins=None):
     """The gate document for a results file.
 
     distances: {pano_id: {'no_pixels': None or reason, 'seg_dist': {index: float or None}}}
     for every pano with a candidate (scripts/build_crosswalk_gate.py measures them).
     environments: the software and device the distances came from (recorded, not checked).
+    pixel_origins: {origin: panos}, where the measured pixels came from (recorded, not checked).
     Raises ValueError when a candidate pano has no measurement or the segmenter revision is
     not the rule's.
     """
@@ -201,6 +225,7 @@ def build_gate(results_path, records, distances, min_confidence, segmenter_revis
         'sources': sorted(s for s in sources if s),
         'built_utc': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
         'environments': environments or [],
+        'pixel_origins': pixel_origins or {},
         'counts': dict(counts),
         'no_pixels': dict(sorted(no_pixels.items())),
         'det_fields': DET_FIELDS,

@@ -1,0 +1,13 @@
+group,measure,k,n,p,lo,hi
+Teaneck,precision_as_sent,68,79,0.8608,0.7676,0.9204
+Teaneck,precision_e1,66,66,1.0,0.945,1.0
+Teaneck,precision_e1_unsure_as_no,66,67,0.9851,0.9202,0.9974
+Teaneck,real_kept,66,68,0.9706,0.899,0.9919
+St. Louis,precision_as_sent,28,78,0.359,0.2615,0.4697
+St. Louis,precision_e1,27,27,1.0,0.8754,1.0
+St. Louis,precision_e1_unsure_as_no,27,29,0.931,0.7804,0.9809
+St. Louis,real_kept,27,28,0.9643,0.8229,0.9937
+Pooled,precision_as_sent,96,157,0.6115,0.5334,0.6842
+Pooled,precision_e1,93,93,1.0,0.9603,1.0
+Pooled,precision_e1_unsure_as_no,93,96,0.9688,0.9121,0.9893
+Pooled,real_kept,93,96,0.9688,0.9121,0.9893

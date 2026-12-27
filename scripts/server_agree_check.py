@@ -93,6 +93,7 @@ from agree_rate import fetch, snapshot_row, human_status  # noqa: E402
 from agree_rate import (Pt, match_one_to_one, match_pano, pano_distance,  # noqa: E402
                         PANO_RADIUS, CHANCE_SHIFT_M, CHANCE_SEED)
 from detectors import BENCHMARK_CONFIDENCE, OPERATIONAL_CONFIDENCE, ps_pixel  # noqa: E402
+from detectors.registry import require_released_model  # noqa: E402
 from eval_sites import wilson  # noqa: E402
 
 AI_USER = '51b0b927-3c8a-45b2-93de-bd878d1e5cf4'   # the auto-labeler's account, every city
@@ -357,7 +358,7 @@ def load_tiers(paths):
                 h.update(line)
                 if not line.strip():
                     continue
-                rec = json.loads(line)
+                rec = require_released_model(json.loads(line), 'server_agree_check')
                 p = rec['pano']
                 w, ht = p['width'], p['height']
                 for d in rec.get('detections') or ():

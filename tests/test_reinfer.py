@@ -226,7 +226,8 @@ def test_derived_record_lets_the_ordinary_band_guard_pass(tmp_path, monkeypatch)
     sent = []
     monkeypatch.setattr(send_to_ps, "send_to_project_sidewalk",
                         lambda payload, url, key=None: sent.append(payload) or _OK)
-    send_to_ps.process_jsonl_file(str(band), PROD, min_confidence=0.30, max_confidence=0.55)
+    send_to_ps.process_jsonl_file(str(band), PROD, min_confidence=0.30, max_confidence=0.55,
+                                  allow_band_old_server=True)
     # Only A had anything in the band; B was carried over and so is skipped without a POST.
     assert [p["pano"]["pano_id"] for p in sent] == ["A"]
     assert [lbl["confidence"] for lbl in sent[0]["labels"]] == [0.4]
@@ -551,3 +552,31 @@ def test_a_gated_campaign_is_recounted_under_its_recorded_gate(tmp_path):
     reinfer.write_band_file(old, new, band, set(), 0.55)
     _, endpoints = reinfer.write_derived_record(old, band, 0.55)
     assert (endpoints[PROD]["labels_submitted"], endpoints[PROD]["range_gate_deg"]) == (1, 5.625)
+
+
+def test_a_resume_without_its_cache_keeps_what_the_output_holds(tmp_path, monkeypatch):
+    """Mistake: resuming from <out>.processed alone, which wrote every pano a second time and
+    the first new one onto a line a kill had cut short."""
+    import sys
+    from types import SimpleNamespace
+
+    import main
+    import sources
+    from conftest import make_provenance
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "manifest.json").write_text('{"imagery_source": "gsv"}')
+    _write(run / "results.jsonl", [_record([], pano_id=p) for p in "ABC"])
+    out = _write(run / "out.jsonl", [_record([], pano_id=p) for p in "AB"])
+    out.write_text(out.read_text()[:-9])
+    monkeypatch.setattr(sources, "get_source", lambda name: SimpleNamespace(prepare=lambda: None))
+    monkeypatch.setitem(sys.modules, "detectors.curb_ramp", SimpleNamespace(
+        CurbRampDetector=lambda **kw: SimpleNamespace(provenance=make_provenance())))
+    monkeypatch.setattr(main, "curb_ramp_detector", None, raising=False)
+    monkeypatch.setattr(main, "process_pano", lambda source, pid, lat, lon: {
+        "status": "success", "pano_id": pid, "pano": _record([], pano_id=pid)["pano"],
+        "detections": []})
+    monkeypatch.setattr(reinfer, "report_detector", lambda *a: None)
+    reinfer.reinfer(run, out, workers=1, limit=None)
+    assert [json.loads(l)["pano"]["panorama_id"] for l in out.read_text().splitlines()] == [
+        "A", "B", "C"]

@@ -1,0 +1,24 @@
+{
+ "alt_text": {
+  "dev_face_pooling": "Dot-and-interval chart, two panels: Laurens dev streets and Seattle dev split. For each face statistic (q75, min, min2, run2) and source, the face AUC with its 95% street-bootstrap interval. On Laurens dev, GSV min and min2 sit above q75 and Mapillary q75 is highest; on Seattle dev, GSV min falls below q75.",
+  "dev_within_face": "Per-face dots and pooled estimate, one panel per source and two tiers of present stretches. Each dot is a dev face; the pooled within-face rate with its street-bootstrap interval sits over a gray band showing the 95% range of the within-face permutation null; 0.5 is marked. Both sources overlap the null.",
+  "profile_examples": "Six small panels, one per seeded dev partial face that has both an absent and a present stretch on at least one source. Each plots the walkway share of every view against its station along the street, coloured by stretch truth (absent, present, excluded) with circles for Mapillary and squares for GSV; triangles along the bottom mark own expert label feet and opposite-side anchors.",
+  "view_reach": "Two panels. Left: bar histogram of where the band samples fall along the street at 3 to 8 m from the camera; they span about plus or minus 7.75 m, most within 3 m. Right: cumulative share of study faces against the share of a face within that reach of one of its views; the median is about 0.6 for Mapillary and 0.57 for GSV."
+ },
+ "files_sha256": {
+  "dev_face_pooling.csv": "e3ed2d874d81806911fea9b5a2a4ae7201c44b01de5641b0d1c87170280019b0",
+  "dev_face_pooling.png": "77d3088f1bbdbb453e23667ddfe3d8bae9be0d93d709119010a98c2d66bbe8c4",
+  "dev_face_pooling.svg": "cce4d99b3e665f9594f0f943c4142e3dd4d12eaf2268c87bd45b0008f205052f",
+  "dev_within_face.csv": "04d2479823484bc324d06dad4907c12677194c7d8b8a960ec54c7ce2eaf28007",
+  "dev_within_face.png": "864124147713a500545923cdbce70ba06de2c576f76c6998dda7b91e949b91cf",
+  "dev_within_face.svg": "c4e717b09642c1d1f90dac76ac1cfe867aeaee9ea39b4ca7c84c96e4f5af982a",
+  "profile_examples.csv": "fc340982cb8c8db61283d8663f193e74596cb6f70d23c2da93d881d6f212b3e8",
+  "profile_examples.png": "566de9adedf84734669f6ac5872ec929d5543b331e44891c9adf20795cf93482",
+  "profile_examples.svg": "e1e3416aa4b49721bc1c3207ed54b33aa9748ff6bebcfa517bc5f3d410c0c982",
+  "view_reach.csv": "a874f2cc47844363070e27cf2585da63dfe0606e3b7a91d5995090de0c32a3e7",
+  "view_reach.png": "7c2d8d429c399b1a3ed07e8871b83c65ece9d0daf0a808667de351cd44b49333",
+  "view_reach.svg": "ab4c4749c403127992bd5ccc0cda68e84a9f1979d95aae683a77894c7ff51b65"
+ },
+ "matplotlib": "3.11.2",
+ "numpy": "2.5.1"
+}

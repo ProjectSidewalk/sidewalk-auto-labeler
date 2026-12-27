@@ -285,7 +285,8 @@ def test_every_spec_is_a_server_label_type():
     """A spec's label_type goes out verbatim as the submission's labelType (PS's enum)."""
     assert len(reg.PS_LABEL_TYPES) == 9 and 'CurbRamp' in reg.PS_LABEL_TYPES
     for name, spec in reg.SPECS.items():
-        assert name == spec.label_type and name in reg.PS_LABEL_TYPES
+        assert spec.label_type in reg.PS_LABEL_TYPES
+        assert name == spec.label_type or name == reg.CURB_RAMP_DINOV3
 
 
 # --- review follow-ups ---------------------------------------------------------------------

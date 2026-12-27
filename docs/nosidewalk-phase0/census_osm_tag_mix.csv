@@ -1,0 +1,44 @@
+city_id,sidewalk_tags,streets
+laurens-ia,{},163
+rio-linda-ca,{},447
+rio-linda-ca,"{""sidewalk:both"": ""separate""}",11
+rio-linda-ca,"{""sidewalk:both"": ""yes""}",6
+rio-linda-ca,"{""sidewalk:both"": ""no""}",3
+rio-linda-ca,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""separate""}",2
+rio-linda-ca,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""yes""}",2
+rio-linda-ca,"{""sidewalk:left"": ""yes"", ""sidewalk:right"": ""no""}",1
+rio-linda-ca,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""no""}",1
+mendota-il,{},499
+mendota-il,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""no""}",12
+mendota-il,"{""sidewalk:both"": ""separate""}",9
+teaneck-nj,{},1451
+teaneck-nj,"{""sidewalk:both"": ""separate""}",33
+teaneck-nj,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""separate""}",20
+teaneck-nj,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""no""}",11
+teaneck-nj,"{""sidewalk"": ""both""}",5
+teaneck-nj,"{""sidewalk"": ""no""}",5
+teaneck-nj,"{""sidewalk"": ""right""}",1
+seattle-wa,"{""sidewalk:both"": ""separate""}",10385
+seattle-wa,{},3174
+seattle-wa,"{""sidewalk"": ""no""}",1170
+seattle-wa,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""separate""}",1134
+seattle-wa,"{""sidewalk"": ""separate""}",1033
+seattle-wa,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""no""}",347
+seattle-wa,"{""sidewalk:both"": ""no""}",307
+seattle-wa,"{""sidewalk:right"": ""separate""}",76
+seattle-wa,"{""sidewalk:both"": ""separate"", ""sidewalk:both:surface"": ""concrete""}",75
+seattle-wa,"{""sidewalk"": ""both""}",71
+seattle-wa,"{""sidewalk:left"": ""separate""}",57
+seattle-wa,"{""sidewalk"": ""right""}",48
+washington-dc,"{""sidewalk:both"": ""separate""}",7755
+washington-dc,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""separate""}",2106
+washington-dc,{},1696
+washington-dc,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""no""}",461
+washington-dc,"{""sidewalk"": ""separate""}",412
+washington-dc,"{""sidewalk"": ""no""}",337
+washington-dc,"{""sidewalk:both"": ""no""}",329
+washington-dc,"{""sidewalk"": ""both""}",84
+washington-dc,"{""sidewalk"": ""right""}",18
+washington-dc,"{""sidewalk:left"": ""separate"", ""sidewalk:right"": ""separate""}",16
+washington-dc,"{""sidewalk:right"": ""separate""}",14
+washington-dc,"{""sidewalk:left"": ""no"", ""sidewalk:right"": ""yes""}",13

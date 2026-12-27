@@ -41,11 +41,11 @@ def test_curb_ramp_spec_references_the_module_constants():
     assert (s.storage_floor, s.operational_confidence, s.benchmark_confidence, s.mask_rig) \
         == (DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE, BENCHMARK_CONFIDENCE, True)
     assert (s.module, s.cls) == ('detectors.curb_ramp', 'CurbRampDetector')
-    assert list(reg.SPECS) == ['CurbRamp', 'Crosswalk', 'NoSidewalk']
+    assert list(reg.SPECS) == ['CurbRamp', 'Crosswalk', 'CurbRampDINOv3', 'NoSidewalk']
 
 
 def test_spec_for_unknown_lists_known_types():
-    with pytest.raises(reg.UnknownLabelTypeError, match='known: Crosswalk, CurbRamp, NoSidewalk'):
+    with pytest.raises(reg.UnknownLabelTypeError, match='known: Crosswalk, CurbRamp, CurbRampDINOv3, NoSidewalk'):
         reg.spec_for('Bollard')
 
 
@@ -103,6 +103,13 @@ def test_helpers_on_a_two_type_line():
     assert [d['confidence'] for d in reg.detections_of_type(rec, 'Bollard')] == [.8]
     with pytest.raises(KeyError):
         reg.provenance_for(rec, 'NoCurbRamp')
+
+
+def test_a_one_type_line_without_label_types_keeps_its_own_type():
+    """Mistake: reading it as CurbRamp, which sends its labels to PS under the wrong type."""
+    line = {'label_type': 'Crosswalk', 'detections': [_det(0.5, 0.6, 0.9)]}
+    assert reg.record_types(line) == ['Crosswalk']
+    assert reg.detection_type(line, line['detections'][0]) == 'Crosswalk'
 
 
 def test_untyped_detection_on_a_multi_type_line_raises():
@@ -213,6 +220,22 @@ def test_two_type_line_shape(monkeypatch, fake_type_spec):
     json.dumps(line)  # serializable
 
 
+def test_two_type_line_keeps_the_curb_ramp_frame_and_its_types_must_match(monkeypatch,
+                                                                         fake_type_spec):
+    """Mistake: a two-type line that drops CurbRamp's decode or border marker reads as argmax
+    and exclude, so send_to_ps.py's frame guards pass it beside a live city; or a line whose
+    provenance is not the detectors' that ran."""
+    import main
+    provenance = {'CurbRamp': make_provenance(), 'Bollard': PROV_B}
+    dets = {t: _FakeDetector(p, []) for t, p in provenance.items()}
+    dets['CurbRamp'].decode, dets['CurbRamp'].border = 'gaussian', 'keep'
+    result = _run_process(monkeypatch, dets)
+    line = main.build_output_line(result, provenance)
+    assert reg.type_markers(line, 'CurbRamp') == ('gaussian', 'keep')
+    with pytest.raises(ValueError, match='but provenance covers'):
+        main.build_output_line({**result, 'label_types': ['CurbRamp']}, provenance)
+
+
 def test_empty_two_type_line_still_lists_what_ran(monkeypatch, fake_type_spec):
     import main
     result = _run_process(monkeypatch, {'CurbRamp': _FakeDetector(make_provenance(), []),
@@ -302,7 +325,7 @@ def test_types_flag_parses_and_rejects_unknown(monkeypatch, capsys):
     import main
     assert main.parse_types_arg('CurbRamp') == ['CurbRamp']
     assert main.parse_types_arg('Crosswalk,CurbRamp') == ['Crosswalk', 'CurbRamp']
-    with pytest.raises(argparse.ArgumentTypeError, match='known: Crosswalk, CurbRamp, NoSidewalk'):
+    with pytest.raises(argparse.ArgumentTypeError, match='known: Crosswalk, CurbRamp, CurbRampDINOv3, NoSidewalk'):
         main.parse_types_arg('Bollard')
     monkeypatch.setattr(sys, 'argv', ['main.py', 'x.geojson', '--types', 'Bollard'])
     with pytest.raises(SystemExit) as e:

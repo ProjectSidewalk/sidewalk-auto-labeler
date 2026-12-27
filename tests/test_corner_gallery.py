@@ -153,9 +153,12 @@ def test_build_item_views_and_inventory():
     assert c0['views'][0]['crop'] == 'crops/vancouver_res_n1_c0_p1.jpg'
     assert (c0['inventory'][0]['lat'], c0['inventory'][0]['lng']) == p
     assert it['aerial']['file'] == 'aerial/vancouver_res_n1.jpg'
-    jobs = cg.crop_jobs([it], Path('/nonexistent'))
+    panos['p1']['size'] = [16384, 8192]
+    jobs = cg.crop_jobs([it], Path('/nonexistent'), panos)
     assert sum(len(v) for v in jobs.values()) == 4
     assert jobs['results'][0]['path'] == 'p1/p1.jpg'
+    assert jobs['results'][0]['recorded'] == [16384, 8192] and jobs['results'][1]['recorded'] is None
+    assert 'size' not in json.dumps(it)      # the items' sha256 names the raters' saved state
 
 
 def test_image_manifest_and_check(tmp_path):

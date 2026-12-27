@@ -1,0 +1,323 @@
+{
+ "missing_panos": 0,
+ "labels_with_e1": 3579,
+ "rules": {
+  "as_sent": {
+   "weighted": {
+    "precision": 0.722,
+    "ci": [
+     0.644,
+     0.785
+    ],
+    "real_kept": 1.0,
+    "ci_real": [
+     1.0,
+     1.0
+    ],
+    "labels_kept": 3579,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 208,
+    "agree": 208,
+    "disagree_kept": 136,
+    "disagree": 136
+   }
+  },
+  "mapillary<=0.02": {
+   "weighted": {
+    "precision": 0.987,
+    "ci": [
+     0.96,
+     1.0
+    ],
+    "real_kept": 0.87,
+    "ci_real": [
+     0.775,
+     0.956
+    ],
+    "labels_kept": null,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 163,
+    "agree": 208,
+    "disagree_kept": 1,
+    "disagree": 136
+   }
+  },
+  "E1<=0.02 (frozen)": {
+   "weighted": {
+    "precision": 0.958,
+    "ci": [
+     0.893,
+     1.0
+    ],
+    "real_kept": 0.967,
+    "ci_real": [
+     0.912,
+     1.0
+    ],
+    "labels_kept": 2411,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 192,
+    "agree": 208,
+    "disagree_kept": 2,
+    "disagree": 136
+   }
+  },
+  "E1<=0.01": {
+   "weighted": {
+    "precision": 0.978,
+    "ci": [
+     0.929,
+     1.0
+    ],
+    "real_kept": 0.946,
+    "ci_real": [
+     0.878,
+     1.0
+    ],
+    "labels_kept": 2309,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 188,
+    "agree": 208,
+    "disagree_kept": 1,
+    "disagree": 136
+   }
+  },
+  "E1<=0.05": {
+   "weighted": {
+    "precision": 0.928,
+    "ci": [
+     0.851,
+     0.989
+    ],
+    "real_kept": 0.967,
+    "ci_real": [
+     0.912,
+     1.0
+    ],
+    "labels_kept": 2542,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 195,
+    "agree": 208,
+    "disagree_kept": 6,
+    "disagree": 136
+   }
+  },
+  "E1 and mapillary": {
+   "weighted": {
+    "precision": 1.0,
+    "ci": [
+     1.0,
+     1.0
+    ],
+    "real_kept": 0.87,
+    "ci_real": [
+     0.775,
+     0.956
+    ],
+    "labels_kept": null,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 160,
+    "agree": 208,
+    "disagree_kept": 0,
+    "disagree": 136
+   }
+  },
+  "E1 or mapillary": {
+   "weighted": {
+    "precision": 0.947,
+    "ci": [
+     0.88,
+     1.0
+    ],
+    "real_kept": 0.967,
+    "ci_real": [
+     0.912,
+     1.0
+    ],
+    "labels_kept": null,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 195,
+    "agree": 208,
+    "disagree_kept": 3,
+    "disagree": 136
+   }
+  },
+  "validator not Disagree": {
+   "weighted": {
+    "precision": 0.944,
+    "ci": [
+     0.886,
+     0.989
+    ],
+    "real_kept": 0.924,
+    "ci_real": [
+     0.846,
+     0.989
+    ],
+    "labels_kept": 2508,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 200,
+    "agree": 208,
+    "disagree_kept": 6,
+    "disagree": 136
+   }
+  },
+  "E1 and validator not Disagree": {
+   "weighted": {
+    "precision": 0.977,
+    "ci": [
+     0.926,
+     1.0
+    ],
+    "real_kept": 0.903,
+    "ci_real": [
+     0.813,
+     0.978
+    ],
+    "labels_kept": 2297,
+    "n_sample": 79
+   },
+   "votes": {
+    "agree_kept": 187,
+    "agree": 208,
+    "disagree_kept": 1,
+    "disagree": 136
+   }
+  }
+ },
+ "by_class_n_e1kept_mlykept": {
+  "Agree": [
+   208,
+   192,
+   163
+  ],
+  "capture-car roof": [
+   52,
+   0,
+   0
+  ],
+  "brick/paver sidewalk": [
+   40,
+   0,
+   0
+  ],
+  "fence/tree shadows": [
+   11,
+   0,
+   1
+  ],
+  "stairs": [
+   6,
+   0,
+   0
+  ],
+  "parking-lot / access-aisle stripes": [
+   5,
+   0,
+   0
+  ],
+  "turn lane": [
+   4,
+   0,
+   0
+  ],
+  "other road markings (chalk/paint, bike lane)": [
+   4,
+   0,
+   0
+  ],
+  "curb ramp": [
+   3,
+   1,
+   0
+  ],
+  "driveway crossing": [
+   3,
+   0,
+   0
+  ],
+  "(no comment)": [
+   2,
+   0,
+   0
+  ],
+  "other car roof": [
+   1,
+   0,
+   0
+  ],
+  "reflection in a window": [
+   1,
+   0,
+   0
+  ],
+  "placement off the crosswalk": [
+   1,
+   1,
+   0
+  ],
+  "median": [
+   1,
+   0,
+   0
+  ],
+  "fence": [
+   1,
+   0,
+   0
+  ],
+  "plain sidewalk": [
+   1,
+   0,
+   0
+  ]
+ },
+ "by_rig_vote_n_e1kept_mlykept": {
+  "Trimble mx7 | Agree": [
+   182,
+   166,
+   138
+  ],
+  "GoPro Max | Disagree": [
+   39,
+   0,
+   0
+  ],
+  "GoPro Max | Agree": [
+   26,
+   26,
+   25
+  ],
+  "Trimble mx7 | Disagree": [
+   97,
+   2,
+   1
+  ]
+ },
+ "agreement_voted": {
+  "both_keep": 160,
+  "E1_only": 34,
+  "mly_only": 4,
+  "neither": 146,
+  "n": 344,
+  "observed": 0.89,
+  "kappa": 0.78
+ },
+ "all_labels_e1_kept": 2411
+}

@@ -1,0 +1,12 @@
+who,kind,share,over,of,per_leg_median
+"Columbus, OH, human labels",human,0.033,5,152,0.8
+"Oradell, NJ, human labels",human,0.072,8,111,0.3
+"Seattle, WA, human labels",human,0.082,83,1017,0.7
+"Teaneck, NJ, human labels",human,0.09,41,454,0.5
+"Burnaby, BC, human labels",human,0.179,35,195,0.7
+control: a point at each camera with a detection,control,0.695,157,226,1.5
+control: a point at every camera position,control,0.819,190,232,1.67
+"AI, all of a pano's detections merged to one point",AI,0.516,115,223,1.25
+"AI, each pano's detections grouped at 10 m",AI,0.844,190,225,2.25
+"AI, server rule without cannot-link",AI,0.871,196,225,2.75
+"AI, server rule as deployed",AI,0.924,208,225,6.0

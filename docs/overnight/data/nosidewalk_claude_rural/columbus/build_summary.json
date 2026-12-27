@@ -1,0 +1,114 @@
+{
+ "eligible_streets": {
+  "A": 275,
+  "D": 102,
+  "M": 111,
+  "P": 759,
+  "W": 13
+ },
+ "faces": 1032,
+ "faces_by_split_tier": {
+  "dev:full": 118,
+  "dev:partial": 31,
+  "dev:present_clean": 122,
+  "dev:present_mixed": 41,
+  "test:full": 275,
+  "test:partial": 70,
+  "test:present_clean": 290,
+  "test:present_mixed": 85
+ },
+ "faces_by_split_truth": {
+  "dev:absent": 149,
+  "dev:present": 163,
+  "test:absent": 345,
+  "test:present": 375
+ },
+ "faces_wp": {
+  "dev:WP": 2,
+  "test:WP": 3
+ },
+ "inputs": {
+  "faces_221": {
+   "file": "docs/nosidewalk-phase0/columbus/faces.csv @ 5598bab",
+   "sha256": "efd262bc9176ef1a217e63b4022f61b298a5fd745dda0b7f33e02fc4933bb6a0"
+  },
+  "inventory": {
+   "count": 34587,
+   "envelope_wgs84": "-83.03902,39.94812,-82.94737,40.05575",
+   "fetched_at": "2026-12-12T14:14:18.600155+00:00",
+   "layer": "https://maps2.columbus.gov/arcgis/rest/services/Schemas/RegionalLayers/MapServer/3",
+   "pages_sha256_checked": 18
+  },
+  "ps_panos": {
+   "n_listed": 21969,
+   "n_usable_in_store": 21170,
+   "sha256": "9f958be2d231728f23ef140c3adc4e5c7be1e2db1c2771c196056e91bf656217",
+   "url": "https://sidewalk-columbus.cs.washington.edu/adminapi/panos"
+  },
+  "ps_streets": {
+   "file": "census_cache/ps/columbus-oh/streets.geojson.gz (#221)",
+   "n_open": 1862,
+   "sha256": "3e2bd1997e3005c1db806ac3149976c8ab13d3d33fd695752736f03f3abf875b"
+  },
+  "store_list": {
+   "n_files": 21225,
+   "sha256": "412413d663c14be5b60f80095c0f0e73ca37a0e991c94dcb18658d12802467e9"
+  }
+ },
+ "join_recheck_vs_221": {
+  "agree": 1028,
+  "differ": 4
+ },
+ "local_vs_face_truth": {
+  "absent|absent": 1250,
+  "absent|present": 118,
+  "mixed|absent": 78,
+  "mixed|present": 72,
+  "nohit|absent": 5,
+  "nohit|present": 7,
+  "present|absent": 82,
+  "present|present": 1368
+ },
+ "panos": 1477,
+ "panos_on_two_sampled_streets": 13,
+ "sampled_streets": {
+  "A": 145,
+  "D": 102,
+  "M": 111,
+  "P": 145,
+  "W": 13
+ },
+ "split_streets": {
+  "A:dev": 44,
+  "A:test": 101,
+  "D:dev": 31,
+  "D:test": 71,
+  "M:dev": 33,
+  "M:test": 78,
+  "P:dev": 44,
+  "P:test": 101,
+  "W:dev": 4,
+  "W:test": 9
+ },
+ "stratum_weight": {
+  "A": 1.896552,
+  "D": 1.0,
+  "M": 1.0,
+  "P": 5.234483,
+  "W": 1.0
+ },
+ "test_faces_by_way_type": {
+  "primary": 38,
+  "residential": 556,
+  "secondary": 36,
+  "tertiary": 90
+ },
+ "views": 2980,
+ "views_by_local_truth": {
+  "absent": 1368,
+  "mixed": 150,
+  "nohit": 12,
+  "present": 1450
+ },
+ "views_local_wp": 14
+}

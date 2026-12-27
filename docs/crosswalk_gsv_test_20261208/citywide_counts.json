@@ -1,0 +1,217 @@
+{
+ "keep_if_dist_le": 0.02,
+ "cities": {
+  "teaneck": {
+   "ALL": {
+    "panos": 3039,
+    "as_sent": 1624,
+    "e1_kept": 1376,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 53.4,
+    "e1_kept_per100": 45.3,
+    "panos_with_label": 646
+   },
+   "year 2009": {
+    "panos": 2,
+    "as_sent": 3,
+    "e1_kept": 3,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 150.0,
+    "e1_kept_per100": 150.0
+   },
+   "year 2012": {
+    "panos": 82,
+    "as_sent": 9,
+    "e1_kept": 3,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 11.0,
+    "e1_kept_per100": 3.7
+   },
+   "year 2016": {
+    "panos": 17,
+    "as_sent": 9,
+    "e1_kept": 4,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 52.9,
+    "e1_kept_per100": 23.5
+   },
+   "year 2017": {
+    "panos": 5,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2018": {
+    "panos": 112,
+    "as_sent": 37,
+    "e1_kept": 30,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 33.0,
+    "e1_kept_per100": 26.8
+   },
+   "year 2019": {
+    "panos": 56,
+    "as_sent": 23,
+    "e1_kept": 10,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 41.1,
+    "e1_kept_per100": 17.9
+   },
+   "year 2020": {
+    "panos": 63,
+    "as_sent": 16,
+    "e1_kept": 14,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 25.4,
+    "e1_kept_per100": 22.2
+   },
+   "year 2021": {
+    "panos": 34,
+    "as_sent": 13,
+    "e1_kept": 13,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 38.2,
+    "e1_kept_per100": 38.2
+   },
+   "year 2022": {
+    "panos": 505,
+    "as_sent": 199,
+    "e1_kept": 156,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 39.4,
+    "e1_kept_per100": 30.9
+   },
+   "year 2023": {
+    "panos": 12,
+    "as_sent": 32,
+    "e1_kept": 32,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 266.7,
+    "e1_kept_per100": 266.7
+   },
+   "year 2024": {
+    "panos": 155,
+    "as_sent": 130,
+    "e1_kept": 112,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 83.9,
+    "e1_kept_per100": 72.3
+   },
+   "year 2025": {
+    "panos": 964,
+    "as_sent": 479,
+    "e1_kept": 440,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 49.7,
+    "e1_kept_per100": 45.6
+   },
+   "year 2026": {
+    "panos": 1032,
+    "as_sent": 674,
+    "e1_kept": 559,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 65.3,
+    "e1_kept_per100": 54.2
+   }
+  },
+  "st-louis": {
+   "ALL": {
+    "panos": 2103,
+    "as_sent": 873,
+    "e1_kept": 332,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 41.5,
+    "e1_kept_per100": 15.8,
+    "panos_with_label": 301
+   },
+   "year 2007": {
+    "panos": 2,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2009": {
+    "panos": 12,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2011": {
+    "panos": 137,
+    "as_sent": 4,
+    "e1_kept": 0,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 2.9,
+    "e1_kept_per100": 0.0
+   },
+   "year 2012": {
+    "panos": 10,
+    "as_sent": 14,
+    "e1_kept": 0,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 140.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2015": {
+    "panos": 1,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2016": {
+    "panos": 9,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2017": {
+    "panos": 7,
+    "as_sent": 26,
+    "e1_kept": 15,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 371.4,
+    "e1_kept_per100": 214.3
+   },
+   "year 2018": {
+    "panos": 15,
+    "as_sent_per100": 0.0,
+    "e1_kept_per100": 0.0
+   },
+   "year 2019": {
+    "panos": 3,
+    "as_sent": 6,
+    "e1_kept": 3,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 200.0,
+    "e1_kept_per100": 100.0
+   },
+   "year 2021": {
+    "panos": 37,
+    "as_sent": 16,
+    "e1_kept": 1,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 43.2,
+    "e1_kept_per100": 2.7
+   },
+   "year 2022": {
+    "panos": 56,
+    "as_sent": 8,
+    "e1_kept": 0,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 14.3,
+    "e1_kept_per100": 0.0
+   },
+   "year 2025": {
+    "panos": 319,
+    "as_sent": 136,
+    "e1_kept": 22,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 42.6,
+    "e1_kept_per100": 6.9
+   },
+   "year 2026": {
+    "panos": 1495,
+    "as_sent": 663,
+    "e1_kept": 291,
+    "e1_no_pixels": 0,
+    "as_sent_per100": 44.3,
+    "e1_kept_per100": 19.5
+   }
+  }
+ }
+}

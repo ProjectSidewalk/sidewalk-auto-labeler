@@ -1,0 +1,629 @@
+{
+ "burnaby": {
+  "Crosswalk": {
+   "clusters_at_intersections": 505,
+   "clusters_leg_confident": 465,
+   "clusters_spanning_two_plus_legs": 18,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.3,
+    "25": 0.3,
+    "50": 0.7,
+    "75": 1.0,
+    "90": 1.3
+   },
+   "intersections_more_crosswalks_than_legs": 35,
+   "intersections_with_crosswalk": 195,
+   "labels": 1657,
+   "labels_not_clustered_by_server": 11,
+   "legs_by_cluster_count": {
+    "1": 362,
+    "2": 44,
+    "3": 5
+   },
+   "multi_label_clusters_with_confident_members": 353,
+   "no_cannot_link_clusters": 660,
+   "reproduce_identical": 711,
+   "reproduce_offline_clusters": 711,
+   "same_leg_cluster_pairs": 59,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.2,
+    "25": 0.8,
+    "50": 2.6,
+    "75": 6.0,
+    "90": 10.5
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 1.0,
+    "25": 2.6,
+    "50": 7.2,
+    "75": 9.8,
+    "90": 12.1
+   },
+   "same_leg_pairs_setback_like": 17,
+   "same_leg_pairs_split_like": 30,
+   "same_user_pano_pairs": {
+    "different_leg": 545,
+    "same_leg": 59,
+    "same_leg_ds_quantiles": {
+     "10": 0.2,
+     "25": 0.5,
+     "50": 1.5,
+     "75": 4.4,
+     "90": 6.9
+    },
+    "same_leg_dt_quantiles": {
+     "10": 1.1,
+     "25": 4.6,
+     "50": 6.9,
+     "75": 9.2,
+     "90": 11.3
+    },
+    "unassigned_or_ambiguous": 328
+   },
+   "served_clusters": 711,
+   "share_legs_multi": 0.119,
+   "share_more_than_legs": 0.179
+  },
+  "NoSidewalk": {
+   "labels": 6713,
+   "labels_in_user_pano_groups_ge2": 3561,
+   "labels_not_clustered_by_server": 202,
+   "no_cannot_link_clusters": 3457,
+   "reproduce_identical": 3797,
+   "reproduce_offline_clusters": 3797,
+   "served_clusters": 3797,
+   "served_clusters_per_100m_quantiles": {
+    "10": 0.8,
+    "25": 2.1,
+    "50": 5.0,
+    "75": 8.7,
+    "90": 11.9
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 1.0,
+    "25": 2.0,
+    "50": 6.0,
+    "75": 12.0,
+    "90": 20.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.53,
+   "share_streets_one_side_only": 0.516,
+   "streets_one_side_only": 221,
+   "streets_with_confident_side": 428
+  }
+ },
+ "columbus-oh": {
+  "Crosswalk": {
+   "clusters_at_intersections": 394,
+   "clusters_leg_confident": 386,
+   "clusters_spanning_two_plus_legs": 2,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.2,
+    "25": 0.3,
+    "50": 0.8,
+    "75": 1.0,
+    "90": 1.0
+   },
+   "intersections_more_crosswalks_than_legs": 5,
+   "intersections_with_crosswalk": 152,
+   "labels": 653,
+   "labels_not_clustered_by_server": 6,
+   "legs_by_cluster_count": {
+    "1": 368,
+    "2": 9
+   },
+   "multi_label_clusters_with_confident_members": 106,
+   "no_cannot_link_clusters": 471,
+   "reproduce_identical": 484,
+   "reproduce_offline_clusters": 484,
+   "same_leg_cluster_pairs": 9,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.3,
+    "25": 3.6,
+    "50": 6.0,
+    "75": 6.2,
+    "90": 9.1
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 5.2,
+    "25": 6.5,
+    "50": 9.0,
+    "75": 10.7,
+    "90": 12.6
+   },
+   "same_leg_pairs_setback_like": 5,
+   "same_leg_pairs_split_like": 3,
+   "same_user_pano_pairs": {
+    "different_leg": 404,
+    "same_leg": 9,
+    "same_leg_ds_quantiles": {
+     "10": 1.9,
+     "25": 3.7,
+     "50": 5.1,
+     "75": 6.8,
+     "90": 8.9
+    },
+    "same_leg_dt_quantiles": {
+     "10": 5.4,
+     "25": 5.5,
+     "50": 8.3,
+     "75": 10.9,
+     "90": 11.8
+    },
+    "unassigned_or_ambiguous": 31
+   },
+   "served_clusters": 484,
+   "share_legs_multi": 0.024,
+   "share_more_than_legs": 0.033
+  },
+  "NoSidewalk": {
+   "labels": 9230,
+   "labels_in_user_pano_groups_ge2": 5964,
+   "labels_not_clustered_by_server": 131,
+   "no_cannot_link_clusters": 5421,
+   "reproduce_identical": 6145,
+   "reproduce_offline_clusters": 6149,
+   "served_clusters": 6163,
+   "served_clusters_per_100m_quantiles": {
+    "10": 0.8,
+    "25": 1.7,
+    "50": 3.8,
+    "75": 7.6,
+    "90": 10.7
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 1.0,
+    "25": 2.0,
+    "50": 5.0,
+    "75": 10.0,
+    "90": 16.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.646,
+   "share_streets_one_side_only": 0.379,
+   "streets_one_side_only": 318,
+   "streets_with_confident_side": 839
+  }
+ },
+ "laurens-ia": {
+  "Crosswalk": {
+   "clusters_at_intersections": 12,
+   "clusters_leg_confident": 12,
+   "clusters_spanning_two_plus_legs": 0,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.6,
+    "25": 0.6,
+    "50": 0.8,
+    "75": 1.0,
+    "90": 1.0
+   },
+   "intersections_more_crosswalks_than_legs": 0,
+   "intersections_with_crosswalk": 4,
+   "labels": 14,
+   "labels_not_clustered_by_server": 6,
+   "legs_by_cluster_count": {
+    "1": 10,
+    "2": 1
+   },
+   "multi_label_clusters_with_confident_members": 1,
+   "no_cannot_link_clusters": 11,
+   "reproduce_identical": 12,
+   "reproduce_offline_clusters": 12,
+   "same_leg_cluster_pairs": 1,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.5,
+    "25": 0.5,
+    "50": 0.5,
+    "75": 0.5,
+    "90": 0.5
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 6.3,
+    "25": 6.3,
+    "50": 6.3,
+    "75": 6.3,
+    "90": 6.3
+   },
+   "same_leg_pairs_setback_like": 0,
+   "same_leg_pairs_split_like": 1,
+   "same_user_pano_pairs": {
+    "different_leg": 9,
+    "same_leg": 1,
+    "same_leg_ds_quantiles": {
+     "10": 0.5,
+     "25": 0.5,
+     "50": 0.5,
+     "75": 0.5,
+     "90": 0.5
+    },
+    "same_leg_dt_quantiles": {
+     "10": 6.3,
+     "25": 6.3,
+     "50": 6.3,
+     "75": 6.3,
+     "90": 6.3
+    },
+    "unassigned_or_ambiguous": 0
+   },
+   "served_clusters": 12,
+   "share_legs_multi": 0.091,
+   "share_more_than_legs": 0.0
+  },
+  "NoSidewalk": {
+   "labels": 1822,
+   "labels_in_user_pano_groups_ge2": 1637,
+   "labels_not_clustered_by_server": 178,
+   "no_cannot_link_clusters": 906,
+   "reproduce_identical": 1258,
+   "reproduce_offline_clusters": 1258,
+   "served_clusters": 1258,
+   "served_clusters_per_100m_quantiles": {
+    "10": 1.7,
+    "25": 3.6,
+    "50": 8.6,
+    "75": 12.3,
+    "90": 14.0
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 2.0,
+    "25": 4.0,
+    "50": 9.5,
+    "75": 14.0,
+    "90": 25.3
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.898,
+   "share_streets_one_side_only": 0.358,
+   "streets_one_side_only": 38,
+   "streets_with_confident_side": 106
+  }
+ },
+ "newberg-or": {
+  "Crosswalk": {
+   "clusters_at_intersections": 12,
+   "clusters_leg_confident": 10,
+   "clusters_spanning_two_plus_legs": 2,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.2,
+    "25": 0.2,
+    "50": 0.2,
+    "75": 0.3,
+    "90": 0.6
+   },
+   "intersections_more_crosswalks_than_legs": 0,
+   "intersections_with_crosswalk": 9,
+   "labels": 22,
+   "labels_not_clustered_by_server": 0,
+   "legs_by_cluster_count": {
+    "1": 10
+   },
+   "multi_label_clusters_with_confident_members": 3,
+   "no_cannot_link_clusters": 15,
+   "reproduce_identical": 17,
+   "reproduce_offline_clusters": 17,
+   "same_leg_cluster_pairs": 0,
+   "same_leg_pairs_ds_quantiles": null,
+   "same_leg_pairs_dt_quantiles": null,
+   "same_leg_pairs_setback_like": 0,
+   "same_leg_pairs_split_like": 0,
+   "same_user_pano_pairs": {
+    "different_leg": 4,
+    "same_leg": 0,
+    "same_leg_ds_quantiles": null,
+    "same_leg_dt_quantiles": null,
+    "unassigned_or_ambiguous": 3
+   },
+   "served_clusters": 17,
+   "share_legs_multi": 0.0,
+   "share_more_than_legs": 0.0
+  },
+  "NoSidewalk": {
+   "labels": 6877,
+   "labels_in_user_pano_groups_ge2": 4779,
+   "labels_not_clustered_by_server": 158,
+   "no_cannot_link_clusters": 3973,
+   "reproduce_identical": 4532,
+   "reproduce_offline_clusters": 4538,
+   "served_clusters": 4569,
+   "served_clusters_per_100m_quantiles": {
+    "10": 1.3,
+    "25": 2.6,
+    "50": 4.9,
+    "75": 7.9,
+    "90": 11.6
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 1.0,
+    "25": 3.0,
+    "50": 5.0,
+    "75": 10.0,
+    "90": 19.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.695,
+   "share_streets_one_side_only": 0.506,
+   "streets_one_side_only": 264,
+   "streets_with_confident_side": 522
+  }
+ },
+ "oradell-nj": {
+  "Crosswalk": {
+   "clusters_at_intersections": 202,
+   "clusters_leg_confident": 185,
+   "clusters_spanning_two_plus_legs": 8,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.3,
+    "25": 0.3,
+    "50": 0.3,
+    "75": 0.7,
+    "90": 1.0
+   },
+   "intersections_more_crosswalks_than_legs": 8,
+   "intersections_with_crosswalk": 111,
+   "labels": 610,
+   "labels_not_clustered_by_server": 3,
+   "legs_by_cluster_count": {
+    "1": 160,
+    "2": 11,
+    "3": 1
+   },
+   "multi_label_clusters_with_confident_members": 142,
+   "no_cannot_link_clusters": 240,
+   "reproduce_identical": 256,
+   "reproduce_offline_clusters": 256,
+   "same_leg_cluster_pairs": 14,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.1,
+    "25": 0.2,
+    "50": 2.3,
+    "75": 6.5,
+    "90": 10.3
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 0.6,
+    "25": 1.6,
+    "50": 4.1,
+    "75": 5.8,
+    "90": 6.4
+   },
+   "same_leg_pairs_setback_like": 5,
+   "same_leg_pairs_split_like": 4,
+   "same_user_pano_pairs": {
+    "different_leg": 193,
+    "same_leg": 17,
+    "same_leg_ds_quantiles": {
+     "10": 0.0,
+     "25": 0.1,
+     "50": 0.3,
+     "75": 3.0,
+     "90": 6.0
+    },
+    "same_leg_dt_quantiles": {
+     "10": 0.2,
+     "25": 0.4,
+     "50": 2.0,
+     "75": 6.3,
+     "90": 7.1
+    },
+    "unassigned_or_ambiguous": 62
+   },
+   "served_clusters": 256,
+   "share_legs_multi": 0.07,
+   "share_more_than_legs": 0.072
+  },
+  "NoSidewalk": {
+   "labels": 5497,
+   "labels_in_user_pano_groups_ge2": 4302,
+   "labels_not_clustered_by_server": 56,
+   "no_cannot_link_clusters": 2336,
+   "reproduce_identical": 2752,
+   "reproduce_offline_clusters": 2752,
+   "served_clusters": 2752,
+   "served_clusters_per_100m_quantiles": {
+    "10": 1.7,
+    "25": 3.6,
+    "50": 8.9,
+    "75": 13.4,
+    "90": 17.1
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 2.0,
+    "25": 4.0,
+    "50": 8.5,
+    "75": 15.8,
+    "90": 25.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.783,
+   "share_streets_one_side_only": 0.259,
+   "streets_one_side_only": 55,
+   "streets_with_confident_side": 212
+  }
+ },
+ "seattle-wa": {
+  "Crosswalk": {
+   "clusters_at_intersections": 2418,
+   "clusters_leg_confident": 2297,
+   "clusters_spanning_two_plus_legs": 61,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.2,
+    "25": 0.3,
+    "50": 0.7,
+    "75": 1.0,
+    "90": 1.0
+   },
+   "intersections_more_crosswalks_than_legs": 83,
+   "intersections_with_crosswalk": 1017,
+   "labels": 5405,
+   "labels_not_clustered_by_server": 364,
+   "legs_by_cluster_count": {
+    "1": 1998,
+    "2": 122,
+    "3": 14,
+    "4": 2,
+    "5": 1
+   },
+   "multi_label_clusters_with_confident_members": 1145,
+   "no_cannot_link_clusters": 2798,
+   "reproduce_identical": 2978,
+   "reproduce_offline_clusters": 2984,
+   "same_leg_cluster_pairs": 186,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.8,
+    "25": 2.2,
+    "50": 5.5,
+    "75": 9.1,
+    "90": 12.3
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 1.1,
+    "25": 3.3,
+    "50": 7.1,
+    "75": 10.0,
+    "90": 12.2
+   },
+   "same_leg_pairs_setback_like": 99,
+   "same_leg_pairs_split_like": 60,
+   "same_user_pano_pairs": {
+    "different_leg": 2388,
+    "same_leg": 160,
+    "same_leg_ds_quantiles": {
+     "10": 0.4,
+     "25": 1.3,
+     "50": 4.3,
+     "75": 7.9,
+     "90": 10.4
+    },
+    "same_leg_dt_quantiles": {
+     "10": 0.8,
+     "25": 4.0,
+     "50": 7.3,
+     "75": 9.8,
+     "90": 11.8
+    },
+    "unassigned_or_ambiguous": 1028
+   },
+   "served_clusters": 2984,
+   "share_legs_multi": 0.065,
+   "share_more_than_legs": 0.082
+  },
+  "NoSidewalk": {
+   "labels": 43181,
+   "labels_in_user_pano_groups_ge2": 28890,
+   "labels_not_clustered_by_server": 8337,
+   "no_cannot_link_clusters": 26552,
+   "reproduce_identical": 32240,
+   "reproduce_offline_clusters": 32265,
+   "served_clusters": 32266,
+   "served_clusters_per_100m_quantiles": {
+    "10": 0.9,
+    "25": 1.7,
+    "50": 4.1,
+    "75": 7.2,
+    "90": 10.0
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 1.0,
+    "25": 2.0,
+    "50": 4.0,
+    "75": 9.0,
+    "90": 16.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.669,
+   "share_streets_one_side_only": 0.47,
+   "streets_one_side_only": 2222,
+   "streets_with_confident_side": 4731
+  }
+ },
+ "teaneck-nj": {
+  "Crosswalk": {
+   "clusters_at_intersections": 969,
+   "clusters_leg_confident": 892,
+   "clusters_spanning_two_plus_legs": 47,
+   "crosswalk_clusters_per_leg_quantiles": {
+    "10": 0.3,
+    "25": 0.3,
+    "50": 0.5,
+    "75": 0.9,
+    "90": 1.0
+   },
+   "intersections_more_crosswalks_than_legs": 41,
+   "intersections_with_crosswalk": 454,
+   "labels": 3055,
+   "labels_not_clustered_by_server": 33,
+   "legs_by_cluster_count": {
+    "1": 705,
+    "2": 83,
+    "3": 4,
+    "4": 1,
+    "5": 1
+   },
+   "multi_label_clusters_with_confident_members": 785,
+   "no_cannot_link_clusters": 938,
+   "reproduce_identical": 1053,
+   "reproduce_offline_clusters": 1068,
+   "same_leg_cluster_pairs": 111,
+   "same_leg_pairs_ds_quantiles": {
+    "10": 0.4,
+    "25": 1.0,
+    "50": 2.8,
+    "75": 6.0,
+    "90": 9.2
+   },
+   "same_leg_pairs_dt_quantiles": {
+    "10": 0.9,
+    "25": 1.5,
+    "50": 3.8,
+    "75": 6.6,
+    "90": 9.8
+   },
+   "same_leg_pairs_setback_like": 37,
+   "same_leg_pairs_split_like": 21,
+   "same_user_pano_pairs": {
+    "different_leg": 1112,
+    "same_leg": 135,
+    "same_leg_ds_quantiles": {
+     "10": 0.2,
+     "25": 0.6,
+     "50": 3.5,
+     "75": 5.7,
+     "90": 7.2
+    },
+    "same_leg_dt_quantiles": {
+     "10": 0.3,
+     "25": 1.4,
+     "50": 4.5,
+     "75": 6.3,
+     "90": 7.5
+    },
+    "unassigned_or_ambiguous": 278
+   },
+   "served_clusters": 1072,
+   "share_legs_multi": 0.112,
+   "share_more_than_legs": 0.09
+  },
+  "NoSidewalk": {
+   "labels": 6448,
+   "labels_in_user_pano_groups_ge2": 4929,
+   "labels_not_clustered_by_server": 767,
+   "no_cannot_link_clusters": 3819,
+   "reproduce_identical": 4356,
+   "reproduce_offline_clusters": 4368,
+   "served_clusters": 4370,
+   "served_clusters_per_100m_quantiles": {
+    "10": 1.1,
+    "25": 2.2,
+    "50": 5.1,
+    "75": 8.3,
+    "90": 10.6
+   },
+   "served_clusters_per_street_quantiles": {
+    "10": 1.0,
+    "25": 2.0,
+    "50": 5.0,
+    "75": 9.0,
+    "90": 15.0
+   },
+   "share_labels_in_user_pano_groups_ge2": 0.764,
+   "share_streets_one_side_only": 0.428,
+   "streets_one_side_only": 268,
+   "streets_with_confident_side": 626
+  }
+ }
+}

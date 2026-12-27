@@ -1,0 +1,1519 @@
+{
+ "freeze": "docs/crosswalk_gsv_test_20261208/e1_freeze_gsv_2026-12-08.json",
+ "cities": {
+  "teaneck": {
+   "ratings": "docs/crosswalk_gsv_test_20261208/ratings_teaneck.csv",
+   "cards": 80,
+   "verdicts": {
+    "crosswalk": 68,
+    "unsure": 1,
+    "not_crosswalk": 11
+   },
+   "precision_as_sent": {
+    "k": 68,
+    "n": 79,
+    "wilson": [
+     0.8608,
+     0.7676,
+     0.9204
+    ]
+   },
+   "precision_e1": {
+    "k": 66,
+    "n": 66,
+    "kept_cards": 67,
+    "wilson": [
+     1.0,
+     0.945,
+     1.0
+    ]
+   },
+   "real_kept": {
+    "k": 66,
+    "n": 68,
+    "wilson": [
+     0.9706,
+     0.899,
+     0.9919
+    ]
+   },
+   "false_positives_removed": {
+    "k": 11,
+    "n": 11
+   },
+   "unsure": [
+    {
+     "card_id": "teaneck:SWS0CctSmbANWGn38WhyPA:3",
+     "e1_keep": true,
+     "note": "Shading and distance makes this hard to know. I would say yes if forced to vote"
+    }
+   ],
+   "real_dropped": [
+    {
+     "card_id": "teaneck:QlMeA62sSblabdyMX1lIKA:1",
+     "conf": 0.519,
+     "e1_dist": 0.02403,
+     "note": ""
+    },
+    {
+     "card_id": "teaneck:xCo8HRfHvHqG7-6zIlFknA:4",
+     "conf": 0.23,
+     "e1_dist": 0.03662,
+     "note": "Crosshair falls just outside the actual  crosswalk but yellow captures it"
+    }
+   ],
+   "false_positives_kept": [],
+   "precision_e1_unsure_as_no": {
+    "k": 66,
+    "n": 67,
+    "wilson": [
+     0.9851,
+     0.9202,
+     0.9974
+    ]
+   },
+   "cards_detail": [
+    {
+     "card_id": "teaneck:a20K2ZNAN34x-ypJYSaXNA:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.568,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:Hxzf6X0w6H1VSr-VlIbJtw:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.363,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:p-5ZaWLs0sqI5b0pCkDlxg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.665,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:SWS0CctSmbANWGn38WhyPA:3",
+     "verdict": "unsure",
+     "note": "Shading and distance makes this hard to know. I would say yes if forced to vote",
+     "conf": 0.421,
+     "e1_keep": true,
+     "e1_dist": 0.00245
+    },
+    {
+     "card_id": "teaneck:1iGHDk2l6Fe47uk106HGjg:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.524,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:qS5byMkiy4P3MnDS6MqVDw:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.526,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:PvX2R3oZse3sHlfWzlGc4w:5",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.464,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:_IN1I-bJmdDcvhDaSCh22A:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.671,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:D96dT0SKVNv8WEZFcMPibA:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.514,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:MARBhIc_B4VucichNY0ntg:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.532,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:p5qWg9pyDPZ3JHq1ss5MoQ:0",
+     "verdict": "not_crosswalk",
+     "note": "Driveway with snow",
+     "conf": 0.57,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:BwnCwiiu_MsCVFv-HbCsjw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.66,
+     "e1_keep": true,
+     "e1_dist": 0.00255
+    },
+    {
+     "card_id": "teaneck:uh4MpXx3iBMdGRjQ_ftOng:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.909,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:fw9k5x80qHIak7l0Gp3uxA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.518,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:7lkIhseuYxok81tyAlsUVg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.336,
+     "e1_keep": true,
+     "e1_dist": 0.00646
+    },
+    {
+     "card_id": "teaneck:Q4YTTK79_n3yRQpDtgceBQ:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.235,
+     "e1_keep": true,
+     "e1_dist": 0.00343
+    },
+    {
+     "card_id": "teaneck:tei_X5MzBr4vfsaQxKS6lw:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.413,
+     "e1_keep": true,
+     "e1_dist": 0.00435
+    },
+    {
+     "card_id": "teaneck:Btl82oxH_tBSGvcXRsAHzA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.619,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:aTY0AAsRInTN9CWBINsOqA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.527,
+     "e1_keep": true,
+     "e1_dist": 0.01923
+    },
+    {
+     "card_id": "teaneck:cQdLcdIMBIoU_d2TtFxW0g:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.495,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:VnaWTLhx_k-AaK9nA5cVgg:6",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.472,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:d6o_eA_5dtshwxUHfSrHHg:4",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.422,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:Ni5oFTSCSLE_ADkthOCMmg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.67,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:_u9YusIgpoRuKT-feWpjPQ:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.496,
+     "e1_keep": true,
+     "e1_dist": 0.00963
+    },
+    {
+     "card_id": "teaneck:lqZcLZ69Nl3r8ozkN-2riQ:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.341,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:JVb2CNTfPmhUr5jCj6E5Ew:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.333,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:gRsj1Mqf8xRocFfiZS-eUw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.294,
+     "e1_keep": true,
+     "e1_dist": 0.00131
+    },
+    {
+     "card_id": "teaneck:AnHCkkru8kNsNuuNN8DPRQ:2",
+     "verdict": "not_crosswalk",
+     "note": "Parking lot with white parking lot stripes",
+     "conf": 0.301,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:Z6e7ayUeCZrF7Ey_tKmcug:0",
+     "verdict": "not_crosswalk",
+     "note": "Parking lot with white parking lot stripes",
+     "conf": 0.25,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:1cVvzQv1kY2hY9eiJWtu9Q:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.596,
+     "e1_keep": true,
+     "e1_dist": 0.00538
+    },
+    {
+     "card_id": "teaneck:FY17OCQCIrcHp_Gi3I85sA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.777,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:HhI3CULu3SYfewEhEAdyqw:0",
+     "verdict": "not_crosswalk",
+     "note": "Snow on the road",
+     "conf": 0.548,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:OaPgflza9I43YKr__i-Ckg:5",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.369,
+     "e1_keep": true,
+     "e1_dist": 0.01125
+    },
+    {
+     "card_id": "teaneck:Ks-ARnO_dDi7robZ_qVUdA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.568,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:Reiu1oAg3_GuYPgu5EMTLA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.71,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:yLqKsfcIlMpwSxM91b-sLw:0",
+     "verdict": "not_crosswalk",
+     "note": "Double yellow lane marker",
+     "conf": 0.415,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:iqrR3tKG81wIp4ir_USUSg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.659,
+     "e1_keep": true,
+     "e1_dist": 0.00343
+    },
+    {
+     "card_id": "teaneck:QlMeA62sSblabdyMX1lIKA:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.519,
+     "e1_keep": false,
+     "e1_dist": 0.02403
+    },
+    {
+     "card_id": "teaneck:mVdEQSwePbwWHCXgUJi_Xw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.661,
+     "e1_keep": true,
+     "e1_dist": 0.0044
+    },
+    {
+     "card_id": "teaneck:W6HYcPefLbBiRZA4Grlsdw:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.491,
+     "e1_keep": true,
+     "e1_dist": 0.00245
+    },
+    {
+     "card_id": "teaneck:SlllU0OuRjC_39wT3FWdwg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.507,
+     "e1_keep": true,
+     "e1_dist": 0.00538
+    },
+    {
+     "card_id": "teaneck:Rf9OHNuRaq6zPTln6eJIEg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.678,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:SQcUibUn5e9yotfULBJ78Q:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.559,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:5nWuR2M4B7CvQOzkA_TE7w:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.359,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:ZGP06NzCDiQ0SzdmdSkvnQ:0",
+     "verdict": "not_crosswalk",
+     "note": "\"MPH 25\" printed on pavement",
+     "conf": 0.529,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:OaPgflza9I43YKr__i-Ckg:8",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.342,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:gKtJcStV-RZnrVhuL6f6-Q:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.294,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:qS5byMkiy4P3MnDS6MqVDw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.662,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:hUCIRryBHj72DDfn-ZfRbQ:1",
+     "verdict": "not_crosswalk",
+     "note": "A \"no drive\" or \"no park\" marking on pavement",
+     "conf": 0.274,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:oYcqLL8t_J-OOkKt3x6nAQ:5",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.418,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:ILdjEthYQXQCZbF6OKjT_Q:0",
+     "verdict": "not_crosswalk",
+     "note": "\"YIELD\" painted on pavement",
+     "conf": 0.787,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:1-SkGy4uToApunMu5vuTkQ:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.722,
+     "e1_keep": true,
+     "e1_dist": 0.00245
+    },
+    {
+     "card_id": "teaneck:FaWR8C2qHPwdQu2uk5XAHg:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.362,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:LSYD51Y8JWgtzIw-ev9QCg:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.603,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:DcKNt7aGWxJFXi8kIOCnrg:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.567,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:uIS-ZvHMsIEe3uSaDElVkg:5",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.421,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:aOU62laPc5cBEXhnT3RhaA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.596,
+     "e1_keep": true,
+     "e1_dist": 0.00149
+    },
+    {
+     "card_id": "teaneck:LSYD51Y8JWgtzIw-ev9QCg:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.408,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:McoA_wmIp_hi3U3MVgdjfQ:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.441,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:z1jEDhzEQDhKVXRz9Hj-fQ:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.599,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:sdP4ZFDsIHvGuhWj0srEvw:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.513,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:6-NFDGAYWOXkm56j1RIu1g:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.493,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:XgdYBUUoWEgWoq9ufEU2Mw:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.447,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:WMXWDpNuqFO4AhasiKsniQ:1",
+     "verdict": "not_crosswalk",
+     "note": "\"ONLY\" painted on pavement",
+     "conf": 0.552,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:xCo8HRfHvHqG7-6zIlFknA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.664,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:4M1kc3OLooqTM0lQUgKHSw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.345,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:uI7oCmyrZ99xOhNA7k4NWw:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.46,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:GdUPap5tH6GS5DiIAkDkuw:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.759,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:EBcu3CtUe6yek3saJ7YvQw:0",
+     "verdict": "not_crosswalk",
+     "note": "Car",
+     "conf": 0.316,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:F9o3eU0Q1W-FdS5WzGIxBg:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.467,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:56bmG9X3uxv9Um2XnrEkaA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.472,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:4hNFq6TCOE_F-OfpCMUgbQ:0",
+     "verdict": "not_crosswalk",
+     "note": "Parking lot with white painted parking slot stripes",
+     "conf": 0.443,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "teaneck:8W7_ADhUgcrgLSpup0iQ-Q:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.429,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:1tgyNzCrvHl7Cdxexm_AMA:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.634,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:5ZCgercTwGxVwfZqnXI_Mw:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.394,
+     "e1_keep": true,
+     "e1_dist": 0.00819
+    },
+    {
+     "card_id": "teaneck:xCo8HRfHvHqG7-6zIlFknA:4",
+     "verdict": "crosswalk",
+     "note": "Crosshair falls just outside the actual  crosswalk but yellow captures it",
+     "conf": 0.23,
+     "e1_keep": false,
+     "e1_dist": 0.03662
+    },
+    {
+     "card_id": "teaneck:FJz44JAg8oWyxcrSXL36vA:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.625,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:TqGk4mSvGAytzCkvPKbfpQ:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.412,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:-XjnJ_8e3ZRFAl7E51w6Gw:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.338,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "teaneck:qS5byMkiy4P3MnDS6MqVDw:7",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.233,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    }
+   ]
+  },
+  "st-louis": {
+   "ratings": "docs/crosswalk_gsv_test_20261208/ratings_st-louis.csv",
+   "cards": 80,
+   "verdicts": {
+    "not_crosswalk": 50,
+    "crosswalk": 28,
+    "unsure": 2
+   },
+   "precision_as_sent": {
+    "k": 28,
+    "n": 78,
+    "wilson": [
+     0.359,
+     0.2615,
+     0.4697
+    ]
+   },
+   "precision_e1": {
+    "k": 27,
+    "n": 27,
+    "kept_cards": 29,
+    "wilson": [
+     1.0,
+     0.8754,
+     1.0
+    ]
+   },
+   "real_kept": {
+    "k": 27,
+    "n": 28,
+    "wilson": [
+     0.9643,
+     0.8229,
+     0.9937
+    ]
+   },
+   "false_positives_removed": {
+    "k": 50,
+    "n": 50
+   },
+   "unsure": [
+    {
+     "card_id": "st-louis:m_MrfMd5I5xQzlW5YSznxg:2",
+     "e1_keep": true,
+     "note": ""
+    },
+    {
+     "card_id": "st-louis:vzl-8_ZJ6b7K_1SeWVo1jw:0",
+     "e1_keep": true,
+     "note": "There is a very faint crosswalk here but the crosshair is directly over the stop line"
+    }
+   ],
+   "real_dropped": [
+    {
+     "card_id": "st-louis:gSS59GWEE9yEwJ2clcHXYA:0",
+     "conf": 0.456,
+     "e1_dist": null,
+     "note": ""
+    }
+   ],
+   "false_positives_kept": [],
+   "precision_e1_unsure_as_no": {
+    "k": 27,
+    "n": 29,
+    "wilson": [
+     0.931,
+     0.7804,
+     0.9809
+    ]
+   },
+   "cards_detail": [
+    {
+     "card_id": "st-louis:fd1XiZlmE5FjW0M1anVMDw:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.537,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:yWn3PeDrAoNS734peifLoA:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a driveway entrance",
+     "conf": 0.267,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:dZU5zoX_wKv5vDE51nA_WA:3",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road or alley",
+     "conf": 0.288,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:N4FiJQG0QWOLr4xVip6CIA:7",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.332,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:5r-e4hcUSLFUwinai6OSRQ:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a road",
+     "conf": 0.249,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:r8cvw9jlRSzIHyke3F1wnQ:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.469,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:9hlwPjcKmMAMMRoF00zmlA:5",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.256,
+     "e1_keep": true,
+     "e1_dist": 0.0157
+    },
+    {
+     "card_id": "st-louis:YKHgPeO-JJ2IBWc3nasVBQ:0",
+     "verdict": "not_crosswalk",
+     "note": "These are stairs",
+     "conf": 0.318,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:KnhxYbO30qRx79HrQWKECg:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a road with blemished markings",
+     "conf": 0.245,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:hM6m6rr336uiEwyreHXLWg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane or something parallel to the road",
+     "conf": 0.539,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:IvhD2k-cXIL6G9YucLqXIg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.704,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:aMwTHzyEGLhCXl14gGKMTg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.42,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:y1_rbDOhVAhgGbrcHUVYNQ:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.633,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:ca2HDU53aozHZkFJYjPbAw:9",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road or alley",
+     "conf": 0.291,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:Cn9z94grUL3E8B5eBKOm_g:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.596,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:WSyd2GTbXzdoKzYiv0VyXQ:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.494,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:gJ0QSea53Vcwc0CzTqk2oA:3",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.343,
+     "e1_keep": true,
+     "e1_dist": 0.01263
+    },
+    {
+     "card_id": "st-louis:H6Tn-ickw-TcB_FXIgjwOw:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.285,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:hFNWUnRdVIFbNTxwrPPWvA:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.432,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:I-WUrB7yRcbKNW6MdZL2vw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.812,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:m_MrfMd5I5xQzlW5YSznxg:2",
+     "verdict": "unsure",
+     "note": "",
+     "conf": 0.345,
+     "e1_keep": true,
+     "e1_dist": 0.00255
+    },
+    {
+     "card_id": "st-louis:NW709sX7E64KXRKhcrGWPg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a rail track",
+     "conf": 0.312,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:BaghJ65RUZMRQyg7b_rKgg:0",
+     "verdict": "not_crosswalk",
+     "note": "Rail track",
+     "conf": 0.592,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:N4FiJQG0QWOLr4xVip6CIA:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.508,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:JqQGfBr9_aonvNw9QXhGzg:7",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.369,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:YKQ4Dco94nxQfbMoPxzSLw:0",
+     "verdict": "not_crosswalk",
+     "note": "Debris on the road",
+     "conf": 0.254,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:gSS59GWEE9yEwJ2clcHXYA:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.456,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:N4FiJQG0QWOLr4xVip6CIA:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.546,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:jmLlqbkKyUUnVw3jIIMHYQ:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.448,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:2JsDQuo-ZqZB2oXwnbFgcQ:10",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.347,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:EPUTcLq4jVKS7V3FvL-qtg:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.312,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:M6V8EhRMJ-rKVmutye9Yfw:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.295,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:OeTDPavAaDHyit3HnrikjA:8",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.263,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:WSyd2GTbXzdoKzYiv0VyXQ:3",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.429,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:SYRfklfirexftHzkReTrzg:2",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.384,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:TXcqZKlVx4FxvXDwsnYkjw:0",
+     "verdict": "not_crosswalk",
+     "note": "",
+     "conf": 0.648,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:dhkUhCuekEtn_EfpbqLMfQ:4",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.459,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:-8WA-alV4TXDjrkW8x6k_A:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.709,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:hFNWUnRdVIFbNTxwrPPWvA:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.361,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:UZyLiA6jBzsqdR2cS36KSQ:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a blemished road",
+     "conf": 0.313,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:q7tQWG74vAN_ntaqvrt_QA:2",
+     "verdict": "not_crosswalk",
+     "note": "Turn lane",
+     "conf": 0.432,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:toUoSW0ao1SBsHaYV6ZMfg:1",
+     "verdict": "not_crosswalk",
+     "note": "Blemishes on the road",
+     "conf": 0.387,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:JqQGfBr9_aonvNw9QXhGzg:14",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.252,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:pEH45GozHNOPKrsf8G1XoQ:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.284,
+     "e1_keep": true,
+     "e1_dist": 0.00149
+    },
+    {
+     "card_id": "st-louis:DiiPdI8Uk79By9KGCiZ_GA:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.643,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:K60vwwT37ivFXrxiWLj7_g:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.744,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:2JsDQuo-ZqZB2oXwnbFgcQ:11",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.325,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:8kklHeSMhHHsQ85RtshrUw:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.755,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:d-oZg9bHmhtNknO3SWchEg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a blemished road",
+     "conf": 0.269,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:XgLCjKZfgOoj8s4NBh1lcw:0",
+     "verdict": "not_crosswalk",
+     "note": "Road lane with bike lane markings next to it",
+     "conf": 0.233,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:EPUTcLq4jVKS7V3FvL-qtg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.373,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:2fTSCfj6a-vA6iW75gmqLQ:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.244,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:Cn9z94grUL3E8B5eBKOm_g:4",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.321,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:1860ToaFEztJ0As4gxKomg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.471,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:IJxCilwRm0JIk1Lhf1Bi9A:0",
+     "verdict": "not_crosswalk",
+     "note": "Turn lanes",
+     "conf": 0.36,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:jSynTjbPx6q-HNTaYdCgyw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.464,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:4TiKmxpq02KjDApYqA97UQ:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.894,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:qVn8l4UK5zLcZwfqTwgPjg:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.648,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:IyHeaexKQMWANL6h8Cm0FQ:9",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.422,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:6i3ovjhccLASdxOlGHqiBQ:0",
+     "verdict": "not_crosswalk",
+     "note": "Bike lane or turn lane",
+     "conf": 0.406,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:g9edrv8r3kRnjJnsU6q4tw:8",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.379,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:vzl-8_ZJ6b7K_1SeWVo1jw:0",
+     "verdict": "unsure",
+     "note": "There is a very faint crosswalk here but the crosshair is directly over the stop line",
+     "conf": 0.746,
+     "e1_keep": true,
+     "e1_dist": 0.0044
+    },
+    {
+     "card_id": "st-louis:h_m94qEB3-tldol65ld0nw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.916,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:bRK3HkaamuBuwcRexKhoFg:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road or alley",
+     "conf": 0.322,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:m_MrfMd5I5xQzlW5YSznxg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.645,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:kUJnh-HyQFjYmiBtankrHQ:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.451,
+     "e1_keep": true,
+     "e1_dist": 0.00981
+    },
+    {
+     "card_id": "st-louis:-yOWuOrsnYV_XyC7kPzBSQ:1",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.664,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:r8cvw9jlRSzIHyke3F1wnQ:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.483,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:q4fDyDXGjZXh9ffh2P3J0w:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.46,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:DP34axrSY3DhCDg5J1altg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.956,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:skb3-e2VWvJ35d7VrjLCRw:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.763,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:4LjXlWJsCiAnzfgUsqkrtg:0",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.876,
+     "e1_keep": true,
+     "e1_dist": 0.00055
+    },
+    {
+     "card_id": "st-louis:NW709sX7E64KXRKhcrGWPg:2",
+     "verdict": "not_crosswalk",
+     "note": "Rail track",
+     "conf": 0.237,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:1860ToaFEztJ0As4gxKomg:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.308,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:T2w3Jq7J3AGmsJ1z6eeuzw:1",
+     "verdict": "not_crosswalk",
+     "note": "Turn lane",
+     "conf": 0.251,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:y1_rbDOhVAhgGbrcHUVYNQ:8",
+     "verdict": "not_crosswalk",
+     "note": "This is a brick road",
+     "conf": 0.257,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:GOk9NR6VonkiJ5aU9N-vJA:2",
+     "verdict": "crosswalk",
+     "note": "",
+     "conf": 0.592,
+     "e1_keep": true,
+     "e1_dist": 0.004
+    },
+    {
+     "card_id": "st-louis:11wj3bPgPD53eov9mdqIPA:1",
+     "verdict": "not_crosswalk",
+     "note": "This is painting on the road \"STREET CALM\"",
+     "conf": 0.836,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:JVU27h0NjdloyEzQTy7yLg:1",
+     "verdict": "not_crosswalk",
+     "note": "This is a white curb",
+     "conf": 0.343,
+     "e1_keep": false,
+     "e1_dist": null
+    },
+    {
+     "card_id": "st-louis:k4NJ5EnXyCMLSbKwj4EqmQ:0",
+     "verdict": "not_crosswalk",
+     "note": "This is a bike lane parallel to the road",
+     "conf": 0.732,
+     "e1_keep": false,
+     "e1_dist": null
+    }
+   ]
+  }
+ },
+ "pooled": {
+  "cards": 160,
+  "verdicts": {
+   "crosswalk": 96,
+   "unsure": 3,
+   "not_crosswalk": 61
+  },
+  "precision_as_sent": {
+   "k": 96,
+   "n": 157,
+   "wilson": [
+    0.6115,
+    0.5334,
+    0.6842
+   ]
+  },
+  "precision_e1": {
+   "k": 93,
+   "n": 93,
+   "kept_cards": 96,
+   "wilson": [
+    1.0,
+    0.9603,
+    1.0
+   ]
+  },
+  "real_kept": {
+   "k": 93,
+   "n": 96,
+   "wilson": [
+    0.9688,
+    0.9121,
+    0.9893
+   ]
+  },
+  "false_positives_removed": {
+   "k": 61,
+   "n": 61
+  },
+  "unsure": [
+   {
+    "card_id": "teaneck:SWS0CctSmbANWGn38WhyPA:3",
+    "e1_keep": true,
+    "note": "Shading and distance makes this hard to know. I would say yes if forced to vote"
+   },
+   {
+    "card_id": "st-louis:m_MrfMd5I5xQzlW5YSznxg:2",
+    "e1_keep": true,
+    "note": ""
+   },
+   {
+    "card_id": "st-louis:vzl-8_ZJ6b7K_1SeWVo1jw:0",
+    "e1_keep": true,
+    "note": "There is a very faint crosswalk here but the crosshair is directly over the stop line"
+   }
+  ],
+  "real_dropped": [
+   {
+    "card_id": "teaneck:QlMeA62sSblabdyMX1lIKA:1",
+    "conf": 0.519,
+    "e1_dist": 0.02403,
+    "note": ""
+   },
+   {
+    "card_id": "teaneck:xCo8HRfHvHqG7-6zIlFknA:4",
+    "conf": 0.23,
+    "e1_dist": 0.03662,
+    "note": "Crosshair falls just outside the actual  crosswalk but yellow captures it"
+   },
+   {
+    "card_id": "st-louis:gSS59GWEE9yEwJ2clcHXYA:0",
+    "conf": 0.456,
+    "e1_dist": null,
+    "note": ""
+   }
+  ],
+  "false_positives_kept": [],
+  "precision_e1_unsure_as_no": {
+   "k": 93,
+   "n": 96,
+   "wilson": [
+    0.9688,
+    0.9121,
+    0.9893
+   ]
+  }
+ }
+}

@@ -311,8 +311,20 @@ assert.equal(rs.rsCarryMessage({fromOrphans: 0, fromLegacy: 0, notes: 0, summary
     # a failed carry write keeps the state and takes the save-failed path; a failed read says so
     assert 'let saveFailed = !boot.writable || carryUnsaved;' in mount and 'carriedMsg = rsCarryMessage(c);' in mount
     assert 'Carrying verdicts over from an earlier version of this page failed' in mount
-    # Export at close only if every card is still decided then
-    assert 'const toExport = closeToExport && id != null && rsNextUndecided(order, state, id) == null;' in mount
+
+
+def test_zoom_close_wiring():
+    """How the page closes its zoom view, pinned in the source (the pure steps are in test_review_sheet.py)."""
+    js = MODULE_JS.read_text(encoding='utf-8')
+    mount = js[js.index('function rsMount('):]
+    # the close steps run as soon as the view shuts, on every path the page takes, and only when due
+    assert len(re.findall(r'dialog\s*\.\s*close\s*\(', mount)) == 1 and 'dialog.close();\n    afterClose();' in mount
+    assert 'function afterClose() {\n    if (!rsCloseDue({open: dialog.open, zoomId})) return;' in mount
+    # and on the event, for a close the browser makes itself
+    assert "dialog.addEventListener('close', afterClose);" in mount
+    # Export at close only if every card is still decided then, and never from an earlier opening
+    assert 'const toExport = closeToExport && rsNextUndecided(order, state, id) == null;' in mount
+    assert 'if (!switching) closeToExport = false;' in mount
 
 
 # --- PR 243 review fixes (Fable 5.2 and Gemini 4 Neon) ----------------------------------------------

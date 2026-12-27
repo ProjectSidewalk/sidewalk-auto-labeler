@@ -302,7 +302,7 @@ def choose_views(cands, k=VIEWS_PER_CORNER, min_m=MIN_VIEW_M, max_m=MAX_VIEW_M):
 # ----------------------------------------------------------------------------- loading
 
 def load_pano_index(results_paths, wanted):
-    """{pano_id: {lat, lng, heading, capture_date, run}} for the wanted ids; the first run
+    """{pano_id: {lat, lng, heading, capture_date, run, size}} for the wanted ids; the first run
     that holds an id wins (the build refuses a pano shared between runs)."""
     out = {}
     for name, path in results_paths:
@@ -315,7 +315,8 @@ def load_pano_index(results_paths, wanted):
                 if pid in wanted and pid not in out and p.get('camera_heading') is not None:
                     out[pid] = {'lat': p['lat'], 'lng': p['lng'],
                                 'heading': float(p['camera_heading']),
-                                'capture_date': p.get('capture_date'), 'run': name}
+                                'capture_date': p.get('capture_date'), 'run': name,
+                                'size': [p.get('width'), p.get('height')]}
     return out
 
 
@@ -404,8 +405,10 @@ def build_item(rec, part, panos, inv_pos):
             'corners': corners}
 
 
-def crop_jobs(items, bundle):
-    """Crop-worker items for every view whose crop is not on disk yet, by run."""
+def crop_jobs(items, bundle, panos):
+    """Crop-worker items for every view whose crop is not on disk yet, by run. `panos` is
+    load_pano_index's: each pano's recorded size, for the worker's frame check (#238). It is not
+    put in the items, whose sha256 names the raters' saved state."""
     out = {}
     for it in items:
         for c in it['corners']:
@@ -415,7 +418,7 @@ def crop_jobs(items, bundle):
                     continue
                 out.setdefault(v['run'], []).append(
                     {'pano_id': v['pano_id'], 'x': v['x'], 'y': v['y'], 'fov_deg': CROP_FOV_DEG,
-                     'px': CROP_PX, 'name': name,
+                     'px': CROP_PX, 'name': name, 'recorded': panos[v['pano_id']].get('size'),
                      'path': f"{v['pano_id'][:2]}/{v['pano_id']}.jpg"})
     return out
 
@@ -501,7 +504,8 @@ def write_report(bundle, snapshot, items, missing):
     lines += ['', f'{len(items)} units, {nc} corners. Corners with no pano within '
               f'{MAX_VIEW_M:g} m: {len(no_view)}' + (f' ({no_view})' if no_view else '') + '.',
               f'Crops that could not be cut: {len(missing)}' +
-              (f" (e.g. {sorted(missing)[:3]})" if missing else '') + '.', '',
+              (f" (e.g. {sorted(missing)[:3]})" if missing else '') + '.',
+              *(f'- `{n}`: {why}' for n, why in snapshot['crops_not_cut'].items()), '',
               '## Sampling', '',
               f"- Populations (fusion arm, primary observability, intersections): "
               f"`false_absence` = absent, >= 1 `Available` point, a #241 target unit; "
@@ -631,11 +635,11 @@ def cmd_build(args):
             made += 1
         print(f'aerials: {made} made, {fetched} tiles fetched')
 
-    missing = set()
+    not_cut = {}
     if not args.no_crops:
         import site_explorer as se
         (bundle / 'crops').mkdir(exist_ok=True)
-        for run, jobs in sorted(crop_jobs(items, bundle).items()):
+        for run, jobs in sorted(crop_jobs(items, bundle, panos).items()):
             job = {'items': jobs, 'workers': args.workers, 'draft_width': 4096}
             if args.local_panos:
                 job['panos_root'] = str(args.local_panos)
@@ -645,11 +649,13 @@ def cmd_build(args):
                 miss = se.fetch_crops_remote(job, bundle / 'crops', args.helper or se.DEFAULT_HELPER,
                                              args.host, se.DEFAULT_REMOTE_ROOT,
                                              se.DEFAULT_REMOTE_HOME, args.timeout)
-            print(f'crops [{run}]: {len(jobs)} requested, {len(miss)} missing')
-            missing |= set(miss)
+            print(f'crops [{run}]: {len(jobs)} requested, {len(miss)} missing'
+                  + (f' ({se.why_counts(miss)})' if miss else ''))
+            not_cut.update(miss)
     missing = {v['crop'] for it in items for c in it['corners'] for v in c['views']
                if not (bundle / v['crop']).exists()}
     snapshot['crops_missing'] = sorted(missing)
+    snapshot['crops_not_cut'] = dict(sorted(not_cut.items()))     # this build's, with the reason
     snapshot['images'] = write_image_manifest(bundle, items)
     snapshot['seconds'] = round(time.time() - t0, 1)
     write_text_lf(bundle / 'snapshot.json', json.dumps(snapshot, indent=1) + '\n')
