@@ -151,6 +151,8 @@ exactly; batched passes matched it at every detection >= 0.30, with confidence d
 and 2 of 300 panos differing only below 0.14 (a peak crossing the 0.1 storage floor, a
 plateau peak moving one heatmap row). Revisit only for a smaller input or a lighter model.
 Figure: `docs/figures/batch-size/batch_size_a40.png` (redraw with its `make_figure.py`).
+`--precision fp16` does speed the forward pass up, and is opt-in, bound per run and never mixed
+within a city: [half-precision.md](half-precision.md).
 
 **Run directories / resumability:** all per-area state lives in `runs/<name>/` —
 `results.jsonl`, the resume cache (`already_processed.txt`), `manifest.json` (geometry hash,

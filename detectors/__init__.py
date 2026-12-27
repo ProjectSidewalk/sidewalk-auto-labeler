@@ -379,6 +379,41 @@ def single_border(counts, what, allow_mixed=False):
     return counts.most_common(1)[0][0] if counts else BORDER_EXCLUDE
 
 
+# --- The precision a record was detected at ---------------------------------------------
+#
+# `fp32` (the default; every live label and published table) or `fp16`: the forward pass under
+# CUDA float16 autocast, 1.5 to 2.5 times faster, the heatmap still decoded in 32-bit
+# (docs/half-precision.md). The detections are nearly but not exactly the same, and labels on
+# the server cannot be withdrawn, so a run, a file and a city each keep one precision, with
+# the decode's contract: a run is bound (manifest.json), and send_to_ps.py refuses a mix. One
+# value covers every detector of a run. The marker is written only for fp16, in lines, manifests
+# and submission records alike, so everything 32-bit is byte-identical to before and absent
+# always reads as fp32. No bf16: it is no faster and moves scores more.
+PRECISION_FP32 = 'fp32'
+PRECISION_FP16 = 'fp16'
+PRECISIONS = (PRECISION_FP32, PRECISION_FP16)
+DEFAULT_PRECISION = PRECISION_FP32
+PRECISION_KEY = 'detection_precision'   # one name in lines, manifests and submission records
+
+
+class PrecisionError(ValueError):
+    """A precision this detector or this machine cannot run."""
+
+
+def precisions_in_file(path):
+    """Counter of the precision of every parseable line of a results file (absent = fp32)."""
+    import json
+    from collections import Counter
+    out = Counter()
+    with open(path, encoding='utf-8') as f:
+        for line in f:
+            try:
+                out[json.loads(line).get(PRECISION_KEY, PRECISION_FP32)] += 1
+            except (ValueError, AttributeError):    # blank or malformed
+                continue
+    return out
+
+
 # --- Model provenance (issues #39, #6) -----------------------------------------------
 #
 # Every JSONL line and every manifest run entry says which weights produced it, and Project

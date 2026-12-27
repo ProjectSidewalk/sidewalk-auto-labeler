@@ -11,6 +11,7 @@ to this file; "the GSV depth section" and similar point to [architecture.md](arc
 - [Scope an area: scan-only and reuse-scan](#scope-an-area-scan-only-and-reuse-scan)
 - [Thinning spacing experiment](#thinning-spacing-experiment)
 - [Run the labeler (GSV, Mapillary, Panoramax)](#run-the-labeler-gsv-mapillary-panoramax)
+- [Half precision (--precision fp16)](#half-precision---precision-fp16)
 - [Panoramax asset study (HD vs SD)](#panoramax-asset-study-hd-vs-sd)
 - [Panoramax measured: Bayonne and the error model](#panoramax-measured-bayonne-and-the-error-model)
 - [Lyon (Panoramax training city)](#lyon-panoramax-training-city)
@@ -117,6 +118,16 @@ PANORAMAX_PICTURES_PER_SECOND=1 python main.py example_geojson/bayonne.geojson  
 # docs/production-deployment.md "A city whose boundary grew"; Juneau 2026-11-07 is the example.
 python scripts/area_difference.py <regions pull>.geojson runs/<city>/area.geojson \
     --union-out example_geojson/<city>_<yyyy-mm>.geojson --out example_geojson/<city>_expansion_<yyyy-mm>.geojson
+```
+
+## Half precision (--precision fp16)
+
+```bash
+# Opt-in, CUDA only, CurbRamp and Crosswalk: 1.5 to 2.5 times faster, nearly the same points.
+# For a NEW city: the run is bound to it, and send_to_ps.py refuses a city that mixes precisions
+# (--allow-mixed-precision, recorded). reinfer.py and detect_from_store.py refuse fp16 runs.
+# docs/half-precision.md
+python main.py <area>.geojson --name <new city> --source mapillary --precision fp16
 ```
 
 ## Panoramax asset study (HD vs SD)

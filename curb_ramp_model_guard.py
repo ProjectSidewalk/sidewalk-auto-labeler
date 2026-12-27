@@ -157,7 +157,7 @@ def recorded_campaigns(input_file):
     server, that is beside this file or under a runs/ folder it is reached through (paths_to),
     this checkout's or the current folder's. A record too many can only refuse more, since
     record_types_sent matches on host. Not send_to_ps.campaign_records, which matches siblings
-    on the whole URL and on the path as given.
+    on the whole URL and only under the runs/ folders the file is reached through.
     """
     paths = paths_to(input_file)
     roots = {CHECKOUT_RUNS, Path.cwd() / 'runs'}

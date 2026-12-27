@@ -50,6 +50,9 @@ seam-band peaks the live labels never had, so the store run would no longer be a
 reproduction. Records mode runs each type under its spec's own frame (Crosswalk: argmax,
 `keep`), as main.py does.
 
+Every mode detects at fp32: there is no --precision flag, and a run directory bound to fp16 is
+refused.
+
 Deterministic skips are cached and logged with their reason in `store_skipped.jsonl`:
 `jpg_missing` (no JPEG in the store), `metadata_404_null_field_or_no_file`, the metadata
 endpoint's 404 -- which does NOT mean "no backup": the server answers 404 unless its file
@@ -775,6 +778,10 @@ def bind_manifest(run_dir, provenance, pixels, source=None):
             diff = sorted(k for k in set(bound) | set(unbound) if bound.get(k) != unbound.get(k))
             raise SystemExit(f'{run_dir.name} is bound to other pixels ({", ".join(diff)} '
                              f'differ). Use a new --run-dir.')
+        # An fp16 run with no records yet passes the checks above, and would keep its key.
+        if manifest.get(main.PRECISION_KEY, main.DEFAULT_PRECISION) != main.DEFAULT_PRECISION:
+            raise SystemExit(f'{run_dir.name} is bound to {manifest[main.PRECISION_KEY]}; this '
+                             f'script detects at {main.DEFAULT_PRECISION} only. Use a new --run-dir.')
         main.bind_label_types(manifest, pmap, run_dir, types_flag=source is not None)
         main.bind_model(manifest, pmap[main.primary_type(pmap)], run_dir.name)
         main.bind_models(manifest, pmap, run_dir.name)
