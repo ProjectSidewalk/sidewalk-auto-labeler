@@ -58,6 +58,7 @@ def test_unknown_direction_gives_no_heading(bearing, m):
 
 def test_numpy_false_also_flips():
     assert mp.side_heading(10.0, np.bool_(False), 'L') == 100
+    assert mp.side_heading(89.96, True, 'L') == 0       # 359.96 rounds to 360.0, which is written 0
     with pytest.raises(ValueError):
         mp.side_heading(10.0, True, 'Left')
 
@@ -68,6 +69,9 @@ def test_bearing_is_local_and_uses_the_nearest_part():
     assert mp.bearing_at(bend, Point(60, 97)) == pytest.approx(90)
     assert mp.bearing_at(bend, Point(0, -5)) == pytest.approx(0)      # clamped at the start
     assert mp.bearing_at(bend, Point(105, 100)) == pytest.approx(90)  # and at the end
+    # The window is 3 m each way: 5 m from the corner the bearing does not feel the bend.
+    assert mp.bearing_at(bend, Point(0, 95)) == pytest.approx(0)
+    assert mp.bearing_at(bend, Point(5, 100)) == pytest.approx(90)
     parts = MultiLineString([[(0, 0), (0, 100)], [(200, 0), (100, 0)]])   # one north, one west
     assert mp.bearing_at(parts, Point(2, 50)) == pytest.approx(0)
     assert mp.bearing_at(parts, Point(150, 4)) == pytest.approx(270)
@@ -86,6 +90,8 @@ def test_esri_measure_direction():
     # Parts that disagree have no single left side, even when one part's span is longer.
     assert f({'paths': [path(0.0, 9.0), path(2.0, 1.0, x0=5)]})[1] is None
     assert f({'paths': [[[0, 0], [1, 0]]]})[1] is None
+    assert f({'paths': [path(2.0, 2.0)]})[1] is None      # no rise, no direction
+    assert f({'paths': [path(2.0, 2.0), path(2.0, 3.0, x0=5)]})[1] is True
     assert f({'paths': [[[0, 0, 1.0]]]}) == (None, None) == f(None)
 
 
@@ -94,17 +100,91 @@ def _pano(pid, route, lat, lon, bearing, m=True):
             'm_increasing': m}
 
 
-def test_opposite_carriageway():
-    lat, lon = 42.37, -71.11
-    east = 20 / (111_320 * math.cos(math.radians(lat)))
-    nb, sb = _pano('n', 'US3 NB', lat, lon, 0.0), _pano('s', 'US3 SB', lat, lon - east, 180.0)
-    assert mp.opposite_carriageway([nb, sb]) == {'n': 'L', 's': 'L'}     # traffic keeps right
-    # Same places, the northbound line drawn against its measures: still the left of its direction.
-    assert mp.opposite_carriageway([{**nb, 'seg_bearing_deg': 180.0, 'm_increasing': False}, sb])['n'] == 'L'
-    assert mp.opposite_carriageway([nb, {**sb, 'pano_lon': lon + east}])['n'] == 'R'
-    for other in ({**sb, 'route_id': 'US1 SB'}, {**sb, 'seg_bearing_deg': 20.0}, {**sb, 'pano_lon': lon - 3 * east},
-                  {**sb, 'pano_lat': lat + 0.0003}, {**sb, 'pano_lon': lon}, {**sb, 'm_increasing': None}):
-        assert mp.opposite_carriageway([nb, other]) == {}
+LAT, LON = 42.37, -71.11
+
+
+def _at(pid, route, right_m, bearing, ahead_m=0.0, m=True, **k):
+    """A pano `right_m` east and `ahead_m` north of the origin, on a segment with `bearing`."""
+    return {**_pano(pid, route, LAT + ahead_m / 110_574, LON + right_m / (111_320 * math.cos(math.radians(LAT))),
+                    bearing, m), 'road_class': 'arterial', 'segment_id': route, **k}
+
+
+def _beside(me, *others, **k):
+    got = mp.roadways_beside([me, *others], [me], **k)[me['pano_id']]
+    return {s: {r: round(m) for r, m in v.items()} for s, v in got.items() if v}
+
+
+def test_roadways_beside():
+    nb = _at('n', 'US3 NB', 0, 0.0)
+    assert _beside(nb, _at('s', 'US3 SB', -20, 180.0)) == {'L': {'US3 SB': 20}}
+    assert _beside(nb, _at('s', 'US3 SB', 20, 180.0)) == {'R': {'US3 SB': 20}}
+    # The southbound driver has the northbound road on the left too (traffic keeps right).
+    assert _beside(_at('s', 'US3 SB', -20, 180.0), nb) == {'L': {'US3 NB': 20}}
+    assert _beside(nb, _at('o', 'L7 WB', -20, 180.0)) == {'L': {'L7 WB': 20}}     # any other route counts
+    for other in (_at('o', 'US3 NB', -20, 180.0), _at('o', 'US3 SB', -50, 180.0), _at('o', 'US3 SB', -2, 180.0),
+                  _at('o', 'US3 SB', -20, 180.0, ahead_m=20), _at('o', 'US3 SB', -20, 180.0, m=None),
+                  _at('o', 'US3 SB', -20, None), _at('o', 'B1', -20, 180.0, road_class='ped_bike_path')):
+        assert _beside(nb, other) == {}
+    assert _beside({**nb, 'seg_bearing_deg': None}, _at('s', 'US3 SB', -20, 180.0)) == {}
+
+
+def test_roadways_beside_turn_limit_is_135():
+    nb = _at('n', 'US3 NB', 0, 0.0)
+    for bearing, seen in ((134.0, False), (136.0, True), (224.0, True), (226.0, False)):
+        assert bool(_beside(nb, _at('s', 'US3 SB', -20, bearing))) is seen, bearing
+
+
+def test_roadways_beside_uses_measure_direction_on_both_segments():
+    # The same two roads, with one or the other line drawn against its measures.
+    nb_down, sb = _at('n', 'US3 NB', 0, 180.0, m=False), _at('s', 'US3 SB', -20, 180.0)
+    assert _beside(nb_down, sb) == {'L': {'US3 SB': 20}}
+    nb = _at('n', 'US3 NB', 0, 0.0)
+    assert _beside(nb, _at('s', 'US3 SB', -20, 0.0, m=False)) == {'L': {'US3 SB': 20}}
+    assert _beside(nb, _at('s', 'US3 SB', -20, 180.0, m=False)) == {}
+
+
+def test_roadways_beside_keeps_sides_apart_and_the_nearest_distance():
+    others = [_at('a', 'US3 SB', -30, 180.0), _at('b', 'US3 SB', -12, 180.0), _at('c', 'L7 SB', 25, 180.0)]
+    for order in (others, others[::-1]):
+        assert _beside(_at('n', 'US3 NB', 0, 0.0), *order) == {'L': {'US3 SB': 12}, 'R': {'L7 SB': 25}}
+
+
+def test_same_number():
+    assert mp.same_number('US3 NB', 'US3 SB') and mp.same_number('N1 WB', 'N1 EB')
+    assert not any(mp.same_number(*r) for r in (('US3 NB', 'US1 SB'), ('US3 NB', 'US3 NB'), ('US3 NB', 'US3 EB'),
+                                                ('R1', 'R1'), ('B1', 'B2')))
+
+
+def test_view_sides_uses_the_own_pano_or_half_of_the_segment():
+    def view(side, *others, n=4):
+        row = [_at(f'n{i}', 'US3 NB', 0, 0.0, ahead_m=100 * i) for i in range(n)]
+        v = {**row[0], 'view_id': 'v', 'side': side, 'side_coding': 'x'}
+        r, = mp.view_sides([v], row + list(others))
+        return r['other_roadway_on_side'], r['same_route_other_way'], r['segment_panos_seeing_one'], r['nearest_route']
+
+    def sb(i, route='US3 SB'):
+        return _at(f'{route}{i}', route, -20, 180.0, ahead_m=100 * i)
+    none = 'none seen'
+    assert view('L', sb(0)) == (True, True, 1, 'US3 SB')                  # the view's own pano
+    assert view('R', sb(0)) == (none, none, 0, None)
+    assert view('L', sb(1)) == (none, none, 1, 'US3 SB')                  # one other pano of four
+    assert view('L', sb(1), sb(2)) == (True, True, 2, 'US3 SB')           # half of them
+    assert view('L', sb(0, 'L7 SB'), sb(1)) == (True, none, 2, 'L7 SB')   # another road beside its own pano
+
+
+def test_stage_one_rule():
+    def row(pid, cls, lt, rt):
+        return {**_at(pid, 'A', 0, 0.0), 'road_class': cls, 'lt_sidewlk': lt, 'rt_sidewlk': rt,
+                'coding': mp.coding(lt, rt)}
+    panos = [row('a', 'arterial', 0., 5.), row('b', 'arterial', 0., 0.), row('c', 'local_public', 0., 5.),
+             row('d', 'local_public', 0., 5.), row('e', 'collector', 0., 5.), row('f', 'local_public', 5., 5.)]
+    sample = [{**v, 'view_id': v['pano_id'] + '_L'} for v in mp.side_views(panos) if v['side'] == 'L']
+    sides = [{'view_id': v['view_id'], 'other_roadway_on_side': True if v['pano_id'] in 'bd' else 'none seen'}
+             for v in sample]
+    assert [(v['view_id'], v['status'], v['reason']) for v in mp.stage_one(sample, sides, panos)] == [
+        ('a_L', 'set_aside', 'arterial_one_sided_zero'), ('b_L', 'set_aside', 'other_roadway_on_side'),
+        ('c_L', 'kept', ''), ('d_L', 'set_aside', 'other_roadway_on_side'), ('f_L', 'kept', ''),
+        ('c_R', 'extra_side', 'left_right_pair')]
 
 
 # ------------------------------------------------------------ join, class, coding
@@ -261,6 +341,18 @@ def test_sample_is_the_seeded_draw(cam):
     assert not {v['segment_id'] for v in cam['calibration_sample']} & set(was)
 
 
+def test_sample_refills_only_from_the_named_classes_and_skips_views_without_a_heading():
+    def view(i, cls, heading=0.0):
+        return {'pano_id': f'p{i}', 'side': 'L', 'segment_id': f's{i}', 'road_class': cls, 'dist_m': 1.0,
+                'side_coding': 'zero_on_one_0', 'side_heading_deg': heading}
+    views = [view(0, 'local_private'), view(1, 'limited_or_ramp'), view(2, 'arterial'), view(3, 'collector', None)]
+    got, short = mp.calibration_sample(views, ['collector'], 1, 12.0)
+    assert [(v['pano_id'], v['refill_for']) for v in got] == [('p2', 'collector')]
+    assert 'collector|zero_on_one_0' not in short and short['collector|present_on_both'] == 10
+    got, short = mp.calibration_sample(views[:2] + views[3:], ['collector'], 1, 12.0)
+    assert got == [] and short['collector|zero_on_one_0'] == 1       # private streets and ramps do not stand in
+
+
 def test_overlap_correction_record(cam):
     rec, segs = cam['overlap_correction'], {r['segment_id']: r for r in cam['segments']}
     assert (rec['segments'], rec['panos'], rec['min_overlap']) == (13, 44, mp.MIN_OVERLAP)
@@ -280,6 +372,59 @@ def test_lists_follow_from_the_files_and_a_rewrite_changes_nothing(cam, tmp_path
     small = mp.read_rows(DATA / 'cambridge_calibration_panos_dl.csv')
     assert list(small[0]) == ['pano_id', 'source', 'lat', 'lng'] and {r['source'] for r in small} == {'gsv'}
     assert {r['pano_id'] for r in small} == {v['pano_id'] for v in cam['calibration_sample']}
+
+
+def test_a_fill_pano_already_in_the_sidecar_is_listed_once(tmp_path):
+    side = [{**_at('a', 'A', 0, 0.0)}]
+    mp.write_rows(tmp_path / 't_panos_sidecar.csv', list(side[0]), side)
+    mp.write_rows(tmp_path / 't_panos_crosswalk_fill.csv', mp.DL_COLS,
+                  [mp.dl_row('a', LAT, LON), mp.dl_row('b', LAT, LON)])
+    (tmp_path / 't_calibration_sample.csv').write_text('view_id,pano_id\n')
+    assert mp.write_lists(tmp_path, 't') == {'list': 2, 'calibration': 0}
+
+
+def test_stage_one_list(cam):
+    rows = mp.read_rows(DATA / 'cambridge_calibration_stage_one.csv')
+    assert Counter((r['status'], r['road_class'], r['side_width_ft'] == 0) for r in rows) == {
+        ('kept', 'arterial', True): 10, ('kept', 'arterial', False): 17, ('kept', 'local_public', True): 23,
+        ('kept', 'local_public', False): 14, ('set_aside', 'arterial', True): 21,
+        ('set_aside', 'local_public', True): 4, ('extra_side', 'local_public', True): 6,
+        ('extra_side', 'local_public', False): 9}
+    main = {r['view_id'] for r in rows if r['status'] != 'extra_side'}
+    assert main == {v['view_id'] for v in cam['calibration_sample'] if v['road_class'] in ('arterial', 'local_public')}
+    pano = {p['pano_id']: p for p in cam['panos_sidecar']}
+    kept = {r['pano_id'] for r in rows if r['status'] == 'kept'}
+    assert len(kept) == 64 and len({r['pano_id'] for r in rows}) == 89
+    for r in rows:
+        if r['status'] == 'extra_side':
+            assert r['pano_id'] in kept and r['view_id'] not in main and pano[r['pano_id']]['coding'] == 'one_0'
+
+
+def test_measures_rise_along_the_street_across_segments(cam):
+    """The bearing test above cannot show that the drawn order is the order of rising measure. This can: of two
+    segments of one route that abut, the one with the higher measures must lie ahead of the other."""
+    segs = {s['segment_id']: s for s in cam['segments']}
+    on, routes = {}, {}
+    for p in cam['panos_sidecar']:
+        on.setdefault(p['segment_id'], []).append(p)
+        if segs[p['segment_id']]['length_m'] > 0:
+            routes.setdefault(p['route_id'], set()).add(p['segment_id'])
+    seen, reversed_ = Counter(), set()
+    for ids in routes.values():
+        ids = sorted(ids, key=lambda i: (segs[i]['From_Measure'], segs[i]['To_Measure']))
+        for i, j in zip(ids, ids[1:]):
+            a, b = max(on[i], key=lambda p: p['along_m']), min(on[j], key=lambda p: p['along_m'])
+            (x, y), = mp.local_xy([b['pano_lat']], [b['pano_lon']], 42.375) - \
+                mp.local_xy([a['pano_lat']], [a['pano_lon']], 42.375)
+            if abs(segs[j]['From_Measure'] - segs[i]['To_Measure']) * 1609.344 > 1 or b['along_m'] > 40 or \
+                    segs[i]['length_m'] - a['along_m'] > 40 or not 8 <= math.hypot(x, y) <= 90:
+                continue
+            off = max(abs((math.degrees(math.atan2(x, y)) - p['seg_bearing_deg'] + 180) % 360 - 180) for p in (a, b))
+            seen['ahead' if off < 45 else 'behind' if off > 135 else 'oblique'] += 1
+            if off > 135:
+                reversed_ |= {i, j}
+    assert seen == {'ahead': 1501, 'oblique': 46, 'behind': 1}
+    assert not reversed_ & {v['segment_id'] for v in cam['calibration_sample']}
 
 
 def test_crosswalk_fill_reaches_every_filled_centroid(cam):
@@ -317,8 +462,8 @@ def test_crosswalk_cover_can_run_twice(tmp_path, monkeypatch):
                   for i, c, m in (('listed', '© Google', 2), ('near', '© Google', 105), ('other', '© X', 201))]
                  ).to_csv(town / 'cache/x_step_20_y.csv.gz', index=False)
     mp.write_rows(town / 't_panos_sidecar.csv', ['pano_id', 'pano_lat', 'pano_lon', 'route_id', 'seg_bearing_deg',
-                                                 'm_increasing'],
-                  [_pano('listed', 'A NB', lat(2), -71.11, 0.0)])
+                                                 'm_increasing', 'segment_id', 'road_class'],
+                  [{**_pano('listed', 'A NB', lat(2), -71.11, 0.0), 'segment_id': 's', 'road_class': 'arterial'}])
     (town / 't_calibration_sample.csv').write_text('view_id,pano_id,side,pano_lat,pano_lon\n')
     monkeypatch.setattr(sys, 'argv', ['x', '--town', 't', '--massdot-town', 'T', '--out-root', str(tmp_path)])
     seen = []

@@ -1,151 +1,151 @@
-view_id,side,side_coding,road_class,opposite_carriageway,faces_median
-87ZL23JeOwuJUZCzBVR3HA_R,R,present_on_both,arterial,unknown,unknown
-LkgiDjgy5faYL-XMX3c3XA_R,R,present_on_both,arterial,unknown,unknown
-RDEgxA0HM80JeVAVsOIMVA_R,R,present_on_both,arterial,unknown,unknown
-mbBODt0-xXcmg8I4WOQUIg_R,R,present_on_both,arterial,unknown,unknown
-nj9yFGtAEs7YS3TgIs8iAg_L,L,present_on_both,arterial,unknown,unknown
-z1sxQgGE3sP7YaQe3gETpQ_R,R,present_on_both,arterial,unknown,unknown
-0N0p-ID9BtJnDPPc7PkcXw_R,R,present_on_one_0,arterial,L,False
-AWP-KYtzp9KbxKeDFRv8bA_R,R,present_on_one_0,arterial,L,False
-PZjBDIHm0pSjLd_f0vIuKA_R,R,present_on_one_0,arterial,unknown,unknown
-SkkVO1dgDmNSFarwSv289w_R,R,present_on_one_0,arterial,unknown,unknown
-XAYvkbHQqlDI1BcC9a_LPw_R,R,present_on_one_0,arterial,L,False
-Yz6eMyarbyj0j-Lz0xyHJg_R,R,present_on_one_0,arterial,L,False
-bLhh277-3toKmyLt3wjk8g_R,R,present_on_one_0,arterial,unknown,unknown
-eW9G4Z1ADB8jsFVCLIk2fg_R,R,present_on_one_0,arterial,L,False
-kB37ztVyd6nIMNQaz5OauA_R,R,present_on_one_0,arterial,L,False
-mvnXaMlCGRuLGSdVQxIgEA_R,R,present_on_one_0,arterial,unknown,unknown
-xr33I0YDFY0fDuzSxkZkWg_R,R,present_on_one_0,arterial,L,False
-5AeN3ETHKFOCKB5YjMzBBw_L,L,zero_on_both_0,arterial,unknown,unknown
-6Cx0a_9m4zwQHC1IjX0bZg_R,R,zero_on_both_0,arterial,unknown,unknown
-6QY4jpxPz_VMRb4FF5_pEg_R,R,zero_on_both_0,arterial,unknown,unknown
-BdG0x20C4D9eJ0KXVcD7Mw_L,L,zero_on_both_0,arterial,unknown,unknown
-CXGlZShR53GWek9muG3IWw_L,L,zero_on_both_0,arterial,unknown,unknown
-IierQJu-Ll1dAl0ZEzpgBg_L,L,zero_on_both_0,arterial,L,True
-J2R1lkXDgD62lwpeSNDkIg_R,R,zero_on_both_0,arterial,L,False
-KgZuxjBEp9tinAoCXtxeSA_R,R,zero_on_both_0,arterial,L,False
-e8zg8q-QnsYXio3_1YB_5g_R,R,zero_on_both_0,arterial,L,False
-g4ZiidEGL4vQrNEYWP02Cg_R,R,zero_on_both_0,arterial,unknown,unknown
-g6wTRiTaDmOsA7l0hUVn0w_R,R,zero_on_both_0,arterial,L,False
-i9Pxs5oc9h5fS-RVWdAWEA_R,R,zero_on_both_0,arterial,unknown,unknown
-juYEIN4vXhT4q_1fHUCneA_R,R,zero_on_both_0,arterial,L,False
-khc-SW8cQumLx_GNdCPAeA_L,L,zero_on_both_0,arterial,L,True
-oePmXr-YZudn8Ix2PReWTw_L,L,zero_on_both_0,arterial,L,True
-1FOZNcjAZ_CLtiwOcIUdpA_L,L,zero_on_one_0,arterial,L,True
-5tFopYVT1nWaoz_LKU6Jeg_L,L,zero_on_one_0,arterial,L,True
-6LnImeFNatbGdD8kg3y5hQ_L,L,zero_on_one_0,arterial,L,True
-6iQLGR-cyTtdafscPyxm2w_L,L,zero_on_one_0,arterial,unknown,unknown
-E-1KjR2GA4gySvb3DB5_yQ_L,L,zero_on_one_0,arterial,L,True
-ENDHjOH0T0TWQ-QfR9OGKA_L,L,zero_on_one_0,arterial,unknown,unknown
-WEuB3HZH3lt7E3Cg4PsvGQ_L,L,zero_on_one_0,arterial,L,True
-YPaVRy7n6vcO7w9bXZaO5Q_L,L,zero_on_one_0,arterial,unknown,unknown
-Z4nNUlOaTsGjB8lryfjQpw_L,L,zero_on_one_0,arterial,unknown,unknown
-Zhga3oEbOeTuGqeoKWYLZA_L,L,zero_on_one_0,arterial,unknown,unknown
-chLXAbbnN_B7lB5e98mFMQ_L,L,zero_on_one_0,arterial,unknown,unknown
-eOvxhbTodJa-cgehHHF6RA_L,L,zero_on_one_0,arterial,L,True
-eXp9kH_dTQYaARwNXoE2Fg_L,L,zero_on_one_0,arterial,L,True
-gaalNkO-kUO837yU_jRhOg_L,L,zero_on_one_0,arterial,unknown,unknown
-hFanzx0nZhCbk5cOOkgxlA_L,L,zero_on_one_0,arterial,unknown,unknown
-yyR4qAiIU00RtXARYbxftA_L,L,zero_on_one_0,arterial,L,True
-4XEIzmW8kkqzUgHr0eW1Ww_L,L,present_on_both,collector,unknown,unknown
-CUSnaK0DpXymmLuRoQNQkA_R,R,present_on_both,collector,unknown,unknown
-N_lCGzq_WNDjADZbdJWfjA_L,L,present_on_both,collector,unknown,unknown
-O3JBoKUoYGM5pDITYCZUtw_L,L,present_on_both,collector,unknown,unknown
-XIPvgN2atjUVtg10secPKQ_R,R,present_on_both,collector,unknown,unknown
-XiBrLyQiTmUXtiujou8JYg_L,L,present_on_both,collector,unknown,unknown
-YX8i5Il-ncREZJE7Rnv2rg_R,R,present_on_both,collector,unknown,unknown
-_t5-VkIR9qtsy94qykM3LQ_R,R,present_on_both,collector,unknown,unknown
-iC6LYbzd_vEaBG6YUc6hKQ_R,R,present_on_both,collector,unknown,unknown
-yas-aFxFVhyBUicX3JeMTw_L,L,present_on_both,collector,unknown,unknown
-dKwi-oHeuHsblmMqjUmzSA_R,R,zero_on_both_0,collector,unknown,unknown
-2OezD-EWNryZvq5csrdidQ_L,L,present_on_both,limited_or_ramp,unknown,unknown
-zM7llPiN4cCZ82NmSsH8hw_R,R,present_on_both,limited_or_ramp,L,False
--bQ8kr8RHAZMjAcdoOwb_g_R,R,zero_on_both_0,limited_or_ramp,L,False
-4-3HY1JDZsdnk27xv0bXWA_L,L,zero_on_both_0,limited_or_ramp,unknown,unknown
-4c8XKys0IlG5jYYn45yZNQ_R,R,zero_on_both_0,limited_or_ramp,L,False
-4nQjIsx-gkAp2CeNdrVOjw_R,R,zero_on_both_0,limited_or_ramp,L,False
-5TYk0nU1uDqlfGdlpBHyLg_L,L,zero_on_both_0,limited_or_ramp,L,True
-NBx4c7G8nh8gnfR76PxwUg_R,R,zero_on_both_0,limited_or_ramp,unknown,unknown
-P2FH1LvgbpvvG8wgVBeV2A_L,L,zero_on_both_0,limited_or_ramp,unknown,unknown
-YHbOl_UlqjG55Eq489gT6w_R,R,zero_on_both_0,limited_or_ramp,L,False
-YqKCmKYxc586s5KWT97e-w_L,L,zero_on_both_0,limited_or_ramp,L,True
-s5eYErIgFWpwVE7s5x3GgQ_R,R,zero_on_both_0,limited_or_ramp,unknown,unknown
-tsVDiNTfFKyDJmTws3AGiA_L,L,zero_on_both_0,limited_or_ramp,unknown,unknown
-yTkk_N-76WE5LZUjTHPfxA_R,R,zero_on_both_0,limited_or_ramp,unknown,unknown
-nm_qfxA5N8hf6bFHN1K6jQ_L,L,zero_on_one_0,limited_or_ramp,unknown,unknown
-shcUyBGJCgJDglAgJ3rk5A_L,L,zero_on_one_0,limited_or_ramp,unknown,unknown
-5JJJCKWdDvEXU4i-YFEVPA_R,R,present_on_both,local_private,unknown,unknown
-ORc_EXyMxlnb1bvSnx1_kw_L,L,present_on_both,local_private,unknown,unknown
-X8was3dp8zUMbcCAA68CpA_R,R,present_on_both,local_private,unknown,unknown
-jDnf9KGPMHOszdX7Jqn9UA_R,R,present_on_both,local_private,unknown,unknown
-6nG-9ptC0x1n61OST9JFmg_L,L,present_on_one_0,local_private,unknown,unknown
-C7L--rpkwICBod2SYc0zjA_L,L,present_on_one_0,local_private,unknown,unknown
-HK33wF9AVudFEgrgsrhIGw_L,L,present_on_one_0,local_private,unknown,unknown
-Nyh_IYe-k6IVEyUPu_aT3Q_R,R,present_on_one_0,local_private,unknown,unknown
-yKGKuax5shz55KqFGuExYw_L,L,present_on_one_0,local_private,unknown,unknown
-9Pl8XU2ICD_cMV62f-wTqQ_L,L,zero_on_both_0,local_private,unknown,unknown
-FceI3xiVtJORngmwfZV5GQ_R,R,zero_on_both_0,local_private,unknown,unknown
-JR3UpQ107Lt4WBDo2IiWBQ_R,R,zero_on_both_0,local_private,unknown,unknown
-KlXZc10PLKg69ks_QthFXA_L,L,zero_on_both_0,local_private,unknown,unknown
-ORQsIRj0rn6_IofubA8a2w_R,R,zero_on_both_0,local_private,unknown,unknown
-ZnkOasRB7STU4yty8O-UkA_L,L,zero_on_both_0,local_private,unknown,unknown
-ZocbkYm2vLa6HpprZUa_lg_L,L,zero_on_both_0,local_private,unknown,unknown
-_IOLHlq4nB1J10vqbVE0GQ_L,L,zero_on_both_0,local_private,unknown,unknown
-bz5EZ0NuLkOL3em-yihLsg_L,L,zero_on_both_0,local_private,unknown,unknown
-cqlR-znoYEPCn5gVxCYUdQ_R,R,zero_on_both_0,local_private,unknown,unknown
-jSZtp0srymt5DKza9bD8OQ_L,L,zero_on_both_0,local_private,unknown,unknown
-m_N6en95FnCjQt-K9x0qwQ_R,R,zero_on_both_0,local_private,unknown,unknown
-pdfKhCSYpBeB1qS5kqWqJg_R,R,zero_on_both_0,local_private,unknown,unknown
-q6MB_qoR9KLKxRydJtq6yg_R,R,zero_on_both_0,local_private,unknown,unknown
-uJItDgaYQSPFIbShdjzO8w_R,R,zero_on_both_0,local_private,unknown,unknown
-26yKeVz7fj2dWhYQ3l1UgQ_L,L,zero_on_one_0,local_private,unknown,unknown
-8pFdKkEGgImHrgfG6Q8l3w_L,L,zero_on_one_0,local_private,unknown,unknown
-Eu_SdMay7GyFqJbOogOxpw_L,L,zero_on_one_0,local_private,unknown,unknown
-LIi9TlRilGUPgM4c4dhpIg_L,L,zero_on_one_0,local_private,unknown,unknown
-hnDTr2uXh58xpOA7Z7hfoQ_L,L,zero_on_one_0,local_private,unknown,unknown
-l9Qy2Jh6PpUSwxKPwFq10Q_L,L,zero_on_one_0,local_private,unknown,unknown
-nWNdMlXryGK6ufTwc5IFWw_L,L,zero_on_one_0,local_private,unknown,unknown
-u2dXfg8Zn9ci9TzmQPQgjg_L,L,zero_on_one_0,local_private,unknown,unknown
-x9Y0NFMYG2wUddgHdNiD5Q_R,R,zero_on_one_0,local_private,unknown,unknown
-y95FJVJGBY73r5helf-D-g_L,L,zero_on_one_0,local_private,unknown,unknown
-3czJJeK0A2WCq4zjHjCFcQ_L,L,present_on_both,local_public,unknown,unknown
-723Nylj2iFuCijCxIYfDcQ_R,R,present_on_both,local_public,unknown,unknown
-KPoseISz6YyiWI-0pcw0eQ_R,R,present_on_both,local_public,unknown,unknown
-LSqViLGjNviMZlOlVG9XvA_R,R,present_on_both,local_public,unknown,unknown
-WyhsU6gPkd-mfhxbcScc5w_L,L,present_on_both,local_public,unknown,unknown
-dVsaCemkwNlPzbQOmuXIxQ_R,R,present_on_both,local_public,unknown,unknown
-l-HKhLGSGPstdmLmgN7lyQ_R,R,present_on_both,local_public,unknown,unknown
-mh5nApWx0Si7NZvPi5CuGQ_L,L,present_on_both,local_public,unknown,unknown
-AQcKYnsMbkWrGkFOI1amXg_R,R,present_on_one_0,local_public,unknown,unknown
-D9QcxEar8cEe9qE1KOLWEQ_R,R,present_on_one_0,local_public,unknown,unknown
-FFUJfcBhuwdGaUgM6g_vBg_L,L,present_on_one_0,local_public,unknown,unknown
-l0T2Y8C0mWs1YR5ciNc4Pw_R,R,present_on_one_0,local_public,unknown,unknown
-plbVrSVEJq02n3E1T_lKSQ_L,L,present_on_one_0,local_public,unknown,unknown
-yYYtHIQ0_JOC_280dO_H0Q_L,L,present_on_one_0,local_public,unknown,unknown
-2XFGD6DD6Qz2Vl885JmoHA_L,L,zero_on_both_0,local_public,unknown,unknown
-2iJw_X_uiq8RF-fpvO6dMg_L,L,zero_on_both_0,local_public,unknown,unknown
-3Im5grlmfJoi0kgT6k00uQ_L,L,zero_on_both_0,local_public,unknown,unknown
-3kbjX4httGFdsf1GDsXlJg_R,R,zero_on_both_0,local_public,unknown,unknown
-8BNGZylFN30PZSi_LjLA9w_L,L,zero_on_both_0,local_public,unknown,unknown
-9L0eS_HsYtmBLNuQAkMKFA_R,R,zero_on_both_0,local_public,unknown,unknown
-EpQJX7hN8rAatkSvsReRxQ_L,L,zero_on_both_0,local_public,unknown,unknown
-UZuGHK_KT1EiNdQLeZF5CQ_R,R,zero_on_both_0,local_public,unknown,unknown
-Vr5Zgua1CAemSQc7dyWkFg_L,L,zero_on_both_0,local_public,unknown,unknown
-W2zTfJafEXjgaoHv2uVGwQ_R,R,zero_on_both_0,local_public,unknown,unknown
-gvxGU8SfXQYfRefNkrb9VA_R,R,zero_on_both_0,local_public,unknown,unknown
-jMcUcWYKor7On9BKAHoamw_L,L,zero_on_both_0,local_public,unknown,unknown
-yO7Pi4Cpx5Mv5xM9I-LMFQ_R,R,zero_on_both_0,local_public,L,False
-z0Z_BUteH3iXwHHJGZ6yNQ_R,R,zero_on_both_0,local_public,unknown,unknown
-z2OXMXQnR0UGVw8kRSGvjw_R,R,zero_on_both_0,local_public,unknown,unknown
-2VcnG1JjkS_KcIniFGAbwg_L,L,zero_on_one_0,local_public,unknown,unknown
-6S1Ri7vkvxGIzUuvaJ6MLg_R,R,zero_on_one_0,local_public,unknown,unknown
-7eP-9-arRnx3DR9J9O7ICQ_L,L,zero_on_one_0,local_public,L,True
-JQ9MQLyeFF9SnPuvPfm9Gg_L,L,zero_on_one_0,local_public,unknown,unknown
-NSFW9_DM9U12j26cuq-DVg_R,R,zero_on_one_0,local_public,unknown,unknown
-Nci558UcRKtnq2TApxFq4g_L,L,zero_on_one_0,local_public,unknown,unknown
-RNOBLzBRUTBWvyfBJvU1LQ_R,R,zero_on_one_0,local_public,unknown,unknown
-YGD5fk46UiNKqcK3V7JOhw_R,R,zero_on_one_0,local_public,unknown,unknown
-ghyfTYAUcXQoSuSbGHdlTg_L,L,zero_on_one_0,local_public,unknown,unknown
-ji9b_Rc61DSF_bo8KldZBw_L,L,zero_on_one_0,local_public,unknown,unknown
-xDhSDkGvVPeDRS5NY9yubQ_L,L,zero_on_one_0,local_public,L,True
-zZjgQilHv5apijgyLkWXGA_L,L,zero_on_one_0,local_public,unknown,unknown
+view_id,side,side_coding,road_class,other_roadway_on_side,same_route_other_way,seen_from_own_pano,segment_panos_seeing_one,segment_panos,nearest_route,nearest_m
+87ZL23JeOwuJUZCzBVR3HA_R,R,present_on_both,arterial,none seen,none seen,False,0,7,,
+LkgiDjgy5faYL-XMX3c3XA_R,R,present_on_both,arterial,none seen,none seen,False,0,3,,
+RDEgxA0HM80JeVAVsOIMVA_R,R,present_on_both,arterial,none seen,none seen,False,0,4,,
+mbBODt0-xXcmg8I4WOQUIg_R,R,present_on_both,arterial,none seen,none seen,False,0,5,,
+nj9yFGtAEs7YS3TgIs8iAg_L,L,present_on_both,arterial,none seen,none seen,False,0,2,,
+z1sxQgGE3sP7YaQe3gETpQ_R,R,present_on_both,arterial,none seen,none seen,False,0,3,,
+0N0p-ID9BtJnDPPc7PkcXw_R,R,present_on_one_0,arterial,none seen,none seen,False,0,3,,
+AWP-KYtzp9KbxKeDFRv8bA_R,R,present_on_one_0,arterial,none seen,none seen,False,0,14,,
+PZjBDIHm0pSjLd_f0vIuKA_R,R,present_on_one_0,arterial,none seen,none seen,False,0,4,,
+SkkVO1dgDmNSFarwSv289w_R,R,present_on_one_0,arterial,none seen,none seen,False,0,3,,
+XAYvkbHQqlDI1BcC9a_LPw_R,R,present_on_one_0,arterial,none seen,none seen,False,0,39,,
+Yz6eMyarbyj0j-Lz0xyHJg_R,R,present_on_one_0,arterial,none seen,none seen,False,0,23,,
+bLhh277-3toKmyLt3wjk8g_R,R,present_on_one_0,arterial,none seen,none seen,False,0,2,,
+eW9G4Z1ADB8jsFVCLIk2fg_R,R,present_on_one_0,arterial,none seen,none seen,False,0,9,,
+kB37ztVyd6nIMNQaz5OauA_R,R,present_on_one_0,arterial,none seen,none seen,False,0,10,,
+mvnXaMlCGRuLGSdVQxIgEA_R,R,present_on_one_0,arterial,none seen,none seen,False,0,7,,
+xr33I0YDFY0fDuzSxkZkWg_R,R,present_on_one_0,arterial,none seen,none seen,False,0,6,,
+5AeN3ETHKFOCKB5YjMzBBw_L,L,zero_on_both_0,arterial,True,True,False,1,2,SR28 SB,12.0
+6Cx0a_9m4zwQHC1IjX0bZg_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,2,,
+6QY4jpxPz_VMRb4FF5_pEg_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,6,,
+BdG0x20C4D9eJ0KXVcD7Mw_L,L,zero_on_both_0,arterial,none seen,none seen,False,1,5,N70007 WB,9.1
+CXGlZShR53GWek9muG3IWw_L,L,zero_on_both_0,arterial,True,none seen,False,1,2,N80316 SB,28.4
+IierQJu-Ll1dAl0ZEzpgBg_L,L,zero_on_both_0,arterial,True,True,True,2,2,N617 NB,11.2
+J2R1lkXDgD62lwpeSNDkIg_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,18,,
+KgZuxjBEp9tinAoCXtxeSA_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,7,,
+e8zg8q-QnsYXio3_1YB_5g_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,9,,
+g4ZiidEGL4vQrNEYWP02Cg_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,17,,
+g6wTRiTaDmOsA7l0hUVn0w_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,4,,
+i9Pxs5oc9h5fS-RVWdAWEA_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,1,,
+juYEIN4vXhT4q_1fHUCneA_R,R,zero_on_both_0,arterial,none seen,none seen,False,0,31,,
+khc-SW8cQumLx_GNdCPAeA_L,L,zero_on_both_0,arterial,True,True,True,4,7,US3 SB,10.3
+oePmXr-YZudn8Ix2PReWTw_L,L,zero_on_both_0,arterial,True,True,True,8,8,N337 NB,13.6
+1FOZNcjAZ_CLtiwOcIUdpA_L,L,zero_on_one_0,arterial,True,True,True,3,7,N332 WB,28.7
+5tFopYVT1nWaoz_LKU6Jeg_L,L,zero_on_one_0,arterial,True,True,True,2,2,N2414 WB,11.9
+6LnImeFNatbGdD8kg3y5hQ_L,L,zero_on_one_0,arterial,True,True,True,18,18,SR16 EB,15.6
+6iQLGR-cyTtdafscPyxm2w_L,L,zero_on_one_0,arterial,True,True,True,9,9,SR3 SB,31.1
+E-1KjR2GA4gySvb3DB5_yQ_L,L,zero_on_one_0,arterial,True,True,True,10,12,SR3 NB,13.1
+ENDHjOH0T0TWQ-QfR9OGKA_L,L,zero_on_one_0,arterial,none seen,none seen,False,0,3,,
+WEuB3HZH3lt7E3Cg4PsvGQ_L,L,zero_on_one_0,arterial,True,True,True,8,10,N2414 WB,10.2
+YPaVRy7n6vcO7w9bXZaO5Q_L,L,zero_on_one_0,arterial,True,True,True,3,3,N90050 SB,36.0
+Z4nNUlOaTsGjB8lryfjQpw_L,L,zero_on_one_0,arterial,True,True,False,33,42,SR2A EB,8.6
+Zhga3oEbOeTuGqeoKWYLZA_L,L,zero_on_one_0,arterial,True,True,False,2,4,SR28 SB,11.9
+chLXAbbnN_B7lB5e98mFMQ_L,L,zero_on_one_0,arterial,none seen,none seen,False,0,9,,
+eOvxhbTodJa-cgehHHF6RA_L,L,zero_on_one_0,arterial,True,True,True,54,66,SR2A EB,12.5
+eXp9kH_dTQYaARwNXoE2Fg_L,L,zero_on_one_0,arterial,True,True,True,3,4,US3 SB,30.8
+gaalNkO-kUO837yU_jRhOg_L,L,zero_on_one_0,arterial,True,none seen,True,7,8,N337 NB,17.8
+hFanzx0nZhCbk5cOOkgxlA_L,L,zero_on_one_0,arterial,True,none seen,True,4,6,N70007 WB,9.0
+yyR4qAiIU00RtXARYbxftA_L,L,zero_on_one_0,arterial,True,True,True,3,3,US3 SB,10.7
+4XEIzmW8kkqzUgHr0eW1Ww_L,L,present_on_both,collector,none seen,none seen,False,0,17,,
+CUSnaK0DpXymmLuRoQNQkA_R,R,present_on_both,collector,True,none seen,True,2,3,N337 SB,24.1
+N_lCGzq_WNDjADZbdJWfjA_L,L,present_on_both,collector,none seen,none seen,False,0,5,,
+O3JBoKUoYGM5pDITYCZUtw_L,L,present_on_both,collector,none seen,none seen,False,0,5,,
+XIPvgN2atjUVtg10secPKQ_R,R,present_on_both,collector,none seen,none seen,False,0,5,,
+XiBrLyQiTmUXtiujou8JYg_L,L,present_on_both,collector,none seen,none seen,False,0,10,,
+YX8i5Il-ncREZJE7Rnv2rg_R,R,present_on_both,collector,none seen,none seen,False,0,3,,
+_t5-VkIR9qtsy94qykM3LQ_R,R,present_on_both,collector,none seen,none seen,False,0,3,,
+iC6LYbzd_vEaBG6YUc6hKQ_R,R,present_on_both,collector,none seen,none seen,False,0,2,,
+yas-aFxFVhyBUicX3JeMTw_L,L,present_on_both,collector,none seen,none seen,False,0,8,,
+dKwi-oHeuHsblmMqjUmzSA_R,R,zero_on_both_0,collector,none seen,none seen,False,0,3,,
+2OezD-EWNryZvq5csrdidQ_L,L,present_on_both,limited_or_ramp,none seen,none seen,False,0,6,,
+zM7llPiN4cCZ82NmSsH8hw_R,R,present_on_both,limited_or_ramp,none seen,none seen,False,0,5,,
+-bQ8kr8RHAZMjAcdoOwb_g_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,0,7,,
+4-3HY1JDZsdnk27xv0bXWA_L,L,zero_on_both_0,limited_or_ramp,True,none seen,True,14,14,US1 SB,33.3
+4c8XKys0IlG5jYYn45yZNQ_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,0,1,,
+4nQjIsx-gkAp2CeNdrVOjw_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,0,6,,
+5TYk0nU1uDqlfGdlpBHyLg_L,L,zero_on_both_0,limited_or_ramp,True,True,True,4,4,SR2 WB,13.1
+NBx4c7G8nh8gnfR76PxwUg_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,0,4,,
+P2FH1LvgbpvvG8wgVBeV2A_L,L,zero_on_both_0,limited_or_ramp,True,True,False,1,2,US1 SB,24.4
+YHbOl_UlqjG55Eq489gT6w_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,0,1,,
+YqKCmKYxc586s5KWT97e-w_L,L,zero_on_both_0,limited_or_ramp,True,True,True,5,8,US1 NB,11.8
+s5eYErIgFWpwVE7s5x3GgQ_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,1,4,R12156,21.3
+tsVDiNTfFKyDJmTws3AGiA_L,L,zero_on_both_0,limited_or_ramp,True,none seen,True,3,7,US1 NB,19.6
+yTkk_N-76WE5LZUjTHPfxA_R,R,zero_on_both_0,limited_or_ramp,none seen,none seen,False,2,8,I93 SB,20.8
+nm_qfxA5N8hf6bFHN1K6jQ_L,L,zero_on_one_0,limited_or_ramp,True,none seen,True,5,6,R50267,6.2
+shcUyBGJCgJDglAgJ3rk5A_L,L,zero_on_one_0,limited_or_ramp,True,none seen,True,3,3,R50266,27.9
+5JJJCKWdDvEXU4i-YFEVPA_R,R,present_on_both,local_private,none seen,none seen,False,0,2,,
+ORc_EXyMxlnb1bvSnx1_kw_L,L,present_on_both,local_private,none seen,none seen,False,0,15,,
+X8was3dp8zUMbcCAA68CpA_R,R,present_on_both,local_private,none seen,none seen,False,0,5,,
+jDnf9KGPMHOszdX7Jqn9UA_R,R,present_on_both,local_private,none seen,none seen,False,0,10,,
+6nG-9ptC0x1n61OST9JFmg_L,L,present_on_one_0,local_private,none seen,none seen,False,0,1,,
+C7L--rpkwICBod2SYc0zjA_L,L,present_on_one_0,local_private,none seen,none seen,False,0,4,,
+HK33wF9AVudFEgrgsrhIGw_L,L,present_on_one_0,local_private,none seen,none seen,False,0,2,,
+Nyh_IYe-k6IVEyUPu_aT3Q_R,R,present_on_one_0,local_private,none seen,none seen,False,0,2,,
+yKGKuax5shz55KqFGuExYw_L,L,present_on_one_0,local_private,none seen,none seen,False,0,2,,
+9Pl8XU2ICD_cMV62f-wTqQ_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+FceI3xiVtJORngmwfZV5GQ_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,7,,
+JR3UpQ107Lt4WBDo2IiWBQ_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,12,,
+KlXZc10PLKg69ks_QthFXA_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,1,,
+ORQsIRj0rn6_IofubA8a2w_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,5,,
+ZnkOasRB7STU4yty8O-UkA_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+ZocbkYm2vLa6HpprZUa_lg_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,7,,
+_IOLHlq4nB1J10vqbVE0GQ_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+bz5EZ0NuLkOL3em-yihLsg_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+cqlR-znoYEPCn5gVxCYUdQ_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+jSZtp0srymt5DKza9bD8OQ_L,L,zero_on_both_0,local_private,none seen,none seen,False,0,2,,
+m_N6en95FnCjQt-K9x0qwQ_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,2,,
+pdfKhCSYpBeB1qS5kqWqJg_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,7,,
+q6MB_qoR9KLKxRydJtq6yg_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,3,,
+uJItDgaYQSPFIbShdjzO8w_R,R,zero_on_both_0,local_private,none seen,none seen,False,0,5,,
+26yKeVz7fj2dWhYQ3l1UgQ_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,5,,
+8pFdKkEGgImHrgfG6Q8l3w_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,9,,
+Eu_SdMay7GyFqJbOogOxpw_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,3,,
+LIi9TlRilGUPgM4c4dhpIg_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,2,,
+hnDTr2uXh58xpOA7Z7hfoQ_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,2,,
+l9Qy2Jh6PpUSwxKPwFq10Q_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,5,,
+nWNdMlXryGK6ufTwc5IFWw_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,1,,
+u2dXfg8Zn9ci9TzmQPQgjg_L,L,zero_on_one_0,local_private,none seen,none seen,False,0,11,,
+x9Y0NFMYG2wUddgHdNiD5Q_R,R,zero_on_one_0,local_private,none seen,none seen,False,0,6,,
+y95FJVJGBY73r5helf-D-g_L,L,zero_on_one_0,local_private,none seen,none seen,False,2,5,L174977 EB,11.2
+3czJJeK0A2WCq4zjHjCFcQ_L,L,present_on_both,local_public,none seen,none seen,False,0,6,,
+723Nylj2iFuCijCxIYfDcQ_R,R,present_on_both,local_public,none seen,none seen,False,0,8,,
+KPoseISz6YyiWI-0pcw0eQ_R,R,present_on_both,local_public,none seen,none seen,False,0,5,,
+LSqViLGjNviMZlOlVG9XvA_R,R,present_on_both,local_public,none seen,none seen,False,0,3,,
+WyhsU6gPkd-mfhxbcScc5w_L,L,present_on_both,local_public,none seen,none seen,False,0,4,,
+dVsaCemkwNlPzbQOmuXIxQ_R,R,present_on_both,local_public,none seen,none seen,False,0,5,,
+l-HKhLGSGPstdmLmgN7lyQ_R,R,present_on_both,local_public,none seen,none seen,False,0,9,,
+mh5nApWx0Si7NZvPi5CuGQ_L,L,present_on_both,local_public,none seen,none seen,False,0,4,,
+AQcKYnsMbkWrGkFOI1amXg_R,R,present_on_one_0,local_public,none seen,none seen,False,0,5,,
+D9QcxEar8cEe9qE1KOLWEQ_R,R,present_on_one_0,local_public,none seen,none seen,False,0,3,,
+FFUJfcBhuwdGaUgM6g_vBg_L,L,present_on_one_0,local_public,none seen,none seen,False,0,3,,
+l0T2Y8C0mWs1YR5ciNc4Pw_R,R,present_on_one_0,local_public,none seen,none seen,False,0,2,,
+plbVrSVEJq02n3E1T_lKSQ_L,L,present_on_one_0,local_public,none seen,none seen,False,0,3,,
+yYYtHIQ0_JOC_280dO_H0Q_L,L,present_on_one_0,local_public,none seen,none seen,False,0,5,,
+2XFGD6DD6Qz2Vl885JmoHA_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,2,,
+2iJw_X_uiq8RF-fpvO6dMg_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,4,,
+3Im5grlmfJoi0kgT6k00uQ_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,12,,
+3kbjX4httGFdsf1GDsXlJg_R,R,zero_on_both_0,local_public,none seen,none seen,False,1,4,N1470 NB,34.0
+8BNGZylFN30PZSi_LjLA9w_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,8,,
+9L0eS_HsYtmBLNuQAkMKFA_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,16,,
+EpQJX7hN8rAatkSvsReRxQ_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,2,,
+UZuGHK_KT1EiNdQLeZF5CQ_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,20,,
+Vr5Zgua1CAemSQc7dyWkFg_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,1,,
+W2zTfJafEXjgaoHv2uVGwQ_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,4,,
+gvxGU8SfXQYfRefNkrb9VA_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,8,,
+jMcUcWYKor7On9BKAHoamw_L,L,zero_on_both_0,local_public,none seen,none seen,False,0,7,,
+yO7Pi4Cpx5Mv5xM9I-LMFQ_R,R,zero_on_both_0,local_public,True,none seen,True,1,1,L232381 NB,4.8
+z0Z_BUteH3iXwHHJGZ6yNQ_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,17,,
+z2OXMXQnR0UGVw8kRSGvjw_R,R,zero_on_both_0,local_public,none seen,none seen,False,0,3,,
+2VcnG1JjkS_KcIniFGAbwg_L,L,zero_on_one_0,local_public,none seen,none seen,False,0,6,,
+6S1Ri7vkvxGIzUuvaJ6MLg_R,R,zero_on_one_0,local_public,none seen,none seen,False,0,4,,
+7eP-9-arRnx3DR9J9O7ICQ_L,L,zero_on_one_0,local_public,True,True,True,10,10,L146255 NB,11.0
+JQ9MQLyeFF9SnPuvPfm9Gg_L,L,zero_on_one_0,local_public,none seen,none seen,False,0,5,,
+NSFW9_DM9U12j26cuq-DVg_R,R,zero_on_one_0,local_public,none seen,none seen,False,0,3,,
+Nci558UcRKtnq2TApxFq4g_L,L,zero_on_one_0,local_public,none seen,none seen,False,0,6,,
+RNOBLzBRUTBWvyfBJvU1LQ_R,R,zero_on_one_0,local_public,none seen,none seen,False,0,4,,
+YGD5fk46UiNKqcK3V7JOhw_R,R,zero_on_one_0,local_public,none seen,none seen,False,0,1,,
+ghyfTYAUcXQoSuSbGHdlTg_L,L,zero_on_one_0,local_public,True,none seen,True,6,8,SR2A WB,30.2
+ji9b_Rc61DSF_bo8KldZBw_L,L,zero_on_one_0,local_public,none seen,none seen,False,0,3,,
+xDhSDkGvVPeDRS5NY9yubQ_L,L,zero_on_one_0,local_public,True,True,True,11,11,L146255 SB,13.4
+zZjgQilHv5apijgyLkWXGA_L,L,zero_on_one_0,local_public,none seen,none seen,False,0,7,,

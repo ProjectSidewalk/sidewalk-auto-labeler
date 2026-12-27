@@ -15,7 +15,7 @@ Scripts: `scripts/ma_pilot_panolist.py` and `scripts/ma_pilot_crosswalk_cover.py
   sidewalk, is unknown until the 150 calibration views are rated. Until then, use none of this as labels,
   ground truth or a test set.
 - **The left/right convention is unverified.** `Lt`/`Rt` are assumed to be left/right in the direction of
-  increasing measure ("Side convention" below).
+  increasing measure. Nothing in the files settles it ("Side convention" below).
 - **The crosswalk layer is a model's output, not a survey** ("Crosswalk coverage fill" below).
 - **Do not call Cambridge unseen.** Whether models trained on Project Sidewalk labels have met its streets
   or labels has not been checked.
@@ -160,7 +160,7 @@ These are readings of the coding, not checked against photos.
   collected", not as "no sidewalk".
 - **Zero on limited access is probably "not applicable".** On Route 2 (Concord Turnpike), the Leverett
   Connector and the Tobin Bridge ramps, 0 is plausible, and the street needs no sidewalk.
-  `limited_or_ramp` is 36 of 45 both-0 segments.
+  36 of the 45 `limited_or_ramp` segments are both-0.
 - **DCR parkways mix the two.** Greenough Boulevard (17 segments, 2.2 km), Memorial Drive, Edwin H Land
   Boulevard and Alewife Brook Parkway carry both-0 stretches. They are DCR roads (jurisdiction `3`),
   some of them next to riverside paths. Whether 0 there means "no sidewalk" or "a path, not a
@@ -168,11 +168,16 @@ These are readings of the coding, not checked against photos.
 - **Some zeros look wrong.** City-accepted streets coded both 0 include stretches of Cambridge Street
   (600 m: 570 m `arterial`, 29 m `local_public`), CambridgePark Drive, New Street and Acorn Park. The
   `local_public` and `arterial` both-0 cells in the sample cover such streets.
-- **A one-sided zero on a main road is usually the median side.** MassDOT carries a divided road as two
-  routes, such as `US3 NB` and `US3 SB`, each with its own `Lt`/`Rt`. Of the 189 one-0 rows on numbered
-  routes (`N`, `SR`, `US`), 187 have the zero on the left; on local routes it is 39 left, 35 right. On 98
-  one-0 rows a listed pano of the opposite direction is near enough to tell, and on 91 of them it lies on
-  the zero side. There the 0 says "no sidewalk on the median", not "a sidewalk is missing".
+- **A one-sided zero on a numbered route is nearly always on the left.** It is on the left on 187 of the 189
+  one-0 rows of numbered routes (`N`, `SR`, `US`), against 39 left and 35 right on local routes.
+  - **Often that side faces another roadway.** MassDOT carries a divided road as two routes, such as `US3 NB`
+    and `US3 SB`, each with its own `Lt`/`Rt`. On 91 one-0 rows of any class at least half of the listed panos
+    have the same route's other direction to one side only, or mostly, and on 86 of them that is the zero
+    side. There the 0 is about the strip between the two roadways, not the street's edge.
+  - **But the left zero also appears where no other roadway is shown.** Among numbered one-0 rows with listed
+    panos where fewer than half of them see another roadway on the zero side, 41 of 43 still have the zero
+    on the left (other routes: 24 of 47). So it may partly be a habit of the coding. A left zero on a numbered route is not
+    evidence of a missing sidewalk either way.
 - **Facility codes outside the published domain.** The domain lists 1–14, but 15, 17 and 18 occur
   anyway:
   - 15: 22 segments, all ramps or connectors, all with Route_System `R`;
@@ -187,11 +192,14 @@ These are readings of the coding, not checked against photos.
   it cannot be a key.
 - **Side convention (an assumption, unverified).** `Lt`/`Rt` are taken as left/right in the direction of
   increasing measure. The M values rise along the drawn vertex order on all 3,292 Cambridge rows, so
-  that direction is the drawn one.
-  - The median pattern above fits the assumption: traffic keeps right, so the opposite carriageway is on
-    the left, and that is where the zeros are. This is indirect, and it says nothing about undivided streets.
-  - The calibration's `present_on_one_0` cell tests it directly: if Lt/Rt were swapped, those sides
-    would rate absent.
+  that direction is the drawn one. The panos confirm it across segments ("Calibration sample" below).
+  - The files cannot settle whether `Lt` is the left side. The zeros beside another roadway fit it, on rows
+    running both ways (53 of 55 `NB`/`EB` rows, 33 of 36 `SB`/`WB` rows), but so would a habit of
+    writing 0 on the left of numbered routes.
+  - The photos can. One pano shows both sides, so rating both sides of a one-sided street is a paired test:
+    if Lt/Rt were swapped, every pair would come out reversed. Stage one below does this.
+  - A wrong pano north offset would look the same as swapped sides. First check, in a view along
+    `seg_bearing_deg`, that the camera looks down the street.
 
 ## Storage estimate
 
@@ -252,14 +260,18 @@ The sample was drawn on 2026-12-12 and is frozen: `ma_pilot_panolist.py` keeps t
 - Every heading, width, class and coding follows from the view's sidecar and segment rows.
 - The segment bearings agree with the panos' own coordinates. 139 views have another listed pano on the
   segment within 60 m, and the direction to it differs from the bearing by 1.1° at the median and by less
-  than 90° always, so no bearing is reversed. The other 11 views have no such neighbour.
+  than 90° always, so no bearing is reversed. The other 11 views have no such neighbour. 13 of the 139
+  differ by more than 20° (at most 78°), mostly from scatter in pano positions; look at those first.
+- The drawn order is the order of rising measure. Where two segments of one route abut and a pano is near
+  the joint on each, the one with the higher measures lies ahead in 1,501 of 1,548 pairs (46 oblique, 1
+  reversed). 100 of the 150 sampled segments are in such a pair, none in the reversed one.
 - Not checked: that MassDOT's `Lt` is the left side, and anything that needs a photo.
 
 The sheet needs the imagery, so it is not built yet. It will use `scripts/review_sheet.py` with
 verdicts like `sidewalk`, `no_sidewalk`, `path_not_sidewalk` and `cant_tell`.
 
 98 of the 150 views are on a side coded 0, because the question is whether 0 means "no sidewalk".
-Present sides are the control, and `present_on_one_0` also tests the Lt/Rt convention.
+Present sides are the control. The one-sided views also bear on the Lt/Rt convention.
 
 | Road class | Side coded 0 | Side with a width | Total |
 |---|---|---|---|
@@ -285,19 +297,46 @@ The same views by stratum:
   cell and `limited_or_ramp` 2 in present-one-0. Cambridge has 1 collector one-0 segment and none near
   enough, and has too few limited-access present sides. Those 4 views moved to arterials in the same
   coding (`refill_for` names the class they stand in for).
-- **Some zero sides face a median.** At least 15 of the 98 zero views look at the opposite carriageway
-  (11 arterial, 2 `local_public`, 2 `limited_or_ramp`): `faces_median` in
-  `cambridge_calibration_view_sides.csv`. It is a lower bound, because it is found from listed panos only,
-  and `unknown` does not mean undivided. All 16 arterial `zero_on_one_0` views are left sides of numbered
-  routes, so most or all of them may be medians. Such a view cannot show a missing sidewalk, and the
-  sidewalk across the road may be visible in it. Rate them, but report them apart.
+- **Some zero sides look at another roadway.** 30 of the 98 zero views do, and 1 present side:
+  `other_roadway_on_side` in `cambridge_calibration_view_sides.csv`.
+  - The rule: a listed road pano (not a path) of another route, whose segment runs the opposite way in
+    rising measure, lies 3 to 40 m to that side and within 15 m along the street. It must be seen from the
+    view's own pano or from at least half of the listed panos on its segment.
+  - It shows that another roadway is on that side, no more. In 21 zero views it is the same route's other
+    direction (`same_route_other_way`), so a divided road. In the other 9 it may be a ramp or a separate
+    street.
+  - `none seen` does not mean none is there, because only listed panos are searched.
+  - Of the 16 arterial `zero_on_one_0` views, all left sides of numbered routes, 12 face the same route's
+    other direction, 2 face a road of another number, and for 2 nothing is seen on that side.
 - **What is not sampled.** Paths (`ped_bike_path`) are left out, because a path is not a street.
   `not_coded` segments are left out too.
 - **Some views are near a segment end.** 33 of the 150 panos are within 10 m of one, where a view to the
   side may look down a cross street. Those may need `cant_tell`.
-- **Reading the result.** Absence precision of a 0 code, per class, with Wilson intervals. With 25–31
-  zero sides per main class, an interval is about ±0.15, which is enough to tell "0 means none" from
-  "0 often means not collected". It is not enough for a fine estimate.
+- **Reading the result.** Absence precision of a 0 code, per class, with Wilson intervals. With 23–25
+  usable zero sides in `local_public` and `local_private`, an interval is about ±0.15 to ±0.2, enough to tell
+  "0 means none" from "0 often means not collected". The 10 kept arterial zeros allow only a rough reading.
+
+### Stage one: 89 views, 64 kept
+
+`cambridge_calibration_stage_one.csv` lists the 89 `arterial` and `local_public` views, each with a `status` and
+a `reason`, and then 15 extra sides.
+
+| Road class | Kept, side coded 0 | Kept, side with a width | Set aside (all coded 0) | Total |
+|---|---|---|---|---|
+| arterial | 10 | 17 | 21 | 48 |
+| local_public | 23 | 14 | 4 | 41 |
+| **Total** | **33** | **31** | **25** | **89** |
+
+- **Set aside** are all 16 arterial `zero_on_one_0` views (`arterial_one_sided_zero`), because a left zero on
+  a numbered route is a pattern of the coding, and 9 more views with `other_roadway_on_side`. Rate them too
+  and report them apart; they cannot count as missing sidewalks.
+- **Extra sides** (`extra_side`) are the other sides of the 15 kept one-sided `local_public` panos: 9 with a
+  width, 6 coded 0. They need no new photo and test Lt/Rt in pairs. They are not part of the stratified
+  sample, so leave them out of the per-class rates.
+- **Panoramas:** 64 for the kept views and the extra sides, 89 with the views set aside.
+- **The rating page must not show** the status, the reason, the widths, the coding, the road class, or that a
+  view is an extra side. Shuffle the views so that the two sides of a pair are not next to each other. Join
+  the codes to the ratings only afterwards.
 
 ## Files
 
@@ -308,7 +347,8 @@ The same views by stratum:
 | `cambridge_panos_sidecar.csv` | `9fd13842a2b2346e59339a37a22e3404a3dfd563a2ec5b0cb08feb79b405365b` | Per thinned pano: lat, lon, capture date, segment, widths, coding, class, FFC, distance, bearing |
 | `cambridge_segments.csv` | `ea090e9ac9e19ff62fa3e8f8b009f1f326a859dce803f96902437e2de55c74bb` | Per Road Inventory row: layer-4 and Road Inventory widths, class, jurisdiction, length |
 | `cambridge_calibration_sample.csv` | `ac436a87edd0eff18c2720161d1d62143544d09ba43e2711ba6c7c0ca298e8ef` | The 150 side views |
-| `cambridge_calibration_view_sides.csv` | `8d0c33ee5e1988245962893a015ccc1a39f3840aaff0e481e66900d5295dce7b` | Per side view: which side the opposite carriageway is on, and whether the view faces it |
+| `cambridge_calibration_view_sides.csv` | `b793d39991dc62197a3e13f06f2b8281b2797c06f8a07c4a91e4bee1065246c9` | Per side view: whether another roadway lies on that side, and what shows it |
+| `cambridge_calibration_stage_one.csv` | `4b1d6bc1f3901b17e033fa6bde65055713091b667c798ecc078ce0806abb53ee` | Stage one: the 89 views kept or set aside, and 15 extra sides |
 | `cambridge_panos_crosswalk_fill.csv` | `70c2b221ad6be593cb724f8bea56d192e21459d0da0e8c22dbb8629567029756` | The 118 panos added for crosswalks |
 | `cambridge_crosswalk_shortfall.csv` | `2246fe81510bf33003cf922bcfce3118da423e3b257b96fd2559cccf45517917` | The 182 crosswalk centroids the thinned list missed |
 | `cambridge_overlap_correction.json` | | The 13 corrected rows and their former values |
@@ -334,9 +374,10 @@ A re-run reads the cache. `--refresh` re-queries MassDOT, whose current rows can
 ## Next
 
 1. Download the 150 calibration panos only.
-2. Build the calibration sheet from the sample, and rate it.
+2. Build the calibration sheet and rate stage one first, then the rest if it holds up.
 3. If 0 and the left/right convention hold up on named, city-accepted streets, decide whether to download
-   the full list and use MassDOT as auto-labels there, medians excluded. Treat unaccepted
+   the full list and use MassDOT as auto-labels there, leaving out
+   one-sided zeros on numbered routes and sides facing another roadway. Treat unaccepted
    or unnamed ways and limited access as not collected or not applicable.
 4. Repeat for Worcester (Road Inventory City code to look up).
 

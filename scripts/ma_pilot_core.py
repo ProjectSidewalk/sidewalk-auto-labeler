@@ -172,39 +172,107 @@ def side_views(panos):
 OPPOSITE = {'NB': 'SB', 'SB': 'NB', 'EB': 'WB', 'WB': 'EB'}
 
 
-def opposite_carriageway(panos, max_m=40.0, min_m=3.0, along_m=15.0):
-    """{pano_id: 'L' or 'R'}: the side on which a pano of the same route's opposite direction lies.
+def same_number(a, b):
+    """Are these the two directions of one route number, such as `US3 NB` and `US3 SB`?"""
+    (na, _, wa), (nb, _, wb) = a.rpartition(' '), b.rpartition(' ')
+    return na == nb and OPPOSITE.get(wa) == wb
 
-    MassDOT carries a divided road as two routes (`US3 NB`, `US3 SB`), so that side of the segment is a
-    median, not the street's edge. Found from listed panos only: same route number, opposite suffix,
-    segments running at least 135 deg apart, `min_m` to `max_m` to the side and within `along_m` along the
-    street. A pano that is absent from the result is unknown, not undivided.
+
+def roadways_beside(panos, targets, max_m=40.0, min_m=3.0, along_m=15.0, min_turn=135.0):
+    """{pano_id: {'L': {route_id: metres}, 'R': {...}}} for `targets`: the other routes with a road pano on
+    each side, and how far to the side the nearest one is.
+
+    It counts when its segment runs at least `min_turn` deg from this one (both in rising measure), and it
+    is `min_m` to `max_m` to the side and within `along_m` along the street. Paths are not roads.
+
+    This shows that another roadway lies on that side, no more. When it is the same route number the other
+    way (`same_number`), it is the far half of a divided road. Otherwise it may be a ramp or a separate
+    street: the turn compares measure directions, not traffic. And only listed panos are searched, so an
+    empty side is "none seen", not "none there".
     """
     k_lat = 110_574.0
     k_lon = 111_320.0 * math.cos(math.radians(sum(p['pano_lat'] for p in panos) / max(len(panos), 1)))
-    by_route = defaultdict(list)
-    for p in panos:
-        by_route[p['route_id']].append(p)
+
+    def place(p):
+        return p['pano_lon'] * k_lon, p['pano_lat'] * k_lat, p['seg_bearing_deg'] + (0 if p['m_increasing'] else 180)
+
+    def known(p):
+        return not missing(p['seg_bearing_deg']) and not missing(p['m_increasing'])
+
+    size = math.hypot(max_m, along_m)
+    cells = defaultdict(list)
+    for q in panos:
+        if known(q) and q['road_class'] != 'ped_bike_path':
+            x, y, way = place(q)
+            cells[int(x // size), int(y // size)].append((x, y, way, q['route_id']))
     out = {}
-    for p in panos:
-        name, _, way = p['route_id'].rpartition(' ')
-        if way not in OPPOSITE or missing(p['seg_bearing_deg']) or missing(p['m_increasing']):
+    for p in targets:
+        seen = out[p['pano_id']] = {'L': {}, 'R': {}}
+        if not known(p):
             continue
-        fwd = p['seg_bearing_deg'] + (0 if p['m_increasing'] else 180)
-        s, c = math.sin(math.radians(fwd)), math.cos(math.radians(fwd))
-        best = None
-        for q in by_route.get(f'{name} {OPPOSITE[way]}', ()):
-            if missing(q['seg_bearing_deg']) or missing(q['m_increasing']):
-                continue
-            dx, dy = (q['pano_lon'] - p['pano_lon']) * k_lon, (q['pano_lat'] - p['pano_lat']) * k_lat
-            ahead, right = dx * s + dy * c, dx * c - dy * s
-            turn = q['seg_bearing_deg'] + (0 if q['m_increasing'] else 180) - fwd
-            if abs(ahead) <= along_m and min_m <= abs(right) <= max_m and \
-                    abs((turn + 180) % 360 - 180) >= 135 and (best is None or abs(right) < abs(best)):
-                best = right
-        if best is not None:
-            out[p['pano_id']] = 'R' if best > 0 else 'L'
+        x, y, way = place(p)
+        s, c = math.sin(math.radians(way)), math.cos(math.radians(way))
+        cx, cy = int(x // size), int(y // size)
+        for qx, qy, qway, route in (q for i in (-1, 0, 1) for j in (-1, 0, 1) for q in cells.get((cx + i, cy + j), ())):
+            ahead, right = (qx - x) * s + (qy - y) * c, (qx - x) * c - (qy - y) * s
+            if route != p['route_id'] and abs(ahead) <= along_m and min_m <= abs(right) <= max_m and \
+                    abs((qway - way + 180) % 360 - 180) >= min_turn:
+                there = seen['R' if right > 0 else 'L']
+                there[route] = min(abs(right), there.get(route, max_m))
     return out
+
+
+def view_sides(sample, panos):
+    """Per sample view, whether another roadway lies on the side it looks at. It does when `roadways_beside`
+    sees one there from the view's own pano, or from at least half of the listed panos on its segment.
+    `same_route_other_way` asks the same of the view's own route number only (`same_number`)."""
+    rows = defaultdict(list)
+    for p in panos:
+        rows[p['segment_id']].append(p)
+    beside = roadways_beside(panos, [p for v in sample for p in rows[v['segment_id']]])
+    out = []
+    for v in sample:
+        own = beside[v['pano_id']][v['side']]
+        row = [beside[p['pano_id']][v['side']] for p in rows[v['segment_id']]]
+
+        def lies_there(match):
+            return any(map(match, own)) or 2 * sum(any(map(match, s)) for s in row) >= len(row)
+        near = min(((m, r) for s in ([own] if own else row) for r, m in s.items()), default=(None, None))
+        out.append({**{k: v[k] for k in ('view_id', 'side', 'side_coding', 'road_class')},
+                    'other_roadway_on_side': lies_there(lambda r: True) or 'none seen',
+                    'same_route_other_way': lies_there(lambda r: same_number(v['route_id'], r)) or 'none seen',
+                    'seen_from_own_pano': bool(own), 'segment_panos_seeing_one': sum(map(bool, row)),
+                    'segment_panos': len(row), 'nearest_route': near[1],
+                    'nearest_m': None if near[0] is None else round(near[0], 1)})
+    return out
+
+
+STAGE_ONE_CLASSES = ('arterial', 'local_public')
+
+
+def stage_one(sample, sides, panos):
+    """The first stage of the photo check: every `arterial` and `local_public` view, kept or set aside, and why.
+
+    Set aside: all arterial one-sided zeros, and any view with another roadway on its side. Then come the
+    other sides of the one-sided `local_public` views that are kept (`extra_side`): the same panos, so no new
+    photo, and each pair tests which side MassDOT calls left."""
+    roadway = {s['view_id']: s['other_roadway_on_side'] is True for s in sides}
+    by_id = {p['pano_id']: p for p in panos}
+    views, extra = [], []
+    for v in sample:
+        if v['road_class'] not in STAGE_ONE_CLASSES:
+            continue
+        why = []
+        if v['road_class'] == 'arterial' and v['side_coding'] == 'zero_on_one_0':
+            why.append('arterial_one_sided_zero')
+        if roadway[v['view_id']]:
+            why.append('other_roadway_on_side')
+        views.append({**v, 'status': 'set_aside' if why else 'kept', 'reason': '+'.join(why)})
+        if not why and v['road_class'] == 'local_public' and v['coding'] == 'one_0':
+            other, = (s for s in side_views([by_id[v['pano_id']]]) if s['side'] != v['side'])
+            extra.append({**other, 'view_id': f"{other['pano_id']}_{other['side']}", 'status': 'extra_side',
+                          'reason': 'left_right_pair'})
+    return views + extra
 
 
 # ---------------------------------------------------------------- calibration sample
@@ -372,6 +440,11 @@ def write_rows(path, cols, rows):
 
 
 DL_COLS = ['pano_id', 'source', 'lat', 'lng']
+VIEW_SIDE_COLS = ['view_id', 'side', 'side_coding', 'road_class', 'other_roadway_on_side',
+                  'same_route_other_way', 'seen_from_own_pano', 'segment_panos_seeing_one', 'segment_panos',
+                  'nearest_route', 'nearest_m']
+STAGE_ONE_COLS = ['view_id', 'pano_id', 'side', 'side_heading_deg', 'side_width_ft', 'side_coding', 'road_class',
+                  'status', 'reason']
 
 
 def dl_row(pano_id, lat, lon):
@@ -379,11 +452,12 @@ def dl_row(pano_id, lat, lon):
 
 
 def write_lists(out, town):
-    """Write the three files that follow from the sidecar, the crosswalk fill and the sample:
+    """Write the four files that follow from the sidecar, the crosswalk fill and the sample:
 
     - `<town>_panos_dl.csv`, the full `-c` list: the sidecar's panos, then the fill's;
     - `<town>_calibration_panos_dl.csv`, the `-c` list of the sample's panos only;
-    - `<town>_calibration_view_sides.csv`, per sample view, whether it looks at the opposite carriageway.
+    - `<town>_calibration_view_sides.csv`, per sample view, whether another roadway lies on its side;
+    - `<town>_calibration_stage_one.csv`, the views of the first stage, kept or set aside.
 
     Both scripts end with this call, so neither can drop the other's rows and a re-run changes nothing.
     Returns the number of rows in each list.
@@ -399,12 +473,9 @@ def write_lists(out, town):
     small = {v['pano_id']: dl_row(v['pano_id'], v['pano_lat'], v['pano_lon']) for v in sample}
     write_rows(out / f'{town}_panos_dl.csv', DL_COLS, full)
     write_rows(out / f'{town}_calibration_panos_dl.csv', DL_COLS, sorted(small.values(), key=lambda r: r['pano_id']))
-    opp = opposite_carriageway(side)
-    write_rows(out / f'{town}_calibration_view_sides.csv',
-               ['view_id', 'side', 'side_coding', 'road_class', 'opposite_carriageway', 'faces_median'],
-               [{**v, 'opposite_carriageway': opp.get(v['pano_id'], 'unknown'),
-                 'faces_median': 'unknown' if v['pano_id'] not in opp else opp[v['pano_id']] == v['side']}
-                for v in sample])
+    sides = view_sides(sample, side)
+    write_rows(out / f'{town}_calibration_view_sides.csv', VIEW_SIDE_COLS, sides)
+    write_rows(out / f'{town}_calibration_stage_one.csv', STAGE_ONE_COLS, stage_one(sample, sides, side))
     return {'list': len(full), 'calibration': len(small)}
 
 
