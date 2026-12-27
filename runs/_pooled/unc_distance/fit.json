@@ -1,0 +1,2401 @@
+{
+  "issue": 215,
+  "generated_utc": "2026-12-10T02:12:06+00:00",
+  "git_head": "8aa2d98b1b37100bd7a839b0ce94fc58d923ea8a",
+  "git_clean": true,
+  "frozen_sigma_theta_deg": {
+    "mapillary": 1.74,
+    "gsv": 1.44
+  },
+  "unc_lo_deg": {
+    "mapillary": 1.5,
+    "gsv": 1.24
+  },
+  "unc_hi_deg": {
+    "mapillary": 1.91,
+    "gsv": 1.68
+  },
+  "settings": {
+    "camera_height_m": 2.341219672825709,
+    "pose": "flat",
+    "mask_rig": true,
+    "min_confidence": 0.55,
+    "support_range_m": 20.0,
+    "far_band_m": 12.0,
+    "holdout_m": 50.0,
+    "paths_relative_to": {
+      "results": "--runs-root",
+      "benchmark_records": "--benchmark-root"
+    },
+    "primary": {
+      "cap_m": 12.0,
+      "gate": "off",
+      "bg_factor": 2.0,
+      "band": "far"
+    },
+    "caps_m": [
+      8.0,
+      12.0,
+      15.0
+    ],
+    "gates": [
+      "off",
+      "on"
+    ],
+    "bg_factors": [
+      1.0,
+      2.0
+    ],
+    "starts_deg": [
+      0.5,
+      1.5,
+      3.0
+    ],
+    "bounds": {
+      "sigma_theta_deg": [
+        0.0,
+        10.0
+      ],
+      "sigma0_m": [
+        0.05,
+        10.0
+      ],
+      "eps": [
+        0.0001,
+        0.9
+      ]
+    },
+    "fit_cities": {
+      "mapillary": [
+        "clovis",
+        "morgantown",
+        "annapolis"
+      ],
+      "gsv": [
+        "paterson",
+        "gainesville",
+        "sao_paulo",
+        "bend"
+      ]
+    },
+    "never_fit": [
+      "richmond",
+      "laurens",
+      "laurens_gsv",
+      "laurens_mapillary"
+    ],
+    "fusion_params": {
+      "cap8_gateoff": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": Infinity,
+        "max_match_m": 8.0,
+        "residual_per_dof_max": Infinity,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      },
+      "cap8_gateon": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": 9.21,
+        "max_match_m": 8.0,
+        "residual_per_dof_max": 3.0,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      },
+      "cap12_gateoff": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": Infinity,
+        "max_match_m": 12.0,
+        "residual_per_dof_max": Infinity,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      },
+      "cap12_gateon": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": 9.21,
+        "max_match_m": 12.0,
+        "residual_per_dof_max": 3.0,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      },
+      "cap15_gateoff": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": Infinity,
+        "max_match_m": 15.0,
+        "residual_per_dof_max": Infinity,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      },
+      "cap15_gateon": {
+        "floor": 0.1,
+        "min_confidence": 0.55,
+        "mask_rig": true,
+        "max_range_m": 25.0,
+        "gate_chi2": 9.21,
+        "max_match_m": 15.0,
+        "residual_per_dof_max": 3.0,
+        "camera_height_m": 2.341219672825709,
+        "apply_pose": "off",
+        "sigma_scale": 1.0,
+        "sigma_peak_px": null,
+        "max_vintage_months": null,
+        "grade_source": "sfm",
+        "label_type": "CurbRamp"
+      }
+    }
+  },
+  "cities": {
+    "clovis": {
+      "source": "mapillary",
+      "results": "clovis/results.jsonl",
+      "results_sha256": "f6a896f19f4c7036186b201bbd2a1bfa4d6a20f34c14f5586a72da936475c15d",
+      "benchmark_records": "clovis/records.jsonl",
+      "benchmark_records_sha256": "20e528afd08b40aa0e6c07a946b64b5c91e939aa73f94140871d548a0588289a",
+      "n_benchmark_panos": 125,
+      "n_panos": 72776,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 8961,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 1541,
+          "sites_held_out": 305,
+          "sites_used": 1236,
+          "members_in_tier": 5929,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5929
+          },
+          "pairs_all": 17019,
+          "pairs_far": 10640,
+          "weight_all": 4693.0,
+          "weight_far": 2886.118199198462,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.2362268048305314,
+          "pair_dist_m_p90": 5.769584412112768,
+          "share_pairs_over_7_5m": 0.0339620424231741
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 1541,
+          "sites_held_out": 305,
+          "sites_used": 1236,
+          "members_in_tier": 5929,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5929
+          },
+          "pairs_all": 17019,
+          "pairs_far": 10640,
+          "weight_all": 4693.0,
+          "weight_far": 2886.118199198462,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.2362268048305314,
+          "pair_dist_m_p90": 5.769584412112768,
+          "share_pairs_over_7_5m": 0.0339620424231741
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 1524,
+          "sites_held_out": 295,
+          "sites_used": 1229,
+          "members_in_tier": 6042,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 6042
+          },
+          "pairs_all": 17899,
+          "pairs_far": 11284,
+          "weight_all": 4813.0,
+          "weight_far": 2977.2822784198943,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.447875116462921,
+          "pair_dist_m_p90": 7.081190645231702,
+          "share_pairs_over_7_5m": 0.08788200458126152
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 1522,
+          "sites_held_out": 297,
+          "sites_used": 1225,
+          "members_in_tier": 6026,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 6026
+          },
+          "pairs_all": 17835,
+          "pairs_far": 11257,
+          "weight_all": 4801.0,
+          "weight_far": 2974.8718888095045,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.4380287778983036,
+          "pair_dist_m_p90": 6.963880463702011,
+          "share_pairs_over_7_5m": 0.0832071768993552
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 1524,
+          "sites_held_out": 294,
+          "sites_used": 1230,
+          "members_in_tier": 6128,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 6128
+          },
+          "pairs_all": 18409,
+          "pairs_far": 11494,
+          "weight_all": 4898.0,
+          "weight_far": 3025.5255684631848,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.8613668350229924,
+          "pair_dist_m_p90": 11.885720606238102,
+          "share_pairs_over_7_5m": 0.18556141017980335
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 1526,
+          "sites_held_out": 297,
+          "sites_used": 1229,
+          "members_in_tier": 6036,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 6036
+          },
+          "pairs_all": 17809,
+          "pairs_far": 11241,
+          "weight_all": 4807.0,
+          "weight_far": 2981.8275664651824,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.446639331871326,
+          "pair_dist_m_p90": 7.093392834325107,
+          "share_pairs_over_7_5m": 0.08793306755011511
+        }
+      }
+    },
+    "morgantown": {
+      "source": "mapillary",
+      "results": "morgantown/results.jsonl",
+      "results_sha256": "7dbf24e03574c31b0a3011490177a5d51dc20e30badf7fdd35da443e870b98bc",
+      "benchmark_records": "morgantown/records.jsonl",
+      "benchmark_records_sha256": "99f950fca2c88bf110d8a6ad621fd7c431afd2327cabd2d3acb4a6d304f775ea",
+      "n_benchmark_panos": 125,
+      "n_panos": 51692,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 10401,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 1336,
+          "sites_held_out": 468,
+          "sites_used": 868,
+          "members_in_tier": 5925,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5925
+          },
+          "pairs_all": 24052,
+          "pairs_far": 14060,
+          "weight_all": 5057.0,
+          "weight_far": 2809.7657556581707,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 1.7516466332369864,
+          "pair_dist_m_p90": 5.395051892335172,
+          "share_pairs_over_7_5m": 0.033552303342757356
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 1336,
+          "sites_held_out": 468,
+          "sites_used": 868,
+          "members_in_tier": 5925,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5925
+          },
+          "pairs_all": 24052,
+          "pairs_far": 14060,
+          "weight_all": 5057.0,
+          "weight_far": 2809.7657556581707,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 1.7516466332369864,
+          "pair_dist_m_p90": 5.395051892335172,
+          "share_pairs_over_7_5m": 0.033552303342757356
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 1296,
+          "sites_held_out": 447,
+          "sites_used": 849,
+          "members_in_tier": 5979,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5979
+          },
+          "pairs_all": 24854,
+          "pairs_far": 14505,
+          "weight_all": 5130.0,
+          "weight_far": 2858.0916442948173,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.299225961394707,
+          "pair_dist_m_p90": 9.057480685284848,
+          "share_pairs_over_7_5m": 0.16130200370161746
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 1298,
+          "sites_held_out": 450,
+          "sites_used": 848,
+          "members_in_tier": 5977,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5977
+          },
+          "pairs_all": 24745,
+          "pairs_far": 14483,
+          "weight_all": 5129.0,
+          "weight_far": 2859.1761900638057,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.190811183036299,
+          "pair_dist_m_p90": 8.40369780922994,
+          "share_pairs_over_7_5m": 0.135259648413821
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 1264,
+          "sites_held_out": 433,
+          "sites_used": 831,
+          "members_in_tier": 6010,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 6010
+          },
+          "pairs_all": 25831,
+          "pairs_far": 15046,
+          "weight_all": 5179.0,
+          "weight_far": 2877.3168003479145,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.5948016402517737,
+          "pair_dist_m_p90": 10.558426889252054,
+          "share_pairs_over_7_5m": 0.21989082884905733
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 1297,
+          "sites_held_out": 451,
+          "sites_used": 846,
+          "members_in_tier": 5990,
+          "members_beyond_support": 0,
+          "sources": {
+            "mapillary": 5990
+          },
+          "pairs_all": 24882,
+          "pairs_far": 14595,
+          "weight_all": 5144.0,
+          "weight_far": 2870.7429934358724,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.2210974554486116,
+          "pair_dist_m_p90": 8.611682958358184,
+          "share_pairs_over_7_5m": 0.14327626396591914
+        }
+      }
+    },
+    "annapolis": {
+      "source": "mapillary",
+      "results": "annapolis/results.jsonl",
+      "results_sha256": "f1b228f742dc95909067cc3ba9b045f1acf76617747b6e21eb9e7df58335b9dd",
+      "benchmark_records": "annapolis/records.jsonl",
+      "benchmark_records_sha256": "4ba644a42d0baebf5a9f446650832b38bb0a7dfbbd864b1724dbf24191019cb7",
+      "n_benchmark_panos": 125,
+      "n_panos": 53232,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 29188,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 3002,
+          "sites_held_out": 631,
+          "sites_used": 2333,
+          "members_in_tier": 19613,
+          "members_beyond_support": 925,
+          "sources": {
+            "mapillary": 19613
+          },
+          "pairs_all": 87900,
+          "pairs_far": 56115,
+          "weight_all": 16316.999999999998,
+          "weight_far": 10156.270344627852,
+          "share_members_beyond_support": 0.047162596237189616,
+          "pair_dist_m_p50": 2.3144983467747355,
+          "pair_dist_m_p90": 5.494340385762618,
+          "share_pairs_over_7_5m": 0.02974971558589306
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 3002,
+          "sites_held_out": 631,
+          "sites_used": 2333,
+          "members_in_tier": 19613,
+          "members_beyond_support": 925,
+          "sources": {
+            "mapillary": 19613
+          },
+          "pairs_all": 87900,
+          "pairs_far": 56115,
+          "weight_all": 16316.999999999998,
+          "weight_far": 10156.270344627852,
+          "share_members_beyond_support": 0.047162596237189616,
+          "pair_dist_m_p50": 2.3144983467747355,
+          "pair_dist_m_p90": 5.494340385762618,
+          "share_pairs_over_7_5m": 0.02974971558589306
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 2938,
+          "sites_held_out": 607,
+          "sites_used": 2309,
+          "members_in_tier": 19762,
+          "members_beyond_support": 941,
+          "sources": {
+            "mapillary": 19762
+          },
+          "pairs_all": 89197,
+          "pairs_far": 57364,
+          "weight_all": 16490.0,
+          "weight_far": 10316.557459997863,
+          "share_members_beyond_support": 0.04761663799210606,
+          "pair_dist_m_p50": 2.647104099096947,
+          "pair_dist_m_p90": 7.941471917662496,
+          "share_pairs_over_7_5m": 0.11249257262015538
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 2958,
+          "sites_held_out": 618,
+          "sites_used": 2322,
+          "members_in_tier": 19760,
+          "members_beyond_support": 941,
+          "sources": {
+            "mapillary": 19760
+          },
+          "pairs_all": 88823,
+          "pairs_far": 57307,
+          "weight_all": 16479.0,
+          "weight_far": 10320.808083213655,
+          "share_members_beyond_support": 0.04762145748987854,
+          "pair_dist_m_p50": 2.5531365965562274,
+          "pair_dist_m_p90": 7.059852505171876,
+          "share_pairs_over_7_5m": 0.0871395922227351
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 2853,
+          "sites_held_out": 584,
+          "sites_used": 2246,
+          "members_in_tier": 19823,
+          "members_beyond_support": 950,
+          "sources": {
+            "mapillary": 19823
+          },
+          "pairs_all": 91735,
+          "pairs_far": 58815,
+          "weight_all": 16604.0,
+          "weight_far": 10367.17984691607,
+          "share_members_beyond_support": 0.047924128537557384,
+          "pair_dist_m_p50": 3.0766132370193895,
+          "pair_dist_m_p90": 11.235824113603863,
+          "share_pairs_over_7_5m": 0.20814302065732818
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 2952,
+          "sites_held_out": 618,
+          "sites_used": 2314,
+          "members_in_tier": 19772,
+          "members_beyond_support": 953,
+          "sources": {
+            "mapillary": 19772
+          },
+          "pairs_all": 88762,
+          "pairs_far": 57343,
+          "weight_all": 16485.0,
+          "weight_far": 10330.52772695141,
+          "share_members_beyond_support": 0.04819947400364151,
+          "pair_dist_m_p50": 2.6021662689590386,
+          "pair_dist_m_p90": 7.519388999382654,
+          "share_pairs_over_7_5m": 0.10053851873549492
+        }
+      }
+    },
+    "paterson": {
+      "source": "gsv",
+      "results": "paterson/results.jsonl",
+      "results_sha256": "651226f9f1e66d60fc8504423e7400730aad649e20a4a448d25bd4e5c620a2a8",
+      "benchmark_records": "paterson/records.jsonl",
+      "benchmark_records_sha256": "363dba08d49d60ce9d9322115c89b27f450b35cd74598f127b261ab321979096",
+      "n_benchmark_panos": 125,
+      "n_panos": 34687,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 29754,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 5922,
+          "sites_held_out": 574,
+          "sites_used": 5347,
+          "members_in_tier": 22292,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 22292
+          },
+          "pairs_all": 41391,
+          "pairs_far": 32826,
+          "weight_all": 16939.0,
+          "weight_far": 13207.62683982684,
+          "share_members_beyond_support": 0.00022429571146599677,
+          "pair_dist_m_p50": 2.333116390842737,
+          "pair_dist_m_p90": 5.550100187503811,
+          "share_pairs_over_7_5m": 0.03193931047812326
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 5980,
+          "sites_held_out": 580,
+          "sites_used": 5399,
+          "members_in_tier": 21589,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 21589
+          },
+          "pairs_all": 38377,
+          "pairs_far": 30110,
+          "weight_all": 16184.0,
+          "weight_far": 12468.690331890331,
+          "share_members_beyond_support": 0.00023159942563342442,
+          "pair_dist_m_p50": 2.155424217964813,
+          "pair_dist_m_p90": 5.010886762714372,
+          "share_pairs_over_7_5m": 0.020976105479844697
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 5935,
+          "sites_held_out": 581,
+          "sites_used": 5354,
+          "members_in_tier": 22361,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 22361
+          },
+          "pairs_all": 41949,
+          "pairs_far": 33201,
+          "weight_all": 17002.0,
+          "weight_far": 13202.46378066378,
+          "share_members_beyond_support": 0.00022360359554581636,
+          "pair_dist_m_p50": 2.6128276193217723,
+          "pair_dist_m_p90": 8.269052587947337,
+          "share_pairs_over_7_5m": 0.11578345133376243
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 5980,
+          "sites_held_out": 580,
+          "sites_used": 5399,
+          "members_in_tier": 21589,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 21589
+          },
+          "pairs_all": 38377,
+          "pairs_far": 30110,
+          "weight_all": 16184.0,
+          "weight_far": 12468.690331890331,
+          "share_members_beyond_support": 0.00023159942563342442,
+          "pair_dist_m_p50": 2.155424217964813,
+          "pair_dist_m_p90": 5.010886762714372,
+          "share_pairs_over_7_5m": 0.020976105479844697
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 5845,
+          "sites_held_out": 564,
+          "sites_used": 5281,
+          "members_in_tier": 22422,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 22422
+          },
+          "pairs_all": 43195,
+          "pairs_far": 33790,
+          "weight_all": 17136.0,
+          "weight_far": 13159.007503607503,
+          "share_members_beyond_support": 0.000222995272500223,
+          "pair_dist_m_p50": 3.348758836008503,
+          "pair_dist_m_p90": 13.218237656735186,
+          "share_pairs_over_7_5m": 0.2747540224563028
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 5980,
+          "sites_held_out": 580,
+          "sites_used": 5399,
+          "members_in_tier": 21589,
+          "members_beyond_support": 5,
+          "sources": {
+            "gsv": 21589
+          },
+          "pairs_all": 38377,
+          "pairs_far": 30110,
+          "weight_all": 16184.0,
+          "weight_far": 12468.690331890331,
+          "share_members_beyond_support": 0.00023159942563342442,
+          "pair_dist_m_p50": 2.155424217964813,
+          "pair_dist_m_p90": 5.010886762714372,
+          "share_pairs_over_7_5m": 0.020976105479844697
+        }
+      }
+    },
+    "gainesville": {
+      "source": "gsv",
+      "results": "gainesville/results.jsonl",
+      "results_sha256": "9f4a57f35d24715856d4464dbc0950febbf20de810ec9653432f339a5ab857e8",
+      "benchmark_records": "gainesville/records.jsonl",
+      "benchmark_records_sha256": "f59e73db5c95017b30d8687eb4e14bccfc10f516bf98fbcb13e502185607c8fc",
+      "n_benchmark_panos": 125,
+      "n_panos": 37435,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 15573,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 3308,
+          "sites_held_out": 436,
+          "sites_used": 2872,
+          "members_in_tier": 11155,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 11155
+          },
+          "pairs_all": 20906,
+          "pairs_far": 17245,
+          "weight_all": 8281.0,
+          "weight_far": 6655.270085470085,
+          "share_members_beyond_support": 0.00017929179740026893,
+          "pair_dist_m_p50": 2.609891385101812,
+          "pair_dist_m_p90": 6.209002916340404,
+          "share_pairs_over_7_5m": 0.048598488472208934
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 3335,
+          "sites_held_out": 453,
+          "sites_used": 2882,
+          "members_in_tier": 10514,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 10514
+          },
+          "pairs_all": 18171,
+          "pairs_far": 14859,
+          "weight_all": 7630.0,
+          "weight_far": 6069.959730792084,
+          "share_members_beyond_support": 0.00019022256039566293,
+          "pair_dist_m_p50": 2.235314773697132,
+          "pair_dist_m_p90": 5.082139471185722,
+          "share_pairs_over_7_5m": 0.021627868581806174
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 3292,
+          "sites_held_out": 434,
+          "sites_used": 2858,
+          "members_in_tier": 11350,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 11350
+          },
+          "pairs_all": 21993,
+          "pairs_far": 18130,
+          "weight_all": 8490.0,
+          "weight_far": 6820.76597732333,
+          "share_members_beyond_support": 0.0001762114537444934,
+          "pair_dist_m_p50": 3.0068148953421443,
+          "pair_dist_m_p90": 8.940794111799732,
+          "share_pairs_over_7_5m": 0.14486427499658983
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 3335,
+          "sites_held_out": 453,
+          "sites_used": 2882,
+          "members_in_tier": 10514,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 10514
+          },
+          "pairs_all": 18171,
+          "pairs_far": 14859,
+          "weight_all": 7630.0,
+          "weight_far": 6069.959730792084,
+          "share_members_beyond_support": 0.00019022256039566293,
+          "pair_dist_m_p50": 2.235314773697132,
+          "pair_dist_m_p90": 5.082139471185722,
+          "share_pairs_over_7_5m": 0.021627868581806174
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 3230,
+          "sites_held_out": 427,
+          "sites_used": 2803,
+          "members_in_tier": 11403,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 11403
+          },
+          "pairs_all": 22783,
+          "pairs_far": 18687,
+          "weight_all": 8598.0,
+          "weight_far": 6873.607206355736,
+          "share_members_beyond_support": 0.00017539244058581075,
+          "pair_dist_m_p50": 3.501360877504986,
+          "pair_dist_m_p90": 12.073847313583952,
+          "share_pairs_over_7_5m": 0.24070578940438045
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 3335,
+          "sites_held_out": 453,
+          "sites_used": 2882,
+          "members_in_tier": 10514,
+          "members_beyond_support": 2,
+          "sources": {
+            "gsv": 10514
+          },
+          "pairs_all": 18171,
+          "pairs_far": 14859,
+          "weight_all": 7630.0,
+          "weight_far": 6069.959730792084,
+          "share_members_beyond_support": 0.00019022256039566293,
+          "pair_dist_m_p50": 2.235314773697132,
+          "pair_dist_m_p90": 5.082139471185722,
+          "share_pairs_over_7_5m": 0.021627868581806174
+        }
+      }
+    },
+    "sao_paulo": {
+      "source": "gsv",
+      "results": "sao_paulo/results.jsonl",
+      "results_sha256": "54348f367dfa3ecb9cde587d106d493d729fb5e5744687e3f38d1c9f1549bf7f",
+      "benchmark_records": "sao_paulo/records.jsonl",
+      "benchmark_records_sha256": "c483538442d84a6e29b765d9e897253e833839f240d36af84dc82c69ed1c6b90",
+      "n_benchmark_panos": 125,
+      "n_panos": 30034,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 16158,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 3131,
+          "sites_held_out": 611,
+          "sites_used": 2520,
+          "members_in_tier": 11420,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 11420
+          },
+          "pairs_all": 27862,
+          "pairs_far": 19752,
+          "weight_all": 8900.0,
+          "weight_far": 6227.930504144977,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 3.011242238866724,
+          "pair_dist_m_p90": 6.900010297121876,
+          "share_pairs_over_7_5m": 0.07300265594716819
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 3298,
+          "sites_held_out": 644,
+          "sites_used": 2654,
+          "members_in_tier": 10955,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 10955
+          },
+          "pairs_all": 23748,
+          "pairs_far": 16726,
+          "weight_all": 8301.0,
+          "weight_far": 5766.861386979033,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.3334168141957345,
+          "pair_dist_m_p90": 5.438130292930225,
+          "share_pairs_over_7_5m": 0.02977092807815395
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 3025,
+          "sites_held_out": 568,
+          "sites_used": 2457,
+          "members_in_tier": 11620,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 11620
+          },
+          "pairs_all": 29960,
+          "pairs_far": 21223,
+          "weight_all": 9163.0,
+          "weight_far": 6384.870787056081,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 3.894505969248501,
+          "pair_dist_m_p90": 10.084943528475094,
+          "share_pairs_over_7_5m": 0.21695594125500667
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 3298,
+          "sites_held_out": 644,
+          "sites_used": 2654,
+          "members_in_tier": 10955,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 10955
+          },
+          "pairs_all": 23748,
+          "pairs_far": 16726,
+          "weight_all": 8301.0,
+          "weight_far": 5766.861386979033,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.3334168141957345,
+          "pair_dist_m_p90": 5.438130292930225,
+          "share_pairs_over_7_5m": 0.02977092807815395
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 2916,
+          "sites_held_out": 551,
+          "sites_used": 2365,
+          "members_in_tier": 11720,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 11720
+          },
+          "pairs_all": 31829,
+          "pairs_far": 22488,
+          "weight_all": 9355.0,
+          "weight_far": 6490.159988377636,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 4.797305660325407,
+          "pair_dist_m_p90": 12.829560431412771,
+          "share_pairs_over_7_5m": 0.33240126928272956
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 3298,
+          "sites_held_out": 644,
+          "sites_used": 2654,
+          "members_in_tier": 10955,
+          "members_beyond_support": 0,
+          "sources": {
+            "gsv": 10955
+          },
+          "pairs_all": 23748,
+          "pairs_far": 16726,
+          "weight_all": 8301.0,
+          "weight_far": 5766.861386979033,
+          "share_members_beyond_support": 0.0,
+          "pair_dist_m_p50": 2.3334168141957345,
+          "pair_dist_m_p90": 5.438130292930225,
+          "share_pairs_over_7_5m": 0.02977092807815395
+        }
+      }
+    },
+    "bend": {
+      "source": "gsv",
+      "results": "bend/results.jsonl",
+      "results_sha256": "1307faa8041acbbf4cba78fd53979e2215511b8371c018f427c356f6b0e26153",
+      "benchmark_records": "bend/records.jsonl",
+      "benchmark_records_sha256": "c17c2503b22cf78f8c38ebefa445f2709845550bacd84dff75fa5e9e1616b29a",
+      "n_benchmark_panos": 110,
+      "n_panos": 78560,
+      "n_skipped_records": 0,
+      "n_server_labels_at_tier": 51529,
+      "settings": {
+        "cap8_gateoff": {
+          "sites_multi_pano": 11594,
+          "sites_held_out": 557,
+          "sites_used": 11037,
+          "members_in_tier": 45387,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 45387
+          },
+          "pairs_all": 82421,
+          "pairs_far": 60571,
+          "weight_all": 34335.0,
+          "weight_far": 24437.828354978355,
+          "share_members_beyond_support": 0.00033049110978914666,
+          "pair_dist_m_p50": 2.311042891371054,
+          "pair_dist_m_p90": 6.408339638375221,
+          "share_pairs_over_7_5m": 0.04680845900923308
+        },
+        "cap8_gateon": {
+          "sites_multi_pano": 11778,
+          "sites_held_out": 573,
+          "sites_used": 11205,
+          "members_in_tier": 44810,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 44810
+          },
+          "pairs_all": 78362,
+          "pairs_far": 57760,
+          "weight_all": 33590.0,
+          "weight_far": 23958.218253968254,
+          "share_members_beyond_support": 0.0003347467083240348,
+          "pair_dist_m_p50": 1.8405663793900615,
+          "pair_dist_m_p90": 4.909493880937242,
+          "share_pairs_over_7_5m": 0.018389015083841657
+        },
+        "cap12_gateoff": {
+          "sites_multi_pano": 11558,
+          "sites_held_out": 561,
+          "sites_used": 10997,
+          "members_in_tier": 45437,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 45437
+          },
+          "pairs_all": 83283,
+          "pairs_far": 60740,
+          "weight_all": 34425.0,
+          "weight_far": 24318.95533910534,
+          "share_members_beyond_support": 0.00033012742918766646,
+          "pair_dist_m_p50": 2.936127437443147,
+          "pair_dist_m_p90": 8.798611802954474,
+          "share_pairs_over_7_5m": 0.14938222686502647
+        },
+        "cap12_gateon": {
+          "sites_multi_pano": 11778,
+          "sites_held_out": 573,
+          "sites_used": 11205,
+          "members_in_tier": 44810,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 44810
+          },
+          "pairs_all": 78362,
+          "pairs_far": 57760,
+          "weight_all": 33590.0,
+          "weight_far": 23958.218253968254,
+          "share_members_beyond_support": 0.0003347467083240348,
+          "pair_dist_m_p50": 1.8405663793900615,
+          "pair_dist_m_p90": 4.909493880937242,
+          "share_pairs_over_7_5m": 0.018389015083841657
+        },
+        "cap15_gateoff": {
+          "sites_multi_pano": 11399,
+          "sites_held_out": 555,
+          "sites_used": 10844,
+          "members_in_tier": 45631,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 45631
+          },
+          "pairs_all": 85798,
+          "pairs_far": 61788,
+          "weight_all": 34772.0,
+          "weight_far": 24316.25613275613,
+          "share_members_beyond_support": 0.0003287238938440972,
+          "pair_dist_m_p50": 3.927357761481841,
+          "pair_dist_m_p90": 12.538709175751395,
+          "share_pairs_over_7_5m": 0.2737476398051237
+        },
+        "cap15_gateon": {
+          "sites_multi_pano": 11778,
+          "sites_held_out": 573,
+          "sites_used": 11205,
+          "members_in_tier": 44810,
+          "members_beyond_support": 15,
+          "sources": {
+            "gsv": 44810
+          },
+          "pairs_all": 78362,
+          "pairs_far": 57760,
+          "weight_all": 33590.0,
+          "weight_far": 23958.218253968254,
+          "share_members_beyond_support": 0.0003347467083240348,
+          "pair_dist_m_p50": 1.8405663793900615,
+          "pair_dist_m_p90": 4.909493880937242,
+          "share_pairs_over_7_5m": 0.018389015083841657
+        }
+      }
+    }
+  },
+  "fits": {
+    "mapillary": {
+      "primary": {
+        "sigma_theta_deg": 1.7448654685235596,
+        "cities": {
+          "annapolis": {
+            "sigma0_m": 0.43398636998782864,
+            "eps": 0.10478028799500451,
+            "n_pairs": 57364,
+            "weight": 10316.557459997863
+          },
+          "clovis": {
+            "sigma0_m": 0.6190716485882238,
+            "eps": 0.08268439904999043,
+            "n_pairs": 11284,
+            "weight": 2977.2822784198943
+          },
+          "morgantown": {
+            "sigma0_m": 0.3992103711750789,
+            "eps": 0.15929757742600184,
+            "n_pairs": 14505,
+            "weight": 2858.0916442948173
+          }
+        },
+        "objective": 14.582227241615563,
+        "converged": true,
+        "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+        "best_start_deg": 3.0,
+        "weighting": "city",
+        "mixture": true
+      },
+      "frozen_sigma_theta_deg": 1.74,
+      "site_pooled": {
+        "sigma_theta_deg": 1.8327569017335792,
+        "cities": {
+          "annapolis": {
+            "sigma0_m": 0.4165554425289262,
+            "eps": 0.10245483832013066,
+            "n_pairs": 57364,
+            "weight": 10316.557459997863
+          },
+          "clovis": {
+            "sigma0_m": 0.5896716261125358,
+            "eps": 0.08121544152001323,
+            "n_pairs": 11284,
+            "weight": 2977.2822784198943
+          },
+          "morgantown": {
+            "sigma0_m": 0.38697541246916567,
+            "eps": 0.15671131835240437,
+            "n_pairs": 14505,
+            "weight": 2858.0916442948173
+          }
+        },
+        "objective": 78240.6138200156,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 3.0,
+        "weighting": "site",
+        "mixture": true
+      },
+      "city_alone": {
+        "clovis": {
+          "sigma_theta_deg": 1.7154484041135938,
+          "cities": {
+            "clovis": {
+              "sigma0_m": 0.6294750381819286,
+              "eps": 0.08318113953778519,
+              "n_pairs": 11284,
+              "weight": 2977.2822784198943
+            }
+          },
+          "objective": 4.832429905177678,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "morgantown": {
+          "sigma_theta_deg": 1.5341012758154484,
+          "cities": {
+            "morgantown": {
+              "sigma0_m": 0.43421065473338943,
+              "eps": 0.1661191665954349,
+              "n_pairs": 14505,
+              "weight": 2858.0916442948173
+            }
+          },
+          "objective": 4.912121411337814,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "annapolis": {
+          "sigma_theta_deg": 1.9099844141514963,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.4034669077200646,
+              "eps": 0.10053981593384487,
+              "n_pairs": 57364,
+              "weight": 10316.557459997863
+            }
+          },
+          "objective": 4.82188918757402,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "leave_one_out": {
+        "clovis": {
+          "sigma_theta_deg": 1.7545344696162328,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.4319097550332519,
+              "eps": 0.1045172100930642,
+              "n_pairs": 57364,
+              "weight": 10316.557459997863
+            },
+            "morgantown": {
+              "sigma0_m": 0.3978110077187968,
+              "eps": 0.15900375051811377,
+              "n_pairs": 14505,
+              "weight": 2858.0916442948173
+            }
+          },
+          "objective": 9.749628633415433,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "morgantown": {
+          "sigma_theta_deg": 1.8395048935124512,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.41536031778596655,
+              "eps": 0.10228505170128716,
+              "n_pairs": 57364,
+              "weight": 10316.557459997863
+            },
+            "clovis": {
+              "sigma0_m": 0.587541918847174,
+              "eps": 0.08110427838120271,
+              "n_pairs": 11284,
+              "weight": 2977.2822784198943
+            }
+          },
+          "objective": 9.657686654996123,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "annapolis": {
+          "sigma_theta_deg": 1.6117645173290882,
+          "cities": {
+            "clovis": {
+              "sigma0_m": 0.6685511795843312,
+              "eps": 0.08500571546421586,
+              "n_pairs": 11284,
+              "weight": 2977.2822784198943
+            },
+            "morgantown": {
+              "sigma0_m": 0.42018266748579924,
+              "eps": 0.16351012835745574,
+              "n_pairs": 14505,
+              "weight": 2858.0916442948173
+            }
+          },
+          "objective": 9.747509450372254,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "all_range": {
+        "sigma_theta_deg": 1.8944999769104016,
+        "cities": {
+          "annapolis": {
+            "sigma0_m": 0.34725403356553397,
+            "eps": 0.13029992157000597,
+            "n_pairs": 89197,
+            "weight": 16490.0
+          },
+          "clovis": {
+            "sigma0_m": 0.5917561293465612,
+            "eps": 0.11125109741316967,
+            "n_pairs": 17899,
+            "weight": 4813.0
+          },
+          "morgantown": {
+            "sigma0_m": 0.2964799503896915,
+            "eps": 0.20942899954839939,
+            "n_pairs": 24854,
+            "weight": 5130.0
+          }
+        },
+        "objective": 13.971522556066379,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 1.5,
+        "weighting": "city",
+        "mixture": true
+      },
+      "plain_gaussian": {
+        "sigma_theta_deg": 1.3985943426077057,
+        "cities": {
+          "annapolis": {
+            "sigma0_m": 1.7216279517805062,
+            "eps": 0.0,
+            "n_pairs": 57364,
+            "weight": 10316.557459997863
+          },
+          "clovis": {
+            "sigma0_m": 1.5968776618469511,
+            "eps": 0.0,
+            "n_pairs": 11284,
+            "weight": 2977.2822784198943
+          },
+          "morgantown": {
+            "sigma0_m": 1.8764696578832814,
+            "eps": 0.0,
+            "n_pairs": 14505,
+            "weight": 2858.0916442948173
+          }
+        },
+        "objective": 15.4343401974881,
+        "converged": true,
+        "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+        "best_start_deg": 0.5,
+        "weighting": "city",
+        "mixture": false
+      },
+      "grid": {
+        "cap8_gateoff_bg1": {
+          "sigma_theta_deg": 1.5032411998687036,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.3761179964539219,
+              "eps": 0.12454796793282771,
+              "n_pairs": 56115,
+              "weight": 10156.270344627852
+            },
+            "clovis": {
+              "sigma0_m": 0.44093379794014764,
+              "eps": 0.17169066154016513,
+              "n_pairs": 10640,
+              "weight": 2886.118199198462
+            },
+            "morgantown": {
+              "sigma0_m": 0.3129476104230533,
+              "eps": 0.1323488202476111,
+              "n_pairs": 14060,
+              "weight": 2809.7657556581707
+            }
+          },
+          "objective": 12.638823263021795,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateoff_bg2": {
+          "sigma_theta_deg": 1.6291382569443975,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.44511171622085266,
+              "eps": 0.03801220737694524,
+              "n_pairs": 56115,
+              "weight": 10156.270344627852
+            },
+            "clovis": {
+              "sigma0_m": 0.6124933682522574,
+              "eps": 0.045798333506339356,
+              "n_pairs": 10640,
+              "weight": 2886.118199198462
+            },
+            "morgantown": {
+              "sigma0_m": 0.378303407449591,
+              "eps": 0.060963714520705946,
+              "n_pairs": 14060,
+              "weight": 2809.7657556581707
+            }
+          },
+          "objective": 12.980592995250735,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateon_bg1": {
+          "sigma_theta_deg": 1.5032411998687036,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.3761179964539219,
+              "eps": 0.12454796793282771,
+              "n_pairs": 56115,
+              "weight": 10156.270344627852
+            },
+            "clovis": {
+              "sigma0_m": 0.44093379794014764,
+              "eps": 0.17169066154016513,
+              "n_pairs": 10640,
+              "weight": 2886.118199198462
+            },
+            "morgantown": {
+              "sigma0_m": 0.3129476104230533,
+              "eps": 0.1323488202476111,
+              "n_pairs": 14060,
+              "weight": 2809.7657556581707
+            }
+          },
+          "objective": 12.638823263021795,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateon_bg2": {
+          "sigma_theta_deg": 1.6291382569443975,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.44511171622085266,
+              "eps": 0.03801220737694524,
+              "n_pairs": 56115,
+              "weight": 10156.270344627852
+            },
+            "clovis": {
+              "sigma0_m": 0.6124933682522574,
+              "eps": 0.045798333506339356,
+              "n_pairs": 10640,
+              "weight": 2886.118199198462
+            },
+            "morgantown": {
+              "sigma0_m": 0.378303407449591,
+              "eps": 0.060963714520705946,
+              "n_pairs": 14060,
+              "weight": 2809.7657556581707
+            }
+          },
+          "objective": 12.980592995250735,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateoff_bg1": {
+          "sigma_theta_deg": 1.6104052690304733,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.38300156629433557,
+              "eps": 0.1635170913244991,
+              "n_pairs": 57364,
+              "weight": 10316.557459997863
+            },
+            "clovis": {
+              "sigma0_m": 0.4826533187042768,
+              "eps": 0.1609525063567759,
+              "n_pairs": 11284,
+              "weight": 2977.2822784198943
+            },
+            "morgantown": {
+              "sigma0_m": 0.3201077514732241,
+              "eps": 0.22608899536249427,
+              "n_pairs": 14505,
+              "weight": 2858.0916442948173
+            }
+          },
+          "objective": 13.9845249242401,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateoff_bg2": {
+          "sigma_theta_deg": 1.7448654685235596,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.43398636998782864,
+              "eps": 0.10478028799500451,
+              "n_pairs": 57364,
+              "weight": 10316.557459997863
+            },
+            "clovis": {
+              "sigma0_m": 0.6190716485882238,
+              "eps": 0.08268439904999043,
+              "n_pairs": 11284,
+              "weight": 2977.2822784198943
+            },
+            "morgantown": {
+              "sigma0_m": 0.3992103711750789,
+              "eps": 0.15929757742600184,
+              "n_pairs": 14505,
+              "weight": 2858.0916442948173
+            }
+          },
+          "objective": 14.582227241615563,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateon_bg1": {
+          "sigma_theta_deg": 1.6187683670018782,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.3903149750689466,
+              "eps": 0.13854004158321023,
+              "n_pairs": 57307,
+              "weight": 10320.808083213655
+            },
+            "clovis": {
+              "sigma0_m": 0.4831450567069434,
+              "eps": 0.1549449232933782,
+              "n_pairs": 11257,
+              "weight": 2974.8718888095045
+            },
+            "morgantown": {
+              "sigma0_m": 0.32977132470071135,
+              "eps": 0.2011537227448318,
+              "n_pairs": 14483,
+              "weight": 2859.1761900638057
+            }
+          },
+          "objective": 13.83398905964794,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateon_bg2": {
+          "sigma_theta_deg": 1.7487716110648976,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.4396517736131392,
+              "eps": 0.08495754221695417,
+              "n_pairs": 57307,
+              "weight": 10320.808083213655
+            },
+            "clovis": {
+              "sigma0_m": 0.6217750096724235,
+              "eps": 0.0774829683650555,
+              "n_pairs": 11257,
+              "weight": 2974.8718888095045
+            },
+            "morgantown": {
+              "sigma0_m": 0.4103645818996448,
+              "eps": 0.13632181279461514,
+              "n_pairs": 14483,
+              "weight": 2859.1761900638057
+            }
+          },
+          "objective": 14.360237681035823,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateoff_bg1": {
+          "sigma_theta_deg": 1.6346529512482673,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.38090018797301434,
+              "eps": 0.24989260638976704,
+              "n_pairs": 58815,
+              "weight": 10367.17984691607
+            },
+            "clovis": {
+              "sigma0_m": 0.4671788424444635,
+              "eps": 0.24469847646506715,
+              "n_pairs": 11494,
+              "weight": 3025.5255684631848
+            },
+            "morgantown": {
+              "sigma0_m": 0.33225650329901013,
+              "eps": 0.2661769566140127,
+              "n_pairs": 15046,
+              "weight": 2877.3168003479145
+            }
+          },
+          "objective": 15.141954119137125,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateoff_bg2": {
+          "sigma_theta_deg": 1.790451619882656,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.43543517130072884,
+              "eps": 0.1905164305456861,
+              "n_pairs": 58815,
+              "weight": 10367.17984691607
+            },
+            "clovis": {
+              "sigma0_m": 0.570932321356251,
+              "eps": 0.17604509595589854,
+              "n_pairs": 11494,
+              "weight": 3025.5255684631848
+            },
+            "morgantown": {
+              "sigma0_m": 0.4247112340765139,
+              "eps": 0.2035577603156724,
+              "n_pairs": 15046,
+              "weight": 2877.3168003479145
+            }
+          },
+          "objective": 16.04730933729392,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateon_bg1": {
+          "sigma_theta_deg": 1.68075321651294,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.40197191988086894,
+              "eps": 0.13241275080168446,
+              "n_pairs": 57343,
+              "weight": 10330.52772695141
+            },
+            "clovis": {
+              "sigma0_m": 0.522172614070369,
+              "eps": 0.12996770866281943,
+              "n_pairs": 11241,
+              "weight": 2981.8275664651824
+            },
+            "morgantown": {
+              "sigma0_m": 0.3460719572143872,
+              "eps": 0.18699019643171913,
+              "n_pairs": 14595,
+              "weight": 2870.7429934358724
+            }
+          },
+          "objective": 14.190958930645753,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateon_bg2": {
+          "sigma_theta_deg": 1.7949723250569087,
+          "cities": {
+            "annapolis": {
+              "sigma0_m": 0.4531174614468036,
+              "eps": 0.09094199392399135,
+              "n_pairs": 57343,
+              "weight": 10330.52772695141
+            },
+            "clovis": {
+              "sigma0_m": 0.6551469036994794,
+              "eps": 0.07183893610178813,
+              "n_pairs": 11241,
+              "weight": 2981.8275664651824
+            },
+            "morgantown": {
+              "sigma0_m": 0.4324786438826204,
+              "eps": 0.13459055053529378,
+              "n_pairs": 14595,
+              "weight": 2870.7429934358724
+            }
+          },
+          "objective": 14.693379545286113,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "unc_lo": {
+        "sigma_theta_deg": 1.5,
+        "from": "grid:cap8_gateoff_bg1"
+      },
+      "unc_hi": {
+        "sigma_theta_deg": 1.91,
+        "from": "city_alone:annapolis"
+      },
+      "all_converged": true
+    },
+    "gsv": {
+      "primary": {
+        "sigma_theta_deg": 1.441208307440842,
+        "cities": {
+          "bend": {
+            "sigma0_m": 0.4781271290976068,
+            "eps": 0.19816071528400792,
+            "n_pairs": 60740,
+            "weight": 24318.95533910534
+          },
+          "gainesville": {
+            "sigma0_m": 0.6170897886696928,
+            "eps": 0.12842929861564187,
+            "n_pairs": 18130,
+            "weight": 6820.76597732333
+          },
+          "paterson": {
+            "sigma0_m": 0.6338149310936295,
+            "eps": 0.0828696034163627,
+            "n_pairs": 33201,
+            "weight": 13202.46378066378
+          },
+          "sao_paulo": {
+            "sigma0_m": 1.6293844186950865,
+            "eps": 0.09392609412526527,
+            "n_pairs": 21223,
+            "weight": 6384.870787056081
+          }
+        },
+        "objective": 20.6255751447568,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 1.5,
+        "weighting": "city",
+        "mixture": true
+      },
+      "frozen_sigma_theta_deg": 1.44,
+      "site_pooled": {
+        "sigma_theta_deg": 1.4339806748798734,
+        "cities": {
+          "bend": {
+            "sigma0_m": 0.48030058579773366,
+            "eps": 0.19840764239321484,
+            "n_pairs": 60740,
+            "weight": 24318.95533910534
+          },
+          "gainesville": {
+            "sigma0_m": 0.6199236597170009,
+            "eps": 0.12861175702074326,
+            "n_pairs": 18130,
+            "weight": 6820.76597732333
+          },
+          "paterson": {
+            "sigma0_m": 0.6355291289177218,
+            "eps": 0.08300346909041798,
+            "n_pairs": 33201,
+            "weight": 13202.46378066378
+          },
+          "sao_paulo": {
+            "sigma0_m": 1.6397111352335099,
+            "eps": 0.0930977503171009,
+            "n_pairs": 21223,
+            "weight": 6384.870787056081
+          }
+        },
+        "objective": 259047.33781347296,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 0.5,
+        "weighting": "site",
+        "mixture": true
+      },
+      "city_alone": {
+        "paterson": {
+          "sigma_theta_deg": 1.3097767674024627,
+          "cities": {
+            "paterson": {
+              "sigma0_m": 0.6687661065465781,
+              "eps": 0.085433822704346,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            }
+          },
+          "objective": 4.778194728092459,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "gainesville": {
+          "sigma_theta_deg": 1.4636532418497143,
+          "cities": {
+            "gainesville": {
+              "sigma0_m": 0.6085420541617316,
+              "eps": 0.1279079666242846,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            }
+          },
+          "objective": 5.075713711190621,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "sao_paulo": {
+          "sigma_theta_deg": 1.6835724783856865,
+          "cities": {
+            "sao_paulo": {
+              "sigma0_m": 1.4058608104431098,
+              "eps": 0.10728180652177001,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 5.600116660934214,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "bend": {
+          "sigma_theta_deg": 1.483977614917649,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4660416788221308,
+              "eps": 0.19673271368505413,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            }
+          },
+          "objective": 5.1589740541792395,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "leave_one_out": {
+        "paterson": {
+          "sigma_theta_deg": 1.5128289419781007,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4584552368012576,
+              "eps": 0.19574483618523394,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            },
+            "gainesville": {
+              "sigma0_m": 0.5909645737126258,
+              "eps": 0.12672116493036695,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            },
+            "sao_paulo": {
+              "sigma0_m": 1.5430316689286685,
+              "eps": 0.10023461495285567,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 15.838815839899045,
+          "converged": true,
+          "message": "CONVERGENCE: NORM OF PROJECTED GRADIENT <= PGTOL",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "gainesville": {
+          "sigma_theta_deg": 1.4317337615733792,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.48095530624565125,
+              "eps": 0.19849063979962334,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            },
+            "paterson": {
+              "sigma0_m": 0.6361224104112534,
+              "eps": 0.08304751181351176,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            },
+            "sao_paulo": {
+              "sigma0_m": 1.6430783581271007,
+              "eps": 0.09280477826469624,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 15.549679487539024,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "sao_paulo": {
+          "sigma_theta_deg": 1.4106453698159922,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4875466179597123,
+              "eps": 0.19915816131715341,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            },
+            "gainesville": {
+              "sigma0_m": 0.6293687405121388,
+              "eps": 0.12914472983245753,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            },
+            "paterson": {
+              "sigma0_m": 0.6413217976537396,
+              "eps": 0.08343211474259463,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            }
+          },
+          "objective": 15.018344006923158,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "bend": {
+          "sigma_theta_deg": 1.4237865869836115,
+          "cities": {
+            "gainesville": {
+              "sigma0_m": 0.6240159023453173,
+              "eps": 0.12884345068292366,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            },
+            "paterson": {
+              "sigma0_m": 0.6380540683612849,
+              "eps": 0.08318549233527768,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            },
+            "sao_paulo": {
+              "sigma0_m": 1.6551086164374296,
+              "eps": 0.09180427939490954,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 15.465969964510268,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "all_range": {
+        "sigma_theta_deg": 1.5251097372322608,
+        "cities": {
+          "bend": {
+            "sigma0_m": 0.48106860422338904,
+            "eps": 0.23522841029259617,
+            "n_pairs": 83283,
+            "weight": 34425.0
+          },
+          "gainesville": {
+            "sigma0_m": 0.613659217778642,
+            "eps": 0.14882662636586882,
+            "n_pairs": 21993,
+            "weight": 8490.0
+          },
+          "paterson": {
+            "sigma0_m": 0.6429687907392094,
+            "eps": 0.09897305908173748,
+            "n_pairs": 41949,
+            "weight": 17002.0
+          },
+          "sao_paulo": {
+            "sigma0_m": 1.2950085372960634,
+            "eps": 0.16864279556596712,
+            "n_pairs": 29960,
+            "weight": 9163.0
+          }
+        },
+        "objective": 20.525987571936657,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 0.5,
+        "weighting": "city",
+        "mixture": true
+      },
+      "plain_gaussian": {
+        "sigma_theta_deg": 1.1237729801224787,
+        "cities": {
+          "bend": {
+            "sigma0_m": 2.103925725208248,
+            "eps": 0.0,
+            "n_pairs": 60740,
+            "weight": 24318.95533910534
+          },
+          "gainesville": {
+            "sigma0_m": 1.9943893935603956,
+            "eps": 0.0,
+            "n_pairs": 18130,
+            "weight": 6820.76597732333
+          },
+          "paterson": {
+            "sigma0_m": 1.7919443668703499,
+            "eps": 0.0,
+            "n_pairs": 33201,
+            "weight": 13202.46378066378
+          },
+          "sao_paulo": {
+            "sigma0_m": 2.498875514311086,
+            "eps": 0.0,
+            "n_pairs": 21223,
+            "weight": 6384.870787056081
+          }
+        },
+        "objective": 21.39989680227543,
+        "converged": true,
+        "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+        "best_start_deg": 3.0,
+        "weighting": "city",
+        "mixture": false
+      },
+      "grid": {
+        "cap8_gateoff_bg1": {
+          "sigma_theta_deg": 1.2912969656432716,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.34592385726203756,
+              "eps": 0.21409704014205613,
+              "n_pairs": 60571,
+              "weight": 24437.828354978355
+            },
+            "gainesville": {
+              "sigma0_m": 0.48882868164001403,
+              "eps": 0.13980100218080874,
+              "n_pairs": 17245,
+              "weight": 6655.270085470085
+            },
+            "paterson": {
+              "sigma0_m": 0.5602439235527158,
+              "eps": 0.0650054031282132,
+              "n_pairs": 32826,
+              "weight": 13207.62683982684
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.5234418104154419,
+              "eps": 0.3374503349076272,
+              "n_pairs": 19752,
+              "weight": 6227.930504144977
+            }
+          },
+          "objective": 17.616275782368778,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateoff_bg2": {
+          "sigma_theta_deg": 1.3681710638598068,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4310745599305141,
+              "eps": 0.1164711054280053,
+              "n_pairs": 60571,
+              "weight": 24437.828354978355
+            },
+            "gainesville": {
+              "sigma0_m": 0.6079979808346552,
+              "eps": 0.045373024016451984,
+              "n_pairs": 17245,
+              "weight": 6655.270085470085
+            },
+            "paterson": {
+              "sigma0_m": 0.6332637830914734,
+              "eps": 0.013158197353327822,
+              "n_pairs": 32826,
+              "weight": 13207.62683982684
+            },
+            "sao_paulo": {
+              "sigma0_m": 1.243856375894274,
+              "eps": 0.01885777822491148,
+              "n_pairs": 19752,
+              "weight": 6227.930504144977
+            }
+          },
+          "objective": 18.173499352807227,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateon_bg1": {
+          "sigma_theta_deg": 1.2454908567483363,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.40077363181047787,
+              "eps": 0.03237493688631003,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5607254434886328,
+              "eps": 0.010606375591488346,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.5939604425765036,
+              "eps": 0.004158588903309566,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.69272268858782,
+              "eps": 0.026174010310721085,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.144254645413742,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap8_gateon_bg2": {
+          "sigma_theta_deg": 1.2449841409623952,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4541258223710416,
+              "eps": 0.008312257027581555,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5913260027837628,
+              "eps": 0.0005327868555538616,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.6071135550006675,
+              "eps": 0.0001,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.7522627244232293,
+              "eps": 0.0001,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.176755769287325,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateoff_bg1": {
+          "sigma_theta_deg": 1.364898015723014,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.36491734368364,
+              "eps": 0.27628207990246384,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            },
+            "gainesville": {
+              "sigma0_m": 0.5057182934422861,
+              "eps": 0.19915083725041713,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            },
+            "paterson": {
+              "sigma0_m": 0.5703113086484094,
+              "eps": 0.1275908404312042,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.6828924039865368,
+              "eps": 0.3556543282599208,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 19.657291507922146,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateoff_bg2": {
+          "sigma_theta_deg": 1.441208307440842,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4781271290976068,
+              "eps": 0.19816071528400792,
+              "n_pairs": 60740,
+              "weight": 24318.95533910534
+            },
+            "gainesville": {
+              "sigma0_m": 0.6170897886696928,
+              "eps": 0.12842929861564187,
+              "n_pairs": 18130,
+              "weight": 6820.76597732333
+            },
+            "paterson": {
+              "sigma0_m": 0.6338149310936295,
+              "eps": 0.0828696034163627,
+              "n_pairs": 33201,
+              "weight": 13202.46378066378
+            },
+            "sao_paulo": {
+              "sigma0_m": 1.6293844186950865,
+              "eps": 0.09392609412526527,
+              "n_pairs": 21223,
+              "weight": 6384.870787056081
+            }
+          },
+          "objective": 20.6255751447568,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateon_bg1": {
+          "sigma_theta_deg": 1.2461455348649315,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.43521971015956795,
+              "eps": 0.013580843207996685,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5869706840071122,
+              "eps": 0.0012134709562581071,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.6050310894985914,
+              "eps": 0.0003818031301539528,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.7517015068414149,
+              "eps": 0.00012239448448423646,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.169975037997894,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 0.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap12_gateon_bg2": {
+          "sigma_theta_deg": 1.2424981158738324,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4774868566971623,
+              "eps": 0.004100483287593323,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5951311286118783,
+              "eps": 0.00019327520183830274,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.6080777259779261,
+              "eps": 0.0001,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.7532882665638738,
+              "eps": 0.0001,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.181966253468676,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateoff_bg1": {
+          "sigma_theta_deg": 1.4010040528640815,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.3718555545769984,
+              "eps": 0.3738305199909965,
+              "n_pairs": 61788,
+              "weight": 24316.25613275613
+            },
+            "gainesville": {
+              "sigma0_m": 0.49442234854665656,
+              "eps": 0.28076711452290576,
+              "n_pairs": 18687,
+              "weight": 6873.607206355736
+            },
+            "paterson": {
+              "sigma0_m": 0.5607129989331857,
+              "eps": 0.28488631464519154,
+              "n_pairs": 33790,
+              "weight": 13159.007503607503
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.793114888036038,
+              "eps": 0.4130534094111076,
+              "n_pairs": 22488,
+              "weight": 6490.159988377636
+            }
+          },
+          "objective": 21.68837192708776,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateoff_bg2": {
+          "sigma_theta_deg": 1.4636308347640834,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.5439057735944921,
+              "eps": 0.29406771357636496,
+              "n_pairs": 61788,
+              "weight": 24316.25613275613
+            },
+            "gainesville": {
+              "sigma0_m": 0.6199620438465132,
+              "eps": 0.2139168924372706,
+              "n_pairs": 18687,
+              "weight": 6873.607206355736
+            },
+            "paterson": {
+              "sigma0_m": 0.6570788395651791,
+              "eps": 0.2266862761882811,
+              "n_pairs": 33790,
+              "weight": 13159.007503607503
+            },
+            "sao_paulo": {
+              "sigma0_m": 3.1040773116742075,
+              "eps": 0.013425343523833521,
+              "n_pairs": 22488,
+              "weight": 6490.159988377636
+            }
+          },
+          "objective": 23.182203006720343,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateon_bg1": {
+          "sigma_theta_deg": 1.2453169134483966,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.4501065654005379,
+              "eps": 0.009257522011788984,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5906022033241541,
+              "eps": 0.0006287365659470649,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.6069363991001756,
+              "eps": 0.00010416512308255474,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.7521311092857241,
+              "eps": 0.0001,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.175527355177913,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 1.5,
+          "weighting": "city",
+          "mixture": true
+        },
+        "cap15_gateon_bg2": {
+          "sigma_theta_deg": 1.2412112656587502,
+          "cities": {
+            "bend": {
+              "sigma0_m": 0.48761641315051957,
+              "eps": 0.002719196215907159,
+              "n_pairs": 57760,
+              "weight": 23958.218253968254
+            },
+            "gainesville": {
+              "sigma0_m": 0.5963016079557809,
+              "eps": 0.00011953151784290817,
+              "n_pairs": 14859,
+              "weight": 6069.959730792084
+            },
+            "paterson": {
+              "sigma0_m": 0.6085295963816795,
+              "eps": 0.0001,
+              "n_pairs": 30110,
+              "weight": 12468.690331890331
+            },
+            "sao_paulo": {
+              "sigma0_m": 0.7537530582235098,
+              "eps": 0.0001,
+              "n_pairs": 16726,
+              "weight": 5766.861386979033
+            }
+          },
+          "objective": 16.183561852764264,
+          "converged": true,
+          "message": "CONVERGENCE: RELATIVE REDUCTION OF F <= FACTR*EPSMCH",
+          "best_start_deg": 3.0,
+          "weighting": "city",
+          "mixture": true
+        }
+      },
+      "unc_lo": {
+        "sigma_theta_deg": 1.24,
+        "from": "grid:cap15_gateon_bg2"
+      },
+      "unc_hi": {
+        "sigma_theta_deg": 1.68,
+        "from": "city_alone:sao_paulo"
+      },
+      "all_converged": true
+    }
+  }
+}

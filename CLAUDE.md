@@ -20,6 +20,12 @@ The one hand-off to RampNet is the native-res imagery bundle, because only this 
 fetch pixels. Review pages that need pixels or run records live here too
 (the shared review-sheet module, below).
 
+**No paid model APIs in production (Jon, 2026-12-12; #220).** Whatever ships, from detection to
+submission, runs on our own fine-tuned models or open-weight models, locally or on lab hosts.
+Frontier APIs (Claude, Gemini) are for experiments, teacher labels and a reference ceiling
+only, never a dependency of a production path. Pay for those runs with the monthly Claude API
+credits first, since they expire (`claude-accounts.md` in Jon's dotfiles).
+
 ## Core commands
 
 The full reference, with every analysis and study script and its notes, is
@@ -92,10 +98,14 @@ named here. Verdicts are summarised only where they set a production default.
 | `seam_band_130.py` | 360° seam band (#130) | `docs/seam-band-130.md`; `--border` opt-in |
 | `reprojection_residual.py` | GT-free leave-one-view-out residual (#36) | `docs/reprojection-residual.md` |
 | `eval_ps_clustering.py`, `clustering_metrics.py`, `clustering_eval_pooled.py`, `inventory_clustering.py`, `split_figures.py`, `ps_placement.py` (repo root) | PS server clustering vs fusion (SW#4706, #106, #56) | `docs/ps-clustering-eval.md` |
+| `unc_distance_study.py`, `uncertainty_distance.py` (repo root) | range-aware clustering distance, fit per source (#215) | `docs/uncertainty-distance.md`; sigma_theta frozen (GSV 1.44°, Mapillary 1.74°), not scored yet |
+| `clustering_per_type.py` | per-type clustering on PS: Crosswalk/NoSidewalk under the server rule, AI Crosswalk (SW#6117, #210) | `docs/clustering-per-type.md`; along-the-leg FAILS; AI Crosswalk median 6 clusters/leg (2.25 per-pano grouped); over-legs share SATURATES (camera control 70-82%), needs an inventory |
 | `export_cluster_review.py`, `cluster_review_score.py`, `corner_inventory.py` | cluster-review GT (RampNet#224) and the corner inventory (RampNet#238), Vancouver | `docs/ps-clustering-eval.md`, `docs/corner-inventory.md` |
+| `duplicate_labels.py` | AI labels a city holds twice (#255); Vancouver arms with and without them | `docs/ps-clustering-eval.md` Step 2 correction; no verdict changes |
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
 | `agree_rate.py` | AI vs crowd labels (#31) | `docs/agree-rate-gainesville.md` |
 | `server_agree_check.py` | live-label validation precision, auditor vs AI | `docs/server-agree-check.md` |
+| `live_report.py` | standing live check: AI labels vs baseline, double sends, AI Agrees vs earlier human votes | `docs/live-report/`; alarm rules frozen in the script |
 | `label_frame_beta.py` | human-label vs image frame on GSV (#113) | commands.md section; lower bounds, not a placement coefficient |
 | `mined_precision.py` (+`_compare`), `mined_placement_attribution.py`, `floor_infer_archive.py`, `peak_anchor.py` | precision of multi-view-mined positives (RampNet#158) | `docs/mined-precision.md` |
 | `site_explorer.py` | per-site HTML cards (crops cut on makelab2) | commands.md section |
@@ -109,13 +119,20 @@ named here. Verdicts are summarised only where they set a production default.
 | `nosidewalk_zeroshot.py` | zero-shot NoSidewalk per face, Seattle vs SDOT | `docs/overnight/nosidewalk_zeroshot.md`; CONTINUE |
 | `nosidewalk_laurens.py` | #201's arm on Laurens vs expert labels, Mapillary + GSV (#208) | `docs/nosidewalk-laurens.md`; AUC 0.82 Mly / 0.84 GSV, R2 fails (recall 0.44), full faces transfer; discordant AUC 0.58/0.59 (CI holds 0.5), so #201's gate is not met |
 | `nosidewalk_sides.py` | hand sides for sideless NoSidewalk labels (PS: none within 1 m) | `docs/nosidewalk-laurens-sides.md`; blind re-rate: heading rule 36/38 vs Jon (first pass 155/159 NOT independent: page drew the rule's side); #209 barely moves |
+| `nosidewalk_profile.py` | stretches along a face, low-tail face stats (#212) | `docs/nosidewalk-profile.md`; face test read 2026-12-11: registered comparison undetermined at 13 streets; not registered: `min2` pooling lifts face AUC (GSV 0.85 to 0.93, Mly 0.80 to 0.90); stretch read (`all`) held |
 | `reposition.py` | rewrite flagged sequences' positions | commands.md "Position check" |
 | `coverage_check.py` | post-submission backup-image coverage (#46) | commands.md section |
 | `review_order.py` | validator-ranked review list per endpoint (#168 item 5) | commands.md section; ordering only |
-| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared review-sheet page module (#222); the #223 tilt sheet | `docs/architecture.md` (Review sheets); vendored PS file pinned by sha256 |
+| `review_sheet.py` (+`.js`, `_page.html`), `tilt_review_sheet.py` | shared module for card-based GT pages (#222, #242: undo, export naming, carry-over); the #223 tilt sheet. Moving to sidewalk-panorama-tools (panorama-tools#276) | `docs/architecture.md`, commands.md "Review sheets"; vendored PS file pinned by sha256 |
+| `ns_stretch_review.py`, `ns_stretch_render.py` | NoSidewalk stretch review sheet: B1's 98 stretches (#220) | `docs/nosidewalk-review-sheet-design.md`, eval doc amendment B3 |
+| `ns_teacher.py`, `ns_teacher_render.py` | Sonnet teacher labels for NoSidewalk (#220 Phase 1); spends API money | `docs/ns-teacher-220.md`; split per street, frozen |
+| `image_tilt_study.py` | pano tilt from pixels: line lean vs GeoCalib (#225) | `docs/image-tilt-study.md`; study record, nothing wired; the port is sidewalk-panorama-tools PR 271 |
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
+| `harvest_labels.py`, `harvest_review_sheet.py`, `harvest_promote.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, Jon's two rating sheets (#244), and label set L2, a post-pass adding Opus-confirmed paint-backed cards (#247) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`); L2 duplicate rule pending |
+| `crosswalk_gsv_test_20261208/` | send gate, prospective blind test on GSV (Teaneck, St. Louis) | `docs/crosswalk_gsv_test_20261208/RESULTS.md`; gate holds (P 93/93, keeps 0.969) |
+| `overnight_20261208/` | overnight Crosswalk E1–E5 (gate, static rule, recall, Gemini, new rigs) | `docs/overnight_crosswalk_20261208/RESULTS.md` |
 
 Analysis-only extra deps (`pandas scipy haversine`, Tile2Net's venv, Mask2Former's
 torch/transformers) are **deliberately not in requirements.txt**.
@@ -262,9 +279,13 @@ outputs a heatmap, and `detectors/decode.py` extracts peaks. The thresholds and 
   argmax. `--decode gaussian` (#111) and `--border keep|wrap` (#130) are opt-in, bound per run,
   refused in mixes (`--allow-mixed-decode` / `--allow-mixed-border`), and refused by every
   bundle-joined analysis. Shipping either beside live labels is Jon's call.
+- `--precision fp16` is opt-in and for new cities only: bound per run, never mixed (`docs/half-precision.md`).
 
-**Bands.** A city that went live at 0.55 gets 0.30–0.55 as a band:
-`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55`. It runs from its own
+**Bands.** A band (`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55`) adds
+0.30–0.55 to a city that went live at 0.55. **Refused before the first POST**: PS v11.19.0+
+answers 409 for panos that already hold live AI labels of the type, so a current server has no
+band route. `--allow-band-old-server` (recorded) is only for a server confirmed older; a dry run
+prints the plan without it. Under the override, every other guard holds. A band runs from its own
 sidecar `<file>.band-0.3-0.55.submitted`, only on top of a campaign recorded complete at 0.55
 on the unchanged file. The guard refuses each of these real failure sequences:
 
@@ -320,6 +341,14 @@ view of a site.
   in a sloped frame, also move its origin to the foot of the perpendicular
   (`ground_frame_fields`).
 
+### Extent fusion (`ground_grid.py`)
+
+Crosswalk and NoSidewalk are extents, so they fuse on a ground grid, not as points: per-view footprints, the
+`observed` layer plus named evidence channels, and per-view (never per-layer) combination within a pano. Readouts
+are per label type (`readout_crossings`; NoSidewalk's `side_intervals.readout_side_intervals`: absent runs
+per (segment, side), unknown never read as absent, hand-off from a pano that saw an absent bin). Not wired into any
+script or into sending yet. Full text: [docs/architecture.md](docs/architecture.md) "Extent fusion".
+
 ### GSV depth (`depth.py`, `scripts/harvest_depth.py`)
 
 `depth.py` (stdlib-only) parses GSV's depth payload, which is **planes plus a per-pixel plane
@@ -361,6 +390,9 @@ knob is stale, and main.py re-runs it. main.py runs it at the end of every run
 (`--no-position-check` skips it). `send_to_ps.py` refuses a Mapillary file whose check is
 missing, stale or flagged (`--ignore-position-check`). GSV and Panoramax are scored for the
 record only.
+**GPS timing** (`gps_lag.py`, Mapillary): cross-track cannot see a fix that is late or early *along*
+the street, so the check also reports each contributor's pooled lag, its coverage and the
+sequences that disagree. It blocks nothing; the proposed refusal is Jon's call. `docs/position-timing.md`.
 
 **Frame consistency:** PS places a label once, at insert. Resending moved panos **duplicates**
 their live labels unless those are soft-deleted first, which makes repositioning a whole-city
@@ -385,7 +417,11 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
   elevation, country_code) plus `source_detail` inside the blob. Mapillary/Panoramax blobs go
   unchanged. `check_source_metadata_size` refuses an over-cap record.
 
-**Submission guards. Duplicate labels on PS cannot be retired (insert-only, SW#5382):**
+**Submission guards.** PS (v11.19.0+, SW#5382) answers **409** when the pano already holds live AI
+labels of the type; nothing is written. The sender counts it as sent only after an attempt that
+may have been saved, if pano, type and label count all match. **Bands therefore don't work
+on a current server** and are refused; never resend one with `overwrite: true`, which retires the
+base labels.
 
 - Resume state is `<file>.submitted` (line numbers), plus `<file>.submission.json`. That holds
   the sha256 and byte length and, per endpoint, the line/label counts, `min_confidence` and
@@ -398,6 +434,8 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
   - a record with more lines than the sidecar;
   - sidecar lines that went to another endpoint;
   - a different `--min-confidence`.
+- Two refusals name lines to settle by hand: a sidecar with a line still in flight (`12?`: a run
+  died around that POST or got no clear answer, so check the server; no override), and a pano on two lines of the file.
 - To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix
@@ -439,8 +477,8 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
 
 ## Multiple label types (#168)
 
-Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Crosswalk**
-(RampNet#274 `crosswalk_s4`). Full text is in
+Plumbing for more than one detector (Planning#36). Three specs: CurbRamp, **Crosswalk**
+(RampNet#274 `crosswalk_s4`) and **CurbRampDINOv3** (below). Full text is in
 [docs/architecture.md](docs/architecture.md#multiple-label-types-168); commands in
 [docs/commands.md](docs/commands.md#crosswalk-detector-second-label-type).
 
@@ -449,6 +487,11 @@ Plumbing for more than one detector (Planning#36). Two specs: CurbRamp and **Cro
   `--decode`/`--border` are CurbRamp's, refused without it. A Crosswalk-only manifest has
   **null** top-level floor/decode/border (they describe CurbRamp) and its frame in
   `models.Crosswalk`.
+- **CurbRampDINOv3** (`detectors/dinov3_curb_ramp.py`; `docs/dinov3-curb-ramp.md`): a second model of
+  PS's CurbRamp type, for **new Mapillary/Panoramax towns only**, sent at 0.35 (that weights file's
+  cut-off). Its own registry key, so readers of 0.30/0.55 refuse it; name types to PS through
+  `registry.ps_label_type`. `curb_ramp_model_guard.CURB_RAMP_MODEL_HOSTS` (host -> model; unlisted = released;
+  no override) decides which servers take it; never both models on one server. DINOv3 License, not MIT; no weights in git.
 - **Store-backed Crosswalk** (`detect_from_store.py --records <file PS received>`). The
   server-metadata mode stays CurbRamp only.
 - **Registry** (`detectors/registry.py`, torch-free). A consumer reads thresholds and the rig

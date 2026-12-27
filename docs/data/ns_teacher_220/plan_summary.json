@@ -1,0 +1,265 @@
+{
+ "bench_views": 830,
+ "cities": {
+  "blackhawk-hills-il": {
+   "available_views": 258,
+   "eligible_streets": 44,
+   "planned_views": 258,
+   "quota": 258,
+   "usable_panos": 609
+  },
+  "chicago-il": {
+   "available_views": 118252,
+   "eligible_streets": 20160,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 283585
+  },
+  "cliffside-park-nj": {
+   "available_views": 718,
+   "eligible_streets": 123,
+   "planned_views": 718,
+   "quota": 718,
+   "usable_panos": 1302
+  },
+  "clifton-nj": {
+   "available_views": 170,
+   "eligible_streets": 30,
+   "planned_views": 170,
+   "quota": 170,
+   "usable_panos": 587
+  },
+  "columbus-oh": {
+   "available_views": 7776,
+   "eligible_streets": 1348,
+   "planned_views": 2062,
+   "quota": 2062,
+   "usable_panos": 21203
+  },
+  "danville-il": {
+   "available_views": 4698,
+   "eligible_streets": 795,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 11619
+  },
+  "detroit-mi": {
+   "available_views": 860,
+   "eligible_streets": 146,
+   "planned_views": 860,
+   "quota": 860,
+   "usable_panos": 2232
+  },
+  "evansdale-ia": {
+   "skipped": "no pano list or no store files"
+  },
+  "fort-wayne-in": {
+   "available_views": 376,
+   "eligible_streets": 63,
+   "planned_views": 376,
+   "quota": 376,
+   "usable_panos": 726
+  },
+  "gainesville-fl": {
+   "available_views": 11800,
+   "eligible_streets": 1995,
+   "planned_views": 2064,
+   "quota": 2062,
+   "usable_panos": 31826
+  },
+  "hackensack-nj": {
+   "available_views": 202,
+   "eligible_streets": 34,
+   "planned_views": 202,
+   "quota": 202,
+   "usable_panos": 759
+  },
+  "houston-tx": {
+   "available_views": 1478,
+   "eligible_streets": 250,
+   "planned_views": 1478,
+   "quota": 1478,
+   "usable_panos": 2567
+  },
+  "juneau-ak": {
+   "available_views": 0,
+   "eligible_streets": 0,
+   "planned_views": 0,
+   "quota": 0,
+   "usable_panos": 0
+  },
+  "knox-oh": {
+   "available_views": 5082,
+   "eligible_streets": 880,
+   "planned_views": 2064,
+   "quota": 2062,
+   "usable_panos": 17388
+  },
+  "la-ca": {
+   "available_views": 836,
+   "eligible_streets": 143,
+   "planned_views": 836,
+   "quota": 836,
+   "usable_panos": 2263
+  },
+  "laurens-ia": {
+   "available_views": 0,
+   "eligible_streets": 0,
+   "planned_views": 0,
+   "quota": 0,
+   "usable_panos": 0
+  },
+  "madison-wi": {
+   "available_views": 1166,
+   "eligible_streets": 198,
+   "planned_views": 1166,
+   "quota": 1166,
+   "usable_panos": 3329
+  },
+  "maywood-nj": {
+   "available_views": 1872,
+   "eligible_streets": 316,
+   "planned_views": 1872,
+   "quota": 1872,
+   "usable_panos": 4619
+  },
+  "mendota-il": {
+   "available_views": 2828,
+   "eligible_streets": 474,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 8688
+  },
+  "newberg-or": {
+   "available_views": 3986,
+   "eligible_streets": 715,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 7494
+  },
+  "newport-ky": {
+   "available_views": 96,
+   "eligible_streets": 16,
+   "planned_views": 96,
+   "quota": 96,
+   "usable_panos": 254
+  },
+  "niagara-falls-ny": {
+   "available_views": 1228,
+   "eligible_streets": 208,
+   "planned_views": 1228,
+   "quota": 1228,
+   "usable_panos": 2964
+  },
+  "oradell-nj": {
+   "available_views": 1974,
+   "eligible_streets": 341,
+   "planned_views": 1974,
+   "quota": 1974,
+   "usable_panos": 5364
+  },
+  "paterson-nj": {
+   "available_views": 15702,
+   "eligible_streets": 2680,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 31647
+  },
+  "pittsburgh-pa": {
+   "available_views": 8662,
+   "eligible_streets": 1510,
+   "planned_views": 2062,
+   "quota": 2062,
+   "usable_panos": 18208
+  },
+  "richmond-va": {
+   "available_views": 0,
+   "eligible_streets": 0,
+   "planned_views": 0,
+   "quota": 0,
+   "usable_panos": 0
+  },
+  "seattle-wa": {
+   "available_views": 69600,
+   "eligible_streets": 12339,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 169881
+  },
+  "st-louis-mo": {
+   "available_views": 50340,
+   "eligible_streets": 8513,
+   "planned_views": 2062,
+   "quota": 2062,
+   "usable_panos": 127234
+  },
+  "teaneck-nj": {
+   "available_views": 7932,
+   "eligible_streets": 1349,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 21095
+  },
+  "tucson-az": {
+   "available_views": 1786,
+   "eligible_streets": 301,
+   "planned_views": 1786,
+   "quota": 1786,
+   "usable_panos": 4941
+  },
+  "vancouver-wa": {
+   "available_views": 41608,
+   "eligible_streets": 7067,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 139283
+  },
+  "virden-il": {
+   "available_views": 800,
+   "eligible_streets": 136,
+   "planned_views": 800,
+   "quota": 800,
+   "usable_panos": 1666
+  },
+  "walla-walla-wa": {
+   "available_views": 9600,
+   "eligible_streets": 1626,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 31641
+  },
+  "waltham-ma": {
+   "available_views": 3206,
+   "eligible_streets": 544,
+   "planned_views": 2062,
+   "quota": 2062,
+   "usable_panos": 6848
+  },
+  "washington-dc": {
+   "available_views": 41570,
+   "eligible_streets": 7685,
+   "planned_views": 2066,
+   "quota": 2062,
+   "usable_panos": 77016
+  },
+  "west-chester-pa": {
+   "available_views": 1178,
+   "eligible_streets": 198,
+   "planned_views": 1178,
+   "quota": 1178,
+   "usable_panos": 2636
+  }
+ },
+ "oversample": 1.2,
+ "planned_panos": 23942,
+ "planned_streets": 8236,
+ "planned_views": 48034,
+ "seed": 20261214,
+ "split_rule": "sha256(\"ns-teacher-220:<city>:<street_edge_id>\")[:8] / 2^32: train < 0.80 <= val < 0.90 <= test",
+ "target": 40000,
+ "views_by_split": {
+  "test": 4716,
+  "train": 38754,
+  "val": 4564
+ }
+}

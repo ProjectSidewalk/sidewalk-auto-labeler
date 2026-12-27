@@ -1,0 +1,107 @@
+{
+ "knox-oh": {
+  "n_streets": 4884,
+  "bbox": [
+   40.2293,
+   -82.76075,
+   40.58193,
+   -82.17041
+  ],
+  "osm_base": "2026-12-12T14:12:23Z",
+  "osm_found": 4883,
+  "places": [
+   "Brinkhaven",
+   "Centerburg",
+   "Chesterville",
+   "Danville",
+   "Fredericktown",
+   "Gambier",
+   "Martinsburg",
+   "Mount Vernon",
+   "Sparta",
+   "Utica"
+  ],
+  "n_landuse_commercial": 61,
+  "n_landuse_industrial": 76,
+  "n_schools": 29,
+  "building_source": "microsoft",
+  "footprints_in_bbox": 55498,
+  "footprints_below_40m2": 2666,
+  "footprints_used": 52832,
+  "tier": {
+   "shoulder": 2465,
+   "preferred": 1109,
+   "required": 1291,
+   "excluded": 19
+  },
+  "highway": {
+   "residential": 2843,
+   "unclassified": 479,
+   "secondary": 334,
+   "tertiary": 648,
+   "primary": 309,
+   "service": 71,
+   "trunk": 200
+  },
+  "tier_by_reason": {
+   "rural local < 1 du/acre": 1782,
+   "rural secondary/tertiary (ADT <= 2,000 proxy)": 683,
+   "local 1-4 du/acre": 710,
+   "local > 4 du/acre": 427,
+   "industrial": 41,
+   "urban arterial/collector": 384,
+   "urban local < 1 du/acre": 90,
+   "local 1-4 du/acre + school": 218,
+   "commercial": 125,
+   "suburban highway 1-4 du/acre": 137,
+   "rural trunk/primary (ADT > 2,000 proxy)": 268,
+   "limited access / foot=no": 19
+  }
+ },
+ "mendota-il": {
+  "n_streets": 520,
+  "bbox": [
+   41.50805,
+   -89.15225,
+   41.5798,
+   -89.0551
+  ],
+  "osm_base": "2026-12-12T14:12:23Z",
+  "osm_found": 520,
+  "places": [
+   "Mendota"
+  ],
+  "n_landuse_commercial": 50,
+  "n_landuse_industrial": 30,
+  "n_schools": 6,
+  "building_source": "microsoft",
+  "footprints_in_bbox": 4473,
+  "footprints_below_40m2": 300,
+  "footprints_used": 4173,
+  "tier": {
+   "preferred": 157,
+   "required": 350,
+   "excluded": 9,
+   "shoulder": 4
+  },
+  "highway": {
+   "residential": 314,
+   "primary": 52,
+   "tertiary": 112,
+   "unclassified": 30,
+   "secondary": 12
+  },
+  "tier_by_reason": {
+   "local 1-4 du/acre": 139,
+   "local > 4 du/acre": 88,
+   "local 1-4 du/acre + school": 100,
+   "urban arterial/collector": 161,
+   "sidewalk=separate": 9,
+   "urban local < 1 du/acre": 16,
+   "industrial": 1,
+   "rural secondary/tertiary (ADT <= 2,000 proxy)": 4,
+   "suburban highway 1-4 du/acre": 1,
+   "rural trunk/primary (ADT > 2,000 proxy)": 1
+  }
+ }
+}

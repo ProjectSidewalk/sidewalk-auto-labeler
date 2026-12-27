@@ -1,0 +1,365 @@
+{
+ "sheet": "nosidewalk_review_sheet",
+ "items_sha256_16": "522cf1af9ed6b56f",
+ "exported_at": "2026-12-12T00:59:11.078Z",
+ "image_adjustments": {
+  "shadows": 53,
+  "brightness": 100,
+  "contrast": 100
+ },
+ "review_notes": {
+  "summary": ""
+ },
+ "verdicts": {
+  "1": "sidewalk",
+  "2": "sidewalk",
+  "3": "none",
+  "4": "none",
+  "5": "sidewalk",
+  "6": "sidewalk",
+  "7": "sidewalk",
+  "8": "sidewalk",
+  "9": "sidewalk",
+  "10": "sidewalk",
+  "11": "sidewalk",
+  "12": "cant_tell",
+  "13": "sidewalk",
+  "14": "sidewalk",
+  "15": "partial",
+  "16": "sidewalk",
+  "17": "partial",
+  "18": "sidewalk",
+  "19": "sidewalk",
+  "20": "sidewalk",
+  "21": "sidewalk",
+  "22": "sidewalk",
+  "23": "sidewalk",
+  "24": "sidewalk",
+  "25": "sidewalk",
+  "26": "sidewalk",
+  "27": "sidewalk",
+  "28": "partial",
+  "29": "sidewalk",
+  "30": "sidewalk",
+  "31": "sidewalk",
+  "32": "sidewalk",
+  "33": "sidewalk",
+  "34": "partial",
+  "35": "sidewalk",
+  "36": "sidewalk",
+  "37": "sidewalk",
+  "38": "sidewalk",
+  "39": "sidewalk",
+  "40": "sidewalk",
+  "41": "sidewalk",
+  "42": "sidewalk",
+  "43": "sidewalk",
+  "44": "sidewalk",
+  "45": "sidewalk",
+  "46": "sidewalk",
+  "47": "sidewalk",
+  "48": "partial",
+  "49": "sidewalk",
+  "50": "sidewalk",
+  "51": "sidewalk",
+  "52": "none",
+  "53": "sidewalk",
+  "54": "sidewalk",
+  "55": "sidewalk",
+  "56": "sidewalk",
+  "57": "sidewalk",
+  "58": "sidewalk"
+ },
+ "cards": {
+  "1": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "2": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "3": {
+   "verdict": "none",
+   "note": "",
+   "looked_around": false
+  },
+  "4": {
+   "verdict": "none",
+   "note": "",
+   "looked_around": false
+  },
+  "5": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "6": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "7": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "8": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "9": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "10": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "11": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "12": {
+   "verdict": "cant_tell",
+   "note": "This is the fire dept with large concrete driveways but no specific sidewalk that I can tell",
+   "looked_around": true
+  },
+  "13": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "14": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "15": {
+   "verdict": "partial",
+   "note": "There is a gravel alley here that separates the concrete sidewalk panels... could be labeled as \"surface problem\" or as \"no sidewalk\"",
+   "looked_around": true
+  },
+  "16": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "17": {
+   "verdict": "partial",
+   "note": "There is a gravel alley here that separates the concrete sidewalk panels... could be labeled as \"surface problem\" or as \"no sidewalk\"",
+   "looked_around": true
+  },
+  "18": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "19": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "20": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "21": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "22": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "23": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "24": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "25": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": false
+  },
+  "26": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "27": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "28": {
+   "verdict": "partial",
+   "note": "",
+   "looked_around": true
+  },
+  "29": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "30": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "31": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "32": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": false
+  },
+  "33": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "34": {
+   "verdict": "partial",
+   "note": "There is a gravel driveway here that separates the sidewalk and could be labeled either as a \"surface problem\" or \"no sidewalk\", I suppose",
+   "looked_around": true
+  },
+  "35": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": false
+  },
+  "36": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "37": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "38": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "39": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "40": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "41": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "42": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "43": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "44": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "45": {
+   "verdict": "sidewalk",
+   "note": "A weird one where we have massive driveways, a gravel area, and railroad tracks but there does appear to be a sidewalk here",
+   "looked_around": true
+  },
+  "46": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "47": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "48": {
+   "verdict": "partial",
+   "note": "This might just be a residence walkway but maybe an abruptly ending sidewalk",
+   "looked_around": true
+  },
+  "49": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "50": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "51": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "52": {
+   "verdict": "none",
+   "note": "",
+   "looked_around": true
+  },
+  "53": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "54": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "55": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  },
+  "56": {
+   "verdict": "sidewalk",
+   "note": "Sidewalk next to storefronts/buildings",
+   "looked_around": true
+  },
+  "57": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": true
+  },
+  "58": {
+   "verdict": "sidewalk",
+   "note": "",
+   "looked_around": false
+  }
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "e1_panos": 80,
+ "sets": {
+  "P0": {
+   "hit": 63,
+   "marks": 110,
+   "recall": 0.573,
+   "proposals": 155,
+   "on_empty_panos": 4,
+   "per_empty_pano": 0.15,
+   "unmatched_on_marked_panos_proxy": 57
+  },
+  "P1": {
+   "hit": 77,
+   "marks": 110,
+   "recall": 0.7,
+   "proposals": 247,
+   "on_empty_panos": 11,
+   "per_empty_pano": 0.41,
+   "unmatched_on_marked_panos_proxy": 113
+  },
+  "P2": {
+   "hit": 71,
+   "marks": 110,
+   "recall": 0.645,
+   "proposals": 179,
+   "on_empty_panos": 4,
+   "per_empty_pano": 0.15,
+   "unmatched_on_marked_panos_proxy": 62
+  },
+  "P3": {
+   "hit": 84,
+   "marks": 110,
+   "recall": 0.764,
+   "proposals": 262,
+   "on_empty_panos": 10,
+   "per_empty_pano": 0.37,
+   "unmatched_on_marked_panos_proxy": 115
+  },
+  "P4": {
+   "hit": 91,
+   "marks": 110,
+   "recall": 0.827,
+   "proposals": 341,
+   "on_empty_panos": 17,
+   "per_empty_pano": 0.63,
+   "unmatched_on_marked_panos_proxy": 169
+  }
+ },
+ "verified": {
+  "hit": 78,
+  "marks": 110,
+  "recall": 0.709,
+  "candidates_by_kind": {
+   "s4sub": {
+    "n": 92,
+    "scored": 92,
+    "agree": 46
+   },
+   "seg": {
+    "n": 94,
+    "scored": 94,
+    "agree": 33
+   }
+  },
+  "on_empty_panos": 7,
+  "per_empty_pano": 0.26
+ }
+}

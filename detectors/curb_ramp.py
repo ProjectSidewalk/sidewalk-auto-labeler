@@ -6,7 +6,8 @@ from transformers import AutoModel
 import numpy as np
 from torchvision import transforms
 
-from detectors import (MAX_PEAKS_PER_PANO, MODEL_REPO, load_with_offline_fallback,
+from detectors import (DEFAULT_PRECISION, MAX_PEAKS_PER_PANO, MODEL_REPO, PRECISION_FP16,
+                       PRECISIONS, PrecisionError, load_with_offline_fallback,
                        provenance_for_loaded_model)
 from detectors.batching import DEFAULT_BATCH_WAIT_S, Batcher, ForwardStats
 from detectors.registry import CURB_RAMP, spec_for
@@ -74,7 +75,7 @@ class CurbRampDetector:
 
     def __init__(self, allow_unknown_revision=False, batch_size=1,
                  batch_wait_s=DEFAULT_BATCH_WAIT_S, decode=DEFAULT_DECODE,
-                 border=DEFAULT_BORDER, inference_lock=None):
+                 border=DEFAULT_BORDER, inference_lock=None, precision=DEFAULT_PRECISION):
         if batch_size < 1:
             raise ValueError('batch_size must be >= 1')
         if decode not in DECODES:
@@ -102,6 +103,13 @@ class CurbRampDetector:
             self.DEVICE = torch.device("mps")
         else:
             self.DEVICE = torch.device("cpu")
+        # fp16 runs the forward pass under CUDA autocast (_forward); bound per run by main.py.
+        if precision not in PRECISIONS:
+            raise PrecisionError(f'precision must be one of {PRECISIONS}, got {precision!r}')
+        if precision == PRECISION_FP16 and self.DEVICE.type != 'cuda':
+            raise PrecisionError(f'--precision fp16 needs a CUDA GPU; this machine would run on '
+                                 f'{self.DEVICE.type}')
+        self.precision = precision
 
         model, self.provenance = self._load_model(allow_unknown_revision)
         self.model = model.to(self.DEVICE).eval()
@@ -135,6 +143,19 @@ class CurbRampDetector:
             commit_hash, _cached_snapshot_file, allow_unknown=allow_unknown_revision)
         return model, provenance
 
+    def _forward(self, batch):
+        """The model's output for a batch on the device, always in 32-bit. An fp16 pass that
+        overflowed raises (a retryable failure): NaN has no peaks, so it would otherwise be
+        recorded as a pano with nothing in it."""
+        if self.precision != PRECISION_FP16:
+            return self.model(batch)
+        with torch.autocast('cuda', dtype=torch.float16):
+            out = self.model(batch)
+        out = out.float()
+        if not torch.isfinite(out).all():
+            raise RuntimeError('the half-precision heatmap is not finite')
+        return out
+
     def heatmap(self, pil_image):
         """The model's 512x1024 heatmap for one image, as a float32 numpy array."""
         img_tensor = self._preprocess(pil_image)  # CPU, in the calling thread
@@ -143,7 +164,7 @@ class CurbRampDetector:
         img_tensor = img_tensor.unsqueeze(0)
         with self._inference_lock, torch.no_grad():
             t0 = time.perf_counter()
-            heatmap = self.model(img_tensor.to(self.DEVICE)).squeeze().cpu().numpy()
+            heatmap = self._forward(img_tensor.to(self.DEVICE)).squeeze().cpu().numpy()
             self._stats.record(1, time.perf_counter() - t0)
         return heatmap
 
@@ -162,7 +183,7 @@ class CurbRampDetector:
         Runs on the batcher's consumer thread."""
         with self._inference_lock, torch.no_grad():
             batch = torch.stack(tensors).to(self.DEVICE)
-            out = self.model(batch).cpu().numpy()
+            out = self._forward(batch).cpu().numpy()
         if out.ndim != 4 or out.shape[:2] != (len(tensors), 1):
             raise RuntimeError(f'expected a (B, 1, H, W) heatmap batch, got {out.shape}')
         return [out[i, 0] for i in range(out.shape[0])]

@@ -76,6 +76,7 @@ load_dotenv(REPO_ROOT / ".env")
 import main as labeler
 import geo
 from detectors import BENCHMARK_CONFIDENCE, on_camera_rig
+from detectors.registry import require_released_model  # noqa: E402
 from sources import get_source
 
 SECONDS_PER_PANO = 1.5     # main.py's planning rate; --seconds-per-pano overrides
@@ -100,7 +101,8 @@ def load_run(run_dir, min_confidence=BENCHMARK_CONFIDENCE):
         sys.exit(f"This experiment is about thinning, which only {THINNABLE_SOURCES} do; "
                  f"{run_dir} is a {source_name!r} run.")
     with open(run_dir / "results.jsonl", 'r', encoding='utf-8') as f:
-        records = [json.loads(line) for line in f if line.strip()]
+        records = [require_released_model(json.loads(line), 'thinning_experiment')
+                   for line in f if line.strip()]
     # Ramp sites approximate PS clustering of believed labels, so build them from
     # detections at the scored tier only (results.jsonl also carries sub-floor
     # candidates, detectors/__init__.py), minus the camera-rig band production masks.

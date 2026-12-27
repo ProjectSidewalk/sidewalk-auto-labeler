@@ -1,0 +1,328 @@
+{
+ "answered": 40000,
+ "bench_views": 748,
+ "by_city": {
+  "blackhawk-hills-il": {
+   "answer_no": 95,
+   "answer_yes": 141,
+   "answered": 236,
+   "kind_full": 258,
+   "test": 6,
+   "train": 236,
+   "val": 16
+  },
+  "chicago-il": {
+   "answer_cannot_tell": 8,
+   "answer_no": 257,
+   "answer_yes": 1519,
+   "answered": 1784,
+   "kind_full": 2066,
+   "test": 280,
+   "train": 1544,
+   "val": 242
+  },
+  "cliffside-park-nj": {
+   "answer_cannot_tell": 1,
+   "answer_no": 39,
+   "answer_yes": 560,
+   "answered": 600,
+   "kind_full": 718,
+   "test": 88,
+   "train": 570,
+   "val": 60
+  },
+  "clifton-nj": {
+   "answer_no": 8,
+   "answer_yes": 100,
+   "answered": 108,
+   "kind_full": 170,
+   "test": 6,
+   "train": 152,
+   "val": 12
+  },
+  "columbus-oh": {
+   "answer_cannot_tell": 2,
+   "answer_no": 403,
+   "answer_yes": 1176,
+   "answered": 1581,
+   "kind_full": 1704,
+   "kind_padded": 181,
+   "test": 204,
+   "train": 1540,
+   "val": 141
+  },
+  "danville-il": {
+   "answer_no": 751,
+   "answer_yes": 975,
+   "answered": 1726,
+   "kind_full": 2066,
+   "test": 212,
+   "train": 1656,
+   "val": 198
+  },
+  "detroit-mi": {
+   "answer_no": 80,
+   "answer_yes": 648,
+   "answered": 728,
+   "kind_full": 860,
+   "test": 70,
+   "train": 704,
+   "val": 86
+  },
+  "fort-wayne-in": {
+   "answer_no": 76,
+   "answer_yes": 198,
+   "answered": 274,
+   "kind_full": 376,
+   "test": 30,
+   "train": 322,
+   "val": 24
+  },
+  "gainesville-fl": {
+   "answer_cannot_tell": 1,
+   "answer_no": 855,
+   "answer_yes": 868,
+   "answered": 1724,
+   "kind_full": 2064,
+   "test": 146,
+   "train": 1672,
+   "val": 246
+  },
+  "hackensack-nj": {
+   "answer_cannot_tell": 2,
+   "answer_no": 30,
+   "answer_yes": 130,
+   "answered": 162,
+   "kind_full": 202,
+   "test": 30,
+   "train": 160,
+   "val": 12
+  },
+  "houston-tx": {
+   "answer_no": 403,
+   "answer_yes": 785,
+   "answered": 1188,
+   "kind_full": 1478,
+   "test": 126,
+   "train": 1186,
+   "val": 166
+  },
+  "knox-oh": {
+   "answer_cannot_tell": 3,
+   "answer_no": 1096,
+   "answer_yes": 643,
+   "answered": 1742,
+   "kind_full": 2064,
+   "test": 248,
+   "train": 1642,
+   "val": 174
+  },
+  "la-ca": {
+   "answer_cannot_tell": 5,
+   "answer_no": 19,
+   "answer_yes": 680,
+   "answered": 704,
+   "kind_full": 836,
+   "test": 60,
+   "train": 740,
+   "val": 36
+  },
+  "madison-wi": {
+   "answer_cannot_tell": 1,
+   "answer_no": 260,
+   "answer_yes": 725,
+   "answered": 986,
+   "kind_full": 1166,
+   "test": 126,
+   "train": 902,
+   "val": 138
+  },
+  "maywood-nj": {
+   "answer_cannot_tell": 3,
+   "answer_no": 455,
+   "answer_yes": 1040,
+   "answered": 1498,
+   "kind_full": 1872,
+   "test": 202,
+   "train": 1486,
+   "val": 184
+  },
+  "mendota-il": {
+   "answer_cannot_tell": 3,
+   "answer_no": 1039,
+   "answer_yes": 672,
+   "answered": 1714,
+   "kind_full": 2066,
+   "test": 204,
+   "train": 1706,
+   "val": 156
+  },
+  "newberg-or": {
+   "answer_cannot_tell": 2,
+   "answer_no": 657,
+   "answer_yes": 1039,
+   "answered": 1698,
+   "kind_full": 2066,
+   "test": 242,
+   "train": 1618,
+   "val": 206
+  },
+  "newport-ky": {
+   "answer_no": 37,
+   "answer_yes": 47,
+   "answered": 84,
+   "kind_full": 96,
+   "test": 6,
+   "train": 78,
+   "val": 12
+  },
+  "niagara-falls-ny": {
+   "answer_cannot_tell": 1,
+   "answer_no": 131,
+   "answer_yes": 914,
+   "answered": 1046,
+   "kind_full": 1228,
+   "test": 82,
+   "train": 1014,
+   "val": 132
+  },
+  "oradell-nj": {
+   "answer_cannot_tell": 2,
+   "answer_no": 654,
+   "answer_yes": 1050,
+   "answered": 1706,
+   "kind_full": 1974,
+   "test": 206,
+   "train": 1546,
+   "val": 222
+  },
+  "paterson-nj": {
+   "answer_cannot_tell": 12,
+   "answer_no": 153,
+   "answer_yes": 1581,
+   "answered": 1746,
+   "kind_full": 2066,
+   "test": 162,
+   "train": 1726,
+   "val": 178
+  },
+  "pittsburgh-pa": {
+   "answer_cannot_tell": 7,
+   "answer_no": 339,
+   "answer_yes": 1369,
+   "answered": 1715,
+   "kind_full": 2028,
+   "kind_padded": 17,
+   "test": 237,
+   "train": 1585,
+   "val": 223
+  },
+  "seattle-wa": {
+   "answer_cannot_tell": 7,
+   "answer_no": 449,
+   "answer_yes": 1168,
+   "answered": 1624,
+   "kind_full": 2050,
+   "test": 208,
+   "train": 1694,
+   "val": 148
+  },
+  "st-louis-mo": {
+   "answer_cannot_tell": 3,
+   "answer_no": 285,
+   "answer_yes": 1404,
+   "answered": 1692,
+   "kind_full": 2062,
+   "test": 214,
+   "train": 1670,
+   "val": 178
+  },
+  "teaneck-nj": {
+   "answer_cannot_tell": 83,
+   "answer_no": 480,
+   "answer_yes": 1155,
+   "answered": 1718,
+   "kind_full": 2066,
+   "test": 208,
+   "train": 1602,
+   "val": 256
+  },
+  "tucson-az": {
+   "answer_cannot_tell": 1,
+   "answer_no": 229,
+   "answer_yes": 1260,
+   "answered": 1490,
+   "kind_full": 1786,
+   "test": 122,
+   "train": 1516,
+   "val": 148
+  },
+  "vancouver-wa": {
+   "answer_cannot_tell": 2,
+   "answer_no": 764,
+   "answer_yes": 964,
+   "answered": 1730,
+   "kind_full": 2066,
+   "test": 200,
+   "train": 1660,
+   "val": 206
+  },
+  "virden-il": {
+   "answer_no": 381,
+   "answer_yes": 281,
+   "answered": 662,
+   "kind_full": 800,
+   "test": 76,
+   "train": 664,
+   "val": 60
+  },
+  "walla-walla-wa": {
+   "answer_cannot_tell": 1,
+   "answer_no": 665,
+   "answer_yes": 1100,
+   "answered": 1766,
+   "kind_full": 2066,
+   "test": 156,
+   "train": 1682,
+   "val": 228
+  },
+  "waltham-ma": {
+   "answer_cannot_tell": 1,
+   "answer_no": 601,
+   "answer_yes": 1162,
+   "answered": 1764,
+   "kind_full": 2062,
+   "test": 200,
+   "train": 1660,
+   "val": 202
+  },
+  "washington-dc": {
+   "answer_cannot_tell": 5,
+   "answer_no": 259,
+   "answer_yes": 1522,
+   "answered": 1786,
+   "kind_full": 2066,
+   "test": 246,
+   "train": 1666,
+   "val": 154
+  },
+  "west-chester-pa": {
+   "answer_cannot_tell": 1,
+   "answer_no": 254,
+   "answer_yes": 763,
+   "answered": 1018,
+   "kind_full": 1178,
+   "test": 96,
+   "train": 986,
+   "val": 96
+  }
+ },
+ "by_split": {
+  "test": 4699,
+  "train": 38585,
+  "val": 4540
+ },
+ "measured_usd_all_runs": 74.5341,
+ "usd_per_view": 0.0018480150500843004,
+ "views": 47824
+}

@@ -55,6 +55,20 @@ def test_select_radius_and_exclusions():
     assert rows[0]['source'] == 'gsv' and rows[0]['n_usable'] == 0
 
 
+def test_a_wrong_frame_store_file_is_as_unusable_as_a_skip(tmp_path):
+    """#238: select reads store_wrong_frame.jsonl beside the skip log, so a unit whose only
+    selected pano has a file that is not the whole panorama goes to GSV."""
+    skip, wrong = tmp_path / 'store_skipped.jsonl', tmp_path / 'store_wrong_frame.jsonl'
+    skip.write_text('{"pano_id": "near", "reason": "jpg_missing"}\n', encoding='utf-8')
+    wrong.write_text('{"pano_id": "edge", "reason": "jpg_wrong_frame"}\n', encoding='utf-8')
+    assert cp.with_wrong_frames([str(wrong)]) == [wrong]
+    skips = cp.read_skips(cp.with_wrong_frames([str(skip)]))
+    assert skips == {'near': 'jpg_missing', 'edge': 'jpg_wrong_frame'}
+    rows, _ = cp.select([unit_rec('u1', 0, 0)], BUILD, [ps('near', 0, 10), ps('edge', 24.9, 0)],
+                        ['near', 'edge'], [], 25.0, skips=skips)
+    assert rows[0]['source'] == 'gsv'
+
+
 def test_circle_is_closed_and_has_the_radius():
     lat, lng = ll(100, -50)
     ring = cp.circle(FR, lat, lng, 25.0)

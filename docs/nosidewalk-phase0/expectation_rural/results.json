@@ -1,0 +1,1196 @@
+{
+ "n_streets": {},
+ "labels_read": {
+  "knox-oh": {
+   "rawLabels_rows_total": 12621,
+   "kept_on_dev_streets": 5687
+  },
+  "mendota-il": {
+   "rawLabels_rows_total": 12412,
+   "kept_on_dev_streets": 7323
+  }
+ },
+ "knox-oh": {
+  "dev_streets": 2515,
+  "dev_audited_streets": 545,
+  "tier_dev": {
+   "shoulder": 1261,
+   "required": 659,
+   "preferred": 591,
+   "excluded": 4
+  },
+  "tier_dev_audited": {
+   "required": 297,
+   "preferred": 179,
+   "shoulder": 69
+  },
+  "q1": {
+   "all_labels": {
+    "num": 4136,
+    "den": 5687,
+    "share": 0.727,
+    "ci95": [
+     0.589,
+     0.813
+    ]
+   },
+   "all_labels_strict": {
+    "num": 5013,
+    "den": 5687,
+    "share": 0.881,
+    "ci95": [
+     0.814,
+     0.924
+    ]
+   },
+   "expert_labels": {
+    "num": 0,
+    "den": 158,
+    "share": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "expert_labels_strict": {
+    "num": 148,
+    "den": 158,
+    "share": 0.937,
+    "ci95": [
+     0.565,
+     1.0
+    ]
+   },
+   "validated_labels": {
+    "num": 4,
+    "den": 149,
+    "share": 0.027,
+    "ci95": [
+     0.0,
+     0.1
+    ]
+   },
+   "validated_labels_strict": {
+    "num": 129,
+    "den": 149,
+    "share": 0.866,
+    "ci95": [
+     0.527,
+     0.968
+    ]
+   },
+   "absent_sides": {
+    "num": 115,
+    "den": 656,
+    "share": 0.175,
+    "ci95": [
+     0.136,
+     0.216
+    ]
+   },
+   "absent_sides_strict": {
+    "num": 392,
+    "den": 656,
+    "share": 0.598,
+    "ci95": [
+     0.546,
+     0.647
+    ]
+   }
+  },
+  "q2": {
+   "expected_streets_no_label": {
+    "num": 195,
+    "den": 476,
+    "share": 0.41,
+    "ci95": [
+     0.368,
+     0.454
+    ]
+   },
+   "expected_streets_any_absent_side": {
+    "num": 280,
+    "den": 476,
+    "share": 0.588,
+    "ci95": [
+     0.544,
+     0.632
+    ]
+   },
+   "expected_strict_streets_no_label": {
+    "num": 157,
+    "den": 297,
+    "share": 0.529,
+    "ci95": [
+     0.475,
+     0.582
+    ]
+   },
+   "not_expected_streets_no_label": {
+    "num": 24,
+    "den": 69,
+    "share": 0.348,
+    "ci95": [
+     0.232,
+     0.464
+    ]
+   },
+   "not_expected_streets_any_absent_side": {
+    "num": 44,
+    "den": 69,
+    "share": 0.638,
+    "ci95": [
+     0.522,
+     0.754
+    ]
+   },
+   "not_expected_strict_streets_no_label": {
+    "num": 62,
+    "den": 248,
+    "share": 0.25,
+    "ci95": [
+     0.198,
+     0.302
+    ]
+   }
+  },
+  "by_tier": [
+   {
+    "tier": "required",
+    "audited_streets": 297,
+    "any_label_share": 0.471,
+    "any_absent_side_share": 0.468,
+    "labels": 615,
+    "expert_labels": 10,
+    "validated_labels": 9,
+    "km": 35.5
+   },
+   {
+    "tier": "preferred",
+    "audited_streets": 179,
+    "any_label_share": 0.788,
+    "any_absent_side_share": 0.788,
+    "labels": 862,
+    "expert_labels": 148,
+    "validated_labels": 125,
+    "km": 33.7
+   },
+   {
+    "tier": "shoulder",
+    "audited_streets": 69,
+    "any_label_share": 0.652,
+    "any_absent_side_share": 0.638,
+    "labels": 3876,
+    "expert_labels": 0,
+    "validated_labels": 4,
+    "km": 45.5
+   }
+  ],
+  "expert_audited_by_tier": [
+   {
+    "tier": "preferred",
+    "expert_audited_streets": 7,
+    "with_expert_label": 7,
+    "expert_label_share_of_expert_audited": 1.0,
+    "any_absent_share_of_expert_audited": 1.0
+   },
+   {
+    "tier": "required",
+    "expert_audited_streets": 6,
+    "with_expert_label": 1,
+    "expert_label_share_of_expert_audited": 0.167,
+    "any_absent_share_of_expert_audited": 0.333
+   },
+   {
+    "tier": "shoulder",
+    "expert_audited_streets": 0,
+    "with_expert_label": 0,
+    "expert_label_share_of_expert_audited": null,
+    "any_absent_share_of_expert_audited": null
+   }
+  ],
+  "by_highway": [
+   {
+    "highway": "residential",
+    "audited_streets": 372,
+    "any_label_share": 0.626,
+    "any_absent_side_share": 0.621,
+    "labels": 2115,
+    "expert_labels": 158,
+    "validated_labels": 131,
+    "km": 58.3
+   },
+   {
+    "highway": "secondary",
+    "audited_streets": 62,
+    "any_label_share": 0.468,
+    "any_absent_side_share": 0.468,
+    "labels": 1726,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 22.0
+   },
+   {
+    "highway": "tertiary",
+    "audited_streets": 51,
+    "any_label_share": 0.647,
+    "any_absent_side_share": 0.647,
+    "labels": 481,
+    "expert_labels": 0,
+    "validated_labels": 5,
+    "km": 14.4
+   },
+   {
+    "highway": "primary",
+    "audited_streets": 31,
+    "any_label_share": 0.516,
+    "any_absent_side_share": 0.516,
+    "labels": 103,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 8.7
+   },
+   {
+    "highway": "trunk",
+    "audited_streets": 11,
+    "any_label_share": 0.364,
+    "any_absent_side_share": 0.364,
+    "labels": 82,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 1.4
+   },
+   {
+    "highway": "service",
+    "audited_streets": 10,
+    "any_label_share": 0.6,
+    "any_absent_side_share": 0.6,
+    "labels": 17,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 0.9
+   },
+   {
+    "highway": "unclassified",
+    "audited_streets": 8,
+    "any_label_share": 0.625,
+    "any_absent_side_share": 0.625,
+    "labels": 829,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 9.0
+   }
+  ],
+  "by_reason": [
+   {
+    "tier_reason": "local 1-4 du/acre",
+    "audited_streets": 142,
+    "any_label_share": 0.739,
+    "any_absent_side_share": 0.739,
+    "labels": 434,
+    "expert_labels": 4,
+    "validated_labels": 7,
+    "km": 20.8
+   },
+   {
+    "tier_reason": "local > 4 du/acre",
+    "audited_streets": 117,
+    "any_label_share": 0.479,
+    "any_absent_side_share": 0.479,
+    "labels": 142,
+    "expert_labels": 10,
+    "validated_labels": 6,
+    "km": 11.2
+   },
+   {
+    "tier_reason": "urban arterial/collector",
+    "audited_streets": 97,
+    "any_label_share": 0.433,
+    "any_absent_side_share": 0.433,
+    "labels": 173,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 13.4
+   },
+   {
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "audited_streets": 40,
+    "any_label_share": 0.65,
+    "any_absent_side_share": 0.65,
+    "labels": 2018,
+    "expert_labels": 0,
+    "validated_labels": 4,
+    "km": 27.5
+   },
+   {
+    "tier_reason": "local 1-4 du/acre + school",
+    "audited_streets": 39,
+    "any_label_share": 0.667,
+    "any_absent_side_share": 0.667,
+    "labels": 110,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 5.6
+   },
+   {
+    "tier_reason": "commercial",
+    "audited_streets": 34,
+    "any_label_share": 0.294,
+    "any_absent_side_share": 0.265,
+    "labels": 30,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 4.0
+   },
+   {
+    "tier_reason": "rural local < 1 du/acre",
+    "audited_streets": 29,
+    "any_label_share": 0.655,
+    "any_absent_side_share": 0.621,
+    "labels": 1858,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 18.0
+   },
+   {
+    "tier_reason": "urban local < 1 du/acre",
+    "audited_streets": 20,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 339,
+    "expert_labels": 144,
+    "validated_labels": 116,
+    "km": 6.9
+   },
+   {
+    "tier_reason": "suburban highway 1-4 du/acre",
+    "audited_streets": 10,
+    "any_label_share": 0.6,
+    "any_absent_side_share": 0.6,
+    "labels": 160,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 1.2
+   },
+   {
+    "tier_reason": "industrial",
+    "audited_streets": 9,
+    "any_label_share": 0.889,
+    "any_absent_side_share": 0.889,
+    "labels": 48,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 1.7
+   },
+   {
+    "tier_reason": "rural trunk/primary (ADT > 2,000 proxy)",
+    "audited_streets": 8,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 41,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 4.3
+   }
+  ],
+  "by_highway_x_call": [
+   {
+    "audited_streets": 31,
+    "any_label_share": 0.516,
+    "labels": 103,
+    "expert_labels": 0,
+    "highway": "primary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 349,
+    "any_label_share": 0.625,
+    "labels": 1071,
+    "expert_labels": 158,
+    "highway": "residential",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 23,
+    "any_label_share": 0.652,
+    "labels": 1044,
+    "expert_labels": 0,
+    "highway": "residential",
+    "P_call": "not_expected"
+   },
+   {
+    "audited_streets": 31,
+    "any_label_share": 0.226,
+    "labels": 14,
+    "expert_labels": 0,
+    "highway": "secondary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 31,
+    "any_label_share": 0.71,
+    "labels": 1712,
+    "expert_labels": 0,
+    "highway": "secondary",
+    "P_call": "not_expected"
+   },
+   {
+    "audited_streets": 10,
+    "any_label_share": 0.6,
+    "labels": 17,
+    "expert_labels": 0,
+    "highway": "service",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 42,
+    "any_label_share": 0.69,
+    "labels": 175,
+    "expert_labels": 0,
+    "highway": "tertiary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 9,
+    "any_label_share": 0.444,
+    "labels": 306,
+    "expert_labels": 0,
+    "highway": "tertiary",
+    "P_call": "not_expected"
+   },
+   {
+    "audited_streets": 11,
+    "any_label_share": 0.364,
+    "labels": 82,
+    "expert_labels": 0,
+    "highway": "trunk",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 2,
+    "any_label_share": 0.5,
+    "labels": 15,
+    "expert_labels": 0,
+    "highway": "unclassified",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 6,
+    "any_label_share": 0.667,
+    "labels": 814,
+    "expert_labels": 0,
+    "highway": "unclassified",
+    "P_call": "not_expected"
+   }
+  ],
+  "examples_not_expected_labelled": [
+   {
+    "street_uid": "knox-oh:4516",
+    "name": "Blue Road",
+    "highway": "residential",
+    "tier_reason": "rural local < 1 du/acre",
+    "D": 0.237,
+    "in_place": false,
+    "n_lab": 622,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:9482",
+    "name": "Dunham Road",
+    "highway": "unclassified",
+    "tier_reason": "rural local < 1 du/acre",
+    "D": 0.214,
+    "in_place": false,
+    "n_lab": 540,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:5027",
+    "name": "Old Delaware Road",
+    "highway": "secondary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.327,
+    "in_place": false,
+    "n_lab": 283,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:8953",
+    "name": "Old Delaware Road",
+    "highway": "secondary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.488,
+    "in_place": false,
+    "n_lab": 276,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:4522",
+    "name": "Liberty Chapel Road",
+    "highway": "residential",
+    "tier_reason": "rural local < 1 du/acre",
+    "D": 0.273,
+    "in_place": false,
+    "n_lab": 246,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:2083",
+    "name": "Simmons Church Road",
+    "highway": "tertiary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.423,
+    "in_place": false,
+    "n_lab": 208,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:5021",
+    "name": "Old Delaware Road",
+    "highway": "secondary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.113,
+    "in_place": false,
+    "n_lab": 199,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "knox-oh:5033",
+    "name": "New Guilford Road",
+    "highway": "secondary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.166,
+    "in_place": false,
+    "n_lab": 164,
+    "n_exp": 0,
+    "n_val": 0
+   }
+  ],
+  "examples_expected_unlabelled": [
+   {
+    "street_uid": "knox-oh:8651",
+    "name": "Coshocton Road",
+    "highway": "primary",
+    "tier_reason": "urban arterial/collector",
+    "D": 0.517,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:2853",
+    "name": "Mallare Pointe",
+    "highway": "residential",
+    "tier_reason": "local 1-4 du/acre",
+    "D": 2.057,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:3017",
+    "name": "Belmont Avenue",
+    "highway": "residential",
+    "tier_reason": "local 1-4 du/acre + school",
+    "D": 2.78,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:5755",
+    "name": "Old Mansfield Road",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 1.365,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:6353",
+    "name": "Mount Vernon Avenue",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 0.0,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:5859",
+    "name": "Old Columbus Road",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 1.777,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:8242",
+    "name": "Fieldcrest Drive",
+    "highway": "residential",
+    "tier_reason": "local 1-4 du/acre",
+    "D": 1.672,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "knox-oh:5146",
+    "name": "Beech Street",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 2.349,
+    "in_place": true,
+    "n_present": 2
+   }
+  ]
+ },
+ "mendota-il": {
+  "dev_streets": 295,
+  "dev_audited_streets": 293,
+  "tier_dev": {
+   "required": 196,
+   "preferred": 92,
+   "excluded": 4,
+   "shoulder": 3
+  },
+  "tier_dev_audited": {
+   "required": 194,
+   "preferred": 92,
+   "excluded": 4,
+   "shoulder": 3
+  },
+  "q1": {
+   "all_labels": {
+    "num": 435,
+    "den": 7323,
+    "share": 0.059,
+    "ci95": [
+     0.002,
+     0.141
+    ]
+   },
+   "all_labels_strict": {
+    "num": 2728,
+    "den": 7323,
+    "share": 0.373,
+    "ci95": [
+     0.264,
+     0.491
+    ]
+   },
+   "expert_labels": {
+    "num": 361,
+    "den": 652,
+    "share": 0.554,
+    "ci95": [
+     0.0,
+     0.841
+    ]
+   },
+   "expert_labels_strict": {
+    "num": 377,
+    "den": 652,
+    "share": 0.578,
+    "ci95": [
+     0.004,
+     0.879
+    ]
+   },
+   "validated_labels": {
+    "num": 1,
+    "den": 82,
+    "share": 0.012,
+    "ci95": [
+     0.0,
+     0.043
+    ]
+   },
+   "validated_labels_strict": {
+    "num": 48,
+    "den": 82,
+    "share": 0.585,
+    "ci95": [
+     0.373,
+     0.772
+    ]
+   },
+   "absent_sides": {
+    "num": 12,
+    "den": 497,
+    "share": 0.024,
+    "ci95": [
+     0.008,
+     0.044
+    ]
+   },
+   "absent_sides_strict": {
+    "num": 190,
+    "den": 497,
+    "share": 0.382,
+    "ci95": [
+     0.323,
+     0.441
+    ]
+   }
+  },
+  "q2": {
+   "expected_streets_no_label": {
+    "num": 28,
+    "den": 286,
+    "share": 0.098,
+    "ci95": [
+     0.063,
+     0.136
+    ]
+   },
+   "expected_streets_any_absent_side": {
+    "num": 257,
+    "den": 286,
+    "share": 0.899,
+    "ci95": [
+     0.864,
+     0.93
+    ]
+   },
+   "expected_strict_streets_no_label": {
+    "num": 27,
+    "den": 194,
+    "share": 0.139,
+    "ci95": [
+     0.093,
+     0.191
+    ]
+   },
+   "not_expected_streets_no_label": {
+    "num": 0,
+    "den": 7,
+    "share": 0.0,
+    "ci95": [
+     0.0,
+     0.0
+    ]
+   },
+   "not_expected_streets_any_absent_side": {
+    "num": 7,
+    "den": 7,
+    "share": 1.0,
+    "ci95": [
+     1.0,
+     1.0
+    ]
+   },
+   "not_expected_strict_streets_no_label": {
+    "num": 1,
+    "den": 99,
+    "share": 0.01,
+    "ci95": [
+     0.0,
+     0.03
+    ]
+   }
+  },
+  "by_tier": [
+   {
+    "tier": "required",
+    "audited_streets": 194,
+    "any_label_share": 0.861,
+    "any_absent_side_share": 0.856,
+    "labels": 4595,
+    "expert_labels": 275,
+    "validated_labels": 34,
+    "km": 27.9
+   },
+   {
+    "tier": "preferred",
+    "audited_streets": 92,
+    "any_label_share": 0.989,
+    "any_absent_side_share": 0.989,
+    "labels": 2293,
+    "expert_labels": 16,
+    "validated_labels": 47,
+    "km": 12.3
+   },
+   {
+    "tier": "excluded",
+    "audited_streets": 4,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 20,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 0.4
+   },
+   {
+    "tier": "shoulder",
+    "audited_streets": 3,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 415,
+    "expert_labels": 361,
+    "validated_labels": 1,
+    "km": 1.0
+   }
+  ],
+  "expert_audited_by_tier": [
+   {
+    "tier": "excluded",
+    "expert_audited_streets": 0,
+    "with_expert_label": 0,
+    "expert_label_share_of_expert_audited": null,
+    "any_absent_share_of_expert_audited": null
+   },
+   {
+    "tier": "preferred",
+    "expert_audited_streets": 2,
+    "with_expert_label": 2,
+    "expert_label_share_of_expert_audited": 1.0,
+    "any_absent_share_of_expert_audited": 1.0
+   },
+   {
+    "tier": "required",
+    "expert_audited_streets": 12,
+    "with_expert_label": 7,
+    "expert_label_share_of_expert_audited": 0.583,
+    "any_absent_share_of_expert_audited": 0.917
+   },
+   {
+    "tier": "shoulder",
+    "expert_audited_streets": 2,
+    "with_expert_label": 2,
+    "expert_label_share_of_expert_audited": 1.0,
+    "any_absent_share_of_expert_audited": 1.0
+   }
+  ],
+  "by_highway": [
+   {
+    "highway": "residential",
+    "audited_streets": 187,
+    "any_label_share": 0.947,
+    "any_absent_side_share": 0.947,
+    "labels": 3925,
+    "expert_labels": 16,
+    "validated_labels": 71,
+    "km": 24.8
+   },
+   {
+    "highway": "tertiary",
+    "audited_streets": 65,
+    "any_label_share": 0.908,
+    "any_absent_side_share": 0.908,
+    "labels": 2313,
+    "expert_labels": 574,
+    "validated_labels": 9,
+    "km": 10.0
+   },
+   {
+    "highway": "primary",
+    "audited_streets": 21,
+    "any_label_share": 0.571,
+    "any_absent_side_share": 0.524,
+    "labels": 771,
+    "expert_labels": 62,
+    "validated_labels": 1,
+    "km": 4.5
+   },
+   {
+    "highway": "unclassified",
+    "audited_streets": 13,
+    "any_label_share": 0.846,
+    "any_absent_side_share": 0.846,
+    "labels": 167,
+    "expert_labels": 0,
+    "validated_labels": 1,
+    "km": 1.5
+   },
+   {
+    "highway": "secondary",
+    "audited_streets": 7,
+    "any_label_share": 0.857,
+    "any_absent_side_share": 0.857,
+    "labels": 147,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 0.8
+   }
+  ],
+  "by_reason": [
+   {
+    "tier_reason": "urban arterial/collector",
+    "audited_streets": 86,
+    "any_label_share": 0.814,
+    "any_absent_side_share": 0.802,
+    "labels": 2796,
+    "expert_labels": 275,
+    "validated_labels": 9,
+    "km": 14.0
+   },
+   {
+    "tier_reason": "local 1-4 du/acre",
+    "audited_streets": 84,
+    "any_label_share": 0.988,
+    "any_absent_side_share": 0.988,
+    "labels": 2058,
+    "expert_labels": 16,
+    "validated_labels": 47,
+    "km": 10.8
+   },
+   {
+    "tier_reason": "local 1-4 du/acre + school",
+    "audited_streets": 60,
+    "any_label_share": 0.933,
+    "any_absent_side_share": 0.933,
+    "labels": 1186,
+    "expert_labels": 0,
+    "validated_labels": 21,
+    "km": 8.0
+   },
+   {
+    "tier_reason": "local > 4 du/acre",
+    "audited_streets": 48,
+    "any_label_share": 0.854,
+    "any_absent_side_share": 0.854,
+    "labels": 613,
+    "expert_labels": 0,
+    "validated_labels": 4,
+    "km": 6.0
+   },
+   {
+    "tier_reason": "urban local < 1 du/acre",
+    "audited_streets": 8,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 235,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 1.5
+   },
+   {
+    "tier_reason": "sidewalk=separate",
+    "audited_streets": 4,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 20,
+    "expert_labels": 0,
+    "validated_labels": 0,
+    "km": 0.4
+   },
+   {
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "audited_streets": 3,
+    "any_label_share": 1.0,
+    "any_absent_side_share": 1.0,
+    "labels": 415,
+    "expert_labels": 361,
+    "validated_labels": 1,
+    "km": 1.0
+   }
+  ],
+  "by_highway_x_call": [
+   {
+    "audited_streets": 21,
+    "any_label_share": 0.571,
+    "labels": 771,
+    "expert_labels": 62,
+    "highway": "primary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 187,
+    "any_label_share": 0.947,
+    "labels": 3925,
+    "expert_labels": 16,
+    "highway": "residential",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 7,
+    "any_label_share": 0.857,
+    "labels": 147,
+    "expert_labels": 0,
+    "highway": "secondary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 58,
+    "any_label_share": 0.897,
+    "labels": 1878,
+    "expert_labels": 213,
+    "highway": "tertiary",
+    "P_call": "expected"
+   },
+   {
+    "audited_streets": 7,
+    "any_label_share": 1.0,
+    "labels": 435,
+    "expert_labels": 361,
+    "highway": "tertiary",
+    "P_call": "not_expected"
+   },
+   {
+    "audited_streets": 13,
+    "any_label_share": 0.846,
+    "labels": 167,
+    "expert_labels": 0,
+    "highway": "unclassified",
+    "P_call": "expected"
+   }
+  ],
+  "examples_not_expected_labelled": [
+   {
+    "street_uid": "mendota-il:480",
+    "name": "North 4350th Road",
+    "highway": "tertiary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.381,
+    "in_place": false,
+    "n_lab": 230,
+    "n_exp": 212,
+    "n_val": 0
+   },
+   {
+    "street_uid": "mendota-il:481",
+    "name": "North 4350th Road",
+    "highway": "tertiary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.0,
+    "in_place": false,
+    "n_lab": 161,
+    "n_exp": 149,
+    "n_val": 0
+   },
+   {
+    "street_uid": "mendota-il:418",
+    "name": "20th Street",
+    "highway": "tertiary",
+    "tier_reason": "rural secondary/tertiary (ADT <= 2,000 proxy)",
+    "D": 0.857,
+    "in_place": false,
+    "n_lab": 24,
+    "n_exp": 0,
+    "n_val": 1
+   },
+   {
+    "street_uid": "mendota-il:75",
+    "name": "Meriden Street",
+    "highway": "tertiary",
+    "tier_reason": "sidewalk=separate",
+    "D": 2.603,
+    "in_place": true,
+    "n_lab": 6,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "mendota-il:144",
+    "name": "East Main Street",
+    "highway": "tertiary",
+    "tier_reason": "sidewalk=separate",
+    "D": 2.626,
+    "in_place": true,
+    "n_lab": 6,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "mendota-il:76",
+    "name": "Meriden Street",
+    "highway": "tertiary",
+    "tier_reason": "sidewalk=separate",
+    "D": 3.125,
+    "in_place": true,
+    "n_lab": 5,
+    "n_exp": 0,
+    "n_val": 0
+   },
+   {
+    "street_uid": "mendota-il:73",
+    "name": "Meriden Street",
+    "highway": "tertiary",
+    "tier_reason": "sidewalk=separate",
+    "D": 2.502,
+    "in_place": true,
+    "n_lab": 3,
+    "n_exp": 0,
+    "n_val": 0
+   }
+  ],
+  "examples_expected_unlabelled": [
+   {
+    "street_uid": "mendota-il:122",
+    "name": "6th Avenue",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 4.846,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:12",
+    "name": "5th Avenue",
+    "highway": "residential",
+    "tier_reason": "local > 4 du/acre",
+    "D": 4.856,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:124",
+    "name": "6th Avenue",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 4.721,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:8",
+    "name": "5th Avenue",
+    "highway": "residential",
+    "tier_reason": "local 1-4 du/acre",
+    "D": 3.544,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:5",
+    "name": "12th Avenue",
+    "highway": "residential",
+    "tier_reason": "local > 4 du/acre",
+    "D": 4.871,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:4",
+    "name": "12th Avenue",
+    "highway": "residential",
+    "tier_reason": "local > 4 du/acre",
+    "D": 4.94,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:9",
+    "name": "5th Avenue",
+    "highway": "residential",
+    "tier_reason": "local > 4 du/acre",
+    "D": 4.251,
+    "in_place": true,
+    "n_present": 2
+   },
+   {
+    "street_uid": "mendota-il:119",
+    "name": "6th Avenue",
+    "highway": "tertiary",
+    "tier_reason": "urban arterial/collector",
+    "D": 4.049,
+    "in_place": true,
+    "n_present": 2
+   }
+  ]
+ }
+}

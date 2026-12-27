@@ -150,6 +150,105 @@ def test_coverage_counts_pending_jpegless_and_the_404_set(tmp_path):
     assert (cov["unserved_panos"], cov["unserved_labeled_panos"], cov["unserved_labels"]) == (2, 1, 2)
 
 
+def _wrong_frame_gate(tmp_path, capsys, cut, extra_labels=(), pending=()):
+    """The gate on 19 good labels, with `cut` panos listed in store_wrong_frame.jsonl.
+    Returns (exit code, printed text, report)."""
+    good = [f"P{i}" for i in range(19)]
+    run_dir = _run(tmp_path, [(p, [_det(1000, 4000, 0.9)]) for p in good])
+    (run_dir / "store_ids.txt").write_text(
+        "".join(f"{p}\n" for p in [*good, *cut, *pending]), encoding="utf-8")
+    if cut:
+        (run_dir / "store_wrong_frame.jsonl").write_text("".join(
+            json.dumps({"pano_id": p, "reason": "jpg_wrong_frame", "confirmed": True}) + "\n"
+            for p in cut),
+            encoding="utf-8")
+    labels_path = _labels(tmp_path, [(p, 1000, 4000, AI) for p in good] +
+                          [(p, 1, 1, AI) for p in extra_labels])
+    out = tmp_path / "gate"
+    code = pg.main(["city", "--run-dir", str(run_dir), "--labels", str(labels_path),
+                    "--out", str(out)])
+    return code, capsys.readouterr().out, (out / "report.md").read_text(encoding="utf-8")
+
+
+def test_labels_on_wrong_frame_panos_are_left_out_and_counted(tmp_path, capsys):
+    """#238 (Jon, 2026-12-24): a store file that is not the whole panorama says nothing about
+    the pipeline, so its labels leave the coverage denominator and its pano is not pending. The
+    printed result and the report both say how many."""
+    code, text, report = _wrong_frame_gate(tmp_path, capsys, ["CUT1", "CUT2"],
+                                           ["CUT1", "CUT1", "CUT1", "CUT2", "CUT2", "CUT2"])
+    head = "PASS on 19 of 25 labels (6 left out, on 2 pano(s): cut-off store photos)"
+    assert code == 0 and text.startswith(f"city: {head} [coarse-cell]")
+    assert f"**Verdict: {head}**" in report.splitlines()
+    line = "left out: 6 (24.00%) of the AI labels, on 2 pano(s) whose store JPEG is not the whole panorama"
+    assert line in text and line in report.replace("Left out", "left out")
+    assert "on a pano with a usable store JPEG: 19; joinable: 19" in report
+    assert "| store JPEG is not the whole panorama (left out) | 6 |" in report
+
+
+def test_nothing_left_out_is_said_as_zero(tmp_path, capsys):
+    code, text, report = _wrong_frame_gate(tmp_path, capsys, [])
+    line = "left out: 0 (0.00%) of the AI labels, on 0 pano(s)"
+    assert code == 0 and line in text and line in report.replace("Left out", "left out")
+    assert text.startswith("city: PASS [coarse-cell]") and "**Verdict: PASS**" in report
+
+
+def test_leaving_labels_out_does_not_relax_the_other_floors(tmp_path, capsys):
+    """After the exclusion the coverage floor still counts every other label (19 of 21 is under
+    0.95), other pending panos still block, and a run with no label left has no verdict."""
+    code, text, _ = _wrong_frame_gate(tmp_path / "a", capsys, ["CUT"], ["CUT", "LOST1", "LOST2"])
+    assert code == 2 and "0.9048" in text
+    assert text.startswith("city: UNDETERMINED on 19 of 22 labels (1 left out")
+    code, text, _ = _wrong_frame_gate(tmp_path / "b", capsys, ["CUT"], ["CUT"], pending=["LATER"])
+    assert code == 2 and "1 selected pano(s) still pending" in text
+    cov = pg.coverage([{"pano_id": "CUT"}], {}, {"CUT"}, {}, {"CUT": "jpg_wrong_frame"})
+    assert (cov["pending"], cov["labels_with_jpeg"]) == (0, 0)
+    assert pg.verdict(0, 0, 0, 0, 0)[1]["reason"] == "no joinable label"
+
+
+@pytest.mark.parametrize("run, selected, skips, why", [
+    ({"P1": (W, H, [])}, {"P1"}, {}, None),                                  # in the run
+    ({}, {"OTHER"}, {}, "not selected"),
+    ({}, {"P1"}, {"P1": pg.SKIP_METADATA_UNSERVED}, f"skipped: {pg.SKIP_METADATA_UNSERVED}"),
+])
+def test_a_listed_pano_is_left_out_only_when_selected_and_unprocessed(tmp_path, run, selected, skips, why):
+    labels, _, _ = pg.load_ai_labels(_labels(tmp_path, [("P1", 1, 1, AI)]))
+    listed = {"P1": "jpg_wrong_frame"}
+    cov = pg.coverage(labels, run, selected, skips, listed)
+    assert (cov["wrong_frame_panos"], cov["wrong_frame_labels"], cov["labels_with_jpeg"]) == (0, 0, 1)
+    res = pg.join(labels, run, selected, skips, wrong_frame=listed)
+    assert res["not_in_run"] == ({why: 1} if why else {})
+
+
+def test_only_rows_the_last_pass_confirmed_and_the_store_still_shows_are_left_out(tmp_path):
+    """Anything else stays pending: a row the last pass did not confirm (or an old one that does
+    not say), and a file that is whole, unreadable or gone by the time the gate reads it."""
+    from PIL import Image
+    run_dir, store = tmp_path / "run", tmp_path / "store"
+    run_dir.mkdir()
+    store.mkdir()
+    ids = ["CUT", "UNCONFIRMED", "OLD", "WHOLE", "BROKEN", "GONE"]
+    for pid in ids[:3]:
+        Image.new("L", (13312, 6656)).save(store / f"{pid}.jpg")
+    Image.new("L", (64, 32)).save(store / "WHOLE.jpg")
+    (store / "BROKEN.jpg").write_bytes(b"no")
+    rows = [{"pano_id": p, "reason": "jpg_wrong_frame", "recorded": [16384, 8192],
+             "confirmed": p != "UNCONFIRMED"} for p in ids]
+    del rows[2]["confirmed"]
+    (run_dir / "store_wrong_frame.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows),
+                                                     encoding="utf-8")
+    (run_dir / "manifest.json").write_text(json.dumps(
+        {"pixels": {"store": str(store), "layout": "flat"}}), encoding="utf-8")
+    assert set(pg.load_wrong_frames(run_dir, pg.readable_store(run_dir))) == {"CUT"}
+    # The store is not mounted here: the last pass is all there is, and the text says so.
+    (run_dir / "manifest.json").write_text(json.dumps(
+        {"pixels": {"store": str(tmp_path / "unmounted"), "layout": "flat"}}), encoding="utf-8")
+    assert pg.readable_store(run_dir) is None
+    assert set(pg.load_wrong_frames(run_dir, None)) == {"CUT", "WHOLE", "BROKEN", "GONE"}
+    cov = {"wrong_frame_labels": 1, "wrong_frame_panos": 1, "labels": 2}
+    assert "not re-checked" in pg.left_out_text({**cov, "store_readable": False})
+    assert "not re-checked" not in pg.left_out_text({**cov, "store_readable": True})
+
+
 def test_draw_control_is_seeded_and_labeled_only(tmp_path):
     run = {f"P{i:03d}": (W, H, []) for i in range(300)}
     labels = [{"pano_id": f"P{i:03d}"} for i in range(0, 300, 2)] + [{"pano_id": "NOTRUN"}]

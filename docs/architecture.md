@@ -151,6 +151,8 @@ exactly; batched passes matched it at every detection >= 0.30, with confidence d
 and 2 of 300 panos differing only below 0.14 (a peak crossing the 0.1 storage floor, a
 plateau peak moving one heatmap row). Revisit only for a smaller input or a lighter model.
 Figure: `docs/figures/batch-size/batch_size_a40.png` (redraw with its `make_figure.py`).
+`--precision fp16` does speed the forward pass up, and is opt-in, bound per run and never mixed
+within a city: [half-precision.md](half-precision.md).
 
 **Run directories / resumability:** all per-area state lives in `runs/<name>/` —
 `results.jsonl`, the resume cache (`already_processed.txt`), `manifest.json` (geometry hash,
@@ -235,10 +237,18 @@ clustering report is unaffected either way — of the cities involved only `laur
 after the storage floor, so everywhere else the stored file has no sub-0.55 band for the tier
 to select.
 
-A city that went live at the old threshold gets the new labels as a **band**:
-`send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55` ships exactly
-`0.30 <= c < 0.55`, only on top of a campaign the record shows complete at 0.55 on the
-unchanged file, from its own sidecar (`<file>.band-0.3-0.55.submitted`), skipping records
+The labels a lower threshold adds to a city that is already live are a **band**, and **a
+current server takes none**. Since SidewalkWebpage v11.19.0 (SidewalkWebpage#5382) PS answers 409
+for a pano that already holds live AI labels of the type, so a band would insert only on the panos
+without any and never complete. `send_to_ps.py` therefore refuses a band before its first POST
+(`check_band_server`). A dry run prints the plan and says so. `--allow-band-old-server` lets one
+through to a server confirmed to be older; the band's record entry keeps it as
+`old_server_override`, and every other guard below still applies. `--ignore-submission-guard` does
+not lift this refusal.
+
+On such an older server, `send_to_ps.py <file> --min-confidence 0.30 --max-confidence 0.55
+--allow-band-old-server` ships exactly `0.30 <= c < 0.55`, only on top of a
+campaign the record shows complete at 0.55 on the unchanged file, from its own sidecar (`<file>.band-0.3-0.55.submitted`), skipping records
 with nothing in the band (the server already holds them as checked); the record gains
 `bands` per endpoint and the endpoint's `min_confidence` drops once the band covers the
 file. The guard refuses a band that could insert a label twice, and every refusal below is
@@ -265,8 +275,8 @@ may actually ship from (`results.band.jsonl`): the new record where the pano rep
 **old** record where it did not, so those panos have an empty band and are never POSTed. It
 asserts, against what it wrote, that the file's labels at the server's tier are exactly the
 live ones, and derives `results.band.jsonl.submission.json` from the old campaign — which is
-what lets the ordinary band guard pass with **no override**. Ship from `results.band.jsonl`,
-never from `results.f01.jsonl`.
+what lets the band's record guards pass without `--ignore-submission-guard`. Ship from
+`results.band.jsonl`, never from `results.f01.jsonl`.
 
 `--verify` also prints a **coarse-cell diagnostic** (#111): for every pano whose pixel keys
 differ, how old and new keys pair one-to-one within +/-1 coarse heatmap cell (same cell, 3<->4
@@ -384,6 +394,67 @@ now takes PS's roll sign** (positive lowers the camera's right axis — the oppo
 roll quoted from earlier has the other sign); `fuse_sites` has `--apply-pose road` (default still flat); and
 `backfill_metadata.py --pose` fills old files. The in-place backfill of submitted files and the pano-only
 push to PS are deliberately manual (see the backfill command block).
+
+**Extent fusion (`ground_grid.py`)** — shared by the Crosswalk and NoSidewalk work (designed 2026-12-12 by the
+two sessions, approved by Jon). Point fusion above fits a curb ramp, which every view sees as one point. It does
+not fit a 10–15 m crossing band, where each view aims at a different part of the paint: on the Richmond and
+Petersburg count pages every lost crossing was a grouping loss, not a detector miss. Nor does it fit a block face
+where the sidewalk ends partway, which a single answer per side turns into "present". `ground_grid.py` (numpy plus
+`geo`, no second geodesy) puts every view's evidence on the ground and accumulates it in a dense local grid,
+1 m cells by default, in overlapping 400 m tiles:
+
+- **Layers.** `observed` (some view looked at the cell and could have seen the label), `evidence[channel]`
+  (named channels sharing one `observed`: `crosswalk_paint`, `sidewalk_present`, later `worn_path`), `n_panos`
+  and `support[channel]`. Readouts use `evidence / observed`. Counting views that looked and saw nothing is what
+  fades a look-alike seen from one angle, and what tells NoSidewalk's "absent" from "never seen".
+- **Inputs.** `footprint_from_mask` (per-pixel probabilities over the equirect, or a scalar),
+  `footprint_from_points` (detector peaks, optionally smeared along an axis, plus the pano's visible ground as
+  observation) and `footprint_from_view` (one value over a perspective view's ground, for per-view
+  classifiers). Samples are uniform on the ground, raycast by `geo.detection_ground_point` (flat, pose not
+  applied), and splatted as Gaussians with geo's along/cross sigmas, so far views blur. The rig mask and a range
+  gate remove ground from observation entirely.
+- **Combination.** Max over samples within a view. Within a pano, each cell takes the view with the highest
+  `observed` together with that view's channels, never a per-layer max, which would pair one view's evidence
+  with another's observation. Panos add, so one pano's many views cannot outvote other panos. Weights are never
+  normalised away, and each pano's capture date is kept for newest-wins readouts.
+- **Reference geometry.** `RefSegments` (OSM or inventory polylines) gives, vectorised over a grid, the segment,
+  along-segment `s` (global to the segment), side, signed offset `d` and road direction. `side_profiles` stitches
+  tiles into one 1-D profile per (segment, side), counting each tile's core only.
+- **Crosswalk readout.** `readout_crossings`: cells at or above a ratio, with support from at least two panos
+  (or one strong one), form 4-connected bands. A band spanning two road legs is split by nearest segment. Each
+  band becomes one crossing: an evidence-weighted centroid, principal axis and length, and a PS hand-off pixel in
+  the nearest supporting pano (`geo.ground_point_to_pano`). PS's own 10 m server clustering is not changed.
+- **NoSidewalk readout** (`side_intervals.py`, #220). The teacher checks (PR #230, PR #231) found per-view
+  answers right but per-face pooling wrong on partial sides, so NoSidewalk reads *intervals*. Per
+  `side_profiles` bin over the 3-10 m strip: unobserved (or seen by fewer than `min_n_panos`) is unknown, never
+  absent; an observed bin is absent when its `sidewalk_present` ratio (evidence / observed over the bin's cells,
+  pooled over panos) is under `tau` by more than `RATIO_TIE_EPS` = 1e-12 (`ratio_is_absent`; a ratio equal to
+  `tau` is present, so float rounding cannot decide one: 0.28 is one of Sonnet's answer levels, PR #234). `tau` = 0.28 is borrowed from PR #230's Seattle Sonnet 5.5 *face-level*
+  tau (`threshold_for_recall` at 0.67 on dev faces scored by q75 over >= 2 views, absent at score <= tau), so
+  here it is applied to a different statistic; Columbus's own dev tau matched it, Laurens' was 0.88 (recall
+  0.594 at 0.28, PR #231). Provisional and untuned. Absent runs merge across gaps of up to 5 m of anything, but
+  only when each of the two runs next to the gap holds at least `min_merge_share` (0.5, provisional) of (its
+  absent metres + the gap's observed metres). Each gap is judged on its two neighbours alone, so the result does
+  not depend on the segment's vertex order, and scattered blips never chain into a mostly-present interval;
+  an interval needs at least 10 m of *absent* bins. At exactly half the rule still merges: 1 m absent / 1 m
+  present alternating reads as one interval with a mean ratio near 0.5. Unobserved gap bins do not count against
+  a merge, so an interval over sparse views can be mostly unknown: read its `observed_m`. Each interval gets `s0`/`s1`, `observed_m`, `absent_m`, ground endpoints on the strip,
+  an `anchor_s` (the absent bin nearest its middle) and a PS hand-off pixel at that anchor. Hand-off candidates
+  are only the panos that observed a cell of the anchor bin (`PanoRecord.observed_cells`, recorded by
+  `add_pano`); one whose own answer there was absent (own evidence / observed below `tau`) wins, then the newest
+  capture (a sidewalk may have been built since), then the nearest, within 15 m. The hand-off reports
+  `own_absent`; it is False when only observers that did not answer absent are in range. `ground_grid.strip_cells`
+  is the one cell selection both `side_profiles` and the hand-off use. Whether recency should also enter the evidence is open (PR 233).
+  Each side gets a verdict: `unobserved` (under half its profile observed), `absent` (absent is at least 80% of
+  observed length: the full/partial tier of PR #231's `docs/nosidewalk-claude-rural.md`), `partial` or
+  `present`. An `absent` side always has an interval (`from_verdict` when no run met the rules); an
+  `unobserved` side may carry intervals, each judged on its own bins. Profile end bins pool the cells beyond the
+  segment's ends (`side_profiles` clamps `s`), so `s1` can pass the segment's length by up to a bin. Defaults
+  are untuned; changing one needs a pre-registered test.
+
+Not yet wired into a script or into `send_to_ps.py`. The Phase A crosswalk test (s4 point peaks smeared along the
+road axis, scored on the count pages and inventory polygons against point fusion) is pre-registered before any
+scoring. Tests: `tests/test_ground_grid.py`, `tests/test_side_intervals.py`.
 
 **GSV depth (`depth.py`, `scripts/harvest_depth.py`)** — issues #40/#41. `depth.py` (repo
 root, stdlib-only like `geo.py`) parses GSV's depth payload, which is **not a raster**: it
@@ -544,6 +615,22 @@ present, `null` for legacy records. Places, artworks, neighbors, street names, a
 building levels stay JSONL-only. Mapillary/Panoramax blobs go unchanged.
 `check_source_metadata_size` refuses an over-cap record before its POST (not sidecar'd).
 
+**The server refuses most duplicates too.** Since SidewalkWebpage v11.19.0 (SidewalkWebpage#5382) a
+submission with labels gets a 409, and nothing is written, when the pano already holds live AI
+labels of that type. The body carries `pano_id`, `label_type` and `existing_label_count`.
+This is not a lock: by the server's own comment, two first submissions of a pano that overlap in
+time can both count zero live labels, and then both are inserted.
+`send_to_project_sidewalk` treats a 409 as sent only when an earlier attempt of the same call got
+no clear answer (read timeout, dropped connection, a proxy's 5xx; not a connection never made
+(connect timeout, refused, failed name lookup, to PS or to a proxy), nor a TLS error, nor PS's own
+500, which keeps nothing) and the body matches the pano, type and label count just sent:
+that attempt is taken as saved. Any other 409 is an error for that line. A band never uses that rule, because the pano's base labels alone can match the count. A **band** adds
+labels to panos that already hold some, so the server would refuse it pano by pano. It is refused
+here before the first POST, and under `--allow-band-old-server` the first 409 stops the run.
+PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent that way would delete the higher-confidence labels it was meant to sit beside. The labeler never
+sends the flag. The local guards below still matter: they catch a wrong file before any POST, and
+a pano whose labels were all deleted by hand is not protected by the 409.
+
 Resume state is a `<file>.submitted` sidecar of **line numbers**, which silently stops
 describing the campaign if the JSONL is edited, if the sidecar is lost (deleted, or a run
 moved to a second machine), or if the same file is pointed at a second server — the first
@@ -564,6 +651,51 @@ aside", never delete. `--ignore-submission-guard` overrides all of it, for a cas
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.
+A pano on two lines of one file would go out twice, so `check_repeated_panos` refuses an unsent
+line whose pano an earlier line already has (per type, and in a band's own sidecar). A started
+campaign finishes by marking the extra copies done in the sidecar by hand, as the message says.
+A run that then has nothing to send still brings the record up to date with the sidecar (each
+band's and type's own send times unchanged), if the record already names that endpoint. Such files came from a resume that
+read only `already_processed.txt`: `main.resume_ids` (also in `detect_from_store.py` and
+`reinfer.py`) counts the panos in the results file too, and ends or cuts a last line that a kill
+left without its newline.
+
+**The line in flight.** Before each POST the line's number goes into the sidecar as `12?`,
+synced to disk (`append_to_sidecar`; written as `???` first, so that no part of a cut-short mark
+reads as a number). The POST then has one of three outcomes:
+
+- saved: the `?` is overwritten with a newline, which needs no new space (`settle`);
+- certainly not saved (a 4xx, PS's own failed-write 500, a connection that was never made): the
+  mark is removed and the run goes on;
+- unknown (`OutcomeUnknown`: no attempt was answered clearly and one may have been saved; or any
+  other error): the mark stays and the run stops. So a server outage in the middle of a POST
+  stops the run; a server that refuses every connection does not.
+
+Not covered: a server older than v11.19.0 can still get a pano twice inside one send, when an
+attempt is saved, its answer is lost, and the retry is saved too. A newer one answers the retry
+with a 409, which is read as saved.
+
+A full disk therefore stops the run before anything is sent, and after a failed write, a kill,
+a Ctrl-C or an unknown outcome the mark names the one line that may be live.
+`check_sidecar_settled` then refuses, names the line, its pano, the label type (and band) and
+how many labels to look for on the server, and says what to write; `--ignore-submission-guard`
+does not cover it. It refuses any other line that is not a number too, such as a last `12`
+with no newline, which may be the start of `123`. Older code fails on a mark instead of
+skipping it, and a finished sidecar holds only numbers. The record counts a line once its mark
+is settled, and is written at the end; if it cannot be, its text is printed to be saved by
+hand. Beside another recorded server, lines the record does not have yet are refused until a
+person says whose they are (`UnclaimedLines`, always the last refusal of that guard). The
+other server's: move the sidecar aside. This server's: leave it, and pass
+`--ignore-submission-guard` on one run. That run sends only the rest and credits the lines in
+the record, also when nothing is left to send. The entry's `credited_by_hand` then says which
+count (`types.<T>.submitted_lines`, `bands.<key>.submitted_lines`) went from what to what, and
+when. An entry that had no send time gets that run's, the latest its lines can have been sent.
+If the override was wrong, the run's output says how to undo it before the next run: keep in the
+sidecar only the line numbers that did go to this server (those the run itself sent are the last
+ones), and set the count to how many are left. A band's entry also needs the endpoint's
+`min_confidence` and `labels_submitted` set back to the printed values. Moving the
+sidecar aside instead can send live lines again.
+
 The one changed hash that **resumes** instead is a **pure append** (#59): a gap-fill (#32)
 adds panos to the end of an already-submitted `results.jsonl`, and every recorded line keeps
 the number the sidecar holds for it. `append_check` proves that byte-for-byte — the record's
@@ -635,15 +767,19 @@ verdicts differ anywhere in the lines the file had at the last record write, sen
 of image cards to rate. Pages open from disk, where ES module imports do not load, so the JS,
 the template and PS's `PanoImageAdjustments` (vendored byte for byte in `scripts/vendor/`,
 pinned by sha256) are inlined at build time. Python renders the cards: every string is
-escaped except `intro_html` and the optional `reference_html` (a collapsible section, open by
-default), placeholders are filled in one pass, and the embedded JSON
+escaped except three trusted HTML inputs, `intro_html`, the optional `reference_html` (a
+collapsible section, open by default) and a card's optional `aside_html` (the minimap of #220's stretch sheet,
+PR #236); placeholders are filled in one pass, and the embedded JSON
 escapes `<`. A card's `id` is the item's identity (a pano id, say), `[A-Za-z0-9_.:-]+`; the
 JS finds elements only by `getElementById` and `dataset`, never by a selector built from an id.
 
 **Storage.** `reviewsheet:<sheet>:<items_sha>` holds `{cards: {id: {verdict, note,
 looked_around, adjust?}}, review_notes: {summary}}`; later versions may only add fields.
-`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex, and cannot be supplied by
-the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
+`items_sha` is sha256 over the sorted ids in compact JSON, 16 hex. A sheet may pass a `bind`
+string, mixed into the hash with the ids, so ratings made under one rater, rubric or image set
+never load into a page built on another (#220's stretch sheet binds the rater, the rubric's
+sha256, `cards.json`'s and `images.sha256`'s; not the commit, so a page rebuilt after a code
+fix keeps its ratings). The hash itself cannot be supplied by the caller. A change is resolved to an absolute action (a click on the chosen verdict becomes
 a clear, against what the rater sees) and queued; every save replays the queue on the stored
 value, so two tabs keep each other's cards, and the queue clears only when a write succeeds.
 After a failed save nothing unsaved is lost: the next change, another tab's storage event and a
@@ -666,11 +802,13 @@ clicking the chosen one again clears it, and rating by click never moves focus. 
 verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
 the zoom view and Esc closes it. A digit acts only on the card holding focus or the zoom view's
 card, never a remembered one, so it cannot change a hidden card; clicking anywhere in a card
-focuses it. Keys are ignored in text entry, with modifiers, on repeat and when shortcuts are
-off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
-digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
-and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
-siblings of the viewer element, so their keys never reach Pannellum. With `level_grid` a
+focuses it. The zoom view's close steps run as soon as it shuts, not on the browser's later close
+event, so a digit pressed straight after Esc cannot re-rate the card that opened it. Keys are
+ignored in text entry, with modifiers, on repeat and when shortcuts are off. Hide decided acts at
+pass boundaries (box ticked, Next undecided, a digit advance), never on a mouse rating. The zoom
+view shows the enlarged card image at once and swaps in the look-around when Pannellum and the
+pano file have loaded; its controls are siblings of the viewer element, so their keys never reach
+Pannellum. With `level_grid` a
 CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
 look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
 wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are
@@ -680,7 +818,20 @@ undecided) with no button pressed, and export it unchanged (review N7). With `ve
 every read of stored or earlier work maps old values to new, the card keeps `verdict_was` until
 it is rated again, and the export carries the map as `verdict_aliases`; the storage key is
 unchanged, because it hashes item ids, not verdicts. The reference section folds away on load
-once there is saved work. Not modelled: prefill from
+once there is saved work.
+
+**Several photos per card (#220).** A card may give `views` (photos, each with alt, caption, and
+optional look-around yaw and pitch, marks and pins) instead of one image, plus `aside_html`. Each
+photo is a button with a numbered badge, its caption tied by `aria-describedby`; marks are a
+static SVG overlay (`aria-hidden`; a dark `rs-mk-case` under a coloured `rs-mk-top` layer per
+polyline, so they read on any ground), toggled by Show marks or `m`. The zoom view opens on the
+photo clicked, `[` and `]` step through the photos (held at the ends), and with `look_on_demand`
+the look-around loads only on Look around or `L` (Shift or not; named as a capital L because a
+lower-case l reads as the digit 1). Pins are Pannellum hot spots drawn as always-visible text
+labels. A step or the look toggle keeps focus on the control used; closing returns focus to the
+photo that opened the view; on a look-on-demand sheet focus goes to the zoom heading until a
+look-around is loaded. A sheet that passes none of these options gets the page it had before.
+Not modelled: prefill from
 an export, rater identity or timing, per-kind verdict sets (RampNet's crosswalk sheets).
 
 **Tilt sheet (#223).** `scripts/tilt_review_sheet.py`, a binary fallen-rig check (looks fine /
@@ -764,8 +915,11 @@ flags them, since the strip shows that rig level. Commands: [commands.md](comman
 
 ## Multiple label types (#168)
 
-The plumbing for more than one detector (Planning#36). Two specs exist: CurbRamp and
-**Crosswalk** (RampNet#274's `crosswalk_s4`, below). NoCurbRamp is not here yet (draft PR #177).
+The plumbing for more than one detector (Planning#36). Three specs exist: CurbRamp,
+**Crosswalk** (RampNet#274's `crosswalk_s4`, below) and **CurbRampDINOv3**, a second detector of
+PS's CurbRamp type for new Mapillary and Panoramax towns, sent at 0.35
+([dinov3-curb-ramp.md](dinov3-curb-ramp.md)). Its registry key is not a PS label type, so anything
+naming a type to PS uses `registry.ps_label_type`; `parse_types` refuses it beside CurbRamp. NoCurbRamp is not here yet (draft PR #177).
 
 - **Registry** (`detectors/registry.py`, torch-free): `DetectorSpec(label_type, module, cls,
   storage_floor, operational_confidence, benchmark_confidence, mask_rig, border='exclude',
