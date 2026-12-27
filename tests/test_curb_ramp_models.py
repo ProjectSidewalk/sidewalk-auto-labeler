@@ -335,9 +335,9 @@ ELSEWHERE = 'https://sidewalk-elsewhere.org/x'
 
 
 def test_an_unknown_type_sent_to_this_host_stops_every_model():
-    record = {'label_types': ['NoCurbRamp'], 'endpoints': {HOST: {}}}
+    record = {'label_types': ['Bollard'], 'endpoints': {HOST: {}}}
     for model, hosts in ((RAMP, {}), (DINO, None)):
-        with pytest.raises(ValueError, match="r.json.*'NoCurbRamp'.*out of date"):
+        with pytest.raises(ValueError, match="r.json.*'Bollard'.*out of date"):
             check(HOST, [model], {'r.json': record}, hosts=hosts)
 
 

@@ -1,0 +1,438 @@
+"""Rule D2 (#169): curb_placement.py and scripts/nocurbramp_place.py on drawn streets whose curb is
+known, then build -> draw -> place -> export -> send_to_ps with the POST stubbed. CPU only, no
+network, no torch: the panoramas are painted one grey per class and the segmenter reads it back."""
+import csv
+import json
+import math
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+from PIL import Image
+
+import corner_inventory as ci
+import corner_labels as cl
+import curb_placement as cp
+import footway_segmentation as fs
+import geo
+import nocurbramp_place as npl
+import presend_guards
+import send_to_ps
+from test_corner_labels import at, block, corner, unit
+
+CENTRE = {'lat': at(0, 0)[0], 'lng': at(0, 0)[1]}
+NE = {'start_deg': 0.0, 'width_deg': 90.0}
+LABEL = at(6.5, 6.5)                 # the map's label point, on the bisector of the NE corner
+URL = 'https://ps.example/ai/submitLabelsOnPano'
+
+
+def street(e, n, curb=5.0, corner_curb=cp.CURB, walk=True):
+    """Grid codes at (e, n): two crossing streets, half-width `curb`, a 0.3 m curb, a 2 m walk."""
+    out = np.minimum(np.abs(e), np.abs(n)) - curb      # metres behind the curb's face
+    codes = np.full(np.shape(e), cp.OTHER_GROUND)
+    if walk:
+        codes[out < 2.3] = cp.WALK
+    codes[out < 0.3] = corner_curb
+    codes[out < 0] = cp.ROAD
+    return codes
+
+
+def pano_codes(pano, x, y, world):
+    """Grid codes of `world` along the pano's rays; UNSEEN above the horizon or past 60 m."""
+    e0, n0 = geo.LocalFrame(CENTRE['lat'], CENTRE['lng']).to_enu(pano['lat'], pano['lng'])
+    dip = np.maximum((np.asarray(y) - 0.5) * math.pi, 1e-6)
+    rng, az = cp.CAMERA_HEIGHT_M / np.tan(dip), np.radians(pano['heading'] + (x - 0.5) * 360.0)
+    codes = world(e0 + rng * np.sin(az), n0 + rng * np.cos(az))
+    return np.where(rng < 60.0, codes, cp.UNSEEN)
+
+
+def camera(heading, e=0.0, n=0.0):
+    lat, lng = at(e, n)
+    return {'lat': lat, 'lng': lng, 'heading': heading}
+
+
+def view(pano, world, towards=at(8.5, 8.5)):
+    x = npl.view_centre(pano, *towards)
+    px, py = fs.tile_pixel_to_equirect(cp.view_heading_deg(x), cp.VIEW_PITCH_DEG, cp.VIEW_PX,
+                                       cp.VIEW_FOV_DEG)
+    return cp.View(pano, x, pano_codes(pano, px, py, world))
+
+
+def place(*views, label=LABEL, sector=NE):
+    return cp.place(views, *label, CENTRE, sector)
+
+
+def ground(lat, lng):
+    return geo.LocalFrame(CENTRE['lat'], CENTRE['lng']).to_enu(lat, lng)
+
+
+# ----------------------------------------------------------------- where the label lands
+
+@pytest.mark.parametrize('heading', [0.0, 45.0, 137.0, 225.0, 226.5, 300.0])
+@pytest.mark.parametrize('e, n', [(0.0, 0.0), (-3.0, 2.0), (2.0, -4.0)])
+def test_the_label_lands_on_the_curb_from_any_camera(heading, e, n):
+    """The view is pitched 25 degrees down. At heading 225 the corner is behind the car, so its
+    view and the ground grid cross the panorama's seam; the dot must not move."""
+    pano = camera(heading, e, n)
+    spot, why = place(view(pano, street))
+    assert why is None
+    ge, gn = ground(spot.lat, spot.lng)
+    behind_face = min(ge, gn) - 5.0
+    assert 0.0 <= behind_face <= 0.6         # from the curb's face to 0.3 m behind the curb
+    # The pixel is that ground point, for the projection every label of this rule uses.
+    back = cl.project(pano, spot.lat, spot.lng)
+    assert (back.x_norm - spot.x + 0.5) % 1.0 - 0.5 == pytest.approx(0, abs=1e-5)
+    assert back.y_norm == pytest.approx(spot.y, abs=1e-5)
+    assert 0.0 <= spot.x < 1.0 and spot.moved_m <= cp.MAX_MOVE_M
+
+
+def test_the_seam_case_really_crosses_the_seam():
+    _, x, _ = cp.ground_grid(view(camera(225.0), street), *LABEL)
+    assert x.min() < 0.01 and x.max() > 0.99
+
+
+def test_a_nearer_driveway_cut_loses_to_a_full_curb_and_never_carries_a_label():
+    def cut_near_the_corner(e, n):
+        codes = street(e, n)
+        codes[(codes == cp.CURB) & (np.hypot(e - 5, n - 5) < 3.0)] = cp.CUT
+        return codes
+    pano = camera(0.0)
+    spot, _ = place(view(pano, cut_near_the_corner))
+    ge, gn = ground(spot.lat, spot.lng)
+    assert math.hypot(ge - 5, gn - 5) > 2.5 and 0.0 <= min(ge, gn) - 5.0 <= 0.6
+    assert place(view(pano, lambda e, n: street(e, n, corner_curb=cp.CUT))) == (None, 'no_full_curb')
+
+
+def test_a_corner_without_a_curb_gets_no_label():
+    pano = camera(0.0)
+    for nothing in (cp.OTHER_GROUND, cp.WALK):
+        assert place(view(pano, lambda e, n: street(e, n, corner_curb=nothing))) == (
+            None, 'no_full_curb')
+    grass = view(pano, lambda e, n: np.full(np.shape(e), cp.OTHER_GROUND))
+    assert place(grass) == (None, 'no_usable_view')
+    assert place() == (None, 'no_usable_view')
+
+
+def test_a_curb_too_far_from_the_label_point_is_not_this_corners():
+    pano = camera(0.0)
+    assert place(view(pano, lambda e, n: street(e, n, curb=1.5)), label=at(9, 9)) == (
+        None, 'no_usable_view')
+    spot, _ = place(view(pano, lambda e, n: street(e, n, curb=3.5)), label=at(9, 9))
+    assert spot.moved_m == pytest.approx(5.5, abs=0.4)
+
+
+def test_a_thin_median_is_not_the_edge():
+    def with_median(e, n):
+        codes = street(e, n)
+        codes[(np.abs(e - 2.0) < 0.4) & (n > 0)] = cp.CURB
+        return codes
+    spot, _ = place(view(camera(0.0), with_median), label=at(3.0, 9.0))
+    assert ground(spot.lat, spot.lng)[0] >= 5.0
+
+
+def test_a_hidden_curb_goes_to_the_next_view_which_is_read_only_then():
+    van = lambda e, n: np.where(np.hypot(e - 5.5, n - 5.5) < 4.0, cp.UNSEEN, street(e, n))  # noqa: E731
+    clear, hidden = view(camera(0.0), street), view(camera(0.0), van)
+    assert place(hidden) == (None, 'no_usable_view')
+    spot, _ = place(hidden, clear)
+    assert spot.view == 1
+
+    def views():
+        yield clear
+        raise AssertionError('a second view was segmented for nothing')
+    assert cp.place(views(), *LABEL, CENTRE, NE)[0].view == 0
+
+
+def test_the_first_usable_view_decides():
+    """A clear driveway cut in the first view is an answer: a later view does not overrule it."""
+    cut = view(camera(0.0), lambda e, n: street(e, n, corner_curb=cp.CUT))
+    assert place(cut, view(camera(0.0), street)) == (None, 'no_full_curb')
+
+
+def test_the_sidewalk_screen(monkeypatch):
+    pano = camera(0.0)
+    assert place(view(pano, lambda e, n: street(e, n, walk=False))) == (None, 'no_sidewalk_seen')
+    v = view(pano, street)
+    seen = round(cp.walk_area_m2(cp.ground_grid(v, *LABEL)[0]), 2)
+    assert seen > cp.MIN_WALK_M2
+    monkeypatch.setattr(cp, 'MIN_WALK_M2', seen)
+    assert place(v)[0].walk_m2 == seen
+    monkeypatch.setattr(cp, 'MIN_WALK_M2', seen + 0.01)
+    assert place(v) == (None, 'no_sidewalk_seen')
+
+
+def test_a_label_never_leaves_its_corners_sector():
+    v = view(camera(0.0), street)
+    assert place(v, sector={'start_deg': 300.0, 'width_deg': 110.0})[0]      # through north
+    assert place(v, sector={'start_deg': 90.0, 'width_deg': 90.0}) == (None, 'off_sector')
+    assert place(v, sector={'start_deg': 270.0, 'width_deg': 90.0}) == (None, 'off_sector')
+
+
+def test_a_renamed_segmenter_class_is_refused():
+    names = dict(enumerate(cp.CLASS_CODES))
+    cp.code_table(names)
+    with pytest.raises(ValueError, match='Curb Cut'):
+        cp.code_table({i: n for i, n in names.items() if n != 'Curb Cut'})
+
+
+# ------------------------------------------------------------------- build to send, on files
+
+IDS = {cp.UNSEEN: 'Car', cp.ROAD: 'Road', cp.CURB: 'Curb', cp.CUT: 'Curb Cut', cp.WALK: 'Sidewalk',
+       cp.OTHER_GROUND: 'Terrain'}
+NAMES = {**IDS, **{10 + i: n for i, n in enumerate(sorted(set(cp.CLASS_CODES) - set(IDS.values())))}}
+
+
+class GreyReader:
+    """A segmenter for painted panoramas: grey 40 * code -> class id `code`."""
+    id2label, calls = NAMES, 0
+
+    def __call__(self, image):
+        GreyReader.calls += 1
+        return np.rint(image[..., 0] / 40.0).astype(np.uint8)
+
+
+def paint(path, pano, world):
+    w = 2048
+    x, y = np.meshgrid((np.arange(w) + 0.5) / w, (np.arange(w // 2) + 0.5) / (w // 2))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray((pano_codes(pano, x, y, world) * 40).astype(np.uint8)).save(path, quality=95)
+
+
+@pytest.fixture
+def city(tmp_path, monkeypatch):
+    """Three intersections 1 km apart (a, b, c), two missing-ramp corners at a and one at b and c.
+    Panos Pa0, Pa1 (older), Pb0, Pc0. b's only pano shows no curb."""
+    monkeypatch.setattr(npl, 'SOURCE_W', 2048)
+    monkeypatch.setattr(cl, 'tool_version', lambda: {'file': 'x', 'git_sha': 'b' * 40, 'dirty': False})
+    GreyReader.calls = 0
+    run, store, records, units = tmp_path / 'run', tmp_path / 'store', [], []
+    for k, (name, heading) in enumerate((('a', 225.0), ('b', 0.0), ('c', 90.0))):
+        lat0, lng0 = at(1000.0 * k, 0)
+        frame = geo.LocalFrame(lat0, lng0)
+        pids = [f'P{name}0', f'P{name}1'] if name == 'a' else [f'P{name}0']
+        for i, pid in enumerate(pids):
+            lat, lng = frame.to_latlng(-1.0 * i, 0.0)
+            pano = {'lat': lat, 'lng': lng, 'heading': heading}
+            b = dict(block(pid, heading=heading), lat=lat, lng=lng,
+                     capture_date=('2023-05', '2014-01')[i])
+            records.append({'detections': [], 'label_type': 'CurbRamp', 'pano': b})
+            world = ((lambda e, n: np.full(np.shape(e), cp.OTHER_GROUND)) if name == 'b' else street)
+            # `street` is drawn about CENTRE; paint in this unit's own frame
+            local = camera(heading, -1.0 * i, 0.0)
+            paint(store / pid[:2] / f'{pid}.jpg', local, world)
+        corners = []
+        for c in range(2 if name == 'a' else 1):
+            q = math.radians(90.0 * c + 45.0)
+            d = corner(c, 0, 0, panos=pids)
+            d['lat'], d['lng'] = frame.to_latlng(12 * math.sin(q), 12 * math.cos(q))
+            d.update(start_deg=90.0 * c, width_deg=90.0, site_ids=[7])
+            corners.append(d)
+        units.append(unit(corners, name=f'city:res:{name}', lat=lat0, lng=lng0))
+    ci.write_jsonl_lf(run / 'results.jsonl', records)
+    # One fused site, 9.6 m from every unit it is assigned to would need one each: give each its own.
+    sites = []
+    for k, u in enumerate(units):
+        s = geo.LocalFrame(u['lat'], u['lng']).to_latlng(9.6, 0)
+        sites.append({'site_id': 100 + k, 'lat': s[0], 'lng': s[1], 'n_operational': 1,
+                      'members': [{'pano_id': 'Pa0', 'confidence': 0.9}]})
+        for c in u['corners']:
+            c['site_ids'] = [100 + k]
+    ci.write_jsonl_lf(run / 'sites.jsonl', sites)
+    (run / 'sites_meta.json').write_text(json.dumps({'params': {'min_confidence': 0.3}}))
+    ci.write_jsonl_lf(tmp_path / 'corners_full.jsonl', units)
+    build = tmp_path / 'build'
+    cl.main(['build', '--city', 'testcity', '--na-read', 'discount', '--corners',
+             str(tmp_path / 'corners_full.jsonl'), '--run-dir', str(run), '--out', str(build)])
+    return SimpleNamespace(build=build, store=store, work=tmp_path / 'work', tmp=tmp_path)
+
+
+def run_place(city, *extra, segmenter=GreyReader):
+    a = SimpleNamespace(dir=str(city.build), panos=str(city.store), work=str(city.work), order=None,
+                        labels=None, skip_missing=False, device='cpu', download_model=False,
+                        allow_dirty=False)
+    for k, v in extra:
+        setattr(a, k, v)
+    npl.cmd_place(a, segmenter=segmenter)
+    return (ci.read_jsonl(city.build / 'proposals.placed.jsonl'),
+            json.loads((city.build / 'proposals.placed.json').read_text()),
+            {r['key']: r['reason'] for r in csv.DictReader(open(city.build / 'unplaced.csv'))})
+
+
+def export(city, name='results.jsonl'):
+    out = city.tmp / name
+    cl.main(['export', '--dir', str(city.build), '--proposals',
+             str(city.build / 'proposals.placed.jsonl'), '--out', str(out)])
+    return out
+
+
+def fake_post(monkeypatch):
+    sent, ok = [], SimpleNamespace(status_code=200, ok=True, text='')
+    monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk',
+                        lambda payload, url, key=None: sent.append(payload) or ok)
+    return sent
+
+
+def test_from_panorama_files_to_sent_labels(city, monkeypatch):
+    placed, rec, reasons = run_place(city)
+    assert [p['key'] for p in placed] == ['city:res:a#0', 'city:res:a#1', 'city:res:c#0']
+    assert reasons == {'city:res:b#0': 'no_usable_view'} and rec['labels_by_view'] == {'1': 3}
+    before = {p['key']: p for p in ci.read_jsonl(city.build / 'proposals.jsonl')}
+    for p in placed:
+        assert (p['x_normalized'], p['y_normalized']) != (
+            before[p['key']]['x_normalized'], before[p['key']]['y_normalized'])
+        assert p['label_point'] == before[p['key']]['label_point']
+
+    out = export(city)
+    lines = ci.read_jsonl(out)
+    assert [(x['pano']['panorama_id'], len(x['detections'])) for x in lines] == [('Pa0', 2), ('Pc0', 1)]
+    assert lines[0]['models']['NoCurbRamp']['model_id'] == 'corner-rule@' + 'b' * 12
+    assert lines[0]['models']['NoCurbRamp']['model_training_date'] == '12-23-2026'
+
+    sent = fake_post(monkeypatch)
+    before = sorted(p.name for p in city.tmp.iterdir())
+    assert presend_guards.ask_guards(out, URL) == ('would send', '')
+    assert sent == [] and sorted(p.name for p in city.tmp.iterdir()) == before
+    send_to_ps.process_jsonl_file(str(out), URL, dry_run=True)
+    assert sent == []
+    send_to_ps.process_jsonl_file(str(out), URL)
+    assert [(s['label_type'], s['pano']['pano_id'], len(s['labels'])) for s in sent] == [
+        ('NoCurbRamp', 'Pa0', 2), ('NoCurbRamp', 'Pc0', 1)]
+    # What the server gets is the placed pixel, on the pano's own size.
+    for s in sent:
+        want = [(round(p['x_normalized'] * p['pano']['width']) % p['pano']['width'],
+                 round(p['y_normalized'] * p['pano']['height']))
+                for p in placed if p['pano']['pano_id'] == s['pano']['pano_id']]
+        assert [(q['pano_x'], q['pano_y']) for q in s['labels']] == want
+
+
+def test_a_pilot_is_never_sent_twice(city, monkeypatch):
+    run_place(city)
+    out = export(city)
+    sent = fake_post(monkeypatch)
+    send_to_ps.process_jsonl_file(str(out), URL, limit=1)
+    send_to_ps.process_jsonl_file(str(out), URL)              # resumes with the second line
+    send_to_ps.process_jsonl_file(str(out), URL)              # nothing left
+    assert [s['pano']['pano_id'] for s in sent] == ['Pa0', 'Pc0']
+    assert presend_guards.ask_guards(out, URL)[0] == 'nothing left to send'
+    # The same file rebuilt with other labels, under the same name: refused, not resent.
+    out.write_text(out.read_text().replace('"rank": 1', '"rank": 9'))
+    with pytest.raises(ValueError):
+        send_to_ps.process_jsonl_file(str(out), URL)
+    assert len(sent) == 2
+    assert presend_guards.ask_guards(out, URL)[0] == 'refused'
+    # A lost sidecar beside a finished record is refused too.
+    out.write_text(out.read_text().replace('"rank": 9', '"rank": 1'))
+    (city.tmp / 'results.jsonl.submitted').unlink()
+    with pytest.raises(ValueError):
+        send_to_ps.process_jsonl_file(str(out), URL)
+    assert len(sent) == 2
+
+
+def test_the_draw_leaves_out_used_corners_and_sent_panos(city):
+    units, panos, out = city.tmp / 'units.txt', city.tmp / 'panos.txt', city.tmp / 'order.csv'
+    units.write_text('# rated\ncity:res:b  # by Jon\n\n')
+    panos.write_text('Pc0\n')
+
+    def drawn(*extra):
+        npl.main(['draw', '--dir', str(city.build), '--out', str(out), *extra])
+        return [r['key'] for r in csv.DictReader(open(out))]
+    everything = drawn()
+    assert len(everything) == 3 and len({k.split('#')[0] for k in everything}) == 3
+    assert everything == drawn() and {tuple(drawn('--seed', str(s))) for s in range(8)} != {
+        tuple(everything)}
+    left = drawn('--exclude-units', str(units), '--exclude-panos', str(panos))
+    assert [k.split('#')[0] for k in left] == ['city:res:a']
+    # A pilot without downloads: c's panorama is not on disk, so c is not drawn.
+    (city.store / 'Pc' / 'Pc0.jpg').unlink()
+    assert {k.split('#')[0] for k in drawn('--on-disk', str(city.store))} == {
+        'city:res:a', 'city:res:b'}
+    # Pa1 could only carry a's label if Pa0 were unusable; one label on it is already too many.
+    panos.write_text('Pa1\n')
+    assert 'city:res:a' not in {k.split('#')[0] for k in drawn('--exclude-panos', str(panos))}
+
+
+def test_the_order_and_the_label_count_are_kept(city):
+    order = city.tmp / 'order.csv'
+    order.write_text('order,key\n1,city:res:c#0\n2,city:res:b#0\n3,city:res:a#1\n')
+    placed, rec, reasons = run_place(city, ('order', str(order)))
+    assert [(p['key'], p['rank']) for p in placed] == [('city:res:c#0', 1), ('city:res:a#1', 3)]
+    assert [x['pano']['panorama_id'] for x in ci.read_jsonl(export(city))] == ['Pc0', 'Pa0']
+    placed, rec, reasons = run_place(city, ('order', str(order)), ('labels', 1))
+    assert len(placed) == 1 and rec['corners_tried'] == 1 and reasons == {}
+    order.write_text('order,key\n1,city:res:c#0\n2,city:res:c#0\n')
+    with pytest.raises(SystemExit, match='repeated'):
+        run_place(city, ('order', str(order)))
+
+
+def test_missing_and_broken_panoramas_stop_the_run_and_are_listed(city):
+    (city.store / 'Pc' / 'Pc0.jpg').unlink()
+    a0 = city.store / 'Pa' / 'Pa0.jpg'
+    whole = a0.read_bytes()
+    a0.write_bytes(whole[:len(whole) // 2])
+    with pytest.raises(SystemExit, match='panos_needed'):
+        run_place(city)
+    need = (city.work / 'panos_needed.txt').read_text().split()
+    assert 'Pc/Pc0.jpg' in need and 'Pa/Pa0.jpg' in need and 'Pa/Pa1.jpg' not in need
+    assert not (city.build / 'proposals.placed.jsonl').exists()
+    with pytest.raises(SystemExit, match='no corner got a label'):
+        run_place(city, ('skip_missing', True))
+    a0.write_bytes(whole)
+    placed, rec, reasons = run_place(city, ('skip_missing', True))
+    assert reasons['city:res:c#0'] == 'pano_not_in_store' and rec['corners_skipped_no_pano'] == 1
+
+
+def test_a_store_file_that_is_not_the_whole_panorama_is_not_used(city, monkeypatch):
+    monkeypatch.setattr(npl, 'is_wrong_frame', lambda native, recorded: recorded == (16384, 8192))
+    with pytest.raises(SystemExit, match='panos_needed'):
+        run_place(city)
+
+
+def test_the_second_view_carries_the_label_when_the_first_is_hidden(city):
+    first = city.store / 'Pa' / 'Pa0.jpg'
+    paint(first, camera(225.0), lambda e, n: np.zeros(np.shape(e)))
+    placed, rec, _ = run_place(city)
+    p = placed[0]
+    assert (p['pano']['pano_id'], p['pano']['capture_date'], p['placement']['view']) == (
+        'Pa1', '2014-01', 2)
+    assert rec['labels_by_view'] == {'1': 1, '2': 2}
+    assert {x['pano']['panorama_id'] for x in ci.read_jsonl(export(city))} == {'Pa1', 'Pc0'}
+
+
+def test_label_maps_are_cached(city):
+    first = run_place(city)[0]
+    calls = GreyReader.calls
+    assert calls and run_place(city, segmenter=lambda: pytest.fail('segmented again'))[0] == first
+
+
+def test_export_refuses_placed_labels_that_do_not_match_their_record(city, monkeypatch):
+    run_place(city)
+    placed = city.build / 'proposals.placed.jsonl'
+    good = placed.read_text()
+    placed.write_text(good.replace('0.', '0.0', 1))
+    with pytest.raises(SystemExit, match='rebuild'):
+        export(city)
+    placed.write_text(good)
+    record = placed.with_suffix('.json')
+    rec = json.loads(record.read_text())
+    record.write_text(json.dumps({**rec, 'proposals_sha256': '0' * 64}))
+    with pytest.raises(SystemExit, match="other proposals"):
+        export(city)
+    record.write_text(json.dumps({**rec, 'tool': {**rec['tool'], 'dirty': True}}))
+    with pytest.raises(SystemExit, match='uncommitted'):
+        export(city)
+    monkeypatch.setattr(cl, 'tool_version', lambda: {'git_sha': 'b' * 40, 'dirty': True})
+    with pytest.raises(SystemExit, match='uncommitted'):
+        run_place(city)
+
+
+def test_a_build_on_the_old_corner_point_is_refused(city):
+    path = city.build / 'proposals.jsonl'
+    props = ci.read_jsonl(path)
+    for p in props:
+        del p['label_point']
+    ci.write_jsonl_lf(path, props)
+    b = json.loads((city.build / 'build.json').read_text())
+    b['outputs']['proposals'] = cl.file_record(path)
+    (city.build / 'build.json').write_text(json.dumps(b))
+    with pytest.raises(SystemExit, match='site-median'):
+        run_place(city)
