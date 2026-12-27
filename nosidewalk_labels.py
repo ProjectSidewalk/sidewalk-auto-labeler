@@ -79,6 +79,24 @@ def hold_reason(point, tags):
     return None
 
 
+HOLD_UNSURE = {'min_confidence': 0.7, 'min_stretch_m': 20.0}      # emit_nosidewalk.py --hold-unsure
+
+
+def unsure_reason(point, rule=HOLD_UNSURE):
+    """Why the optional rule would hold this label, or None. OFF by default: Jon has not decided on it.
+    Picked on Laurens, checked once on Madison: it cut false labels by 59% and lost 0.041 of the missing sidewalk
+    covered, over the 0.03 allowed beforehand (docs/nosidewalk-labels.md, "Hold-back rule").
+
+        >>> [unsure_reason({'confidence': c, 's0': 0., 's1': m}) for c, m in ((.69, 40.), (.7, 19.9), (.7, 20.))]
+        ['low confidence', 'short stretch', None]
+    """
+    if point['confidence'] < rule['min_confidence']:
+        return 'low confidence'
+    if point['s1'] - point['s0'] < rule['min_stretch_m']:
+        return 'short stretch'
+    return None
+
+
 def usable_pose(pano):
     """False for a Mapillary panorama with no real reconstruction (missing, failed, or the exactly level
     placeholder): those images can be rolled by up to 90 degrees, and a side view of one is not a side view."""

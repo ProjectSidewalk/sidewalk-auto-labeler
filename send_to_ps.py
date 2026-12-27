@@ -44,7 +44,7 @@ from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE, PR
                        PRECISION_KEY, beyond_range_gate, borders_in_file, decodes_in_file,
                        on_camera_rig, precisions_in_file, ps_pixel, single_border,
                        single_decode)
-from detectors.registry import (CURB_RAMP, DRY_RUN_ONLY, HOLD_KEY, detections_of_type,
+from detectors.registry import (CURB_RAMP, HOLD_KEY, detections_of_type, dry_run_only_types,
                                 provenance_for, ps_label_type, record_types, spec_for,
                                 type_markers)
 
@@ -328,7 +328,7 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
         and (max_confidence is None or detection['confidence'] < max_confidence)
         and not (mask_rig and on_camera_rig(detection['y_normalized']))
         and not beyond_range_gate(detection['y_normalized'], gate)
-        and not detection.get(HOLD_KEY)
+        and HOLD_KEY not in detection
         and (gated is None or gated.keeps(pano_id, index, detection))
     ]
     modified_data['labels'] = []
@@ -478,6 +478,11 @@ def send_to_project_sidewalk(
         A band's caller must not trust the returned 409 (process_jsonl_file does not): the
         pano's base labels alone can match the count sent.
     """
+    # The last word on a type that is only a proposal (#220), whatever let the payload get here.
+    if dry_run_only_types(payload):
+        raise ValueError(f"{', '.join(dry_run_only_types(payload))} labels may only be dry-run "
+                         f"(detectors.registry.DRY_RUN_ONLY): sending them is not approved.")
+
     headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
@@ -690,6 +695,19 @@ def file_label_types(input_file: Path) -> list:
                 except (ValueError, AttributeError, TypeError):
                     continue  # reported per line by the send loop
     return sorted(types) or [CURB_RAMP]
+
+
+def dry_run_only_in_file(input_file: Path) -> list:
+    """The types in the file that may only be dry-run (registry.dry_run_only_types over every
+    parseable line; a line that does not parse is never sent)."""
+    found = set()
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line in f:
+            try:
+                found.update(dry_run_only_types(json.loads(line)))
+            except ValueError:
+                continue
+    return sorted(found)
 
 
 def hash_and_count(input_file: Path) -> tuple:
@@ -2640,7 +2658,7 @@ def process_jsonl_file(
     # A type that is only a proposal (#220) is never sent. No flag overrides this: approving the
     # type means taking it out of registry.DRY_RUN_ONLY.
     if not dry_run:
-        blocked = sorted(DRY_RUN_ONLY.intersection(file_label_types(input_file)))
+        blocked = dry_run_only_in_file(input_file)
         if blocked:
             raise ValueError(f"{input_file.name} holds {', '.join(blocked)} labels, which may only be "
                              f"dry-run (detectors.registry.DRY_RUN_ONLY): sending them is not approved.")
@@ -3127,7 +3145,7 @@ def process_jsonl_file(
                     try:
                         stored = (json_data.get('detections', []) if label_type is None
                                   else detections_of_type(json_data, label_type))
-                        marked = sum(bool(d.get(HOLD_KEY)) for d in stored)
+                        marked = sum(HOLD_KEY in d for d in stored)
                         held_detections += marked
                         filtered_detections += len(stored) - marked - len(payload['labels'])
 

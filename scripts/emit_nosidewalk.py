@@ -40,10 +40,17 @@ import position_check                         # noqa: E402
 from detectors import DEFAULT_BORDER, registry  # noqa: E402
 from detectors.checkpoints import provenance_for_checkpoint, sha256_hex  # noqa: E402
 from detectors.nosidewalk import SEGMENTER_REVISION  # noqa: E402
+from store_frame import is_wrong_frame        # noqa: E402
 
 SCORE_FIELDS = ('pano_id', 'seg', 'side', 'p')
 LABEL_FIELDS = ('pano_id', 'seg', 'side', 's', 's0', 's1', 'verdict', 'confidence', 'lat', 'lng', 'x', 'y',
                   'range_m', 'hold')
+
+
+def same_source(manifest, source):
+    """Whether an existing --out was made from these inputs: by hash, not by how the path was typed."""
+    old = (manifest.get('nosidewalk') or {}).get('source') or {}
+    return all(old.get(k) == v for k, v in source.items() if k != 'results')
 
 
 def read_scores(path):
@@ -54,9 +61,10 @@ def read_scores(path):
     return {(r['pano_id'], r['seg'], int(r['side'])): float(r['p']) for r in csv.DictReader(whole.splitlines())}
 
 
-def score_views(views, path, args):
+def score_views(views, path, args, sizes=None):
     """Fill ``path`` with every view's score, skipping those already there. Returns the
-    ids whose image is absent or unreadable."""
+    ids whose image is absent or unreadable. ``sizes``: {pano id: recorded (width, height)}, to warn about store
+    files that are not the whole panorama (store_frame.py, #238). They are still scored, as the frozen labeler does."""
     import numpy as np
     from detect_from_store import jpg_path, store_layout
     done = read_scores(path)
@@ -70,7 +78,7 @@ def score_views(views, path, args):
         raise SystemExit(f'{len(todo)} panoramas still need scoring: give --panos and --backbone')
     from PIL import Image
     from detectors.nosidewalk import NoSidewalkStudent, lateral_view
-    layout = store_layout(args.panos, list(todo))
+    layout, wrong = store_layout(args.panos, list(todo)), []
     model = NoSidewalkStudent(args.checkpoint, args.backbone)
 
     def render(pid):
@@ -79,6 +87,8 @@ def score_views(views, path, args):
             return pid, None
         try:
             im = Image.open(p).convert('RGB')
+            if is_wrong_frame(im.size, (sizes or {}).get(pid)):
+                wrong.append(pid)
         except (OSError, SyntaxError) as e:         # damaged JPEG: say so and go on
             print(f'  unreadable image {p.name}: {e}', flush=True)
             return pid, None
@@ -107,6 +117,9 @@ def score_views(views, path, args):
                 f.flush()
             if i // args.batch % 50 == 0:
                 print(f'  {i + len(got)}/{len(ids)} panoramas, {time.time() - t0:.0f} s', flush=True)
+    if wrong:
+        print(f'WARNING: {len(wrong)} store files are NOT the whole panorama, so their views look the wrong way and '
+              f'their scores are wrong (#238): {", ".join(sorted(wrong)[:5])} ...')
     return missing
 
 
@@ -141,8 +154,9 @@ def settler(args, out, ids):
     return nosidewalk_ground.Settler(seg_of, net.names)
 
 
-def emit(records, coords, tags, scores, params, settle=None):
-    """(hosted labels, unhosted points, scored views, profiles) from the run's records and view scores."""
+def emit(records, coords, tags, scores, params, settle=None, hold_unsure=False):
+    """(hosted labels, unhosted points, scored views, profiles) from the run's records and view scores.
+    ``hold_unsure`` adds nosidewalk_labels.unsure_reason to the holds; it never moves, adds or drops a label."""
     ref = nl.gg.RefSegments(coords)
     views = []
     for v in nl.plan_views(records, ref, tags, params):
@@ -152,7 +166,8 @@ def emit(records, coords, tags, scores, params, settle=None):
     profs = nl.profiles(views, ref, params)
     points = nl.label_points(ref, profs, params, tags)
     hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params, settle)
-    hosted = [{**p, 'hold': nl.hold_reason(p, tags.get(p['seg'], {}))} for p in hosted]
+    hosted = [{**p, 'hold': nl.hold_reason(p, tags.get(p['seg'], {})) or (nl.unsure_reason(p) if hold_unsure else None)}
+              for p in hosted]
     return hosted, lost, views, profs
 
 
@@ -187,6 +202,9 @@ def main():
     ap.add_argument('--backbone', help='local facebook/dinov3-vitl16-pretrain-lvd1689m directory')
     ap.add_argument('--segmenter', help='local Mask2Former-Vistas snapshot: move each dot onto visible ground '
                                         '(nosidewalk_ground.py); without it the pixel comes from the map alone')
+    ap.add_argument('--hold-unsure', action='store_true',
+                    help='also hold back labels under {min_confidence:g} confidence or on a stretch under '
+                         '{min_stretch_m:g} m (off by default, not adopted)'.format(**nl.HOLD_UNSURE))
     ap.add_argument('--osm', help='OSM streets payload (default: the run dir\'s osm_streets.json)')
     ap.add_argument('--batch', type=int, default=8, help='panoramas per forward pass (two views each)')
     ap.add_argument('--workers', type=int, default=8)
@@ -208,8 +226,14 @@ def main():
     mpath = out / 'manifest.json'
     if not mpath.exists() and (out / 'results.jsonl').exists():
         raise SystemExit(f'{out} already holds a results.jsonl this command did not make; use a new --out')
-    if mpath.exists() and json.loads(mpath.read_text())['nosidewalk']['source'] != source:
+    if mpath.exists() and not same_source(json.loads(mpath.read_text(encoding='utf-8')), source):
         raise SystemExit(f'{out} was made from other inputs; use a new --out')
+    if not mpath.exists() and (out / 'view_scores.csv').exists():
+        print(f'NOTE: {out}/view_scores.csv was put there by hand; nothing says which model or pictures it is from')
+    seen = Counter(r['pano']['panorama_id'] for r in records)
+    if max(seen.values(), default=0) > 1:
+        print(f'WARNING: {sum(n > 1 for n in seen.values())} panoramas are on more than one line of {src.name}: '
+              f'each copy counts as another view, and send_to_ps.py refuses such a file')
     frame = nosidewalk_ground.FRAME if args.segmenter else nl.FRAME
     old = json.loads((run / 'manifest.json').read_text(encoding='utf-8'))
     manifest = {'run_name': out.name, 'created_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()),
@@ -224,11 +248,12 @@ def main():
 
     plan = nl.plan_views(records, nl.gg.RefSegments(coords), tags, params)
     print(f'{len(records)} panoramas, {len(coords)} streets, {len(plan)} side views planned', flush=True)
-    missing = score_views(plan, out / 'view_scores.csv', args)
+    missing = score_views(plan, out / 'view_scores.csv', args,
+                          {r['pano']['panorama_id']: (r['pano'].get('width'), r['pano'].get('height')) for r in records})
     if missing:
         print(f'WARNING: {len(missing)} panoramas have no readable image in the store; their sides go unseen')
     hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params,
-                                      settler(args, out, [v['pano_id'] for v in plan]))
+                                      settler(args, out, [v['pano_id'] for v in plan]), args.hold_unsure)
     if not views:
         raise SystemExit('no usable side view: nothing written (check --results, the streets and the store)')
     tmp = out / 'results.jsonl.tmp'
@@ -245,6 +270,8 @@ def main():
                                   held_back=dict(Counter(p['hold'] for p in hosted if p['hold'])),
                                   short_stretches=sum(nl.short_stretches(q, params) for q in profs.values()),
                                   points_without_host=len(lost), side_verdicts=dict(verdicts))
+    if args.hold_unsure:
+        manifest['nosidewalk']['hold_unsure'] = dict(nl.HOLD_UNSURE)
     if args.segmenter:
         manifest['nosidewalk'].update(segmenter_revision=SEGMENTER_REVISION, ground=dict(Counter(p['ground'] for p in hosted)),
                                       host_changed=sum(p['host_changed'] for p in hosted))

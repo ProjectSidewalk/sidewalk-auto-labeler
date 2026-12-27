@@ -48,14 +48,33 @@ CURB_RAMP_DINOV3 = 'CurbRampDINOv3'
 
 NO_SIDEWALK = 'NoSidewalk'
 
-# Types send_to_ps.py will only dry-run. NoSidewalk (#220) is a proposal: Jon has not approved a send,
-# its label quality is known only on development data, and an unvalidated AI NoSidewalk label would flip
-# a street side to "absent" in the server's own side inference (SidewalkWebpage#5279).
+# Project Sidewalk label types send_to_ps.py will only dry-run; no flag overrides it. NoSidewalk (#220):
+# Jon has not approved a send, its one sealed test covered clear-cut street sides only, and an unvalidated
+# AI NoSidewalk label would flip a street side to "absent" in the server's own side inference
+# (SidewalkWebpage#5279).
 DRY_RUN_ONLY = frozenset({NO_SIDEWALK})
 
 # A detection with this key (value: the reason) stays in the results file for review and is held back by
 # send_to_ps.transform_record (#220: a dot on no visible ground, an expressway).
 HOLD_KEY = 'hold'
+
+
+def dry_run_only_types(record):
+    """The DRY_RUN_ONLY types this record names ANYWHERE: the types that ran, the line's own type, the
+    models map and each detection. Wider than ``record_types`` on purpose: a line that says
+    ``label_types: ["CurbRamp"]`` but holds a NoSidewalk detection would be sent as a curb ramp.
+
+        >>> dry_run_only_types({'label_type': 'CurbRamp', 'detections': [{'label_type': 'NoSidewalk'}]})
+        ['NoSidewalk']
+    """
+    if not isinstance(record, dict):
+        return []
+    lists = [record.get(k) or () for k in ('label_types', 'models', 'detections')]
+    kinds, models, dets = [v if isinstance(v, (list, tuple, dict)) else () for v in lists]
+    named = [*kinds, *models, record.get('label_type'),
+             *(d.get('label_type') for d in dets if isinstance(d, dict))]
+    return sorted({t for t in named if isinstance(t, str)
+                   and (t in DRY_RUN_ONLY or t in SPECS and ps_label_type(t) in DRY_RUN_ONLY)})
 
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
@@ -154,8 +173,9 @@ SPECS = {
     # The NoSidewalk student (#220, proposal; DRY_RUN_ONLY). Not a per-pano detector: its class only
     # refuses, and scripts/emit_nosidewalk.py writes the file. Every stored label is already placed and
     # above the floor, so the floor and the operating point are one number (docs/nosidewalk-labels.md).
+    # benchmark_confidence None: no bundle of it has been judged.
     NO_SIDEWALK: DetectorSpec(NO_SIDEWALK, 'detectors.nosidewalk', 'NoSidewalkDetector',
-                              0.5, 0.5, 0.5, True),
+                              0.5, 0.5, None, True),
 }
 
 

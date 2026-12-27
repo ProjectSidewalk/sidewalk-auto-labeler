@@ -2,6 +2,8 @@
 point, the record PS would get, and the block on sending it."""
 import json
 import math
+import sys
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -139,8 +141,6 @@ def results_file(tmp_path):
 def test_command_end_to_end_from_cached_scores(tmp_path, monkeypatch):
     """The real command, as a user runs it, with the model's scores already cached."""
     import subprocess
-    import sys
-    from pathlib import Path
     root = Path(nl.__file__).parent
     run, out = tmp_path / 'src', tmp_path / 'out'
     run.mkdir(), out.mkdir()
@@ -219,6 +219,177 @@ def test_held_labels_stay_in_the_file_and_are_never_sent(tmp_path):
     assert send_to_ps.count_labels(path, set(range(1, len(lines) + 1)), .5) == len(hosted) - 2
 
 
+# --- frozen scene (tests/fixtures/nosidewalk_frozen.json holds what commit 5d9e1b4e answers for it)
+def frozen_scene():
+    """Streets that reach every placement rule: a sidewalk that ends partway, a junction, a one-way pair, a
+    roundabout, a hairpin, an overpass, an expressway with four lanes, and scores between 0 and 1."""
+    f = geo.LocalFrame(42.84, -94.85)
+    ring = [(300 + 20 * math.cos(math.radians(a)), 200 + 20 * math.sin(math.radians(a))) for a in range(0, 361, 10)]
+    en = {'main': [(0, 0), (300, 0)], 'cross': [(150, -80), (150, 80)], 'over': [(230, -80), (230, 80)],
+          'east': [(0, 200), (200, 200)], 'west': [(200, 222), (0, 222)], 'ring': ring,
+          'hairpin': [(0, 400), (90, 400), (90, 409), (0, 409)], 'fast': [(0, 600), (200, 600)]}
+    streets = {k: [f.to_latlng(*p) for p in v] for k, v in en.items()}
+    tags = {k: {'highway': 'residential'} for k in en}
+    tags['over'].update(bridge='yes', layer='1')
+    tags['east']['oneway'] = tags['west']['oneway'] = 'yes'
+    tags['ring']['junction'] = 'roundabout'
+    tags['fast'] = {'highway': 'trunk', 'expressway': 'yes', 'lanes': '4'}
+    records = []
+    for k, pts in en.items():
+        for (a, b), (c, d) in zip(pts, pts[1:]):
+            n = max(1, round(math.hypot(c - a, d - b) / 9))
+            for i in range(n):
+                t = (i + .4) / n
+                lat, lng = f.to_latlng(a + t * (c - a) + .7 * math.sin(i), b + t * (d - b) + .5 * math.cos(3 * i))
+                j = len(records)
+                records.append({'pano': {
+                    'panorama_id': f'p{j:03d}', 'lat': lat, 'lng': lng, 'source': 'launch', 'width': 16384, 'height': 8192,
+                    'camera_heading': (math.degrees(math.atan2(c - a, d - b)) + 5 * math.sin(j)) % 360,
+                    'capture_date': f'202{j % 3 + 3}-0{j % 9 + 1}'}})
+    return records, streets, tags
+
+
+def frozen_scene_labels():
+    records, streets, tags = frozen_scene()
+    ref = nl.gg.RefSegments(streets)
+    views = [{**v, 'p': .5 + .49 * math.sin(v['s'] / 23 + v['side'] + len(v['seg'])) + .01 * math.sin(7 * v['s'])}
+             for v in nl.plan_views(records, ref, tags, nl.EmitParams())]
+    names = {0: 'Wall', 1: 'Terrain', 2: 'Road', 3: 'Car', 4: 'Vegetation'}
+
+    def seg_of(v):
+        """By panorama: road then a verge at a varying distance, plants or a wall, a verge by the camera, or a parked car."""
+        k, out = int(v['pano_id'][1:]), np.zeros((1024, 1024), np.uint8)
+        row = [ng.view_pixel(0, ng.depression(d))[1] for d in (3.5 + k % 4, 2.8 + k % 4)]
+        out[:] = 3 if k % 7 == 0 else 4 if k % 5 == 0 else 0
+        if k % 7:
+            out[row[0]:] = 2 if k % 5 == 0 else 1
+            out[row[1]:] = 2
+        if k % 5 == 1:
+            out[out == 1] = 0
+        if k % 11 == 3:
+            out[:], out[ng.view_pixel(0, ng.depression(1.75))[1]:] = 0, 1
+        return out
+    pts = nl.label_points(ref, nl.profiles(views, ref, nl.EmitParams()), nl.EmitParams(), tags)
+    panos = {r['pano']['panorama_id']: r['pano'] for r in records}
+    hosted, lost = nl.assign_hosts(pts, views, panos, nl.EmitParams(), ng.Settler(seg_of, names))
+    return [{**p, 'hold': nl.hold_reason(p, tags[p['seg']])} for p in hosted] + [{'lost': len(lost), 'hold': None}]
+# --- end of the frozen scene
+
+
+def test_labels_are_the_frozen_labelers():
+    """The labeler that passed the Madison test and that the next human test uses is commit 5d9e1b4e. A change that
+    moves, adds or drops one label is a new labeler: it needs a new test, not a new file here."""
+    want = json.loads((Path(__file__).parent / 'fixtures/nosidewalk_frozen.json').read_text(encoding='utf-8'))
+    got = frozen_scene_labels()
+    assert len(got) == len(want) and nl.EmitParams() == nl.EmitParams(
+        .5, 12., 10., 4., 8., 1., 10., 5., 12., 6., 8., 6., 8., (2.5, 15.))
+    for g, w in zip(got, want):
+        assert g.keys() == w.keys()
+        for k in w:     # the last digits differ between processors
+            assert g[k] == (pytest.approx(w[k], abs=1e-9) if isinstance(w[k], float) else w[k]), (w['seg'], w['s'], k)
+
+
+def _emit_scene(**kw):
+    import emit_nosidewalk as cli
+    records, streets, tags = frozen_scene()
+    ref = nl.gg.RefSegments(streets)
+    scores = {(v['pano_id'], v['seg'], v['side']): .5 + .49 * math.sin(v['s'] / (6 if v['seg'] == 'main' else 15) + v['side'])
+              for v in nl.plan_views(records, ref, tags, P)}
+    ground = np.full((1024, 1024), 1, np.uint8)
+    hosted, _, views, _ = cli.emit(records, streets, tags, scores, P, ng.Settler(lambda v: ground, {1: 'Terrain'}), **kw)
+    prov = provenance_for_checkpoint(next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS), label_type=NS)
+    return hosted, [json.dumps(x) for x in cli.result_lines(records, hosted, views, prov, P)]
+
+
+def test_the_unsure_rule_is_off_by_default_and_only_holds():
+    base, lines = _emit_scene()
+    off, off_lines = _emit_scene(hold_unsure=False)
+    assert base == off and lines == off_lines and {p['hold'] for p in base} == {None, 'expressway'}
+    on, on_lines = _emit_scene(hold_unsure=True)
+    strip = lambda ps: [{k: v for k, v in p.items() if k != 'hold'} for p in ps]        # noqa: E731
+    assert strip(on) == strip(base) and on_lines != lines
+    for a, b in zip(base, on):
+        unsure = 'low confidence' if b['confidence'] < .7 else 'short stretch' if b['s1'] - b['s0'] < 20 else None
+        assert b['hold'] == (a['hold'] or unsure)           # an older reason is never replaced
+    assert {p['hold'] for p in on} == {None, 'expressway', 'low confidence', 'short stretch'}
+    def sent(ls):
+        return sum(len(send_to_ps.transform_record(json.loads(x), label_type=NS)['labels']) for x in ls)
+    assert sent(on_lines) == sum(p['hold'] is None for p in on) < sent(lines) == sum(p['hold'] is None for p in base)
+
+
+def test_the_command_applies_the_unsure_rule_only_when_asked(tmp_path, monkeypatch):
+    import emit_nosidewalk as cli
+    records, streets, tags = frozen_scene()
+    run = tmp_path / 'src'
+    run.mkdir()
+    (run / 'results.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in records))
+    (run / 'manifest.json').write_text('{"imagery_source": "gsv"}')
+    (run / 'area.geojson').write_text('{"type": "Polygon", "coordinates": [[[-95,42],[-94,42],[-94,43],[-95,42]]]}')
+    (run / 'osm_streets.json').write_text(json.dumps({'elements': [
+        {'type': 'way', 'id': k, 'tags': tags[k], 'geometry': [{'lat': a, 'lon': b} for a, b in v]} for k, v in streets.items()]}))
+    (tmp_path / 'heads.pt').write_bytes(b'x')
+    sha = next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS)
+    monkeypatch.setattr(cli, 'provenance_for_checkpoint', lambda *a, **k: provenance_for_checkpoint(sha, label_type=NS))
+    monkeypatch.setattr(cli, 'settler', lambda *a: ng.Settler(lambda v: np.ones((1024, 1024), np.uint8), {1: 'Terrain'}))
+    monkeypatch.setattr(cli, 'score_views', lambda plan, path, *a: path.write_text('pano_id,seg,side,p\n' + ''.join(
+        f"{v['pano_id']},{v['seg']},{v['side']},{.5 + .49 * math.sin(v['s'] / 6)}\n" for v in plan)) and set())
+
+    def held(name, *flag):
+        monkeypatch.setattr(sys, 'argv', ['emit', str(run), '--checkpoint', str(tmp_path / 'heads.pt'), '--segmenter', 'x',
+                                          '--out', str(tmp_path / name), *flag])
+        cli.main()
+        text = (tmp_path / name / 'results.jsonl').read_text()
+        return ({d.get('hold') for x in text.splitlines() for d in json.loads(x)['detections']},
+                json.loads((tmp_path / name / 'manifest.json').read_text())['nosidewalk'])
+    off, off_manifest = held('off')
+    on, on_manifest = held('on', '--hold-unsure')
+    assert off == {None, 'expressway'} and 'hold_unsure' not in off_manifest
+    assert on == off | {'low confidence', 'short stretch'} and on_manifest['hold_unsure'] == nl.HOLD_UNSURE
+    assert {k: v for k, v in on_manifest.items() if k not in ('held_back', 'hold_unsure')} \
+        == {k: v for k, v in off_manifest.items() if k != 'held_back'}
+
+
+def test_a_hold_with_an_empty_reason_still_holds():
+    rec = _with_types(_curb_ramp_line(0), hold='')
+    assert send_to_ps.transform_record(rec, label_type=NS)['labels'] == []
+
+
+def test_an_output_folder_is_reused_only_for_the_same_inputs():
+    import emit_nosidewalk as cli
+    src = {'results': 'runs/a/r.jsonl', 'results_sha256': '1', 'osm_sha256': '2', 'checkpoint': '3'}
+    assert cli.same_source({'nosidewalk': {'source': {**src, 'results': '/abs/runs/a/r.jsonl'}}}, src)
+    for k in ('results_sha256', 'osm_sha256', 'checkpoint'):
+        assert not cli.same_source({'nosidewalk': {'source': {**src, k: 'x'}}}, src)
+    assert not cli.same_source({'run_name': 'some other run'}, src)
+
+
+def test_store_files_that_are_not_the_whole_panorama_are_named(tmp_path, monkeypatch, capsys):
+    """Scored all the same, as the frozen labeler does, but not silently."""
+    from argparse import Namespace
+
+    from PIL import Image
+
+    import detectors.nosidewalk as dn
+    import emit_nosidewalk as cli
+    for pid, size in (('whole', (6000, 3000)), ('padded', (5200, 2600))):
+        Image.new('RGB', size).save(tmp_path / f'{pid}.jpg')
+
+    class Model:
+        def __init__(self, *a):
+            pass
+
+        def score(self, views):
+            return [.9] * len(views)
+    monkeypatch.setattr(dn, 'NoSidewalkStudent', Model)
+    monkeypatch.setattr(dn, 'lateral_view', lambda a, yaw: yaw)
+    views = [{'pano_id': p, 'seg': 's', 'side': 1, 'yaw': 0.} for p in ('whole', 'padded', 'absent')]
+    args = Namespace(panos=tmp_path, backbone='x', checkpoint='x', batch=2, workers=1)
+    missing = cli.score_views(views, tmp_path / 'v.csv', args, {p: (6000, 3000) for p in ('whole', 'padded', 'absent')})
+    assert missing == {'absent'} and set(cli.read_scores(tmp_path / 'v.csv')) == {('whole', 's', 1), ('padded', 's', 1)}
+    out = capsys.readouterr().out
+    assert '1 store files are NOT the whole panorama' in out and 'padded' in out and 'whole ...' not in out
+
+
 def test_record_and_payload(results_file):
     path, hosted = results_file
     lines = [json.loads(x) for x in path.read_text().splitlines()]
@@ -237,6 +408,70 @@ def test_real_send_is_refused_and_dry_run_works(results_file, monkeypatch, capsy
     send_to_ps.process_jsonl_file(str(path), 'https://x.example/ai/submitLabelsOnPano', None, dry_run=True)
     assert 'NoSidewalk' in capsys.readouterr().out
     assert sorted(p.name for p in path.parent.iterdir()) == ['results.jsonl']
+
+
+def _curb_ramp_line(i, **extra):
+    return {'detections': [{'x_normalized': .5, 'y_normalized': .6, 'confidence': .9, **extra}], 'label_type': 'CurbRamp',
+            'model_id': 'rampnet-model@abc', 'model_training_date': '01-01-2025', 'api_version': '1.0.0',
+            'pano': {**_records([5])[0]['pano'], 'panorama_id': f'cr{i}'}}
+
+
+def _with_types(record, **detection):
+    """A CurbRamp + NoSidewalk line, as a run of both types would write it."""
+    prov = {k: record[k] for k in ('model_id', 'model_training_date', 'api_version')}
+    d = record['detections'][0]
+    return {**record, 'label_type': None, 'label_types': ['CurbRamp', NS], 'models': {'CurbRamp': prov, NS: prov},
+            'detections': [{**d, 'label_type': 'CurbRamp'}, {**d, 'label_type': NS, **detection}]}
+
+
+OVERRIDES = ['--ignore-submission-guard', '--ignore-position-check', '--reposition-live-city', '--allow-store-file',
+             '--allow-mixed-decode', '--allow-mixed-border', '--allow-mixed-precision', '--no-crosswalk-gate',
+             '--drop-ungated', '--allow-band-old-server']
+
+
+@pytest.mark.parametrize('case', ['alone', 'both types', 'hidden detection', 'hidden model', 'line type only', 'last line'])
+def test_no_flag_sends_it_however_the_file_holds_it(case, results_file, tmp_path, monkeypatch, capsys):
+    """Every override flag of the real command at once, and files that try to pass as CurbRamp."""
+    ramp = _curb_ramp_line(0)
+    path = tmp_path / 'try.jsonl'
+    lines = {'alone': [json.loads(x) for x in results_file[0].read_text().splitlines()],
+             'both types': [_with_types(ramp)],
+             'hidden detection': [_curb_ramp_line(0, label_type=NS)],
+             'hidden model': [{**ramp, 'label_types': ['CurbRamp'], 'models': _with_types(ramp)['models']}],
+             'line type only': [{**ramp, 'label_type': NS}],
+             'last line': [_curb_ramp_line(i) for i in range(5)] + [_with_types(_curb_ramp_line(9))]}[case]
+    path.write_text(''.join(json.dumps(x) + '\n' for x in lines))
+    posted = []
+    monkeypatch.setattr(send_to_ps.requests, 'post', lambda *a, **k: posted.append(k))
+    argv = ['send_to_ps.py', str(path), '--endpoint', 'https://x.example/ai/submitLabelsOnPano']
+    monkeypatch.setenv('PS_INTERNAL_API_KEY', 'k')
+    for more in ([], OVERRIDES, OVERRIDES + ['--limit', '1']):
+        monkeypatch.setattr(sys, 'argv', argv + more)
+        with pytest.raises((SystemExit, ValueError)) as e:
+            send_to_ps.main()
+        assert 'may only be dry-run' in str(e.value) + ''.join(capsys.readouterr())
+    assert posted == [] and not [p for p in tmp_path.iterdir() if 'submi' in p.name]
+
+
+def test_overrides_above_are_every_override_the_command_has():
+    """A new --allow / --ignore flag must be added to the list, so it is tried against the block too."""
+    import re
+    flags = set(re.findall(r'"(--[a-z-]+)",\s+action="store_true"', Path(send_to_ps.__file__).read_text(encoding='utf-8')))
+    assert flags - {'--dry-run'} == set(OVERRIDES)
+
+
+def test_the_post_itself_refuses_it(monkeypatch):
+    monkeypatch.setattr(send_to_ps.requests, 'post', lambda *a, **k: pytest.fail('sent'))
+    payload = send_to_ps.transform_record(_with_types(_curb_ramp_line(0)), label_type=NS)
+    with pytest.raises(ValueError, match='may only be dry-run'):
+        send_to_ps.send_to_project_sidewalk(payload, 'https://x.example/ai/submitLabelsOnPano', 'k')
+
+
+def test_a_later_detector_of_the_same_ps_type_is_blocked_too(monkeypatch):
+    monkeypatch.setitem(registry.SPECS, 'NoSidewalkV2', registry.spec_for(NS))
+    assert registry.dry_run_only_types({'label_types': ['NoSidewalkV2']}) == ['NoSidewalkV2']
+    for ok in ({'label_types': ['CurbRamp', 'Crosswalk']}, {}, {'label_type': 'Bollard'}, 'text', {'detections': None}):
+        assert registry.dry_run_only_types(ok) == []
 
 
 def test_main_refuses_it_as_a_per_pano_detector():

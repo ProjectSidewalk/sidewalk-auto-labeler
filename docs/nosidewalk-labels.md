@@ -1,7 +1,10 @@
 # NoSidewalk labels from the per-side student (proposal)
 
-**Status: proposal, dry run only.** Part of #220. Nothing here is adopted, `send_to_ps.py` refuses to send
-the type (`registry.DRY_RUN_ONLY`), and every quality number is on development data. Code:
+**Status: proposal, dry run only.** Part of #220. Nothing here is adopted and `send_to_ps.py` refuses to send
+the type (`registry.DRY_RUN_ONLY`; no flag overrides it). It passed one sealed test, on clear-cut street sides in one
+unseen city ([below](#madison-the-one-sealed-test)); every other quality number is on development data. The labeler is
+frozen at commit `5d9e1b4e`, and `tests/test_nosidewalk_labels.py` holds its answers to a made-up street scene, so
+a change that moves a label fails the tests. Code:
 `nosidewalk_labels.py` (placement), `detectors/nosidewalk.py` (the student), `scripts/emit_nosidewalk.py`
 (the command), `scripts/nosidewalk_label_eval.py` (Laurens). Written by Claude Opus 5.6 (`claude-opus-5-6`).
 
@@ -34,6 +37,7 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
    the sender counts it apart. Reasons: `no visible ground` (the segmenter flagged the dot), `ground not checked`
    (made without `--segmenter`) and
    `expressway` (`expressway=yes`: Jon's rule names only motorways, so these are kept for him to decide, not dropped).
+   `--hold-unsure` adds two more; it is off by default ([below](#hold-back-rule---hold-unsure-off-by-default)).
 8. **Odd streets.** A street's own far leg (a loop or hairpin, more than 20 m away along the street) counts as another
    street, so a point or view beside it is dropped as at a junction. A street above or below (`layer`, `bridge` or
    `tunnel` differs, and no shared node) does not count.
@@ -54,7 +58,62 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
 - An old panorama counts as much as a new one in the profile; only the host prefers the newest.
 - Existing human NoSidewalk labels are not consulted, so a send would add AI labels beside them.
 
-## Results
+## Madison: the one sealed test
+
+Read once, 2026-12-26, with the bars fixed beforehand. **It covers clear-cut sides in one unseen city, Google only.** Whole, curbed,
+undivided sides where three maps agree: 2,867 of 8,745 streets, the easiest third. Left out: sides where a sidewalk starts or stops,
+uncurbed, divided and new streets. 96% of the panoramas listed for those streets are Google's from 2025.
+
+| measure | value | 95% interval | bar |
+|---|---|---|---|
+| sides, weighted AUC | 0.9996 | 0.9988 to 1.000 | lower end 0.85 |
+| one-sided streets, right side picked | 119 of 119 | 0.969 to 1.000 | lower end above 0.65 |
+| labels: false ones per 100 m of side with a sidewalk | 0.16 | 0.09 to 0.24 | at most 1.0 |
+| labels: missing sidewalk covered, where a photo was near | 0.93 | 0.92 to 0.95 | at least 0.75 |
+| labels: share that are right, with 11.4% of metres lacking a sidewalk | 0.819 | 0.746 to 0.892 | none |
+
+- The same kind of filter lifts Laurens' side AUC from 0.947 to 0.986, so compare 0.9996 with 0.99, not with 0.94.
+- 12% of sides with a full sidewalk got at least one false label.
+- **How many labels are wrong depends on how much sidewalk a town lacks.** At Madison's rates, so a best case:
+
+| sidewalk missing in the town | 2% | 5% | 11% | 20% |
+|---|---|---|---|---|
+| share of labels wrong | 58% | **35%** | 18% | 10% |
+| with `--hold-unsure` | 38% | **19%** | 9% | 5% |
+
+The next test, on every kind of street and with a person's answers, is planned and not run.
+
+## Hold-back rule (`--hold-unsure`, off by default)
+
+Holds a label whose confidence is under 0.7 or whose no-sidewalk stretch is shorter than 20 m. It moves, adds and drops nothing.
+Chosen on Laurens, then checked once on Madison's sampled streets, which were development data by then.
+
+| | Laurens (chosen on) | Madison (checked once) |
+|---|---|---|
+| labels held | 88 of 1,111 | 234 of 2,587 |
+| false labels cut | 42% | 59% [39, 80], bar at least 40% |
+| missing sidewalk covered, lost | 0.028 of all expert labels | **0.041** [0.030, 0.053] where seen, bar at most 0.03: missed |
+| share of labels right | 0.866 to 0.897 | 0.819 to 0.912 [0.848, 0.968] |
+
+So it failed its own bar, narrowly, and whether to use it is Jon's decision. Laurens has only 83 false labels, and Madison has no sides where the
+sidewalk stops partway, where a 20 m limit could cost more. "Short" also means short *as seen*: on Juneau 26 of the 32
+labels held for a short stretch have an end where the views or the mapped street stop, not where a sidewalk begins.
+
+## Known faults, kept because a fix would change the frozen output
+
+- **Damaged store files are scored.** A store JPEG can be a cut-off or padded panorama (`store_frame.py`, #238), so its views look the wrong
+  way. The command warns and names them but uses them. Known to occur among Google panoramas recorded at 16384x8192 and 13312x6656.
+- **A dot can land on the camera vehicle's mask.** The ground step may put a dot as near as 1.5 m from the camera; the sender drops anything nearer
+  than about 2.03 m (49 degrees down). `labels.csv` still lists such a label as sendable. None among Juneau's 1,002 or Laurens' 1,125
+  labels (nearest 2.2 m); a made-up narrow street gives 5 sendable rows and 0 sent.
+- **Stretches under 10 m can get a label** on a side that is mostly seen and all missing: a 12 m street with 8 m seen gets one, and short runs split
+  by unseen holes become one long stretch. No such stretch on Juneau (269 stretches).
+- **Labels can end up closer than 6 m**: the limit is applied before the ground step. 4 pairs among Juneau's 778 sendable labels, the closest 3.7 m.
+- **A panorama on two lines of the input counts twice**, as two views and two output lines. The command warns, and the sender refuses the file.
+
+The last digits (1e-15) of the output differ between processors; no label or pixel does.
+
+## Results on development data
 
 **Laurens is development data, not a fresh test**: the 110 streets two expert auditors completed (#208),
 scored from the stored views (at most 5 panoramas per street) against their labels. A label
