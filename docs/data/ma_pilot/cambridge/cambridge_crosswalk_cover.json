@@ -1,0 +1,24 @@
+{
+  "polygons": 2709,
+  "covered_by_list": 2527,
+  "short": 182,
+  "filled_from_snapshot": 122,
+  "uncovered": 60,
+  "panos_added": 118,
+  "radius_m": 15.0,
+  "list_after": 11717,
+  "short_by_xloc": {
+    "Intersection": 98,
+    "Internal, etc.": 74,
+    "Midblock": 6,
+    "Driveway": 3,
+    "TBD": 1
+  },
+  "uncovered_by_xloc": {
+    "Internal, etc.": 29,
+    "Intersection": 24,
+    "Midblock": 4,
+    "Driveway": 2,
+    "TBD": 1
+  }
+}

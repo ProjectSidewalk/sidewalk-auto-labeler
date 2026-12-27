@@ -17,3 +17,5 @@ scripts/makelab_archive/SHA256SUMS -text
 # Vendored third-party files: tests/test_review_sheet.py pins their bytes to upstream's sha256,
 # so a CRLF checkout must not rewrite them (#222).
 scripts/vendor/** text eol=lf
+# Hashed in docs/ma-pilot.md and byte-compared by tests/test_ma_pilot.py.
+docs/data/ma_pilot/** text eol=lf
