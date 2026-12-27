@@ -354,6 +354,26 @@ def test_a_hold_with_an_empty_reason_still_holds():
     assert send_to_ps.transform_record(rec, label_type=NS)['labels'] == []
 
 
+def test_a_hold_is_honoured_for_every_type_and_counted_apart(tmp_path, capsys):
+    ramp = _curb_ramp_line(0)
+    d = ramp['detections'][0]
+    ramp['detections'] = [d, {**d, 'x_normalized': .6, 'hold': 'r'}, {**d, 'x_normalized': .7, 'hold': 'r'},
+                          {**d, 'x_normalized': .8, 'confidence': .15}]
+    assert len(send_to_ps.transform_record(ramp)['labels']) == 1
+    path = tmp_path / 'r.jsonl'
+    path.write_text(json.dumps(ramp) + '\n')
+    send_to_ps.process_jsonl_file(str(path), 'https://x.example/ai/submitLabelsOnPano', None, dry_run=True)
+    out = capsys.readouterr().out
+    assert '(not submitted): 1\n' in out.split('below --min-confidence')[1]
+    assert "marked 'hold' in the file (not submitted): 2\n" in out
+
+
+def test_the_unsure_rule_at_its_limits():
+    def why(c, m):
+        return nl.unsure_reason({'confidence': c, 's0': 5., 's1': 5. + m})
+    assert why(.7, 20.) is None and why(math.nextafter(.7, 0), 20.) == 'low confidence' and why(.7, 19.) == 'short stretch'
+
+
 def test_an_output_folder_is_reused_only_for_the_same_inputs():
     import emit_nosidewalk as cli
     src = {'results': 'runs/a/r.jsonl', 'results_sha256': '1', 'osm_sha256': '2', 'checkpoint': '3'}
@@ -465,6 +485,101 @@ def test_the_post_itself_refuses_it(monkeypatch):
     payload = send_to_ps.transform_record(_with_types(_curb_ramp_line(0)), label_type=NS)
     with pytest.raises(ValueError, match='may only be dry-run'):
         send_to_ps.send_to_project_sidewalk(payload, 'https://x.example/ai/submitLabelsOnPano', 'k')
+
+
+def _posing_as_curb_ramp(record):
+    """An emitted record with every mention of its type taken out; only the model identity is left."""
+    out = {k: v for k, v in record.items() if k not in ('label_types', 'models')}
+    out['detections'] = [{k: v for k, v in d.items() if k != 'label_type'} for d in record['detections']]
+    return {**out, 'label_type': 'CurbRamp'}
+
+
+NS_SHA = next(k for k, v in KNOWN_CHECKPOINTS.items() if v['label_type'] == NS)
+IDENTITIES = {'model_id': f'nosidewalk-student@{NS_SHA[:12]}', 'model_revision': f'sha256:{NS_SHA}',
+              'model_repo': KNOWN_CHECKPOINTS[NS_SHA]['model_repo']}
+
+
+def _try_to_send(path, monkeypatch, *flags):
+    """(payloads posted, printed or raised text) of a real send_to_ps.py run."""
+    from types import SimpleNamespace
+    posted = []
+    monkeypatch.setattr(send_to_ps.requests, 'post', lambda *a, **k: posted.append(k['json']) or SimpleNamespace(status_code=200))
+    monkeypatch.setenv('PS_INTERNAL_API_KEY', 'k')
+    monkeypatch.setattr(sys, 'argv', ['send_to_ps.py', str(path), '--endpoint', 'https://x.example/ai/submitLabelsOnPano',
+                                      '--ignore-position-check', *flags])
+    try:
+        send_to_ps.main()
+        return posted, ''
+    except (SystemExit, ValueError) as e:
+        return posted, str(e)
+
+
+@pytest.mark.parametrize('claim', ['CurbRamp', None])
+def test_an_emitted_file_with_its_types_stripped_is_refused_by_its_model(claim, results_file, tmp_path, monkeypatch, capsys):
+    path = tmp_path / 'posing.jsonl'
+    lines = [_posing_as_curb_ramp(json.loads(x)) for x in results_file[0].read_text().splitlines()]
+    for x in lines:
+        x.pop('label_type') if claim is None else None
+    path.write_text(''.join(json.dumps(x) + '\n' for x in lines))
+    before = sorted(tmp_path.iterdir())
+    posted, why = _try_to_send(path, monkeypatch, *OVERRIDES)
+    assert not posted and 'may only be dry-run' in why + capsys.readouterr().out and sorted(tmp_path.iterdir()) == before
+
+
+@pytest.mark.parametrize('field', ['model_id', 'model_revision', 'model_repo'])
+@pytest.mark.parametrize('place', ['line', 'models'])
+def test_one_model_field_is_enough_before_the_file_opens_and_at_the_post(place, field, tmp_path, monkeypatch, capsys):
+    ramp = _curb_ramp_line(0)
+    bad = ({**ramp, field: IDENTITIES[field]} if place == 'line' else
+           {**ramp, 'label_types': ['CurbRamp'], 'models': {'CurbRamp': {'model_id': 'x', field: IDENTITIES[field]}}})
+    path = tmp_path / 'r.jsonl'
+    path.write_text(json.dumps(_curb_ramp_line(1)) + '\n' + json.dumps(bad) + '\n')
+    posted, why = _try_to_send(path, monkeypatch, *OVERRIDES)
+    assert not posted and 'may only be dry-run' in why + capsys.readouterr().out and len(list(tmp_path.iterdir())) == 1
+    monkeypatch.setattr(send_to_ps.requests, 'post', lambda *a, **k: pytest.fail('sent'))
+    with pytest.raises(ValueError, match='may only be dry-run'):
+        send_to_ps.send_to_project_sidewalk(bad, 'https://x.example/ai/submitLabelsOnPano', 'k')
+
+
+def test_the_sha_and_the_name_each_identify_the_model():
+    for said in (NS_SHA, NS_SHA.upper(), f'renamed@{NS_SHA[:12]}', 'nosidewalk-student@000000000000', 'x/nosidewalk_student_v2_1024'):
+        assert registry.dry_run_only_types({'label_type': 'CurbRamp', 'model_id': said}) == [NS], said
+
+
+def test_real_curb_ramp_and_crosswalk_models_still_send(tmp_path, monkeypatch):
+    from detectors import KNOWN_REVISIONS
+    shas = [s for s, v in KNOWN_CHECKPOINTS.items() if v['label_type'] != NS]
+    ids = [provenance_for_checkpoint(s, label_type=KNOWN_CHECKPOINTS[s]['label_type']) for s in shas]
+    ids += [{'model_id': f'rampnet-model@{s[:12]}', 'model_revision': s, 'model_repo': 'projectsidewalk/rampnet-model'}
+            for s in KNOWN_REVISIONS]
+    for block in ids:
+        assert registry.dry_run_only_types({**block, 'models': {'T': block}}) == []
+    released = {**_curb_ramp_line(0), **ids[-1]}
+    walk = _with_types(_curb_ramp_line(1))
+    walk = {**walk, 'label_types': ['Crosswalk'], 'label_type': 'Crosswalk',
+            'detections': [{**walk['detections'][1], 'label_type': 'Crosswalk'}],
+            'models': {'Crosswalk': provenance_for_checkpoint(next(s for s in shas if KNOWN_CHECKPOINTS[s]['label_type'] == 'Crosswalk'))}}
+    for name, rec, flags in (('ramp', released, []), ('walk', walk, ['--no-crosswalk-gate'])):
+        (tmp_path / name).mkdir()
+        path = tmp_path / name / 'r.jsonl'
+        path.write_text(json.dumps(rec) + '\n')
+        posted, why = _try_to_send(path, monkeypatch, *flags)
+        assert [len(p['labels']) for p in posted] == [1], why
+
+
+def test_what_happens_when_the_provenance_is_stripped_too(results_file, tmp_path, monkeypatch):
+    """A null training date is refused by the provenance check. With the keys gone altogether nothing is left to
+    recognise: such a file reads as an old CurbRamp one. This pins the limit; it is not a wish."""
+    lines = [_posing_as_curb_ramp(json.loads(x)) for x in results_file[0].read_text().splitlines()]
+    keys = ('model_id', 'model_revision', 'model_repo')
+    for name, change in (('null', lambda x: {**x, **dict.fromkeys(registry.PROVENANCE_KEYS)}),
+                         ('gone', lambda x: {k: v for k, v in x.items() if k not in registry.PROVENANCE_KEYS}),
+                         ('no identity', lambda x: {k: v for k, v in x.items() if k not in keys})):
+        path = tmp_path / f'{name}.jsonl'
+        path.write_text(''.join(json.dumps(change(x)) + '\n' for x in lines))
+        posted, why = _try_to_send(path, monkeypatch, '--ignore-submission-guard')
+        print(name, len(posted), why)
+        assert bool(posted) == (name != 'null'), (name, why)
 
 
 def test_a_later_detector_of_the_same_ps_type_is_blocked_too(monkeypatch):

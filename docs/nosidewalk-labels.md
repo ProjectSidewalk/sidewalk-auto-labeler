@@ -1,7 +1,8 @@
 # NoSidewalk labels from the per-side student (proposal)
 
 **Status: proposal, dry run only.** Part of #220. Nothing here is adopted and `send_to_ps.py` refuses to send
-the type (`registry.DRY_RUN_ONLY`; no flag overrides it). It passed one sealed test, on clear-cut street sides in one
+the type (`registry.DRY_RUN_ONLY`; no flag overrides it). The block goes by the label type and by the model's identity; a file edited
+to remove both cannot be recognised. The labeler passed one sealed test, on clear-cut street sides in one
 unseen city ([below](#madison-the-one-sealed-test)); every other quality number is on development data. The labeler is
 frozen at commit `5d9e1b4e`, and `tests/test_nosidewalk_labels.py` holds its answers to a made-up street scene, so
 a change that moves a label fails the tests. Code:
@@ -170,7 +171,7 @@ other readouts (narrower kernels, answers per band of image columns, a two-state
 the streets; the best gained 0.03 F1 [-0.02, 0.08] on the other half, so none was adopted. Only 44 of 194 emitted ends have
 such a label nearby (experts tagged just 96), so **an emitted end is not reliable**.
 
-**Juneau, a full run** (Mapillary, 3,896 panoramas, 7,792 views, 1,002 labels, 97 points dropped for want of a host).
+**Juneau, a full run** (Mapillary, 3,898 panoramas, 7,796 views, 1,002 labels, 97 points dropped for want of a host).
 No NoSidewalk labels exist there, so the check, written down before any score was read, is OpenStreetMap:
 
 | OSM says the side has | streets | metres seen | called missing | labels per 100 m |

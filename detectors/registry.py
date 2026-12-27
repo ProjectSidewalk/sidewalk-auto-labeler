@@ -61,8 +61,10 @@ HOLD_KEY = 'hold'
 
 def dry_run_only_types(record):
     """The DRY_RUN_ONLY types this record names ANYWHERE: the types that ran, the line's own type, the
-    models map and each detection. Wider than ``record_types`` on purpose: a line that says
-    ``label_types: ["CurbRamp"]`` but holds a NoSidewalk detection would be sent as a curb ramp.
+    models map, each detection, and the model identity (checkpoints.types_of_model) at line level and in the
+    models map. Wider than ``record_types`` on purpose: a line that says ``label_types: ["CurbRamp"]``
+    but holds a NoSidewalk detection, or was made by its model, would be sent as a curb ramp. A record stripped
+    of both its types and its model identity cannot be recognised.
 
         >>> dry_run_only_types({'label_type': 'CurbRamp', 'detections': [{'label_type': 'NoSidewalk'}]})
         ['NoSidewalk']
@@ -71,10 +73,14 @@ def dry_run_only_types(record):
         return []
     lists = [record.get(k) or () for k in ('label_types', 'models', 'detections')]
     kinds, models, dets = [v if isinstance(v, (list, tuple, dict)) else () for v in lists]
+    from detectors.checkpoints import types_of_model    # that module imports this one
+    made_by = [record, *(models.values() if isinstance(models, dict) else models)]
     named = [*kinds, *models, record.get('label_type'),
-             *(d.get('label_type') for d in dets if isinstance(d, dict))]
+             *(d.get('label_type') for d in dets if isinstance(d, dict)),
+             *(t for m in made_by if isinstance(m, dict) for t in types_of_model(m))]
     return sorted({t for t in named if isinstance(t, str)
                    and (t in DRY_RUN_ONLY or t in SPECS and ps_label_type(t) in DRY_RUN_ONLY)})
+
 
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the

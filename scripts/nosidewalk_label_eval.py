@@ -16,13 +16,13 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / 'scripts')]
 import geo                                    # noqa: E402
 import ground_grid as gg                      # noqa: E402
 import nosidewalk_labels as nl                # noqa: E402
+from nosidewalk_expectation import EXPERTS    # noqa: E402
 
 DATA = ROOT / 'docs/data/nosidewalk_laurens'
-EXPERTS = {'549187e0-82c9-4014-a48d-31f18083d575', '18b26a38-24ab-402d-a64e-158fc0bb8a8a'}
 MATCH_M = 12.0       # one expert label spacing
 TAUS = [round(.1 * k, 1) for k in range(1, 10)] + [.95]
 
