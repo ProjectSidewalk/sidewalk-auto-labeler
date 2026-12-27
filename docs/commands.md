@@ -1360,6 +1360,20 @@ python scripts/ns_teacher.py fix-score                         # then render/reg
 python scripts/ns_teacher.py summary
 ```
 
+## Massachusetts pilot: Cambridge pano list (#220)
+
+```bash
+# MassDOT sidewalk widths matched to a town's GSV panos; docs/ma-pilot.md. A list and a 150-view
+# calibration sample, NOT truth: no width has been checked against a photo. The pure steps are in
+# scripts/ma_pilot_core.py (tests/test_ma_pilot.py, no pandas). The two fetching scripts need a scratch
+# venv with geopandas pandas requests, and query MassDOT and streetscape-tracker unless cached.
+python scripts/ma_pilot_panolist.py --town cambridge --city-code 49 \
+    --snapshot-city-id cambridge--massachusetts--united-states --run-date 2026-10-15
+python scripts/ma_pilot_crosswalk_cover.py --town cambridge --massdot-town CAMBRIDGE
+# Offline: rewrite the lists that follow from the committed files.
+python scripts/ma_pilot_core.py docs/data/ma_pilot/cambridge cambridge
+```
+
 ## NoSidewalk along the street on Laurens (stretches, low-tail face statistics)
 
 ```bash

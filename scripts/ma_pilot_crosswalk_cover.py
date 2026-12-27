@@ -6,21 +6,20 @@ thinning may drop it, or it may sit on a way the inventory does not carry. This 
 MassDOT AI crosswalk polygons (Assets/Crosswalk_Poly, a YOLOv8-OBB model run on 2019/2021 orthos, not a
 survey). For each centroid with no listed pano within --radius-m, it adds the nearest official-Google pano
 from the same tracker snapshot, but only when that pano is within --radius-m too. Centroids with no snapshot
-pano that close are reported as uncovered.
+pano that close are reported as uncovered. A re-run gives the same files.
 
 Usage:
     python scripts/ma_pilot_crosswalk_cover.py --town cambridge --massdot-town CAMBRIDGE
 """
-import argparse, json, math, time
+import argparse, json, time
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import requests
 
+from ma_pilot_core import GOOGLE_COPYRIGHT, USER_AGENT, local_xy, nearest, read_rows, write_lists
+
 CW_URL = 'https://gis.massdot.state.ma.us/arcgis/rest/services/Assets/Crosswalk_Poly/FeatureServer/0/query'
-UA = {'User-Agent': 'sidewalk-auto-labeler/ma-pilot'}
-GOOGLE_COPYRIGHT = '© Google'
 
 
 def fetch_centroids(town, cache):
@@ -31,31 +30,20 @@ def fetch_centroids(town, cache):
     while True:
         p = dict(f='json', where=f"TOWN='{town}'", outFields='OBJECTID,Conf_Score,Quality,XLoc', returnCentroid='true',
                  returnGeometry='false', outSR=4326, resultOffset=offset, resultRecordCount=2000, orderByFields='OBJECTID')
-        r = requests.get(CW_URL, params=p, headers=UA, timeout=60); r.raise_for_status()
-        feats = r.json().get('features', [])
+        r = requests.get(CW_URL, params=p, headers={'User-Agent': USER_AGENT}, timeout=60); r.raise_for_status()
+        js = r.json()
+        if 'error' in js:
+            raise RuntimeError(f'{CW_URL}: {js["error"]}')
+        feats = js.get('features', [])
         for f in feats:
             c = f.get('centroid') or {}
             rows.append({**f['attributes'], 'lon': c.get('x'), 'lat': c.get('y')})
-        if len(feats) < 2000:
+        # A server may cap a page below resultRecordCount, so a short page is not the end; an empty one is.
+        if not feats:
             break
-        offset += 2000; time.sleep(1)
+        offset += len(feats); time.sleep(1)
     cache.write_text(json.dumps(rows))
     return rows
-
-
-def local_xy(lat, lon, lat0):
-    """Equirectangular metres; fine at town scale."""
-    k = 111_320.0
-    return np.column_stack([np.asarray(lon) * k * math.cos(math.radians(lat0)), np.asarray(lat) * 110_574.0])
-
-
-def nearest(q, ref, chunk=512):
-    """Distance and index of the nearest ref point for each q point (brute force, chunked; no scipy)."""
-    d, i = np.empty(len(q)), np.empty(len(q), dtype=int)
-    for s in range(0, len(q), chunk):
-        dd = np.sqrt(((q[s:s + chunk, None, :] - ref[None, :, :]) ** 2).sum(-1))
-        i[s:s + chunk] = dd.argmin(1); d[s:s + chunk] = dd[np.arange(len(dd)), i[s:s + chunk]]
-    return d, i
 
 
 def main():
@@ -67,23 +55,28 @@ def main():
     a = ap.parse_args()
     out = Path(a.out_root) / a.town
     cw = pd.DataFrame(fetch_centroids(a.massdot_town, out / 'cache' / 'crosswalk_centroids.json')).dropna(subset=['lat', 'lon'])
-    dl = pd.read_csv(out / f'{a.town}_panos_dl.csv', dtype={'pano_id': str})
-    snap_path = next((out / 'cache').glob('*_step_20_*.csv.gz'))
+    # Coverage is measured against the thinned list (the sidecar), never the `-c` list this script adds to.
+    dl = pd.DataFrame(read_rows(out / f'{a.town}_panos_sidecar.csv'))
+    snaps = sorted((out / 'cache').glob('*_step_20_*.csv.gz'))
+    if len(snaps) != 1:
+        raise SystemExit(f'need exactly one tracker snapshot in {out / "cache"}, found {len(snaps)}')
+    snap_path = snaps[0]
     snap = pd.read_csv(snap_path, dtype={'pano_id': str, 'copyright_info': str, 'status': str, 'capture_date': str})
     snap = snap[(snap['status'] == 'OK') & (snap['copyright_info'] == GOOGLE_COPYRIGHT)].dropna(subset=['pano_id', 'pano_lat', 'pano_lon'])
     snap = snap.sort_values('capture_date', ascending=False).drop_duplicates('pano_id')
 
     lat0 = float(cw['lat'].mean())
     cxy = local_xy(cw['lat'], cw['lon'], lat0)
-    d_list, _ = nearest(cxy, local_xy(dl['lat'], dl['lng'], lat0))
+    d_list, _ = nearest(cxy, local_xy(dl['pano_lat'], dl['pano_lon'], lat0))
     short = d_list > a.radius_m
     d_snap, i_snap = nearest(cxy[short], local_xy(snap['pano_lat'], snap['pano_lon'], lat0), chunk=64)
     fill = d_snap <= a.radius_m
     add = snap.iloc[i_snap[fill]].drop_duplicates('pano_id')
     add = add[~add['pano_id'].isin(dl['pano_id'])]
-    added = pd.DataFrame({'pano_id': add['pano_id'], 'source': 'gsv', 'lat': add['pano_lat'], 'lng': add['pano_lon']})
+    added = pd.DataFrame({'pano_id': add['pano_id'], 'source': 'gsv', 'lat': add['pano_lat'].round(7),
+                          'lng': add['pano_lon'].round(7)})
     added.to_csv(out / f'{a.town}_panos_crosswalk_fill.csv', index=False, lineterminator='\n')
-    pd.concat([dl, added]).to_csv(out / f'{a.town}_panos_dl.csv', index=False, lineterminator='\n')
+    write_lists(out, a.town)
     sc = cw[short].assign(nearest_list_m=d_list[short].round(1), nearest_snapshot_m=d_snap.round(1), filled=fill)
     sc.to_csv(out / f'{a.town}_crosswalk_shortfall.csv', index=False, lineterminator='\n')
     summary = {'polygons': int(len(cw)), 'covered_by_list': int((~short).sum()), 'short': int(short.sum()),
