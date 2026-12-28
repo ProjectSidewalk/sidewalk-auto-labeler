@@ -126,6 +126,9 @@ What to know before using it:
 - A person's label on a street the run's OSM file lacks holds nothing: 559 of 8,126 counted labels in Gainesville and 246 of
   1,359 in Paterson, city-wide. The manifest counts them.
 - A person's label within 1 m of the centreline has no side, so it holds both.
+- **A block also ends wherever the map's street is drawn as two ways**, cross street or not (a bridge, a change of name or
+  speed limit). A person's label just across such a joint holds nothing. Juneau's street file has 52 such joints among
+  361 blocks. This is the rule as tested; joining those blocks would be a new rule and needs its own test.
 - The rule says nothing about whether our label was right, and it does not make the type sendable.
 
 ## Known faults, kept because a fix would change the frozen output

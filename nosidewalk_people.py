@@ -54,6 +54,8 @@ def read_export(path, city):
         if gone:
             raise ValueError(f'{path} is not a raw-labels export: no column {", ".join(gone)}')
         for r in rows:
+            if None in r.values():          # fewer cells than the header: the file stops half-way through a row
+                raise ValueError(f'{path}: row {rows.line_num - 1} is cut short, so the export is not whole')
             uid = f"{city}:{r['label_id']}"
             if uid in seen:
                 raise ValueError(f'{path} holds {uid} twice')
@@ -68,7 +70,11 @@ def read_export(path, city):
             if not (r['latitude'] and r['longitude'] and r['osm_way_id']):
                 n['no_place'] += 1
                 continue
-            out.append({'uid': uid, 'way': r['osm_way_id'], 'lat': float(r['latitude']), 'lng': float(r['longitude'])})
+            lat, lng = float(r['latitude']), float(r['longitude'])
+            if not (math.isfinite(lat) and math.isfinite(lng)):         # `nan` parses, and is nowhere
+                n['no_place'] += 1
+                continue
+            out.append({'uid': uid, 'way': r['osm_way_id'], 'lat': lat, 'lng': lng})
     if not n['rows']:
         raise ValueError(f'{path} holds no labels')
     return out, n
@@ -118,7 +124,7 @@ def place(payload, labels):
         block = None
         if h['way'] in people.coords:
             block, s, d = people.foot(h['way'], h['lat'], h['lng'])
-        if block is None or abs(d) > MAX_OFF_M:
+        if block is None or not abs(d) <= MAX_OFF_M:       # `not <=`: a position that is no number is on no street
             missed.append(h['uid'])
             continue
         for side in ((1, -1) if abs(d) < CENTRE_M else (1,) if d > 0 else (-1,)):

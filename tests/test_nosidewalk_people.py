@@ -225,3 +225,23 @@ def test_a_wrong_export_stops_the_command_before_it_writes(command, tmp_path, mo
     with pytest.raises(SystemExit, match=why):
         command('bad', *flags)
     assert not (tmp_path / 'bad').exists()
+
+
+def test_a_label_with_no_real_position_cannot_hide_its_neighbour(tmp_path):
+    """Found in review: a `nan` latitude was read as a place, put on the street at no distance, and then won
+    every "nearest" comparison on its side of the block, so the real label beside ours held nothing."""
+    path = _export(tmp_path / 'raw.csv', {**ROW, 'label_id': '1', 'latitude': 'nan'}, {**ROW, 'label_id': '2', 'longitude': 'inf'},
+                   {**ROW, 'label_id': '3'})
+    good, n = people.read_export(path, CITY)
+    assert [h['uid'] for h in good] == ['town-xx:3'] and n['no_place'] == 2
+    lost = {'uid': 'town-xx:1', 'way': '1', 'lat': float('nan'), 'lng': F.to_latlng(100, -6)[1]}
+    placed, missed = people.place({'elements': STREET}, [lost, _label(100, -6, uid='town-xx:3')])
+    assert missed == ['town-xx:1'] and people.near_person(_ours(105, -6), placed) == 'town-xx:3'
+
+
+def test_a_row_cut_short_is_refused_by_name(tmp_path):
+    """A download that stopped half-way ends in a short row: say so, rather than die on it."""
+    path = tmp_path / 'raw.csv'
+    path.write_text(','.join(ROW) + '\n1,human,NoSidewalk,1,1.5,2.5,,true\n2,human,NoSidewalk,1,1.5\n', encoding='utf-8')
+    with pytest.raises(ValueError, match='row 2 is cut short'):
+        people.read_export(path, CITY)
