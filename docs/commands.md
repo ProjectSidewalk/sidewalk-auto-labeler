@@ -407,6 +407,10 @@ python scripts/fuse_sites.py runs/paterson --implied-height --camera-height-m pe
 python scripts/fuse_sites.py runs/paterson                              # auto (per-rig GSV)
 python scripts/fuse_sites.py runs/paterson --camera-height-m 2.6        # the pre-#79 default
 python scripts/fuse_sites.py runs/paterson --camera-height-m per-pano   # opt-in fuse
+# auto-era (OPT-IN, curb ramps): auto, but GSV photos through 2017 at 3.0 m, and 2018 months
+# whose own photo pairs read >= 2.8 m. Tested in Vancouver WA only (camera-height-study.md,
+# addendum 2026-12-27); sites_meta.json's camera_heights.era says what moved.
+python scripts/fuse_sites.py runs/bend --camera-height-m auto-era --out /tmp/era.jsonl
 python scripts/eval_sites.py paterson --camera-height-m per-pano --out /tmp/eval_pp
 # Which measured heights per-pano believes (#44): the pre-registered QC tests T1-T4 over
 # the four harvested GSV cities, both association heights; writes runs/<city>/height_qc/
