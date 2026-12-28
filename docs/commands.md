@@ -750,8 +750,9 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
 ### Labels on the curb (rule D2) and a pilot file
 
 Rule and evidence: [nocurbramp-placement-d2.md](nocurbramp-placement-d2.md). `build` alone puts the label
-where a map says the corner is; never send that. `place` needs numpy, scipy, Pillow, torch and
-transformers, and Mask2Former in the Hugging Face cache (`--download-model` fetches it).
+where a map says the corner is; `send_to_ps.py` refuses a file with such a label (no `placement`), and no
+flag overrides it. `place` needs numpy, scipy, Pillow, torch and transformers, and Mask2Former in the
+Hugging Face cache (`--download-model` fetches it).
 
 ```bash
 B=<build dir>; W=<work dir>     # both outside the checkout

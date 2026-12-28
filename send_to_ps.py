@@ -44,7 +44,7 @@ from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE, PR
                        PRECISION_KEY, beyond_range_gate, borders_in_file, decodes_in_file,
                        on_camera_rig, precisions_in_file, ps_pixel, single_border,
                        single_decode)
-from detectors.registry import (CURB_RAMP, HOLD_KEY, detections_of_type, dry_run_only_types,
+from detectors.registry import (CURB_RAMP, HOLD_KEY, NO_CURB_RAMP, detections_of_type, dry_run_only_types,
                                 provenance_for, ps_label_type, record_types, spec_for,
                                 type_markers)
 
@@ -1942,6 +1942,32 @@ def check_model_provenance(input_file: Path) -> None:
             f"detectors.KNOWN_REVISIONS, then re-run detection into a fresh --name.")
 
 
+def check_missing_ramps_placed(input_file: Path) -> None:
+    """Refuse (ValueError) a file with a NoCurbRamp label that was not placed on the curb (#169).
+
+    scripts/nocurbramp_place.py gives every label it places a `placement` block. A label without
+    one sits where a map says the corner is (corner_labels.py export --unplaced, a file to look at),
+    and a label at the wrong spot cannot be taken back. No flag overrides this.
+    """
+    unplaced = 0
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line in f:
+            try:
+                record = json.loads(line)
+                # Without `label_types` the whole line goes out as its own type (split_record).
+                whole = 'label_types' not in record
+                unplaced += sum(
+                    not d.get('placement') for d in record.get('detections', ())
+                    if ((not whole and d.get('label_type')) or record.get('label_type')) == NO_CURB_RAMP)
+            except (ValueError, AttributeError, TypeError):
+                continue  # reported per line by the send loop
+    if unplaced:
+        raise ValueError(
+            f"{input_file.name} holds {unplaced} missing-ramp label(s) that were not placed on the "
+            f"curb (no `placement`), so they sit at the map's point. Run "
+            f"scripts/nocurbramp_place.py and export proposals.placed.jsonl; no flag overrides this.")
+
+
 def check_position_state(input_file: Path, digest: str) -> Optional[Dict[str, Any]]:
     """Refuse (ValueError) to submit a Mapillary file whose pano-position check is missing,
     stale or flagged; return the check otherwise (None for a non-Mapillary file).
@@ -2666,6 +2692,14 @@ def process_jsonl_file(
     # A record of unknown provenance can never land (issue #39); say so before sending any.
     if not dry_run:
         check_model_provenance(input_file)
+
+    # A missing-ramp label must be on the curb, not at the map's point (#169).
+    try:
+        check_missing_ramps_placed(input_file)
+    except ValueError as e:
+        if not dry_run:
+            raise
+        print(f"NOTE (dry run, placement): a real run would REFUSE: {e}")
 
     # A run rebuilt from the pano store holds the city's live labels (issue #56). Dry runs
     # are exempt; the override downgrades the refusal to a warning. A store-built file with

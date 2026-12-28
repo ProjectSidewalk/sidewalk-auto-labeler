@@ -700,3 +700,50 @@ def test_paths_are_recorded_so_that_any_directory_can_read_them(city, monkeypatc
     (city.build / 'export.json').write_text(json.dumps(rec))
     with pytest.raises(SystemExit, match='full path'):
         cl.main(placed + ['third.jsonl', '--nothing-sent'])
+
+
+def test_send_to_ps_refuses_a_label_that_was_not_placed(city, monkeypatch, capsys):
+    sent = fake_post(monkeypatch)
+    look = city.tmp / 'look.jsonl'
+    cl.main(['export', '--dir', str(city.build), '--unplaced', '--out', str(look)])
+    run_place(city)
+    out = export(city)
+    lines = ci.read_jsonl(out)
+    del lines[1]['detections'][0]['placement']    # one, on the last line: nothing goes out first
+    ci.write_jsonl_lf(out, lines)
+    before = sorted(p.name for p in city.tmp.iterdir())
+    for path in (look, out):
+        with pytest.raises(ValueError, match='not placed on the curb'):
+            send_to_ps.process_jsonl_file(str(path), URL, ignore_guard=True)
+        assert presend_guards.ask_guards(path, URL)[0] == 'refused'
+        capsys.readouterr()
+        send_to_ps.process_jsonl_file(str(path), URL, dry_run=True)
+        assert 'a real run would REFUSE' in capsys.readouterr().out
+    assert sent == [] and sorted(p.name for p in city.tmp.iterdir()) == before
+
+
+def test_only_labels_that_go_out_as_missing_ramps_need_a_placement(tmp_path):
+    placed = {'label_type': 'NoCurbRamp', 'placement': {'rule': 'D2'}}
+    bare = {'label_type': 'NoCurbRamp'}
+    ramp = {'label_type': 'CurbRamp'}
+    path = tmp_path / 'results.jsonl'
+    for record, ok in (({'detections': [{}]}, True),
+                       ({'label_type': 'CurbRamp', 'detections': [{}]}, True),
+                       ({'label_types': ['Crosswalk'], 'label_type': 'Crosswalk',
+                         'detections': [{'label_type': 'Crosswalk'}]}, True),
+                       ({'label_types': ['CurbRamp', 'NoCurbRamp'], 'label_type': None,
+                         'detections': [ramp, placed]}, True),
+                       ({'label_types': ['NoCurbRamp'], 'label_type': 'NoCurbRamp', 'detections': []}, True),
+                       ({'label_types': ['CurbRamp', 'NoCurbRamp'], 'label_type': None,
+                         'detections': [ramp, bare]}, False),
+                       ({'label_types': ['NoCurbRamp'], 'label_type': 'NoCurbRamp',
+                         'detections': [dict(placed, placement=None)]}, False),
+                       # No label_types: the whole line goes out as its line-level type.
+                       ({'label_type': 'NoCurbRamp', 'detections': [{}]}, False),
+                       ({'label_type': 'NoCurbRamp', 'detections': [ramp]}, False)):
+        path.write_text('not json\n\n' + json.dumps(record) + '\n')
+        if ok:
+            send_to_ps.check_missing_ramps_placed(path)
+        else:
+            with pytest.raises(ValueError, match='1 missing-ramp label'):
+                send_to_ps.check_missing_ramps_placed(path)
