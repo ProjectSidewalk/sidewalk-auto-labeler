@@ -38,7 +38,8 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
    the sender counts it apart. Reasons: `no visible ground` (the segmenter flagged the dot), `ground not checked`
    (made without `--segmenter`) and
    `expressway` (`expressway=yes`: Jon's rule names only motorways, so these are kept for him to decide, not dropped).
-   `--hold-unsure` adds two more; it is off by default ([below](#hold-back-rule---hold-unsure-off-by-default)).
+   `--hold-unsure` adds two more; it is off by default ([below](#hold-back-rule---hold-unsure-off-by-default)). So does
+   `--people-labels`, also off ([below](#labels-people-already-placed---people-labels-off-by-default)).
 8. **Odd streets.** A street's own far leg (a loop or hairpin, more than 20 m away along the street) counts as another
    street, so a point or view beside it is dropped as at a junction. A street above or below (`layer`, `bridge` or
    `tunnel` differs, and no shared node) does not count.
@@ -57,7 +58,7 @@ Sidewalk needs points: a panorama and a pixel, on the right side, about every 12
   car's roof fools all of them alike, and averaging does not help.
 - Corners: the 8 m rule also drops the few legitimate points opposite a T junction.
 - An old panorama counts as much as a new one in the profile; only the host prefers the newest.
-- Existing human NoSidewalk labels are not consulted, so a send would add AI labels beside them.
+- By default, existing human NoSidewalk labels are not consulted, so a send would add AI labels beside them.
 
 ## Madison: the one sealed test
 
@@ -99,6 +100,33 @@ Chosen on Laurens, then checked once on Madison's sampled streets, which were de
 So it failed its own bar, narrowly, and whether to use it is Jon's decision. Laurens has only 83 false labels, and Madison has no sides where the
 sidewalk stops partway, where a 20 m limit could cost more. "Short" also means short *as seen*: on Juneau 26 of the 32
 labels held for a short stretch have an end where the views or the mapped street stop, not where a sidewalk begins.
+
+## Labels people already placed (`--people-labels`, off by default)
+
+Holds a label within 25 m of a person's NoSidewalk label, along the same side of the same block (a street between two
+intersections), with the reason `a person labelled it`. `labels.csv` names the person's label as `city:label_id`. It moves,
+adds and drops nothing, and an older reason stays. Code: `nosidewalk_people.py`.
+
+**Why.** Our labels carry no tags, and a tag counts only if half the pooled labels carry it, so our labels cancel people's tags
+and move the block's access score. The 25 m was chosen on Laurens. The test was fixed beforehand and scored once:
+150 blocks per town, drawn from blocks where people had placed a label of any type.
+
+| score change on blocks people marked, our labels sent on top | without the rule | with it | labels sent there |
+|---|---|---|---|
+| **Gainesville (the test)**, 72 marked blocks | .085 [.066, .107] | **.004 [.000, .009]** | 753 to 35 |
+| Paterson (second town), 20 marked blocks | .054 [.015, .099] | .047 [.008, .093] | 85 to 22 |
+
+**Paterson does not confirm it.** People label sparsely there, and most of the change comes from our labels in places they
+left empty. This code makes the same choice as the study's on every one of the 903 sendable labels in the two towns.
+
+What to know before using it:
+- **It reads a saved raw-labels export of one city and never calls a server.** People add labels every day, so the export must
+  be made just before a send. The manifest records its sha256.
+- People's labels count as in the server's clustering: voted right, or not voted and by a trusted user.
+- A person's label on a street the run's OSM file lacks holds nothing: 559 of 8,126 counted labels in Gainesville and 246 of
+  1,359 in Paterson, city-wide. The manifest counts them.
+- A person's label within 1 m of the centreline has no side, so it holds both.
+- The rule says nothing about whether our label was right, and it does not make the type sendable.
 
 ## Known faults, kept because a fix would change the frozen output
 

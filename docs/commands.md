@@ -1801,6 +1801,8 @@ python scripts/emit_nosidewalk.py runs/juneau --results results.check.jsonl --pa
     --segmenter <mask2former-swin-large-mapillary-vistas-semantic snapshot dir>   # optional: dots on visible ground
 python send_to_ps.py runs/juneau_nosidewalk/results.jsonl --dry-run     # without --dry-run: refused, whatever the flags
 #   --hold-unsure also holds back labels under 0.7 confidence or on a stretch under 20 m (off by default, not adopted)
+#   --people-labels rawLabels.csv --people-city gainesville-fl holds back labels within 25 m of a person's on the same side of
+#     the same block (off by default, not adopted). A SAVED export; nothing is fetched. CPU only once view_scores.csv is complete
 # Label-level scoring on Laurens (development data) from cached view scores (CSV view_id,p_missing).
 python scripts/nosidewalk_label_eval.py --scores stored_view_scores.csv --results results.raw.jsonl --out <dir>
 ```

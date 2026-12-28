@@ -13,7 +13,8 @@ on the GPU, and writes to ``--out``:
   NoSidewalk labels (often none). ``send_to_ps.py`` refuses to send it (registry.DRY_RUN_ONLY).
 - ``view_scores.csv``: every view's P(no sidewalk). Appended as it goes, so a killed run resumes; with it
   complete, ``--panos``, ``--checkpoint`` still name the model but no image is read.
-- ``labels.csv``: one row per label (map position, street, side, stretch) for review.
+- ``labels.csv``: one row per label (map position, street, side, stretch) for review. With ``--people-labels``, its last
+  column names the person's label (``city:label_id``) that is near.
 - ``manifest.json``, ``area.geojson``: as any run. Run scripts/position_check.py on it as usual.
 
 Design and limits: docs/nosidewalk-labels.md. Placement logic: nosidewalk_labels.py.
@@ -36,6 +37,7 @@ sys.path.insert(0, str(ROOT))           # first: scripts/position_check.py is a 
 import main as labeler                        # noqa: E402
 import nosidewalk_ground                      # noqa: E402
 import nosidewalk_labels as nl                # noqa: E402
+import nosidewalk_people                      # noqa: E402
 import position_check                         # noqa: E402
 from detectors import DEFAULT_BORDER, registry  # noqa: E402
 from detectors.checkpoints import provenance_for_checkpoint, sha256_hex  # noqa: E402
@@ -154,9 +156,10 @@ def settler(args, out, ids):
     return nosidewalk_ground.Settler(seg_of, net.names)
 
 
-def emit(records, coords, tags, scores, params, settle=None, hold_unsure=False):
+def emit(records, coords, tags, scores, params, settle=None, hold_unsure=False, people=None):
     """(hosted labels, unhosted points, scored views, profiles) from the run's records and view scores.
-    ``hold_unsure`` adds nosidewalk_labels.unsure_reason to the holds; it never moves, adds or drops a label."""
+    ``hold_unsure`` adds nosidewalk_labels.unsure_reason to the holds, and ``people`` (nosidewalk_people.People) holds a
+    label a person already placed; neither moves, adds or drops a label, or changes the reason of one already held."""
     ref = nl.gg.RefSegments(coords)
     views = []
     for v in nl.plan_views(records, ref, tags, params):
@@ -168,6 +171,11 @@ def emit(records, coords, tags, scores, params, settle=None, hold_unsure=False):
     hosted, lost = nl.assign_hosts(points, views, {r['pano']['panorama_id']: r['pano'] for r in records}, params, settle)
     hosted = [{**p, 'hold': nl.hold_reason(p, tags.get(p['seg'], {})) or (nl.unsure_reason(p) if hold_unsure else None)}
               for p in hosted]
+    if people is not None:
+        for p in hosted:
+            p['person_label'] = nosidewalk_people.near_person(p, people)
+            if p['person_label'] and not p['hold']:
+                p['hold'] = nosidewalk_people.REASON
     return hosted, lost, views, profs
 
 
@@ -205,6 +213,11 @@ def main():
     ap.add_argument('--hold-unsure', action='store_true',
                     help='also hold back labels under {min_confidence:g} confidence or on a stretch under '
                          '{min_stretch_m:g} m (off by default, not adopted)'.format(**nl.HOLD_UNSURE))
+    ap.add_argument('--people-labels', metavar='CSV',
+                    help="a saved raw-labels export of this city: also hold back labels within "
+                         f"{nosidewalk_people.WITHIN_M:g} m of a person's NoSidewalk label on the same side of the same block "
+                         "(off by default, not adopted). Never fetched: make it just before use")
+    ap.add_argument('--people-city', metavar='CITY', help='the city of --people-labels, e.g. gainesville-fl; names its labels')
     ap.add_argument('--osm', help='OSM streets payload (default: the run dir\'s osm_streets.json)')
     ap.add_argument('--batch', type=int, default=8, help='panoramas per forward pass (two views each)')
     ap.add_argument('--workers', type=int, default=8)
@@ -212,6 +225,8 @@ def main():
     run, out = Path(args.run_dir), Path(args.out)
     if out.resolve() == run.resolve():
         raise SystemExit('--out must be a new directory, not the source run')
+    if bool(args.people_labels) != bool(args.people_city):
+        raise SystemExit('--people-labels and --people-city go together: a label_id means nothing without its city')
     params = nl.EmitParams(tau=registry.spec_for(registry.NO_SIDEWALK).operational_confidence)
     provenance = provenance_for_checkpoint(sha256_hex(Path(args.checkpoint).read_bytes()),
                                            label_type=registry.NO_SIDEWALK)
@@ -220,6 +235,16 @@ def main():
     area = json.loads((run / 'area.geojson').read_text(encoding='utf-8'))
     payload, osm_path, _ = position_check.load_or_fetch_streets(run, area, args.osm)
     coords, tags = nl.streets_from_osm(payload)
+    people = None
+    if args.people_labels:              # before any scoring, so a wrong file costs nothing
+        try:
+            theirs, read = nosidewalk_people.read_export(args.people_labels, args.people_city)
+            people, off_street = nosidewalk_people.place(payload, theirs)
+        except ValueError as e:
+            raise SystemExit(f'--people-labels: {e}')
+        if not people.at:
+            raise SystemExit(f"--people-labels: none of {args.people_city}'s {read['counted']} counted NoSidewalk labels "
+                             f'is on a street of this run: wrong city, or nothing to hold back')
     out.mkdir(parents=True, exist_ok=True)
     source = {'results': src.as_posix(), 'results_sha256': position_check.file_sha256(src),
               'osm_sha256': position_check.file_sha256(osm_path), 'checkpoint': provenance['model_revision']}
@@ -253,7 +278,7 @@ def main():
     if missing:
         print(f'WARNING: {len(missing)} panoramas have no readable image in the store; their sides go unseen')
     hosted, lost, views, profs = emit(records, coords, tags, read_scores(out / 'view_scores.csv'), params,
-                                      settler(args, out, [v['pano_id'] for v in plan]), args.hold_unsure)
+                                      settler(args, out, [v['pano_id'] for v in plan]), args.hold_unsure, people)
     if not views:
         raise SystemExit('no usable side view: nothing written (check --results, the streets and the store)')
     tmp = out / 'results.jsonl.tmp'
@@ -262,7 +287,8 @@ def main():
             f.write(json.dumps(line) + '\n')
     tmp.replace(out / 'results.jsonl')
     with open(out / 'labels.csv', 'w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, LABEL_FIELDS + (('ground', 'host_changed') if args.segmenter else ()), extrasaction='ignore')
+        w = csv.DictWriter(f, LABEL_FIELDS + (('ground', 'host_changed') if args.segmenter else ())
+                           + (('person_label',) if people else ()), extrasaction='ignore')
         w.writeheader()
         w.writerows(hosted)
     verdicts = Counter(nl.stretches(p, params)['verdict'] for p in profs.values())
@@ -272,6 +298,11 @@ def main():
                                   points_without_host=len(lost), side_verdicts=dict(verdicts))
     if args.hold_unsure:
         manifest['nosidewalk']['hold_unsure'] = dict(nl.HOLD_UNSURE)
+    if people:
+        manifest['nosidewalk']['people_labels'] = {
+            'city': args.people_city, 'sha256': position_check.file_sha256(args.people_labels),
+            'within_m': nosidewalk_people.WITHIN_M, 'people': read['people'], 'counted': read['counted'],
+            'without_a_place': read['no_place'], 'not_on_a_street_of_this_run': len(off_street)}
     if args.segmenter:
         manifest['nosidewalk'].update(segmenter_revision=SEGMENTER_REVISION, ground=dict(Counter(p['ground'] for p in hosted)),
                                       host_changed=sum(p['host_changed'] for p in hosted))
