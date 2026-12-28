@@ -1826,7 +1826,7 @@ def main():
                 args.types, type_kwargs=detector_type_kwargs(args),
                 allow_unknown_revision=args.allow_unknown_model_revision,
                 batch_size=args.batch_size))
-        except (ModelProvenanceError, PrecisionError) as e:
+        except (ModelProvenanceError, PrecisionError, registry.NoDetectorError) as e:
             sys.exit(f"❌ {e}")
         check_fixed_frames(detectors)
         curb_ramp_detector = detectors.get(registry.CURB_RAMP)

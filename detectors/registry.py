@@ -24,6 +24,16 @@ the pre-#168 format with no new key; any other set writes per-detection ``label_
 This module imports no torch (the test suite runs torch-free); ``load_detectors`` imports a
 detector's module only when that type is asked for.
 
+Not every type has a model. ``NoCurbRamp`` (issue #169) is produced by a RULE over the corner
+inventory, ``scripts/corner_labels.py``, which writes a results.jsonl in the same record format
+so send_to_ps.py submits it unchanged. Its spec has ``module=None``: ``load_detectors`` refuses
+it with a pointer to the script (RULE_PRODUCED), so ``main.py --types NoCurbRamp`` fails before
+anything is fetched. Every rule proposal carries confidence 1.0 (the rule is binary), and the
+three thresholds sit at 0.5 so that a proposal always passes and nothing below 0.5 ever would.
+``mask_rig`` is False: the label's pixel is a curb that a segmenter found in the panorama near the
+corner (rule D2, ``scripts/curb_placement.py``), not a heatmap peak that could sit on the camera
+vehicle. The rule has no limit of its own on how steeply down a label may be.
+
 Example::
 
     >>> rec = {'detections': [{'x_normalized': .5, 'y_normalized': .6, 'confidence': .9}],
@@ -40,6 +50,7 @@ from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE, BORDER_KEEP, DECODE
                        DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE)
 
 CURB_RAMP = 'CurbRamp'
+NO_CURB_RAMP = 'NoCurbRamp'
 CROSSWALK = 'Crosswalk'
 # A second detector of the SAME PS label type (RampNet#107). It has its own key, not a flag on
 # CurbRamp's, so that a reader that does not know it refuses its records instead of applying
@@ -149,6 +160,8 @@ SPECS = {
     CURB_RAMP: DetectorSpec(CURB_RAMP, 'detectors.curb_ramp', 'CurbRampDetector',
                             DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE,
                             BENCHMARK_CONFIDENCE, True),
+    # Issue #169: no model; scripts/corner_labels.py writes these records (see the docstring).
+    NO_CURB_RAMP: DetectorSpec(NO_CURB_RAMP, None, None, 0.5, 0.5, 0.5, False),
     # crosswalk_s4 (RampNet#274; detectors/checkpoints.py): the curb-ramp network retrained on
     # crosswalk centres. Its thresholds are RampNet's s4 recipe: peaks stored down to 0.05
     # (the frozen extractor's floor), the 0.23 operating point Jon's 440 s4 cards were drawn
@@ -184,9 +197,16 @@ SPECS = {
                               0.5, 0.5, None, True),
 }
 
+# Types with no detector, and the tool that produces their records instead.
+RULE_PRODUCED = {NO_CURB_RAMP: 'scripts/corner_labels.py'}
+
 
 class UnknownLabelTypeError(ValueError):
     """A label type with no DetectorSpec."""
+
+
+class NoDetectorError(ValueError):
+    """A label type whose records come from a rule, not a model (RULE_PRODUCED)."""
 
 
 class UntypedDetectionError(ValueError):
@@ -275,6 +295,11 @@ def load_detectors(label_types, type_kwargs=None, **kw):
     ``.provenance``, ``.stats()`` and ``.close()``.
     """
     types = parse_types(','.join(label_types))
+    for t in types:
+        if spec_for(t).module is None:
+            raise NoDetectorError(
+                f'{t} has no detector; it is produced by '
+                f'{RULE_PRODUCED.get(t, "a rule, not a model")}')
     type_kwargs = dict(type_kwargs or {})
     stray = sorted(set(type_kwargs) - set(types))
     if stray:

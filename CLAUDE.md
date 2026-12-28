@@ -103,6 +103,8 @@ named here. Verdicts are summarised only where they set a production default.
 | `export_cluster_review.py`, `cluster_review_score.py`, `corner_inventory.py` | cluster-review GT (RampNet#224) and the corner inventory (RampNet#238), Vancouver | `docs/ps-clustering-eval.md`, `docs/corner-inventory.md` |
 | `duplicate_labels.py` | AI labels a city holds twice (#255); Vancouver arms with and without them | `docs/ps-clustering-eval.md` Step 2 correction; no verdict changes |
 | `detect_from_store.py`, `provenance_gate.py`, `reinfer.py --ids` | a run rebuilt from the PS pano store (#56) | `docs/ps-clustering-eval.md` "Step 2"; Vancouver gate STOP |
+| `corner_labels.py` | NoCurbRamp proposals from absent corners (#169) | `docs/corner-labels-169.md`; `--na-read` required (`discount` settled by gallery 243); absent corners right 96 of 97 (Jon, Vancouver) |
+| `nocurbramp_place.py` (rule: `curb_placement.py`), `presend_guards.py` | moves NoCurbRamp labels onto the curb the pano shows (rule D2, #169); asks every pre-send guard without sending | `docs/nocurbramp-placement-d2.md`; Jon 54/60 at the curb, a narrow pass, Vancouver only; pilot not sent |
 | `agree_rate.py` | AI vs crowd labels (#31) | `docs/agree-rate-gainesville.md` |
 | `server_agree_check.py` | live-label validation precision, auditor vs AI | `docs/server-agree-check.md` |
 | `live_report.py` | standing live check: AI labels vs baseline, double sends, AI Agrees vs earlier human votes | `docs/live-report/`; alarm rules frozen in the script |
