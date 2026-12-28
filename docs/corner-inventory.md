@@ -896,7 +896,8 @@ accident. Under reading (b) it would pass.**
   that the code records a corner with no ramp. It is still not proof: the city has not
   documented the code. (`compare.json` `target_states_by_inventory`.)
 - **The open question.** It is item 3 of "What would make the absence read decisive": how to
-  read `NA` with no `RAMPTYPE`. That is Jon's call and is not made here.
+  read `NA` with no `RAMPTYPE`. That is Jon's call and is not made here. (Answered later by
+  the rated gallery; see the follow-up at the end.)
 
 **False absences and recall.**
 - **All intersection units with an `Available` inventory point:** 2,573 of 2,617 (0.983) are
@@ -920,7 +921,7 @@ accident. Under reading (b) it would pass.**
   noisy signal, not proof. It is a first cut for the triage: a large share of these "misses"
   may be ramps that were not yet in the pixels.
 - **For triage.** The 35 are rows of the merged `false_absences.csv` (44 units in all, plus
-  corner rows, with pano ids). Nobody has looked at them yet.
+  corner rows, with pano ids). (The 35 were rated later; see the follow-up at the end.)
 
 **Capture dates of the added panos** (`compare.json`):
 - Median 2023-04, IQR 2022-11 to 2023-05, range 2007-08 to 2026-07.
@@ -1048,5 +1049,14 @@ The store pass's metadata cache is kept on makelab2 as `~/posdetect241_store_met
 corner (present / absent / can't tell): the 35 false absences at the #241 targets, 40 of the
 944 `NA`-no-`RAMPTYPE` units and 20 of the 333 clean units (seed 243). Protocol, how to rate
 and the scoring rules: [`corner-gallery-243.md`](corner-gallery-243.md). Bundle:
-`runs/vancouver/corner_gallery243/`. Nothing in this document changes until the ratings are
-scored; the `NA` read stays open until then.
+`runs/vancouver/corner_gallery243/`.
+
+**Outcome (all 95 units rated, scored 2026-11-05; [results](corner-gallery-243.md#results-95-of-95-units)).**
+- **The pre-registered rule still FAILS:** read (a) is 333/1,323 = 0.252 [0.229, 0.276], against
+  0.90. Nothing above is rescored.
+- **Read (b), 0.965 [0.954, 0.974], is the primary read from here on**, chosen after the ratings.
+  `NA` with no `RAMPTYPE` meant "no ramp" at 39 of 39 decided units [0.910, 1.000], among units
+  the detector called absent. Most of those corners have no sidewalk either.
+- **The 35 false absences:** 4 real misses, 31 artifacts (16 ramps installed after the newest
+  image, 15 inventory or geometry).
+- One rater, one town.

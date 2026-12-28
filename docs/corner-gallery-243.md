@@ -1,10 +1,10 @@
 # Corner present/absent gallery (RampNet#243)
 
-**Status: partial, 50 of 95 rated (2026-10-07, `verdicts__jonf.json`); the item list is
-final.** Built 2026-10-06 and rebuilt after the review
+**Status: complete, 95 of 95 rated (exported 2026-11-06 UTC, `verdicts__jonf.json`); results are
+under [Results](#results-95-of-95-units).** Built 2026-10-06 and rebuilt after the review
 of PR #141 (crop choice now always includes the newest capture, B1): same seed, units and
 order, items.jsonl sha256 `bbed3d6ddaf1835a66da3afb274c3f338cc80512d4af7c4567c96c1bf47a1459`
-(was `8e5f881b...7bdc1d`). One rater (Jon) will rate it. The page and the
+(was `8e5f881b...7bdc1d`). One rater (Jon) rated it. The page and the
 scorer are built so a second rater can repeat the pass later with their own file.
 Issue: [RampNet#243](https://github.com/ProjectSidewalk/RampNet/issues/243). It follows
 amendment A8 of [`corner-inventory.md`](corner-inventory.md) (RampNet#241).
@@ -130,8 +130,8 @@ carry different dates (2025-12-30 here), so the zoom matters.
 5. Press **Export**, and save the download as
    `runs/vancouver/corner_gallery243/verdicts__jonf.json`.
 6. Run `python scripts/corner_gallery_score.py runs/vancouver/corner_gallery243`, then commit
-   the verdicts file. `runs/**` is git-ignored, so use `git add -f` (see below). `score/` is
-   written for reading and is not committed (rerun the scorer to regenerate it). The scorer
+   the verdicts file. `runs/**` is git-ignored, so use `git add -f` (see below). `score/` was
+   committed with the complete file (rerun the scorer to regenerate it). The scorer
    first compares the verdicts file with its committed version (`git show HEAD:...`) and
    **refuses** (exit 2, nothing written) if a blind read frozen in HEAD is missing or changed:
    an Export from a stale page drops the units rated since that page was rendered, and the
@@ -270,7 +270,8 @@ both have blind verdicts. The unit outcome is:
   repeats the `NA`, false-absence and control reads without them (`blind_without_live` in
   `score.json`). On the 50-unit file, dropping the three moves the false absences from 3 real
   misses of 15 decided to 2 of 13 (`res:n47287760` is one of the three real misses); the `NA`
-  read (24/24) and the control (8/8 vs 7/7) do not move.
+  read (24/24) and the control (8/8 vs 7/7) do not move. The complete-file numbers are under
+  Results.
 
 `validate` refuses a file with:
 - the wrong schema, an `items_sha256` other than the bundle's, a `rubric_version` other than 1,
@@ -295,9 +296,46 @@ is not in that unit's note.
 
 ## Which `NA` read is primary
 
-**Pending the ratings.** This section will state which read is primary, and why, once all 95
-units are rated and scored (the committed `verdicts__jonf.json` is partial: 50 of 95, and the
-scorer marks its report INTERIM). Nothing here is decided yet.
+**Read (b) is primary from here on: an `NA` point with no `RAMPTYPE` is not counted as a ramp
+record.** Read (b) is 1,277/1,323 = 0.965 [0.954, 0.974] in amendment A8. This choice was made
+after the ratings, so it is a post-hoc reading and not a pre-registered one.
+
+- **The pre-registered rule still FAILS.** Read (a) is 333/1,323 = 0.252 [0.229, 0.276], below
+  0.90. That verdict is not rewritten, and read (b) is reported beside it, never instead of it.
+- **Why (b).** Read (a) counts an `NA` point as evidence against an absence. At the rated units
+  that is wrong: 39 of 39 decided units, and 99 of 99 decided corners that hold such a point,
+  have no ramp.
+- **What it does not show.** The 40 units were drawn from units the detector had already called
+  absent. The 135 observed target units that hold only such points and were called *present*
+  (A8 control table) were not rated. So the result supports "`NA` with no type, and the
+  detector sees nothing, means no ramp". It does not show that every such point means no ramp.
+
+## Results (95 of 95 units)
+
+Scored on the blind verdicts by `scripts/corner_gallery_score.py`; every number is in the
+committed `score/report.md` and `score/score.json`. Intervals are Wilson 95%.
+
+| question | result |
+|---|---|
+| `NA` with no `RAMPTYPE`: units with no ramp, of decided | **39/39 = 1.000 [0.910, 1.000]**; 1 of the 40 undetermined, so 39/40 = 0.975 [0.871, 0.996] if it counts against |
+| the same, corners that hold the points | 99/99 = 1.000 [0.963, 1.000]; 1 can't tell |
+| the 35 false absences: real misses | **4/35 = 0.114 [0.045, 0.260]** |
+| the 35 false absences: artifacts | **31**: 16 with a ramp installed after the newest image shown, 15 with no ramp visible for another reason (inventory or geometry) |
+| control: clean units with no ramp, of decided | 17/18 = 0.944 [0.742, 0.990]; 2 undetermined |
+| absence precision over the three strata (descriptive) | 0.983 [0.926, 1.000] |
+
+- **Most of these corners have no sidewalk.** Of the 99 absent corners that hold an `NA` point,
+  59 were marked `no_sidewalk`, 7 `curb_no_ramp` and 33 got no reason. So `NA` with no type
+  is evidence of "no ramp", but not of "a sidewalk corner that lacks its ramp". Do not use these
+  points as `NoCurbRamp` examples without a sidewalk check.
+- **The four real misses** are `res:n47231852`, `art:n47270030`, `res:n47287760` and
+  `art:n47337266`, all at a corner that holds an `Available` point. The notes call one
+  bike-style and one a ramp to a park path, cut off in all three crops.
+- **Recall at the #241 target units.** A8 counted 31 of 66 as found. Leaving out the 31
+  artifacts gives 31 of 35. This is a derived figure and an upper read: the 31 found units were
+  not rated, and the artifacts were removed only on the missed side.
+- **Without the three units rated with live imagery:** `NA` 39/39, real misses 3/33 = 0.091
+  [0.031, 0.236], control 16/17. The final verdicts give the same `NA` and real-miss counts.
 
 ## What is a guess
 
@@ -368,7 +406,7 @@ python scripts/corner_gallery.py check --bundle runs/vancouver/corner_gallery243
 (`--allow-image-drift` overrides, for looking only).
 
 The tracked files are `items.jsonl`, `snapshot.json`, `images.sha256`, `aerial_dates.json`,
-`report.md`, `verdicts__*.json` and `live_imagery__*.json` (`score/` is not tracked; the
-scorer regenerates it). `runs/**` is git-ignored, so they were added with `git add -f`. A `.gitignore` rule
+`report.md`, `verdicts__*.json`, `live_imagery__*.json` and `score/` (the scorer regenerates
+it byte for byte). `runs/**` is git-ignored, so they were added with `git add -f`. A `.gitignore` rule
 can replace that once labeler PR #135 merges. The aerials, crops, tile cache and `gallery/`
 stay local.
