@@ -131,6 +131,7 @@ named here. Verdicts are summarised only where they set a production default.
 | `image_tilt_study.py` | pano tilt from pixels: line lean vs GeoCalib (#225) | `docs/image-tilt-study.md`; study record, nothing wired; the port is sidewalk-panorama-tools PR 271 |
 | `rig_persistence.py`, `bearing_refit.py`, `recall_by_tilt.py`, `best_view_emission.py` (+`overnight_figures`) | overnight CPU studies: rig by sequence persistence, bearing-only placement, recall vs tilt, one label per site | `docs/overnight/<study>.md` (index: `docs/overnight/README.md`); all FAIL / NOT ESTABLISHED, nothing adopted |
 | `per_rig_threshold.py`, `dual_corner_split.py`, `crosswalk_fp_filters.py` | overnight round 2: per-rig threshold, dual-corner site split, Juneau Crosswalk FP filters | same docs dir; per-rig and split FAIL (0.30 holds); crosswalk arm C passes but not independently, nothing adopted |
+| `emit_nosidewalk.py`, `nosidewalk_label_eval.py` (+`nosidewalk_labels.py`) | NoSidewalk student → placed labels (#220) | `docs/nosidewalk-labels.md`; PROPOSAL, dry run only (`registry.DRY_RUN_ONLY`, no override). Frozen at 5d9e1b4e for a human test: `tests/fixtures/nosidewalk_frozen.json` pins its output, so don't change placement; `--hold-unsure` is off until Jon decides |
 | `build_crosswalk_gate.py`, `crosswalk_gate_score.py` | Crosswalk send gate: build (GPU) and the blind prospective check | `docs/crosswalk-send-gate.md`; gate required for Crosswalk sends |
 | `harvest_labels.py`, `harvest_review_sheet.py`, `harvest_promote.py` | Mapillary crosswalk harvest: training labels from inventory + Vistas + Opus, Jon's two rating sheets (#244), and label set L2, a post-pass adding Opus-confirmed paint-backed cards (#247) | `docs/crosswalk-harvest-labels.md`; CPU, refuses the sealed split, deterministic (`--check`); L2 duplicate rule pending |
 | `crosswalk_gsv_test_20261208/` | send gate, prospective blind test on GSV (Teaneck, St. Louis) | `docs/crosswalk_gsv_test_20261208/RESULTS.md`; gate holds (P 93/93, keeps 0.969) |
@@ -479,8 +480,8 @@ base labels.
 
 ## Multiple label types (#168)
 
-Plumbing for more than one detector (Planning#36). Three specs: CurbRamp, **Crosswalk**
-(RampNet#274 `crosswalk_s4`) and **CurbRampDINOv3** (below). Full text is in
+Plumbing for more than one detector (Planning#36). Four specs: CurbRamp, **Crosswalk**
+(RampNet#274 `crosswalk_s4`), **CurbRampDINOv3** (below) and **NoSidewalk** (dry run only, not per-pano: `emit_nosidewalk.py`). Full text is in
 [docs/architecture.md](docs/architecture.md#multiple-label-types-168); commands in
 [docs/commands.md](docs/commands.md#crosswalk-detector-second-label-type).
 
