@@ -533,3 +533,34 @@ def test_a_build_on_the_old_corner_point_is_refused(city):
     (city.build / 'build.json').write_text(json.dumps(b))
     with pytest.raises(SystemExit, match='site-median'):
         run_place(city)
+
+
+def test_labels_that_were_not_placed_need_a_flag_to_export(city):
+    out = city.tmp / 'unplaced.jsonl'
+    with pytest.raises(SystemExit, match='not placed on the curb'):
+        cl.main(['export', '--dir', str(city.build), '--out', str(out)])
+    assert not out.exists()
+    cl.main(['export', '--dir', str(city.build), '--out', str(out), '--unplaced'])
+    assert ci.read_jsonl(out)
+
+
+def test_a_full_export_after_a_pilot_leaves_out_what_was_sent(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    placed = ['export', '--dir', str(city.build), '--proposals',
+              str(city.build / 'proposals.placed.jsonl'), '--out']
+    run_place(city, ('labels', 1))
+    pilot, full, third = (city.tmp / n for n in ('pilot.jsonl', 'full.jsonl', 'third.jsonl'))
+    cl.main(placed + [str(pilot)])
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    run_place(city)
+    with pytest.raises(SystemExit, match='already sent from .*pilot.jsonl'):
+        cl.main(placed + [str(full)])
+    assert not full.exists()
+    cl.main(placed + [str(full), '--sent', str(pilot)])
+    send_to_ps.process_jsonl_file(str(full), URL)
+    panos = [p['pano']['pano_id'] for p in sent if p['labels']]
+    assert len(panos) == len(set(panos)) == 2
+    # The next export still knows of both, though export.json holds only the last output.
+    with pytest.raises(SystemExit, match='full.jsonl.*pilot.jsonl'):
+        cl.main(placed + [str(third)])
+

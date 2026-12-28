@@ -755,6 +755,7 @@ python scripts/nocurbramp_place.py draw --dir $B --out $W/order.csv --stratum re
 # stops and lists <work>/panos_needed.txt when a panorama is missing; resumes from its cached label maps
 python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W --order $W/order.csv --labels 200
 python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl
+# a later export of the same build needs --sent $W/pilot/results.jsonl: what is live is left out
 python send_to_ps.py $W/pilot/results.jsonl --dry-run
 # a dry run skips most guards; this asks them all, with the key a send would use, and sends nothing
 python scripts/presend_guards.py $W/pilot/results.jsonl --endpoint https://<server>/ai/submitLabelsOnPano
