@@ -413,6 +413,11 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
     usable, dropped = usable_marks(paint, records)
     path = gate.gate_path_for(results, grouped=True)
     if path.exists():
+        if osm is not None:
+            raise ValueError(f'--osm would change nothing: the picks are carried over from '
+                             f'{path.name}. If nothing was sent through it, delete it and run this '
+                             f'again to group the whole town with those streets. If a campaign has '
+                             f'started, leave --osm out: its picks must not change.')
         keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
     else:
         area = json.loads((results.parent / 'area.geojson').read_text(encoding='utf-8'))
@@ -449,7 +454,8 @@ def main(argv=None):
     ap.add_argument('--second-view', action='store_true',
                     help=f'drop a crossing only one pano detected although {gate.GROUP_SECOND_VIEW_N} '
                          f'or more were within {SEE_M:g} m')
-    ap.add_argument('--osm', type=Path, help='a street file to use instead of osm_streets.json')
+    ap.add_argument('--osm', type=Path, help='a street file to use instead of osm_streets.json '
+                                             '(refused once a grouped file exists)')
     ap.add_argument('--allow-source', action='store_true',
                     help='group a run that is not Mapillary (never measured; recorded)')
     a = ap.parse_args(argv)

@@ -413,6 +413,17 @@ def test_after_an_append_old_picks_stay_and_new_panos_send_nothing(town):
         cg.build(path, allow_source=True)
 
 
+def test_another_street_file_is_refused_when_the_picks_are_carried_over(town):
+    path = town()
+    grouped, streets = gate.gate_path_for(path, grouped=True), path.parent / 'osm_streets.json'
+    before = grouped.read_text()
+    with pytest.raises(SystemExit, match='--osm would change nothing.*crosswalk_grouped_gate.json'):
+        cg.main([str(path), '--allow-source', '--osm', str(streets)])
+    assert grouped.read_text() == before
+    grouped.unlink()
+    cg.main([str(path), '--allow-source', '--osm', str(streets)])
+
+
 def test_old_picks_are_not_carried_into_another_rule(town):
     path = town()
     grouped = gate.gate_path_for(path, grouped=True)
