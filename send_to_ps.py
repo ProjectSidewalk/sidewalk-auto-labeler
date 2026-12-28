@@ -3050,7 +3050,27 @@ def process_jsonl_file(
         what = (f"Crosswalk lines of {input_file.name} are marked sent, but not recorded as sent "
                 f"to {canonical_endpoint(endpoint_url)} as one label per crosswalk, so going on "
                 f"grouped would label crosswalks twice. Finish the campaign without "
-                f"--one-per-crossing. No option overrides this.")
+                f"--one-per-crossing; or, if it was started with it and {record_path.name} was "
+                f"lost since, restore that file first. No option overrides this.")
+        if not dry_run:
+            raise ValueError(what)
+        print(f"NOTE (dry run, one label per crosswalk): a real run would REFUSE: {what}")
+    # The mirror case. A grouped campaign's entry is written before its first POST, so sent lines
+    # beside a record that knows of no Crosswalk campaign to any server are an ungrouped run
+    # killed before its record, or a grouped one whose record was lost. Nothing here tells the
+    # two apart, and going on ungrouped in the second case labels crosswalks twice: the grouped
+    # file beside the results is the only trace.
+    grouped_file = crosswalk_gate.gate_path_for(input_file, grouped=True)
+    recorded = any(entry.get('submitted_lines') or is_grouped(entry) for entry in (
+        crosswalk_entry(state, 'types' in state)
+        for state in (gate_record.get('endpoints') or {}).values()))
+    if (CROSSWALK in file_types and not one_per_crossing and not recorded and grouped_file.exists()
+            and (type_states[CROSSWALK][0] if multi_type else submitted_lines)):
+        what = (f"Crosswalk lines of {input_file.name} are marked sent, no record says how, and "
+                f"{grouped_file.name} lies beside it. If they were sent with --one-per-crossing, "
+                f"going on without it would label crosswalks twice: restore {record_path.name} "
+                f"and go on with --one-per-crossing. If they were sent without "
+                f"it, move {grouped_file.name} away and run this again. No option overrides this.")
         if not dry_run:
             raise ValueError(what)
         print(f"NOTE (dry run, one label per crosswalk): a real run would REFUSE: {what}")

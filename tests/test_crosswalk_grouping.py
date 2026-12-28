@@ -495,6 +495,9 @@ def test_a_started_ungrouped_campaign_never_goes_on_grouped(town, server, curb, 
     for ignore_guard in (False, True):
         _refused(path, 'twice' if killed else 'send gate', ignore_guard=ignore_guard, **GROUPED)
     assert server.live == live
+    if killed:                # no record says how the sent lines went, and a grouped file is there
+        _refused(path, 'move crosswalk_grouped_gate.json away')
+        gate.gate_path_for(path, grouped=True).unlink()
     _send(path)                                                   # the way it started: fine
     assert len(server.live) == len(set(server.live)) == 18
 
@@ -584,7 +587,9 @@ def test_siblings_are_seen_however_the_file_is_named(
     monkeypatch.chdir(tmp_path / cwd)
     server.kill(one, 3)
     _refused(given, 'one/.*no submission record', **GROUPED)
+    gate.gate_path_for(one, grouped=True).unlink()      # or its ungrouped run could not go on
     _send(one)
+    cg.build(one, allow_source=True)
     _refused(given, 'one/.*twice', **GROUPED)
     for path in one.parent.glob('*.subm*'):
         path.unlink()
@@ -727,3 +732,24 @@ def test_a_stale_or_mismatched_grouped_file_is_refused(town, server):
     gate.gate_path_for(path).rename(grouped)                      # a paint gate is not a grouping
     _refused(path, 'another rule', **GROUPED)
     assert server.posts == []
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+def test_a_grouped_campaign_whose_record_is_lost_never_goes_on_ungrouped(town, server, curb):
+    """Sent lines that no record counts, beside a grouped file: an ungrouped run killed before its
+    record, or a grouped one whose record was lost. The second must not go on ungrouped (found in
+    review, 2026-12-27: it put 11 labels where the grouping picked 5)."""
+    path = town(curb=curb)
+    server.kill(path, 3, **GROUPED)
+    record = Path(f'{path}.submission.json')
+    kept = record.read_text()
+    record.unlink()
+    live = list(server.live)
+    _refused(path, 'restore', **GROUPED)                          # names the way out, too
+    for options in ({}, {'ignore_guard': True}, {'no_crosswalk_gate': True}):
+        _refused(path, 'crosswalk_grouped_gate.json.*restore', **options)
+    _send(path, dry_run=True)                                     # a dry run only says so
+    assert server.live == live
+    record.write_text(kept)
+    _send(path, **GROUPED)
+    server.holds_exactly(path)

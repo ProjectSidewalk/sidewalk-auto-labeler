@@ -157,6 +157,10 @@ on a pick stays valid.
   It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
   and the current folder's. The refusal lists all it found, because one
   `--ignore-submission-guard` overrides them all: check that each covers other streets.
+- **A lost record.** Sent lines that no record counts, beside a grouped file, are an ungrouped run killed
+  before its record or a grouped one whose record was lost; nothing tells them apart. Both ways on are
+  refused, with no override: restore the record and go on grouped, or, if the lines were sent ungrouped,
+  move `crosswalk_grouped_gate.json` away and go on ungrouped.
 - **Not caught:** labels sent from elsewhere, with no record or sidecar here.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
   an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
