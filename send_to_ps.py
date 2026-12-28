@@ -2296,13 +2296,27 @@ def crosswalk_entry(state: Dict[str, Any], multi_type: bool) -> Dict[str, Any]:
     return ((state.get('types') or {}).get(CROSSWALK) if multi_type else state) or {}
 
 
-def check_own_grouping(input_file: Path, own: Dict[str, Any], endpoint_url: str,
-                       grouped: bool, lines_sent: bool) -> None:
+def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, Any],
+                       endpoint_url: str, grouped: bool, lines_sent: bool) -> None:
     """Refuse (ValueError, which no option overrides) to mix grouped (one label per crosswalk, issue
     #210) and ungrouped Crosswalk labels of ONE file on one server. `own` is the file's Crosswalk
     entry for exactly this endpoint; `lines_sent`, whether its sidecar holds any line."""
-    endpoint = canonical_endpoint(endpoint_url)
+    endpoint, host = canonical_endpoint(endpoint_url), curb_ramp_model_guard.host_of(endpoint_url)
     record_path = submission_record_path(str(input_file))
+    if CROSSWALK in record_label_types(record):
+        for url, state in record['endpoints'].items():
+            entry = crosswalk_entry(state, 'types' in state)
+            if (url != endpoint and is_grouped(entry) != grouped
+                    and (is_grouped(entry) or entry.get('submitted_lines'))
+                    and curb_ramp_model_guard.host_of(url) == host):
+                raise ValueError(
+                    f"{record_path} records a Crosswalk campaign of this file to {url}, sent "
+                    f"{'with' if is_grouped(entry) else 'without'} --one-per-crossing. This send is "
+                    f"{'with' if grouped else 'without'} it and goes to the same host, {host}, so it "
+                    f"would label crosswalks twice. Finish that campaign the way it started, with "
+                    f"that URL. A server is its host name here: the scheme, the port and the case of "
+                    f"the letters do not count, so two servers on one machine are one. No option "
+                    f"overrides this.")
     if not lines_sent or is_grouped(own):
         return
     if grouped:
@@ -3110,7 +3124,7 @@ def process_jsonl_file(
     # Crosswalk labels meet on one server: first within this file, which nothing overrides...
     if CROSSWALK in file_types:
         try:
-            check_own_grouping(input_file, own_crosswalk, endpoint_url, one_per_crossing,
+            check_own_grouping(input_file, gate_record, own_crosswalk, endpoint_url, one_per_crossing,
                                bool(type_states[CROSSWALK][0] if multi_type else submitted_lines))
         except ValueError as e:
             if not dry_run:

@@ -802,3 +802,26 @@ def test_a_lost_entry_is_not_covered_for_by_another_servers(town, server, curb, 
     record.write_text(kept)
     _send(path, ignore_guard=True, **GROUPED)                     # the flag says: these lines went here
     server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('sidecar', ['kept', 'aside'])
+@pytest.mark.parametrize('first, second', [({}, GROUPED), (GROUPED, {})])
+@pytest.mark.parametrize('url', ['http://ps.example/ai/submitLabelsOnPano',
+                                 'https://PS.example:8443/ai/submitLabelsOnPano'])
+def test_no_option_mixes_groupings_of_one_file_on_one_host(
+        town, server, capsys, url, first, second, sidecar, curb):
+    """However the host is written; two servers on one machine count as one."""
+    path = town(curb=curb)
+    _send(path, limit=3, **first)
+    if sidecar == 'aside':
+        for held in path.parent.glob('*.submitted'):
+            held.rename(f'{held}.aside')
+    live = list(server.live)
+    send_to_ps.process_jsonl_file(str(path), url, dry_run=True, **second)
+    assert 'two servers on one machine' in capsys.readouterr().out
+    with pytest.raises(ValueError, match='same host, ps.example.*No option overrides'):
+        send_to_ps.process_jsonl_file(str(path), url, ignore_guard=True, **second)
+    assert server.live == live
+    if sidecar == 'aside':                                        # another host is another server
+        send_to_ps.process_jsonl_file(str(path), 'https://other.example/ai/submitLabelsOnPano', **second)
