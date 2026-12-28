@@ -713,6 +713,10 @@ def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
         _refused(two, 'one/results.jsonl.submitted', **GROUPED)
     three = town('three')
     server.kill(three, 0, ignore_guard=True, **GROUPED)
+    # `one` holds a line no entry for this server knows of, and a grouped file: its own refusal is
+    # first, whatever the other server's entry says. With that file away, the neighbour's is next.
+    _refused(one, 'move crosswalk_grouped_gate.json away', ignore_guard=True)
+    gate.gate_path_for(one, grouped=True).unlink()
     _refused(one, 'three/results.*twice', ignore_guard=True)  # that flag says whose line 3 is, only
     Path(f'{three}.submission.json').unlink()
     ramps = [json.loads(s) for s in one.read_text().splitlines()]
@@ -770,4 +774,31 @@ def test_a_grouped_campaign_whose_record_is_lost_never_goes_on_ungrouped(town, s
     assert server.live == live
     record.write_text(kept)
     _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('elsewhere', [{}, GROUPED])
+def test_a_lost_entry_is_not_covered_for_by_another_servers(town, server, curb, elsewhere):
+    """The record knows a test server only: its entry for this one was lost (`git restore`). That a
+    campaign went to the test server, either way, says nothing about the lines sent here."""
+    path = town(curb=curb)
+    send_to_ps.process_jsonl_file(str(path), PROD.replace('ps.', 'pstest.'), **elsewhere)
+    for sidecar in path.parent.glob('*.submitted'):
+        sidecar.rename(f'{sidecar}.test')
+    record = Path(f'{path}.submission.json')
+    before = record.read_text()
+    server.live.clear()
+    server.kill(path, 3, **GROUPED)
+    kept, live = record.read_text(), list(server.live)
+    assert live
+    record.write_text(before)
+    _refused(path, 'pstest.example')                              # main's own question, whose lines
+    for options in ({}, {'no_crosswalk_gate': True}):
+        _refused(path, r'does not say how any went to https://ps.*crosswalk_grouped_gate.json.*restore',
+                 ignore_guard=True, **options)
+    _refused(path, 'not recorded as sent to https://ps', ignore_guard=True, **GROUPED)
+    assert server.live == live
+    record.write_text(kept)
+    _send(path, ignore_guard=True, **GROUPED)                     # the flag says: these lines went here
     server.holds_exactly(path)
