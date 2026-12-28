@@ -2307,7 +2307,7 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
     if CROSSWALK in record_label_types(record):
         for url, state in record['endpoints'].items():
             entry = crosswalk_entry(state, 'types' in state)
-            if (url != endpoint and is_grouped(entry) != grouped
+            if (is_grouped(entry) != grouped
                     and (is_grouped(entry) or entry.get('submitted_lines'))
                     and curb_ramp_model_guard.host_of(url) == host):
                 raise ValueError(
@@ -2347,7 +2347,7 @@ def unrecorded_sidecars(input_file: Path) -> list:
     """[why] for every sidecar near this file (curb_ramp_model_guard.files_near), but the one this
     run resumes from, that holds lines no submission record counts, as a run killed before it wrote
     its record leaves behind, or that cannot be read. Where those lines went is unknown. One whose
-    results file is there and has no Crosswalk labels is passed over."""
+    results file is there, whole, and has no Crosswalk labels is passed over."""
     guard = curb_ramp_model_guard
     mine = guard.identity(type_sidecar_path(str(input_file), CROSSWALK)
                           if len(file_label_types(input_file)) > 1 else f'{input_file}.submitted')
@@ -2381,8 +2381,18 @@ def _holds_unrecorded_lines(path: Path) -> bool:
     lines, others = _sidecar_lines(path)
     counted = {recorded_line_count(record, url, band, label_type)
                for url in record.get('endpoints', ())}
-    return bool(others or len(lines) not in counted) and not (
-        results.exists() and CROSSWALK not in file_label_types(results))
+    if not others and len(lines) in counted:
+        return False
+    # Passed over only if a whole results file says there are none: one that is missing, empty or not
+    # JSON throughout does not say (file_label_types would read it as CurbRamp).
+    if not results.exists():
+        return True
+    with open(results, encoding='utf-8') as f:
+        try:
+            types = [record_types(json.loads(line)) for line in f if line.strip()]
+        except (ValueError, AttributeError, TypeError):
+            return True
+    return not types or any(CROSSWALK in t for t in types)
 
 
 def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -> None:

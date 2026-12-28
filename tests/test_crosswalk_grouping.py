@@ -690,7 +690,8 @@ def test_a_run_folder_that_cannot_be_listed_stops_a_grouped_send(town, server, t
     Path(f'{killed}.submitted').write_text('1\n')
     shut.mkdir(mode=0)
     try:
-        _refused(path, 'runs/shut cannot be read.*zzz/results.jsonl.submitted holds', **GROUPED)
+        _refused(path, r'runs/shut cannot be read.*zzz/results.jsonl.submitted holds.*overrides all of it \(2\)',
+                 **GROUPED)
         assert server.posts == []
         _send(path, ignore_guard=True, **GROUPED)
     finally:
@@ -819,6 +820,25 @@ def test_a_lost_entry_is_not_covered_for_by_another_servers(town, server, curb, 
     server.holds_exactly(path)
 
 
+def test_an_entry_that_counts_no_line_yet_still_binds_the_host(town, server):
+    path = town()
+    server.kill(path, 3, **GROUPED)
+    assert _record(path)['endpoints'][PROD]['submitted_lines'] == 0
+    with pytest.raises(ValueError, match='same host, ps.example'):
+        send_to_ps.process_jsonl_file(str(path), PROD.replace('https', 'http'), ignore_guard=True)
+
+
+@pytest.mark.parametrize('record', [
+    {'label_types': ['Crosswalk', 'CurbRamp'],
+     'endpoints': {'http://ps.example/x': {'submitted_lines': 2, 'types': {'CurbRamp': {'submitted_lines': 2}}}}},
+    {'endpoints': {'http://ps.example/x': {'submitted_lines': 2}}}])      # a CurbRamp campaign
+def test_curb_ramps_sent_to_the_host_bind_nothing(town, server, record):
+    path = town()
+    Path(f'{path}.submission.json').write_text(json.dumps(record))
+    _send(path, **GROUPED)
+    server.holds_exactly(path)
+
+
 @pytest.mark.parametrize('curb', [None, CURB])
 @pytest.mark.parametrize('sidecar', ['kept', 'aside'])
 @pytest.mark.parametrize('first, second', [({}, GROUPED), (GROUPED, {})])
@@ -901,6 +921,37 @@ def test_the_new_parameter_is_the_last_and_the_flags_reach_their_own(monkeypatch
     monkeypatch.setattr('sys.argv', ['send_to_ps.py', 'x.jsonl', '--endpoint', PROD, flag])
     send_to_ps.main()
     assert [k for k in ('one_per_crossing', 'allow_mixed_precision') if calls[0].arguments[k]] == [name]
+
+
+@pytest.mark.parametrize('text', ['', '\n', 'not json\n', '5\n', '\xff\n', None, 'cut', 'curb ramps, cut'])
+def test_a_neighbour_whose_label_types_are_unknown_is_not_passed_over(town, server, text):
+    """Its results file is empty, corrupt, cut short or unreadable: the unrecorded lines in its sidecar
+    may be crosswalks. Only a whole file without any is passed over."""
+    one, two = town('one'), town('two')
+    server.kill(one, 3)
+    whole, ramps = one.read_text(), json.dumps({'label_type': 'CurbRamp', 'detections': []}) + '\n'
+    one.write_bytes({'cut': whole[:200], 'curb ramps, cut': ramps + ramps[:20]}.get(text, text or '').encode('latin-1'))
+    if text is None:
+        one.unlink()
+        one.mkdir()
+    live = list(server.live)
+    _refused(two, 'one/results.jsonl', **GROUPED)
+    assert server.live == live
+    if text is not None:
+        one.write_text(ramps * 2)
+        assert send_to_ps.unrecorded_sidecars(two) == []
+
+
+@pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='needs a file it cannot read')
+def test_a_neighbours_results_file_that_may_not_be_read_is_listed(town, server):
+    one, two = town('one'), town('two')
+    server.kill(one, 3)
+    one.chmod(0)
+    try:
+        _refused(two, 'one/results.jsonl.submitted cannot be read.*Permission denied', **GROUPED)
+        _send(two, dry_run=True)
+    finally:
+        one.chmod(0o600)
 
 
 def test_only_the_sidecar_this_run_resumes_from_is_its_own(town, server):
