@@ -65,6 +65,7 @@ STREET_PAD_DEG = 0.003  # position_check.fetch_osm_streets pads its query box by
 # Why a detection is not sent, in the order the reasons are tried: each one is counted once.
 DROPPED = {
     'under_cut_off': "below the model's confidence cut-off",
+    'held': 'held back in the file',
     'on_vehicle': 'on the capture vehicle (rig mask)',
     'too_far': 'beyond the range gate',
     'no_pixels': 'on a pano whose pixels the paint gate could not read',

@@ -51,7 +51,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from detectors import beyond_range_gate, on_camera_rig
-from detectors.registry import CROSSWALK, detections_of_type, spec_for
+from detectors.registry import CROSSWALK, HOLD_KEY, detections_of_type, spec_for
 
 RULE = 'crosswalk_gate_v1'
 LABEL_TYPE = CROSSWALK
@@ -155,8 +155,10 @@ def candidates(record, min_confidence):
 
 
 def unsendable(detection):
-    """Why send_to_ps would not send this candidate even if the gate kept it: 'on_vehicle' (the
-    type's rig mask), 'too_far' (its range gate), or None."""
+    """Why send_to_ps would not send this candidate even if the gate kept it: 'held' (marked
+    HOLD_KEY in the file), 'on_vehicle' (the type's rig mask), 'too_far' (its range gate), or None."""
+    if HOLD_KEY in detection:
+        return 'held'
     spec = spec_for(LABEL_TYPE)
     y = detection['y_normalized']
     if spec.mask_rig and on_camera_rig(y):

@@ -303,6 +303,24 @@ def test_every_mark_is_counted_once_with_its_reason(town, capsys):
     assert all(text in out for text in cg.DROPPED.values())
 
 
+def test_a_held_detection_is_never_a_pick(town, server):
+    """send_to_ps never sends a detection marked `hold` (#220), so picking one would lose its crossing."""
+    path = town()
+    first, lines = _picks(path), [json.loads(s) for s in path.read_text().splitlines()]
+    for rec in lines:
+        for d in rec['detections']:
+            if (rec['pano']['panorama_id'], d['x_normalized']) in first:
+                d['hold'] = 'made up'
+    _write(path, lines)
+    _paint(path)
+    gate.gate_path_for(path, grouped=True).unlink()
+    cg.build(path, allow_source=True)
+    marks, again = _marks(path), _picks(path)
+    assert marks['held'] == len(first) and again and not set(again) & set(first)
+    _send(path, **GROUPED)
+    assert len(server.live) == marks['sent'] == len(again)
+
+
 def test_an_append_is_counted_too(town):
     path = town()
     before = _marks(path)

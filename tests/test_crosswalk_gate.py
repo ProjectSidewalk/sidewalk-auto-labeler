@@ -404,6 +404,7 @@ def test_the_campaign_is_bound_to_the_verdicts_of_every_line_it_recorded(monkeyp
         cg.build_gate(path, records, {}, 0.23, cg.SEGMENTER_REVISION)
     spec = reg.spec_for('Crosswalk')
     assert cg.sendable({'y_normalized': 0.6})
+    assert not cg.sendable({'y_normalized': 0.6, reg.HOLD_KEY: 'why'})  # held back in the file
     assert not cg.sendable({'y_normalized': 0.99})                      # on the rig
     assert not cg.sendable({'y_normalized': 0.5 + spec.min_depression_deg / 360})  # range gate
 

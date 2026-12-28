@@ -3606,7 +3606,8 @@ def main() -> None:
              "crosswalk_grouped_gate.json, which scripts/crosswalk_grouping.py builds from the "
              "Crosswalk gate. For towns with no Crosswalk labels yet: labels sent from elsewhere, "
              "with no record or sidecar here, are not seen. A campaign cannot switch between "
-             "grouped and ungrouped, not even with --ignore-submission-guard."
+             "grouped and ungrouped, not even with --ignore-submission-guard. Not for a send yet: "
+             "the Los Angeles test is undecided (docs/crosswalk-send-gate.md)."
     )
     parser.add_argument(
         "--drop-ungated", action="store_true",
