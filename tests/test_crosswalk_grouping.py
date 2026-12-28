@@ -902,3 +902,62 @@ def test_only_the_sidecar_this_run_resumes_from_is_its_own(town, server):
             _refused(path, 'no submission record', **GROUPED)
         odd.unlink()
     assert server.posts == []
+
+
+@pytest.mark.parametrize('first, second', [({}, GROUPED), (GROUPED, {})])
+def test_a_refusal_offers_an_override_only_where_one_works(town, server, first, second):
+    path = town()
+    _send(path, limit=2, **first)
+    with pytest.raises(ValueError, match=r'rules mid-campaign.*No option overrides this\.$') as refusal:
+        _send(path, ignore_guard=True, **second)
+    assert '--ignore-submission-guard' not in str(refusal.value)
+    if not first:                                                 # paint gate to no gate: as on main
+        _refused(path, '--ignore-submission-guard overrides', no_crosswalk_gate=True)
+
+
+def test_a_flag_that_answers_another_question_does_not_pass_a_neighbour(town, server):
+    """`mine` holds lines sent here that only a test server's entry could count."""
+    neighbour, mine = town('one'), town('two')
+    send_to_ps.process_jsonl_file(str(mine), PROD.replace('ps.', 'pstest.'), limit=2)
+    gate.gate_path_for(mine, grouped=True).unlink()
+    _send(neighbour, ignore_guard=True, **GROUPED)
+    posts = len(server.posts)
+    _refused(mine, 'pstest.example.*has a count too')
+    _refused(mine, 'one/results.*Not on this run, where it answers whose', ignore_guard=True)
+    assert len(server.posts) == posts
+
+
+@pytest.mark.parametrize('text', ['{', '{}', '[]', '{"results_bytes": 1, "grouping_build": 3}'])
+def test_a_malformed_grouped_file_is_refused_by_name(town, text):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    grouped.write_text(text)
+    with pytest.raises(SystemExit, match='crosswalk_grouped_gate.json is malformed .*git'):
+        cg.main([str(path), '--allow-source'])
+    _refused(path, 'crosswalk_grouped_gate.json', **GROUPED)
+    assert grouped.read_text() == text
+
+
+@pytest.mark.parametrize('state', ['unreadable', 'missing'])
+def test_a_paint_gate_that_cannot_be_read_is_a_clean_refusal(town, server, state):
+    path = town()
+    paint = gate.gate_path_for(path)
+    paint.unlink()
+    if state == 'unreadable':
+        paint.mkdir()
+    _refused(path, 'crosswalk_gate.json .*cannot be read', **GROUPED)
+    assert server.posts == []
+
+
+def test_two_files_of_one_model_name_are_both_named(town, monkeypatch):
+    monkeypatch.setitem(ck.KNOWN_CHECKPOINTS, NEWER, {'label_type': 'Crosswalk', 'cut_off': 0.23})
+    path = town()
+    lines = [json.loads(s) for s in path.read_text(encoding='utf-8').splitlines()]
+    for holder in (lines[2], lines[2]['models']['Crosswalk']):
+        if 'model_id' in holder:
+            holder['model_revision'] = f'sha256:{NEWER}'
+    _write(path, lines)
+    _paint(path)
+    gate.gate_path_for(path, grouped=True).unlink()
+    with pytest.raises(ValueError, match='2 models .*sha256:bbbb.*sha256:ebad379b'):
+        cg.build(path, allow_source=True)

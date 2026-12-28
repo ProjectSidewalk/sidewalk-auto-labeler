@@ -388,7 +388,12 @@ def load_for_send(results_path, results_sha256, results_bytes, min_confidence, g
         raise GateRefused(f'{path.name} is malformed ({", ".join(malformed)}).', hint)
     if grouped:
         paint = gate_path_for(results_path)
-        if not paint.is_file() or doc.get('paint_gate_sha256') != file_digest(paint)[0]:
+        try:
+            paint_sha256 = file_digest(paint)[0]
+        except OSError as e:
+            raise GateRefused(f'{paint.name} beside {path.name} cannot be read ({e.strerror}).',
+                              'Restore it: the two are sent together.') from None
+        if doc.get('paint_gate_sha256') != paint_sha256:
             raise GateRefused(f'{path.name} was not built from the {paint.name} now beside it.', hint)
         if min_confidence != floor:
             raise GateRefused(f'{path.name} was built at confidence {floor}, but this send uses '

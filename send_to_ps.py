@@ -2251,7 +2251,8 @@ def check_send_gate_on_resume(record: Dict[str, Any], endpoint_url: str,
                 f"switching rules mid-campaign leaves the city under two rules and the record "
                 f"unable to count what is live. Finish the campaign under the rule it started "
                 f"with{' (--no-crosswalk-gate)' if crosswalk_gate.same_rule(recorded, None) else ''}"
-                f", or start a new campaign under a new name. --ignore-submission-guard overrides.")
+                + (". No option overrides this." if is_grouped(entry) or value.get('grouping') else
+                   ", or start a new campaign under a new name. --ignore-submission-guard overrides."))
         if value.get('overridden') or recorded.get('gate_sha256') == value.get('gate_sha256'):
             continue
         lines = recorded.get('verdicts_lines')
@@ -3144,8 +3145,11 @@ def process_jsonl_file(
         except ValueError as e:
             if dry_run:
                 print(f"NOTE (dry run, one label per crosswalk): a real run would REFUSE: {e}")
-            elif not ignore_guard or credit:   # credit: the flag answered another refusal
+            elif not ignore_guard:
                 raise
+            elif credit:   # the flag answered another refusal: that is no word on this one
+                raise ValueError(f"{e} Not on this run, where it answers whose the sidecar's lines "
+                                 f"are.") from e
             else:
                 print(f"WARNING (--ignore-submission-guard): {e}")
 

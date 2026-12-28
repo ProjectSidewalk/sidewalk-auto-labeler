@@ -324,14 +324,15 @@ def check_cut_off(paint, records):
                         if gate.LABEL_TYPE in record_types(r))}
     if not models:
         raise ValueError(f'no {gate.LABEL_TYPE} detector ran on these panos')
-    cuts = {name: cut_off_for(revision) for name, revision in models}
-    if unknown := sorted(str(name) for name, cut in cuts.items() if cut is None):
+    if unknown := sorted(str(name) for name, revision in models if cut_off_for(revision) is None):
         raise ValueError(f'no confidence cut-off is known for {", ".join(unknown)}: add `cut_off` to '
                          f'its row in detectors.checkpoints.KNOWN_CHECKPOINTS')
     if len(models) > 1:
         raise ValueError(f'the detections come from {len(models)} models '
-                         f'({", ".join(sorted(map(str, cuts)))}); group one model\'s run at a time')
-    (name, cut), = cuts.items()
+                         f'({", ".join(sorted(f"{name}, {revision}" for name, revision in models))}); '
+                         f'group one model\'s run at a time')
+    (name, revision), = models
+    cut = cut_off_for(revision)
     if paint.min_confidence != cut:
         raise ValueError(f'{paint.path.name} was built at confidence {paint.min_confidence}, but the '
                          f'cut-off of {name} is {cut}. Rebuild it: python '
@@ -418,7 +419,12 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
                              f'{path.name}. If nothing was sent through it, delete it and run this '
                              f'again to group the whole town with those streets. If a campaign has '
                              f'started, leave --osm out: its picks must not change.')
-        keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
+        try:
+            keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
+        except (json.JSONDecodeError, UnicodeDecodeError, LookupError, TypeError, AttributeError) as e:
+            raise ValueError(f'{path.name} is malformed ({type(e).__name__}: {e}). Restore it from '
+                             f'git, or, if nothing was sent through it, delete it and run this '
+                             f'again.') from None
     else:
         area = json.loads((results.parent / 'area.geojson').read_text(encoding='utf-8'))
         streets, street_path, _ = position_check.load_or_fetch_streets(results.parent, area, osm)
