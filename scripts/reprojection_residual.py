@@ -1216,13 +1216,13 @@ def meta_pose(run_dir):
 
 
 def fused_gsv_per_rig(run_dir):
-    """Whether sites_meta.json says fuse_sites' `auto` (#79) resolved to GSV per-rig-by-year
+    """Whether sites_meta.json says fuse_sites' `auto` (#79) or `auto-era` resolved to GSV per-rig-by-year
     heights. Such a fuse records params.camera_height_m == 'per-rig', exactly as a Mapillary
     per-rig fuse does, so only the `camera_heights` block tells the two apart. (An `auto`
     fuse that fell back to the constant records that constant, and is a genuine one.)"""
     with open(run_dir / 'sites_meta.json', encoding='utf-8') as f:
         heights = json.load(f).get('camera_heights') or {}
-    return heights.get('mode') == fs.HEIGHT_AUTO and heights.get('resolved') == 'gsv-per-rig'
+    return heights.get('mode') in fs.AUTO_MODES and heights.get('resolved') == 'gsv-per-rig'
 
 
 def fused_flat(apply_pose, pose_block):
