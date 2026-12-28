@@ -119,9 +119,9 @@ chose to drop labels without pixels rather than fall back to it.
 
 ## One label per crosswalk (`--one-per-crossing`, issue #210)
 
-Opt-in. **For towns with no AI Crosswalk labels yet, and not to be used before the Los Angeles
-test has passed.** The detector fires several times on one crosswalk, in every pano that passes
-it. `scripts/crosswalk_grouping.py` (CPU) groups the detections the paint gate keeps into
+Opt-in. **For towns with no AI Crosswalk labels yet, and not to be used for a send: the Los
+Angeles test ended undecided (2026-12-25).** The detector fires several times on one crosswalk, in
+every pano that passes it. `scripts/crosswalk_grouping.py` (CPU) groups the detections the paint gate keeps into
 crossings, picks one stored detection for each, and writes `crosswalk_grouped_gate.json`: this
 gate file with every other detection set to `keep: false`. No pixel moves, so the paint verdict
 on a pick stays valid.
@@ -131,6 +131,15 @@ on a pick stays valid.
   sent, 591 after the server's grouping; within 8 m, recall .878 and precision .585. That read
   was made for information after the pre-registered one. `tests/test_crosswalk_grouping.py`
   pins its picks. Only Mapillary was measured; `--allow-source` overrides, recorded.
+- **Most of the gain is from sending fewer labels.** Plain distance clustering that sends as many labels
+  gets about 90% of it at 8 m. Share of crossings with exactly one label, for today's labels / that
+  clustering / this grouping: Harrisonburg .087 / .754 / .814, Los Angeles .090 / .696 / .767. The
+  grouping's own part is mostly recall within 5 m: +.107 in Harrisonburg, +.173 in Los Angeles.
+- **Los Angeles: undecided** (13 areas, 421 crossings, city record as truth). Within 8 m, recall .841
+  against .881 for today's labels, precision .434 against .119. Six of seven bars passed. The seventh
+  needs a person: 71 of 995 labels lie over 60 m from any recorded crosswalk, and nobody has rated
+  them. A point on every street corner, with no detector, gives exactly one label more often (.812),
+  and plain clustering with its own stopping rule is level on F1 (.578 against .573).
 - **Order.** Confidence floor, rig mask, range gate, paint gate, grouping, then with
   `--second-view` a crossing only one pano detected is dropped where 5 or more were within 15 m.
 - **Cut-off.** The paint gate must have been built at the cut-off of the model that made the

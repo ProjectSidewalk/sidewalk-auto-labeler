@@ -519,7 +519,7 @@ Plumbing for more than one detector (Planning#36). Four specs: CurbRamp, **Cross
   verdicts on the whole file (sent or not) as of the last record write, per campaign. No pixels = dropped; a gate listing such panos refuses
   unless `--drop-ungated` (recorded). The gate file is tracked in git.
   `docs/crosswalk-send-gate.md`.
-- **One label per crosswalk** (#210, opt-in, new towns only, held until the Los Angeles test):
+- **One label per crosswalk** (#210, opt-in, new towns only, not for a send: the Los Angeles test is undecided):
   `scripts/crosswalk_grouping.py` narrows the gate to `crosswalk_grouped_gate.json` and
   `send_to_ps.py --one-per-crossing` sends it. Picks never change once a campaign has started;
   a grouped one refuses beside any other Crosswalk campaign recorded here. Same doc.
