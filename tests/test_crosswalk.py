@@ -293,7 +293,7 @@ def test_crosswalk_needs_a_checkpoint(capsys, tmp_path):
     import argparse
     import main
     args = argparse.Namespace(types=['Crosswalk'], decode='argmax', border='exclude',
-                              scan_only=False, crosswalk_checkpoint=None)
+                              precision='fp32', scan_only=False, crosswalk_checkpoint=None)
     with pytest.raises(SystemExit):
         main.check_type_flags(argparse.ArgumentParser(), args)
     assert '--crosswalk-checkpoint' in capsys.readouterr().err
@@ -309,7 +309,7 @@ def test_detector_type_kwargs():
     import argparse
     import main
     args = argparse.Namespace(types=['Crosswalk', 'CurbRamp'], decode='gaussian',
-                              border='keep', crosswalk_checkpoint='c.pth')
+                              border='keep', precision='fp32', crosswalk_checkpoint='c.pth')
     assert main.detector_type_kwargs(args) == {
         'CurbRamp': {'decode': 'gaussian', 'border': 'keep'},
         'Crosswalk': {'checkpoint': 'c.pth'}}

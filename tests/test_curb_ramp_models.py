@@ -84,7 +84,7 @@ def test_run_flags(tmp_path, capsys, change, message):
     pth.write_bytes(b'x')
     args = argparse.Namespace(**{
         'types': [DINO], 'source': 'mapillary', 'panoramax_asset': 'hd', 'decode': 'argmax',
-        'border': 'exclude', 'scan_only': False, 'dinov3_checkpoint': str(pth),
+        'border': 'exclude', 'precision': 'fp32', 'scan_only': False, 'dinov3_checkpoint': str(pth),
         'crosswalk_checkpoint': None, **change})
     if message is None:
         main.check_type_flags(argparse.ArgumentParser(), args)

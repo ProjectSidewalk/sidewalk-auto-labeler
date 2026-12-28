@@ -3,7 +3,7 @@
 The network is the curb-ramp pano model (RampNet ``rampnet/model.py`` ``KeypointModel``,
 vendored verbatim as ``detectors/rampnet_keypoint.py``) retrained to put a heatmap peak at
 the centre of each crosswalk. Everything but the weights is CurbRampDetector's: the same
-2048x4096 bilinear resize, ImageNet normalisation, fp32 forward, inference lock and batching.
+2048x4096 bilinear resize, ImageNet normalisation, forward pass, inference lock and batching.
 So this is a subclass that changes two things:
 
 - **Weights and provenance** (``_load_model``): the checkpoint file is read once, its bytes
@@ -30,7 +30,7 @@ from pathlib import Path
 
 import torch
 
-from detectors import DECODE_ARGMAX
+from detectors import DECODE_ARGMAX, DEFAULT_PRECISION
 from detectors.batching import DEFAULT_BATCH_WAIT_S
 from detectors.checkpoints import provenance_for_checkpoint, sha256_hex
 from detectors.curb_ramp import CurbRampDetector
@@ -51,13 +51,15 @@ class CrosswalkDetector(CurbRampDetector):
     LABEL_TYPE = CROSSWALK
 
     def __init__(self, checkpoint, allow_unknown_revision=False, batch_size=1,
-                 batch_wait_s=DEFAULT_BATCH_WAIT_S, inference_lock=None):
+                 batch_wait_s=DEFAULT_BATCH_WAIT_S, inference_lock=None,
+                 precision=DEFAULT_PRECISION):
         if not checkpoint:
             raise ValueError('CrosswalkDetector needs a checkpoint path (--crosswalk-checkpoint)')
         self.checkpoint = Path(checkpoint)
         super().__init__(allow_unknown_revision=allow_unknown_revision, batch_size=batch_size,
                          batch_wait_s=batch_wait_s, decode=DECODE_ARGMAX,
-                         border=spec_for(CROSSWALK).border, inference_lock=inference_lock)
+                         border=spec_for(CROSSWALK).border, inference_lock=inference_lock,
+                         precision=precision)
 
     def _load_model(self, allow_unknown_revision):
         from detectors.rampnet_keypoint import BACKBONE_NAME, KeypointModel

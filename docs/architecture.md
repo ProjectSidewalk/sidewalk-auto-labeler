@@ -151,6 +151,8 @@ exactly; batched passes matched it at every detection >= 0.30, with confidence d
 and 2 of 300 panos differing only below 0.14 (a peak crossing the 0.1 storage floor, a
 plateau peak moving one heatmap row). Revisit only for a smaller input or a lighter model.
 Figure: `docs/figures/batch-size/batch_size_a40.png` (redraw with its `make_figure.py`).
+`--precision fp16` does speed the forward pass up, and is opt-in, bound per run and never mixed
+within a city: [half-precision.md](half-precision.md).
 
 **Run directories / resumability:** all per-area state lives in `runs/<name>/` —
 `results.jsonl`, the resume cache (`already_processed.txt`), `manifest.json` (geometry hash,
@@ -802,11 +804,13 @@ clicking the chosen one again clears it, and rating by click never moves focus. 
 verdict and advances to the next undecided card (in the zoom view too), `0` clears, Enter opens
 the zoom view and Esc closes it. A digit acts only on the card holding focus or the zoom view's
 card, never a remembered one, so it cannot change a hidden card; clicking anywhere in a card
-focuses it. Keys are ignored in text entry, with modifiers, on repeat and when shortcuts are
-off. Hide decided acts at pass boundaries (box ticked, Next undecided, a
-digit advance), never on a mouse rating. The zoom view shows the enlarged card image at once
-and swaps in the look-around when Pannellum and the pano file have loaded; its controls are
-siblings of the viewer element, so their keys never reach Pannellum. With `level_grid` a
+focuses it. The zoom view's close steps run as soon as it shuts, not on the browser's later close
+event, so a digit pressed straight after Esc cannot re-rate the card that opened it. Keys are
+ignored in text entry, with modifiers, on repeat and when shortcuts are off. Hide decided acts at
+pass boundaries (box ticked, Next undecided, a digit advance), never on a mouse rating. The zoom
+view shows the enlarged card image at once and swaps in the look-around when Pannellum and the
+pano file have loaded; its controls are siblings of the viewer element, so their keys never reach
+Pannellum. With `level_grid` a
 CSS overlay (`pointer-events: none`, `aria-hidden`) draws true verticals and the horizon over the
 look-around, toggled beside Next undecided and remembered in `reviewsheet-prefs`. Only a drag, a
 wheel or a view-moving key (arrows, +/-, WASD) counts as looking around. Verdict values are

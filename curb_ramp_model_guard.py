@@ -186,7 +186,7 @@ def recorded_campaigns(input_file):
     """{path: submission record, or None if it cannot be read} of every OTHER campaign, to any
     server, in files_near this file. A record too many can only refuse more, since
     record_types_sent matches on host. Not send_to_ps.campaign_records, which matches siblings
-    on the whole URL and on the path as given.
+    on the whole URL and only under the runs/ folders the file is reached through.
     """
     own, out = identity(f'{input_file}.submission.json'), {}
     for path in files_near(input_file, '.submission.json'):

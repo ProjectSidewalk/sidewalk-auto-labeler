@@ -85,6 +85,9 @@ unless `--allow-mixed-border` asks for it as a diagnostic, and `--write-band-fil
 outright -- a `keep` record shipped beside `exclude` live labels would add its seam-band
 labels in the band. Under the diagnostic, `--verify` says how many differing pixel keys lie
 in the 10-px border band (seam, zenith, nadir), i.e. are the border rule rather than the model.
+
+**Precision** (docs/half-precision.md): this script detects at fp32 only, and refuses every mode
+when the run or `--out` holds fp16 records.
 """
 import argparse
 import json
@@ -100,8 +103,9 @@ if str(REPO_ROOT) not in sys.path:
 
 import geo  # noqa: E402
 from detectors import (BENCHMARK_CONFIDENCE, BORDERS, DECODES, DEFAULT_BORDER,  # noqa: E402
-                       DEFAULT_DECODE, border_band_edge, borders_in_file, decodes_in_file,
-                       on_camera_rig, ps_pixel, single_border, single_decode)
+                       DEFAULT_DECODE, PRECISION_FP32, border_band_edge, borders_in_file,
+                       decodes_in_file, on_camera_rig, precisions_in_file, ps_pixel,
+                       single_border, single_decode)
 from detectors.registry import require_released_model  # noqa: E402
 from detectors.batching import BATCH_SIZE_HELP, report_detector  # noqa: E402
 
@@ -550,6 +554,16 @@ def resolve_decode(manifest, out_path, decode=None):
     return decode
 
 
+def refuse_half_precision(*paths):
+    """SystemExit when a results file holds records detected at another precision than fp32,
+    the only one this script runs: its output and band files would mix the two."""
+    for path in paths:
+        others = sorted(set(precisions_in_file(path)) - {PRECISION_FP32}) if path.exists() else []
+        if others:
+            raise SystemExit(f"{path.name} holds {', '.join(others)} records; reinfer.py detects "
+                             f"and compares at {PRECISION_FP32} only (docs/half-precision.md).")
+
+
 def run_border(manifest):
     """The border rule a run was detected with (absent key = exclude, every pre-#130 run)."""
     return manifest.get('detection_border', DEFAULT_BORDER)
@@ -707,6 +721,7 @@ def main_cli(argv=None):
     if args.write_band_file is not None and not args.verify:
         ap.error('--write-band-file requires --verify: the band file is built from the '
                  'per-pano comparison, so there is nothing to write without it.')
+    refuse_half_precision(args.run_dir / 'results.jsonl', out_path)
     if args.verify:
         import send_to_ps
         old_path = args.run_dir / 'results.jsonl'
