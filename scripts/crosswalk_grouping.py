@@ -401,8 +401,6 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
     sha = hashlib.sha256(raw).hexdigest()
     records = [json.loads(line) for line in raw.splitlines() if line.strip()]
     ids = [r['pano']['panorama_id'] for r in records]
-    if not ids:
-        raise ValueError(f'{results.name} holds no panos')
     if len(set(ids)) < len(ids):
         raise ValueError(f'{len(ids) - len(set(ids))} pano(s) are on more than one line')
     paint = gate.load_for_send(results, sha, len(raw), math.inf)     # at whatever floor it has

@@ -4,9 +4,11 @@ groupings, meet in one town. No network, no GPU."""
 import gzip
 import inspect
 import json
+import math
 import os
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 import crosswalk_gate as gate
@@ -961,3 +963,94 @@ def test_two_files_of_one_model_name_are_both_named(town, monkeypatch):
     gate.gate_path_for(path, grouped=True).unlink()
     with pytest.raises(ValueError, match='2 models .*sha256:bbbb.*sha256:ebad379b'):
         cg.build(path, allow_source=True)
+
+
+# --- small rules the Harrisonburg fixture cannot tell apart ----------------------------------
+
+def _flat(panos, dets):
+    """A Town in metres from (0, 0): panos (x, y, heading), detections (pano, bearing, range at S['h'])."""
+    town = cg.Town([(0.0, 0.0, h) for _, _, h in panos],
+                   [(p, 0.5 + b / 360, 0.5 + math.degrees(math.atan2(cg.S['h'], r)) / 180, 0.6)
+                    for p, b, r in dets])
+    town.pano_xy = np.array([p[:2] for p in panos], float)
+    town.tree = cg.cKDTree(town.pano_xy)
+    town.xy = lambda lat, lng: np.column_stack([lng, lat]).astype(float)
+    return town
+
+
+def _line_of(*points, nodes):
+    return {'type': 'way', 'id': nodes[0], 'tags': {'highway': 'residential'}, 'nodes': nodes,
+            'geometry': [{'lon': x, 'lat': y} for x, y in points]}
+
+
+def test_a_street_counts_to_30_m_from_a_pano():
+    town = _flat([(0, 0, 0)], [])
+    for y, seen in ((29.5, True), (30.5, False)):
+        streets = cg.Streets(town, {'elements': [_line_of((-1, y), (1, y), nodes=[1, 2])]})
+        assert bool(len(streets.xy)) == seen
+
+
+def test_crossings_up_to_24_m_apart_avoid_each_others_labels():
+    """Slot 0's best label would lie 6 m from slot 1's (another pano); its second best is clear."""
+    for apart, first in ((23.0, 1), (25.0, 0)):
+        town = _flat([(0, 0, 90), (0.0, 0.5, 90), (apart + 15, 0, 270)], [])
+        spot = {0: (8.0, 0.0), 1: (-1.0, 0.0), 2: (apart - 9.0, 0.0)}
+        town.own = np.array([0, 1, 2])
+        town.dip = np.full(3, 30.0)
+        r = cg.ground_range(town.dip, cg.ps_placement.CAMERA_HEIGHT_M)
+        town.ray = np.array([(np.array(spot[k]) - town.pano_xy[k]) / r[k] for k in range(3)])
+        t = np.zeros(2)
+        rows = cg.choose(town, [{'xy': np.array([4.0, 0.0]), 'dets': [0, 1], 't': t},
+                                {'xy': np.array([4.0 + apart, 0.0]), 'dets': [2], 't': t}])
+        assert rows == [first, 2]
+
+
+def test_votes_move_a_crossing_at_most_3_m_along_its_street(monkeypatch):
+    """Two detections 1 m from a junction, where no crossing may lie: the pull is cut at 3 m."""
+    seen = []
+    monkeypatch.setattr(cg, '_toward_junction', lambda s, x, t, along, w: seen.append(along) or along)
+    town = _flat([(0, -13, 0), (0, -14, 0), (0, -15, 0)], [(0, 0, 12), (1, 0, 13), (2, 0, 14)])
+    cg.group(town, cg.Streets(town, {'elements': [
+        _line_of((0, -40), (0, 0), nodes=[1, 2]), _line_of((-40, 0), (0, 0), (40, 0), nodes=[3, 2, 4])]}))
+    assert max(map(abs, seen)) == 3
+
+
+def test_support_off_the_streets_grows_to_4_m_from_a_junction():
+    """2.5 m from it a point off the streets counts .3 x 3/4: two votes of 1.04 reach .45, of .97 do not."""
+    for confidence, found in ((0.625, 1), (0.58, 0)):
+        town = _flat([(0.5, 0, 90), (8.5, 0, 270)], [(0, 0, 4), (1, 0, 4)])      # both at (4.5, 0)
+        town.conf = np.full(2, confidence)
+        streets = cg.Streets(town, {'elements': [_line_of((2, 0), end, nodes=[1, n]) for n, end in
+                                                 ((2, (2, 40)), (3, (2, -40)), (4, (-40, 0)))]})
+        assert len(cg.group(town, streets)) == found
+
+
+# --- the last untested lines ----------------------------------------------------------------
+
+def test_a_grouped_file_whose_picks_were_edited_is_refused(town):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    doc = json.loads(grouped.read_text())
+    next(r for e in doc['panos'].values() for r in e['dets'] if r[4])[4] = False
+    grouped.write_text(json.dumps(doc))
+    with pytest.raises(ValueError, match='do not add up'):
+        cg.build(path, allow_source=True)
+
+
+@pytest.mark.parametrize('on_street, free, warned', [(5, 5, False), (4, 6, True)])
+def test_a_town_mostly_off_its_streets_is_warned_about(town, monkeypatch, capsys, on_street, free, warned):
+    path = town()
+    doc = json.loads(gate.gate_path_for(path, grouped=True).read_text())
+    doc['grouping_build'].update(on_street=on_street, free=free)
+    monkeypatch.setattr(cg, 'build', lambda *a: doc)
+    cg.main([str(path)])
+    assert ('WARNING: most crossings lie on no known street' in capsys.readouterr().out) == warned
+
+
+def test_a_neighbour_with_two_names_is_found_once_and_the_file_itself_never(town, server):
+    guard, one, two = send_to_ps.curb_ramp_model_guard, town('one'), town('two')
+    for path in (one, two):
+        Path(f'{path}.submission.json').write_text('{"endpoints": {}}')
+    os.link(f'{one}.submission.json', one.parent / 'again.jsonl.submission.json')
+    assert len(guard.files_near(two, '.submission.json')) == 2
+    assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']

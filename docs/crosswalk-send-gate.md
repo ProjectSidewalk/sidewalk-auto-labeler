@@ -133,7 +133,8 @@ on a pick stays valid.
   pins its picks. Only Mapillary was measured; `--allow-source` overrides, recorded.
 - **Most of the gain is from sending fewer labels.** Plain distance clustering that sends as many labels
   gets about 90% of it at 8 m. Share of crossings with exactly one label, for today's labels / that
-  clustering / this grouping: Harrisonburg .087 / .754 / .814, Los Angeles .090 / .696 / .767. The
+  clustering / this grouping: Harrisonburg .087 / .754 / .814 (the registered read, at corrected
+  positions: 602 labels sent), Los Angeles .090 / .696 / .767 (the files' own positions). The
   grouping's own part is mostly recall within 5 m: +.107 in Harrisonburg, +.173 in Los Angeles.
 - **Los Angeles: undecided** (13 areas, 421 crossings, city record as truth). Within 8 m, recall .841
   against .881 for today's labels, precision .434 against .119. Six of seven bars passed. The seventh
