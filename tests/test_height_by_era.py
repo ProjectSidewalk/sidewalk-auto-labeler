@@ -132,6 +132,40 @@ def test_a_thin_2018_month_takes_the_year_and_a_thin_year_nothing():
     assert any('no reading, so auto' in ln for ln in fs.era_lines(prov['era']))
 
 
+def test_a_photo_listed_under_two_2018_months_does_not_stop_the_fuse():
+    """A resumed or merged results file can hold one pano id twice, with two dates. Each
+    month is read from its own rows; neither is dropped."""
+    first = street('s', '2018-06', 3.0)
+    again = [fs.replace(p, capture_date='2018-07') for p in first]
+    h, prov = heights(low_year() + first + again)
+    r = prov['era']['mixed_readings']
+    assert sorted(r) == ['2018-06', '2018-07']
+    assert r['2018-06'] == r['2018-07'] == tvh.month_readings(first)['2018-06']
+    assert set(h[p.pano_id] for p in first) == {3.0}
+
+
+def test_a_thin_2018_month_keeps_auto_when_the_read_months_disagree():
+    """Google changed cameras during 2018. Where one read month is the old camera and
+    another the new one, the pooled year says only which has more pairs, so a thin month
+    must not take it."""
+    old = street('o', '2018-05', 3.0, n_ramps=40)
+    new = street('n', '2018-10', 2.5, e0=5000)
+    thin = street('t', '2018-12', 2.5, n_ramps=4, e0=9000)
+    h, prov = heights(low_year() + old + new + thin)
+    r = prov['era']['mixed_readings']
+    assert (r['2018-12']['level'], r['2018-12']['height_m']) == ('year', 3.0)   # the trap
+    assert {h[p.pano_id] for p in thin} == {2.5}
+    assert {h[p.pano_id] for p in old} == {3.0} and {h[p.pano_id] for p in new} == {2.5}
+    assert prov['era']['mixed_months_disagree'] is True
+    assert prov['era']['moved'] == len(old)
+    assert any(ln.startswith('2018-12:') and 'read months disagree, so auto' in ln
+               for ln in fs.era_lines(prov['era']))
+    # where the read months agree, a thin month still takes the year (as before)
+    h, prov = heights(low_year() + old + street('t', '2018-09', 3.0, n_ramps=4, e0=9000))
+    assert prov['era']['mixed_months_disagree'] is False
+    assert h['t000'] == 3.0 and prov['era']['mixed_readings']['2018-09']['level'] == 'year'
+
+
 def test_2018_never_borrows_from_another_year():
     thin = street('t', '2018-09', 3.0, n_ramps=4)
     rich = street('r', '2017-09', 3.0, e0=5000)
@@ -235,6 +269,8 @@ def test_reports_say_it_and_a_residual_run_does_not_take_it_for_a_mapillary_fuse
     ('GSV_ERA_READING_MIN_M', 3.2,
      lambda: test_2018_moves_only_when_its_photo_pairs_read_high(3.0, True)),
     ('source_kind', lambda s: 'gsv', test_only_google_photos_move_or_are_counted),
+    ('era_reading_moves', lambda r, bar, disagree: r['height_m'] is not None
+     and r['height_m'] >= bar, test_a_thin_2018_month_keeps_auto_when_the_read_months_disagree),
     ('apply_gsv_rig_heights', lambda panos, a: panos,
      test_without_depth_the_others_stay_at_the_constant_not_at_a_stray_measurement),
 ])

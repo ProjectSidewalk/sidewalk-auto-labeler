@@ -74,11 +74,13 @@ def month_readings(panos):
 
     Pairs are only ever formed inside one month. A month with MIN_PAIRS kept pairs reads
     itself ('month'); a thinner one takes all the year's months pooled ('year'); if that is
-    thin too, height_m is None ('none').
+    thin too, height_m is None ('none'). A 'year' reading says which camera has more
+    pairs, not which one took that month: the caller decides whether to trust it.
     """
     from detectors import on_camera_rig
     by_month = {}
-    for p in {p.pano_id: p for p in panos}.values():
+    # One row per photo and month: a file may list a pano id twice, even under two dates.
+    for p in {(p.capture_date[:7], p.pano_id): p for p in panos}.values():
         by_month.setdefault(p.capture_date[:7], []).append(p)
     if len({m[:4] for m in by_month}) > 1:
         raise ValueError(f'month_readings pools across months, so it takes one capture '

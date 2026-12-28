@@ -753,6 +753,9 @@ def resolve_auto_era_height(panos):
     """resolve_auto_height, then GSV_ERA_HIGH_M for each GSV pano dated through
     GSV_ERA_THROUGH, and for each GSV_ERA_MIXED pano whose month reads
     GSV_ERA_READING_MIN_M or more (two_view_height.month_readings; an unread month stays).
+    A month too thin to read itself takes the pooled year, unless the months that did read
+    themselves fall on both sides of the bar (the camera changed during the year here):
+    then it stays, and `era.mixed_months_disagree` says so.
 
     Same returns, with an `era` block in the provenance: the rule, how many panos moved by
     year, the readings, and how many GSV panos had no usable date (`undated`, unchanged).
@@ -765,6 +768,9 @@ def resolve_auto_era_height(panos):
     if mixed:
         import two_view_height
         readings = two_view_height.month_readings(mixed)
+    own = [r['height_m'] >= GSV_ERA_READING_MIN_M for r in readings.values()
+           if r['level'] == 'month']
+    disagree = len(set(own)) > 1
 
     def moves(p):
         if source_kind(p.source) != 'gsv':
@@ -774,8 +780,8 @@ def resolve_auto_era_height(panos):
             return False
         if year <= GSV_ERA_THROUGH:
             return True
-        reading = readings[p.capture_date[:7]]['height_m']
-        return reading is not None and reading >= GSV_ERA_READING_MIN_M
+        return era_reading_moves(readings[p.capture_date[:7]], GSV_ERA_READING_MIN_M,
+                                 disagree)
 
     moved = [moves(p) for p in panos]
     by_year = Counter(p.capture_date[:4] for p, m in zip(panos, moved) if m)
@@ -783,6 +789,7 @@ def resolve_auto_era_height(panos):
            'mixed_year': GSV_ERA_MIXED, 'mixed_min_reading_m': GSV_ERA_READING_MIN_M,
            'moved': sum(moved), 'moved_by_year': dict(sorted(by_year.items())),
            'mixed_panos': len(mixed), 'mixed_readings': readings,
+           'mixed_months_disagree': disagree,
            'undated': sum(source_kind(p.source) == 'gsv' and era_year(p.capture_date) is None
                           for p in panos),
            'auto_resolved': prov['resolved']}
@@ -801,6 +808,20 @@ def resolve_auto_era_height(panos):
     return out, geo.PER_RIG, prov
 
 
+def era_reading_moves(reading, min_reading_m, months_disagree):
+    """Whether a GSV_ERA_MIXED month with this two-view `reading` is raycast at the old
+    camera's height: it reads `min_reading_m` or more, and the reading is its own or a
+    pooled year whose self-read months do not disagree.
+
+    Example:
+        >>> era_reading_moves({'height_m': 3.0, 'level': 'year', 'pairs': 90}, 2.8, True)
+        False
+    """
+    if reading['height_m'] is None or reading['height_m'] < min_reading_m:
+        return False
+    return not (months_disagree and reading['level'] == 'year')
+
+
 def era_lines(era):
     """Plain sentences saying what `auto-era` did, for the CLI and the eval reports."""
     years = ', '.join(f'{y} {n}' for y, n in era['moved_by_year'].items())
@@ -808,10 +829,14 @@ def era_lines(era):
              f'gives' + (f' ({years})' if years else ''),
              f"{era['undated']} GSV panos have no usable capture date and keep what auto gives"]
     for month, r in era['mixed_readings'].items():
+        disagree = era.get('mixed_months_disagree', False)
         what = ('no reading, so auto' if r['height_m'] is None else
                 f"{r['height_m']:.2f} m ({r['level']}) -> " +
-                (f"{era['height_m']:g} m" if r['height_m'] >= era['mixed_min_reading_m']
-                 else 'auto'))
+                (f"{era['height_m']:g} m"
+                 if era_reading_moves(r, era['mixed_min_reading_m'], disagree) else
+                 'read months disagree, so auto'
+                 if disagree and r['level'] == 'year'
+                 and r['height_m'] >= era['mixed_min_reading_m'] else 'auto'))
         lines.append(f"{month}: {r['pairs']} photo pairs, {what}")
     return lines
 

@@ -408,8 +408,9 @@ python scripts/fuse_sites.py runs/paterson                              # auto (
 python scripts/fuse_sites.py runs/paterson --camera-height-m 2.6        # the pre-#79 default
 python scripts/fuse_sites.py runs/paterson --camera-height-m per-pano   # opt-in fuse
 # auto-era (OPT-IN, curb ramps): auto, but GSV photos through 2017 at 3.0 m, and 2018 months
-# whose own photo pairs read >= 2.8 m. Tested in Vancouver WA only (camera-height-study.md,
-# addendum 2026-12-27); sites_meta.json's camera_heights.era says what moved.
+# whose own photo pairs read >= 2.8 m. One frozen test (Vancouver WA) plus an independent
+# check (camera-height-study.md, addendum 2026-12-27); sites_meta.json's camera_heights.era
+# says what moved. It says nothing about labels already on the Project Sidewalk map.
 python scripts/fuse_sites.py runs/bend --camera-height-m auto-era --out /tmp/era.jsonl
 python scripts/eval_sites.py paterson --camera-height-m per-pano --out /tmp/eval_pp
 # Which measured heights per-pano believes (#44): the pre-registered QC tests T1-T4 over
