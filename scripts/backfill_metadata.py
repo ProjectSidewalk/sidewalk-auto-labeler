@@ -126,8 +126,8 @@ def iter_lines(path):
 def submission_artifacts(path):
     """Names of send_to_ps.py's campaign state beside `path`, sorted: its
     `.submission.json` record and every resume sidecar (`.submitted`, `.submitted.*`,
-    `.band-*.submitted`, `.type-*.submitted`). Empty when there is none (or the directory
-    does not exist)."""
+    `.band-*.submitted`, `.type-*.submitted`, and those two renamed the same way).
+    Empty when there is none (or the directory does not exist)."""
     path = Path(path)
     if not path.parent.is_dir():
         return []
@@ -136,7 +136,7 @@ def submission_artifacts(path):
                   if q.name == name + SUBMISSION_RECORD_SUFFIX
                   or q.name.startswith(name + SUBMITTED_SIDECAR_SUFFIX)
                   or (q.name.startswith((name + BAND_SIDECAR_INFIX, name + TYPE_SIDECAR_INFIX))
-                      and q.name.endswith(SUBMITTED_SIDECAR_SUFFIX)))
+                      and SUBMITTED_SIDECAR_SUFFIX in q.name))
 
 
 def fill_pose(record):

@@ -21,7 +21,8 @@ Subcommands:
           Labels go on the curb only after scripts/nocurbramp_place.py (rule D2): run it on the
           build, then export --proposals <dir>/proposals.placed.jsonl. Any other proposals carry
           the map point's pixel, so exporting them needs --unplaced (to look at, not to send).
-          After a send, name the sent file with --sent: its panos and corners are left out.
+          Placed labels need --nothing-sent, or --sent for each file already sent, whose panos and
+          corners are left out. A sent file is never overwritten.
 
 --na-read has no default. Gallery 243 (RampNet#243) settled the primary read as `discount` on
 2026-11-05 (NA_READ_SETTLEMENT); a build records that only when it is given --na-read-settled.
@@ -35,7 +36,7 @@ Vancouver the build refuses inputs that differ from the ones #241 / gallery 243 
         --corners <corners_full.jsonl> --run-dir <run> [--extra-run <run>] --out <build dir>
     python scripts/nocurbramp_place.py place --dir <build dir> --panos <store> --work <work dir>
     python scripts/corner_labels.py export --dir <build dir> \\
-        --proposals <build dir>/proposals.placed.jsonl --out <results.jsonl>
+        --proposals <build dir>/proposals.placed.jsonl --out <results.jsonl> --nothing-sent
     python send_to_ps.py <results.jsonl> --dry-run
 """
 import argparse
@@ -982,12 +983,11 @@ def export_lines(proposals, blocks, provenance):
     return [line for _k, line in lines]
 
 
-def has_sidecar(results):
-    """True when a send of this results file has left a resume sidecar beside it."""
-    results = Path(results)
-    return results.parent.is_dir() and any(
-        f.name.startswith(results.name + '.') and f.name.endswith('.submitted')
-        for f in results.parent.iterdir())
+def was_sent(results):
+    """True when send_to_ps.py has left its record or a resume sidecar beside this results file (a
+    sidecar renamed `<file>.submitted.<suffix>`, as its docs advise for test to prod, included)."""
+    from backfill_metadata import submission_artifacts     # imports the imagery sources
+    return bool(submission_artifacts(results))
 
 
 def already_sent(paths):
@@ -995,23 +995,34 @@ def already_sent(paths):
     finished under its own name, never by sending its rest from another file."""
     panos, corners = set(), set()
     for path in paths:
-        if not Path(path).exists():
-            raise SystemExit(f'--sent {path} not found')
+        if not path.is_file():
+            raise SystemExit(f'--sent {path} is not a file')
+        if not was_sent(path):
+            raise SystemExit(f'--sent {path}: no sign that it was sent (no .submission.json or '
+                             f'.submitted file beside it), so its labels are not left out')
         for line in ci.read_jsonl(path):
             panos.add(line['pano']['panorama_id'])
             corners.update(d['corner'] for d in line['detections'] if 'corner' in d)
     return panos, corners
 
 
-def unnamed_sends(record, out, sent):
-    """Files the last export.json knows of (its output and its own --sent list) that a send has
-    touched and that are neither this output nor named in --sent."""
-    if not record.exists():
+def export_history(path):
+    """Every export recorded in this export.json, oldest first."""
+    if not path.exists():
         return []
-    last = json.loads(record.read_text(encoding='utf-8'))
-    known = {Path(x).resolve() for x in [last['output']['path'], *last.get('sent', [])]}
-    return sorted(str(x) for x in known - {Path(out).resolve()} - {Path(x).resolve() for x in sent}
-                  if has_sidecar(x))
+    last = json.loads(path.read_text(encoding='utf-8'))
+    return [*last.pop('earlier', []), last]
+
+
+def unnamed_sends(history, sent):
+    """Files that earlier exports wrote, or were told of with --sent, that a send has touched and
+    that `sent` does not name."""
+    known = {Path(x) for rec in history for x in [rec['output']['path'], *rec.get('sent', [])]}
+    for x in known:
+        if not x.is_absolute():
+            raise SystemExit(f'export.json names {x} without its full path, so whether it was sent '
+                             f'cannot be checked; write the full path there')
+    return sorted(str(x) for x in known - set(sent) if was_sent(x))
 
 
 def cmd_export(args):
@@ -1038,21 +1049,33 @@ def cmd_export(args):
         raise SystemExit(f'{src.name} was not placed on the curb (scripts/nocurbramp_place.py), so its '
                          f'labels would sit at the map point. Export proposals.placed.jsonl, or give '
                          f'--unplaced for a file to look at, never to send')
-    out = Path(args.out) if args.out else d / 'results.jsonl'
-    missed = unnamed_sends(d / 'export.json', out, args.sent)
+    out = (Path(args.out) if args.out else d / 'results.jsonl').resolve()
+    sent = [Path(x).resolve() for x in args.sent]
+    if was_sent(out):
+        raise SystemExit(f'{out} was sent, so it is not overwritten: it is the only record of what '
+                         f'is live. Give another --out')
+    history = export_history(d / 'export.json')
+    missed = unnamed_sends(history, sent)
     if missed:
         raise SystemExit(f'labels of this build were already sent from {", ".join(missed)}; name each '
                          f'with --sent, or the same labels can go live twice')
+    if placement and not (sent or args.nothing_sent):
+        raise SystemExit('say what was already sent, from any copy of this build: --sent RESULTS for '
+                         'each file, or --nothing-sent')
     if (build['tool'].get('dirty') or (placement or build)['tool'].get('dirty')) \
             and not args.allow_dirty_build:
         raise SystemExit('build.json or the placement record says the tool had uncommitted edits, '
                          'so corner-rule@<sha> would not name the code that built it '
                          '(--allow-dirty-build)')
     proposals = ci.read_jsonl(src)
-    sent_panos, sent_corners = already_sent(args.sent)
-    kept = [p for p in proposals
-            if p['pano']['pano_id'] not in sent_panos and p['key'] not in sent_corners]
-    skipped, proposals = len(proposals) - len(kept), kept
+    sent_panos, sent_corners = already_sent(sent)
+    # One submission per pano, so a corner never sent is lost too when its pano was: counted apart.
+    left_out = {'already_sent': [p['key'] for p in proposals if p['key'] in sent_corners],
+                'never_sent_but_on_a_sent_pano': [
+                    p['key'] for p in proposals
+                    if p['key'] not in sent_corners and p['pano']['pano_id'] in sent_panos]}
+    gone = {key for keys in left_out.values() for key in keys}
+    proposals = [p for p in proposals if p['key'] not in gone]
     runs = run_results_paths(build)
     wanted = {(p['pano'].get('run'), p['pano']['pano_id']) for p in proposals}
     for run in sorted({r for r, _ in wanted}, key=str):
@@ -1074,11 +1097,22 @@ def cmd_export(args):
            'proposals': {'path': src.name, 'sha256': ci.sha256_file(src)},
            'provenance': provenance, 'lines': len(lines),
            'labels': sum(len(x['detections']) for x in lines),
-           'sent': [str(Path(x).resolve()) for x in args.sent], 'skipped_already_sent': skipped,
-           'output': {'path': str(out.resolve()), 'sha256': ci.sha256_file(out)}}
+           'sent': [str(x) for x in sent], 'left_out': left_out,
+           'output': {'path': str(out), 'sha256': ci.sha256_file(out)}, 'earlier': history}
     ci.write_text_lf(d / 'export.json', json.dumps(rec, indent=1) + '\n')
-    if skipped:
-        print(f'{skipped} proposal(s) left out: their pano or corner is in a --sent file')
+    already, lost = left_out.values()
+    if already:
+        print(f'{len(already)} corner(s) left out: already sent')
+    if lost:
+        print(f'{len(lost)} corner(s) left out though never sent: their panorama already carries a '
+              f'sent label (listed in export.json)')
+    unsent = sorted({x['output']['path'] for x in history
+                     if x['proposals']['path'] == 'proposals.placed.jsonl'}
+                    - {str(out), *map(str, sent)})
+    unsent = [x for x in unsent if Path(x).exists()]
+    if placement and unsent:
+        print(f'WARNING: {", ".join(unsent)} was exported from this build too and is not sent yet. It '
+              f'can hold the same labels: send only one, then export again with --sent')
     print(f"{rec['labels']} NoCurbRamp labels on {rec['lines']} panos -> {out}")
 
 
@@ -1146,13 +1180,20 @@ def main(argv=None):
 
     e = sub.add_parser('export', help='proposals -> results.jsonl (label_type NoCurbRamp)')
     e.add_argument('--dir', required=True, help='a build dir (build.json + proposals)')
-    e.add_argument('--proposals', help='proposals.jsonl (default) or proposals.ranked.jsonl')
+    e.add_argument('--proposals',
+                   help='<dir>/proposals.placed.jsonl for labels to send. The default, '
+                        'proposals.jsonl, and proposals.ranked.jsonl need --unplaced')
     e.add_argument('--out', help='default <dir>/results.jsonl')
     e.add_argument('--allow-dirty-build', action='store_true')
     e.add_argument('--unplaced', action='store_true',
                    help='export labels at the map point, not on the curb: to look at, never to send')
-    e.add_argument('--sent', action='append', default=[], metavar='RESULTS',
-                   help='a results.jsonl already sent (repeatable): its panos and corners are left out')
+    g = e.add_mutually_exclusive_group()
+    g.add_argument('--sent', action='append', default=[], metavar='RESULTS',
+                   help='a results.jsonl already sent (repeatable): its panos and corners are left '
+                        'out. The whole file counts, lines not sent yet included. Placed labels need '
+                        'this or --nothing-sent')
+    g.add_argument('--nothing-sent', action='store_true',
+                   help='no label of this build was ever sent, from this folder or a copy of it')
     e.set_defaults(fn=cmd_export)
 
     args = ap.parse_args(argv)

@@ -736,8 +736,16 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
 
 - `export` refuses proposals that do not match the `build.json` beside them, or a build from a dirty
   tool.
+- `export` of placed labels needs `--sent FILE` for each file already sent, or `--nothing-sent`; a copy of
+  the build folder cannot know what was sent from another. `--nothing-sent` is refused when a file an
+  earlier export wrote was sent (`export.json` keeps them all, under `earlier`), and `--sent` when the file
+  shows no sign of a send. The signs are `<file>.submission.json` and the `.submitted` sidecars, renamed
+  ones included.
+- Corners and panoramas in a `--sent` file are left out. `export.json` lists the corners under `left_out`:
+  those already sent, and those never sent whose panorama already carries a sent label.
+- `export` never overwrites a sent file. It warns when an earlier unsent export of the same build is still
+  there: both can hold the same labels, and nothing stops you from sending both.
 - `rank` takes validator-ai's ranked CSV (columns by flag) and drops nothing.
-- Nothing has been submitted by these tools.
 
 ### Labels on the curb (rule D2) and a pilot file
 
@@ -754,8 +762,8 @@ python scripts/nocurbramp_place.py draw --dir $B --out $W/order.csv --stratum re
     --exclude-units $W/exclude_units.txt --exclude-panos $W/exclude_panos.txt   # [--on-disk <store>]
 # stops and lists <work>/panos_needed.txt when a panorama is missing; resumes from its cached label maps
 python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W --order $W/order.csv --labels 200
-python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl
-# a later export of the same build needs --sent $W/pilot/results.jsonl: what is live is left out
+python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl \
+    --nothing-sent      # after a send: --sent $W/pilot/results.jsonl (repeatable), and a new --out
 python send_to_ps.py $W/pilot/results.jsonl --dry-run
 # a dry run skips most guards; this asks them all, with the key a send would use, and sends nothing
 python scripts/presend_guards.py $W/pilot/results.jsonl --endpoint https://<server>/ai/submitLabelsOnPano
