@@ -164,7 +164,7 @@ on a pick stays valid.
   every run's first POST, so a killed run resumes only the way it started; no option overrides
   that, however the server's address is written. A server is its host name: scheme, port and letter
   case do not count, so two servers on one machine are one, and one file cannot go to one of them
-  grouped and to the other ungrouped. A grouped send also refuses beside any other Crosswalk campaign recorded for the server
+  grouped and to the other ungrouped (grouped to both needs `--ignore-submission-guard`). A grouped send also refuses beside any other Crosswalk campaign recorded for the server
   (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
   killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
   It looks beside the file and through every `runs/` folder the file is reached by, this checkout's

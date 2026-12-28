@@ -842,6 +842,18 @@ def test_no_option_mixes_groupings_of_one_file_on_one_host(
         send_to_ps.process_jsonl_file(str(path), 'https://other.example/ai/submitLabelsOnPano', **second)
 
 
+def test_the_same_grouping_twice_on_one_host_needs_the_flag(town, server):
+    """Two servers on one machine, or one server under two addresses: only a person can tell."""
+    path = town()
+    _send(path, **GROUPED)
+    Path(f'{path}.submitted').rename(f'{path}.submitted.aside')
+    other = 'https://ps.example:8443/ai/submitLabelsOnPano'
+    with pytest.raises(ValueError, match='xw/results.*sent as one label per crosswalk.*overrides all'):
+        send_to_ps.process_jsonl_file(str(path), other, **GROUPED)
+    send_to_ps.process_jsonl_file(str(path), other, ignore_guard=True, **GROUPED)
+    assert sorted(server.live) == sorted(server.live[:5] * 2)      # the same picks, once per address
+
+
 BAD_SIDECARS = {
     'link to nothing': lambda at: (at / 'x.jsonl.submitted').symlink_to(at / 'gone'),
     'no name': lambda at: (at / '.submitted').write_text('1\n'),
