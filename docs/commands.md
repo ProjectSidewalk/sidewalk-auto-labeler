@@ -685,6 +685,11 @@ python scripts/corner_inventory.py build --run-dir ../sal-vancouver/runs/vancouv
     --units224 ../RampNet/benchmark/vancouver/cluster_review/corners.jsonl \
     --out runs/vancouver/corner_inventory
 python scripts/corner_inventory.py score --out runs/vancouver/corner_inventory
+# --split-wide (#169; amendment of 2026-11-06 in docs/corner-inventory.md; default OFF, so the build
+# above reproduces byte for byte): every sector > 150 deg gets a phantom leg opposite each real leg
+# that is >= 30 deg inside both bounds, so a T's far side is two corners. Records add phantom_legs /
+# phantom_start / phantom_end. corner_labels.py reads this table: same inputs as above, plus
+#   --split-wide --out <dir>
 python scripts/corner_inventory.py census --out runs/vancouver/corner_inventory   # network
 python scripts/corner_inventory.py score-assignments --out runs/vancouver/corner_inventory \
     --assignments ../RampNet/benchmark/vancouver/cluster_review/assignments.json
@@ -719,6 +724,40 @@ python scripts/eval_ps_clustering.py vancouver --no-gt --ai-user 51b0b927-3c8a-4
 #   ...the same with --camera-height-m auto / per-pano -> ps_clustering_eval_{auto,per-pano}/
 python scripts/eval_ps_clustering.py vancouver --offline --no-gt --min-confidence 0.3     --streets $P/streets.geojson      # exploratory; and at 0.55
 python scripts/inventory_clustering.py score vancouver                # descriptive, no verdict
+```
+
+## NoCurbRamp labels from absent corners (#169)
+
+Write-up: [corner-labels-169.md](corner-labels-169.md). One NoCurbRamp proposal per corner that is
+absent in the corner table under `--arm/--variant` (default `fusion/primary`) and not excluded by the
+city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any inventory point excludes;
+`discount` = `NA` with no `RAMPTYPE` does not. Gallery 243 settled `discount` as primary (PR #180);
+`--na-read-settled` records that in `build.json`.
+
+- `export` refuses proposals that do not match the `build.json` beside them, or a build from a dirty
+  tool.
+- `rank` takes validator-ai's ranked CSV (columns by flag) and drops nothing.
+- Nothing has been submitted by these tools.
+
+### Labels on the curb (rule D2) and a pilot file
+
+Rule and evidence: [nocurbramp-placement-d2.md](nocurbramp-placement-d2.md). `build` alone puts the label
+where a map says the corner is; never send that. `place` needs numpy, scipy, Pillow, torch and
+transformers, and Mask2Former in the Hugging Face cache (`--download-model` fetches it).
+
+```bash
+B=<build dir>; W=<work dir>     # both outside the checkout
+python scripts/corner_labels.py build --na-read discount --na-read-settled --corners <corners_full.jsonl> \
+    --run-dir <run> --out $B [--sidewalk-presence <sidewalks.geojson> --sidewalk-keep <FIELD>=<values>]
+# one seeded order, one corner per intersection; --exclude-* leave out what is rated or already sent
+python scripts/nocurbramp_place.py draw --dir $B --out $W/order.csv --stratum residential \
+    --exclude-units $W/exclude_units.txt --exclude-panos $W/exclude_panos.txt   # [--on-disk <store>]
+# stops and lists <work>/panos_needed.txt when a panorama is missing; resumes from its cached label maps
+python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W --order $W/order.csv --labels 200
+python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl
+python send_to_ps.py $W/pilot/results.jsonl --dry-run
+# a dry run skips most guards; this asks them all, with the key a send would use, and sends nothing
+python scripts/presend_guards.py $W/pilot/results.jsonl --endpoint https://<server>/ai/submitLabelsOnPano
 ```
 
 ## Range-aware clustering distance (#215)
@@ -1788,6 +1827,24 @@ python scripts/detect_from_store.py --run-dir runs/<city>_crosswalk --store <sto
 # Crosswalk fusion: fuse_sites.py --label-type Crosswalk (sites.Crosswalk.jsonl); its spec has no
 # fuse_overrides, so the association knobs are CurbRamp's.
 ```
+
+## NoSidewalk labels (proposal, dry run only)
+
+```bash
+# #220. Per-side student -> placed labels -> a results file send_to_ps.py accepts in --dry-run and
+# refuses to send. Needs a GPU, the pano store, the student heads and the DINOv3 ViT-L/16 directory
+# (both on klone; the module checks each file's sha256). --results = the file PS received. Resumable; with
+# view_scores.csv complete it runs on the CPU without --panos/--backbone.
+python scripts/emit_nosidewalk.py runs/juneau --results results.check.jsonl --panos <store>/juneau-ak \
+    --checkpoint probe_feats1024.pt --backbone <dinov3-vitl16-pretrain-lvd1689m dir> --out runs/juneau_nosidewalk \
+    --segmenter <mask2former-swin-large-mapillary-vistas-semantic snapshot dir>   # optional: dots on visible ground
+python send_to_ps.py runs/juneau_nosidewalk/results.jsonl --dry-run     # without --dry-run: refused, whatever the flags
+#   --hold-unsure also holds back labels under 0.7 confidence or on a stretch under 20 m (off by default, not adopted)
+# Label-level scoring on Laurens (development data) from cached view scores (CSV view_id,p_missing).
+python scripts/nosidewalk_label_eval.py --scores stored_view_scores.csv --results results.raw.jsonl --out <dir>
+```
+
+Design, limits and numbers: [nosidewalk-labels.md](nosidewalk-labels.md).
 
 ## Rig persistence study (overnight)
 

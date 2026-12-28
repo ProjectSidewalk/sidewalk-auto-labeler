@@ -24,6 +24,16 @@ the pre-#168 format with no new key; any other set writes per-detection ``label_
 This module imports no torch (the test suite runs torch-free); ``load_detectors`` imports a
 detector's module only when that type is asked for.
 
+Not every type has a model. ``NoCurbRamp`` (issue #169) is produced by a RULE over the corner
+inventory, ``scripts/corner_labels.py``, which writes a results.jsonl in the same record format
+so send_to_ps.py submits it unchanged. Its spec has ``module=None``: ``load_detectors`` refuses
+it with a pointer to the script (RULE_PRODUCED), so ``main.py --types NoCurbRamp`` fails before
+anything is fetched. Every rule proposal carries confidence 1.0 (the rule is binary), and the
+three thresholds sit at 0.5 so that a proposal always passes and nothing below 0.5 ever would.
+``mask_rig`` is False: the label's pixel is a curb that a segmenter found in the panorama near the
+corner (rule D2, ``scripts/curb_placement.py``), not a heatmap peak that could sit on the camera
+vehicle. The rule has no limit of its own on how steeply down a label may be.
+
 Example::
 
     >>> rec = {'detections': [{'x_normalized': .5, 'y_normalized': .6, 'confidence': .9}],
@@ -40,11 +50,48 @@ from detectors import (BENCHMARK_CONFIDENCE, BORDER_EXCLUDE, BORDER_KEEP, DECODE
                        DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE)
 
 CURB_RAMP = 'CurbRamp'
+NO_CURB_RAMP = 'NoCurbRamp'
 CROSSWALK = 'Crosswalk'
 # A second detector of the SAME PS label type (RampNet#107). It has its own key, not a flag on
 # CurbRamp's, so that a reader that does not know it refuses its records instead of applying
 # the released model's .30 / .55 to them -- older checkouts of this repo included.
 CURB_RAMP_DINOV3 = 'CurbRampDINOv3'
+
+NO_SIDEWALK = 'NoSidewalk'
+
+# Project Sidewalk label types send_to_ps.py will only dry-run; no flag overrides it. NoSidewalk (#220):
+# Jon has not approved a send, its one sealed test covered clear-cut street sides only, and an unvalidated
+# AI NoSidewalk label would flip a street side to "absent" in the server's own side inference
+# (SidewalkWebpage#5279).
+DRY_RUN_ONLY = frozenset({NO_SIDEWALK})
+
+# A detection with this key (value: the reason) stays in the results file for review and is held back by
+# send_to_ps.transform_record (#220: a dot on no visible ground, an expressway).
+HOLD_KEY = 'hold'
+
+
+def dry_run_only_types(record):
+    """The DRY_RUN_ONLY types this record names ANYWHERE: the types that ran, the line's own type, the
+    models map, each detection, and the model identity (checkpoints.types_of_model) at line level and in the
+    models map. Wider than ``record_types`` on purpose: a line that says ``label_types: ["CurbRamp"]``
+    but holds a NoSidewalk detection, or was made by its model, would be sent as a curb ramp. A record stripped
+    of both its types and its model identity cannot be recognised.
+
+        >>> dry_run_only_types({'label_type': 'CurbRamp', 'detections': [{'label_type': 'NoSidewalk'}]})
+        ['NoSidewalk']
+    """
+    if not isinstance(record, dict):
+        return []
+    lists = [record.get(k) or () for k in ('label_types', 'models', 'detections')]
+    kinds, models, dets = [v if isinstance(v, (list, tuple, dict)) else () for v in lists]
+    from detectors.checkpoints import types_of_model    # that module imports this one
+    made_by = [record, *(models.values() if isinstance(models, dict) else models)]
+    named = [*kinds, *models, record.get('label_type'),
+             *(d.get('label_type') for d in dets if isinstance(d, dict)),
+             *(t for m in made_by if isinstance(m, dict) for t in types_of_model(m))]
+    return sorted({t for t in named if isinstance(t, str)
+                   and (t in DRY_RUN_ONLY or t in SPECS and ps_label_type(t) in DRY_RUN_ONLY)})
+
 
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
@@ -113,6 +160,8 @@ SPECS = {
     CURB_RAMP: DetectorSpec(CURB_RAMP, 'detectors.curb_ramp', 'CurbRampDetector',
                             DETECTION_STORAGE_FLOOR, OPERATIONAL_CONFIDENCE,
                             BENCHMARK_CONFIDENCE, True),
+    # Issue #169: no model; scripts/corner_labels.py writes these records (see the docstring).
+    NO_CURB_RAMP: DetectorSpec(NO_CURB_RAMP, None, None, 0.5, 0.5, 0.5, False),
     # crosswalk_s4 (RampNet#274; detectors/checkpoints.py): the curb-ramp network retrained on
     # crosswalk centres. Its thresholds are RampNet's s4 recipe: peaks stored down to 0.05
     # (the frozen extractor's floor), the 0.23 operating point Jon's 440 s4 cards were drawn
@@ -140,11 +189,24 @@ SPECS = {
     CURB_RAMP_DINOV3: DetectorSpec(CURB_RAMP, 'detectors.dinov3_curb_ramp',
                                    'DinoV3CurbRampDetector', DETECTION_STORAGE_FLOOR, 0.35,
                                    None, True, sources=('mapillary', 'panoramax')),
+    # The NoSidewalk student (#220, proposal; DRY_RUN_ONLY). Not a per-pano detector: its class only
+    # refuses, and scripts/emit_nosidewalk.py writes the file. Every stored label is already placed and
+    # above the floor, so the floor and the operating point are one number (docs/nosidewalk-labels.md).
+    # benchmark_confidence None: no bundle of it has been judged.
+    NO_SIDEWALK: DetectorSpec(NO_SIDEWALK, 'detectors.nosidewalk', 'NoSidewalkDetector',
+                              0.5, 0.5, None, True),
 }
+
+# Types with no detector, and the tool that produces their records instead.
+RULE_PRODUCED = {NO_CURB_RAMP: 'scripts/corner_labels.py'}
 
 
 class UnknownLabelTypeError(ValueError):
     """A label type with no DetectorSpec."""
+
+
+class NoDetectorError(ValueError):
+    """A label type whose records come from a rule, not a model (RULE_PRODUCED)."""
 
 
 class UntypedDetectionError(ValueError):
@@ -233,6 +295,11 @@ def load_detectors(label_types, type_kwargs=None, **kw):
     ``.provenance``, ``.stats()`` and ``.close()``.
     """
     types = parse_types(','.join(label_types))
+    for t in types:
+        if spec_for(t).module is None:
+            raise NoDetectorError(
+                f'{t} has no detector; it is produced by '
+                f'{RULE_PRODUCED.get(t, "a rule, not a model")}')
     type_kwargs = dict(type_kwargs or {})
     stray = sorted(set(type_kwargs) - set(types))
     if stray:

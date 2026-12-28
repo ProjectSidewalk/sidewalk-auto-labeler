@@ -27,7 +27,8 @@ from detectors import API_VERSION, ModelProvenanceError, ps_training_date, regis
 
 #: model_id prefix per label type: ``<prefix>@<first 12 hex of the sha256>``. Every row PS
 #: already holds starts ``rampnet-``, which this keeps (Jon's call; PR description).
-MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk', 'CurbRampDINOv3': 'rampnet-dinov3'}
+MODEL_ID_PREFIX = {'Crosswalk': 'rampnet-crosswalk', 'CurbRampDINOv3': 'rampnet-dinov3',
+                   'NoSidewalk': 'nosidewalk-student'}   # proposal (#220): Jon has not picked this name
 
 #: model_repo written when an unknown checkpoint runs under --allow-unknown-model-revision.
 UNKNOWN_CHECKPOINT_REPO = 'unpublished:unknown-checkpoint'
@@ -60,6 +61,14 @@ KNOWN_CHECKPOINTS = {
                 'backbone. 359,842,530 bytes. On klone: /gscratch/makelab/jonf/'
                 'rampnet_dinov3_107_s1/checkpoints/. DINOv3 License, not MIT: '
                 'docs/dinov3-curb-ramp.md'},
+    '5149a350f7505c2773a876b77a5cb4eb7e8a3fa87b54bf7102411e801feca817': {
+        'name': 'nosidewalk_student_v2_1024',
+        'label_type': 'NoSidewalk',
+        'training_date': '2026-12-21',
+        'model_repo': 'unpublished:sidewalk-auto-labeler#220/nosidewalk_student_v2_1024',
+        'note': 'PROPOSAL, dry run only (registry.DRY_RUN_ONLY). Three heads on frozen DINOv3 '
+                'ViT-L/16 features (detectors/nosidewalk.py), klone xwalk_push_1221/nosw_train/'
+                'probe_feats1024.pt. 3,005,629 bytes.'},
 }
 
 # The network the checkpoint is loaded into: RampNet's rampnet/model.py, vendored verbatim as
@@ -86,6 +95,22 @@ def cut_off_for(model_revision):
         0.23
     """
     return KNOWN_CHECKPOINTS.get(str(model_revision).removeprefix('sha256:'), {}).get('cut_off')
+
+
+def types_of_model(block) -> set:
+    """The label types whose local checkpoint the model_* keys of ``block`` (a record, a payload or one
+    ``models[T]``) identify, whatever type the record claims: by the sha256 or its first 12 hex digits, by the
+    checkpoint's name, or by the type's model_id prefix (so a checkpoint missing from the table counts too).
+
+        >>> sorted(types_of_model({'model_id': 'rampnet-crosswalk@ebad379b5f7c'}))
+        ['Crosswalk']
+        >>> types_of_model({'model_id': 'rampnet-model@606a11956743'})
+        set()
+    """
+    said = [str(block.get(k) or '').lower() for k in ('model_id', 'model_revision', 'model_repo')]
+    found = {t for t, prefix in MODEL_ID_PREFIX.items() if any(v.startswith(prefix + '@') for v in said)}
+    return found | {known['label_type'] for sha, known in KNOWN_CHECKPOINTS.items()
+                    if any(sha[:12] in v or known['name'] in v for v in said)}
 
 
 def provenance_for_checkpoint(sha256, allow_unknown=False, label_type='Crosswalk') -> dict:

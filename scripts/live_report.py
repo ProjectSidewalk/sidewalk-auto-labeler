@@ -86,6 +86,8 @@ from detectors.registry import SPECS  # noqa: E402
 RULES_VERSION = 'live-report-v3'
 COUNT_SLACK = 10
 COUNT_SLACK_SHARE = 0.005
+# Types a detector's peaks place; NoCurbRamp has a spec but comes from a rule (#169).
+DETECTED = {t for t, s in SPECS.items() if s.module}
 PEAK_SPACING = PEAK_MIN_DISTANCE - 0.5   # rounding to pixels moves a pair 0.25 cell closer at most
                                # on a 4096 px pano. Sub-cell decoding (not live) would need 8.5.
 AGREE_FLOOR = 0.92             # SidewalkWebpage conf ai-validation-min-accuracy (every city)
@@ -141,7 +143,7 @@ def duplicate_pairs(labels):
         for i, (lid, ty, x, y) in enumerate(pts):
             for lid2, ty2, u, v in pts[:i]:
                 dx, dy = abs(x - u), abs(y - v)
-                if max(dx, dy) < PEAK_SPACING and (ty == ty2 or ty not in SPECS or ty2 not in SPECS):
+                if max(dx, dy) < PEAK_SPACING and (ty == ty2 or not {ty, ty2} <= DETECTED):
                     out[min(ty, ty2), 'near' if dx or dy else 'exact'].append((lid2, lid))
     return out
 
