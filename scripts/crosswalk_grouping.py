@@ -12,6 +12,12 @@ discount, for points off them. The strongest candidate becomes a crossing, takes
 blocks its neighbours; repeat. Each crossing then sends the detection Project Sidewalk will place
 nearest to it, avoiding pairs the server would merge.
 
+No mark is dropped silently. `grouping_build.marks` in the written file counts every Crosswalk
+detection of the results file once, as `sent` or under the reason it is not (DROPPED), and the
+command prints the same list. The gate must have been built at the cut-off of the model that made
+the detections (`cut_off` in its detectors.checkpoints.KNOWN_CHECKPOINTS row); any other is refused,
+because weaker detections would be missing, or extra ones would vote.
+
 Streets come from position_check's cached Overpass answer, osm_streets.json. If that file is
 missing or unusable it is fetched from Overpass and written. A partial one cannot be detected
 beyond Overpass's own `remark` and the query box. Build once and commit the result before sending:
@@ -42,6 +48,8 @@ import crosswalk_gate as gate  # noqa: E402
 import geo  # noqa: E402
 import position_check  # noqa: E402
 import ps_placement  # noqa: E402
+from detectors.checkpoints import cut_off_for  # noqa: E402
+from detectors.registry import detections_of_type, provenance_for, record_types  # noqa: E402
 
 S = gate.GROUP_SETTINGS
 # Half the street width a crosswalk may span, by OSM class (m). Every other class is ignored.
@@ -54,6 +62,18 @@ SEE_M = 15.0            # a pano this close to a crossing could have seen it
 SERVER_MERGE_M = 10.5   # labels of different panos closer than this may be merged by the server
 SERVER_MERGE_COST = 6.0
 STREET_PAD_DEG = 0.003  # position_check.fetch_osm_streets pads its query box by this
+# Why a detection is not sent, in the order the reasons are tried: each one is counted once.
+DROPPED = {
+    'under_cut_off': "below the model's confidence cut-off",
+    'on_vehicle': 'on the capture vehicle (rig mask)',
+    'too_far': 'beyond the range gate',
+    'no_pixels': 'on a pano whose pixels the paint gate could not read',
+    'no_paint': 'no crosswalk paint there (paint gate)',
+    'appended': 'on a pano added after the grouping',
+    'no_crossing': 'in no crossing: too little support',
+    'one_view': 'in a crossing only one pano detected (--second-view)',
+    'same_crossing': 'another detection of the same crossing is sent',
+}
 
 
 def ground_range(dip_deg, height_m):
@@ -254,15 +274,31 @@ def choose(town, slots, sweeps=6):
     return [int(opts[i][0][j]) for i, j in enumerate(sel)]
 
 
+def held(slots):
+    """How many detections the crossings hold. ValueError if two crossings hold the same one."""
+    rows = [int(k) for o in slots for k in o['dets']]
+    if len(set(rows)) < len(rows):
+        raise ValueError(f'{len(rows) - len(set(rows))} detection(s) are in more than one crossing')
+    return len(rows)
+
+
 def pick(panos, dets, streets, need_second_view=False):
-    """(rows of `dets` to send, {crossings, on_street, free, origin}) for a whole town."""
+    """(rows of `dets` to send, {crossings, on_street, free, origin, marks}) for a whole town.
+    `marks` counts every row of `dets`: sent, or why not (DROPPED)."""
     town = Town(panos, dets)
     slots = group(town, Streets(town, streets))
+    grouped = held(slots)
+    # A step that joins crossings belongs here: slots in, slots out, each {'xy', 'dets', 't'}, with
+    # the joined crossing holding the detections of all its parts, so that `marks` stays right (one
+    # it lost would be counted as one_view). It changes the picks, so it needs a new GROUP_RULE.
     if need_second_view:
         slots = second_view(town, slots)
+    kept, rows = held(slots), choose(town, slots)
     free = sum(not o['t'].any() for o in slots)
-    return choose(town, slots), {'crossings': len(slots), 'on_street': len(slots) - free,
-                                 'free': free, 'origin': [town.frame.lat0, town.frame.lng0]}
+    return rows, {'crossings': len(slots), 'on_street': len(slots) - free,
+                  'free': free, 'origin': [town.frame.lat0, town.frame.lng0],
+                  'marks': {'sent': len(rows), 'no_crossing': len(dets) - grouped,
+                            'one_view': grouped - kept, 'same_crossing': kept - len(rows)}}
 
 
 # ---------------------------------------------------------------- the grouped gate file
@@ -279,19 +315,55 @@ def check_box(streets, panos):
         raise ValueError(f'{out} pano(s) lie outside the box the street file covers')
 
 
-def grouped_keeps(paint, records, streets, need_second_view):
-    """({(pano id, Crosswalk index)} to send, facts): the paint gate's sendable keeps, grouped."""
-    panos, dets, keys = [], [], []
+def check_cut_off(paint, records):
+    """ValueError unless the paint gate was built at the cut-off of the one model that made these
+    detections. A gate built higher holds no verdict on the marks in between, so they would be lost."""
+    models = {(p['model_id'], p['model_revision'])
+              for p in (provenance_for(r, gate.LABEL_TYPE) for r in records
+                        if gate.LABEL_TYPE in record_types(r))}
+    if not models:
+        raise ValueError(f'no {gate.LABEL_TYPE} detector ran on these panos')
+    cuts = {name: cut_off_for(revision) for name, revision in models}
+    if unknown := sorted(str(name) for name, cut in cuts.items() if cut is None):
+        raise ValueError(f'no confidence cut-off is known for {", ".join(unknown)}: add `cut_off` to '
+                         f'its row in detectors.checkpoints.KNOWN_CHECKPOINTS')
+    if len(models) > 1:
+        raise ValueError(f'the detections come from {len(models)} models '
+                         f'({", ".join(sorted(map(str, cuts)))}); group one model\'s run at a time')
+    (name, cut), = cuts.items()
+    if paint.min_confidence != cut:
+        raise ValueError(f'{paint.path.name} was built at confidence {paint.min_confidence}, but the '
+                         f'cut-off of {name} is {cut}. Rebuild it: python '
+                         f'scripts/build_crosswalk_gate.py <run> --min-confidence {cut}')
+
+
+def usable_marks(paint, records):
+    """([(pano row, Crosswalk index, detection)] that would be sent without grouping, and a Counter
+    of why each of the others would not)."""
+    usable, dropped = [], Counter()
     for row, rec in enumerate(records):
-        p = rec['pano']
-        panos.append((p['lat'], p['lng'], p['camera_heading']))
-        for i, d in gate.candidates(rec, paint.min_confidence):
-            if gate.sendable(d) and paint.keeps(p['panorama_id'], i, d):
-                dets.append((row, d['x_normalized'], d['y_normalized'], d['confidence']))
-                keys.append((p['panorama_id'], i))
+        pid = rec['pano']['panorama_id']
+        for i, d in enumerate(detections_of_type(rec, gate.LABEL_TYPE)):
+            if not d['confidence'] >= paint.min_confidence:
+                why = 'under_cut_off'
+            else:
+                why = gate.unsendable(d)
+                if not why and not paint.keeps(pid, i, d):
+                    why = 'no_pixels' if pid in paint.no_pixels else 'no_paint'
+            if why:
+                dropped[why] += 1
+            else:
+                usable.append((row, i, d))
+    return usable, dropped
+
+
+def grouped_keeps(usable, records, streets, need_second_view):
+    """({(pano id, Crosswalk index)} to send, facts): the usable marks, grouped."""
+    panos = [(r['pano']['lat'], r['pano']['lng'], r['pano']['camera_heading']) for r in records]
     check_box(streets, panos)
-    rows, facts = pick(panos, dets, streets, need_second_view)
-    return {keys[k] for k in rows}, facts
+    rows, facts = pick(panos, [(row, d['x_normalized'], d['y_normalized'], d['confidence'])
+                               for row, _, d in usable], streets, need_second_view)
+    return {(records[usable[k][0]]['pano']['panorama_id'], usable[k][1]) for k in rows}, facts
 
 
 def carried_keeps(old_path, raw, paint, results, need_second_view):
@@ -300,6 +372,10 @@ def carried_keeps(old_path, raw, paint, results, need_second_view):
     it did then. Otherwise ValueError: a started campaign must never see its picks change."""
     old = json.loads(old_path.read_text(encoding='utf-8'))
     size, facts = old['results_bytes'], old['grouping_build']
+    if 'marks' not in facts:
+        raise ValueError(f'{old_path.name} was written by an older version of this script, which did '
+                         f'not count the marks it dropped. If nothing was sent through it, delete it '
+                         f'and run this again; if a campaign has started, finish it with that version.')
     if hashlib.sha256(raw[:size]).hexdigest() != old['results_sha256'] or (
             len(raw) > size and raw[size - 1:size] != b'\n'):
         why = 'the results lines it covers were changed'
@@ -332,24 +408,31 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
     if set(doc.get('sources') or ['unknown']) - {'mapillary'} and not allow_source:
         raise ValueError(f'sources {doc.get("sources")}: grouping was measured on Mapillary only '
                          f'(--allow-source overrides, recorded)')
+    check_cut_off(paint, records)
+    usable, dropped = usable_marks(paint, records)
     path = gate.gate_path_for(results, grouped=True)
     if path.exists():
         keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
     else:
         area = json.loads((results.parent / 'area.geojson').read_text(encoding='utf-8'))
         streets, street_path, _ = position_check.load_or_fetch_streets(results.parent, area, osm)
-        keeps, facts = grouped_keeps(paint, records, streets, need_second_view)
+        keeps, facts = grouped_keeps(usable, records, streets, need_second_view)
         facts.update(grouped_lines=len(records), streets_sha256=gate.file_digest(street_path)[0],
                      streets_date=(streets.get('osm3s') or {}).get('timestamp_osm_base'),
                      streets_query=streets['_query'], source_override=bool(allow_source))
     counts = dict(paint.counts, keep=len(keeps), sendable_keep=len(keeps))
-    late = set(ids[facts['grouped_lines']:])
-    # Paint-kept detections on panos appended after the grouping: never sent, only counted.
-    facts = dict(facts, lines=len(records),
+    # Usable marks on panos appended after the grouping: never sent, only counted.
+    late = sum(row >= facts['grouped_lines'] for row, _, _ in usable)
+    by_grouping = ('sent', 'no_crossing', 'one_view', 'same_crossing')    # as they were grouped
+    marks = {k: facts['marks'][k] if k in by_grouping else dropped[k] for k in ('sent', *DROPPED)}
+    marks['appended'] = late
+    total = sum(len(detections_of_type(r, gate.LABEL_TYPE)) for r in records)
+    if sum(marks.values()) != total or marks['sent'] != len(keeps):
+        raise ValueError(f'the marks do not add up ({marks}, {len(keeps)} picks, {total} in the '
+                         f'file): a bug in this script, nothing was written')
+    facts = dict(facts, lines=len(records), marks=marks,
                  paint_verdicts_sha256=paint.verdict_digest(results, len(records)),
-                 appended_not_sent=sum(r[4] and gate.sendable({'y_normalized': r[2]})
-                                       for pid in late & set(doc['panos'])
-                                       for r in doc['panos'][pid]['dets']))
+                 appended_not_sent=late)
     for pid, entry in doc['panos'].items():
         for r in entry['dets']:
             r[4] = (pid, r[0]) in keeps
@@ -379,6 +462,9 @@ def main(argv=None):
           f'crossing ({f["on_street"]} on a street, {f["free"]} off it); streets of '
           f'{f["streets_date"]}. {f["appended_not_sent"]} detection(s) on panos added after the '
           f'grouping will not be sent.')
+    print(f'Every Crosswalk detection in the file ({sum(f["marks"].values())}):')
+    for why, text in {'sent': 'sent', **DROPPED}.items():
+        print(f'  {f["marks"][why]:7}  {text}')
     if f['free'] > f['on_street']:
         print('WARNING: most crossings lie on no known street. Check that the street file is whole '
               'and of this town.')

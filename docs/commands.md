@@ -1975,7 +1975,8 @@ python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --no-c
 # after the build above. Writes crosswalk_grouped_gate.json (tracked); --second-view is part of
 # the rule. Build once and commit it before sending. Labels sent from elsewhere, with no record or
 # sidecar here, are not seen. After an append, keep the old grouped file and rebuild both gates:
-# appended panos send none.
+# appended panos send none. Prints why each detection is not sent, and refuses a gate not built at
+# the model's own cut-off (`cut_off` in detectors/checkpoints.py; build_crosswalk_gate.py --min-confidence).
 python scripts/crosswalk_grouping.py runs/<city>_crosswalk
 python send_to_ps.py runs/<city>_crosswalk/results.jsonl --endpoint <url> --one-per-crossing
 

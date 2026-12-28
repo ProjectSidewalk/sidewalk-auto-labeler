@@ -154,13 +154,20 @@ def candidates(record, min_confidence):
             if d['confidence'] >= min_confidence]
 
 
-def sendable(detection):
-    """Would send_to_ps send this candidate if the gate kept it (the type's rig mask and range
-    gate)? Only for the counts: the gate judges every candidate."""
+def unsendable(detection):
+    """Why send_to_ps would not send this candidate even if the gate kept it: 'on_vehicle' (the
+    type's rig mask), 'too_far' (its range gate), or None."""
     spec = spec_for(LABEL_TYPE)
     y = detection['y_normalized']
-    return not (spec.mask_rig and on_camera_rig(y)) and not beyond_range_gate(
-        y, spec.min_depression_deg)
+    if spec.mask_rig and on_camera_rig(y):
+        return 'on_vehicle'
+    return 'too_far' if beyond_range_gate(y, spec.min_depression_deg) else None
+
+
+def sendable(detection):
+    """Would send_to_ps send this candidate if the gate kept it? Only for the counts: the gate
+    judges every candidate."""
+    return unsendable(detection) is None
 
 
 def started_campaigns(results_path):

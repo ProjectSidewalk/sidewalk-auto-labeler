@@ -950,6 +950,7 @@ naming a type to PS uses `registry.ps_label_type`; `parse_types` refuses it besi
   `sha256:<64 hex>`, `model_id` = `rampnet-crosswalk@<12 hex>`, `model_repo` =
   `unpublished:RampNet#274/crosswalk_s4`; an unknown sha256 refuses unless
   `--allow-unknown-model-revision` (then a null date, which `send_to_ps.py` refuses).
+  A Crosswalk row also holds `cut_off`, which `scripts/crosswalk_grouping.py` requires of the gate.
   `scripts/crosswalk_parity.py` is the loader's GPU acceptance test against RampNet's stored s4
   predictions. It proves the loader, not the operating point on live pixels: 0.23 was chosen on
   RampNet's stored JPEGs, and the labeler's own GSV fetch gives per-peak values that move by a

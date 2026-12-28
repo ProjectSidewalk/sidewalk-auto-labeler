@@ -133,6 +133,16 @@ on a pick stays valid.
   pins its picks. Only Mapillary was measured; `--allow-source` overrides, recorded.
 - **Order.** Confidence floor, rig mask, range gate, paint gate, grouping, then with
   `--second-view` a crossing only one pano detected is dropped where 5 or more were within 15 m.
+- **Cut-off.** The paint gate must have been built at the cut-off of the model that made the
+  detections: `cut_off` in its `detectors/checkpoints.py` row (crosswalk_s4: 0.23, the default). Any
+  other is refused, as are a model without one and a file from two models. Before, a gate built at
+  0.23 for a newer model silently lost that model's marks between its own cut-off and 0.23. The
+  grouping's settings were chosen on crosswalk_s4's scores and are the same for every model.
+- **Every mark is counted.** The command prints, and the file stores in `grouping_build.marks`, how
+  many Crosswalk detections of the results file are sent and why each other one is not. The counts
+  must add up to the whole file or nothing is written. Harrisonburg: 20,097 detections = 605 sent +
+  7,994 under the cut-off + 20 on the vehicle + 2,378 beyond the range gate + 1,448 without paint +
+  742 in no crossing (too little support) + 6,910 on a crossing another detection labels.
 - **Streets** are the position check's `osm_streets.json`, fetched if missing or unusable. Refused: no usable street, ways
   without their nodes, a query box that does not cover the panos. A file that is partial for
   another reason cannot be detected; missing streets cost some recall and change most picks.
