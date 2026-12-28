@@ -483,8 +483,8 @@ took stand-in planes out of the spread (the sigma), which moves it slightly.
 The default-height decision itself (#79) is scored against the Bend and Gainesville city
 curb-ramp inventories by `scripts/inventory_oracle.py`, under a pre-registered rule; see
 `docs/placement-oracle.md`. The opt-in `auto-era` (`fuse_sites.resolve_auto_era_height`)
-overlays 3.0 m on GSV photos through 2017, and on 2018 months that read high from photo pairs
-(`scripts/two_view_height.py`); what that rests on is in the study's 2026-12-27 addendum.
+overlays 3.0 m on GSV photos of 2012-2017 and nothing else; what that rests on is in the
+study's 2026-12-28 addendum.
 `sources/gsv.py` stores the height on every new GSV pano block (`camera_height_m`,
 `camera_height_spread_m` (stand-in planes excluded since #47; older blocks include them),
 `ground_tilt_deg`, `depth_planes`, `camera_height_status`) —

@@ -1,4 +1,4 @@
-"""`--camera-height-m auto-era`: 3.0 m for GSV photos through 2017 (opt-in, curb ramps).
+"""`--camera-height-m auto-era`: 3.0 m for GSV photos of 2012-2017 (opt-in, curb ramps).
 
 Synthetic streets only: cameras at a known true height whose detections are the exact
 projections of planted ramps, so a rule that picks the wrong photos, the wrong height or the
@@ -12,7 +12,6 @@ import pytest
 import fuse_sites as fs
 import geo
 import reprojection_residual as rr
-import two_view_height as tvh
 from detectors import registry
 from test_fuse_sites import FRAME, _record_line
 
@@ -53,22 +52,29 @@ def low_year(year='2026', n=60):
 
 
 # --- which photos move
-def test_boundary_years_and_the_rest_keep_auto():
+def test_only_2012_to_2017_moves_and_the_rest_keep_auto():
     h, prov = heights(low_year() + [
-        one('a', '2007-05'), one('b', '2017-12'), one('c', '2018-01'), one('d', '2019-01'),
-        one('e', '2024-06')])
-    assert (h['a'], h['b']) == (3.0, 3.0)
-    assert (h['c'], h['d'], h['e'], h['low0']) == (2.5, 2.5, 2.5, 2.0)     # as `auto`
-    assert prov['era']['moved_by_year'] == {'2007': 1, '2017': 1}
+        one('a', '2007-05'), one('b', '2011-12'), one('c', '2012-01'), one('d', '2017-12'),
+        one('e', '2018-01'), one('f', '2018'), one('g', '2019-01'), one('h', '2024-06')])
+    assert (h['c'], h['d']) == (3.0, 3.0)
+    assert {h[k] for k in 'abefgh'} == {2.5} and h['low0'] == 2.0          # as `auto`
+    assert prov['era']['moved_by_year'] == {'2012': 1, '2017': 1}
+    assert prov['era']['years'] == [2012, 2017]
     assert prov['assignment']['2017']['height_m'] == 2.5                   # auto's own table
 
 
-@pytest.mark.parametrize('date', [None, '', 'none', '0000-00', '1970-01', '17-05', '2017-13',
+def test_2018_stays_as_auto_however_high_its_photo_pairs_read():
+    panos = street('s', '2018-06', 3.0)
+    h, prov = heights(low_year() + panos)
+    assert {h[p.pano_id] for p in panos} == {2.5} and prov['era']['moved'] == 0
+
+
+@pytest.mark.parametrize('date', [None, '', 'none', '0000-00', '17-05', '2017-13',
                                   '2017-5', '2017/05', '20170501', '２０１７-05', 2017])
 def test_unknown_date_is_todays_behaviour_and_is_counted(date):
     panos = low_year() + [one('u', date), one('old', '2015-06')]
-    if isinstance(date, int):               # never written by a source; era_year says None
-        assert fs.era_year(date) is None
+    if isinstance(date, int):               # never written by a source; capture_year says None
+        assert fs.capture_year(date) is None
         return
     auto, height, _ = fs.resolve_auto_height(panos)
     want = geo.camera_height_for(geo.pano_pose(
@@ -81,8 +87,7 @@ def test_unknown_date_is_todays_behaviour_and_is_counted(date):
 
 def test_only_google_photos_move_or_are_counted():
     h, prov = heights([one('m', '2015-06', source='mapillary'),
-                       one('x', None, source='mapillary'), one('p', '2012-06',
-                                                               source='panoramax')])
+                       one('x', None, source='mapillary'), one('p', '2012-06', source='panoramax')])
     assert set(h.values()) == {2.6}
     assert (prov['era']['moved'], prov['era']['undated']) == (0, 0)
     assert prov['resolved'] == 2.6 and prov['reason'] == 'no GSV panos'
@@ -100,99 +105,8 @@ def test_without_depth_the_others_stay_at_the_constant_not_at_a_stray_measuremen
     h, prov = heights([one('old', '2015-06'), one('new', '2024-06', 2.2), one('u', None, 1.9)])
     assert h == {'old': 3.0, 'new': 2.6, 'u': 2.6}
     assert prov['resolved'] == 'gsv-per-rig' and prov['era']['auto_resolved'] == 2.6
-    assert 'no capture year' in prov['era']['auto_reason'] and 'reason' not in prov
-
-
-# --- 2018 by its own reading
-@pytest.mark.parametrize('true_h, moved', [(3.0, True), (2.5, False), (2.05, False)])
-def test_2018_moves_only_when_its_photo_pairs_read_high(true_h, moved):
-    panos = street('s', '2018-06', true_h)
-    h, prov = heights(low_year() + panos)
-    reading = prov['era']['mixed_readings']['2018-06']
-    assert reading['height_m'] == pytest.approx(true_h, abs=0.03)
-    assert reading['level'] == 'month' and reading['pairs'] >= tvh.MIN_PAIRS
-    assert {h[p.pano_id] for p in panos} == {3.0 if moved else 2.5}
-    assert prov['era']['moved'] == (len(panos) if moved else 0)
-
-
-def test_2018_months_are_read_apart():
-    old, new = street('o', '2018-05', 3.0), street('n', '2018-10', 2.5, e0=5000)
-    h, _ = heights(low_year() + old + new)
-    assert {h[p.pano_id] for p in old} == {3.0} and {h[p.pano_id] for p in new} == {2.5}
-
-
-def test_a_thin_2018_month_takes_the_year_and_a_thin_year_nothing():
-    thick, thin = street('o', '2018-05', 3.0), street('t', '2018-09', 3.0, n_ramps=4, e0=5000)
-    r = tvh.month_readings(thick + thin)
-    assert r['2018-09']['level'] == 'year' and r['2018-09']['height_m'] >= 2.8
-    alone = tvh.month_readings(thin)
-    assert alone['2018-09']['height_m'] is None and 0 < alone['2018-09']['pairs'] < 40
-    h, prov = heights(low_year() + thin)
-    assert {h[p.pano_id] for p in thin} == {2.5} and prov['era']['moved'] == 0
-    assert any('no reading, so auto' in ln for ln in fs.era_lines(prov['era']))
-
-
-def test_a_photo_listed_under_two_2018_months_does_not_stop_the_fuse():
-    """A resumed or merged results file can hold one pano id twice, with two dates. Each
-    month is read from its own rows; neither is dropped."""
-    first = street('s', '2018-06', 3.0)
-    again = [fs.replace(p, capture_date='2018-07') for p in first]
-    h, prov = heights(low_year() + first + again)
-    r = prov['era']['mixed_readings']
-    assert sorted(r) == ['2018-06', '2018-07']
-    assert r['2018-06'] == r['2018-07'] == tvh.month_readings(first)['2018-06']
-    assert set(h[p.pano_id] for p in first) == {3.0}
-
-
-def test_a_thin_2018_month_keeps_auto_when_the_read_months_disagree():
-    """Google changed cameras during 2018. Where one read month is the old camera and
-    another the new one, the pooled year says only which has more pairs, so a thin month
-    must not take it."""
-    old = street('o', '2018-05', 3.0, n_ramps=40)
-    new = street('n', '2018-10', 2.5, e0=5000)
-    thin = street('t', '2018-12', 2.5, n_ramps=4, e0=9000)
-    h, prov = heights(low_year() + old + new + thin)
-    r = prov['era']['mixed_readings']
-    assert (r['2018-12']['level'], r['2018-12']['height_m']) == ('year', 3.0)   # the trap
-    assert {h[p.pano_id] for p in thin} == {2.5}
-    assert {h[p.pano_id] for p in old} == {3.0} and {h[p.pano_id] for p in new} == {2.5}
-    assert prov['era']['mixed_months_disagree'] is True
-    assert prov['era']['moved'] == len(old)
-    assert any(ln.startswith('2018-12:') and 'read months disagree, so auto' in ln
-               for ln in fs.era_lines(prov['era']))
-    # where the read months agree, a thin month still takes the year (as before)
-    h, prov = heights(low_year() + old + street('t', '2018-09', 3.0, n_ramps=4, e0=9000))
-    assert prov['era']['mixed_months_disagree'] is False
-    assert h['t000'] == 3.0 and prov['era']['mixed_readings']['2018-09']['level'] == 'year'
-
-
-def test_2018_never_borrows_from_another_year():
-    thin = street('t', '2018-09', 3.0, n_ramps=4)
-    rich = street('r', '2017-09', 3.0, e0=5000)
-    h, prov = heights(low_year() + rich + thin)
-    assert prov['era']['mixed_readings']['2018-09']['height_m'] is None
-    assert {h[p.pano_id] for p in thin} == {2.5}
-    with pytest.raises(ValueError, match='one capture year'):
-        tvh.month_readings(rich + thin)
-
-
-def test_reading_ignores_order_duplicates_weak_dots_and_the_car():
-    panos = street('s', '2018-06', 3.0)
-    base = tvh.month_readings(panos)
-    assert tvh.month_readings(panos[::-1] + panos[:5]) == base
-    noisy = [fs.replace(p, detections=p.detections + [(90, 0.3, 0.7, 0.54), (91, 0.3, 0.97, 0.9)])
-             for p in panos]
-    assert tvh.month_readings(noisy) == base
-
-
-def test_reading_survives_wrong_pairs():
-    """A second, unrelated set of dots on every photo: chance pairs are taken away."""
-    import random
-    rng = random.Random(3)
-    panos = [fs.replace(p, detections=p.detections + [
-        (50 + k, rng.random(), rng.uniform(0.56, 0.7), 0.9) for k in range(4)])
-        for p in street('s', '2018-06', 3.0)]
-    assert tvh.month_readings(panos)['2018-06']['height_m'] == pytest.approx(3.0, abs=0.08)
+    assert prov['reason'].startswith("the rest at auto's 2.6 m: ")
+    assert 'no capture year' in prov['reason']
 
 
 # --- end to end
@@ -224,6 +138,19 @@ def test_old_and_new_photos_of_a_ramp_meet_in_one_site(tmp_path):
     assert c['fallback'] == 30 and 'table' not in c
 
 
+def test_missing_depth_is_still_warned_about_on_stderr(tmp_path, capsys):
+    """Moving old photos must not hide that `auto` had no depth for the others."""
+    run = write_run(tmp_path, street('o', '2015-06', 3.0) + street('n', '2024-06', 2.6))
+    fuse_cli(run, name='auto')
+    auto = capsys.readouterr()
+    fuse_cli(run, '--camera-height-m', 'auto-era', name='era')
+    era = capsys.readouterr()
+    for text in (auto.err, era.err):
+        assert 'harvest depth first' in text
+    assert 'auto-era -> gsv-per-rig (the rest at auto' in era.err
+    assert '30 GSV panos raycast at 3 m' in era.out and 'harvest depth' not in era.out
+
+
 def test_off_by_default_and_equal_to_auto_when_nothing_is_old(tmp_path):
     assert fs.build_parser().parse_args(['x']).camera_height_m == 'auto'
     assert fs.FuseParams().camera_height_m == geo.DEFAULT_CAMERA_HEIGHT_M
@@ -250,31 +177,42 @@ def test_reports_say_it_and_a_residual_run_does_not_take_it_for_a_mapillary_fuse
     panos, _, height, auto = fs.load_at_height(run / 'results.jsonl', 'auto-era')
     lines = fs.height_resolution_lines('auto-era', panos,
                                        fs.FuseParams(camera_height_m=height), auto)
-    assert lines[0] == '- camera height mode `auto-era`: auto-era -> gsv-per-rig'
+    assert lines[0].startswith('- camera height mode `auto-era`: auto-era -> gsv-per-rig (')
+    assert 'harvest depth first' in lines[0]
     assert any(ln.startswith('- 30 GSV panos raycast at 3 m') and '2015 30' in ln for ln in lines)
     assert fs.frame_suffix('auto-era') == '_auto-era'
     fuse_cli(run, '--camera-height-m', 'auto-era', name='sites')
     assert rr.fused_gsv_per_rig(run)
 
 
+def test_a_residual_run_refuses_the_file_and_measures_each_photo_at_its_own_height(tmp_path):
+    """reprojection_residual must not read an auto-era sites.jsonl as a per-rig fuse, and its
+    own re-fuse must report the height each photo was raycast at, not one per run or year."""
+    run = write_run(tmp_path, street('o', '2015-06', 3.0) + street('n', '2024-06', 2.6))
+    fuse_cli(run, '--camera-height-m', 'auto-era', name='sites')
+    panos, _, height, _ = fs.load_at_height(run / 'results.jsonl', 'auto-era')
+    sites, frame, _, prov = rr.sites_for(run, panos, height, False)
+    assert prov.startswith('re-fused in memory')
+    rows = rr.gtfree_rows('x', 'auto-era', sites, frame,
+                          {p.pano_id: p for p in panos}, height)
+    used = {(r['pano_id'][0], r['camera_height_m']) for r in rows}
+    assert used == {('o', 3.0), ('n', 2.6)}
+
+
 # --- planted faults: each of these must be caught by the checks above
 @pytest.mark.parametrize('name, value, check', [
-    ('GSV_ERA_THROUGH', 2016, test_boundary_years_and_the_rest_keep_auto),
-    ('GSV_ERA_THROUGH', 2018, test_boundary_years_and_the_rest_keep_auto),
-    ('GSV_ERA_MIXED', 2019, test_2018_months_are_read_apart),
-    ('GSV_ERA_HIGH_M', 2.55, test_boundary_years_and_the_rest_keep_auto),
-    ('GSV_FIRST_YEAR', 1900, lambda: test_unknown_date_is_todays_behaviour_and_is_counted('1970-01')),
-    ('GSV_ERA_READING_MIN_M', 2.4,
-     lambda: test_2018_moves_only_when_its_photo_pairs_read_high(2.5, False)),
-    ('GSV_ERA_READING_MIN_M', 3.2,
-     lambda: test_2018_moves_only_when_its_photo_pairs_read_high(3.0, True)),
+    ('GSV_ERA_YEARS', (2011, 2017), test_only_2012_to_2017_moves_and_the_rest_keep_auto),
+    ('GSV_ERA_YEARS', (2013, 2017), test_only_2012_to_2017_moves_and_the_rest_keep_auto),
+    ('GSV_ERA_YEARS', (2012, 2016), test_only_2012_to_2017_moves_and_the_rest_keep_auto),
+    ('GSV_ERA_YEARS', (2012, 2018), test_2018_stays_as_auto_however_high_its_photo_pairs_read),
+    ('GSV_ERA_HEIGHT_M', 2.55, test_only_2012_to_2017_moves_and_the_rest_keep_auto),
+    ('capture_year', lambda d: int(d[:4]) if d else 2012,
+     lambda: test_unknown_date_is_todays_behaviour_and_is_counted(None)),
     ('source_kind', lambda s: 'gsv', test_only_google_photos_move_or_are_counted),
-    ('era_reading_moves', lambda r, bar, disagree: r['height_m'] is not None
-     and r['height_m'] >= bar, test_a_thin_2018_month_keeps_auto_when_the_read_months_disagree),
     ('apply_gsv_rig_heights', lambda panos, a: panos,
      test_without_depth_the_others_stay_at_the_constant_not_at_a_stray_measurement),
 ])
 def test_planted_faults_are_caught(monkeypatch, name, value, check):
     monkeypatch.setattr(fs, name, value)
-    with pytest.raises((AssertionError, KeyError)):     # KeyError: a month never read
+    with pytest.raises(AssertionError):
         check()

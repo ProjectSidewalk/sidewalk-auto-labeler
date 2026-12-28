@@ -427,69 +427,68 @@ selected, clear the spread, so they cannot move. The same holds for the per-rig 
 every 2.6 m output. Pano blocks written by `sources/gsv.py` before this change (post-#40
 GSV runs) carry the old, stand-in-inclusive `camera_height_spread_m` under the same key.
 
-## Addendum 2026-12-27: height by camera era (`auto-era`, opt-in)
+## Addendum 2026-12-28: height by camera era (`auto-era`, opt-in)
 
-`--camera-height-m auto-era` is `auto` with one change: a GSV photo taken through 2017 is
-raycast at 3.0 m. A 2018 photo is too, but only where its own month reads 2.8 m or more from
-pairs of photos (`scripts/two_view_height.py`; under 40 pairs the whole of 2018 is pooled,
-and if that is thin too the photo keeps `auto`). Where the months that read themselves fall
-on both sides of 2.8 m, the camera changed during 2018 in that town and the pooled year only
-says which camera has more pairs: a thin month then keeps `auto`
-(`camera_heights.era.mixed_months_disagree`). Everything else is `auto`'s, undated photos
-included; they are counted in `camera_heights.era.undated`. Curb ramps only.
+`--camera-height-m auto-era` is `auto` with one change: a GSV photo taken in 2012-2017 is
+raycast at 3.0 m. Everything else is exactly `auto`'s: photos before 2012 (no height reading),
+2018 (the camera changed that year, town by town), 2019 on, and undated photos, which are
+counted in `camera_heights.era.undated`. Curb ramps only. An earlier draft also moved photos
+before 2012, and 2018 months by a reading from photo pairs; both were removed, the first for
+lack of any reading, the second because the reader could take noise for a high camera.
 
 **Why.** Two detections of one ramp on two photos of the same month give the camera height
-from bearings alone, without depth or a city record. Photos through 2017 read about 3.0 m
-(2.93-3.2) and photos of 2019 to 2024 about 2.55 m (2.48-2.6) in each of the eight towns
-that could be read: Vancouver WA, Washington DC, Bend, Seattle, Chicago, Columbus, Paterson
-and Newberg. 2018 differs by town (Vancouver WA, Bend and Gainesville 3.0; Paterson, Seattle
-and Chicago 2.5-2.6). 2025 on was not tested for this rule. `auto` cannot see any of it: its
-depth heights for old years are thin and read 1.9-2.5 m.
+from bearings alone, without depth or a city record. Photos of 2012-2017 read about 3.0 m
+(2.9-3.2) and photos of 2019-2024 about 2.55 m (2.48-2.6) in the eight US towns that could be
+read: Vancouver WA, Washington DC, Bend, Seattle, Chicago, Columbus, Paterson and Newberg.
+Seattle's old reading is thin (45 pairs: 2.92 m [2.84, 3.13]).
 
-**What was tested, and where.** One frozen test, one town of our own detections:
-Vancouver WA, ramps seen by both old and new photos (1,830), with a height *table by month*.
-The old and the new dot of one ramp came .86 m [.78, .92] closer (2.16 to 1.30 m; the bar
-was .15 m). The simpler rule shipped here was picked **after** that verdict, because it did
-as well on the same data. The runs below use the shipped code and are checks of it, not new
-tests; Bend and Gainesville also helped set the heights.
+**Does it put fused sites nearer the truth?** Plan frozen first, scored once with this
+script's own fusion. A site is tied to a city ramp point by the bearings of its detections,
+which use no height. "Old-only" sites have members from 2012-2017 only. Signed error is
+along the camera ray: minus is short of the record. Intervals redraw 100 m squares.
 
-| auto -> auto-era | Vancouver WA (no depth, so `auto` = 2.6 m) | Bend | Gainesville |
-|---|---|---|---|
-| photos moved | 3,036 of 28,830 | 6,042 of 78,560 | 2,962 of 35,204 |
-| ramps seen by old and new photos | 1,830 | 572 | 18 |
-| gap between their dots | 2.09 -> 1.33 m, cut .76 [.66, .85] | 1.70 -> 1.35, cut .35 [.21, .49] | 2.67 -> 1.29, cut 1.38 [.63, 1.98] |
-| extra sites per such ramp | .152 -> .117, cut .034 [.022, .051] | .087 -> .082 [-.019, .033] | .167 -> .167 |
+| auto -> auto-era | Vancouver WA (no depth, `auto` = 2.6 m) | Bend (`auto` = 2.5 m) |
+|---|---|---|
+| photos moved | 1,886 of 28,830 | 4,549 of 78,560 |
+| old-only sites, share of all sites | 795 of 17,551 (4.5%) | 517 of 14,058 (3.7%) |
+| mixed sites, share | 2,934 (16.7%) | 926 (6.6%) |
+| old-only sites tied to a record | 281 -> 239 | 319 -> 312 |
+| old-only: distance to record | 1.52 -> 1.14 m, gain .38 [.17, .66] | 1.15 -> .76, gain .39 [.28, .53] |
+| old-only: signed error | -.93 -> +.11 m | -.70 -> +.09 |
+| mixed: distance | .84 -> .77, gain .06 [.04, .09] | .68 -> .59, gain .09 [.05, .15] |
+| all sites: distance | .866 -> .842, gain .02 [.02, .03] | .627 -> .617, gain .01 [.01, .02] |
 
-The fall in extra sites is shown in Vancouver only, and not against a control with equally
-many sites (a wider `max_match_m` does not change the site count). RampNet benchmark, fused
-sites at 0.55: precision is unchanged in Bend, Gainesville and Paterson (.957 / .956 /
-.975); coverage goes 283/298 -> 281/297, 214/230 -> 214/230, 305/323 -> 306/323.
+The bar was .25 m on old-only sites. Bend clears it. Vancouver's interval holds the bar, so
+a gain is shown there but not its size, and on the 166 old-only sites with the same members
+under both heights the gain is .11 m [-.04, .25]: not shown (Bend, 202 such sites: .38
+[.26, .52]). 3.0 m on equally many random 2019-24 photos makes all sites worse in both towns.
+**In practice the option matters for few sites:** one in five has an old photo in Vancouver,
+one in ten in Bend, and over all sites the gain is 1 to 2 cm.
 
-**Independent check (same day, own code from the raw files, plan frozen first).** The camera
-finding held under every attack tried. With fixed heights and no tuning, the gap between old
-and new dots of one ramp fell by .67 m [.51, .82] in Bend (484 ramps, our detections) and by
-.68 m [.49, .88] in Seattle (202 ramps, people's labels against the city's record), and by
-.75 m [.60, .94] over Vancouver WA and Washington DC with the formula applied to both. Taking
-the old height from Bend alone (2.96 m) gives .63 m [.53, .80]; the result is flat from 2.8 to
-3.2 m, so picking the simple rule after the verdict cost nothing measurable. It is height,
-not position: left and right of the car, ahead and behind read the same, and pairs seen from
-opposite sides in one month (where a shifted camera position cancels) improve most. Up to
-.4 m of the old photos' error may still be a fixed offset along the ray. Changing only
-2019-24 photos to 2.55 m makes the gap worse in every town; changing only old photos to
-3.0 m helps in every town.
+**Old and new detections of one ramp, side by side** (checks of the shipped code, on towns that
+helped set the rule). Vancouver WA, 1,830 ramps: gap 2.09 -> 1.48 m, cut .61 [.52, .71];
+extra sites per ramp .152 -> .128, cut .024 [.014, .036], with no control that gives equally
+many sites. Bend, 572 ramps: 1.70 -> 1.42 m, cut .28 [.15, .43]; extra sites not shown (.002
+[-.018, .027]). Gainesville: no change. RampNet benchmark, fused sites at 0.55: precision
+unchanged in Bend, Gainesville and Paterson; coverage 283 of 298 -> 282 of 297, 214 of 230
+both, 305 -> 306 of 323. The benchmark's own marks are raycast at the same heights, so in Bend
+one mark on an old photo passes the range cap at 3.0 m and leaves the denominator.
 
-**Not shown.** Photos before 2011 (few, no height reading, yet the rule moves them); label
-types other than curb ramps (refused); the low camera of 2025 on; fewer extra sites, outside
-Vancouver. Bend helped set the heights before it was scored, so `auto` stays the default
-until that is weighed.
+**Google's depth disagrees, and this is not resolved.** Depth sees no change between the
+eras: Bend reads 2.36-2.39 m for 2012-2017 and 2.34-2.38 m for 2019-2025. But few old photos
+are measured: 315 of 4,549 in Bend, 35 of 1,136 in Paterson, 396 of 1,296 in Gainesville
+(which read 1.9-2.3 m), none in Vancouver WA; the rest hold stand-in planes or no depth. Either
+the measured few are not typical, or part of the 3.0 m is not the height of the mast.
+Up to .4 m of the old photos' error may be a fixed offset along the ray.
+
+**Not shown.** Any town that was not already used: Vancouver WA and Bend both were, so this is
+no unseen-town test. Any town outside the US: the only reading, people's labels in Cuenca, is
+2.83 m [2.78, 2.87] for 2012-2017, with no later photos to compare. Photos before 2012, 2018, the low
+camera of 2025 on, and other label types (refused). `auto` stays the default.
 
 **This changes `sites.jsonl` only, and it is not a statement about labels already on the
 Project Sidewalk map.** Labels sent there carry pixels, and the server places them with its
 own formula and single height (2.34 m). Of the 176,414 live curb ramp labels on Google photos
-through 2017, only about 25,300 sit where that formula puts them, and only those would move
-(about 2 m) if the server used 3.0 m for old photos. Washington DC's 146,987 are **not** on
-the formula: their stored positions imply about 2.84 m, so they were placed another way, and
-3.0 m gains .14 m there, not a metre. **Never recompute DC's old labels with the 2.34 m
-formula:** that takes them from 1.36 m to 2.35 m off the city's record. If the server
-changes, the first step is old photos only (3.0 m through 2017), on formula-placed labels,
-tried on a database copy; 2.55 m for 2019-24 is a separate, later question.
+through 2017, only about 25,300 sit where that formula puts them. Washington DC's 146,987 are
+**not** on the formula: their stored positions imply about 2.84 m. **Never recompute DC's old
+labels with the 2.34 m formula:** that takes them from 1.36 m to 2.35 m off the city's record.

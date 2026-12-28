@@ -57,11 +57,10 @@ defaults to `auto`, and only for a fuse: --pose-ablation and --implied-height ke
 unless asked, as do FuseParams() and every analysis script, so published numbers stay
 reproducible.
 
-`auto-era` (OPT-IN, curb ramps only) is `auto` with one change: a GSV photo taken through
-2017 is raycast at 3.0 m, and one from 2018 too where that month's own two-view reading is
-2.8 m or more (scripts/two_view_height.py). Every other pano, undated ones included, keeps
-what `auto` gives it. docs/camera-height-study.md, "Height by camera era", says what was
-tested and where; `camera_heights.era` in sites_meta.json records the choice.
+`auto-era` (OPT-IN, curb ramps only) is `auto` with one change: a GSV photo taken in 2012-2017
+is raycast at 3.0 m. Every other pano (earlier, 2018 on, undated) keeps what `auto` gives it.
+docs/camera-height-study.md, "Height by camera era", says what was tested and where;
+`camera_heights.era` in sites_meta.json records the choice.
 
 Explicitly: --camera-height-m takes a constant (2.6 reproduces every fuse before #79), or
 `per-pano` for GSV's measured
@@ -81,7 +80,7 @@ send_to_ps.py untouched — what to submit per site is a late decision (#27).
 Usage:
     python scripts/fuse_sites.py runs/paterson                   # camera height: auto
     python scripts/fuse_sites.py runs/paterson --camera-height-m 2.6   # the pre-#79 default
-    python scripts/fuse_sites.py runs/bend --camera-height-m auto-era  # 3.0 m through 2017
+    python scripts/fuse_sites.py runs/bend --camera-height-m auto-era  # 3.0 m for 2012-2017
     python scripts/fuse_sites.py runs/paterson --pose-ablation   # lock pitch/roll signs
     python scripts/fuse_sites.py runs/richmond --apply-pose road # Mapillary, road-relative
     python scripts/fuse_sites.py runs/paterson --implied-height  # camera height the
@@ -722,76 +721,48 @@ def resolve_auto_height(panos):
                        for y, (m, k, n, h) in sorted(assignment.items())}}
 
 
-# Camera-height AUTO-ERA: opt-in, `auto` plus one rule for older GSV photos. Google's cameras
-# before the 2018 change read 3.0 m from pairs of photos (bearings only: no depth, no
-# record). 2018 is mixed town by town, so it moves only on its own reading.
+# Camera-height AUTO-ERA: opt-in, `auto` plus one rule. GSV photos of 2012-2017 read 3.0 m
+# from pairs of photos (bearings only: no depth, no record). Earlier years have no such
+# reading and 2018 is mixed town by town, so neither moves.
 HEIGHT_AUTO_ERA = 'auto-era'
 AUTO_MODES = (HEIGHT_AUTO, HEIGHT_AUTO_ERA)
-GSV_ERA_THROUGH = 2017
-GSV_ERA_MIXED = 2018
-GSV_ERA_HIGH_M = 3.0
-GSV_ERA_READING_MIN_M = 2.8     # a 2018 reading at or above this is the old camera
-GSV_FIRST_YEAR = 2007           # Street View's launch; an earlier date is not a date
+GSV_ERA_YEARS = (2012, 2017)    # first and last capture year, both included
+GSV_ERA_HEIGHT_M = 3.0
 
 
-def era_year(capture_date):
-    """The capture year `auto-era` acts on, or None when the date is missing, malformed or
-    before Street View existed: such a pano keeps what `auto` gives it.
+def capture_year(capture_date):
+    """The capture year `auto-era` acts on, or None when the date is missing or malformed:
+    such a pano keeps what `auto` gives it.
 
     Example:
-        >>> [era_year(d) for d in ('2017-12', '2018', None, '', 'none', '0000-00', '1970-01')]
-        [2017, 2018, None, None, None, None, None]
+        >>> [capture_year(d) for d in ('2017-12', '2018', None, '', 'none', '2017-13')]
+        [2017, 2018, None, None, None, None]
     """
     text = capture_date if isinstance(capture_date, str) else ''
     if not re.fullmatch(r'\d{4}(-(0[1-9]|1[0-2])(-\d\d)?)?', text, re.ASCII):
         return None
-    year = int(text[:4])
-    return year if year >= GSV_FIRST_YEAR else None
+    return int(text[:4])
 
 
 def resolve_auto_era_height(panos):
-    """resolve_auto_height, then GSV_ERA_HIGH_M for each GSV pano dated through
-    GSV_ERA_THROUGH, and for each GSV_ERA_MIXED pano whose month reads
-    GSV_ERA_READING_MIN_M or more (two_view_height.month_readings; an unread month stays).
-    A month too thin to read itself takes the pooled year, unless the months that did read
-    themselves fall on both sides of the bar (the camera changed during the year here):
-    then it stays, and `era.mixed_months_disagree` says so.
+    """resolve_auto_height, then GSV_ERA_HEIGHT_M for each GSV pano captured in
+    GSV_ERA_YEARS. Every other pano keeps exactly what `auto` gives it.
 
     Same returns, with an `era` block in the provenance: the rule, how many panos moved by
-    year, the readings, and how many GSV panos had no usable date (`undated`, unchanged).
-    With nothing to move, panos and height are exactly `auto`'s.
+    year, and how many GSV panos had no usable date (`undated`, unchanged). With nothing to
+    move, panos and height are exactly `auto`'s. Where `auto` fell back to the constant its
+    `reason` stays, so the missing-depth warning is still given.
     """
     out, height, prov = resolve_auto_height(panos)
-    mixed = [p for p in panos if source_kind(p.source) == 'gsv'
-             and era_year(p.capture_date) == GSV_ERA_MIXED]
-    readings = {}
-    if mixed:
-        import two_view_height
-        readings = two_view_height.month_readings(mixed)
-    own = [r['height_m'] >= GSV_ERA_READING_MIN_M for r in readings.values()
-           if r['level'] == 'month']
-    disagree = len(set(own)) > 1
-
-    def moves(p):
-        if source_kind(p.source) != 'gsv':
-            return False
-        year = era_year(p.capture_date)
-        if year is None or year > GSV_ERA_MIXED:
-            return False
-        if year <= GSV_ERA_THROUGH:
-            return True
-        return era_reading_moves(readings[p.capture_date[:7]], GSV_ERA_READING_MIN_M,
-                                 disagree)
-
-    moved = [moves(p) for p in panos]
-    by_year = Counter(p.capture_date[:4] for p, m in zip(panos, moved) if m)
-    era = {'height_m': GSV_ERA_HIGH_M, 'through': GSV_ERA_THROUGH,
-           'mixed_year': GSV_ERA_MIXED, 'mixed_min_reading_m': GSV_ERA_READING_MIN_M,
-           'moved': sum(moved), 'moved_by_year': dict(sorted(by_year.items())),
-           'mixed_panos': len(mixed), 'mixed_readings': readings,
-           'mixed_months_disagree': disagree,
-           'undated': sum(source_kind(p.source) == 'gsv' and era_year(p.capture_date) is None
-                          for p in panos),
+    first, last = GSV_ERA_YEARS
+    years = [capture_year(p.capture_date) if source_kind(p.source) == 'gsv' else None
+             for p in panos]
+    moved = [y is not None and first <= y <= last for y in years]
+    by_year = Counter(str(y) for y, m in zip(years, moved) if m)
+    era = {'height_m': GSV_ERA_HEIGHT_M, 'years': [first, last], 'moved': sum(moved),
+           'moved_by_year': dict(sorted(by_year.items())),
+           'undated': sum(source_kind(p.source) == 'gsv' and y is None
+                          for p, y in zip(panos, years)),
            'auto_resolved': prov['resolved']}
     prov = {**prov, 'mode': HEIGHT_AUTO_ERA, 'era': era}
     if not any(moved):
@@ -800,45 +771,20 @@ def resolve_auto_era_height(panos):
         # `auto` fell back to the constant and left the measured heights on the panos; under
         # PER_RIG those would be used, so clear them: None raycasts at the same constant.
         out = apply_gsv_rig_heights(panos, {})
-        era['auto_reason'] = prov.pop('reason')
-        prov['resolved'] = 'gsv-per-rig'
-    out = [replace(p, camera_height_m=GSV_ERA_HIGH_M,
-                   height_group=f'{p.capture_date[:4]}:{GSV_ERA_HIGH_M:g}') if m else p
-           for p, m in zip(out, moved)]
+        prov.update(resolved='gsv-per-rig',
+                    reason=f"the rest at auto's {height:g} m: {prov['reason']}")
+    out = [replace(p, camera_height_m=GSV_ERA_HEIGHT_M,
+                   height_group=f'{y}:{GSV_ERA_HEIGHT_M:g}') if m else p
+           for p, y, m in zip(out, years, moved)]
     return out, geo.PER_RIG, prov
-
-
-def era_reading_moves(reading, min_reading_m, months_disagree):
-    """Whether a GSV_ERA_MIXED month with this two-view `reading` is raycast at the old
-    camera's height: it reads `min_reading_m` or more, and the reading is its own or a
-    pooled year whose self-read months do not disagree.
-
-    Example:
-        >>> era_reading_moves({'height_m': 3.0, 'level': 'year', 'pairs': 90}, 2.8, True)
-        False
-    """
-    if reading['height_m'] is None or reading['height_m'] < min_reading_m:
-        return False
-    return not (months_disagree and reading['level'] == 'year')
 
 
 def era_lines(era):
     """Plain sentences saying what `auto-era` did, for the CLI and the eval reports."""
     years = ', '.join(f'{y} {n}' for y, n in era['moved_by_year'].items())
-    lines = [f"{era['moved']} GSV panos raycast at {era['height_m']:g} m instead of what auto "
-             f'gives' + (f' ({years})' if years else ''),
-             f"{era['undated']} GSV panos have no usable capture date and keep what auto gives"]
-    for month, r in era['mixed_readings'].items():
-        disagree = era.get('mixed_months_disagree', False)
-        what = ('no reading, so auto' if r['height_m'] is None else
-                f"{r['height_m']:.2f} m ({r['level']}) -> " +
-                (f"{era['height_m']:g} m"
-                 if era_reading_moves(r, era['mixed_min_reading_m'], disagree) else
-                 'read months disagree, so auto'
-                 if disagree and r['level'] == 'year'
-                 and r['height_m'] >= era['mixed_min_reading_m'] else 'auto'))
-        lines.append(f"{month}: {r['pairs']} photo pairs, {what}")
-    return lines
+    return [f"{era['moved']} GSV panos raycast at {era['height_m']:g} m instead of what auto "
+            f'gives' + (f' ({years})' if years else ''),
+            f"{era['undated']} GSV panos have no usable capture date and keep what auto gives"]
 
 
 def file_sha256(path):
@@ -1512,8 +1458,8 @@ def build_parser():
                          'year at 2.6 m -- see gsv_rig_assignment. --pose-ablation and '
                          '--implied-height resolve auto to 2.6 m. Or a height in meters '
                          'for every pano (2.6 = the pre-#79 default), or "auto-era" for auto '
-                         'with GSV photos taken through 2017 (and 2018 months that read so) '
-                         'at 3.0 m (opt-in, curb ramps only), or "per-pano" for '
+                         'with GSV photos of 2012-2017 at 3.0 m (opt-in, curb ramps only; '
+                         'US towns only so far), or "per-pano" for '
                          "each GSV pano's depth-measured height where it has one (#40; "
                          'opt-in -- see docs/camera-height-study.md), or "per-rig" for a '
                          "Mapillary/Panoramax run's camera_heights.json (#53; opt-in -- "

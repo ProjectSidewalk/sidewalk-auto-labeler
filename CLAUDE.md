@@ -328,8 +328,8 @@ view of a site.
   `FuseParams()` and every analysis script, uses `geo.DEFAULT_CAMERA_HEIGHT_M = 2.6`, so
   published numbers reproduce. `per-pano` (GSV depth) and `per-rig` (Mapillary, which
   currently applies nothing) are opt-in. GSV depth heights are the depth frame's, 6–16% below
-  what the imagery implies. `auto-era` (3.0 m for GSV through 2017) is opt-in: one frozen
-  test (Vancouver WA) and an independent check (camera-height-study.md, addendum 2026-12-27).
+  what the imagery implies. `auto-era` (3.0 m for GSV photos of 2012-2017) is opt-in: tested on
+  two US towns already in use, none unseen (camera-height-study.md, addendum 2026-12-28).
 - **Pose:** `--apply-pose auto` is **flat for every source**. GSV equirects are in the rig's
   frame, not gravity-rectified (#113). The full pose loosens multi-view agreement, and the
   partial fraction (`--apply-pose partial`, #116) failed its recall clause. Mapillary
