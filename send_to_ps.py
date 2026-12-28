@@ -2736,8 +2736,8 @@ def process_jsonl_file(
     no_crosswalk_gate: bool = False,
     drop_ungated: bool = False,
     allow_band_old_server: bool = False,
-    one_per_crossing: bool = False,
     allow_mixed_precision: bool = False,
+    one_per_crossing: bool = False,
 ) -> None:
     """
     Process a JSONL file containing detections from main.py by reading each line and sending
@@ -3739,8 +3739,8 @@ def main() -> None:
                            args.reposition_live_city, args.allow_store_file,
                            args.allow_mixed_decode, args.allow_mixed_border,
                            args.no_crosswalk_gate, args.drop_ungated,
-                           args.allow_band_old_server, args.one_per_crossing,
-                           args.allow_mixed_precision)
+                           args.allow_band_old_server, args.allow_mixed_precision,
+                           args.one_per_crossing)
     except ValueError as e:
         raise SystemExit(f"Error: {e}")
 

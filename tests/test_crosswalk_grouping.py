@@ -2,6 +2,7 @@
 picked, and `send_to_ps.py --one-per-crossing` never lets grouped and ungrouped labels, or two
 groupings, meet in one town. No network, no GPU."""
 import gzip
+import inspect
 import json
 import os
 from pathlib import Path
@@ -875,6 +876,17 @@ def test_a_grouped_campaign_is_seen_in_a_record_damaged_elsewhere(town, server):
     record['endpoints']['https://zzz.example/x'] = {'submitted_lines': 1, 'types': 3}
     Path(f'{one}.submission.json').write_text(json.dumps(record))
     _refused(two, 'sent as one label per crosswalk')
+
+
+@pytest.mark.parametrize('flag, name', [('--one-per-crossing', 'one_per_crossing'),
+                                        ('--allow-mixed-precision', 'allow_mixed_precision')])
+def test_the_new_parameter_is_the_last_and_the_flags_reach_their_own(monkeypatch, flag, name):
+    signature, calls = inspect.signature(send_to_ps.process_jsonl_file), []
+    assert list(signature.parameters)[-1] == 'one_per_crossing'
+    monkeypatch.setattr(send_to_ps, 'process_jsonl_file', lambda *a, **k: calls.append(signature.bind(*a, **k)))
+    monkeypatch.setattr('sys.argv', ['send_to_ps.py', 'x.jsonl', '--endpoint', PROD, flag])
+    send_to_ps.main()
+    assert [k for k in ('one_per_crossing', 'allow_mixed_precision') if calls[0].arguments[k]] == [name]
 
 
 def test_only_the_sidecar_this_run_resumes_from_is_its_own(town, server):
