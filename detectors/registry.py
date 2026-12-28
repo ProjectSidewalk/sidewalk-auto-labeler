@@ -57,6 +57,42 @@ CROSSWALK = 'Crosswalk'
 # the released model's .30 / .55 to them -- older checkouts of this repo included.
 CURB_RAMP_DINOV3 = 'CurbRampDINOv3'
 
+NO_SIDEWALK = 'NoSidewalk'
+
+# Project Sidewalk label types send_to_ps.py will only dry-run; no flag overrides it. NoSidewalk (#220):
+# Jon has not approved a send, its one sealed test covered clear-cut street sides only, and an unvalidated
+# AI NoSidewalk label would flip a street side to "absent" in the server's own side inference
+# (SidewalkWebpage#5279).
+DRY_RUN_ONLY = frozenset({NO_SIDEWALK})
+
+# A detection with this key (value: the reason) stays in the results file for review and is held back by
+# send_to_ps.transform_record (#220: a dot on no visible ground, an expressway).
+HOLD_KEY = 'hold'
+
+
+def dry_run_only_types(record):
+    """The DRY_RUN_ONLY types this record names ANYWHERE: the types that ran, the line's own type, the
+    models map, each detection, and the model identity (checkpoints.types_of_model) at line level and in the
+    models map. Wider than ``record_types`` on purpose: a line that says ``label_types: ["CurbRamp"]``
+    but holds a NoSidewalk detection, or was made by its model, would be sent as a curb ramp. A record stripped
+    of both its types and its model identity cannot be recognised.
+
+        >>> dry_run_only_types({'label_type': 'CurbRamp', 'detections': [{'label_type': 'NoSidewalk'}]})
+        ['NoSidewalk']
+    """
+    if not isinstance(record, dict):
+        return []
+    lists = [record.get(k) or () for k in ('label_types', 'models', 'detections')]
+    kinds, models, dets = [v if isinstance(v, (list, tuple, dict)) else () for v in lists]
+    from detectors.checkpoints import types_of_model    # that module imports this one
+    made_by = [record, *(models.values() if isinstance(models, dict) else models)]
+    named = [*kinds, *models, record.get('label_type'),
+             *(d.get('label_type') for d in dets if isinstance(d, dict)),
+             *(t for m in made_by if isinstance(m, dict) for t in types_of_model(m))]
+    return sorted({t for t in named if isinstance(t, str)
+                   and (t in DRY_RUN_ONLY or t in SPECS and ps_label_type(t) in DRY_RUN_ONLY)})
+
+
 # The server's LabelType enum (SidewalkWebpage app/models/label/LabelType.scala, read
 # 2026-11-04), in its canonical order. A DetectorSpec's label_type is sent verbatim as the
 # submission's labelType, so it must be one of these (tests pin it). It equals the SPECS key for
@@ -153,6 +189,12 @@ SPECS = {
     CURB_RAMP_DINOV3: DetectorSpec(CURB_RAMP, 'detectors.dinov3_curb_ramp',
                                    'DinoV3CurbRampDetector', DETECTION_STORAGE_FLOOR, 0.35,
                                    None, True, sources=('mapillary', 'panoramax')),
+    # The NoSidewalk student (#220, proposal; DRY_RUN_ONLY). Not a per-pano detector: its class only
+    # refuses, and scripts/emit_nosidewalk.py writes the file. Every stored label is already placed and
+    # above the floor, so the floor and the operating point are one number (docs/nosidewalk-labels.md).
+    # benchmark_confidence None: no bundle of it has been judged.
+    NO_SIDEWALK: DetectorSpec(NO_SIDEWALK, 'detectors.nosidewalk', 'NoSidewalkDetector',
+                              0.5, 0.5, None, True),
 }
 
 # Types with no detector, and the tool that produces their records instead.

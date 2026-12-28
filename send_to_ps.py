@@ -44,8 +44,9 @@ from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE, PR
                        PRECISION_KEY, beyond_range_gate, borders_in_file, decodes_in_file,
                        on_camera_rig, precisions_in_file, ps_pixel, single_border,
                        single_decode)
-from detectors.registry import (CURB_RAMP, detections_of_type, provenance_for,
-                                ps_label_type, record_types, spec_for, type_markers)
+from detectors.registry import (CURB_RAMP, HOLD_KEY, detections_of_type, dry_run_only_types,
+                                provenance_for, ps_label_type, record_types, spec_for,
+                                type_markers)
 
 # Local secrets (e.g. PS_INTERNAL_API_KEY) from ./.env; real env vars win.
 load_dotenv()
@@ -293,6 +294,9 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
     holds no verdict for it). None sends the type ungated, which is how a campaign sent before
     the gate, or under --no-crosswalk-gate, is recounted. Ignored for a type without a gate,
     so CurbRamp is never touched.
+
+    A detection carrying registry.HOLD_KEY (its reason, #220) is never sent; no flag overrides it.
+    Only scripts/emit_nosidewalk.py writes the key.
     """
     if label_type is None:
         types = record_types(data)
@@ -324,6 +328,7 @@ def transform_record(data: Dict[str, Any], min_confidence: Optional[float] = Non
         and (max_confidence is None or detection['confidence'] < max_confidence)
         and not (mask_rig and on_camera_rig(detection['y_normalized']))
         and not beyond_range_gate(detection['y_normalized'], gate)
+        and HOLD_KEY not in detection
         and (gated is None or gated.keeps(pano_id, index, detection))
     ]
     modified_data['labels'] = []
@@ -473,6 +478,11 @@ def send_to_project_sidewalk(
         A band's caller must not trust the returned 409 (process_jsonl_file does not): the
         pano's base labels alone can match the count sent.
     """
+    # The last word on a type that is only a proposal (#220), whatever let the payload get here.
+    if dry_run_only_types(payload):
+        raise ValueError(f"{', '.join(dry_run_only_types(payload))} labels may only be dry-run "
+                         f"(detectors.registry.DRY_RUN_ONLY): sending them is not approved.")
+
     headers = {
         'Content-Type': 'application/json',
         'Accept': 'application/json'
@@ -685,6 +695,19 @@ def file_label_types(input_file: Path) -> list:
                 except (ValueError, AttributeError, TypeError):
                     continue  # reported per line by the send loop
     return sorted(types) or [CURB_RAMP]
+
+
+def dry_run_only_in_file(input_file: Path) -> list:
+    """The types in the file that may only be dry-run (registry.dry_run_only_types over every
+    parseable line; a line that does not parse is never sent)."""
+    found = set()
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line in f:
+            try:
+                found.update(dry_run_only_types(json.loads(line)))
+            except ValueError:
+                continue
+    return sorted(found)
 
 
 def hash_and_count(input_file: Path) -> tuple:
@@ -2632,6 +2655,14 @@ def process_jsonl_file(
     # Fail before opening the file: a cleartext key leaks on the very first request.
     check_endpoint_security(endpoint_url, None if dry_run else api_key)
 
+    # A type that is only a proposal (#220) is never sent. No flag overrides this: approving the
+    # type means taking it out of registry.DRY_RUN_ONLY.
+    if not dry_run:
+        blocked = dry_run_only_in_file(input_file)
+        if blocked:
+            raise ValueError(f"{input_file.name} holds {', '.join(blocked)} labels, which may only be "
+                             f"dry-run (detectors.registry.DRY_RUN_ONLY): sending them is not approved.")
+
     # A record of unknown provenance can never land (issue #39); say so before sending any.
     if not dry_run:
         check_model_provenance(input_file)
@@ -2974,6 +3005,7 @@ def process_jsonl_file(
     error_count = 0
     skipped_count = 0
     filtered_detections = 0
+    held_detections = 0         # marked HOLD_KEY in the file (#220)
     gated_detections = {t: 0 for t in file_types if gates[t] is not None}   # issue #192
     send_gated = {t: 0 for t in send_gates}   # held back by a send gate (Crosswalk)
     gate_stop: Optional[str] = None           # a detection the gate holds no verdict for
@@ -3113,7 +3145,9 @@ def process_jsonl_file(
                     try:
                         stored = (json_data.get('detections', []) if label_type is None
                                   else detections_of_type(json_data, label_type))
-                        filtered_detections += len(stored) - len(payload['labels'])
+                        marked = sum(HOLD_KEY in d for d in stored)
+                        held_detections += marked
+                        filtered_detections += len(stored) - marked - len(payload['labels'])
 
                         if max_confidence is not None and not payload['labels']:
                             # Nothing in the band for this pano: the server already has it as
@@ -3292,6 +3326,8 @@ def process_jsonl_file(
         floor = (min_confidence if min_confidence is not None else
                  ", ".join(f"{t} {c:g}" for t, (_, c, _) in type_states.items()))
         print(f"Detections below --min-confidence {floor} (not submitted): {filtered_detections}")
+        if held_detections:
+            print(f"Detections marked '{HOLD_KEY}' in the file (not submitted): {held_detections}")
     else:
         print(f"Band [{min_confidence}, {max_confidence}): detections outside it (not submitted): "
               f"{filtered_detections}; records with nothing in the band (not POSTed, marked "
