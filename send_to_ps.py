@@ -2343,32 +2343,45 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
 
 
 def unrecorded_sidecars(input_file: Path) -> list:
-    """The other sidecars near this file (curb_ramp_model_guard.files_near) that hold lines no
-    submission record counts, as a run killed before it wrote its record leaves behind. Where
-    those lines went is unknown. One whose results file is there and has no Crosswalk labels is
-    passed over."""
+    """[why] for every sidecar near this file (curb_ramp_model_guard.files_near), but the one this
+    run resumes from, that holds lines no submission record counts, as a run killed before it wrote
+    its record leaves behind, or that cannot be read. Where those lines went is unknown. One whose
+    results file is there and has no Crosswalk labels is passed over."""
+    guard = curb_ramp_model_guard
+    mine = guard.identity(type_sidecar_path(str(input_file), CROSSWALK)
+                          if len(file_label_types(input_file)) > 1 else f'{input_file}.submitted')
     found = []
-    for path in curb_ramp_model_guard.files_near(input_file, '.submitted'):
-        if path.is_dir():       # it cannot be listed; the search for records reports it
-            continue
-        name, label_type, band = re.fullmatch(
-            r'(.*?)(?:\.type-(\w+)|\.band-([-.\d]+))?\.submitted', path.name).groups()
-        results = path.with_name(name)
-        own = curb_ramp_model_guard.identity(f'{input_file}{path.name[len(name):]}')
-        if curb_ramp_model_guard.identity(path) == own or label_type not in (
-                None, CROSSWALK) or not path.read_bytes().strip():
-            continue
+    for path in guard.files_near(input_file, '.submitted'):
         try:
-            record = load_submission_record(submission_record_path(str(results)))
-        except ValueError:
-            record = {}
-        lines, others = _sidecar_lines(path)
-        counted = {recorded_line_count(record, url, band, label_type)
-                   for url in record.get('endpoints', ())}
-        if (others or len(lines) not in counted) and not (
-                results.exists() and CROSSWALK not in file_label_types(results)):
-            found.append(path)
+            # A folder here cannot be listed; the search for records reports it.
+            if guard.identity(path) == mine or path.is_dir() or not _holds_unrecorded_lines(path):
+                continue
+            found.append(f"{path} holds sent lines that no submission record counts: if that send is "
+                         f"still running, wait; if it was killed, finish it; if the sidecar was "
+                         f"renamed aside, give it a name that does not end in .submitted")
+        except (OSError, ValueError, AttributeError, TypeError) as e:
+            found.append(f"{path} cannot be read as a sidecar ({e}), so what it sent is unknown: "
+                         f"repair it, or, if it is not one, rename it")
     return found
+
+
+def _holds_unrecorded_lines(path: Path) -> bool:
+    """unrecorded_sidecars' test of one sidecar: may it hold Crosswalk lines that its results file's
+    submission record does not count?"""
+    name, label_type, band = re.fullmatch(
+        r'(.*?)(?:\.type-(\w+)|\.band-([-.\d]+))?\.submitted', path.name).groups()
+    if label_type not in (None, CROSSWALK) or not path.read_bytes().strip():
+        return False
+    results = path.with_name(name)
+    try:
+        record = load_submission_record(submission_record_path(str(results)))
+    except ValueError:
+        record = {}
+    lines, others = _sidecar_lines(path)
+    counted = {recorded_line_count(record, url, band, label_type)
+               for url in record.get('endpoints', ())}
+    return bool(others or len(lines) not in counted) and not (
+        results.exists() and CROSSWALK not in file_label_types(results))
 
 
 def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -> None:
@@ -2386,25 +2399,19 @@ def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -
     for path in guard.files_near(input_file, '.submission.json'):
         try:
             other = load_submission_record(path)
-            sent = {url: guard.host_of(url) == host for url in other['endpoints']}
-        except (ValueError, KeyError):              # KeyError: a link to nothing
+            for url, state in other['endpoints'].items():
+                entry = crosswalk_entry(state, 'types' in state)
+                # This file's own entry for this endpoint is the business of the same-file checks.
+                if (CROSSWALK in record_label_types(other) and guard.host_of(url) == host
+                        and (url != endpoint or guard.identity(path) != own)
+                        and (is_grouped(entry) or grouped and entry.get('submitted_lines'))):
+                    how = 'as one label per crosswalk' if is_grouped(entry) else 'ungrouped'
+                    problems.append(f"{path} records a Crosswalk campaign to {url}, sent {how}")
+        except (OSError, ValueError, KeyError, AttributeError, TypeError):   # KeyError: a link to nothing
             if grouped:
                 problems.append(f"{path} cannot be read, so what it sent is unknown: repair it")
-            continue
-        if CROSSWALK not in record_label_types(other):
-            continue
-        for url, state in other['endpoints'].items():
-            entry = crosswalk_entry(state, 'types' in state)
-            # This file's own entry for this endpoint is the business of the same-file checks.
-            if sent[url] and (url != endpoint or guard.identity(path) != own) and (
-                    is_grouped(entry) or grouped and entry.get('submitted_lines')):
-                problems.append(f"{path} records a Crosswalk campaign to {url}, sent "
-                                f"{'as one label per crosswalk' if is_grouped(entry) else 'ungrouped'}")
     if grouped:
-        problems += [f"{path} holds sent lines that no submission record counts: if that send is "
-                     f"still running, wait; if it was killed, finish it; if the sidecar was renamed "
-                     f"aside, give it a name that does not end in .submitted"
-                     for path in unrecorded_sidecars(input_file)]
+        problems += unrecorded_sidecars(input_file)
     if problems:
         raise ValueError(
             f"{'. '.join(problems)}. Together with this {'grouped' if grouped else 'ungrouped'} send "

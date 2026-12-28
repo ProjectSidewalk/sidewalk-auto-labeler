@@ -672,10 +672,11 @@ def test_a_hard_link_to_the_files_own_state_is_not_a_neighbour(town, server, tmp
 
 @pytest.mark.skipif(not hasattr(os, 'geteuid') or os.geteuid() == 0, reason='needs a folder it cannot list')
 def test_a_run_folder_that_cannot_be_listed_stops_a_grouped_send(town, server, tmp_path, capsys):
-    path, shut = town(), tmp_path / 'runs' / 'shut'
+    path, killed, shut = town(), town('zzz'), tmp_path / 'runs' / 'shut'
+    Path(f'{killed}.submitted').write_text('1\n')
     shut.mkdir(mode=0)
     try:
-        _refused(path, 'runs/shut cannot be read', **GROUPED)
+        _refused(path, 'runs/shut cannot be read.*zzz/results.jsonl.submitted holds', **GROUPED)
         assert server.posts == []
         _send(path, ignore_guard=True, **GROUPED)
     finally:
@@ -825,3 +826,56 @@ def test_no_option_mixes_groupings_of_one_file_on_one_host(
     assert server.live == live
     if sidecar == 'aside':                                        # another host is another server
         send_to_ps.process_jsonl_file(str(path), 'https://other.example/ai/submitLabelsOnPano', **second)
+
+
+BAD_SIDECARS = {
+    'link to nothing': lambda at: (at / 'x.jsonl.submitted').symlink_to(at / 'gone'),
+    'no name': lambda at: (at / '.submitted').write_text('1\n'),
+    'results file is a folder': lambda at: ((at / 'x.jsonl').mkdir(), (at / 'x.jsonl.submitted').write_text('1\n')),
+    'record of another shape': lambda at: ((at / 'x.jsonl.submitted').write_text('1\n'), (
+        at / 'x.jsonl.submission.json').write_text(
+            '{"label_types": ["Crosswalk"], "endpoints": {"https://ps.example/x": {"submitted_lines": 1, "types": 3}}}')),
+}
+
+
+@pytest.mark.parametrize('bad', BAD_SIDECARS)
+def test_a_bad_neighbour_is_one_problem_in_the_list(town, server, tmp_path, capsys, bad):
+    """It neither crashes the send nor hides the campaigns around it, so the override is informed."""
+    first, mine, last = town('aaa'), town('two'), town('zzz')
+    for path in (first, last):
+        _send(path)
+    (tmp_path / 'runs' / 'bbb').mkdir()
+    BAD_SIDECARS[bad](tmp_path / 'runs' / 'bbb')
+    names = 'aaa/results.jsonl', 'runs/bbb/', 'zzz/results.jsonl'
+    with pytest.raises(ValueError, match='overrides all') as refusal:
+        _send(mine, **GROUPED)
+    assert all(name in str(refusal.value) for name in names)
+    capsys.readouterr()
+    _send(mine, ignore_guard=True, **GROUPED)
+    warning, = [s for s in capsys.readouterr().out.splitlines() if 'label crosswalks twice' in s]
+    assert all(name in warning for name in names)
+    _send(town('new'), dry_run=True)                              # and without the flag
+
+
+def test_a_grouped_campaign_is_seen_in_a_record_damaged_elsewhere(town, server):
+    one, two = town('one'), town('two')
+    _send(one, **GROUPED)
+    record = _record(one)
+    record['endpoints']['https://zzz.example/x'] = {'submitted_lines': 1, 'types': 3}
+    Path(f'{one}.submission.json').write_text(json.dumps(record))
+    _refused(two, 'sent as one label per crosswalk')
+
+
+def test_only_the_sidecar_this_run_resumes_from_is_its_own(town, server):
+    """No run writes these beside such a file; made by hand, they hold lines nothing counts."""
+    for name, curb, suffix in (('one', None, '.type-Crosswalk'), ('two', None, '.band-0.23-0.5'),
+                               ('three', CURB, '')):
+        path = town(name, curb)
+        odd = Path(f'{path}{suffix}.submitted')
+        odd.write_text('1\n')
+        why, = send_to_ps.unrecorded_sidecars(path)
+        assert str(odd) in why
+        if not curb:                              # else main's own refusal of a whole-line sidecar is first
+            _refused(path, 'no submission record', **GROUPED)
+        odd.unlink()
+    assert server.posts == []
