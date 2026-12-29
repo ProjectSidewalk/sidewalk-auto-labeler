@@ -1205,6 +1205,9 @@ def test_a_disk_without_inode_numbers_hides_no_neighbour(town, server, monkeypat
     _refused(two, 'one/results.jsonl.submission.json.*twice', **GROUPED)
     assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
     assert guard.recorded_campaigns(one) == {}                    # its own record is still its own
+    again = one.parent.with_name('zzz')                           # and so it is by another path
+    again.symlink_to(one.parent)
+    assert guard.recorded_campaigns(again / one.name) == {}
     _send(one, **GROUPED)
     server.holds_exactly(one)
 
