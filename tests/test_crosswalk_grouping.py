@@ -927,6 +927,14 @@ def test_a_grouped_campaign_is_seen_in_a_record_damaged_elsewhere(town, server, 
     assert server.live == live
 
 
+def test_a_neighbour_whose_record_does_not_say_its_types_may_hold_crosswalks(town, server):
+    one, two = town('one'), town('two')
+    Path(f'{one}.submission.json').write_text(json.dumps({
+        'label_types': 3, 'endpoints': {PROD.replace('https', 'http'): {'submitted_lines': 2}}}))
+    _refused(two, 'sent ungrouped.*cannot be read in full', **GROUPED)
+    _send(two)
+
+
 def test_another_servers_damaged_entry_does_not_stop_an_ungrouped_send(town, server):
     """As on main. Grouped, the send says that the file's own record cannot be read."""
     path = town()
