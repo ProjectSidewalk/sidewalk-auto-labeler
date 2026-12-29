@@ -935,6 +935,15 @@ def test_a_neighbour_whose_record_does_not_say_its_types_may_hold_crosswalks(tow
     _send(two)
 
 
+def test_a_grouped_entry_without_a_line_count_is_still_seen(town, server):
+    one, two = town('one'), town('two')
+    _send(one, **GROUPED)
+    record = _record(one)
+    del record['endpoints'][PROD]['submitted_lines']
+    Path(f'{one}.submission.json').write_text(json.dumps(record))
+    _refused(two, 'sent as one label per crosswalk')
+
+
 def test_another_servers_damaged_entry_does_not_stop_an_ungrouped_send(town, server):
     """As on main. Grouped, the send says that the file's own record cannot be read."""
     path = town()
