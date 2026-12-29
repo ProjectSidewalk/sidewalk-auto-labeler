@@ -324,7 +324,8 @@ def check_cut_off(paint, records):
                         if gate.LABEL_TYPE in record_types(r))}
     if not models:
         raise ValueError(f'no {gate.LABEL_TYPE} detector ran on these panos')
-    if unknown := sorted(str(name) for name, revision in models if cut_off_for(revision) is None):
+    if unknown := sorted(f'{name} ({revision})' for name, revision in models
+                            if cut_off_for(revision) is None):
         raise ValueError(f'no confidence cut-off is known for {", ".join(unknown)}: add `cut_off` to '
                          f'its row in detectors.checkpoints.KNOWN_CHECKPOINTS')
     if len(models) > 1:
@@ -419,8 +420,9 @@ def build(results, need_second_view=False, osm=None, allow_source=False):
                              f'started, leave --osm out: its picks must not change.')
         try:
             keeps, facts = carried_keeps(path, raw, paint, results, need_second_view)
-        except (json.JSONDecodeError, UnicodeDecodeError, LookupError, TypeError, AttributeError) as e:
-            raise ValueError(f'{path.name} is malformed ({type(e).__name__}: {e}). Restore it from '
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError, LookupError, TypeError,
+                AttributeError) as e:
+            raise ValueError(f'{path.name} is malformed or unreadable ({type(e).__name__}: {e}). Restore it from '
                              f'git, or, if nothing was sent through it, delete it and run this '
                              f'again.') from None
     else:
