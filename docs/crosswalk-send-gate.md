@@ -164,7 +164,9 @@ on a pick stays valid.
   every run's first POST, so a killed run resumes only the way it started; no option overrides
   that, however the server's address is written. A server is its host name: scheme, port and letter
   case do not count, so two servers on one machine are one, and one file cannot go to one of them
-  grouped and to the other ungrouped (grouped to both needs `--ignore-submission-guard`). A grouped send also refuses beside any other Crosswalk campaign recorded for the server
+  grouped and to the other ungrouped (grouped to both needs `--ignore-submission-guard`, on every
+  run). Two names for one machine (an alias, its IP address) are two servers here and a mix is not
+  seen: always send to the same name. A grouped send also refuses beside any other Crosswalk campaign recorded for the server
   (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
   killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
   It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
@@ -176,7 +178,9 @@ on a pick stays valid.
   them apart, and what another server was sent says nothing. Both ways on are refused, with no override:
   restore the record and go on grouped, or, if the lines were sent ungrouped, move
   `crosswalk_grouped_gate.json` away and go on ungrouped.
-- **Not caught:** labels sent from elsewhere, with no record or sidecar here.
+- **Not caught:** labels sent from elsewhere, with no record or sidecar here; and this file's own grouped
+  campaign when its record is gone, or unreadable and passed with `--ignore-submission-guard`, and no
+  sidecar is left either.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
   an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
   then empty, delete that entry from `.submission.json`.
