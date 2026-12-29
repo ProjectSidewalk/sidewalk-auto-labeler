@@ -1191,6 +1191,24 @@ def test_a_neighbour_with_two_names_is_found_once_and_the_file_itself_never(town
     assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
 
 
+def test_a_disk_without_inode_numbers_hides_no_neighbour(town, server, monkeypatch):
+    """Some network and FUSE disks report inode 0 for every file, which made all folders one folder
+    already searched. The curb-ramp model guard uses the same search, without the flag too."""
+    real = os.stat
+
+    def no_inode(*args, **options):
+        at = real(*args, **options)
+        return os.stat_result((at.st_mode, 0, *at[2:]))
+    guard, one, two = send_to_ps.curb_ramp_model_guard, town('one'), town('two')
+    monkeypatch.setattr(os, 'stat', no_inode)
+    _send(one, limit=2, **GROUPED)
+    _refused(two, 'one/results.jsonl.submission.json.*twice', **GROUPED)
+    assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
+    assert guard.recorded_campaigns(one) == {}                    # its own record is still its own
+    _send(one, **GROUPED)
+    server.holds_exactly(one)
+
+
 @pytest.mark.parametrize('curb', [None, CURB])
 @pytest.mark.parametrize('traces', ['none', 'lost', 'ungrouped'])
 def test_an_ungrouped_send_never_goes_beside_a_grouped_file(town, server, capsys, curb, traces):

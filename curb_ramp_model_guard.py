@@ -153,12 +153,15 @@ def paths_to(file):
 
 
 def identity(path):
-    """What makes two paths the same file: `RUNS/x` and `runs/x` are one on a macOS disk."""
+    """What makes two paths the same file: `RUNS/x` and `runs/x` are one on a macOS disk. The real
+    path where the disk has no inode numbers (0 for every file), or there is no such file."""
     try:
         at = os.stat(path)
-        return at.st_dev, at.st_ino
+        if at.st_ino:
+            return at.st_dev, at.st_ino
     except OSError:
-        return os.path.realpath(path)
+        pass
+    return os.path.realpath(path)
 
 
 def files_near(input_file, suffix):
