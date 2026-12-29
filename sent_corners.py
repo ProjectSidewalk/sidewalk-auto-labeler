@@ -2,8 +2,7 @@
 
 One list per server, ``<server>.jsonl``, in one folder per machine: ``runs/_sent_corners/`` of the
 MAIN checkout, whichever worktree the command runs in. It is tracked in git: commit and push it after
-every send. To keep the list of some work elsewhere, set ``SENT_CORNERS_DIR`` to a folder of another
-repository, for every command of that work.
+every send.
 
 ``send_to_ps.py`` writes a row per corner BEFORE it posts the label, and no reply takes a row out, so a
 label that may be live is always in the list. ``scripts/corner_labels.py export`` leaves out whatever its
@@ -21,22 +20,18 @@ import json
 import math
 import os
 import subprocess
-from bisect import bisect_left, bisect_right
 from contextlib import contextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlparse
 
-from dotenv import load_dotenv
-
 import geo
 from detectors.registry import HOLD_KEY, NO_CURB_RAMP, detections_of_type, record_types
 
-load_dotenv()       # as send_to_ps.py does, so that every command sees the same setting
-SETTING = 'SENT_CORNERS_DIR'
-#: One Vancouver corner placed from two photos lands 0.5 m apart (median; 345 pairs, 4.8 m at most). The
-#: closest two different corners among 363 placed labels are 9.8 m apart.
-SAME_PLACE_M = 5.0
+#: Two labels this near each other are one corner. Measured in Vancouver: one corner placed from two photos
+#: lands 0.49 m apart (median; 345 pairs, 4.84 m at most), and the closest two of the 1,984 residential
+#: corners are 8.21 m apart on the map. A wrong match costs one label, and export lists it; a miss is a duplicate.
+SAME_PLACE_M = 7.0
 
 
 class SentListError(ValueError):
@@ -44,19 +39,14 @@ class SentListError(ValueError):
 
 
 def folder():
-    """The folder of the lists: SENT_CORNERS_DIR, else runs/_sent_corners of the main checkout."""
-    named = os.environ.get(SETTING)
-    if named:
-        if not Path(named).expanduser().is_absolute():
-            raise SentListError(f'{SETTING}={named}: give the full path')
-        return Path(named).expanduser()
+    """The folder of the lists: runs/_sent_corners of the main checkout."""
     try:
         common = Path(subprocess.run(
             ['git', '-C', str(Path(__file__).resolve().parent), 'rev-parse', '--path-format=absolute',
              '--git-common-dir'], check=True, capture_output=True, text=True, timeout=30).stdout.strip())
     except (OSError, subprocess.SubprocessError) as e:
         raise SentListError(f'git does not say where the main checkout is, so the lists of sent corners '
-                            f'are not found; set {SETTING} ({e})') from None
+                            f'are not found ({e})') from None
     return common.parent / 'runs' / '_sent_corners'
 
 
@@ -172,22 +162,16 @@ def labels_of(record):
     return out
 
 
-class Places:
-    """Labels or rows, to be found again by where they are."""
+def nearest(label, others):
+    """(metres, other) for the nearest of the others within SAME_PLACE_M of a label, or None."""
+    found = [(geo.haversine_m(label['lat'], label['lng'], x['lat'], x['lng']), x)
+             for x in others if x['lat'] is not None]
+    return min((f for f in found if f[0] <= SAME_PLACE_M), key=lambda f: f[0], default=None)
 
-    def __init__(self, labels):
-        self.labels = sorted((x for x in labels if x['lat'] is not None), key=lambda x: x['lat'])
-        self.lats = [x['lat'] for x in self.labels]
 
-    def near(self, label):
-        """[(metres, other)] of those within SAME_PLACE_M of a label, the nearest first."""
-        if label['lat'] is None:
-            return []
-        band = 2 * SAME_PLACE_M / geo.METERS_PER_DEG_LAT
-        some = self.labels[bisect_left(self.lats, label['lat'] - band):
-                           bisect_right(self.lats, label['lat'] + band)]
-        found = [(geo.haversine_m(label['lat'], label['lng'], x['lat'], x['lng']), x) for x in some]
-        return sorted((f for f in found if f[0] <= SAME_PLACE_M), key=lambda f: f[0])
+def twin(label, others):
+    """`nearest` among those on other panoramas: one corner would get two labels."""
+    return nearest(label, [x for x in others if x['pano_id'] != label['pano_id']])
 
 
 class SentCorners:
@@ -203,27 +187,27 @@ class SentCorners:
         """{corner id: (its row, None), or (the nearest row within SAME_PLACE_M, the metres)} for each
         label in the list. Rows of the file with the sha256 `but_from` do not count."""
         rows = [r for r in self.rows if r['results_sha256'] != but_from]
-        ids, places, out = {r['corner']: r for r in rows}, Places(rows), {}
+        ids, out = {r['corner']: r for r in rows}, {}
         for x in labels:
             if x['corner'] in ids:
                 out[x['corner']] = ids[x['corner']], None
-            elif near := places.near(x):
-                out[x['corner']] = near[0][::-1]
+            elif near := nearest(x, rows):
+                out[x['corner']] = near[::-1]
         return out
 
     def refuse(self, labels, name, digest):
         """SentListError when these labels of a file may not go to this server."""
-        bare = sum(not x['corner'] or not has_place(x) for x in labels)
+        bare = sum(x['lat'] is None or not is_whole({**x, 'results': name, 'results_sha256': digest})
+                   for x in labels)
         if bare:
-            raise SentListError(f'{name} holds {bare} missing-ramp label(s) with no corner id or no '
+            raise SentListError(f'{name} holds {bare} missing-ramp label(s) with no corner id, panorama id or '
                                 f'position, so what was sent could not be listed. Export it again')
-        seen, own = {}, Places(labels)
+        seen = {}
         for x in labels:
-            twin = seen.get(x['corner']) or next(
-                (y for _, y in own.near(x) if y['pano_id'] != x['pano_id']), None)
-            if twin:
+            other = seen.get(x['corner']) or (twin(x, seen.values()) or (0, None))[1]
+            if other:
                 raise SentListError(
-                    f"{name} would send one corner twice: {twin['corner']} on pano {twin['pano_id']} and "
+                    f"{name} would send one corner twice: {other['corner']} on pano {other['pano_id']} and "
                     f"{x['corner']} on pano {x['pano_id']} are one corner, or within {SAME_PLACE_M:g} m of "
                     f"each other. Export it again")
             seen[x['corner']] = x
@@ -244,11 +228,12 @@ class SentCorners:
         """Refuse (SentListError) a file with a label that may not go to this server."""
         labels = []
         with open(input_file, encoding='utf-8') as f:
-            for line in f:
+            for n, line in enumerate(f, 1):
                 try:
-                    labels += labels_of(json.loads(line))
-                except (ValueError, AttributeError, KeyError, TypeError):
-                    continue  # reported per line by the send loop
+                    labels += labels_of(json.loads(line)) if line.strip() else []
+                except (ValueError, AttributeError, KeyError, TypeError) as e:
+                    raise SentListError(f'{input_file.name} line {n} cannot be read ({e!r}), so nothing is '
+                                        f'sent. Export it again') from None
         self.refuse(labels, input_file.name, digest)
 
     def add(self, records, name, digest, past=False):

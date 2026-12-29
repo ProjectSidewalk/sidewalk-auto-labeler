@@ -2859,6 +2859,7 @@ def process_jsonl_file(
     if NO_CURB_RAMP in file_types:
         try:
             corner_list = sent_corners.SentCorners(endpoint_url)
+            print(f"Sent corners: {len(corner_list.rows)} in {corner_list.path}")
             corner_list.check(input_file, digest)
         except sent_corners.SentListError as e:
             if not dry_run:

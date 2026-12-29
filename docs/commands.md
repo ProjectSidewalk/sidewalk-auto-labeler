@@ -739,18 +739,18 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
 - `export` of placed labels needs `--endpoint`. Every server has a list of the corners sent to it (`sent_corners.py`),
   tracked in git: `runs/_sent_corners/<server>.jsonl` **in the main checkout**, whichever worktree a command runs in.
   `send_to_ps.py` adds a line's corners before it posts the line, and no reply takes them out. `export` leaves out a
-  corner that is in the list, by id or because its label is within 5 m of a sent one (`export.json` says which, and
-  how far), and every panorama in the list. **Commit and push the list and the `.submission.json` after every send, and
+  corner that is in the list, by id or because its label is within 7 m of a sent one (why 7: `SAME_PLACE_M`), and every
+  panorama in the list. Of two corners in one export within 7 m on two panoramas it keeps the first. **Commit and push the list and the `.submission.json` after every send, and
   pull before every export:** a machine without the list cannot know. The main checkout needs a `.gitignore` that
   keeps the list, or `export` refuses.
-- `SENT_CORNERS_DIR=<full path>` puts the lists in another repository. Set it for every command of that work: `export`,
-  `add-sent`, `presend_guards.py` and `send_to_ps.py` must all read the same list.
+- **Send missing-ramp files only from a checkout that has `sent_corners.py`.** An older one checks nothing and lists
+  nothing. `send_to_ps.py` prints the list it uses before the first request: it must be the main checkout's.
+- The lists are public with this repository. A city that is not public needs an answer of its own before its first send.
 - `send_to_ps.py` refuses a file with a corner or a panorama that went to that server from another file, or with
-  one corner twice (the same id, or two labels within 5 m of each other on different panoramas); no flag overrides
+  one corner twice (the same id, or two labels within 7 m of each other on different panoramas); no flag overrides
   it. A failed send is finished by sending the same file again. Its corners stay in the list even if the server
   took none of them: to let one out again, look on the server that its label is not there, then delete its row.
-- `corner_labels.py add-sent --endpoint URL FILE` puts a file sent before the list existed into it: the lines its
-  sidecar or submission record says were tried, or all with `--whole-file`.
+- `corner_labels.py add-sent --endpoint URL FILE` puts every corner of a file sent before the list existed into it.
 - `export` leaves out placed corners that are not residential, and refuses an `--out` whose `.submission.json` git
   would not keep: use `runs/<name>/results.jsonl`, or another repository.
 - `export` of placed labels also needs `--sent FILE` for each file already sent, or `--nothing-sent`; a copy of
@@ -761,8 +761,8 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
   is not a sign.
 - Corners and panoramas in a `--sent` file are left out, whichever server it went to. So send the file that went
   to a test server to production as it is (its sidecar put aside), then export the rest. `export.json` lists the
-  corners under `left_out`: not residential, already sent, at the place of a label sent under another id, and never sent
-  but on a panorama that already carries a sent label.
+  corners under `left_out`: not residential, already sent, at the place of a label sent under another id, never sent
+  but on a panorama that already carries a sent label, and near another label of the same export (with the metres).
 - `export` never overwrites a sent file. It refuses when an earlier placed export that is not sent yet
   shares a corner or a panorama with the new one: send that file first and name it with `--sent`, delete
   it, or export to its name. (Provisional.) Look-at exports (`--unplaced`) are exempt.

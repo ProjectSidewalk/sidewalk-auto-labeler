@@ -27,11 +27,15 @@ import sent_corners  # noqa: E402
 from streetlevel import streetview  # noqa: E402  (needs the path setup above)
 from streetlevel.streetview import api as streetview_api  # noqa: E402
 
+#: No test writes in the main checkout's runs/_sent_corners/: each gets a folder of its own, and outside
+#: a test there is none.
+real_folder_of_sent_corners, sent_corners.folder = sent_corners.folder, None
+
 
 @pytest.fixture(autouse=True)
-def no_real_list_of_sent_corners(monkeypatch, tmp_path_factory):
-    """A stubbed NoCurbRamp send must not write in the main checkout's runs/_sent_corners/."""
-    monkeypatch.setenv(sent_corners.SETTING, str(tmp_path_factory.getbasetemp() / uuid.uuid4().hex))
+def own_folder_of_sent_corners(monkeypatch, tmp_path_factory):
+    path = tmp_path_factory.getbasetemp() / uuid.uuid4().hex
+    monkeypatch.setattr(sent_corners, 'folder', lambda: path)
 
 
 @pytest.fixture(autouse=True)
