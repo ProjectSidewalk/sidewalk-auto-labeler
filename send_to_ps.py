@@ -2396,9 +2396,10 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
             f"--one-per-crossing. If Crosswalk labels of this file were sent to {endpoint} with it, "
             f"this would label crosswalks twice: restore {record_path.name} and its sidecar (the "
             f"sidecar is not in git: copy it from the machine that sent) and go on with "
-            f"--one-per-crossing. Without the sidecar, send nothing more and do not pass "
-            f"--ignore-submission-guard, which would send every line again. If none were, move "
-            f"{grouped_file.name} away and run this again. No option overrides this.")
+            f"--one-per-crossing. Until both are back, send nothing: with both gone, "
+            f"--one-per-crossing alone would send every line again, and with only the record back, "
+            f"--ignore-submission-guard would. If none were, move {grouped_file.name} away and run "
+            f"this again. No option overrides this.")
 
 
 def unrecorded_sidecars(input_file: Path) -> list:

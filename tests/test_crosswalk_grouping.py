@@ -1238,8 +1238,8 @@ def test_an_ungrouped_send_never_goes_beside_a_grouped_file(town, server, capsys
         _send(path, limit=2)
     live = list(server.live)
     for options in ({}, {'ignore_guard': True}, {'no_crosswalk_gate': True, 'ignore_guard': True}):
-        _refused(path, 'crosswalk_grouped_gate.json lies beside.*and its sidecar.*do not pass '
-                 '--ignore-submission-guard.*No option overrides', beside=True, **options)
+        _refused(path, 'crosswalk_grouped_gate.json lies beside.*and its sidecar.*send nothing: '
+                 '.*--one-per-crossing alone would send every line again.*No option overrides', beside=True, **options)
     assert server.live == live
     _send(path, dry_run=True, beside=True)
     assert 'a real run would REFUSE: crosswalk_grouped_gate.json lies beside' in capsys.readouterr().out
@@ -1260,4 +1260,5 @@ def test_a_grouped_file_that_is_a_link_to_nothing_still_stops_an_ungrouped_send(
     live = list(server.live)
     for options in ({}, {'ignore_guard': True}):
         _refused(path, 'crosswalk_grouped_gate.json lies beside.*No option overrides', beside=True, **options)
+    assert grouped.is_symlink() and not grouped.exists()          # still the link that was refused
     assert server.live == live

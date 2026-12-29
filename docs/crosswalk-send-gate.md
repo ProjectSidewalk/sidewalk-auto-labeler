@@ -162,13 +162,14 @@ on a pick stays valid.
   Retry panos without pixels first: they count as viewers but can give no pick.
 - **A campaign keeps its picks.** Its record entry (rule, settings, verdicts) is written before
   every run's first POST, so a killed run resumes only the way it started; no option overrides
-  that, however the server's address is written. A server is its host name: scheme, port and letter
-  case do not count, so two servers on one machine are one, and one file cannot go to one of them
-  grouped and to the other ungrouped (grouped to both needs `--ignore-submission-guard`, on every
-  run). Two names for one machine (an alias, its IP address) are two servers here: nothing sent
-  to one name is seen by a send to the other, grouped or not, unless this file's own sidecar is still
-  in place. Always send to the same name. A grouped send also refuses beside any other Crosswalk
-  campaign recorded for the server (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
+  that, however the server's address is written. A server is its host here: scheme, port and letter
+  case do not count, so one file cannot go grouped to one address of a host and ungrouped to another.
+  It can go grouped to a second address of the host only with the first one's sidecar moved aside (under
+  a name that does not end in `.submitted`; put it back to resume there) and with
+  `--ignore-submission-guard` on every run. Two names for one machine (an alias, its IP address) are two
+  hosts: nothing sent to one is seen by a send to the other, grouped or not, unless this file's own
+  sidecar is still in place. Always send to the same name. A grouped send also refuses beside any other
+  Crosswalk campaign recorded for the host, a record it cannot read, and sidecar lines that no record counts: a send
   killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
   It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
   and the current folder's. The refusal lists all it found, because one
@@ -177,15 +178,16 @@ on a pick stays valid.
 - **An ungrouped send never goes beside a grouped file,** with no override. The sidecar is not in git and
   the record may not have been committed, so on another machine `crosswalk_grouped_gate.json` can be the
   only trace of a grouped campaign. If one was sent, restore the record and its sidecar (copy the sidecar
-  from the machine that sent) and go on grouped; without the sidecar, send nothing more and do not pass
-  `--ignore-submission-guard`, which would send every line again. If none was, move the file away.
-  A grouped send is refused, too, when lines are marked sent that this server's entry does not record
-  as grouped.
+  from the machine that sent) and go on grouped. Until both are back, send nothing: with both gone,
+  `--one-per-crossing` alone would send every line again, and with only the record back,
+  `--ignore-submission-guard` would. If none was, move the file away. A grouped send is refused, too,
+  when lines are marked sent that the record's entry for this exact address does not record as grouped.
 - **Not caught:** labels sent from elsewhere, with no record or sidecar here; a copy of the results
   file under another name, which looks for a grouped file of its own name; and this file's own grouped
-  campaign sent grouped again when its record and sidecar are both gone, or its record is unreadable and
-  passed with `--ignore-submission-guard` with no sidecar left. Nothing here tells that from a first
-  send: only the server's 409 (v11.19.0 and later) refuses it, pano by pano.
+  campaign sent grouped again when its record and sidecar are both gone, which nothing here tells from a
+  first send. With the record there, readable or not, and the sidecar missing or short, the send is
+  refused, but `--ignore-submission-guard` lifts that and every line the sidecar lacks goes out again.
+  In all these cases only the server's 409 (v11.19.0 and later) refuses the repeat, pano by pano.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
   an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
   then empty, delete that entry from `.submission.json` and move `crosswalk_grouped_gate.json` away: an
