@@ -164,9 +164,9 @@ on a pick stays valid.
   every run's first POST, so a killed run resumes only the way it started; no option overrides
   that, however the server's address is written. A server is its host here: scheme, port and letter
   case do not count, so one file cannot go grouped to one address of a host and ungrouped to another.
-  It can go grouped to a second address of the host only with the first one's sidecar moved aside (under
-  a name that does not end in `.submitted`; put it back to resume there) and with
-  `--ignore-submission-guard` on every run. Two names for one machine (an alias, its IP address) are two
+  Do not send one file grouped to two addresses of a host either (two test servers on one machine, or
+  `http` and `https` of one server). It is refused while the first one's sidecar is in place, and moving
+  that aside with `--ignore-submission-guard` lifts the guards that stop a repeat. Two names for one machine (an alias, its IP address) are two
   hosts: nothing sent to one is seen by a send to the other, grouped or not, unless this file's own
   sidecar is still in place. Always send to the same name. A grouped send also refuses beside any other
   Crosswalk campaign recorded for the host, a record it cannot read, and sidecar lines that no record
