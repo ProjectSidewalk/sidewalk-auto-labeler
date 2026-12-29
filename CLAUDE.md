@@ -440,7 +440,7 @@ base labels.
   - a different `--min-confidence`.
 - Two refusals name lines to settle by hand: a sidecar with a line still in flight (`12?`: a run
   died around that POST or got no clear answer, so check the server; no override), and a pano on two lines of the file.
-- To move test→prod, rename the sidecar aside; never delete it. `--ignore-submission-guard`
+- To move test→prod, rename the sidecar aside (not ending in `.submitted`); never delete it. `--ignore-submission-guard`
   overrides all of it, for hand-checked cases only. Dry runs read and write nothing.
 - **Pure append resumes** (#59). `append_check` proves the recorded `total_bytes` prefix
   hashes to the recorded sha256, ends on a newline and holds `total_lines`, **and** that the
@@ -520,5 +520,9 @@ Plumbing for more than one detector (Planning#36). Four specs: CurbRamp, **Cross
   verdicts on the whole file (sent or not) as of the last record write, per campaign. No pixels = dropped; a gate listing such panos refuses
   unless `--drop-ungated` (recorded). The gate file is tracked in git.
   `docs/crosswalk-send-gate.md`.
+- **One label per crosswalk** (#210, opt-in, new towns only, not for a send: the Los Angeles test is undecided):
+  `scripts/crosswalk_grouping.py` narrows the gate to `crosswalk_grouped_gate.json` and
+  `send_to_ps.py --one-per-crossing` sends it. Picks never change once a campaign has started;
+  a grouped one refuses beside any other Crosswalk campaign recorded here. Same doc.
 - **Not done:** Crosswalk in `reinfer.py` and in `detect_from_store.py`'s server-metadata
   mode, and Crosswalk `fuse_overrides` (none tuned).

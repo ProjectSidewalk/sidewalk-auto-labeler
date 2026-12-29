@@ -328,7 +328,8 @@ the **normalized** detection coordinates from step 1 into **pixel** coordinates
   length of the JSONL) and how many labels went where; the script refuses to run when the two
   disagree — an edited file, a lost sidecar, or a sidecar whose lines went to a different
   server — so a whole city can't be duplicated, or skipped, silently. Moving from a test
-  instance to production means moving the sidecar aside, not deleting it.
+  instance to production means moving the sidecar aside (to a name that does not end in
+  `.submitted`), not deleting it.
 - **A gap-fill is not an edit.** `main.py --gap-fill-only` *appends* to `results.jsonl`, so
   "submit, gap-fill, submit the rest" is an ordinary resume: the recorded lines keep their
   numbers. The run proves it by re-hashing the recorded byte prefix *and* checking that no

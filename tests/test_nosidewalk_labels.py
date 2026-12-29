@@ -446,7 +446,7 @@ def _with_types(record, **detection):
 
 OVERRIDES = ['--ignore-submission-guard', '--ignore-position-check', '--reposition-live-city', '--allow-store-file',
              '--allow-mixed-decode', '--allow-mixed-border', '--allow-mixed-precision', '--no-crosswalk-gate',
-             '--drop-ungated', '--allow-band-old-server']
+             '--drop-ungated', '--allow-band-old-server', '--one-per-crossing']
 
 
 @pytest.mark.parametrize('case', ['alone', 'both types', 'hidden detection', 'hidden model', 'line type only', 'last line'])

@@ -117,6 +117,89 @@ chose to drop labels without pixels rather than fall back to it.
   rule or other verdicts than the record's), it says so.
 - A CurbRamp-only file is byte-identical to before (`tests/test_multitype_submit.py`'s pin).
 
+## One label per crosswalk (`--one-per-crossing`, issue #210)
+
+Opt-in. **For towns with no AI Crosswalk labels yet, and not to be used for a send: the Los
+Angeles test ended undecided (2026-12-25).** The detector fires several times on one crosswalk, in
+every pano that passes it. `scripts/crosswalk_grouping.py` (CPU) groups the detections the paint gate keeps into
+crossings, picks one stored detection for each, and writes `crosswalk_grouped_gate.json`: this
+gate file with every other detection set to `keep: false`. No pixel moves, so the paint verdict
+on a pick stays valid.
+
+- **Evidence.** Arm H of #228, frozen 2026-12-24, on three small Virginia towns against one
+  state's inventory, with no human rating. Harrisonburg on the file's own positions: 605 labels
+  sent, 591 after the server's grouping; within 8 m, recall .878 and precision .585. That read
+  was made for information after the pre-registered one. `tests/test_crosswalk_grouping.py`
+  pins its picks. Only Mapillary was measured; `--allow-source` overrides, recorded.
+- **Most of the gain is from sending fewer labels.** Plain distance clustering that sends as many labels
+  gets about 90% of it at 8 m. Share of crossings with exactly one label, for today's labels / that
+  clustering / this grouping: Harrisonburg .087 / .754 / .814 (the registered read, at corrected
+  positions: 602 labels sent), Los Angeles .090 / .696 / .767 (the files' own positions). The
+  grouping's own part is mostly recall within 5 m: +.107 in Harrisonburg, +.173 in Los Angeles.
+- **Los Angeles: undecided** (13 areas, 421 crossings, city record as truth). Within 8 m, recall .841
+  against .881 for today's labels, precision .434 against .119. Six of seven bars passed. The seventh
+  needs a person: 71 of 995 labels lie over 60 m from any recorded crosswalk, and nobody has rated
+  them. A point on every street corner, with no detector, gives exactly one label more often (.812),
+  and plain clustering with its own stopping rule is level on F1 (.578 against .573).
+- **Order.** Confidence floor, rig mask, range gate, paint gate, grouping, then with
+  `--second-view` a crossing only one pano detected is dropped where 5 or more were within 15 m.
+- **Cut-off.** The paint gate must have been built at the cut-off of the model that made the
+  detections: `cut_off` in its `detectors/checkpoints.py` row (crosswalk_s4: 0.23, the default). Any
+  other is refused, as are a model without one and a file from two models. Before, a gate built at
+  0.23 for a newer model silently lost that model's marks between its own cut-off and 0.23. The
+  grouping's settings were chosen on crosswalk_s4's scores and are the same for every model.
+- **Every mark is counted.** The command prints, and the file stores in `grouping_build.marks`, how
+  many Crosswalk detections of the results file are sent and why each other one is not. The counts
+  must add up to the whole file or nothing is written. Harrisonburg: 20,097 detections = 605 sent +
+  7,994 under the cut-off + 20 on the vehicle + 2,378 beyond the range gate + 1,448 without paint +
+  742 in no crossing (too little support) + 6,910 on a crossing another detection labels.
+- **Streets** are the position check's `osm_streets.json`, fetched if missing or unusable. Refused: no usable street, ways
+  without their nodes, a query box that does not cover the panos. A file that is partial for
+  another reason cannot be detected; missing streets cost some recall and change most picks.
+  `--osm` names another file; it is refused once a grouped file exists, whose picks are carried over.
+- **Build once, and commit the file before the first send.** Picks reproduce only bit for bit: a
+  rebuild on another machine or numpy version can move a few. A send that has started refuses it.
+  Retry panos without pixels first: they count as viewers but can give no pick.
+- **A campaign keeps its picks.** Its record entry (rule, settings, verdicts) is written before
+  every run's first POST, so a killed run resumes only the way it started; no option overrides
+  that, however the server's address is written. A server is its host here: scheme, port and letter
+  case do not count, so one file cannot go grouped to one address of a host and ungrouped to another.
+  Do not send one file grouped to two addresses of a host either (two test servers on one machine, or
+  `http` and `https` of one server). It is refused while the first one's sidecar is in place, and moving
+  that aside with `--ignore-submission-guard` lifts the guards that stop a repeat. Two names for one machine (an alias, its IP address) are two
+  hosts: nothing sent to one is seen by a send to the other, grouped or not, unless this file's own
+  sidecar is still in place. Always send to the same name. A grouped send also refuses beside any other
+  Crosswalk campaign recorded for the host, a record it cannot read, and sidecar lines that no record
+  counts: a send killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
+  It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
+  and the current folder's. The refusal lists all it found, because one
+  `--ignore-submission-guard` overrides them all: check that each covers other streets. A neighbour
+  file that cannot be read is one entry in that list.
+- **An ungrouped send never goes beside a grouped file,** with no override. The sidecar is not in git and
+  the record may not have been committed, so on another machine `crosswalk_grouped_gate.json` can be the
+  only trace of a grouped campaign. If one was sent, restore the record and its sidecar (copy the sidecar
+  from the machine that sent) and go on grouped. Until both are back, send nothing: with both gone,
+  `--one-per-crossing` alone would send every line again, and with only the record back,
+  `--ignore-submission-guard` would. If none was, move the file away. A grouped send is refused, too,
+  when lines are marked sent that the record's entry for this exact address does not record as grouped.
+- **Not caught:** labels sent from elsewhere, with no record or sidecar here; a copy of the results
+  file under another name, which looks for a grouped file of its own name; and this file's own grouped
+  campaign sent grouped again when its record and sidecar are both gone, which nothing here tells from a
+  first send. With a readable record and the sidecar missing or short, or an unreadable record and no
+  sidecar, the send is refused, but `--ignore-submission-guard` lifts that and every line the sidecar
+  lacks goes out again. In all these cases only the server's 409 (v11.19.0 and later) refuses the repeat, pano by pano.
+- **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
+  an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
+  then empty, delete that entry from `.submission.json` and move `crosswalk_grouped_gate.json` away: an
+  ungrouped send is refused as long as it lies there.
+- **Appends send no crosswalk labels.** After an append, rebuild both gates and keep the old grouped
+  file: its picks are copied, and every detection on an appended pano is held back and counted
+  (`appended_not_sent`). A crosswalk only those panos show gets no label.
+- The send also refuses a grouped file not built from the paint gate beside it, or at another
+  `--min-confidence`.
+- **Not handled:** GPS lag. Labels are grouped where the file puts the panos, which is where the
+  server will put them; do not group a contributor the position check shows lagging.
+
 ## Evidence
 
 ### Juneau: where the rule was frozen (Jon's votes)

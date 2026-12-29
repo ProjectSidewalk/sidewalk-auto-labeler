@@ -35,6 +35,9 @@ runs/**
 # tracked with the run's provenance. Its build cache (*.crosswalk_gate.json.cache.jsonl) is not.
 !runs/*/crosswalk_gate.json
 !runs/*/*.crosswalk_gate.json
+# ...and the same gate narrowed to one label per crosswalk (scripts/crosswalk_grouping.py, #210).
+!runs/*/crosswalk_grouped_gate.json
+!runs/*/*.crosswalk_grouped_gate.json
 # Server-side clustering evaluation (scripts/eval_ps_clustering.py, protocol and
 # findings in docs/ps-clustering-eval.md): the report and its per-arm CSV are the
 # study's evidence, small and stable, so they are tracked like manifest.json. The

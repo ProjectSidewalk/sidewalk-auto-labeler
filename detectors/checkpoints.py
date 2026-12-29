@@ -35,13 +35,16 @@ UNKNOWN_CHECKPOINT_REPO = 'unpublished:unknown-checkpoint'
 
 # Training date (and name) per checkpoint sha256. HOW TO EXTEND IT for a new checkpoint
 # (s7, a retrain): hash the file (`sha256sum`, or the refusal message prints it), add a row
-# with the date the checkpoint was TRAINED and the run it came from. If the weights are ever
+# with the date the checkpoint was TRAINED and the run it came from. A Crosswalk row also needs
+# `cut_off`, the confidence chosen for THAT file: scripts/crosswalk_grouping.py refuses a run
+# whose gate was built at another one (cut_off_for). If the weights are ever
 # pushed to Hugging Face, the hub route (KNOWN_REVISIONS) replaces this row.
 KNOWN_CHECKPOINTS = {
     'ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4': {
         'name': 'crosswalk_s4',
         'label_type': 'Crosswalk',
         'training_date': '2026-11-09',
+        'cut_off': 0.23,      # registry.SPECS['Crosswalk'].operational_confidence (a test pins it)
         'model_repo': 'unpublished:RampNet#274/crosswalk_s4',
         'note': 'crosswalk_s4 seed 1, final_step_1000.pth, klone job 43075001; adopted under '
                 'RampNet#274. 360,360,378 bytes. Copies: klone /gscratch/makelab/jonf/'
@@ -82,6 +85,16 @@ _SHA256_RE = re.compile(r'[0-9a-f]{64}')
 def sha256_hex(data: bytes) -> str:
     """The sha256 of ``data`` as 64 lowercase hex characters."""
     return hashlib.sha256(data).hexdigest()
+
+
+def cut_off_for(model_revision):
+    """The confidence cut-off in the KNOWN_CHECKPOINTS row of a record's ``model_revision``, or
+    None when the file is unknown or its row names no cut-off.
+
+        >>> cut_off_for('sha256:ebad379b5f7c1645dc39ccb820cd18500109723ae5b1e5706c1e4521b2ab42b4')
+        0.23
+    """
+    return KNOWN_CHECKPOINTS.get(str(model_revision).removeprefix('sha256:'), {}).get('cut_off')
 
 
 def types_of_model(block) -> set:

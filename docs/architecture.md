@@ -649,7 +649,7 @@ file's hash changed, when the record says more lines went to this endpoint than 
 sidecar holds, when the sidecar holds *more* lines than this endpoint is recorded to have
 while another endpoint has a count (they went there), or when `--min-confidence` differs
 from the one this endpoint was submitted at — the test→prod move is "rename the sidecar
-aside", never delete. `--ignore-submission-guard` overrides all of it, for a case checked
+aside" (not ending in `.submitted`), never delete. `--ignore-submission-guard` overrides all of it, for a case checked
 by hand. Dry runs read none of it and write nothing. A sidecar with no record beside it
 (a campaign begun before the record existed) is unprotected: its lines are attributed to
 whichever endpoint runs next, so backfill the record by hand first.
@@ -759,7 +759,9 @@ The campaign entry records `crosswalk_gate` (rule identity, gate sha256, and `ve
 over the lines the record covers; or `{overridden, reason}` under `--no-crosswalk-gate`);
 `check_send_gate_on_resume` refuses a rule change mid-campaign, and a rebuilt gate whose
 verdicts differ anywhere in the lines the file had at the last record write, sent or not
-(decision 10 in the doc). A record without the key reads as ungated. Rule and evidence:
+(decision 10 in the doc). A record without the key reads as ungated. `--one-per-crossing` (#210)
+sends the same gate narrowed to one detection per crosswalk (`scripts/crosswalk_grouping.py`);
+its record entry is written before the first POST. Rule and evidence:
 [crosswalk-send-gate.md](crosswalk-send-gate.md).
 
 **Review sheets (`scripts/review_sheet.py`, `scripts/tilt_review_sheet.py`)** — issue #222. A page module for blind, by-eye rating of image cards (dev only, nothing is sent).
@@ -951,6 +953,7 @@ naming a type to PS uses `registry.ps_label_type`; `parse_types` refuses it besi
   `sha256:<64 hex>`, `model_id` = `rampnet-crosswalk@<12 hex>`, `model_repo` =
   `unpublished:RampNet#274/crosswalk_s4`; an unknown sha256 refuses unless
   `--allow-unknown-model-revision` (then a null date, which `send_to_ps.py` refuses).
+  A Crosswalk row also holds `cut_off`, which `scripts/crosswalk_grouping.py` requires of the gate.
   `scripts/crosswalk_parity.py` is the loader's GPU acceptance test against RampNet's stored s4
   predictions. It proves the loader, not the operating point on live pixels: 0.23 was chosen on
   RampNet's stored JPEGs, and the labeler's own GSV fetch gives per-peak values that move by a
