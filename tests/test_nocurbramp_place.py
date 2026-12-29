@@ -1283,6 +1283,25 @@ def test_a_half_sent_file_adds_only_the_lines_a_send_tried(city, monkeypatch):
     assert added(None) == ['a#0', 'a#1', 'c#0'] and record.exists()
 
 
+@pytest.mark.parametrize('sidecar, recorded, tried', [
+    ('1\n2?\n', 1, {1, 2}),
+    ('1\n', 2, None),               # one of the recorded lines is missing
+    (None, 0, None),                # sent to another server only
+    ('1\n2', 0, None)])             # "2" may be the start of a longer number
+def test_the_lines_a_send_tried_are_known_or_it_says_so(tmp_path, sidecar, recorded, tried):
+    path = tmp_path / 'r.jsonl'
+    ci.write_jsonl_lf(path, [{'label_types': ['NoCurbRamp'], 'detections': []}] * 3)
+    (tmp_path / 'r.jsonl.submission.json').write_text(json.dumps({'endpoints': {
+        send_to_ps.canonical_endpoint(URL if recorded else OTHER_URL): {'submitted_lines': recorded or 3}}}))
+    if sidecar:
+        (tmp_path / 'r.jsonl.submitted').write_text(sidecar)
+    if tried:
+        assert cl.tried_lines(path, URL) == tried
+    else:
+        with pytest.raises(SystemExit, match='which lines.*--whole-file'):
+            cl.tried_lines(path, URL)
+
+
 def test_add_sent_refuses_what_could_not_be_read_back(city, monkeypatch):
     fake_post(monkeypatch)
     pilot = send_pilot(city)
@@ -1404,8 +1423,9 @@ def test_two_sends_at_the_same_time_do_not_both_send_a_corner(city, monkeypatch,
         if path.name == 'first.jsonl':
             send_to_ps.process_jsonl_file(str(second), URL)
     monkeypatch.setattr(sent_corners.SentCorners, 'check', check_then_the_other_send)
-    with pytest.raises(ValueError, match='Line 1 was NOT sent.*city:res:a#0.*second.jsonl'):
+    with pytest.raises(ValueError, match='Line 1 was NOT sent.*city:res:a#0.*second.jsonl') as e:
         send_to_ps.process_jsonl_file(str(first), URL)
+    assert 'disk' not in str(e.value)
     assert [s['pano']['pano_id'] for s in sent] == ['Pa1', 'Pc0'] and len(listed()) == 3
     assert (city.tmp / 'first.jsonl.submitted').read_bytes() == b''
 
