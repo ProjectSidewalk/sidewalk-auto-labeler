@@ -1117,6 +1117,8 @@ def cmd_export(args):
                          f'labels would sit at the map point. Export proposals.placed.jsonl, or give '
                          f'--unplaced for a file to look at, never to send')
     out = (Path(args.out) if args.out else d / 'results.jsonl').resolve()
+    if sent_corners.folder().resolve() in out.parents:
+        raise SystemExit(f'{out.parent} holds only the lists of sent corners. Give another --out')
     sent = [Path(x).resolve() for x in args.sent]
     if was_sent(out):
         raise SystemExit(f'{out} was sent, or may have been, so it is not overwritten: it is the only '
@@ -1128,6 +1130,7 @@ def cmd_export(args):
             raise SystemExit('name the server these labels are for with --endpoint: corners already '
                              'sent there are left out')
         held = sent_corners.SentCorners(args.endpoint)
+        held.announce()
         for path, instead in (
                 (Path(f'{out}.submission.json'), f'use --out runs/<name>/{out.name} in this checkout, or '
                                                  f'another repository that keeps it'),

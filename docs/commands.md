@@ -740,11 +740,13 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
   tracked in git: `runs/_sent_corners/<server>.jsonl` **in the main checkout**, whichever worktree a command runs in.
   `send_to_ps.py` adds a line's corners before it posts the line, and no reply takes them out. `export` leaves out a
   corner that is in the list, by id or because its label is within 7 m of a sent one (why 7: `SAME_PLACE_M`), and every
-  panorama in the list. Of two corners in one export within 7 m on two panoramas it keeps the first. **Commit and push the list and the `.submission.json` after every send, and
+  panorama in the list. Of two corners in one export within 7 m on two panoramas it keeps the first. **Commit the list and the `.submission.json` to `main` and push right after every send, and
   pull before every export:** a machine without the list cannot know. The main checkout needs a `.gitignore` that
   keeps the list, or `export` refuses.
 - **Send missing-ramp files only from a checkout that has `sent_corners.py`.** An older one checks nothing and lists
-  nothing. `send_to_ps.py` prints the list it uses before the first request: it must be the main checkout's.
+  nothing. `export` and `send_to_ps.py` print the list they use and how many corners it holds: it must be the main
+  checkout's. While that checkout is on a branch without the list, the list looks empty: if labels were ever sent to
+  that server, stop.
 - The lists are public with this repository. A city that is not public needs an answer of its own before its first send.
 - `send_to_ps.py` refuses a file with a corner or a panorama that went to that server from another file, or with
   one corner twice (the same id, or two labels within 7 m of each other on different panoramas); no flag overrides

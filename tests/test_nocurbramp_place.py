@@ -1144,7 +1144,7 @@ def test_same_place_is_within_seven_metres():
     held.rows = [{**row, 'results_sha256': '0'} for row in (
         label('x#0', at(0, 0)), label('further#0', at(-12.5, -3.9)), label('old#1'), label('north', (70.0, 25.0)))]
     labels = [label('x#0', at(400, 400)), label('old#1', at(300, 0)), label('near', at(-5.6, -3.9)),
-              label('far', at(5, 5.1)), label('far2', at(-300, 0)),
+              label('far', at(5, 5.1)), label('far2', at(-300, 0)), label('nowhere'),
               # one server can hold cities far apart: 6.8 m and 7.6 m at 70 degrees north
               label('north6', (70.0, 25.00018)), label('north7', (70.0, 25.0002))]
     found = {key: (row['corner'], apart) for key, (row, apart) in held.already_sent(labels).items()}
@@ -1330,6 +1330,39 @@ def test_a_file_to_send_goes_where_git_keeps_its_record(city, monkeypatch, git_k
         export(city, 'other/area/results.jsonl')
     monkeypatch.setattr(sent_corners, 'folder', lambda: other / 'sent')
     export(city, 'other/area/results.jsonl')
+
+
+def test_no_results_file_goes_into_the_folder_of_the_lists(city):
+    """It would replace a server's list, or be read as one and stop every export and send."""
+    run_place(city)
+    path = sent_corners.list_path(URL)
+    path.parent.mkdir()
+    path.write_text('')
+    for say in (export, look_at):
+        for name in (path, path.with_name('results.jsonl')):
+            with pytest.raises(SystemExit, match='only the lists'):
+                say(city, name)
+    assert [p.name for p in path.parent.iterdir()] == [path.name]
+
+
+def test_export_and_send_say_how_many_corners_the_list_holds(city, monkeypatch, capsys):
+    """The list is a file of the main checkout's branch: on another branch it is gone, and looks empty."""
+    fake_post(monkeypatch)
+    run_place(city, ('labels', 1))
+    path, warning = sent_corners.list_path(URL), 'if labels were ever sent to this server, stop'
+    pilot = export(city, 'pilot.jsonl')
+    said = capsys.readouterr().out
+    assert f'Sent corners: 0 in {path}\n' in said and warning in said
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    said = capsys.readouterr().out
+    assert f'Sent corners: 0 in {path}\n' in said and warning in said
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    said = capsys.readouterr().out
+    assert f'Sent corners: 1 in {path}\n' in said and warning not in said
+    run_place(city)
+    export(city, 'full.jsonl', ('--sent', pilot))
+    said = capsys.readouterr().out
+    assert f'Sent corners: 1 in {path}\n' in said and warning not in said
 
 
 def test_git_keeps_the_list_of_sent_corners():

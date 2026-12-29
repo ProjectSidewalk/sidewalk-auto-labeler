@@ -163,7 +163,10 @@ def labels_of(record):
 
 
 def nearest(label, others):
-    """(metres, other) for the nearest of the others within SAME_PLACE_M of a label, or None."""
+    """(metres, other) for the nearest of the others within SAME_PLACE_M of a label, or None.
+    A label or a row without a place is near nothing."""
+    if label['lat'] is None:
+        return None
     found = [(geo.haversine_m(label['lat'], label['lng'], x['lat'], x['lng']), x)
              for x in others if x['lat'] is not None]
     return min((f for f in found if f[0] <= SAME_PLACE_M), key=lambda f: f[0], default=None)
@@ -182,6 +185,13 @@ class SentCorners:
         self.server = self.path.stem
         self.rows = read(self.path)
         self.added = 0
+
+    def announce(self):
+        """Print which list this is and how many corners it holds."""
+        print(f'Sent corners: {len(self.rows)} in {self.path}')
+        if not self.rows:
+            print('  The list holds none: if labels were ever sent to this server, stop: this checkout may be on a '
+                  'branch without the list')
 
     def already_sent(self, labels, but_from=None):
         """{corner id: (its row, None), or (the nearest row within SAME_PLACE_M, the metres)} for each
