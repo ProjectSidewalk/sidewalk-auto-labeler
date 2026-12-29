@@ -611,15 +611,38 @@ def test_an_export_of_placed_labels_must_say_what_was_sent(city, monkeypatch):
     assert not (city.tmp / 'full.jsonl').exists() and not (copy / 'export.json').exists()
 
 
-def test_two_exports_of_the_same_unsent_labels_are_pointed_out(city, capsys):
+def test_a_pilot_sent_from_a_copy_is_remembered_once_named(city, monkeypatch):
+    fake_post(monkeypatch)
+    copy = city.tmp / 'copy'
+    shutil.copytree(city.build, copy)
+    pilot = send_pilot(city)
+    city.build = copy
     run_place(city)
-    first = export(city, 'first.jsonl')
-    assert 'send only one' not in capsys.readouterr().out
-    export(city, 'first.jsonl')                   # replaced, so there is still only one
-    assert 'send only one' not in capsys.readouterr().out
-    export(city, 'second.jsonl')
-    said = capsys.readouterr().out
-    assert 'send only one' in said and str(first) in said
+    export(city, 'full.jsonl', ('--sent', pilot))
+    with pytest.raises(SystemExit, match='already sent from .*pilot.jsonl'):
+        export(city, 'third.jsonl')
+
+
+def test_two_exports_of_the_same_unsent_labels_are_pointed_out(city, monkeypatch, capsys):
+    fake_post(monkeypatch)
+    unplaced = ['export', '--dir', str(city.build), '--unplaced', '--out', str(city.tmp / 'look.jsonl')]
+
+    def warned(run):
+        capsys.readouterr()
+        run()
+        said = [x for x in capsys.readouterr().out.splitlines() if x.startswith('WARNING')]
+        return [n for n in ('first', 'look', 'second') if f'{n}.jsonl' in ''.join(said)]
+    cl.main(unplaced)
+    run_place(city)
+    first = city.tmp / 'first.jsonl'
+    assert warned(lambda: export(city, first)) == []           # a look-at file cannot be sent
+    assert warned(lambda: export(city, first)) == []           # replaced, so there is only one
+    assert warned(lambda: cl.main(unplaced)) == []
+    assert warned(lambda: export(city, 'second.jsonl')) == ['first']
+    (city.tmp / 'second.jsonl').unlink()
+    assert warned(lambda: export(city, first)) == []           # the other one is gone
+    send_to_ps.process_jsonl_file(str(first), URL)
+    assert warned(lambda: export(city, 'third.jsonl', ('--sent', first))) == []
 
 
 @pytest.mark.parametrize('left', ['.submitted', '.submitted.staging', '.submission.json',
