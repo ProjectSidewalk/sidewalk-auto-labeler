@@ -22,7 +22,8 @@ Subcommands:
           build, then export --proposals <dir>/proposals.placed.jsonl. Any other proposals carry
           the map point's pixel, so exporting them needs --unplaced (to look at, not to send).
           Placed labels need --nothing-sent, or --sent for each file already sent, whose panos and
-          corners are left out. A sent file is never overwritten.
+          corners are left out. A sent file is never overwritten, and an export that overlaps an
+          earlier unsent one is refused.
 
 --na-read has no default. Gallery 243 (RampNet#243) settled the primary read as `discount` on
 2026-11-05 (NA_READ_SETTLEMENT); a build records that only when it is given --na-read-settled.
@@ -985,9 +986,23 @@ def export_lines(proposals, blocks, provenance):
 
 def was_sent(results):
     """True when send_to_ps.py has left its record or a resume sidecar beside this results file (a
-    sidecar renamed `<file>.submitted.<suffix>`, as its docs advise for test to prod, included)."""
+    sidecar renamed `<file>.submitted.<suffix>`, as its docs advise for test to prod, included).
+
+    An empty `<file>.submitted` alone means no: a line is written there before it is posted, and
+    taken out only when the server surely saved nothing. That is older than placed labels are."""
     from backfill_metadata import submission_artifacts     # imports the imagery sources
-    return bool(submission_artifacts(results))
+    results = Path(results)
+    left = submission_artifacts(results)
+    sidecar = results.name + '.submitted'
+    return bool(left) and not (left == [sidecar]
+                               and results.with_name(sidecar).stat().st_size == 0)
+
+
+def panos_and_corners(path):
+    """(pano ids, corner keys) of the labels in a results file."""
+    lines = ci.read_jsonl(path)
+    return ({line['pano']['panorama_id'] for line in lines},
+            {d['corner'] for line in lines for d in line['detections'] if 'corner' in d})
 
 
 def already_sent(paths):
@@ -996,13 +1011,15 @@ def already_sent(paths):
     panos, corners = set(), set()
     for path in paths:
         if not path.is_file():
-            raise SystemExit(f'--sent {path} is not a file')
+            raise SystemExit(f'--sent {path} was sent, but the file is gone. Restore it: only the '
+                             f'file says which corners are live' if was_sent(path) else
+                             f'--sent {path} is not a file')
         if not was_sent(path):
             raise SystemExit(f'--sent {path}: no sign that it was sent (no .submission.json or '
                              f'.submitted file beside it), so its labels are not left out')
-        for line in ci.read_jsonl(path):
-            panos.add(line['pano']['panorama_id'])
-            corners.update(d['corner'] for d in line['detections'] if 'corner' in d)
+        its_panos, its_corners = panos_and_corners(path)
+        panos |= its_panos
+        corners |= its_corners
     return panos, corners
 
 
@@ -1014,15 +1031,37 @@ def export_history(path):
     return [*last.pop('earlier', []), last]
 
 
+def recorded_path(x):
+    """A path from export.json, resolved: older records hold it as it was typed."""
+    if not Path(x).is_absolute():
+        raise SystemExit(f'export.json names {x} without its full path, so whether it was sent '
+                         f'cannot be checked; write the full path there')
+    return Path(x).resolve()
+
+
 def unnamed_sends(history, sent):
     """Files that earlier exports wrote, or were told of with --sent, that a send has touched and
     that `sent` does not name."""
-    known = {Path(x) for rec in history for x in [rec['output']['path'], *rec.get('sent', [])]}
-    for x in known:
-        if not x.is_absolute():
-            raise SystemExit(f'export.json names {x} without its full path, so whether it was sent '
-                             f'cannot be checked; write the full path there')
+    known = {recorded_path(x) for rec in history
+             for x in [rec['output']['path'], *rec.get('sent', [])]}
     return sorted(str(x) for x in known - set(sent) if was_sent(x))
+
+
+def unsent_overlaps(history, out, proposals):
+    """Files of earlier exports that could still be sent and share a corner or a pano with these
+    proposals. The last export to a path is what the path holds; a look-at one cannot be sent."""
+    panos = {p['pano']['pano_id'] for p in proposals}
+    corners = {p['key'] for p in proposals}
+    latest = {recorded_path(rec['output']['path']): rec for rec in history}
+    found = []
+    for path, rec in latest.items():
+        if (rec['proposals']['path'] != 'proposals.placed.jsonl' or path == out
+                or not path.is_file() or was_sent(path)):
+            continue
+        its_panos, its_corners = panos_and_corners(path)
+        if panos & its_panos or corners & its_corners:
+            found.append(str(path))
+    return sorted(found)
 
 
 def cmd_export(args):
@@ -1055,13 +1094,14 @@ def cmd_export(args):
         raise SystemExit(f'{out} was sent, so it is not overwritten: it is the only record of what '
                          f'is live. Give another --out')
     history = export_history(d / 'export.json')
-    missed = unnamed_sends(history, sent)
+    missed = unnamed_sends(history, sent) if placement else []
     if missed:
         raise SystemExit(f'labels of this build were already sent from {", ".join(missed)}; name each '
                          f'with --sent, or the same labels can go live twice')
     if placement and not (sent or args.nothing_sent):
         raise SystemExit('say what was already sent, from any copy of this build: --sent RESULTS for '
-                         'each file, or --nothing-sent')
+                         'each file, or --nothing-sent (which also says that no copy of this build '
+                         'has an export still to be sent)')
     if (build['tool'].get('dirty') or (placement or build)['tool'].get('dirty')) \
             and not args.allow_dirty_build:
         raise SystemExit('build.json or the placement record says the tool had uncommitted edits, '
@@ -1076,6 +1116,12 @@ def cmd_export(args):
                     if p['key'] not in sent_corners and p['pano']['pano_id'] in sent_panos]}
     gone = {key for keys in left_out.values() for key in keys}
     proposals = [p for p in proposals if p['key'] not in gone]
+    overlaps = unsent_overlaps(history, out, proposals) if placement else []
+    if overlaps:
+        raise SystemExit(f'{", ".join(overlaps)} was exported from this build, is not sent yet and '
+                         f'shares corners or panoramas with this export, so sending both would '
+                         f'duplicate labels. Send it first and name it with --sent, delete it, or '
+                         f'export to its name')
     runs = run_results_paths(build)
     wanted = {(p['pano'].get('run'), p['pano']['pano_id']) for p in proposals}
     for run in sorted({r for r, _ in wanted}, key=str):
@@ -1106,13 +1152,6 @@ def cmd_export(args):
     if lost:
         print(f'{len(lost)} corner(s) left out though never sent: their panorama already carries a '
               f'sent label (listed in export.json)')
-    unsent = sorted({x['output']['path'] for x in history
-                     if x['proposals']['path'] == 'proposals.placed.jsonl'}
-                    - {str(out), *map(str, sent)})
-    unsent = [x for x in unsent if Path(x).exists()]
-    if placement and unsent:
-        print(f'WARNING: {", ".join(unsent)} was exported from this build too and is not sent yet. It '
-              f'can hold the same labels: send only one, then export again with --sent')
     print(f"{rec['labels']} NoCurbRamp labels on {rec['lines']} panos -> {out}")
 
 
@@ -1193,7 +1232,9 @@ def main(argv=None):
                         'out. The whole file counts, lines not sent yet included. Placed labels need '
                         'this or --nothing-sent')
     g.add_argument('--nothing-sent', action='store_true',
-                   help='no label of this build was ever sent, from this folder or a copy of it')
+                   help='no label of this build was ever sent, and no other export of it is waiting '
+                        'to be sent, from this folder or a copy of it. Only this folder can be '
+                        'checked')
     e.set_defaults(fn=cmd_export)
 
     args = ap.parse_args(argv)

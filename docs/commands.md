@@ -743,8 +743,12 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
   ones included.
 - Corners and panoramas in a `--sent` file are left out. `export.json` lists the corners under `left_out`:
   those already sent, and those never sent whose panorama already carries a sent label.
-- `export` never overwrites a sent file. It warns when an earlier unsent export of the same build is still
-  there: both can hold the same labels, and nothing stops you from sending both.
+- `export` never overwrites a sent file. It refuses when an earlier placed export that is not sent yet
+  shares a corner or a panorama with the new one: send that file first and name it with `--sent`, delete
+  it, or export to its name. (Provisional.) Look-at exports (`--unplaced`) are exempt.
+- It checks only the files this folder's `export.json` names, where it names them. So `--nothing-sent` is
+  also your word that no copy of the build folder, and no file moved elsewhere, has labels sent or waiting
+  to be sent.
 - `rank` takes validator-ai's ranked CSV (columns by flag) and drops nothing.
 
 ### Labels on the curb (rule D2) and a pilot file

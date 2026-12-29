@@ -623,30 +623,149 @@ def test_a_pilot_sent_from_a_copy_is_remembered_once_named(city, monkeypatch):
         export(city, 'third.jsonl')
 
 
-def test_two_exports_of_the_same_unsent_labels_are_pointed_out(city, monkeypatch, capsys):
-    fake_post(monkeypatch)
-    unplaced = ['export', '--dir', str(city.build), '--unplaced', '--out', str(city.tmp / 'look.jsonl')]
+def look_at(city, name='look.jsonl'):
+    cl.main(['export', '--dir', str(city.build), '--unplaced', '--out', str(city.tmp / name)])
+    return city.tmp / name
 
-    def warned(run):
-        capsys.readouterr()
-        run()
-        said = [x for x in capsys.readouterr().out.splitlines() if x.startswith('WARNING')]
-        return [n for n in ('first', 'look', 'second') if f'{n}.jsonl' in ''.join(said)]
-    cl.main(unplaced)
+
+def test_two_unsent_exports_never_hold_the_same_labels(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    look_at(city, 'full.jsonl')
+    run_place(city, ('labels', 1))
+    pilot = export(city, 'pilot.jsonl')            # full.jsonl was only to look at: not sendable
     run_place(city)
-    first = city.tmp / 'first.jsonl'
-    assert warned(lambda: export(city, first)) == []           # a look-at file cannot be sent
-    assert warned(lambda: export(city, first)) == []           # replaced, so there is only one
-    assert warned(lambda: cl.main(unplaced)) == []
-    assert warned(lambda: export(city, 'second.jsonl')) == ['first']
-    (city.tmp / 'second.jsonl').unlink()
-    assert warned(lambda: export(city, first)) == []           # the other one is gone
-    send_to_ps.process_jsonl_file(str(first), URL)
-    assert warned(lambda: export(city, 'third.jsonl', ('--sent', first))) == []
+    before = (city.build / 'export.json').read_bytes(), (city.tmp / 'full.jsonl').read_bytes()
+    with pytest.raises(SystemExit, match='pilot.jsonl.*not sent yet'):
+        export(city, 'full.jsonl')
+    assert ((city.build / 'export.json').read_bytes(), (city.tmp / 'full.jsonl').read_bytes()) == before
+    look_at(city)
+    # Each way out the message names: its own name again, gone, or sent first.
+    export(city, 'pilot.jsonl')
+    pilot.unlink()
+    full = export(city, 'full.jsonl')
+    look_at(city, 'full.jsonl')                    # the last export to a name is what it holds
+    pilot = export(city, 'pilot.jsonl')
+    send_to_ps.process_jsonl_file(str(pilot), URL, limit=1)
+    assert ci.read_jsonl(export(city, full, ('--sent', pilot))) == []
+    assert len(sent) == 1
+
+
+def test_a_corner_alone_or_a_panorama_alone_is_an_overlap(city):
+    """a#0 on Pa0, then on Pa1: no panorama repeats, so the server could not notice either."""
+    order = city.tmp / 'order.csv'
+
+    def place(key, **work):
+        order.write_text(f'order,key\n1,{key}\n')
+        return run_place(city, ('order', str(order)), *work.items())[0][0]['pano']['pano_id']
+    assert place('city:res:a#0') == 'Pa0'
+    first = export(city, 'first.jsonl')
+    assert place('city:res:a#1') == 'Pa0'          # another corner, the same panorama
+    with pytest.raises(SystemExit, match='first.jsonl.*not sent yet'):
+        export(city, 'second.jsonl')
+    paint(city.store / 'Pa' / 'Pa0.jpg', camera(225.0), lambda e, n: np.zeros(np.shape(e)))
+    work = {'work': str(city.tmp / 'work2')}
+    assert place('city:res:a#0', **work) == 'Pa1'  # the same corner, another panorama
+    with pytest.raises(SystemExit, match='first.jsonl.*not sent yet'):
+        export(city, 'second.jsonl')
+    assert place('city:res:c#0', **work) == 'Pc0'  # neither: both may be sent
+    export(city, 'second.jsonl')
+    assert first.exists()
+
+
+def test_an_unsent_overlap_is_refused_beside_a_sent_file_too(city, monkeypatch):
+    fake_post(monkeypatch)
+    pilot = send_pilot(city)
+    export(city, 'full.jsonl', ('--sent', pilot))
+    with pytest.raises(SystemExit, match='full.jsonl.*not sent yet'):
+        export(city, 'third.jsonl', ('--sent', pilot))
+    assert not (city.tmp / 'third.jsonl').exists()
+
+
+def test_a_look_at_export_needs_no_word_about_sends_and_is_kept_in_the_history(city, monkeypatch):
+    fake_post(monkeypatch)
+    pilot = send_pilot(city)
+    for n in range(4):
+        look_at(city, f'look{n}.jsonl')
+    assert [Path(x['output']['path']).name for x in export_record(city)['earlier']] == [
+        'pilot.jsonl', 'look0.jsonl', 'look1.jsonl', 'look2.jsonl']
+    with pytest.raises(SystemExit, match='already sent from .*pilot.jsonl'):
+        export(city, 'full.jsonl')
+
+
+def test_a_path_through_a_link_is_the_same_file(city, monkeypatch):
+    """export.json used to keep the path as typed."""
+    fake_post(monkeypatch)
+    real, link = city.tmp / 'real', city.tmp / 'link'
+    real.mkdir()
+    link.symlink_to(real)
+    run_place(city, ('labels', 1))
+    pilot = export(city, link / 'pilot.jsonl')
+
+    def as_typed():
+        rec = export_record(city)
+        rec['output']['path'] = str(pilot)
+        (city.build / 'export.json').write_text(json.dumps(rec))
+    as_typed()
+    export(city, real / 'pilot.jsonl')             # itself, not a second file
+    as_typed()
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    run_place(city)
+    for name in (link / 'pilot.jsonl', real / 'pilot.jsonl'):
+        export(city, 'full.jsonl', ('--sent', name))
+
+
+def test_every_sent_corner_of_a_panorama_is_read_and_the_counts_are_not_swapped(city, monkeypatch, capsys):
+    """Both corners of a were sent on Pa0; now both would go on Pa1. c shares nothing."""
+    fake_post(monkeypatch)
+    order = city.tmp / 'order.csv'
+    order.write_text('order,key\n1,city:res:a#0\n2,city:res:a#1\n')
+    run_place(city, ('order', str(order)))
+    pilot = export(city, 'pilot.jsonl')
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    paint(city.store / 'Pa' / 'Pa0.jpg', camera(225.0), lambda e, n: np.zeros(np.shape(e)))
+    run_place(city, ('work', str(city.tmp / 'work2')))
+    capsys.readouterr()
+    full = export(city, 'full.jsonl', ('--sent', pilot))
+    assert [x['pano']['panorama_id'] for x in ci.read_jsonl(full)] == ['Pc0']
+    said = capsys.readouterr().out
+    assert '2 corner(s) left out: already sent' in said and 'never sent' not in said
+
+
+def test_a_send_that_saved_nothing_is_not_a_send(city, monkeypatch):
+    """send_to_ps.py writes "1?" in the sidecar before it posts line 1, and takes it out only when
+    the server surely saved nothing. So an empty sidecar says no; a "1?" says maybe."""
+    held = []
+
+    def failed(payload, url, key=None):
+        held.append((city.tmp / 'pilot.jsonl.submitted').read_text())
+        return None
+    run_place(city, ('labels', 1))
+    pilot = export(city, 'pilot.jsonl')
+    monkeypatch.setattr(send_to_ps, 'send_to_project_sidewalk', failed)
+    send_to_ps.process_jsonl_file(str(pilot), URL)
+    sidecar = city.tmp / 'pilot.jsonl.submitted'
+    assert held == ['1?\n'] and sidecar.read_bytes() == b''
+    export(city, 'pilot.jsonl')
+    with pytest.raises(SystemExit, match='no sign that it was sent'):
+        export(city, 'full.jsonl', ('--sent', pilot))
+    sidecar.write_text('1?\n')
+    with pytest.raises(SystemExit, match='not overwritten'):
+        export(city, 'pilot.jsonl')
+
+
+def test_a_sent_file_that_is_gone_must_come_back(city, monkeypatch):
+    fake_post(monkeypatch)
+    pilot = send_pilot(city)
+    pilot.unlink()
+    with pytest.raises(SystemExit, match='already sent from .*pilot.jsonl'):
+        export(city, 'full.jsonl')
+    with pytest.raises(SystemExit, match='was sent, but the file is gone.*[Rr]estore'):
+        export(city, 'full.jsonl', ('--sent', pilot))
 
 
 @pytest.mark.parametrize('left', ['.submitted', '.submitted.staging', '.submission.json',
-                                  '.type-NoCurbRamp.submitted', '.type-NoCurbRamp.submitted.staging'])
+                                  '.type-NoCurbRamp.submitted', '.type-NoCurbRamp.submitted.staging',
+                                  '.band-0.3-0.55.submitted.staging'])
 def test_any_trace_of_a_send_counts(city, monkeypatch, left):
     """Each file send_to_ps.py writes, and a sidecar renamed as its docs say, on its own."""
     fake_post(monkeypatch)
@@ -705,6 +824,7 @@ def test_a_sent_file_must_exist_and_have_been_sent(city):
         with pytest.raises(SystemExit, match=why):
             export(city, 'full.jsonl', ('--sent', path))
     assert not (city.tmp / 'full.jsonl').exists()
+    never.unlink()
     export(city, 'full.jsonl')                    # nothing was sent, so this is allowed
 
 
@@ -763,8 +883,11 @@ def test_only_labels_that_go_out_as_missing_ramps_need_a_placement(tmp_path):
                          'detections': [dict(placed, placement=None)]}, False),
                        # No label_types: the whole line goes out as its line-level type.
                        ({'label_type': 'NoCurbRamp', 'detections': [{}]}, False),
-                       ({'label_type': 'NoCurbRamp', 'detections': [ramp]}, False)):
-        path.write_text('not json\n\n' + json.dumps(record) + '\n')
+                       ({'label_type': 'NoCurbRamp', 'detections': [ramp]}, False),
+                       ({'label_types': [], 'detections': [bare]}, False)):
+        # Last, a good line: every line counts, not only the last.
+        path.write_text('not json\n\n' + json.dumps(record) + '\n' + json.dumps(
+            {'label_types': ['NoCurbRamp'], 'label_type': 'NoCurbRamp', 'detections': [placed]}) + '\n')
         if ok:
             send_to_ps.check_missing_ramps_placed(path)
         else:

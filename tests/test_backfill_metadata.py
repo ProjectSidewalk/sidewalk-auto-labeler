@@ -203,6 +203,18 @@ def test_pose_refuses_a_file_with_only_a_resume_sidecar(monkeypatch, tmp_path, s
     assert jsonl.read_bytes() == before
 
 
+def test_only_the_files_own_campaign_state_is_its_artifacts(tmp_path):
+    own = ["r.jsonl.submission.json", "r.jsonl.submitted", "r.jsonl.submitted.staging", "r.jsonl.submitted-old",
+           "r.jsonl.band-0.3-0.55.submitted", "r.jsonl.band-0.3-0.55.submitted.prod",
+           "r.jsonl.type-NoCurbRamp.submitted.prod"]
+    for name in own + ["r.jsonl.submittedX", "r.jsonl.submitted_notes.txt", "r.jsonl.1.submitted",
+                       "r.jsonl.band-0.3-0.55.submitted_notes.txt", "r.jsonl.type-x.jsonl.submitted",
+                       "old.r.jsonl.submitted", "a.submitted.jsonl.band-0.3-0.55.csv"]:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    assert bf.submission_artifacts(tmp_path / "r.jsonl") == sorted(own)
+    assert bf.submission_artifacts(tmp_path / "a.submitted.jsonl") == []
+
+
 def test_pose_refuses_an_out_target_under_a_campaign(monkeypatch, tmp_path):
     """--out onto a file some campaign already holds would change THAT file's hash."""
     jsonl = tmp_path / "results.jsonl"
