@@ -1954,12 +1954,12 @@ def check_missing_ramps_placed(input_file: Path) -> None:
         for line in f:
             try:
                 record = json.loads(line)
-                # Without `label_types` the whole line goes out as its own type (split_record).
-                whole = 'label_types' not in record
-                unplaced += sum(
-                    not d.get('placement') for d in record.get('detections', ())
-                    if ((not whole and d.get('label_type')) or record.get('label_type')) == NO_CURB_RAMP)
-            except (ValueError, AttributeError, TypeError):
+                if 'label_types' in record:
+                    ramps = detections_of_type(record, NO_CURB_RAMP)
+                else:   # the whole line goes out as its own type (split_record)
+                    ramps = record['detections'] if record_types(record) == [NO_CURB_RAMP] else ()
+                unplaced += sum(not d.get('placement') for d in ramps)
+            except (ValueError, AttributeError, KeyError, TypeError):
                 continue  # reported per line by the send loop
     if unplaced:
         raise ValueError(
