@@ -754,14 +754,15 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
   ones included, and the file being named in any server's list. An empty `<file>.submitted` with nothing else
   is not a sign.
 - Corners and panoramas in a `--sent` file are left out, whichever server it went to. So send the file that went
-  to a test server to production as it is (its sidecar put aside), then export the rest. `export.json` lists the corners under `left_out`:
-  those already sent, and those never sent whose panorama already carries a sent label.
+  to a test server to production as it is (its sidecar put aside), then export the rest. `export.json` lists the
+  corners under `left_out`: not residential, already sent, and never sent but on a panorama that already carries
+  a sent label.
 - `export` never overwrites a sent file. It refuses when an earlier placed export that is not sent yet
   shares a corner or a panorama with the new one: send that file first and name it with `--sent`, delete
   it, or export to its name. (Provisional.) Look-at exports (`--unplaced`) are exempt.
 - For files not sent yet it checks only those this folder's `export.json` names, where it names them. So
-  `--nothing-sent` is also your word that no copy of the build folder, and no file moved elsewhere, has labels sent or waiting
-  to be sent.
+  `--nothing-sent` is also your word that no copy of the build folder, and no file moved elsewhere, has labels
+  sent or waiting to be sent.
 - `rank` takes validator-ai's ranked CSV (columns by flag) and drops nothing.
 
 ### Labels on the curb (rule D2) and a pilot file

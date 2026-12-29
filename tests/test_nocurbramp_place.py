@@ -1156,7 +1156,9 @@ def test_an_endpoint_without_a_host_is_refused(city, url):
 
 
 @pytest.mark.parametrize('damage', ['{"corner": "x', 'null\n', '{"pano_id": "Pa0"}\n', '<<<<<<< HEAD\n',
-                                    '{"corner": "x", "pano_id": "P", "results_sha256": "0"}'])
+                                    # whole, but for its newline: more digits may have followed
+                                    '{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "sent_at": null, '
+                                    '"results": "r", "results_sha256": "0"}'])
 def test_a_damaged_list_stops_the_export_and_the_send(city, monkeypatch, damage):
     sent = fake_post(monkeypatch)
     run_place(city)
