@@ -44,7 +44,7 @@ from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE, PR
                        PRECISION_KEY, beyond_range_gate, borders_in_file, decodes_in_file,
                        on_camera_rig, precisions_in_file, ps_pixel, single_border,
                        single_decode)
-from detectors.registry import (CROSSWALK, CURB_RAMP, HOLD_KEY, detections_of_type,
+from detectors.registry import (CROSSWALK, CURB_RAMP, HOLD_KEY, NO_CURB_RAMP, detections_of_type,
                                 dry_run_only_types, provenance_for, ps_label_type,
                                 record_types, spec_for, type_markers)
 
@@ -387,7 +387,7 @@ PS_FAILED_WRITE_MESSAGE = 'Failed to save AI label data.'
 
 
 class OutcomeUnknown(Exception):
-    """No attempt at a POST got a clear answer, so PS may have saved it."""
+    """An attempt at a POST may have been saved, and no later one settled whether it was."""
 
 
 class LiveLabelsConflict(ValueError):
@@ -472,9 +472,10 @@ def send_to_project_sidewalk(
         saved, and the 409 is how the retry finds out. When the 409 names this pano and type
         and exactly as many labels as we sent, the 409 response is returned as a success
         (landed_on_earlier_attempt), so the line reaches the sidecar. (requests.Response is
-        falsy for a 4xx: test the result with ``is not None``.) Any other 409 raises
-        LiveLabelsConflict: nothing was written, and resending with PS's ``overwrite`` flag
-        would retire the live labels, so this never sets it.
+        falsy for a 4xx: test the result with ``is not None``.) A 409 that does not match after
+        such an attempt raises OutcomeUnknown: the retry wrote nothing, but the live labels may
+        be the earlier attempt's. Any other 409 raises LiveLabelsConflict: nothing was written.
+        Resending with PS's ``overwrite`` flag would retire the live labels, so this never sets it.
         A band's caller must not trust the returned 409 (process_jsonl_file does not): the
         pano's base labels alone can match the count sent.
     """
@@ -513,6 +514,13 @@ def send_to_project_sidewalk(
                     and landed_on_earlier_attempt(response, payload)):
                 return response   # the caller says what it makes of it
 
+            if response.status_code == 409 and unclear_attempt:
+                raise OutcomeUnknown(
+                    "an attempt got no clear answer, and PS refused the retry (HTTP 409): the pano "
+                    "holds live AI labels of this type, which may be that attempt's or from "
+                    "elsewhere. If they are from elsewhere, PS will refuse this line again on the "
+                    "next run, which does no harm. Do not resend it with overwrite=true: that "
+                    "retires the live labels")
             if response.status_code == 409:
                 raise LiveLabelsConflict("PS already holds live AI labels of this type on this "
                                          "pano and refused the submission; nothing was written")
@@ -580,7 +588,8 @@ def check_sidecar_settled(sidecar_path: Path, input_file: Path, label_type: str,
                 f"line {number} of {input_file.name} (pano {pano_id}) was being sent when a run "
                 f"stopped, so it may or may not be live ('{odd}' in {sidecar_path}). " + (
                     f"Look for that pano's AI {what} on the server (pano_id in its "
-                    f"/v3/api/rawLabels); other AI labels there don't count. The line sends up to "
+                    f"/v3/api/rawLabels); other AI labels there don't count: compare pano_x and "
+                    f"pano_y with what --dry-run prints for the line. The line sends up to "
                     f"{labels}. If they are there, change '{odd}' to '{number}'; if not, delete "
                     f"it, and the line is sent again. Then re-run." if labels else
                     f"It has no {what} to send, so there is nothing to look for and sending it "
@@ -1942,6 +1951,32 @@ def check_model_provenance(input_file: Path) -> None:
             f"detectors.KNOWN_REVISIONS, then re-run detection into a fresh --name.")
 
 
+def check_missing_ramps_placed(input_file: Path) -> None:
+    """Refuse (ValueError) a file with a NoCurbRamp label that was not placed on the curb (#169).
+
+    scripts/nocurbramp_place.py gives every label it places a `placement` block. A label without
+    one sits where a map says the corner is (corner_labels.py export --unplaced, a file to look at),
+    and a label at the wrong spot cannot be taken back. No flag overrides this.
+    """
+    unplaced = 0
+    with open(input_file, 'r', encoding='utf-8') as f:
+        for line in f:
+            try:
+                record = json.loads(line)
+                if 'label_types' in record:
+                    ramps = detections_of_type(record, NO_CURB_RAMP)
+                else:   # the whole line goes out as its own type (split_record)
+                    ramps = record['detections'] if record_types(record) == [NO_CURB_RAMP] else ()
+                unplaced += sum(not d.get('placement') for d in ramps)
+            except (ValueError, AttributeError, KeyError, TypeError):
+                continue  # reported per line by the send loop
+    if unplaced:
+        raise ValueError(
+            f"{input_file.name} holds {unplaced} missing-ramp label(s) that were not placed on the "
+            f"curb (no `placement`), so they sit at the map's point. Run "
+            f"scripts/nocurbramp_place.py and export proposals.placed.jsonl; no flag overrides this.")
+
+
 def check_position_state(input_file: Path, digest: str) -> Optional[Dict[str, Any]]:
     """Refuse (ValueError) to submit a Mapillary file whose pano-position check is missing,
     stale or flagged; return the check otherwise (None for a non-Mapillary file).
@@ -2845,6 +2880,14 @@ def process_jsonl_file(
     # A record of unknown provenance can never land (issue #39); say so before sending any.
     if not dry_run:
         check_model_provenance(input_file)
+
+    # A missing-ramp label must be on the curb, not at the map's point (#169).
+    try:
+        check_missing_ramps_placed(input_file)
+    except ValueError as e:
+        if not dry_run:
+            raise
+        print(f"NOTE (dry run, placement): a real run would REFUSE: {e}")
 
     # A run rebuilt from the pano store holds the city's live labels (issue #56). Dry runs
     # are exempt; the override downgrades the refusal to a warning. A store-built file with

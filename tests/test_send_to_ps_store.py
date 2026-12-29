@@ -87,9 +87,13 @@ def _typed_store_record(pid, types):
     meta = {"panoId": pid, "width": 64, "height": 32, "lat": 45.6, "lng": -122.5,
             "cameraHeading": 12.5, "cameraPitch": 1.0, "captureDate": "2023-05"}
     pmap = {t: (make_provenance() if t == "CurbRamp" else dict(NCR_MODEL)) for t in types}
-    return main.build_output_line(
+    line = main.build_output_line(
         {"pano_id": pid, "pano": dfs.pano_record_from_ps(pid, meta), "label_types": types,
          "detections": [(0.5, 0.25, 0.9, t) for t in types]}, pmap)
+    for d in line["detections"]:
+        if d.get("label_type") == NCR:
+            d["placement"] = {"rule": "D2"}    # as corner_labels.py export writes it
+    return line
 
 
 def test_a_no_curb_ramp_only_store_file_passes_and_is_recorded(tmp_path, monkeypatch, ncr_spec):

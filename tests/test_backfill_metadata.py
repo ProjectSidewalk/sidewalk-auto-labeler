@@ -188,7 +188,8 @@ def test_pose_already_set_gains_the_missing_provenance_key():
 @pytest.mark.parametrize("sidecar", ["results.jsonl.submitted",
                                      "results.jsonl.submitted.laurens-prod",
                                      "results.jsonl.band-0.3-0.55.submitted",
-                                     "results.jsonl.type-CurbRamp.submitted"])
+                                     "results.jsonl.type-CurbRamp.submitted",
+                                     "results.jsonl.type-CurbRamp.submitted.staging"])
 def test_pose_refuses_a_file_with_only_a_resume_sidecar(monkeypatch, tmp_path, sidecar):
     """A sidecar with no record beside it (a campaign begun before records existed, a
     moved-aside copy, a band) still numbers this file's lines, so it guards the file too."""
@@ -200,6 +201,18 @@ def test_pose_refuses_a_file_with_only_a_resume_sidecar(monkeypatch, tmp_path, s
     with pytest.raises(SystemExit, match="campaign state"):
         _pose_run(monkeypatch, jsonl)
     assert jsonl.read_bytes() == before
+
+
+def test_only_the_files_own_campaign_state_is_its_artifacts(tmp_path):
+    own = ["r.jsonl.submission.json", "r.jsonl.submitted", "r.jsonl.submitted.staging", "r.jsonl.submitted-old",
+           "r.jsonl.band-0.3-0.55.submitted", "r.jsonl.band-0.3-0.55.submitted.prod",
+           "r.jsonl.type-NoCurbRamp.submitted.prod"]
+    for name in own + ["r.jsonl.submittedX", "r.jsonl.submitted_notes.txt", "r.jsonl.1.submitted",
+                       "r.jsonl.band-0.3-0.55.submitted_notes.txt", "r.jsonl.type-x.jsonl.submitted",
+                       "old.r.jsonl.submitted", "a.submitted.jsonl.band-0.3-0.55.csv"]:
+        (tmp_path / name).write_text("", encoding="utf-8")
+    assert bf.submission_artifacts(tmp_path / "r.jsonl") == sorted(own)
+    assert bf.submission_artifacts(tmp_path / "a.submitted.jsonl") == []
 
 
 def test_pose_refuses_an_out_target_under_a_campaign(monkeypatch, tmp_path):

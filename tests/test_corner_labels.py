@@ -423,7 +423,7 @@ def test_build_export_and_dry_run_end_to_end(tmp_path):
     build['tool']['dirty'] = False
     (out / 'build.json').write_text(json.dumps(build), encoding='utf-8')
     with redirect_stdout(io.StringIO()):
-        cl.main(['export', '--dir', str(out)])
+        cl.main(['export', '--dir', str(out), '--unplaced'])
     lines = ci.read_jsonl(out / 'results.jsonl')
     assert len(lines) == 1 and len(lines[0]['detections']) == 2
     assert send_to_ps.file_label_types(out / 'results.jsonl') == ['NoCurbRamp']
@@ -437,7 +437,7 @@ def test_build_export_and_dry_run_end_to_end(tmp_path):
     with open(out / 'proposals.jsonl', 'a', encoding='utf-8') as f:
         f.write('{}\n')
     with pytest.raises(SystemExit, match='rebuild'):
-        cl.main(['export', '--dir', str(out)])
+        cl.main(['export', '--dir', str(out), '--unplaced'])
 
 
 def test_build_refuses_a_range_past_the_table():
@@ -512,7 +512,7 @@ def test_export_takes_the_pano_block_from_the_proposals_run(tmp_path):
                       'extra:runB:results': runs['runB'] / 'results.jsonl'},
                 out / 'proposals.jsonl')
     with redirect_stdout(io.StringIO()):
-        cl.main(['export', '--dir', str(out)])
+        cl.main(['export', '--dir', str(out), '--unplaced'])
     line = ci.read_jsonl(out / 'results.jsonl')[0]
     assert line['pano']['width'] == 16384
     payload = send_to_ps.split_record(line)[0][1]
@@ -524,7 +524,7 @@ def test_export_takes_the_pano_block_from_the_proposals_run(tmp_path):
     _write_jsonl(out / 'proposals.jsonl', [prop])
     _fake_build(out, {'results': runs['runA'] / 'results.jsonl'}, out / 'proposals.jsonl')
     with pytest.raises(SystemExit, match="runC"):
-        cl.main(['export', '--dir', str(out)])
+        cl.main(['export', '--dir', str(out), '--unplaced'])
 
 
 def test_rank_then_export_ranked_and_the_mismatch_refusal(tmp_path):
@@ -540,7 +540,7 @@ def test_rank_then_export_ranked_and_the_mismatch_refusal(tmp_path):
                                     encoding='utf-8')
     with redirect_stdout(io.StringIO()):
         cl.main(['rank', '--dir', str(out), '--ranked-csv', str(tmp_path / 'r.csv')])
-        cl.main(['export', '--dir', str(out), '--proposals',
+        cl.main(['export', '--dir', str(out), '--unplaced', '--proposals',
                  str(out / 'proposals.ranked.jsonl')])
     rank = json.loads((out / 'rank.json').read_text(encoding='utf-8'))
     assert (rank['matched'], rank['unmatched']) == (1, 1)
@@ -551,7 +551,7 @@ def test_rank_then_export_ranked_and_the_mismatch_refusal(tmp_path):
     _write_jsonl(out / 'proposals.jsonl', props[:1])
     _fake_build(out, {'results': runs['runA'] / 'results.jsonl'}, out / 'proposals.jsonl')
     with pytest.raises(SystemExit, match='ranks other proposals'):
-        cl.main(['export', '--dir', str(out), '--proposals',
+        cl.main(['export', '--dir', str(out), '--unplaced', '--proposals',
                  str(out / 'proposals.ranked.jsonl')])
     # and an edited ranked file is refused by its own hash
     rank_ok = dict(rank, proposals_sha256=ci.sha256_file(out / 'proposals.jsonl'))
@@ -559,7 +559,7 @@ def test_rank_then_export_ranked_and_the_mismatch_refusal(tmp_path):
     with open(out / 'proposals.ranked.jsonl', 'a', encoding='utf-8') as f:
         f.write('{}\n')
     with pytest.raises(SystemExit, match='rebuild'):
-        cl.main(['export', '--dir', str(out), '--proposals',
+        cl.main(['export', '--dir', str(out), '--unplaced', '--proposals',
                  str(out / 'proposals.ranked.jsonl')])
 
 

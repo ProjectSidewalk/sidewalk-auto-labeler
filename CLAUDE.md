@@ -422,7 +422,8 @@ It POSTs each record to `/ai/submitLabelsOnPano`. On the way it applies these tr
 
 **Submission guards.** PS (v11.19.0+, SW#5382) answers **409** when the pano already holds live AI
 labels of the type; nothing is written. The sender counts it as sent only after an attempt that
-may have been saved, if pano, type and label count all match. **Bands therefore don't work
+may have been saved, if pano, type and label count all match; if they don't, the line stays `12?`
+and the run stops. **Bands therefore don't work
 on a current server** and are refused; never resend one with `overwrite: true`, which retires the
 base labels.
 

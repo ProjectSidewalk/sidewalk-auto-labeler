@@ -624,7 +624,9 @@ time can both count zero live labels, and then both are inserted.
 no clear answer (read timeout, dropped connection, a proxy's 5xx; not a connection never made
 (connect timeout, refused, failed name lookup, to PS or to a proxy), nor a TLS error, nor PS's own
 500, which keeps nothing) and the body matches the pano, type and label count just sent:
-that attempt is taken as saved. Any other 409 is an error for that line. A band never uses that rule, because the pano's base labels alone can match the count. A **band** adds
+that attempt is taken as saved. A 409 that does not match after such an attempt settles nothing: the
+live labels may be that attempt's, so the line stays marked `12?` and the run stops (below). Any
+other 409 is an error for that line. A band never uses that rule, because the pano's base labels alone can match the count. A **band** adds
 labels to panos that already hold some, so the server would refuse it pano by pano. It is refused
 here before the first POST, and under `--allow-band-old-server` the first 409 stops the run.
 PS's `overwrite: true` retires the pano's live labels before inserting, so a band sent that way would delete the higher-confidence labels it was meant to sit beside. The labeler never
@@ -665,15 +667,15 @@ synced to disk (`append_to_sidecar`; written as `???` first, so that no part of 
 reads as a number). The POST then has one of three outcomes:
 
 - saved: the `?` is overwritten with a newline, which needs no new space (`settle`);
-- certainly not saved (a 4xx, PS's own failed-write 500, a connection that was never made): the
+- certainly not saved (a 4xx with no unclear attempt before it, PS's own failed-write 500, a connection that was never made): the
   mark is removed and the run goes on;
-- unknown (`OutcomeUnknown`: no attempt was answered clearly and one may have been saved; or any
-  other error): the mark stays and the run stops. So a server outage in the middle of a POST
+- unknown (`OutcomeUnknown`: an attempt may have been saved and no later answer settled it, a 409
+  that does not match included; or any other error): the mark stays and the run stops. So a server outage in the middle of a POST
   stops the run; a server that refuses every connection does not.
 
 Not covered: a server older than v11.19.0 can still get a pano twice inside one send, when an
 attempt is saved, its answer is lost, and the retry is saved too. A newer one answers the retry
-with a 409, which is read as saved.
+with a 409, which is read as saved if it matches and otherwise leaves the mark.
 
 A full disk therefore stops the run before anything is sent, and after a failed write, a kill,
 a Ctrl-C or an unknown outcome the mark names the one line that may be live.
