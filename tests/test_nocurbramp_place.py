@@ -650,6 +650,17 @@ def test_two_unsent_exports_never_hold_the_same_labels(city, monkeypatch):
     assert len(sent) == 1
 
 
+def test_the_last_export_to_a_name_says_whether_it_can_be_sent(city):
+    run_place(city)
+    export(city, 'a.jsonl')
+    look_at(city, 'a.jsonl')                       # placed, then only to look at
+    look_at(city, 'b.jsonl')
+    export(city, 'b.jsonl')                        # only to look at, then placed
+    with pytest.raises(SystemExit) as e:
+        export(city, 'c.jsonl')
+    assert 'b.jsonl' in str(e.value) and 'a.jsonl' not in str(e.value)
+
+
 def test_a_corner_alone_or_a_panorama_alone_is_an_overlap(city):
     """a#0 on Pa0, then on Pa1: no panorama repeats, so the server could not notice either."""
     order = city.tmp / 'order.csv'
@@ -881,6 +892,8 @@ def test_only_labels_that_go_out_as_missing_ramps_need_a_placement(tmp_path):
                          'detections': [ramp, bare]}, False),
                        ({'label_types': ['NoCurbRamp'], 'label_type': 'NoCurbRamp',
                          'detections': [dict(placed, placement=None)]}, False),
+                       ({'label_types': ['NoCurbRamp'], 'label_type': 'NoCurbRamp',
+                         'detections': [placed, bare]}, False),
                        # No label_types: the whole line goes out as its line-level type.
                        ({'label_type': 'NoCurbRamp', 'detections': [{}]}, False),
                        ({'label_type': 'NoCurbRamp', 'detections': [ramp]}, False),

@@ -1049,14 +1049,15 @@ def unnamed_sends(history, sent):
 
 def unsent_overlaps(history, out, proposals):
     """Files of earlier exports that could still be sent and share a corner or a pano with these
-    proposals. The last export to a path is what the path holds; a look-at one cannot be sent."""
+    proposals. The last export to a path is what the path holds; a look-at one cannot be sent. A
+    sent one shares nothing: it is named with --sent by now, and what it holds is left out."""
     panos = {p['pano']['pano_id'] for p in proposals}
     corners = {p['key'] for p in proposals}
     latest = {recorded_path(rec['output']['path']): rec for rec in history}
     found = []
     for path, rec in latest.items():
         if (rec['proposals']['path'] != 'proposals.placed.jsonl' or path == out
-                or not path.is_file() or was_sent(path)):
+                or not path.is_file()):
             continue
         its_panos, its_corners = panos_and_corners(path)
         if panos & its_panos or corners & its_corners:
@@ -1091,8 +1092,8 @@ def cmd_export(args):
     out = (Path(args.out) if args.out else d / 'results.jsonl').resolve()
     sent = [Path(x).resolve() for x in args.sent]
     if was_sent(out):
-        raise SystemExit(f'{out} was sent, so it is not overwritten: it is the only record of what '
-                         f'is live. Give another --out')
+        raise SystemExit(f'{out} was sent, or may have been, so it is not overwritten: it is the only '
+                         f'record of what is live. Give another --out')
     history = export_history(d / 'export.json')
     missed = unnamed_sends(history, sent) if placement else []
     if missed:
