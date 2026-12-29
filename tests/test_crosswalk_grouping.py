@@ -263,7 +263,7 @@ def test_a_run_without_one_known_cut_off_is_refused(town, monkeypatch):
     path = town()
     _by(path, NEWER)
     _paint(path)
-    with pytest.raises(ValueError, match='no confidence cut-off is known for rampnet-crosswalk@bbb'):
+    with pytest.raises(ValueError, match=r'no confidence cut-off is known for rampnet-crosswalk@bbb.*sha256:b{64}'):
         cg.build(path, allow_source=True)
     monkeypatch.setitem(ck.KNOWN_CHECKPOINTS, NEWER, {'label_type': 'Crosswalk', 'cut_off': 0.23})
     _by(path, XW_PROV['model_revision'][7:], only={2})
@@ -884,6 +884,12 @@ BAD_SIDECARS = {
 }
 
 
+for kind, types in (('not a mapping', '3'), ('a count that is a list', '{"Crosswalk": {"submitted_lines": [1]}}')):
+    BAD_SIDECARS[f'types: {kind}'] = lambda at, types=types: (
+        (at / 'x.jsonl.type-Crosswalk.submitted').write_text('1\n'), (at / 'x.jsonl.submission.json').write_text(
+            '{"endpoints": {"https://other.example/x": {"submitted_lines": 1, "types": %s}}}' % types))
+
+
 @pytest.mark.parametrize('bad', BAD_SIDECARS)
 def test_a_bad_neighbour_is_one_problem_in_the_list(town, server, tmp_path, capsys, bad):
     """It neither crashes the send nor hides the campaigns around it, so the override is informed."""
@@ -903,13 +909,40 @@ def test_a_bad_neighbour_is_one_problem_in_the_list(town, server, tmp_path, caps
     _send(town('new'), dry_run=True)                              # and without the flag
 
 
-def test_a_grouped_campaign_is_seen_in_a_record_damaged_elsewhere(town, server):
+DAMAGED = [{'submitted_lines': 1, 'types': 3}, 3, None, []]
+
+
+@pytest.mark.parametrize('damaged', DAMAGED)
+@pytest.mark.parametrize('first', [True, False])
+def test_a_grouped_campaign_is_seen_in_a_record_damaged_elsewhere(town, server, damaged, first):
+    """Each entry is judged on its own, so a bad one hides no other, before it or after."""
     one, two = town('one'), town('two')
     _send(one, **GROUPED)
-    record = _record(one)
-    record['endpoints']['https://zzz.example/x'] = {'submitted_lines': 1, 'types': 3}
+    record, bad = _record(one), {'https://aaa.example/x': damaged}
+    record['endpoints'] = {**bad, **record['endpoints']} if first else {**record['endpoints'], **bad}
     Path(f'{one}.submission.json').write_text(json.dumps(record))
+    live = list(server.live)
     _refused(two, 'sent as one label per crosswalk')
+    _refused(two, 'sent as one label per crosswalk.*cannot be read in full', **GROUPED)
+    assert server.live == live
+
+
+def test_another_servers_damaged_entry_does_not_stop_an_ungrouped_send(town, server):
+    """As on main. Grouped, the send says that the file's own record cannot be read."""
+    path = town()
+    Path(f'{path}.submission.json').write_text(json.dumps({
+        'label_types': ['Crosswalk'], 'endpoints': {'https://aaa.example/x': DAMAGED[0]}}))
+    _refused(path, 'xw/results.jsonl.submission.json cannot be read', **GROUPED)
+    _send(path)
+    assert len(server.live) == 18
+
+
+def test_lines_counted_for_another_address_of_the_host_do_not_count_here(town, server):
+    path = town()
+    send_to_ps.process_jsonl_file(str(path), PROD.replace('https', 'http'), limit=2)
+    live = list(server.live)
+    _refused(path, 'does not say how any went to https://ps', ignore_guard=True)
+    assert server.live == live
 
 
 @pytest.mark.parametrize('flag, name', [('--one-per-crossing', 'one_per_crossing'),
@@ -997,10 +1030,23 @@ def test_a_malformed_grouped_file_is_refused_by_name(town, text):
     path = town()
     grouped = gate.gate_path_for(path, grouped=True)
     grouped.write_text(text)
-    with pytest.raises(SystemExit, match='crosswalk_grouped_gate.json is malformed .*git'):
+    with pytest.raises(SystemExit, match='crosswalk_grouped_gate.json is malformed or unreadable .*git'):
         cg.main([str(path), '--allow-source'])
     _refused(path, 'crosswalk_grouped_gate.json', **GROUPED)
     assert grouped.read_text() == text
+
+
+def test_a_grouped_file_that_is_a_folder_or_lost_its_panos_is_refused_by_name(town):
+    path = town()
+    grouped = gate.gate_path_for(path, grouped=True)
+    doc = json.loads(grouped.read_text())
+    grouped.write_text(json.dumps({**doc, 'panos': []}))
+    with pytest.raises(ValueError, match='crosswalk_grouped_gate.json is malformed or unreadable .*git'):
+        cg.build(path, allow_source=True)
+    grouped.unlink()
+    grouped.mkdir()
+    with pytest.raises(ValueError, match='crosswalk_grouped_gate.json is malformed or unreadable .*git'):
+        cg.build(path, allow_source=True)
 
 
 @pytest.mark.parametrize('state', ['unreadable', 'missing'])

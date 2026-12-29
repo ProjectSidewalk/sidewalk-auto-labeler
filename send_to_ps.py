@@ -2297,6 +2297,35 @@ def crosswalk_entry(state: Dict[str, Any], multi_type: bool) -> Dict[str, Any]:
     return ((state.get('types') or {}).get(CROSSWALK) if multi_type else state) or {}
 
 
+# What reading a damaged record or sidecar can raise.
+UNREADABLE = (OSError, ValueError, LookupError, AttributeError, TypeError)
+
+
+def crosswalk_campaigns(record: Any, host: str) -> tuple:
+    """([(url, whether it was grouped)] of the Crosswalk campaigns a submission record holds for this
+    host, whether a part of the record cannot be read). Each entry is judged on its own, so a damaged
+    one hides no other."""
+    try:
+        entries = list(record['endpoints'].items())
+    except UNREADABLE:
+        return [], True
+    try:
+        crosswalk, damaged = CROSSWALK in record_label_types(record), False
+    except UNREADABLE:
+        crosswalk, damaged = True, True
+    found = []
+    for url, state in entries:
+        try:
+            entry = crosswalk_entry(state, 'types' in state)
+            if (is_grouped(entry) or crosswalk and entry.get('submitted_lines')) and (
+                    curb_ramp_model_guard.host_of(url) == host):
+                found.append((url, is_grouped(entry)))
+            int(state['submitted_lines'])
+        except UNREADABLE:
+            damaged = True
+    return found, damaged
+
+
 def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, Any],
                        endpoint_url: str, grouped: bool, lines_sent: bool) -> None:
     """Refuse (ValueError, which no option overrides) to mix grouped (one label per crosswalk, issue
@@ -2304,20 +2333,16 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
     entry for exactly this endpoint; `lines_sent`, whether its sidecar holds any line."""
     endpoint, host = canonical_endpoint(endpoint_url), curb_ramp_model_guard.host_of(endpoint_url)
     record_path = submission_record_path(str(input_file))
-    if CROSSWALK in record_label_types(record):
-        for url, state in record['endpoints'].items():
-            entry = crosswalk_entry(state, 'types' in state)
-            if (is_grouped(entry) != grouped
-                    and (is_grouped(entry) or entry.get('submitted_lines'))
-                    and curb_ramp_model_guard.host_of(url) == host):
-                raise ValueError(
-                    f"{record_path} records a Crosswalk campaign of this file to {url}, sent "
-                    f"{'with' if is_grouped(entry) else 'without'} --one-per-crossing. This send is "
-                    f"{'with' if grouped else 'without'} it and goes to the same host, {host}, so it "
-                    f"would label crosswalks twice. Finish that campaign the way it started, with "
-                    f"that URL. A server is its host name here: the scheme, the port and the case of "
-                    f"the letters do not count, so two servers on one machine are one. No option "
-                    f"overrides this.")
+    for url, was_grouped in crosswalk_campaigns(record, host)[0]:
+        if was_grouped != grouped:
+            raise ValueError(
+                f"{record_path} records a Crosswalk campaign of this file to {url}, sent "
+                f"{'with' if was_grouped else 'without'} --one-per-crossing. This send is "
+                f"{'with' if grouped else 'without'} it and goes to the same host, {host}, so it "
+                f"would label crosswalks twice. Finish that campaign the way it started, with "
+                f"that URL. A server is its host name here: the scheme, the port and the case of "
+                f"the letters do not count, so two servers on one machine are one. No option "
+                f"overrides this.")
     if not lines_sent or is_grouped(own):
         return
     if grouped:
@@ -2360,7 +2385,7 @@ def unrecorded_sidecars(input_file: Path) -> list:
             found.append(f"{path} holds sent lines that no submission record counts: if that send is "
                          f"still running, wait; if it was killed, finish it; if the sidecar was "
                          f"renamed aside, give it a name that does not end in .submitted")
-        except (OSError, ValueError, AttributeError, TypeError) as e:
+        except UNREADABLE as e:
             found.append(f"{path} cannot be read as a sidecar ({e}), so what it sent is unknown: "
                          f"repair it, or, if it is not one, rename it")
     return found
@@ -2409,18 +2434,18 @@ def check_one_per_crossing(input_file: Path, endpoint_url: str, grouped: bool) -
     problems = []
     for path in guard.files_near(input_file, '.submission.json'):
         try:
-            other = load_submission_record(path)
-            for url, state in other['endpoints'].items():
-                entry = crosswalk_entry(state, 'types' in state)
-                # This file's own entry for this endpoint is the business of the same-file checks.
-                if (CROSSWALK in record_label_types(other) and guard.host_of(url) == host
-                        and (url != endpoint or guard.identity(path) != own)
-                        and (is_grouped(entry) or grouped and entry.get('submitted_lines'))):
-                    how = 'as one label per crosswalk' if is_grouped(entry) else 'ungrouped'
-                    problems.append(f"{path} records a Crosswalk campaign to {url}, sent {how}")
-        except (OSError, ValueError, KeyError, AttributeError, TypeError):   # KeyError: a link to nothing
-            if grouped:
-                problems.append(f"{path} cannot be read, so what it sent is unknown: repair it")
+            record = json.loads(path.read_text(encoding='utf-8'))
+        except UNREADABLE:
+            record = None
+        campaigns, damaged = crosswalk_campaigns(record, host)
+        for url, was_grouped in campaigns:
+            # This file's own entry for this endpoint is the business of the same-file checks.
+            if (was_grouped or grouped) and (url != endpoint or guard.identity(path) != own):
+                how = 'as one label per crosswalk' if was_grouped else 'ungrouped'
+                problems.append(f"{path} records a Crosswalk campaign to {url}, sent {how}")
+        if damaged and grouped:
+            problems.append(f"{path} cannot be read{' in full' if campaigns else ''}, so what it sent "
+                            f"is unknown: repair it")
     if grouped:
         problems += unrecorded_sidecars(input_file)
     if problems:
