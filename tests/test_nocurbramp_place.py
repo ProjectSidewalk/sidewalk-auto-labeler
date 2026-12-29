@@ -4,8 +4,11 @@ network, no torch: the panoramas are painted one grey per class and the segmente
 import csv
 import json
 import math
+import re
 import shutil
 import subprocess
+import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -249,7 +252,7 @@ def city(tmp_path, monkeypatch):
     Panos Pa0, Pa1 (older), Pb0, Pc0. b's only pano shows no curb."""
     monkeypatch.setattr(npl, 'SOURCE_W', 2048)
     monkeypatch.setattr(cl, 'tool_version', lambda: {'file': 'x', 'git_sha': 'b' * 40, 'dirty': False})
-    monkeypatch.setattr(cl, 'send_record_is_tracked', lambda out: True)
+    monkeypatch.setattr(sent_corners, 'git_keeps', lambda path: True)
     GreyReader.calls = 0
     run, store, records, units = tmp_path / 'run', tmp_path / 'store', [], []
     for k, (name, heading) in enumerate((('a', 225.0), ('b', 0.0), ('c', 90.0))):
@@ -582,7 +585,7 @@ def test_a_full_export_after_a_pilot_leaves_out_what_was_sent(city, monkeypatch,
     full = export(city, 'full.jsonl', ('--sent', pilot))
     # Pa0 carried a#0 in the pilot, so a#1 cannot go on it: never sent, and listed as such.
     assert export_record(city)['left_out'] == {
-        'not_residential': [], 'already_sent': ['city:res:a#0'],
+        'not_residential': [], 'already_sent': ['city:res:a#0'], 'at_a_sent_place': [],
         'never_sent_but_on_a_sent_pano': ['city:res:a#1']}
     said = capsys.readouterr().out
     assert '1 corner(s) left out: already sent' in said
@@ -604,7 +607,8 @@ def test_a_sent_corner_is_left_out_on_another_panorama_too(city, monkeypatch):
     assert {(x['pano']['panorama_id'], d['corner']) for x in lines for d in x['detections']} == {
         ('Pa1', 'city:res:a#1'), ('Pc0', 'city:res:c#0')}
     assert export_record(city)['left_out'] == {
-        'not_residential': [], 'already_sent': ['city:res:a#0'], 'never_sent_but_on_a_sent_pano': []}
+        'not_residential': [], 'already_sent': ['city:res:a#0'], 'at_a_sent_place': [],
+        'never_sent_but_on_a_sent_pano': []}
 
 
 def test_an_export_of_placed_labels_must_say_what_was_sent(city, monkeypatch):
@@ -982,7 +986,7 @@ def test_a_rebuild_never_exports_a_sent_corner_again(city, monkeypatch, capsys):
     assert (row['corner'], row['pano_id'], row['lat'], row['lng']) == (
         'city:res:a#0', 'Pa0', placed['placement']['lat'], placed['placement']['lng'])
     assert row['results'] == 'pilot.jsonl' and row['results_sha256'] == ci.sha256_file(city.tmp / 'pilot.jsonl')
-    assert row['sent_at'].startswith('20')
+    assert re.fullmatch(r'20\d\d-\d\d-\d\dT\d\d:\d\d:\d\dZ', row['sent_at'])
 
     again = build_in(city, 'build2')
     hide_pa0(again)
@@ -1072,7 +1076,7 @@ def test_nothing_is_posted_when_the_list_cannot_be_written(city, monkeypatch):
     def full_disk(path, rows):
         raise OSError('No space left on device')
     monkeypatch.setattr(sent_corners, 'append', full_disk)
-    with pytest.raises(ValueError, match='Line 1 was NOT sent.*ps.example.jsonl.*No space left'):
+    with pytest.raises(ValueError, match='Line 1 was NOT sent.*ps.example.jsonl.*No space left.*Free the disk'):
         send_to_ps.process_jsonl_file(str(out), URL)
     assert sent == [] and (city.tmp / 'results.jsonl.submitted').read_bytes() == b''
 
@@ -1108,7 +1112,7 @@ def test_two_files_made_before_either_was_sent_do_not_both_go_out(city, monkeypa
     assert len(sent) == 3
 
 
-def test_a_renumbered_corner_at_the_same_place_is_the_same_corner(city, monkeypatch):
+def test_a_renumbered_corner_at_the_same_place_is_the_same_corner(city, monkeypatch, capsys):
     """A rebuild on newer streets can give a corner another number, or its intersection another id."""
     fake_post(monkeypatch)
     order = city.tmp / 'order.csv'
@@ -1123,18 +1127,32 @@ def test_a_renumbered_corner_at_the_same_place_is_the_same_corner(city, monkeypa
     assert [p['key'] for p in placed] == ['city:res:a#0', 'city:res:a#1', 'city:res:c#3']
     full = export(again, 'full.jsonl')
     assert [c for _, c in corners_of(full)] == ['city:res:a#0', 'city:res:a#1']
-    assert export_record(again)['left_out']['already_sent'] == ['city:res:c#3']
+    left_out = export_record(again)['left_out']
+    # Matched by place only, so it says with what: a wrong match must be findable.
+    assert left_out['already_sent'] == []
+    assert left_out['at_a_sent_place'] == [{'corner': 'city:res:c#3', 'sent_as': 'city:res:c#0', 'apart_m': 0.0}]
+    assert '1 corner(s) left out: within 5 m of a label sent under another id' in capsys.readouterr().out
+
+
+def label(corner, place=(None, None), pano='P'):
+    return {'corner': corner, 'lat': place[0], 'lng': place[1], 'pano_id': pano}
 
 
 def test_same_place_is_within_five_metres():
     held = sent_corners.SentCorners(URL)
-    held.rows = [{'corner': 'x#0', 'lat': at(0, 0)[0], 'lng': at(0, 0)[1]},
-                 {'corner': 'old#1', 'lat': None, 'lng': None}]
-    corners = [('x#0', *at(400, 400)), ('old#1', *at(300, 0)), ('near', *at(-3, -3.9)), ('far', *at(3, 4.1)),
-               ('far2', *at(-300, 0))]
-    assert held.already_sent(corners) == {'x#0': 'x#0', 'old#1': 'old#1', 'near': 'x#0'}
+    held.rows = [{**row, 'results_sha256': '0'} for row in (
+        label('x#0', at(0, 0)), label('further#0', at(-8, -3.9)), label('old#1'), label('north', (70.0, 25.0)))]
+    labels = [label('x#0', at(400, 400)), label('old#1', at(300, 0)), label('near', at(-3, -3.9)),
+              label('far', at(3, 4.1)), label('far2', at(-300, 0)),
+              # one server can hold cities far apart: 4.4 m and 5.7 m at 70 degrees north
+              label('north4', (70.0, 25.000115)), label('north6', (70.0, 25.00015))]
+    found = {key: (row['corner'], apart) for key, (row, apart) in held.already_sent(labels).items()}
+    assert found.keys() == {'x#0', 'old#1', 'near', 'north4'}
+    assert found['x#0'] == ('x#0', None) and found['old#1'] == ('old#1', None)
+    assert found['near'] == ('x#0', pytest.approx(4.92, abs=0.02))      # the nearer of the two
+    assert found['north4'] == ('north', pytest.approx(4.37, abs=0.02))
     held.rows = []
-    assert held.already_sent(corners) == {}
+    assert held.already_sent(labels) == {}
 
 
 @pytest.mark.parametrize('url, name', [
@@ -1166,6 +1184,11 @@ def test_placed_labels_must_name_their_server(city):
 @pytest.mark.parametrize('damage', ['{"corner": "x', 'null\n', '{"pano_id": "Pa0"}\n', '<<<<<<< HEAD\n',
                                     # edited by hand, its place lost
                                     '{"corner": "x", "pano_id": "P", "results": "r", "results_sha256": "0"}\n',
+                                    # no file, no panorama, half a place, a place that is no number
+                                    *('{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "results": "r", '
+                                      '"results_sha256": "0"}\n'.replace(*gone) for gone in (
+                                          ('"0"', '""'), ('"P"', 'null'), ('"lng": 1', '"lng": null'),
+                                          ('"lat": 1', '"lat": "1"'), ('"lat": 1', '"lat": NaN'))),
                                     # whole, but for its newline: more digits may have followed
                                     '{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "sent_at": null, '
                                     '"results": "r", "results_sha256": "0"}'])
@@ -1189,7 +1212,7 @@ def test_a_label_without_a_corner_or_a_place_is_not_sent(city, monkeypatch):
     out = export(city)
     good = ci.read_jsonl(out)
     for spoil in (lambda d: d.pop('corner'), lambda d: d['placement'].pop('lat'),
-                  lambda d: d['placement'].update(lng=None)):
+                  lambda d: d['placement'].update(lng=None), lambda d: d.update(placement='D2')):
         lines = json.loads(json.dumps(good))
         spoil(lines[1]['detections'][0])
         ci.write_jsonl_lf(out, lines)
@@ -1202,7 +1225,7 @@ def test_other_label_types_neither_read_nor_write_a_list(city, monkeypatch):
     sent = fake_post(monkeypatch)
     monkeypatch.setattr(sent_corners, 'SentCorners', lambda url: pytest.fail('read for a CurbRamp file'))
     send_to_ps.process_jsonl_file(str(city.tmp / 'run' / 'results.jsonl'), URL)
-    assert len(sent) == 4 and not sent_corners.FOLDER.exists()
+    assert len(sent) == 4 and not sent_corners.folder().exists()
 
 
 def test_a_file_sent_before_the_list_can_be_added_to_it(city, monkeypatch, capsys):
@@ -1224,8 +1247,54 @@ def test_a_file_sent_before_the_list_can_be_added_to_it(city, monkeypatch, capsy
         cl.main(['add-sent', '--endpoint', URL, str(never)])
     # The six smoke labels had no placement: known by their id only.
     (city.tmp / 'never.jsonl.submitted').write_text('1\n')
-    cl.main(['add-sent', '--endpoint', OTHER_URL, str(never)])
+    cl.main(['add-sent', '--endpoint', OTHER_URL, '--whole-file', str(never)])
     assert {r['lat'] for r in listed(OTHER_URL)} == {None} and len(listed(OTHER_URL)) == 4
+
+
+def test_a_half_sent_file_adds_only_the_lines_a_send_tried(city, monkeypatch):
+    fake_post(monkeypatch)
+    run_place(city)
+    out = export(city)
+    assert corners_of(out)[-1] == ('Pc0', 'city:res:c#0') and len(ci.read_jsonl(out)) == 2
+    side, record = city.tmp / 'results.jsonl.submitted', city.tmp / 'results.jsonl.submission.json'
+
+    def added(sidecar, *say):
+        if sidecar is not None:
+            side.write_text(sidecar)
+        sent_corners.list_path(URL).unlink(missing_ok=True)
+        cl.main(['add-sent', '--endpoint', URL, *say, str(out)])
+        return [r['corner'].split(':')[-1] for r in listed()]
+    assert added('1\n') == ['a#0', 'a#1']
+    assert added('2?\n') == ['c#0']                       # it may be live
+    assert added('1\n', '--whole-file') == ['a#0', 'a#1', 'c#0']
+    side.write_text('')
+    send_to_ps.process_jsonl_file(str(out), URL, limit=1)
+    # Its own record picks between this server's sidecar and one put aside for another.
+    aside = city.tmp / 'results.jsonl.submitted.staging'
+    aside.write_text('1\n2\n')
+    assert added(None) == ['a#0', 'a#1']
+    aside.unlink()
+    side.unlink()                                         # the record says one line, but not which
+    with pytest.raises(SystemExit, match='which lines.*--whole-file'):
+        added(None)
+    side.write_text('1\n')
+    send_to_ps.process_jsonl_file(str(out), URL)
+    side.unlink()                                         # the record says all of them
+    assert added(None) == ['a#0', 'a#1', 'c#0'] and record.exists()
+
+
+def test_add_sent_refuses_what_could_not_be_read_back(city, monkeypatch):
+    fake_post(monkeypatch)
+    pilot = send_pilot(city)
+    good = ci.read_jsonl(pilot)
+    for spoil in (lambda x: x['detections'][0].pop('corner'), lambda x: x['pano'].update(panorama_id=''),
+                  lambda x: x['detections'][0]['placement'].update(lng=None)):
+        bad = json.loads(json.dumps(good[0]))
+        spoil(bad)
+        ci.write_jsonl_lf(pilot, [*good, bad])
+        with pytest.raises(SystemExit, match='pilot.jsonl.*not a whole row'):
+            cl.main(['add-sent', '--endpoint', URL, '--whole-file', str(pilot)])
+        assert not sent_corners.list_path(URL).exists()   # nothing of the file, not only not that line
 
 
 # ------------------------------------------------------------- residential corners only
@@ -1256,26 +1325,252 @@ def test_only_residential_corners_are_drawn_placed_and_exported(arterial, monkey
     assert corners_of(export(arterial)) == [('Pa0', 'city:res:a#0')]
     assert export_record(arterial)['left_out']['not_residential'] == ['city:res:c#0']
     assert '1 corner(s) left out: not residential' in capsys.readouterr().out
+    assert ('Pc0', 'city:res:c#0') in corners_of(look_at(arterial, 'look.jsonl'))     # to look at, not to send
 
 
 # ------------------------------------------------------------- a send record that git keeps
 
-def test_a_file_to_send_goes_where_git_keeps_its_record(city, monkeypatch, real_tracked=cl.send_record_is_tracked):
-    monkeypatch.setattr(cl, 'send_record_is_tracked', real_tracked)
+def git(at, *say):
+    return subprocess.run(['git', '-C', str(at), '-c', 'user.name=x', '-c', 'user.email=x@x', *map(str, say)],
+                          check=True, capture_output=True)
+
+
+def test_a_file_to_send_goes_where_git_keeps_its_record(city, monkeypatch, git_keeps=sent_corners.git_keeps):
+    monkeypatch.setattr(sent_corners, 'git_keeps', git_keeps)
     run_place(city)
-    with pytest.raises(SystemExit, match='runs/<name>/'):
+    with pytest.raises(SystemExit, match='git would not keep .*results.jsonl.submission.json.*runs/<name>/'):
         export(city)
     assert not (city.tmp / 'results.jsonl').exists()
     look_at(city)
     for out, ok in (('runs/town_nocurbramp/results.jsonl', True), ('runs/town/pilot.jsonl', True),
                     ('runs/town/pilot/results.jsonl', False), ('runs/results.jsonl', False)):
-        assert real_tracked(cl.REPO_ROOT / out) is ok, out
+        assert git_keeps(cl.REPO_ROOT / f'{out}.submission.json') is ok, out
+    # Another repository that keeps them will do, for the record and for the list.
+    other = city.tmp / 'other'
+    git(city.tmp, 'init', '-q', other)
+    (other / '.gitignore').write_text('lists/\n')
+    monkeypatch.setenv(sent_corners.SETTING, str(other / 'lists'))
+    with pytest.raises(SystemExit, match='git would not keep .*lists/ps.example.jsonl.*SENT_CORNERS_DIR'):
+        export(city, 'other/area/results.jsonl')
+    monkeypatch.setenv(sent_corners.SETTING, str(other / 'sent'))
+    fake_post(monkeypatch)
+    send_to_ps.process_jsonl_file(str(export(city, 'other/area/results.jsonl')), URL)
+    assert (other / 'sent' / 'ps.example.jsonl').exists()
+
+
+def test_no_results_file_goes_into_the_folder_of_the_lists(city):
+    """was_listed would read it as a list, and stop every export and send."""
+    run_place(city)
+    for say in (export, look_at):
+        with pytest.raises(SystemExit, match='only the lists'):
+            say(city, sent_corners.folder() / 'results.jsonl')
+    assert not sent_corners.folder().exists()
 
 
 def test_git_keeps_the_list_of_sent_corners():
-    ignored = subprocess.run(
-        ['git', '-C', str(cl.REPO_ROOT), 'check-ignore', '-q', 'runs/_sent_corners/ps.example.jsonl'])
-    assert ignored.returncode == 1
+    assert sent_corners.git_keeps(cl.REPO_ROOT / 'runs/_sent_corners/ps.example.jsonl')
+
+
+def test_every_worktree_uses_the_list_of_the_main_checkout(tmp_path, monkeypatch):
+    main, tree = tmp_path / 'main', tmp_path / 'tree'
+    git(tmp_path, 'init', '-q', main)
+    git(main, 'commit', '-q', '--allow-empty', '-m', 'x')
+    git(main, 'worktree', 'add', '-q', tree)
+    monkeypatch.delenv(sent_corners.SETTING)
+    for at_ in (main, tree):
+        monkeypatch.setattr(sent_corners, '__file__', str(at_ / 'sent_corners.py'))
+        assert sent_corners.folder() == main.resolve() / 'runs' / '_sent_corners'
+    monkeypatch.setattr(sent_corners, '__file__', str(tmp_path / 'sent_corners.py'))     # no git: do not guess
+    with pytest.raises(sent_corners.SentListError, match='SENT_CORNERS_DIR'):
+        sent_corners.folder()
+    monkeypatch.setenv(sent_corners.SETTING, 'lists')            # another folder in every directory
+    with pytest.raises(sent_corners.SentListError, match='full path'):
+        sent_corners.folder()
+
+
+# ------------------------------------------------------------- two sends, one file, one photo
+
+def test_two_sends_at_the_same_time_do_not_both_send_a_corner(city, monkeypatch, capsys):
+    """The other send starts after this one has read the list and before it writes."""
+    run_place(city, ('labels', 1))
+    again = build_in(city, 'build2')
+    hide_pa0(again)
+    run_place(again)
+    first, second = export(city, 'first.jsonl'), export(again, 'second.jsonl')
+    sent, check = fake_post(monkeypatch), sent_corners.SentCorners.check
+
+    def check_then_the_other_send(self, path, digest):
+        check(self, path, digest)
+        if path.name == 'first.jsonl':
+            send_to_ps.process_jsonl_file(str(second), URL)
+    monkeypatch.setattr(sent_corners.SentCorners, 'check', check_then_the_other_send)
+    with pytest.raises(ValueError, match='Line 1 was NOT sent.*city:res:a#0.*second.jsonl'):
+        send_to_ps.process_jsonl_file(str(first), URL)
+    assert [s['pano']['pano_id'] for s in sent] == ['Pa1', 'Pc0'] and len(listed()) == 3
+    assert (city.tmp / 'first.jsonl.submitted').read_bytes() == b''
+
+
+def test_one_process_at_a_time_writes_a_list(tmp_path):
+    """The lock is held from the reading to the writing."""
+    code = ('import sys, sent_corners as s\nfrom pathlib import Path\n'
+            'with s.locked(Path(sys.argv[1])):\n    print("held", flush=True)\n    sys.stdin.readline()\n')
+    path = sent_corners.list_path(URL)
+    other = subprocess.Popen([sys.executable, '-c', code, str(path)], cwd=cl.REPO_ROOT, text=True,
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    try:
+        assert other.stdout.readline() == 'held\n'
+        held = sent_corners.SentCorners(URL)
+        line = {'pano': {'panorama_id': 'P'}, 'label_types': ['NoCurbRamp'], 'detections': [
+            {'label_type': 'NoCurbRamp', 'corner': 'x', 'placement': {'lat': 1.0, 'lng': 1.0}}]}
+        writer = threading.Thread(target=held.add, args=([line], 'r', '0'))
+        writer.start()
+        writer.join(0.3)
+        assert writer.is_alive() and not path.exists()
+    finally:
+        other.communicate('\n')
+    writer.join(10)
+    assert [r['corner'] for r in listed()] == ['x']
+
+
+def two_lines(city, out, change):
+    """The exported file, changed: line 1 holds a#0 and a#1 on Pa0, line 2 c#0 on Pc0."""
+    lines = ci.read_jsonl(out)
+    change(lines[0]['detections'], lines[1]['detections'][0])
+    path = city.tmp / 'changed.jsonl'
+    ci.write_jsonl_lf(path, lines)
+    return path
+
+
+def test_a_corner_twice_in_one_file_is_refused_before_the_first_request(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    out = export(city)
+    a0 = ci.read_jsonl(out)[0]['detections'][0]['placement']
+
+    def near(metres):
+        lat, lng = geo.LocalFrame(a0['lat'], a0['lng']).to_latlng(metres, 0)
+        return lambda first, second: second['placement'].update(lat=lat, lng=lng)
+    for change in (lambda first, second: second.update(corner='city:res:a#0'),
+                   lambda first, second: first[1].update(corner='city:res:a#0'), near(4.9)):
+        with pytest.raises(ValueError, match='changed.jsonl.*corner twice.*city:res:a#0 on pano Pa0'):
+            send_to_ps.process_jsonl_file(str(two_lines(city, out, change)), URL)
+    assert sent == [] and not sent_corners.list_path(URL).exists()
+    send_to_ps.process_jsonl_file(str(two_lines(city, out, near(5.2))), URL)
+    assert len(sent) == 2
+
+
+def test_two_ramps_of_one_corner_in_one_photo_both_go_out(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    run_place(city)
+
+    def close(first, second):
+        first[1]['placement'] = dict(first[0]['placement'])
+    send_to_ps.process_jsonl_file(str(two_lines(city, export(city), close)), URL)
+    assert [len(s['labels']) for s in sent] == [2, 1]
+
+
+def test_the_sender_knows_a_renumbered_corner_by_its_place(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    out = export(city)
+    renumbered = two_lines(city, out, lambda first, second: second.update(corner='city:res:c#9'))
+    ci.write_jsonl_lf(renumbered, ci.read_jsonl(renumbered)[1:])
+    lines = ci.read_jsonl(renumbered)
+    lines[0]['pano']['panorama_id'] = 'Pc9'
+    ci.write_jsonl_lf(renumbered, lines)
+    send_to_ps.process_jsonl_file(str(out), URL)
+    with pytest.raises(ValueError, match=r'city:res:c#9.*city:res:c#0 \(0.0 m away\)'):
+        send_to_ps.process_jsonl_file(str(renumbered), URL)
+    assert len(sent) == 2
+
+
+def test_a_photo_sent_from_another_file_is_refused_before_its_corner_is_listed(city, monkeypatch):
+    """The server would answer 409, and the corner would stay in the list without ever being live."""
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    out = export(city)
+    lines = ci.read_jsonl(out)
+    for name, keep in (('first.jsonl', 0), ('second.jsonl', 1)):
+        ci.write_jsonl_lf(city.tmp / name, [{**lines[0], 'detections': [lines[0]['detections'][keep]]}])
+    send_to_ps.process_jsonl_file(str(city.tmp / 'first.jsonl'), URL)
+    with pytest.raises(ValueError, match='city:res:a#1.*pano Pa0.*first.jsonl'):
+        send_to_ps.process_jsonl_file(str(city.tmp / 'second.jsonl'), URL)
+    assert len(sent) == 1 and [r['corner'] for r in listed()] == ['city:res:a#0']
+
+
+def test_a_label_held_back_is_not_listed(city, monkeypatch):
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    held = two_lines(city, export(city), lambda first, second: first[0].update(hold='look again'))
+    send_to_ps.process_jsonl_file(str(held), URL)
+    assert [len(s['labels']) for s in sent] == [1, 1]
+    assert [r['corner'] for r in listed()] == ['city:res:a#1', 'city:res:c#0']
+
+
+def test_a_mark_that_cannot_be_taken_back_is_reported(city, monkeypatch):
+    """The list cannot be written, and then neither can the sidecar."""
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    out = export(city)
+
+    def fail(*_a):
+        raise OSError('gone')
+    monkeypatch.setattr(sent_corners, 'append', fail)
+    monkeypatch.setattr(send_to_ps, 'settle',
+                        lambda *a: (_ for _ in ()).throw(send_to_ps.SidecarNotWritten('gone')))
+    with pytest.raises(ValueError, match="Line 1 was NOT sent.*results.jsonl.submitted could not be written.*'\\?'"):
+        send_to_ps.process_jsonl_file(str(out), URL)
+    assert sent == []
+
+
+def test_missing_ramps_of_a_mixed_file_are_listed_and_checked(city, monkeypatch):
+    """export writes no such file, but send_to_ps.py sends them, one request per type."""
+    sent = fake_post(monkeypatch)
+    run_place(city)
+    lines = ci.read_jsonl(export(city))
+    for x in lines:
+        x['label_types'] = ['CurbRamp', 'NoCurbRamp']
+        x['models'] = {t: x.get('models', {}).get('NoCurbRamp') or x['provenance'] for t in x['label_types']}
+        x['detections'].append({'x_normalized': 0.2, 'y_normalized': 0.6, 'confidence': 0.9,
+                                'label_type': 'CurbRamp'})
+    mixed, again = city.tmp / 'mixed.jsonl', city.tmp / 'again.jsonl'
+    ci.write_jsonl_lf(mixed, lines)
+    send_to_ps.process_jsonl_file(str(mixed), URL)
+    assert len(sent) == 4
+    assert [r['corner'] for r in listed()] == ['city:res:a#0', 'city:res:a#1', 'city:res:c#0']
+    ci.write_jsonl_lf(again, lines[1:])
+    with pytest.raises(ValueError, match='city:res:c#0.*mixed.jsonl'):
+        send_to_ps.process_jsonl_file(str(again), URL)
+    assert len(sent) == 4
+
+
+def test_a_file_in_any_servers_list_was_sent(city, monkeypatch):
+    fake_post(monkeypatch)
+    run_place(city)
+    out, other = export(city), city.tmp / 'other.jsonl'
+    ci.write_jsonl_lf(other, ci.read_jsonl(out)[1:])
+    # ps-test.example sorts before ps.example, and neither is the first in the folder.
+    send_to_ps.process_jsonl_file(str(other), 'https://a.example/x')
+    send_to_ps.process_jsonl_file(str(out), URL)
+    for side in city.tmp.glob('*.sub*'):
+        side.unlink()
+    assert cl.was_sent(out) and cl.was_sent(other) and not cl.was_sent(city.tmp / 'run' / 'results.jsonl')
+
+
+def test_export_compares_the_placed_label_not_the_map_point(city):
+    """Placement can move a label more than 5 m, so the map point says nothing about what is live."""
+    c = next(p for p in run_place(city)[0] if p['key'] == 'city:res:c#0')
+    frame, spot = geo.LocalFrame(c['lat'], c['lng']), c['placement']
+    e, n = frame.to_enu(spot['lat'], spot['lng'])
+    away = 4.5 / math.hypot(e, n)
+    lat, lng = frame.to_latlng(e * (1 + away), n * (1 + away))
+    assert math.hypot(e, n) + 4.5 > sent_corners.SAME_PLACE_M
+    row = {'corner': 'old#7', 'lat': lat, 'lng': lng, 'pano_id': 'P', 'sent_at': None, 'results': 'r',
+           'results_sha256': '0'}
+    sent_corners.append(sent_corners.list_path(URL), [row])
+    export(city)
+    [match] = export_record(city)['left_out']['at_a_sent_place']
+    assert match == {'corner': 'city:res:c#0', 'sent_as': 'old#7', 'apart_m': pytest.approx(4.5, abs=0.02)}
 
 
 # ------------------------------------------------------------- inputs that changed since the build

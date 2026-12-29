@@ -2860,7 +2860,7 @@ def process_jsonl_file(
         try:
             corner_list = sent_corners.SentCorners(endpoint_url)
             corner_list.check(input_file, digest)
-        except ValueError as e:
+        except sent_corners.SentListError as e:
             if not dry_run:
                 raise
             print(f"NOTE (dry run, sent corners): a real run would REFUSE: {e}")
@@ -3226,11 +3226,13 @@ def process_jsonl_file(
                         append_to_sidecar(sidecar, mark)
                         if corner_list and (label_type or file_types[0]) == NO_CURB_RAMP:
                             try:    # before the POST: whatever the reply, the corner is listed
-                                corner_list.add(json_data, input_file.name, digest)
+                                corner_list.add([json_data], input_file.name, digest)
                             except Exception as e:
                                 settle(sidecar, mark, landed)
-                                sidecar_stop = (f"{where} was NOT sent: {corner_list.path} could not "
-                                                f"be written ({e}). Free the disk, then re-run.")
+                                sidecar_stop = (f"{where} was NOT sent, as it could not be added to "
+                                                f"{corner_list.path}: {e}" + (
+                                                    ". Free the disk, then re-run."
+                                                    if isinstance(e, OSError) else ""))
                                 break
 
                         # Send POST request. Saved: the mark becomes the line number. Certainly

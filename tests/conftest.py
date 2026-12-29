@@ -30,8 +30,8 @@ from streetlevel.streetview import api as streetview_api  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def no_real_list_of_sent_corners(monkeypatch, tmp_path_factory):
-    """A stubbed NoCurbRamp send must not write in the repo's git-tracked runs/_sent_corners/."""
-    monkeypatch.setattr(sent_corners, "FOLDER", tmp_path_factory.getbasetemp() / uuid.uuid4().hex)
+    """A stubbed NoCurbRamp send must not write in the main checkout's runs/_sent_corners/."""
+    monkeypatch.setenv(sent_corners.SETTING, str(tmp_path_factory.getbasetemp() / uuid.uuid4().hex))
 
 
 @pytest.fixture(autouse=True)

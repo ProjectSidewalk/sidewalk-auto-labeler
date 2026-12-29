@@ -50,6 +50,7 @@ import hashlib
 import json
 import math
 import platform
+import re
 import sys
 import time
 from collections import Counter
@@ -1084,22 +1085,46 @@ def unsent_overlaps(history, out, proposals):
     return sorted(found)
 
 
-def send_record_is_tracked(results):
-    """Whether git would keep the submission record send_to_ps.py writes beside this results file:
-    not outside this checkout, and not under a path .gitignore covers."""
-    import subprocess
-    r = subprocess.run(['git', '-C', str(REPO_ROOT), 'check-ignore', '-q', f'{results}.submission.json'],
-                       capture_output=True, timeout=30)
-    return r.returncode == 1            # 0: ignored; 128: not in this repository
+def tried_lines(path, endpoint):
+    """The numbers of the lines a send of this file to this server tried: those in its sidecars, "12?"
+    (in doubt) included, or every line when its submission record counts them all. A sidecar put aside
+    for another server is told apart by that record, if it can be. SystemExit when neither can tell."""
+    import send_to_ps
+    split = send_to_ps.file_label_types(path) != [registry.NO_CURB_RAMP]
+    ours = (send_to_ps.type_sidecar_path(path.name, registry.NO_CURB_RAMP).name if split else
+            f'{path.name}.submitted')
+    sidecars, clear = [], True
+    for f in path.parent.iterdir():
+        if f.name.startswith(ours):
+            sent, others = send_to_ps._sidecar_lines(f)
+            doubt = {int(x[:-1]) for x in others if re.fullmatch('[0-9]+[?]', x)}
+            clear = clear and len(doubt) == len(others)
+            sidecars.append((len(sent), sent | doubt))
+    record = send_to_ps.load_submission_record(send_to_ps.submission_record_path(str(path)))
+    count = send_to_ps.recorded_line_count(record, send_to_ps.canonical_endpoint(endpoint), None,
+                                           registry.NO_CURB_RAMP if split else None)
+    with open(path, encoding='utf-8') as f:
+        every = {n for n, line in enumerate(f, 1) if line.strip()}
+    if count >= len(every):
+        return every
+    exact = [lines for n, lines in sidecars if count and n == count]
+    tried = set().union(*(exact or [lines for _, lines in sidecars]))
+    if not clear or not tried or len(tried) < count:
+        raise SystemExit(f'{path}: its sidecar and record do not say which lines were sent to this server. '
+                         f'If in doubt list them all, with --whole-file: a corner left out can go out twice')
+    return tried
 
 
 def cmd_add_sent(args):
     held = sent_corners.SentCorners(args.endpoint)
     for path in map(Path, args.results):
         already_sent([path])            # refuses a file that is gone or shows no sign of a send
-        digest = ci.sha256_file(path)
-        for line in ci.read_jsonl(path):
-            held.add(line, path.name, digest, sent_at=None)
+        tried = None if args.whole_file else tried_lines(path, args.endpoint)
+        with open(path, encoding='utf-8') as f:
+            records = [json.loads(line) for n, line in enumerate(f, 1)
+                       if line.strip() and (tried is None or n in tried)]
+        held.add(records, path.name, ci.sha256_file(path), past=True)
+        print(f'{path.name}: the corners of {len(records)} line(s) are listed')
     print(f'{held.added} corner(s) added to {held.path}: commit and push it')
 
 
@@ -1129,6 +1154,8 @@ def cmd_export(args):
                          f'--unplaced for a file to look at, never to send')
     out = (Path(args.out) if args.out else d / 'results.jsonl').resolve()
     sent = [Path(x).resolve() for x in args.sent]
+    if sent_corners.folder().resolve() in out.parents:
+        raise SystemExit(f'{out.parent} holds only the lists of sent corners. Give another --out')
     if was_sent(out):
         raise SystemExit(f'{out} was sent, or may have been, so it is not overwritten: it is the only '
                          f'record of what is live. Give another --out. (If the send failed, send that '
@@ -1139,9 +1166,13 @@ def cmd_export(args):
             raise SystemExit('name the server these labels are for with --endpoint: corners already '
                              'sent there are left out')
         held = sent_corners.SentCorners(args.endpoint)
-        if not send_record_is_tracked(out):
-            raise SystemExit(f'git would not keep {out.name}.submission.json, the record of the send, in '
-                             f'{out.parent}. Use --out runs/<name>/{out.name} in this checkout')
+        for path, instead in (
+                (Path(f'{out}.submission.json'), f'use --out runs/<name>/{out.name} in this checkout'),
+                (held.path, 'bring the main checkout up to date')):
+            if not sent_corners.git_keeps(path):
+                raise SystemExit(f'git would not keep {path}, so what was sent could be lost: {instead}, or '
+                                 f'use another repository that keeps it (for the list of sent corners, set '
+                                 f'{sent_corners.SETTING})')
     history = export_history(d / 'export.json')
     missed = unnamed_sends(history, sent) if placement else []
     if missed:
@@ -1158,20 +1189,25 @@ def cmd_export(args):
                          '(--allow-dirty-build)')
     proposals = ci.read_jsonl(src)
     sent_panos, sent_keys = already_sent(sent)
-    others = set()
+    others, found = set(), {}
     if placement:
         others = {p['key'] for p in proposals if p['stratum'] not in SEND_STRATA}
         sent_panos |= {r['pano_id'] for r in held.rows}
-        sent_keys |= set(held.already_sent(
-            [(p['key'], p['placement']['lat'], p['placement']['lng']) for p in proposals]))
+        found = held.already_sent([{'corner': p['key'], **p['placement']} for p in proposals])
+        sent_keys |= {key for key, (_, apart) in found.items() if apart is None}
     # One submission per pano, so a corner never sent is lost too when its pano was: counted apart.
     asked = [p for p in proposals if p['key'] not in others]
     left_out = {'not_residential': [p['key'] for p in proposals if p['key'] in others],
                 'already_sent': [p['key'] for p in asked if p['key'] in sent_keys],
+                # Another id, so perhaps another corner: say which and how far.
+                'at_a_sent_place': [
+                    {'corner': p['key'], 'sent_as': found[p['key']][0]['corner'],
+                     'apart_m': r2(found[p['key']][1])}
+                    for p in asked if p['key'] in found and p['key'] not in sent_keys],
                 'never_sent_but_on_a_sent_pano': [
-                    p['key'] for p in asked
-                    if p['key'] not in sent_keys and p['pano']['pano_id'] in sent_panos]}
-    gone = {key for keys in left_out.values() for key in keys}
+                    p['key'] for p in asked if p['key'] not in sent_keys and p['key'] not in found
+                    and p['pano']['pano_id'] in sent_panos]}
+    gone = {x['corner'] if isinstance(x, dict) else x for xs in left_out.values() for x in xs}
     proposals = [p for p in proposals if p['key'] not in gone]
     overlaps = unsent_overlaps(history, out, proposals) if placement else []
     if overlaps:
@@ -1204,11 +1240,14 @@ def cmd_export(args):
            'sent': [str(x) for x in sent], 'left_out': left_out,
            'output': {'path': str(out), 'sha256': ci.sha256_file(out)}, 'earlier': history}
     ci.write_text_lf(d / 'export.json', json.dumps(rec, indent=1) + '\n')
-    others, already, lost = left_out.values()
+    others, already, near, lost = left_out.values()
     if others:
         print(f'{len(others)} corner(s) left out: not residential')
     if already:
         print(f'{len(already)} corner(s) left out: already sent')
+    if near:
+        print(f'{len(near)} corner(s) left out: within {sent_corners.SAME_PLACE_M:g} m of a label sent under '
+              f'another id (listed in export.json; check them)')
     if lost:
         print(f'{len(lost)} corner(s) left out though never sent: their panorama already carries a '
               f'sent label (listed in export.json)')
@@ -1287,7 +1326,7 @@ def main(argv=None):
     e.add_argument('--unplaced', action='store_true',
                    help='export labels at the map point, not on the curb: to look at, never to send')
     e.add_argument('--endpoint', help='the server the labels are for, as given to send_to_ps.py. Corners in '
-                   'its list (runs/_sent_corners/) are left out. Placed labels need it')
+                   'its list (sent_corners.py) are left out. Placed labels need it')
     g = e.add_mutually_exclusive_group()
     g.add_argument('--sent', action='append', default=[], metavar='RESULTS',
                    help='a results.jsonl already sent (repeatable): its panos and corners are left '
@@ -1300,7 +1339,9 @@ def main(argv=None):
     e.set_defaults(fn=cmd_export)
 
     a = sub.add_parser('add-sent', help="put files sent before the list existed into a server's list")
-    a.add_argument('results', nargs='+', help='a results.jsonl that was sent there (all its corners count)')
+    a.add_argument('results', nargs='+', help='a results.jsonl that was sent there')
+    a.add_argument('--whole-file', action='store_true', help='list every line, not only those its sidecar '
+                   'or submission record says were tried')
     a.add_argument('--endpoint', required=True, help='the server they were sent to')
     a.set_defaults(fn=cmd_add_sent)
 
