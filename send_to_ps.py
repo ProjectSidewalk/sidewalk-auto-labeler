@@ -2343,29 +2343,25 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
                 f"that URL. A server is its host name here: the scheme, the port and the case of "
                 f"the letters do not count, so two servers on one machine are one. No option "
                 f"overrides this.")
-    if not lines_sent or is_grouped(own):
-        return
-    if grouped:
+    if grouped and lines_sent and not is_grouped(own):
         raise ValueError(
             f"Crosswalk lines of {input_file.name} are marked sent, but not recorded as sent "
             f"to {endpoint} as one label per crosswalk, so going on "
             f"grouped would label crosswalks twice. Finish the campaign without "
             f"--one-per-crossing; or, if it was started with it and {record_path.name} was "
             f"lost since, restore that file first. No option overrides this.")
-    # The mirror case. A grouped campaign's entry is written before its first POST, so sent lines
-    # that this endpoint's entry does not know of are an ungrouped run killed before its record, or
-    # a grouped one whose entry was lost. Nothing here tells the two apart, and going on ungrouped
-    # in the second case labels crosswalks twice: the grouped file beside the results is the only
-    # trace. Another endpoint's entry says nothing about this one.
+    # The mirror case. The sidecar is not in git and the record may not have been committed, so on
+    # another machine the grouped file beside the results can be the only trace of a grouped
+    # campaign. An ungrouped send therefore never starts or goes on beside one: whoever moves the
+    # file away has said that nothing was sent through it.
     grouped_file = crosswalk_gate.gate_path_for(input_file, grouped=True)
-    if grouped_file.exists() and not own.get('submitted_lines'):
+    if not grouped and grouped_file.exists():
         raise ValueError(
-            f"Crosswalk lines of {input_file.name} are marked sent, {record_path.name} does not say "
-            f"how any went to {endpoint}, and {grouped_file.name} lies beside it. If they were sent "
-            f"there with --one-per-crossing, going on without it would label crosswalks twice: "
-            f"restore {record_path.name} and go on with --one-per-crossing. If they were sent there "
-            f"without it, move {grouped_file.name} away and run this again. If they went to another "
-            f"server, move the sidecar aside. No option overrides this.")
+            f"{grouped_file.name} lies beside {input_file.name}, and this send is without "
+            f"--one-per-crossing. If Crosswalk labels of this file were sent to {endpoint} with it, "
+            f"this would label crosswalks twice: restore {record_path.name} if it does not say so, "
+            f"and go on with --one-per-crossing. If none were, move {grouped_file.name} away and run "
+            f"this again. No option overrides this.")
 
 
 def unrecorded_sidecars(input_file: Path) -> list:

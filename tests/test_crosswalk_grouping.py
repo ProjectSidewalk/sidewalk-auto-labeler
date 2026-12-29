@@ -116,7 +116,7 @@ class Server:
         """A run that dies after `after` POSTs; the line in flight is settled by hand, as told."""
         self.die_after = len(self.posts) + after
         with pytest.raises(Killed):
-            send_to_ps.process_jsonl_file(str(path), PROD, **options)
+            _send(path, **options)
         self.die_after = None
         for sidecar in path.parent.glob('*.submitted'):
             sidecar.write_text(''.join(s for s in sidecar.read_text().splitlines(True) if '?' not in s))
@@ -132,8 +132,18 @@ def server(monkeypatch, tmp_path):
     return Server(monkeypatch)
 
 
-def _send(path, **options):
-    send_to_ps.process_jsonl_file(str(path), PROD, **options)
+def _send(path, url=PROD, beside=False, **options):
+    """An ungrouped send is refused beside a grouped file, so that file is moved away for its length,
+    as an operator would, unless `beside`."""
+    grouped = gate.gate_path_for(path, grouped=True)
+    hide = not options.get('one_per_crossing') and not beside and grouped.exists()
+    if hide:
+        grouped.rename(f'{grouped}.away')
+    try:
+        send_to_ps.process_jsonl_file(str(path), url, **options)
+    finally:
+        if hide:
+            Path(f'{grouped}.away').rename(grouped)
 
 
 def _refused(path, match, **options):
@@ -528,7 +538,7 @@ def test_a_started_ungrouped_campaign_never_goes_on_grouped(town, server, curb, 
         _refused(path, 'twice' if killed else 'send gate', ignore_guard=ignore_guard, **GROUPED)
     assert server.live == live
     if killed:                # no record says how the sent lines went, and a grouped file is there
-        _refused(path, 'move crosswalk_grouped_gate.json away')
+        _refused(path, 'move crosswalk_grouped_gate.json away', beside=True)
         gate.gate_path_for(path, grouped=True).unlink()
     _send(path)                                                   # the way it started: fine
     assert len(server.live) == len(set(server.live)) == 18
@@ -583,7 +593,7 @@ def test_a_grouped_campaign_refuses_company(town, server, capsys, first, second,
     _refused(two, 'no submission record' if killed and not first else 'twice', **second)
     assert server.live == live
     if not killed:                                 # another server is another town
-        send_to_ps.process_jsonl_file(str(two), PROD.replace('ps.', 'other.'), **second)
+        _send(two, PROD.replace('ps.', 'other.'), **second)
     elif not first:                                # another results file in the same directory
         for sidecar in one.parent.glob('*.submitted'):
             sidecar.rename(two.parent / sidecar.name.replace('results', 'older'))
@@ -658,7 +668,7 @@ def test_a_server_is_its_host_however_the_url_is_written(town, server, url):
             Path(f'{one}.submitted').unlink(missing_ok=True)
             live = len(server.live)
             with pytest.raises(ValueError, match='one/results.*twice'):
-                send_to_ps.process_jsonl_file(str(path), url, **second)
+                _send(path, url, **second)
             assert len(server.live) == live
         Path(f'{one}.submission.json').unlink()
 
@@ -717,7 +727,7 @@ def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
     """A resume killed after its record was written also leaves lines nothing counts."""
     one, two = town('one'), town('two')
     other = PROD.replace('ps.', 'other.')
-    send_to_ps.process_jsonl_file(str(one), other, limit=2)
+    _send(one, other, limit=2)
     assert send_to_ps.unrecorded_sidecars(two) == []
     (two.parent / 'older.jsonl.submission.json').write_text(json.dumps(_record(one)))
     sidecar = Path(f'{one}.submitted')
@@ -729,9 +739,8 @@ def test_only_unrecorded_crosswalk_lines_stop_a_grouped_send(town, server):
         _refused(two, 'one/results.jsonl.submitted', **GROUPED)
     three = town('three')
     server.kill(three, 0, ignore_guard=True, **GROUPED)
-    # `one` holds a line no entry for this server knows of, and a grouped file: its own refusal is
-    # first, whatever the other server's entry says. With that file away, the neighbour's is next.
-    _refused(one, 'move crosswalk_grouped_gate.json away', ignore_guard=True)
+    # Its own grouped file is the first refusal; with that file away, the neighbour's is next.
+    _refused(one, 'move crosswalk_grouped_gate.json away', ignore_guard=True, beside=True)
     gate.gate_path_for(one, grouped=True).unlink()
     _refused(one, 'three/results.*twice', ignore_guard=True)  # that flag says whose line 3 is, only
     Path(f'{three}.submission.json').unlink()
@@ -785,8 +794,8 @@ def test_a_grouped_campaign_whose_record_is_lost_never_goes_on_ungrouped(town, s
     live = list(server.live)
     _refused(path, 'restore', **GROUPED)                          # names the way out, too
     for options in ({}, {'ignore_guard': True}, {'no_crosswalk_gate': True}):
-        _refused(path, 'crosswalk_grouped_gate.json.*restore', **options)
-    _send(path, dry_run=True)                                     # a dry run only says so
+        _refused(path, 'crosswalk_grouped_gate.json.*restore', beside=True, **options)
+    _send(path, dry_run=True, beside=True)                                     # a dry run only says so
     assert server.live == live
     record.write_text(kept)
     _send(path, **GROUPED)
@@ -799,7 +808,7 @@ def test_a_lost_entry_is_not_covered_for_by_another_servers(town, server, curb, 
     """The record knows a test server only: its entry for this one was lost (`git restore`). That a
     campaign went to the test server, either way, says nothing about the lines sent here."""
     path = town(curb=curb)
-    send_to_ps.process_jsonl_file(str(path), PROD.replace('ps.', 'pstest.'), **elsewhere)
+    _send(path, PROD.replace('ps.', 'pstest.'), **elsewhere)
     for sidecar in path.parent.glob('*.submitted'):
         sidecar.rename(f'{sidecar}.test')
     record = Path(f'{path}.submission.json')
@@ -811,8 +820,8 @@ def test_a_lost_entry_is_not_covered_for_by_another_servers(town, server, curb, 
     record.write_text(before)
     _refused(path, 'pstest.example')                              # main's own question, whose lines
     for options in ({}, {'no_crosswalk_gate': True}):
-        _refused(path, r'does not say how any went to https://ps.*crosswalk_grouped_gate.json.*restore',
-                 ignore_guard=True, **options)
+        _refused(path, r'crosswalk_grouped_gate.json lies beside.*sent to https://ps.*restore',
+                 ignore_guard=True, beside=True, **options)
     _refused(path, 'not recorded as sent to https://ps', ignore_guard=True, **GROUPED)
     assert server.live == live
     record.write_text(kept)
@@ -853,13 +862,13 @@ def test_no_option_mixes_groupings_of_one_file_on_one_host(
         for held in path.parent.glob('*.submitted'):
             held.rename(f'{held}.aside')
     live = list(server.live)
-    send_to_ps.process_jsonl_file(str(path), url, dry_run=True, **second)
+    _send(path, url, dry_run=True, **second)
     assert 'two servers on one machine' in capsys.readouterr().out
     with pytest.raises(ValueError, match='same host, ps.example.*No option overrides'):
-        send_to_ps.process_jsonl_file(str(path), url, ignore_guard=True, **second)
+        _send(path, url, ignore_guard=True, **second)
     assert server.live == live
     if sidecar == 'aside':                                        # another host is another server
-        send_to_ps.process_jsonl_file(str(path), 'https://other.example/ai/submitLabelsOnPano', **second)
+        _send(path, 'https://other.example/ai/submitLabelsOnPano', **second)
 
 
 def test_the_same_grouping_twice_on_one_host_needs_the_flag(town, server):
@@ -869,8 +878,8 @@ def test_the_same_grouping_twice_on_one_host_needs_the_flag(town, server):
     Path(f'{path}.submitted').rename(f'{path}.submitted.aside')
     other = 'https://ps.example:8443/ai/submitLabelsOnPano'
     with pytest.raises(ValueError, match='xw/results.*sent as one label per crosswalk.*overrides all'):
-        send_to_ps.process_jsonl_file(str(path), other, **GROUPED)
-    send_to_ps.process_jsonl_file(str(path), other, ignore_guard=True, **GROUPED)
+        _send(path, other, **GROUPED)
+    _send(path, other, ignore_guard=True, **GROUPED)
     assert sorted(server.live) == sorted(server.live[:5] * 2)      # the same picks, once per address
 
 
@@ -956,9 +965,9 @@ def test_another_servers_damaged_entry_does_not_stop_an_ungrouped_send(town, ser
 
 def test_lines_counted_for_another_address_of_the_host_do_not_count_here(town, server):
     path = town()
-    send_to_ps.process_jsonl_file(str(path), PROD.replace('https', 'http'), limit=2)
+    _send(path, PROD.replace('https', 'http'), limit=2)
     live = list(server.live)
-    _refused(path, 'does not say how any went to https://ps', ignore_guard=True)
+    _refused(path, 'lies beside.*sent to https://ps', ignore_guard=True, beside=True)
     assert server.live == live
 
 
@@ -1033,7 +1042,7 @@ def test_a_refusal_offers_an_override_only_where_one_works(town, server, first, 
 def test_a_flag_that_answers_another_question_does_not_pass_a_neighbour(town, server):
     """`mine` holds lines sent here that only a test server's entry could count."""
     neighbour, mine = town('one'), town('two')
-    send_to_ps.process_jsonl_file(str(mine), PROD.replace('ps.', 'pstest.'), limit=2)
+    _send(mine, PROD.replace('ps.', 'pstest.'), limit=2)
     gate.gate_path_for(mine, grouped=True).unlink()
     _send(neighbour, ignore_guard=True, **GROUPED)
     posts = len(server.posts)
@@ -1180,3 +1189,26 @@ def test_a_neighbour_with_two_names_is_found_once_and_the_file_itself_never(town
     os.link(f'{one}.submission.json', one.parent / 'again.jsonl.submission.json')
     assert len(guard.files_near(two, '.submission.json')) == 2
     assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
+
+
+@pytest.mark.parametrize('curb', [None, CURB])
+@pytest.mark.parametrize('traces', ['none', 'lost', 'ungrouped'])
+def test_an_ungrouped_send_never_goes_beside_a_grouped_file(town, server, capsys, curb, traces):
+    """On another machine the grouped file may be all that is left of a grouped campaign: with record
+    and sidecar gone, an ungrouped send used to put 18 labels beside its 5."""
+    path = town(curb=curb)
+    if traces == 'lost':
+        _send(path, **GROUPED)
+        for trace in path.parent.glob('*.subm*'):
+            trace.unlink()
+    elif traces == 'ungrouped':                                   # built after the campaign started
+        _send(path, limit=2)
+    live = list(server.live)
+    for options in ({}, {'ignore_guard': True}, {'no_crosswalk_gate': True, 'ignore_guard': True}):
+        _refused(path, 'crosswalk_grouped_gate.json lies beside.*No option overrides', beside=True, **options)
+    assert server.live == live
+    _send(path, dry_run=True, beside=True)
+    assert 'a real run would REFUSE: crosswalk_grouped_gate.json lies beside' in capsys.readouterr().out
+    if traces != 'lost':
+        _send(path)                                               # moved away: nothing was sent through it
+        assert len(server.live) == len(set(server.live)) == 18
