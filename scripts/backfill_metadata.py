@@ -43,6 +43,7 @@ same panos after a rewrite.
 """
 import argparse
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -65,9 +66,9 @@ SUBMISSION_RECORD_SUFFIX = ".submission.json"
 # the `<file>.submitted.<endpoint>` copies the test->prod move leaves, a band's
 # `<file>.band-<min>-<max>.submitted`, and a multi-type file's per-type
 # `<file>.type-<T>.submitted` (issue #168).
-SUBMITTED_SIDECAR_SUFFIX = ".submitted"
-BAND_SIDECAR_INFIX = ".band-"
-TYPE_SIDECAR_INFIX = ".type-"
+# What follows the file's own name; after `.submitted` a renamed copy adds a suffix that does not
+# run on from the word (`.staging`, `-old`, but not `_notes.txt`).
+SIDECAR_ENDING = re.compile(r"(\.band-[0-9.e+-]+|\.type-[^.]+)?\.submitted(\W.*)?")
 
 # Outcomes of the --pose pass, per line. The first two change no angle (POSE_ALREADY may
 # still stamp a missing camera_pose_source).
@@ -126,17 +127,15 @@ def iter_lines(path):
 def submission_artifacts(path):
     """Names of send_to_ps.py's campaign state beside `path`, sorted: its
     `.submission.json` record and every resume sidecar (`.submitted`, `.submitted.*`,
-    `.band-*.submitted`, `.type-*.submitted`). Empty when there is none (or the directory
-    does not exist)."""
+    `.band-*.submitted`, `.type-*.submitted`, and those two renamed the same way).
+    Empty when there is none (or the directory does not exist)."""
     path = Path(path)
     if not path.parent.is_dir():
         return []
     name = path.name
     return sorted(q.name for q in path.parent.iterdir()
                   if q.name == name + SUBMISSION_RECORD_SUFFIX
-                  or q.name.startswith(name + SUBMITTED_SIDECAR_SUFFIX)
-                  or (q.name.startswith((name + BAND_SIDECAR_INFIX, name + TYPE_SIDECAR_INFIX))
-                      and q.name.endswith(SUBMITTED_SIDECAR_SUFFIX)))
+                  or q.name.startswith(name) and SIDECAR_ENDING.fullmatch(q.name[len(name):]))
 
 
 def fill_pose(record):

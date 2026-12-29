@@ -7,7 +7,7 @@ curb_placement.py; this script finds the panoramas, runs the segmenter and keeps
     B=<build dir>; W=<work dir>                       # B holds proposals.jsonl and build.json
     python scripts/nocurbramp_place.py draw  --dir $B --out $W/order.csv --stratum residential
     python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W [--order $W/order.csv]
-    python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out ...
+    python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out ... --nothing-sent
 
 draw     one seeded order of corners, one per intersection, for a pilot. Leaves out every
          intersection of --exclude-units and every corner a pano of --exclude-panos could label (a

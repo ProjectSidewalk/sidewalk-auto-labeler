@@ -736,14 +736,28 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
 
 - `export` refuses proposals that do not match the `build.json` beside them, or a build from a dirty
   tool.
+- `export` of placed labels needs `--sent FILE` for each file already sent, or `--nothing-sent`; a copy of
+  the build folder cannot know what was sent from another. `--nothing-sent` is refused when a file an
+  earlier export wrote was sent (`export.json` keeps them all, under `earlier`), and `--sent` when the file
+  shows no sign of a send. The signs are `<file>.submission.json` and the `.submitted` sidecars, renamed
+  ones included. One exception: an empty `<file>.submitted` with nothing else beside it is not a sign, because
+  any line that may be live would be in it (as `12` or `12?`).
+- Corners and panoramas in a `--sent` file are left out. `export.json` lists the corners under `left_out`:
+  those already sent, and those never sent whose panorama already carries a sent label.
+- `export` never overwrites a sent file. It refuses when an earlier placed export that is not sent yet
+  shares a corner or a panorama with the new one: send that file first and name it with `--sent`, delete
+  it, or export to its name. (Provisional.) Look-at exports (`--unplaced`) are exempt.
+- It checks only the files this folder's `export.json` names, where it names them. So `--nothing-sent` is
+  also your word that no copy of the build folder, and no file moved elsewhere, has labels sent or waiting
+  to be sent.
 - `rank` takes validator-ai's ranked CSV (columns by flag) and drops nothing.
-- Nothing has been submitted by these tools.
 
 ### Labels on the curb (rule D2) and a pilot file
 
 Rule and evidence: [nocurbramp-placement-d2.md](nocurbramp-placement-d2.md). `build` alone puts the label
-where a map says the corner is; never send that. `place` needs numpy, scipy, Pillow, torch and
-transformers, and Mask2Former in the Hugging Face cache (`--download-model` fetches it).
+where a map says the corner is; `send_to_ps.py` refuses a file with such a label (no `placement`), and no
+flag overrides it. `place` needs numpy, scipy, Pillow, torch and transformers, and Mask2Former in the
+Hugging Face cache (`--download-model` fetches it).
 
 ```bash
 B=<build dir>; W=<work dir>     # both outside the checkout
@@ -754,7 +768,8 @@ python scripts/nocurbramp_place.py draw --dir $B --out $W/order.csv --stratum re
     --exclude-units $W/exclude_units.txt --exclude-panos $W/exclude_panos.txt   # [--on-disk <store>]
 # stops and lists <work>/panos_needed.txt when a panorama is missing; resumes from its cached label maps
 python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W --order $W/order.csv --labels 200
-python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl
+python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out $W/pilot/results.jsonl \
+    --nothing-sent      # after a send: --sent $W/pilot/results.jsonl (repeatable), and a new --out
 python send_to_ps.py $W/pilot/results.jsonl --dry-run
 # a dry run skips most guards; this asks them all, with the key a send would use, and sends nothing
 python scripts/presend_guards.py $W/pilot/results.jsonl --endpoint https://<server>/ai/submitLabelsOnPano
