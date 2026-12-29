@@ -1130,7 +1130,7 @@ def test_a_renumbered_corner_at_the_same_place_is_the_same_corner(city, monkeypa
     assert [c for _, c in corners_of(full)] == ['city:res:a#0', 'city:res:a#1']
     left_out = export_record(again)['left_out']
     # Matched by place only, so it says with what: a wrong match must be findable.
-    assert left_out['already_sent'] == []
+    assert left_out['already_sent'] == left_out['never_sent_but_on_a_sent_pano'] == []
     assert left_out['at_a_sent_place'] == [{'corner': 'city:res:c#3', 'sent_as': 'city:res:c#0', 'apart_m': 0.0}]
     assert '1 corner(s) left out: within 7 m of a label sent under another id' in capsys.readouterr().out
 
@@ -1189,6 +1189,7 @@ def test_placed_labels_must_name_their_server(city):
                                     *('{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "results": "r", '
                                       '"results_sha256": "0"}\n'.replace(*gone) for gone in (
                                           ('"0"', '""'), ('"P"', 'null'), ('"lng": 1', '"lng": null'),
+                                          ('"lat": 1', '"lat": null'),
                                           ('"lat": 1', '"lat": "1"'), ('"lat": 1', '"lat": NaN'))),
                                     # whole, but for its newline: more digits may have followed
                                     '{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "sent_at": null, '
@@ -1416,7 +1417,9 @@ def test_a_corner_twice_in_one_file_is_refused_before_the_first_request(city, mo
         with pytest.raises(ValueError, match='changed.jsonl.*corner twice.*city:res:a#0 on pano Pa0'):
             send_to_ps.process_jsonl_file(str(two_lines(city, out, change)), URL)
     assert sent == [] and not sent_corners.list_path(URL).exists()
-    send_to_ps.process_jsonl_file(str(two_lines(city, out, near(7.2))), URL)
+    good = two_lines(city, out, near(7.2))
+    good.write_text(good.read_text() + '\n')          # a blank line is no reason to refuse
+    send_to_ps.process_jsonl_file(str(good), URL)
     assert len(sent) == 2
 
 
@@ -1426,18 +1429,20 @@ def test_export_leaves_out_the_second_of_two_near_corners(city, monkeypatch, cap
     run_place(city)
     path, rec_path = city.build / 'proposals.placed.jsonl', city.build / 'proposals.placed.json'
 
-    def exported(metres):
+    def exported(metres, stratum='residential'):
         """a#1 is on a#0's own panorama, 1 m from it; c#0 is on another, this far from a#0."""
         placed = ci.read_jsonl(path)
         frame = geo.LocalFrame(placed[0]['placement']['lat'], placed[0]['placement']['lng'])
         for p, east in zip(placed[1:], (-1, metres)):
             p['placement'].update(zip(('lat', 'lng'), frame.to_latlng(east, 0)))
+        placed[0]['stratum'] = placed[1]['stratum'] = stratum
         ci.write_jsonl_lf(path, placed)
         rec = json.loads(rec_path.read_text())
         rec['output'] = cl.file_record(path)
         rec_path.write_text(json.dumps(rec))
         return [c for _, c in corners_of(export(city))], export_record(city)['left_out']['near_another_label']
     assert exported(7.2) == (['city:res:a#0', 'city:res:a#1', 'city:res:c#0'], [])
+    assert exported(6.8, 'arterial') == (['city:res:c#0'], [])       # nothing is lost to a label that stays out
     capsys.readouterr()
     assert exported(6.8) == (['city:res:a#0', 'city:res:a#1'], [
         {'corner': 'city:res:c#0', 'kept': 'city:res:a#0', 'apart_m': pytest.approx(6.8, abs=0.02)}])
