@@ -387,7 +387,7 @@ PS_FAILED_WRITE_MESSAGE = 'Failed to save AI label data.'
 
 
 class OutcomeUnknown(Exception):
-    """No attempt at a POST got a clear answer, so PS may have saved it."""
+    """An attempt at a POST may have been saved, and no later one settled whether it was."""
 
 
 class LiveLabelsConflict(ValueError):
@@ -472,9 +472,10 @@ def send_to_project_sidewalk(
         saved, and the 409 is how the retry finds out. When the 409 names this pano and type
         and exactly as many labels as we sent, the 409 response is returned as a success
         (landed_on_earlier_attempt), so the line reaches the sidecar. (requests.Response is
-        falsy for a 4xx: test the result with ``is not None``.) Any other 409 raises
-        LiveLabelsConflict: nothing was written, and resending with PS's ``overwrite`` flag
-        would retire the live labels, so this never sets it.
+        falsy for a 4xx: test the result with ``is not None``.) A 409 that does not match after
+        such an attempt raises OutcomeUnknown: the retry wrote nothing, but the live labels may
+        be the earlier attempt's. Any other 409 raises LiveLabelsConflict: nothing was written.
+        Resending with PS's ``overwrite`` flag would retire the live labels, so this never sets it.
         A band's caller must not trust the returned 409 (process_jsonl_file does not): the
         pano's base labels alone can match the count sent.
     """
@@ -513,6 +514,13 @@ def send_to_project_sidewalk(
                     and landed_on_earlier_attempt(response, payload)):
                 return response   # the caller says what it makes of it
 
+            if response.status_code == 409 and unclear_attempt:
+                raise OutcomeUnknown(
+                    "an attempt got no clear answer, and PS refused the retry (HTTP 409): the pano "
+                    "holds live AI labels of this type, which may be that attempt's or from "
+                    "elsewhere. If they are from elsewhere, PS will refuse this line again on the "
+                    "next run, which does no harm. Do not resend it with overwrite=true: that "
+                    "retires the live labels")
             if response.status_code == 409:
                 raise LiveLabelsConflict("PS already holds live AI labels of this type on this "
                                          "pano and refused the submission; nothing was written")
@@ -580,7 +588,8 @@ def check_sidecar_settled(sidecar_path: Path, input_file: Path, label_type: str,
                 f"line {number} of {input_file.name} (pano {pano_id}) was being sent when a run "
                 f"stopped, so it may or may not be live ('{odd}' in {sidecar_path}). " + (
                     f"Look for that pano's AI {what} on the server (pano_id in its "
-                    f"/v3/api/rawLabels); other AI labels there don't count. The line sends up to "
+                    f"/v3/api/rawLabels); other AI labels there don't count: compare pano_x and "
+                    f"pano_y with what --dry-run prints for the line. The line sends up to "
                     f"{labels}. If they are there, change '{odd}' to '{number}'; if not, delete "
                     f"it, and the line is sent again. Then re-run." if labels else
                     f"It has no {what} to send, so there is nothing to look for and sending it "

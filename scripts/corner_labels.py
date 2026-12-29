@@ -988,8 +988,10 @@ def was_sent(results):
     """True when send_to_ps.py has left its record or a resume sidecar beside this results file (a
     sidecar renamed `<file>.submitted.<suffix>`, as its docs advise for test to prod, included).
 
-    An empty `<file>.submitted` alone means no: a line is written there before it is posted, and
-    taken out only when the server surely saved nothing. That is older than placed labels are."""
+    An empty `<file>.submitted` alone means no. A line is written there before it is posted, and stays
+    (as "1?") while any attempt may have been saved. It is taken out when send_to_ps.py takes it as
+    not saved, or by a person who looked on the server. One known gap: a TLS error in the reply is
+    read as not saved (send_to_ps.nothing_was_saved). All that is older than placed labels are."""
     from backfill_metadata import submission_artifacts     # imports the imagery sources
     results = Path(results)
     left = submission_artifacts(results)
@@ -1015,8 +1017,9 @@ def already_sent(paths):
                              f'file says which corners are live' if was_sent(path) else
                              f'--sent {path} is not a file')
         if not was_sent(path):
-            raise SystemExit(f'--sent {path}: no sign that it was sent (no .submission.json or '
-                             f'.submitted file beside it), so its labels are not left out')
+            raise SystemExit(f'--sent {path}: no sign that it was sent (no .submission.json, and no '
+                             f'.submitted file or only an empty .submitted, which is what a send that '
+                             f'saved nothing leaves), so its labels are not left out')
         its_panos, its_corners = panos_and_corners(path)
         panos |= its_panos
         corners |= its_corners

@@ -198,6 +198,43 @@ def test_per_type_sidecars_and_record(tmp_path, monkeypatch):
     assert sent == []
 
 
+@pytest.mark.parametrize("unclear", [True, False])
+def test_a_409_that_does_not_match_keeps_only_its_own_types_mark(tmp_path, monkeypatch, unclear):
+    """After an attempt that may have been saved, the mark stays in that type's sidecar and the
+    run stops. A 409 to the first attempt takes the mark out and the run goes on, as ever."""
+    path = _two_type_file(tmp_path)
+    sent = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        sent.append((json["pano"]["pano_id"], json["label_type"]))
+        of_it = sent.count(("MT1", "CurbRamp"))
+        if sent[-1] == ("MT1", "CurbRamp"):
+            if unclear and of_it == 1:
+                raise send_to_ps.requests.exceptions.ReadTimeout("slow")
+            return SimpleNamespace(status_code=409, ok=False, text="", json=lambda: {"message": "m"})
+        return SimpleNamespace(status_code=200, ok=True, text="")
+    monkeypatch.setattr(send_to_ps.requests, "post", post)
+    monkeypatch.setattr(send_to_ps.time, "sleep", lambda s: None)
+    curb, xwalk = (tmp_path / f"results.jsonl.type-{t}.submitted" for t in ("CurbRamp", XWALK))
+    if not unclear:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+        assert curb.read_text() == "2\n" and xwalk.read_text() == "1\n2\n"
+        return
+    with pytest.raises(ValueError, match=r"Line 1 \(CurbRamp\): .*409.*pano MT1.*AI CurbRamp labels"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert curb.read_text() == "1?\n" and "?" not in xwalk.read_text()
+    done = list(sent)
+    with pytest.raises(ValueError, match="pano MT1.*may or may not"):
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert sent == done
+    curb.write_text("1\n")                        # it was live: only the rest is sent
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert ("MT1", "CurbRamp") not in sent[len(done):]
+    assert curb.read_text() == "1\n2\n" and xwalk.read_text() == "1\n2\n"
+    assert {t: v["submitted_lines"] for t, v in _state(tmp_path)["types"].items()} == {
+        "CurbRamp": 2, XWALK: 2}
+
+
 def test_explicit_min_confidence_applies_to_every_type(tmp_path, monkeypatch):
     path = _two_type_file(tmp_path)
     sent = _capture(monkeypatch)

@@ -740,7 +740,8 @@ city's ramp inventory under `--na-read`. That flag is REQUIRED: `count` = any in
   the build folder cannot know what was sent from another. `--nothing-sent` is refused when a file an
   earlier export wrote was sent (`export.json` keeps them all, under `earlier`), and `--sent` when the file
   shows no sign of a send. The signs are `<file>.submission.json` and the `.submitted` sidecars, renamed
-  ones included.
+  ones included. One exception: an empty `<file>.submitted` with nothing else beside it is not a sign, because
+  any line that may be live would be in it (as `12` or `12?`).
 - Corners and panoramas in a `--sent` file are left out. `export.json` lists the corners under `left_out`:
   those already sent, and those never sent whose panorama already carries a sent label.
 - `export` never overwrites a sent file. It refuses when an earlier placed export that is not sent yet

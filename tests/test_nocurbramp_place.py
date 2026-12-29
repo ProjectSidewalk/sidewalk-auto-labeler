@@ -743,8 +743,8 @@ def test_every_sent_corner_of_a_panorama_is_read_and_the_counts_are_not_swapped(
 
 
 def test_a_send_that_saved_nothing_is_not_a_send(city, monkeypatch):
-    """send_to_ps.py writes "1?" in the sidecar before it posts line 1, and takes it out only when
-    the server surely saved nothing. So an empty sidecar says no; a "1?" says maybe."""
+    """send_to_ps.py writes "1?" in the sidecar before it posts line 1, and takes it out once it
+    takes the line as not saved. So an empty sidecar says no; a "1?" says maybe."""
     held = []
 
     def failed(payload, url, key=None):
@@ -757,11 +757,38 @@ def test_a_send_that_saved_nothing_is_not_a_send(city, monkeypatch):
     sidecar = city.tmp / 'pilot.jsonl.submitted'
     assert held == ['1?\n'] and sidecar.read_bytes() == b''
     export(city, 'pilot.jsonl')
-    with pytest.raises(SystemExit, match='no sign that it was sent'):
+    with pytest.raises(SystemExit, match=r'no sign that it was sent.*an empty \.submitted'):
         export(city, 'full.jsonl', ('--sent', pilot))
     sidecar.write_text('1?\n')
     with pytest.raises(SystemExit, match='not overwritten'):
         export(city, 'pilot.jsonl')
+
+
+def test_a_send_with_a_lost_answer_and_an_odd_409_may_have_been_sent(city, monkeypatch):
+    """The server saves the label, its answer is lost, and the retry gets a 409 that does not say
+    whose labels it means. The corner must not be let out again on another panorama."""
+    run_place(city, ('labels', 1))
+    pilot = export(city, 'pilot.jsonl')
+    live = []
+
+    def post(url, json=None, headers=None, timeout=None):
+        if not live:
+            live.append(json['pano']['pano_id'])
+            raise send_to_ps.requests.exceptions.ReadTimeout('the answer is lost')
+        return SimpleNamespace(status_code=409, ok=False, text='', json=lambda: {'message': 'm'})
+    monkeypatch.setattr(send_to_ps.requests, 'post', post)
+    monkeypatch.setattr(send_to_ps.time, 'sleep', lambda s: None)
+    with pytest.raises(ValueError, match='may or may not be live.*NoCurbRamp labels'):
+        send_to_ps.process_jsonl_file(str(pilot), URL)
+    assert live == ['Pa0'] and (city.tmp / 'pilot.jsonl.submitted').read_text() == '1?\n'
+    paint(city.store / 'Pa' / 'Pa0.jpg', camera(225.0), lambda e, n: np.zeros(np.shape(e)))
+    run_place(city, ('work', str(city.tmp / 'work2')))
+    with pytest.raises(SystemExit, match='not overwritten'):
+        export(city, 'pilot.jsonl')
+    with pytest.raises(SystemExit, match='already sent from .*pilot.jsonl'):
+        export(city, 'full.jsonl')
+    full = export(city, 'full.jsonl', ('--sent', pilot))
+    assert 'city:res:a#0' not in {d['corner'] for x in ci.read_jsonl(full) for d in x['detections']}
 
 
 def test_a_sent_file_that_is_gone_must_come_back(city, monkeypatch):

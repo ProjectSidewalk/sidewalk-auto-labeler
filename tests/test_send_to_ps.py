@@ -2057,11 +2057,6 @@ def test_409_after_an_unclear_attempt_means_it_was_saved(tmp_path, monkeypatch, 
 
 @pytest.mark.parametrize("answers", [
     lambda pid, n: [_conflict(n, pid)],                                       # no earlier attempt
-    lambda pid, n: [send_to_ps.requests.exceptions.ReadTimeout("slow"),
-                    _conflict(n + 1, pid)],                                   # other labels
-    lambda pid, n: [_read_timeout(), _conflict(n, "OTHER")],                  # other pano
-    lambda pid, n: [_read_timeout(), _conflict(float(n), pid)],               # not a count
-    lambda pid, n: [_response(502, {}), _conflict(n, pid, "Crosswalk")],      # other type
     lambda pid, n: [send_to_ps.requests.exceptions.ConnectTimeout("never left"),
                     _conflict(n, pid)],                                       # nothing was sent
     lambda pid, n: [send_to_ps.requests.exceptions.SSLError("bad certificate"),
@@ -2072,9 +2067,48 @@ def test_any_other_409_is_not_counted_as_sent(tmp_path, monkeypatch, capsys, ans
     path, pid, n = _one_line(tmp_path)
     calls = _posts(monkeypatch, answers(pid, n))
     send_to_ps.process_jsonl_file(str(path), "https://ps.example/ai")
-    assert not send_to_ps.load_submitted_lines(tmp_path / "results.jsonl.submitted")
+    assert (tmp_path / "results.jsonl.submitted").read_bytes() == b""      # no mark stays
     assert "already holds live AI labels" in capsys.readouterr().out
     assert all("overwrite" not in c for c in calls)
+
+
+@pytest.mark.parametrize("answers", [
+    lambda n: [_read_timeout(), _conflict(n + 1, "PID2")],                    # other labels
+    lambda n: [_read_timeout(), _conflict(n, "OTHER")],                       # other pano
+    lambda n: [_read_timeout(), _conflict(float(n), "PID2")],                 # not a count
+    lambda n: [_response(502, {}), _conflict(n, "PID2", "Crosswalk")],        # other type
+    lambda n: [_read_timeout(), _response(409, {"message": "m"})],            # names nothing
+    lambda n: [_read_timeout(), _ps_500(), _response(409, {})],               # not settled between
+])
+@pytest.mark.parametrize("live", [True, False])
+def test_an_unclear_attempt_then_a_409_that_does_not_match_keeps_the_mark(tmp_path, monkeypatch,
+                                                                          answers, live):
+    """Mistake: taking the 409's "nothing written" for the whole send. The first attempt may be
+    what is live, and an empty sidecar would say that the line never went."""
+    path, sidecar = _jsonl(tmp_path, 3), tmp_path / "results.jsonl.submitted"
+    calls = _posts(monkeypatch, [_response(200, {}), *answers(1)])
+    with pytest.raises(ValueError, match=r"(?s)Line 2: .*409.*pano PID2.*may or may not.*pano_x"
+                                         r".*change '2\?' to '2'.*delete it") as stopped:
+        send_to_ps.process_jsonl_file(str(path), PROD)
+    assert "overwrite=true" in str(stopped.value)
+    assert len(calls) == 1 + len(answers(1)) and all("overwrite" not in c for c in calls)
+    assert sidecar.read_text() == "1\n2?\n"
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == 1
+
+    # The next run sends nothing until a person has looked, not even with the override.
+    calls = _posts(monkeypatch, [])
+    for ignore_guard in (False, True):
+        with pytest.raises(ValueError, match="pano PID2.*may or may not.*pano_x"):
+            send_to_ps.process_jsonl_file(str(path), PROD, ignore_guard=ignore_guard)
+    assert calls == [] and sidecar.read_text() == "1\n2?\n"
+
+    # Each way on that it names. Not this line's: the 409 comes again, first, and the run goes on.
+    sidecar.write_text("1\n2\n" if live else "1\n")
+    calls = _posts(monkeypatch, ([] if live else [_conflict(5, "PID2")]) + [_response(200, {})])
+    send_to_ps.process_jsonl_file(str(path), PROD)
+    assert [c["pano"]["pano_id"] for c in calls] == ([] if live else ["PID2"]) + ["PID3"]
+    assert sidecar.read_text() == ("1\n2\n3\n" if live else "1\n3\n")
+    assert _read_record(tmp_path)["endpoints"][PROD]["submitted_lines"] == (3 if live else 2)
 
 
 def _raised_by_requests(monkeypatch, connect, proxy=None):
@@ -2265,6 +2299,16 @@ def test_a_band_never_reads_a_409_as_its_own_earlier_attempt(tmp_path, monkeypat
     assert '"existing_label_count": 1' in capsys.readouterr().out   # the server's own words
     band_sidecar = tmp_path / "results.jsonl.band-0.3-0.55.submitted"
     assert not send_to_ps.load_submitted_lines(band_sidecar)
+
+
+def test_a_band_409_that_does_not_match_after_an_unclear_attempt_keeps_the_mark(tmp_path, monkeypatch):
+    path, _ = _live_at_055(tmp_path, monkeypatch)
+    monkeypatch.undo()
+    calls = _posts(monkeypatch, [_read_timeout(), _conflict(2, "PID1")])
+    with pytest.raises(ValueError, match="(?s)overwrite=true.*labels of the 0.3-0.55 band"):
+        send_to_ps.process_jsonl_file(str(path), PROD, allow_band_old_server=True, **BAND)
+    assert len(calls) == 2
+    assert Path(f"{path}.band-0.3-0.55.submitted").read_text() == "1?\n"
 
 
 # --- A send that cannot be written down -------------------------------------------------
