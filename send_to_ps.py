@@ -2390,13 +2390,15 @@ def check_own_grouping(input_file: Path, record: Dict[str, Any], own: Dict[str, 
     # campaign. An ungrouped send therefore never starts or goes on beside one: whoever moves the
     # file away has said that nothing was sent through it.
     grouped_file = crosswalk_gate.gate_path_for(input_file, grouped=True)
-    if not grouped and grouped_file.exists():
+    if not grouped and os.path.lexists(grouped_file):     # a dangling link counts
         raise ValueError(
             f"{grouped_file.name} lies beside {input_file.name}, and this send is without "
             f"--one-per-crossing. If Crosswalk labels of this file were sent to {endpoint} with it, "
-            f"this would label crosswalks twice: restore {record_path.name} if it does not say so, "
-            f"and go on with --one-per-crossing. If none were, move {grouped_file.name} away and run "
-            f"this again. No option overrides this.")
+            f"this would label crosswalks twice: restore {record_path.name} and its sidecar (the "
+            f"sidecar is not in git: copy it from the machine that sent) and go on with "
+            f"--one-per-crossing. Without the sidecar, send nothing more and do not pass "
+            f"--ignore-submission-guard, which would send every line again. If none were, move "
+            f"{grouped_file.name} away and run this again. No option overrides this.")
 
 
 def unrecorded_sidecars(input_file: Path) -> list:

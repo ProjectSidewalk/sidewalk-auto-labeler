@@ -964,10 +964,13 @@ def test_another_servers_damaged_entry_does_not_stop_an_ungrouped_send(town, ser
 
 
 def test_lines_counted_for_another_address_of_the_host_do_not_count_here(town, server):
+    """The entry is looked up by the exact URL, not by the host: 2 lines recorded as grouped at
+    http:// do not say that the sidecar's lines went to https://."""
     path = town()
-    _send(path, PROD.replace('https', 'http'), limit=2)
+    _send(path, PROD.replace('https', 'http'), limit=2, **GROUPED)
     live = list(server.live)
-    _refused(path, 'lies beside.*sent to https://ps', ignore_guard=True, beside=True)
+    assert live
+    _refused(path, 'not recorded as sent to https://ps', ignore_guard=True, **GROUPED)
     assert server.live == live
 
 
@@ -1235,10 +1238,26 @@ def test_an_ungrouped_send_never_goes_beside_a_grouped_file(town, server, capsys
         _send(path, limit=2)
     live = list(server.live)
     for options in ({}, {'ignore_guard': True}, {'no_crosswalk_gate': True, 'ignore_guard': True}):
-        _refused(path, 'crosswalk_grouped_gate.json lies beside.*No option overrides', beside=True, **options)
+        _refused(path, 'crosswalk_grouped_gate.json lies beside.*and its sidecar.*do not pass '
+                 '--ignore-submission-guard.*No option overrides', beside=True, **options)
     assert server.live == live
     _send(path, dry_run=True, beside=True)
     assert 'a real run would REFUSE: crosswalk_grouped_gate.json lies beside' in capsys.readouterr().out
     if traces != 'lost':
         _send(path)                                               # moved away: nothing was sent through it
         assert len(server.live) == len(set(server.live)) == 18
+
+
+def test_a_grouped_file_that_is_a_link_to_nothing_still_stops_an_ungrouped_send(town, server):
+    """Path.exists() is false for a dangling link, and this check has no override to fall back on."""
+    path = town()
+    _send(path, **GROUPED)
+    for trace in path.parent.glob('*.subm*'):
+        trace.unlink()
+    grouped = gate.gate_path_for(path, grouped=True)
+    grouped.unlink()
+    grouped.symlink_to(path.parent / 'gone.json')
+    live = list(server.live)
+    for options in ({}, {'ignore_guard': True}):
+        _refused(path, 'crosswalk_grouped_gate.json lies beside.*No option overrides', beside=True, **options)
+    assert server.live == live
