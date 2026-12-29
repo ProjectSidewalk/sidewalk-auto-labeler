@@ -165,10 +165,10 @@ on a pick stays valid.
   that, however the server's address is written. A server is its host name: scheme, port and letter
   case do not count, so two servers on one machine are one, and one file cannot go to one of them
   grouped and to the other ungrouped (grouped to both needs `--ignore-submission-guard`, on every
-  run). Two names for one machine (an alias, its IP address) are two servers here, and a
-  grouped send after an ungrouped one to the other name is not stopped: always send to the same name. A
-  grouped send also refuses beside any other Crosswalk campaign recorded for the server
-  (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
+  run). Two names for one machine (an alias, its IP address) are two servers here: nothing sent
+  to one name is seen by a send to the other, grouped or not, unless this file's own sidecar is still
+  in place. Always send to the same name. A grouped send also refuses beside any other Crosswalk
+  campaign recorded for the server (matched on host), a record it cannot read, and sidecar lines that no record counts: a send
   killed or still running, or a sidecar moved aside under a name that still ends in `.submitted`.
   It looks beside the file and through every `runs/` folder the file is reached by, this checkout's
   and the current folder's. The refusal lists all it found, because one
@@ -176,11 +176,16 @@ on a pick stays valid.
   file that cannot be read is one entry in that list.
 - **An ungrouped send never goes beside a grouped file,** with no override. The sidecar is not in git and
   the record may not have been committed, so on another machine `crosswalk_grouped_gate.json` can be the
-  only trace of a grouped campaign. If one was sent, restore the record and go on grouped; if none was,
-  move the file away. A grouped send is refused, too, when lines are marked sent that this server's entry
-  does not record as grouped.
-- **Not caught:** labels sent from elsewhere, with no record or sidecar here; and a copy of the results
-  file under another name, which looks for a grouped file of its own name.
+  only trace of a grouped campaign. If one was sent, restore the record and its sidecar (copy the sidecar
+  from the machine that sent) and go on grouped; without the sidecar, send nothing more and do not pass
+  `--ignore-submission-guard`, which would send every line again. If none was, move the file away.
+  A grouped send is refused, too, when lines are marked sent that this server's entry does not record
+  as grouped.
+- **Not caught:** labels sent from elsewhere, with no record or sidecar here; a copy of the results
+  file under another name, which looks for a grouped file of its own name; and this file's own grouped
+  campaign sent grouped again when its record and sidecar are both gone, or its record is unreadable and
+  passed with `--ignore-submission-guard` with no sidecar left. Nothing here tells that from a first
+  send: only the server's 409 (v11.19.0 and later) refuses it, pano by pano.
 - **Backing out.** A grouped run whose every POST failed leaves an entry with 0 lines, which refuses
   an ungrouped send. Settle any `N?` mark in the sidecar as the message says. If the sidecar is
   then empty, delete that entry from `.submission.json` and move `crosswalk_grouped_gate.json` away: an
