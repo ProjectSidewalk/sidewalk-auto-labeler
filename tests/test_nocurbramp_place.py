@@ -1155,7 +1155,17 @@ def test_an_endpoint_without_a_host_is_refused(city, url):
         export(city, url=url)
 
 
+def test_placed_labels_must_name_their_server(city):
+    run_place(city)
+    with pytest.raises(SystemExit, match='name the server.*--endpoint'):
+        cl.main(['export', '--dir', str(city.build), '--proposals', str(city.build / 'proposals.placed.jsonl'),
+                 '--out', str(city.tmp / 'x.jsonl'), '--nothing-sent'])
+    assert not (city.tmp / 'x.jsonl').exists()
+
+
 @pytest.mark.parametrize('damage', ['{"corner": "x', 'null\n', '{"pano_id": "Pa0"}\n', '<<<<<<< HEAD\n',
+                                    # edited by hand, its place lost
+                                    '{"corner": "x", "pano_id": "P", "results": "r", "results_sha256": "0"}\n',
                                     # whole, but for its newline: more digits may have followed
                                     '{"corner": "x", "lat": 1, "lng": 1, "pano_id": "P", "sent_at": null, '
                                     '"results": "r", "results_sha256": "0"}'])
