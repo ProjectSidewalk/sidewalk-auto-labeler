@@ -1200,10 +1200,19 @@ def test_a_disk_without_inode_numbers_hides_no_neighbour(town, server, monkeypat
         at = real(*args, **options)
         return os.stat_result((at.st_mode, 0, *at[2:]))
     guard, one, two = send_to_ps.curb_ramp_model_guard, town('one'), town('two')
+    beside = one.with_name('older.jsonl.submission.json')
+    for path in (one, two):
+        Path(f'{path}.submission.json').write_text('{"endpoints": {}}')
     monkeypatch.setattr(os, 'stat', no_inode)
+    assert len(guard.files_near(two, '.submission.json')) == 2    # one name in two folders
+    assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
+    beside.write_text('{"endpoints": {}}')                        # and two names in one folder
+    assert len(guard.files_near(two, '.submission.json')) == 3
+    beside.unlink()
     _send(one, limit=2, **GROUPED)
     _refused(two, 'one/results.jsonl.submission.json.*twice', **GROUPED)
     assert [Path(p).parent.name for p in guard.recorded_campaigns(two)] == ['one']
+    Path(f'{two}.submission.json').unlink()
     assert guard.recorded_campaigns(one) == {}                    # its own record is still its own
     again = one.parent.with_name('zzz')                           # and so it is by another path
     again.symlink_to(one.parent)
