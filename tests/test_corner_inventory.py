@@ -485,6 +485,10 @@ def test_split_wide_subsector_still_wide_stays_flagged():
     assert [c['width_deg'] for c in r['corners']] == [60.0, 120.0, 60.0, 120.0]
     one = ci.describe_unit(UNIT, (0.0, 0.0), [45.0], idx, 25.0, split_wide=True)
     assert one['phantom_legs'] == [] and len(one['corners']) == 1 and one['corners'][0]['wide']
+    # a split unit that keeps a wide sector
+    v = ci.describe_unit(UNIT, (0.0, 0.0), [0.0, 10.0], idx, 25.0, split_wide=True)
+    assert v['phantom_legs'] == [185.0]
+    assert [(c['width_deg'], c['wide']) for c in v['corners']] == [(10.0, False), (175.0, True), (175.0, True)]
 
 
 def test_split_wide_record_fields_and_corner_index():

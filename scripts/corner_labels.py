@@ -21,9 +21,12 @@ Subcommands:
           Labels go on the curb only after scripts/nocurbramp_place.py (rule D2): run it on the
           build, then export --proposals <dir>/proposals.placed.jsonl. Any other proposals carry
           the map point's pixel, so exporting them needs --unplaced (to look at, not to send).
-          Placed labels need --nothing-sent, or --sent for each file already sent, whose panos and
-          corners are left out. A sent file is never overwritten, and an export that overlaps an
-          earlier unsent one is refused.
+          Placed labels need --endpoint: corners in that server's list of sent corners
+          (sent_corners.py) are left out, and so are corners that are not residential. They also need
+          --nothing-sent, or --sent for each file already sent, whose panos and corners are left out.
+          A sent file is never overwritten, and an export that overlaps an earlier unsent one is
+          refused.
+  add-sent  put a file that was sent before the list existed into its server's list.
 
 --na-read has no default. Gallery 243 (RampNet#243) settled the primary read as `discount` on
 2026-11-05 (NA_READ_SETTLEMENT); a build records that only when it is given --na-read-settled.
@@ -37,8 +40,9 @@ Vancouver the build refuses inputs that differ from the ones #241 / gallery 243 
         --corners <corners_full.jsonl> --run-dir <run> [--extra-run <run>] --out <build dir>
     python scripts/nocurbramp_place.py place --dir <build dir> --panos <store> --work <work dir>
     python scripts/corner_labels.py export --dir <build dir> \\
-        --proposals <build dir>/proposals.placed.jsonl --out <results.jsonl> --nothing-sent
-    python send_to_ps.py <results.jsonl> --dry-run
+        --proposals <build dir>/proposals.placed.jsonl --out runs/<name>/results.jsonl \\
+        --endpoint https://<server>/ai/submitLabelsOnPano --nothing-sent
+    python send_to_ps.py runs/<name>/results.jsonl --dry-run
 """
 import argparse
 import csv
@@ -59,6 +63,7 @@ for _p in (REPO_ROOT, REPO_ROOT / 'scripts'):
 import geo  # noqa: E402
 import corner_inventory as ci  # noqa: E402
 import corner_gallery as cg  # noqa: E402
+import sent_corners  # noqa: E402
 from detectors import API_VERSION, ps_pixel, ps_training_date  # noqa: E402
 from detectors import registry  # noqa: E402
 
@@ -72,6 +77,9 @@ RULE_REPO = 'ProjectSidewalk/sidewalk-auto-labeler'
 CONFIDENCE = 1.0
 NA_READS = ('discount', 'count')
 STRATA = ci.INTERSECTION_STRATA
+#: The strata whose labels may be sent. Jon called 22 of 34 arterial corners not a safe place to
+#: cross, so a missing ramp is often not the right label there (docs/corner-labels-169.md).
+SEND_STRATA = ('residential',)
 TABLE_OBS_M = 25.0          # the corner table's pano_ids_25 radius: the candidate pool
 MAX_RANGE_M = 25.0
 MIN_VIEW_M = cg.MIN_VIEW_M  # 3 m: nearer, the pano looks almost straight down
@@ -118,13 +126,13 @@ NA_READ_SETTLEMENT = {
 #: Inputs #241's merged corner build and gallery 243 were made from (runs/vancouver/
 #: corner_inventory_posdetect241/build.json `inputs`; corners_full from runs/vancouver/
 #: corner_gallery243/snapshot.json). A build on other bytes is refused unless --allow-unpinned.
-#: A role may pin several files (a tuple): corners_full is either the #241 build or the
-#: --split-wide rebuild of the same inputs (docs/corner-inventory.md,
-#: amendment of 2026-11-06; the table itself is not in the repo).
+#: corners_full is the --split-wide rebuild of #241's inputs (docs/corner-inventory.md, amendment of
+#: 2026-11-06; the table itself is not in the repo). The unsplit #241 table is refused: on it the far
+#: side of a T is one corner at the midpoint, where no corner is.
 CORNERS_FULL_241 = 'ec20606098d0e8b34113b4b328e57d3737b7669d01a37f1d6d722faab4681f8d'
 CORNERS_FULL_SPLIT = 'b50da32e1bb0b86f5d93fcd0de0cead1be620d8ac39f309d3abd2461f87ce9fc'
 PINNED_SHA256 = {'vancouver': {
-    'corners_full': (CORNERS_FULL_241, CORNERS_FULL_SPLIT),
+    'corners_full': CORNERS_FULL_SPLIT,
     'results': '7fdf4005824f3edbebb93c6f365d25c54d1c61384b801b0213aaafa97ef79f28',
     'sites': '9d1fc51ac2867d6247bdf2e0b1c6b5c9fccbbf9a566771f0222bb2728055c914',
     'sites_meta': '5a72734079b30710343b8dda2e391145be0721114509015dc963d69e7d873678',
@@ -374,7 +382,7 @@ class SidewalkPresence:
                              + (f' after --sidewalk-keep {keep}' if keep else ''))
         c = geoms[0].representative_point()
         self.frame = geo.LocalFrame(c.y, c.x)
-        self.geoms = [transform(lambda xs, ys: _enu_coords(self.frame, xs, ys), g)
+        self.geoms = [transform(lambda *xyz: _enu_coords(self.frame, *xyz), g)
                       for g in geoms]
         self.tree = STRtree(self.geoms)
         self.radius_m = radius_m
@@ -407,8 +415,8 @@ def parse_keep(specs):
     return keep
 
 
-def _enu_coords(frame, xs, ys):
-    """shapely.ops.transform callback: lng/lat sequences -> east/north sequences."""
+def _enu_coords(frame, xs, ys, _zs=None):
+    """shapely.ops.transform callback: lng/lat sequences -> east/north sequences. A height is dropped."""
     es, ns = [], []
     for x, y in zip(xs, ys):
         e, n = frame.to_enu(y, x)
@@ -533,22 +541,28 @@ class LabelPlacement:
 
 
 def check_pins(city, inputs, allow_unpinned):
-    """Compare every input's sha256 with PINNED_SHA256[city]; a mismatch exits unless
-    allow_unpinned. Returns 'pinned', 'unpinned city' or 'overridden: <roles>'."""
+    """Compare every input's sha256 with PINNED_SHA256[city]; a mismatch, or an extra run without a
+    pin, exits unless allow_unpinned. A sidewalk file may lack a pin (it is a local input), and the
+    answer then says so. Returns 'pinned', 'pinned, except <roles>', 'unpinned city' or
+    'overridden: <roles>'."""
     pins = PINNED_SHA256.get(city)
     if not pins:
         return 'unpinned city'
-    def allowed(pin):
-        return pin if isinstance(pin, (tuple, list, set, frozenset)) else (pin,)
-    bad = sorted(role for role, rec in inputs.items()
-                 if role in pins and rec['sha256'] not in allowed(pins[role]))
+    loose = sorted(set(inputs) - set(pins))
+    bad = sorted([role for role, rec in inputs.items() if role in pins and rec['sha256'] != pins[role]]
+                 + [role for role in loose if role != 'sidewalk_presence'])
     missing = sorted(set(pins) - set(inputs))
     if bad or missing:
-        msg = f'inputs differ from the pinned {city} build: changed {bad}, missing {missing}'
+        msg = f'inputs differ from the pinned {city} build: changed or not pinned {bad}, missing {missing}'
+        if inputs.get('corners_full', {}).get('sha256') == CORNERS_FULL_241:
+            msg += ' (corners_full is the unsplit table: use the corner_inventory.py --split-wide one)'
         if not allow_unpinned:
             raise SystemExit(msg + ' (--allow-unpinned to build anyway; recorded)')
         print(f'WARNING (--allow-unpinned): {msg}')
-        return f'overridden: changed {bad}, missing {missing}'
+        return f'overridden: changed or not pinned {bad}, missing {missing}'
+    if loose:
+        print(f'WARNING: no pin for {", ".join(loose)}; its sha256 is in build.json')
+        return f'pinned, except {", ".join(loose)}'
     return 'pinned'
 
 
@@ -985,15 +999,17 @@ def export_lines(proposals, blocks, provenance):
 
 
 def was_sent(results):
-    """True when send_to_ps.py has left its record or a resume sidecar beside this results file (a
-    sidecar renamed `<file>.submitted.<suffix>`, as its docs advise for test to prod, included).
+    """True when a server's list of sent corners names this results file, or send_to_ps.py has left its
+    record or a resume sidecar beside it (a sidecar renamed `<file>.submitted.<suffix>`, as its docs
+    advise for test to prod, included).
 
-    An empty `<file>.submitted` alone means no. A line is written there before it is posted, and stays
-    (as "1?") while any attempt may have been saved. It is taken out when send_to_ps.py takes it as
-    not saved, or by a person who looked on the server. One known gap: a TLS error in the reply is
-    read as not saved (send_to_ps.nothing_was_saved). All that is older than placed labels are."""
+    An empty `<file>.submitted` alone means no: a line is written there before it is posted, and is
+    taken out when send_to_ps.py takes it as not saved, or by a person who looked on the server. That
+    misses a label saved by a reply that broke (send_to_ps.nothing_was_saved); the list does not."""
     from backfill_metadata import submission_artifacts     # imports the imagery sources
     results = Path(results)
+    if results.is_file() and sent_corners.was_listed(results):
+        return True
     left = submission_artifacts(results)
     sidecar = results.name + '.submitted'
     return bool(left) and not (left == [sidecar]
@@ -1068,6 +1084,25 @@ def unsent_overlaps(history, out, proposals):
     return sorted(found)
 
 
+def send_record_is_tracked(results):
+    """Whether git would keep the submission record send_to_ps.py writes beside this results file:
+    not outside this checkout, and not under a path .gitignore covers."""
+    import subprocess
+    r = subprocess.run(['git', '-C', str(REPO_ROOT), 'check-ignore', '-q', f'{results}.submission.json'],
+                       capture_output=True, timeout=30)
+    return r.returncode == 1            # 0: ignored; 128: not in this repository
+
+
+def cmd_add_sent(args):
+    held = sent_corners.SentCorners(args.endpoint)
+    for path in map(Path, args.results):
+        already_sent([path])            # refuses a file that is gone or shows no sign of a send
+        digest = ci.sha256_file(path)
+        for line in ci.read_jsonl(path):
+            held.add(line, path.name, digest, sent_at=None)
+    print(f'{held.added} corner(s) added to {held.path}: commit and push it')
+
+
 def cmd_export(args):
     d = Path(args.dir)
     build = load_build(d)
@@ -1096,7 +1131,17 @@ def cmd_export(args):
     sent = [Path(x).resolve() for x in args.sent]
     if was_sent(out):
         raise SystemExit(f'{out} was sent, or may have been, so it is not overwritten: it is the only '
-                         f'record of what is live. Give another --out')
+                         f'record of what is live. Give another --out. (If the send failed, send that '
+                         f'file again)')
+    held = None
+    if placement:
+        if not args.endpoint:
+            raise SystemExit('name the server these labels are for with --endpoint: corners already '
+                             'sent there are left out')
+        held = sent_corners.SentCorners(args.endpoint)
+        if not send_record_is_tracked(out):
+            raise SystemExit(f'git would not keep {out.name}.submission.json, the record of the send, in '
+                             f'{out.parent}. Use --out runs/<name>/{out.name} in this checkout')
     history = export_history(d / 'export.json')
     missed = unnamed_sends(history, sent) if placement else []
     if missed:
@@ -1112,12 +1157,20 @@ def cmd_export(args):
                          'so corner-rule@<sha> would not name the code that built it '
                          '(--allow-dirty-build)')
     proposals = ci.read_jsonl(src)
-    sent_panos, sent_corners = already_sent(sent)
+    sent_panos, sent_keys = already_sent(sent)
+    others = set()
+    if placement:
+        others = {p['key'] for p in proposals if p['stratum'] not in SEND_STRATA}
+        sent_panos |= {r['pano_id'] for r in held.rows}
+        sent_keys |= set(held.already_sent(
+            [(p['key'], p['placement']['lat'], p['placement']['lng']) for p in proposals]))
     # One submission per pano, so a corner never sent is lost too when its pano was: counted apart.
-    left_out = {'already_sent': [p['key'] for p in proposals if p['key'] in sent_corners],
+    asked = [p for p in proposals if p['key'] not in others]
+    left_out = {'not_residential': [p['key'] for p in proposals if p['key'] in others],
+                'already_sent': [p['key'] for p in asked if p['key'] in sent_keys],
                 'never_sent_but_on_a_sent_pano': [
-                    p['key'] for p in proposals
-                    if p['key'] not in sent_corners and p['pano']['pano_id'] in sent_panos]}
+                    p['key'] for p in asked
+                    if p['key'] not in sent_keys and p['pano']['pano_id'] in sent_panos]}
     gone = {key for keys in left_out.values() for key in keys}
     proposals = [p for p in proposals if p['key'] not in gone]
     overlaps = unsent_overlaps(history, out, proposals) if placement else []
@@ -1147,10 +1200,13 @@ def cmd_export(args):
            'proposals': {'path': src.name, 'sha256': ci.sha256_file(src)},
            'provenance': provenance, 'lines': len(lines),
            'labels': sum(len(x['detections']) for x in lines),
+           'server': held.server if held else None,
            'sent': [str(x) for x in sent], 'left_out': left_out,
            'output': {'path': str(out), 'sha256': ci.sha256_file(out)}, 'earlier': history}
     ci.write_text_lf(d / 'export.json', json.dumps(rec, indent=1) + '\n')
-    already, lost = left_out.values()
+    others, already, lost = left_out.values()
+    if others:
+        print(f'{len(others)} corner(s) left out: not residential')
     if already:
         print(f'{len(already)} corner(s) left out: already sent')
     if lost:
@@ -1230,6 +1286,8 @@ def main(argv=None):
     e.add_argument('--allow-dirty-build', action='store_true')
     e.add_argument('--unplaced', action='store_true',
                    help='export labels at the map point, not on the curb: to look at, never to send')
+    e.add_argument('--endpoint', help='the server the labels are for, as given to send_to_ps.py. Corners in '
+                   'its list (runs/_sent_corners/) are left out. Placed labels need it')
     g = e.add_mutually_exclusive_group()
     g.add_argument('--sent', action='append', default=[], metavar='RESULTS',
                    help='a results.jsonl already sent (repeatable): its panos and corners are left '
@@ -1241,8 +1299,16 @@ def main(argv=None):
                         'checked')
     e.set_defaults(fn=cmd_export)
 
+    a = sub.add_parser('add-sent', help="put files sent before the list existed into a server's list")
+    a.add_argument('results', nargs='+', help='a results.jsonl that was sent there (all its corners count)')
+    a.add_argument('--endpoint', required=True, help='the server they were sent to')
+    a.set_defaults(fn=cmd_add_sent)
+
     args = ap.parse_args(argv)
-    args.fn(args)
+    try:
+        args.fn(args)
+    except sent_corners.SentListError as err:
+        raise SystemExit(str(err)) from None
 
 
 if __name__ == '__main__':

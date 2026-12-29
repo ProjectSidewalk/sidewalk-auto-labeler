@@ -7,13 +7,14 @@ curb_placement.py; this script finds the panoramas, runs the segmenter and keeps
     B=<build dir>; W=<work dir>                       # B holds proposals.jsonl and build.json
     python scripts/nocurbramp_place.py draw  --dir $B --out $W/order.csv --stratum residential
     python scripts/nocurbramp_place.py place --dir $B --panos <store> --work $W [--order $W/order.csv]
-    python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --out ... --nothing-sent
+    python scripts/corner_labels.py export --dir $B --proposals $B/proposals.placed.jsonl --endpoint ... --out ... --nothing-sent
 
 draw     one seeded order of corners, one per intersection, for a pilot. Leaves out every
          intersection of --exclude-units and every corner a pano of --exclude-panos could label (a
          pano already sent: the server refuses a second AI label of a type on it). --on-disk <store>
          draws only corners whose first panorama is there, for a pilot without new downloads.
-place    walks the corners in that order (every proposal, by key, without --order) and writes
+         Residential corners only: --stratum can draw others for a study, but export leaves them out.
+place    walks the corners in that order (every residential proposal, by key, without --order) and writes
          beside build.json: proposals.placed.jsonl (what export reads), proposals.placed.json (its
          record) and unplaced.csv (every corner without a label, with the reason). --labels N stops
          at N labels. A corner whose panorama is not in --panos stops the run, which lists what to
@@ -57,7 +58,7 @@ EXPECTED_YIELD = 0.7       # labels per corner tried (0.775 and 0.769 on the two
 
 # ---------------------------------------------------------------------------- draw
 
-def draw(proposals, seed=DRAW_SEED, strata=None, used_units=(), used_panos=()):
+def draw(proposals, seed=DRAW_SEED, strata=cl.SEND_STRATA, used_units=(), used_panos=()):
     """The proposals of one seeded order, at most one per unit (its first corner in the order).
 
     A proposal goes when its unit is in used_units, or when any pano that could carry its label is
@@ -69,7 +70,7 @@ def draw(proposals, seed=DRAW_SEED, strata=None, used_units=(), used_panos=()):
     >>> sorted(p['unit'] for p in draw(ps, used_units={'u1'}, used_panos={'p2'}))
     ['u0', 'u3']
     """
-    pool = sorted((p for p in proposals if not strata or p['stratum'] in strata),
+    pool = sorted((p for p in proposals if p['stratum'] in strata),
                   key=lambda p: p['key'])
     out, units = [], set(used_units)
     for p in random.Random(seed).sample(pool, len(pool)):
@@ -95,14 +96,15 @@ def cmd_draw(a):
     units, panos = read_ids(a.exclude_units), read_ids(a.exclude_panos)
     unknown = units - {p['unit'] for p in proposals}
     pool = [p for p in proposals if not a.on_disk or store_path(a.on_disk, view_pano_ids(p)[0])]
-    order = draw(pool, a.seed, a.stratum, units, panos)
+    strata = a.stratum or list(cl.SEND_STRATA)
+    order = draw(pool, a.seed, strata, units, panos)
     if not order:
         raise SystemExit('no corner is left to draw')
     out = Path(a.out)
     ci.write_csv_lf(out, ['order', 'key'],
                     [{'order': i, 'key': p['key']} for i, p in enumerate(order, 1)])
     rec = {'rule': 'random.Random(seed).sample over the sorted keys; the first corner of each unit',
-           'seed': a.seed, 'strata': a.stratum, 'proposals_sha256':
+           'seed': a.seed, 'strata': strata, 'proposals_sha256':
            build['outputs']['proposals']['sha256'], 'corners': len(order),
            'only_panos_on_disk': bool(a.on_disk), 'excluded_units': len(units),
            'excluded_units_not_proposed': len(unknown),
@@ -287,7 +289,7 @@ def cmd_place(a, segmenter=None):
         raise SystemExit('the code has uncommitted edits, so the labels\' model_id would not name '
                          'the code that placed them (--allow-dirty)')
     todo = (read_order(a.order, {p['key']: p for p in proposals}) if a.order else
-            sorted(proposals, key=lambda p: p['key']))
+            sorted((p for p in proposals if p['stratum'] in cl.SEND_STRATA), key=lambda p: p['key']))
     table = build['inputs']['corners_full']
     cl.check_file(table['path'], table, 'corners_full')
     want = {p['unit'] for p in todo}
@@ -351,7 +353,7 @@ def main(argv=None):
     d.add_argument('--dir', required=True, help='corner_labels.py build directory')
     d.add_argument('--out', required=True, help='order CSV (its record is written beside it)')
     d.add_argument('--seed', type=int, default=DRAW_SEED)
-    d.add_argument('--stratum', action='append', choices=cl.STRATA, help='repeatable; default all')
+    d.add_argument('--stratum', action='append', choices=cl.STRATA, help='repeatable; default residential, the only one export sends')
     d.add_argument('--exclude-units', action='append', help='text file of unit ids (repeatable)')
     d.add_argument('--exclude-panos', action='append', help='text file of pano ids (repeatable)')
     d.add_argument('--on-disk', help='pano store: draw only corners whose first panorama is there')
@@ -360,7 +362,7 @@ def main(argv=None):
     p.add_argument('--dir', required=True, help='corner_labels.py build directory')
     p.add_argument('--panos', required=True, help='local pano store')
     p.add_argument('--work', required=True, help='cache directory for the label maps')
-    p.add_argument('--order', help='order CSV from draw; default every proposal')
+    p.add_argument('--order', help='order CSV from draw; default every residential proposal')
     p.add_argument('--labels', type=int, help='stop at this many labels')
     p.add_argument('--skip-missing', action='store_true',
                    help='leave out corners whose panorama is not in --panos (recorded)')

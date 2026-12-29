@@ -7,6 +7,7 @@ a test explicitly overrides it.
 """
 import math
 import sys
+import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -22,8 +23,15 @@ for p in (str(REPO_ROOT / "scripts"), str(REPO_ROOT)):
     sys.path.insert(0, p)
 
 import requests  # noqa: E402
+import sent_corners  # noqa: E402
 from streetlevel import streetview  # noqa: E402  (needs the path setup above)
 from streetlevel.streetview import api as streetview_api  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def no_real_list_of_sent_corners(monkeypatch, tmp_path_factory):
+    """A stubbed NoCurbRamp send must not write in the repo's git-tracked runs/_sent_corners/."""
+    monkeypatch.setattr(sent_corners, "FOLDER", tmp_path_factory.getbasetemp() / uuid.uuid4().hex)
 
 
 @pytest.fixture(autouse=True)

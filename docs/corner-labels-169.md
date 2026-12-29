@@ -27,7 +27,7 @@ A corner gets one proposal when all of these hold:
 - a panorama 3 to 25 m away can carry the label, in any direction.
 
 The corner table should be a `corner_inventory.py build --split-wide` table, so that the far side of a T
-is two corners.
+is two corners. For Vancouver the unsplit table is refused (`--allow-unpinned` builds on it, recorded).
 
 **The NA read.** Vancouver's inventory holds `NA` points with no ramp type. `discount` reads them as the
 city's record of no ramp; `count` lets any point exclude the corner. Gallery 243 settled `discount`
@@ -48,7 +48,9 @@ repeats the file corner by corner and must not be committed.
 
 `export` writes one line per panorama and one detection per corner through `main.build_output_line`. It
 refuses proposals that do not match the `build.json` (or `proposals.placed.json`) beside them, inputs that
-changed since the build, and a build or placement made from uncommitted code. `rank` joins
+changed since the build, and a build or placement made from uncommitted code. It leaves out corners already
+sent to the server it is for (`runs/_sent_corners/`, [commands.md](commands.md)) and corners that are not
+residential. `rank` joins
 validator-ai's ranked CSV to order a review; it drops nothing.
 
 The registry's NoCurbRamp spec has `module=None`, so `main.py --types NoCurbRamp` stops with a pointer to
@@ -70,7 +72,8 @@ test as written was not scored. The pass is an amendment declared after the rati
 whatever the 3 missing answers were.
 
 **Residential corners only, for now.** Jon's notes call 22 of the 34 arterial corners not a safe place to
-cross, so a missing ramp is often not the right label there.
+cross, so a missing ramp is often not the right label there. `draw` and `place` take residential corners unless
+asked, and `export` never writes another placed corner (`SEND_STRATA`).
 
 ## Limits
 
