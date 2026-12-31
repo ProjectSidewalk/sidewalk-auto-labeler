@@ -1117,7 +1117,8 @@ def cmd_export(args):
                          f'labels would sit at the map point. Export proposals.placed.jsonl, or give '
                          f'--unplaced for a file to look at, never to send')
     out = (Path(args.out) if args.out else d / 'results.jsonl').resolve()
-    if sent_corners.folder().name in out.parts:         # in any checkout: a worktree's copy gets merged
+    # In any checkout (a worktree's copy gets merged) and any letter case (Mac and Windows disks ignore it).
+    if sent_corners.folder().name.casefold() in [part.casefold() for part in out.parts]:
         raise SystemExit(f'{out}: that folder holds only the lists of sent corners. Give another --out')
     sent = [Path(x).resolve() for x in args.sent]
     if was_sent(out):

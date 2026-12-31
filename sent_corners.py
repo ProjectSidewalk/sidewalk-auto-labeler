@@ -168,7 +168,7 @@ def nearest(label, others):
     if not has_place(label):
         return None
     found = [(geo.haversine_m(label['lat'], label['lng'], x['lat'], x['lng']), x)
-             for x in others if x['lat'] is not None]
+             for x in others if has_place(x)]
     return min((f for f in found if f[0] <= SAME_PLACE_M), key=lambda f: f[0], default=None)
 
 

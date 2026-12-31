@@ -1366,6 +1366,28 @@ def test_export_and_send_say_how_many_corners_the_list_holds(city, monkeypatch, 
     assert f'Sent corners: 1 in {path}\n' in said and warning not in said
 
 
+def test_export_refuses_the_list_folder_in_any_letter_case(city, monkeypatch):
+    """Mac and Windows disks take _SENT_CORNERS for _sent_corners, so the export would replace a list."""
+    run_place(city)
+    lists = city.tmp / 'runs' / '_sent_corners'
+    monkeypatch.setattr(sent_corners, 'folder', lambda: lists)
+    for name in ('_sent_corners', '_SENT_CORNERS', '_Sent_Corners'):
+        out = lists.parent / name / 'ps.example.jsonl'
+        with pytest.raises(SystemExit, match='holds only the lists of sent corners'):
+            cl.main(['export', '--dir', str(city.build), '--proposals',
+                     str(city.build / 'proposals.placed.jsonl'), '--endpoint', URL, '--nothing-sent',
+                     '--out', str(out)])
+        assert not out.exists()
+
+
+def test_a_label_with_half_a_position_is_near_nothing():
+    here = {'corner': 'a', 'pano_id': 'p1', 'lat': 47.0, 'lng': -122.0}
+    for half in ({'lng': None}, {'lat': None}, {'lat': None, 'lng': None}):
+        other = {**here, 'corner': 'b', 'pano_id': 'p2', **half}
+        assert sent_corners.nearest(here, [other]) is None and sent_corners.nearest(other, [here]) is None
+        assert sent_corners.twin(here, [other, {**here, 'pano_id': 'p3'}])[1]['pano_id'] == 'p3'
+
+
 def test_git_keeps_the_list_of_sent_corners():
     assert sent_corners.git_keeps(cl.REPO_ROOT / 'runs/_sent_corners/ps.example.jsonl')
 
