@@ -92,7 +92,9 @@ def _typed_store_record(pid, types):
          "detections": [(0.5, 0.25, 0.9, t) for t in types]}, pmap)
     for d in line["detections"]:
         if d.get("label_type") == NCR:
-            d["placement"] = {"rule": "D2"}    # as corner_labels.py export writes it
+            # as corner_labels.py export writes it
+            d.update(corner=f"city:res:{pid}#0", placement={"rule": "D2", "lat": 45.6,
+                                                           "lng": -122.5 + sum(map(ord, pid)) / 100})
     return line
 
 

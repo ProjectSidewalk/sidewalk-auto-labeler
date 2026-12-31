@@ -78,9 +78,11 @@ def test_inventory_excludes_refuses_an_unknown_read():
         cl.inventory_excludes(EMPTY, 'clean')
 
 
-def test_na_read_is_required_on_the_cli():
-    with pytest.raises(SystemExit):
+def test_na_read_is_required_on_the_cli(capsys):
+    with pytest.raises(SystemExit) as e:
         cl.main(['build', '--corners', 'x', '--run-dir', 'y', '--out', 'z'])
+    # argparse's own refusal, not the missing input files further on
+    assert e.value.code == 2 and 'required: --na-read' in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------------- pano choice
@@ -204,6 +206,15 @@ def test_build_proposals_counts_every_reason():
                                                          (5, 'no_candidate')]
 
 
+def test_a_corner_nothing_saw_gets_no_label():
+    """`unobservable` is not `absent`: no panorama saw the corner, so nobody knows."""
+    props, unlabeled, counts = cl.build_proposals(
+        [unit([corner(0, 0, 10, state='unobservable', panos=['p']), corner(1, 0, 12, panos=['p'])])],
+        {'p': pano(0.0)}, NoSites(), args())
+    assert [p['corner'] for p in props] == [1] and unlabeled == []
+    assert (counts['residential']['corners'], counts['residential']['absent']) == (2, 1)
+
+
 def test_build_proposals_applies_a_sidewalk_layer():
     class Walks:
         def has_sidewalk(self, lat, lng):
@@ -223,6 +234,22 @@ def test_sidewalk_presence_reads_geojson(tmp_path):
     path.write_text(json.dumps(gj), encoding='utf-8')
     sp = cl.SidewalkPresence(path, radius_m=10.0)
     assert sp.has_sidewalk(*at(0, 12)) and not sp.has_sidewalk(*at(0, 20))
+
+
+def test_sidewalk_presence_drops_heights(tmp_path):
+    """City exports often carry a z in every coordinate."""
+    def ring(e, n, z):
+        return [[*at(x, y)[::-1], *z] for x, y in ((e, n), (e + 4, n), (e + 4, n + 4), (e, n + 4), (e, n))]
+    line = [[*at(x, 5)[::-1], 12.5] for x in (-20, 20)]
+    gj = {'type': 'FeatureCollection', 'features': [{'type': 'Feature', 'properties': {}, 'geometry': g} for g in (
+        {'type': 'LineString', 'coordinates': line}, {'type': 'Polygon', 'coordinates': [ring(100, 0, [3.0])]},
+        {'type': 'Polygon', 'coordinates': [ring(200, 0, [])]})]}
+    path = tmp_path / 'walks.geojson'
+    path.write_text(json.dumps(gj), encoding='utf-8')
+    sp = cl.SidewalkPresence(path, radius_m=10.0)
+    assert sp.n_features == 3 and sp.has_sidewalk(*at(0, 12)) and not sp.has_sidewalk(*at(0, 20))
+    for e in (100, 200):
+        assert sp.has_sidewalk(*at(e + 2, 13)) and not sp.has_sidewalk(*at(e + 2, 15))
 
 
 def test_sidewalk_presence_keeps_only_the_named_values(tmp_path):
@@ -446,21 +473,35 @@ def test_build_refuses_a_range_past_the_table():
 
 
 def test_check_pins():
-    rec = {r: {'sha256': s[0] if isinstance(s, tuple) else s}
-           for r, s in cl.PINNED_SHA256['vancouver'].items()}
+    rec = {r: {'sha256': s} for r, s in cl.PINNED_SHA256['vancouver'].items()}
     assert cl.check_pins('vancouver', rec, False) == 'pinned'
-    # the #169 revision: the --split-wide corners_full is pinned beside the #241 one
-    split = dict(rec, corners_full={'sha256': cl.CORNERS_FULL_SPLIT})
-    assert cl.check_pins('vancouver', split, False) == 'pinned'
-    assert cl.PINNED_SHA256['vancouver']['corners_full'] == (cl.CORNERS_FULL_241,
-                                                            cl.CORNERS_FULL_SPLIT)
+    # the unsplit table puts one corner at the midpoint of a T's far side
+    unsplit = dict(rec, corners_full={'sha256': cl.CORNERS_FULL_241})
+    with pytest.raises(SystemExit, match='corners_full.*unsplit'):
+        cl.check_pins('vancouver', unsplit, False)
+    assert 'corners_full' in cl.check_pins('vancouver', unsplit, True)
     other = dict(rec, corners_full={'sha256': '1' * 64})
     with pytest.raises(SystemExit, match='corners_full'):
         cl.check_pins('vancouver', other, False)
+    with pytest.raises(SystemExit, match='missing .*results'):
+        cl.check_pins('vancouver', {r: v for r, v in rec.items() if r != 'results'}, False)
     bad = dict(rec, results={'sha256': '0' * 64})
     with pytest.raises(SystemExit, match='results'):
         cl.check_pins('vancouver', bad, False)
     assert cl.check_pins('vancouver', bad, True).startswith('overridden')
+
+
+def test_pinned_covers_every_input_or_says_what_it_leaves_out(capsys):
+    rec = {r: {'sha256': s} for r, s in cl.PINNED_SHA256['vancouver'].items()}
+    more = dict(rec, **{'extra:another_run:results': {'sha256': '2' * 64}})
+    with pytest.raises(SystemExit, match='extra:another_run:results'):
+        cl.check_pins('vancouver', more, False)
+    assert 'extra:another_run:results' in cl.check_pins('vancouver', more, True)
+    capsys.readouterr()
+    walks = dict(rec, sidewalk_presence={'sha256': '3' * 64})
+    assert cl.check_pins('vancouver', walks, False) == 'pinned, except sidewalk_presence'
+    assert 'sidewalk_presence' in capsys.readouterr().out
+    assert cl.check_pins('elsewhere', more, False) == 'unpinned city'
 
 
 def test_tool_version_names_the_repo_head():

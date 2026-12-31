@@ -40,6 +40,7 @@ from urllib3 import exceptions as urllib3_errors
 import crosswalk_gate
 import curb_ramp_model_guard
 import position_check
+import sent_corners
 from detectors import (BORDER_EXCLUDE, DECODE_ARGMAX, OPERATIONAL_CONFIDENCE, PRECISION_FP32,
                        PRECISION_KEY, beyond_range_gate, borders_in_file, decodes_in_file,
                        on_camera_rig, precisions_in_file, ps_pixel, single_border,
@@ -1962,12 +1963,8 @@ def check_missing_ramps_placed(input_file: Path) -> None:
     with open(input_file, 'r', encoding='utf-8') as f:
         for line in f:
             try:
-                record = json.loads(line)
-                if 'label_types' in record:
-                    ramps = detections_of_type(record, NO_CURB_RAMP)
-                else:   # the whole line goes out as its own type (split_record)
-                    ramps = record['detections'] if record_types(record) == [NO_CURB_RAMP] else ()
-                unplaced += sum(not d.get('placement') for d in ramps)
+                unplaced += sum(not d.get('placement')
+                                for d in sent_corners.missing_ramps(json.loads(line)))
             except (ValueError, AttributeError, KeyError, TypeError):
                 continue  # reported per line by the send loop
     if unplaced:
@@ -3038,6 +3035,19 @@ def process_jsonl_file(
     # (and an unreadable record to a fresh one).
     record_path = submission_record_path(file_path)
     digest, total_lines, total_bytes = hash_and_count(input_file)
+
+    # A missing-ramp corner goes to a server once, from one file (#169). No flag overrides this.
+    corner_list: Optional[sent_corners.SentCorners] = None
+    if NO_CURB_RAMP in file_types:
+        try:
+            corner_list = sent_corners.SentCorners(endpoint_url)
+            corner_list.announce()
+            corner_list.check(input_file, digest)
+        except sent_corners.SentListError as e:
+            if not dry_run:
+                raise
+            print(f"NOTE (dry run, sent corners): a real run would REFUSE: {e}")
+
     previous_record: Dict[str, Any] = {}
     append_note: Optional[str] = None
     own_record_trusted = True   # False once --ignore-submission-guard overrode a refusal
@@ -3451,6 +3461,16 @@ def process_jsonl_file(
                         sidecar = sidecars[label_type]
                         mark = f"{line_number}?"
                         append_to_sidecar(sidecar, mark)
+                        if corner_list and (label_type or file_types[0]) == NO_CURB_RAMP:
+                            try:    # before the POST: whatever the reply, the corner is listed
+                                corner_list.add([json_data], input_file.name, digest)
+                            except Exception as e:
+                                settle(sidecar, mark, landed)
+                                sidecar_stop = (f"{where} was NOT sent, as it could not be added to "
+                                                f"{corner_list.path}: {e}" + (
+                                                    ". Free the disk, then re-run."
+                                                    if isinstance(e, OSError) else ""))
+                                break
 
                         # Send POST request. Saved: the mark becomes the line number. Certainly
                         # not saved: the mark goes. Anything else (also Ctrl-C): it stays, and
@@ -3613,6 +3633,9 @@ def process_jsonl_file(
               + ", ".join(f"{t} {n} ({send_gates[t].path.name})" for t, n in send_gated.items()))
     if record_written:
         print(f"Submission record:             {record_path.name}")
+    if corner_list and corner_list.added:
+        print(f"Sent corners:                  {corner_list.added} added to {corner_list.path}: "
+              f"commit and push it, or another machine may send them again")
     if limit_reached:
         where_recorded = (sidecar_path.name if not multi_type else
                           ", ".join(path.name for _, _, path in type_states.values()))

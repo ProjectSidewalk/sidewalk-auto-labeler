@@ -21,6 +21,8 @@ runs/**
 !runs/*/area.geojson
 !runs/*/*_verdicts.json
 !runs/*/*.submission.json
+# The missing-ramp corners already sent, one list per server (sent_corners.py, #169).
+!runs/_sent_corners/*.jsonl
 # Position check (position_check.py, run by main.py at the end of every run): the verdict
 # and its self-contained report stay with the run's provenance — including the
 # <stem>.position_check.json written beside a repositioned submission, since its
